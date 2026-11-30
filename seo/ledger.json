@@ -1,7 +1,7 @@
 {
   "dataAsOf": {
-    "audit": "2026-11-23T14:02:32.427Z",
-    "gsc": "2026-11-23T14:04:32.867Z",
+    "audit": "2026-11-30T14:55:25.714Z",
+    "gsc": "2026-11-30T14:57:23.390Z",
     "indexnow": null
   },
   "urls": {
@@ -9,7 +9,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261123-1402-seo",
+        "runId": "20261130-1455-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -41,12 +41,12 @@
           "items": 0,
           "errors": 0
         },
-        "inspectedAt": "2026-11-23T14:02:44.510Z",
-        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=suu4gAigTDEnwlvAdi0Rwg&utm_medium=link&utm_source=api",
+        "inspectedAt": "2026-11-30T14:55:36.713Z",
+        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=UEJAbCtDiCE3AbV0zitNlw&utm_medium=link&utm_source=api",
         "previous": {
           "verdict": "PASS",
           "coverageState": "Submitted and indexed",
-          "inspectedAt": "2026-11-16T12:27:34.340Z"
+          "inspectedAt": "2026-11-23T14:02:44.510Z"
         }
       },
       "requests": [],
@@ -57,7 +57,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261123-1402-seo",
+        "runId": "20261130-1455-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -89,12 +89,12 @@
           "items": 0,
           "errors": 0
         },
-        "inspectedAt": "2026-11-23T14:03:54.664Z",
-        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=KRD7VB_5huTtWp2Q4Jf7oA&utm_medium=link&utm_source=api",
+        "inspectedAt": "2026-11-30T14:56:45.923Z",
+        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=ubprQUrO3S5IJf9uamf_fA&utm_medium=link&utm_source=api",
         "previous": {
           "verdict": "PASS",
           "coverageState": "Submitted and indexed",
-          "inspectedAt": "2026-11-16T12:28:43.129Z"
+          "inspectedAt": "2026-11-23T14:03:54.664Z"
         }
       },
       "requests": [],
@@ -105,7 +105,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261123-1402-seo",
+        "runId": "20261130-1455-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -128,7 +128,7 @@
         "indexingState": "INDEXING_ALLOWED",
         "pageFetchState": "SUCCESSFUL",
         "robotsTxtState": "ALLOWED",
-        "lastCrawlTime": "2026-11-10T04:20:33Z",
+        "lastCrawlTime": "2026-11-25T18:15:50Z",
         "googleCanonical": "https://swishquest.com/name-logo",
         "userCanonical": "https://swishquest.com/name-logo",
         "crawledAs": "MOBILE",
@@ -137,12 +137,12 @@
           "items": 0,
           "errors": 0
         },
-        "inspectedAt": "2026-11-23T14:03:35.622Z",
-        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=5Dpvo5PuJLjid7KiqPFYYA&utm_medium=link&utm_source=api",
+        "inspectedAt": "2026-11-30T14:56:26.928Z",
+        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=xZe_jYKmB8TlukE4pe6yow&utm_medium=link&utm_source=api",
         "previous": {
           "verdict": "PASS",
           "coverageState": "Submitted and indexed",
-          "inspectedAt": "2026-11-16T12:28:24.507Z"
+          "inspectedAt": "2026-11-23T14:03:35.622Z"
         }
       },
       "requests": [],
@@ -153,7 +153,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261123-1402-seo",
+        "runId": "20261130-1455-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -176,7 +176,7 @@
         "indexingState": "INDEXING_ALLOWED",
         "pageFetchState": "SUCCESSFUL",
         "robotsTxtState": "ALLOWED",
-        "lastCrawlTime": "2026-11-10T10:27:14Z",
+        "lastCrawlTime": "2026-11-30T12:24:57Z",
         "googleCanonical": "https://swishquest.com/guess-mvps",
         "userCanonical": "https://swishquest.com/guess-mvps",
         "crawledAs": "MOBILE",
@@ -185,12 +185,12 @@
           "items": 0,
           "errors": 0
         },
-        "inspectedAt": "2026-11-23T14:03:29.251Z",
-        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=aJNZHhO2qreFwXv0Fmrjrw&utm_medium=link&utm_source=api",
+        "inspectedAt": "2026-11-30T14:56:20.744Z",
+        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=ze66Kq1epEuV8oamSPtHAQ&utm_medium=link&utm_source=api",
         "previous": {
           "verdict": "PASS",
           "coverageState": "Submitted and indexed",
-          "inspectedAt": "2026-11-16T12:28:18.165Z"
+          "inspectedAt": "2026-11-23T14:03:29.251Z"
         }
       },
       "requests": [],
@@ -201,7 +201,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261123-1402-seo",
+        "runId": "20261130-1455-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -233,12 +233,12 @@
           "items": 0,
           "errors": 0
         },
-        "inspectedAt": "2026-11-23T14:04:01.008Z",
-        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=l0vPTkRMltFKTx15TViY8A&utm_medium=link&utm_source=api",
+        "inspectedAt": "2026-11-30T14:56:52.038Z",
+        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=4MqWaU0apSGJpSKajULbqA&utm_medium=link&utm_source=api",
         "previous": {
           "verdict": "PASS",
           "coverageState": "Submitted and indexed",
-          "inspectedAt": "2026-11-16T12:28:49.395Z"
+          "inspectedAt": "2026-11-23T14:04:01.008Z"
         }
       },
       "requests": [],
@@ -249,7 +249,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261123-1402-seo",
+        "runId": "20261130-1455-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -281,12 +281,12 @@
           "items": 0,
           "errors": 0
         },
-        "inspectedAt": "2026-11-23T14:04:32.867Z",
-        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=IaO6QjhGmsOG23c5P2GC7Q&utm_medium=link&utm_source=api",
+        "inspectedAt": "2026-11-30T14:57:23.390Z",
+        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=QfR1lMR1KTGJNNbgREBRQA&utm_medium=link&utm_source=api",
         "previous": {
           "verdict": "PASS",
           "coverageState": "Submitted and indexed",
-          "inspectedAt": "2026-11-16T12:29:20.849Z"
+          "inspectedAt": "2026-11-23T14:04:32.867Z"
         }
       },
       "requests": [],
@@ -297,7 +297,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261123-1402-seo",
+        "runId": "20261130-1455-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -329,12 +329,12 @@
           "items": 0,
           "errors": 0
         },
-        "inspectedAt": "2026-11-23T14:03:22.870Z",
-        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=Ie-cCd8jt3zRIyshXf-ylA&utm_medium=link&utm_source=api",
+        "inspectedAt": "2026-11-30T14:56:14.550Z",
+        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=PUv2bhlM3KRmkqQO2hguKA&utm_medium=link&utm_source=api",
         "previous": {
           "verdict": "PASS",
           "coverageState": "Submitted and indexed",
-          "inspectedAt": "2026-11-16T12:28:11.884Z"
+          "inspectedAt": "2026-11-23T14:03:22.870Z"
         }
       },
       "requests": [],
@@ -345,7 +345,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261123-1402-seo",
+        "runId": "20261130-1455-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -368,7 +368,7 @@
         "indexingState": "INDEXING_ALLOWED",
         "pageFetchState": "SUCCESSFUL",
         "robotsTxtState": "ALLOWED",
-        "lastCrawlTime": "2026-11-12T17:39:20Z",
+        "lastCrawlTime": "2026-11-30T13:40:28Z",
         "googleCanonical": "https://swishquest.com/career-path",
         "userCanonical": "https://swishquest.com/career-path",
         "crawledAs": "MOBILE",
@@ -377,12 +377,12 @@
           "items": 0,
           "errors": 0
         },
-        "inspectedAt": "2026-11-23T14:02:57.251Z",
-        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=f-Z_bgFu4tA1-diwoswViw&utm_medium=link&utm_source=api",
+        "inspectedAt": "2026-11-30T14:55:49.317Z",
+        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=5Y9U_OSvHsYn1Y72UPr1Ag&utm_medium=link&utm_source=api",
         "previous": {
           "verdict": "PASS",
           "coverageState": "Submitted and indexed",
-          "inspectedAt": "2026-11-16T12:27:46.700Z"
+          "inspectedAt": "2026-11-23T14:02:57.251Z"
         }
       },
       "requests": [],
@@ -393,7 +393,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261123-1402-seo",
+        "runId": "20261130-1455-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -425,12 +425,12 @@
           "items": 0,
           "errors": 0
         },
-        "inspectedAt": "2026-11-23T14:04:20.064Z",
-        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=nNRgZlxUMWFamqFrEAhYow&utm_medium=link&utm_source=api",
+        "inspectedAt": "2026-11-30T14:57:10.819Z",
+        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=IbzSD8VSDCejFIJIaLjG4w&utm_medium=link&utm_source=api",
         "previous": {
           "verdict": "PASS",
           "coverageState": "Submitted and indexed",
-          "inspectedAt": "2026-11-16T12:29:08.042Z"
+          "inspectedAt": "2026-11-23T14:04:20.064Z"
         }
       },
       "requests": [],
@@ -441,7 +441,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261123-1402-seo",
+        "runId": "20261130-1455-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -464,7 +464,7 @@
         "indexingState": "INDEXING_ALLOWED",
         "pageFetchState": "SUCCESSFUL",
         "robotsTxtState": "ALLOWED",
-        "lastCrawlTime": "2026-11-10T03:32:23Z",
+        "lastCrawlTime": "2026-11-26T00:17:00Z",
         "googleCanonical": "https://swishquest.com/tictactoe",
         "userCanonical": "https://swishquest.com/tictactoe",
         "crawledAs": "MOBILE",
@@ -473,12 +473,12 @@
           "items": 0,
           "errors": 0
         },
-        "inspectedAt": "2026-11-23T14:04:13.695Z",
-        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=DYp0WZsIJXViJz7kIX6I-A&utm_medium=link&utm_source=api",
+        "inspectedAt": "2026-11-30T14:57:04.720Z",
+        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=lSO5awRaG5_ZqXdNVZ37rg&utm_medium=link&utm_source=api",
         "previous": {
           "verdict": "PASS",
           "coverageState": "Submitted and indexed",
-          "inspectedAt": "2026-11-16T12:29:01.861Z"
+          "inspectedAt": "2026-11-23T14:04:13.695Z"
         }
       },
       "requests": [],
@@ -489,7 +489,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261123-1402-seo",
+        "runId": "20261130-1455-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -521,12 +521,12 @@
           "items": 0,
           "errors": 0
         },
-        "inspectedAt": "2026-11-23T14:03:10.166Z",
-        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=VegiH0lEToZvQV6tRKJxuw&utm_medium=link&utm_source=api",
+        "inspectedAt": "2026-11-30T14:56:01.692Z",
+        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=saHdFOpakIH5pBp37e2YRw&utm_medium=link&utm_source=api",
         "previous": {
           "verdict": "PASS",
           "coverageState": "Submitted and indexed",
-          "inspectedAt": "2026-11-16T12:27:59.342Z"
+          "inspectedAt": "2026-11-23T14:03:10.166Z"
         }
       },
       "requests": [],
@@ -537,7 +537,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261123-1402-seo",
+        "runId": "20261130-1455-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -569,28 +569,28 @@
           "items": 0,
           "errors": 0
         },
-        "inspectedAt": "2026-11-23T14:04:26.506Z",
-        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=NrpqbEN-u-vrYl8g6sHSEA&utm_medium=link&utm_source=api",
+        "inspectedAt": "2026-11-30T14:57:16.990Z",
+        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=KlvHgGTPeKHi099Vuuf7Rw&utm_medium=link&utm_source=api",
         "previous": {
           "verdict": "NEUTRAL",
           "coverageState": "Discovered - currently not indexed",
-          "inspectedAt": "2026-11-16T12:29:14.331Z"
+          "inspectedAt": "2026-11-23T14:04:26.506Z"
         }
       },
       "requests": [],
       "indexnow": null,
       "decision": {
-        "runId": "20261123-1402-seo",
+        "runId": "20261130-1455-seo",
         "kind": "wait",
-        "ref": "SEO-20261123-1402-seo-002",
-        "recheckAfter": "2026-12-07"
+        "ref": "SEO-20261130-1455-seo-002",
+        "recheckAfter": "2026-12-14"
       }
     },
     "https://swishquest.com/privacy": {
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261123-1402-seo",
+        "runId": "20261130-1455-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -622,12 +622,12 @@
           "items": 0,
           "errors": 0
         },
-        "inspectedAt": "2026-11-23T14:03:41.983Z",
-        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=z0erxkd9euZHjhnE9dnJTA&utm_medium=link&utm_source=api",
+        "inspectedAt": "2026-11-30T14:56:33.340Z",
+        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=tZJBFMQjxdfd5JrFcm8pBQ&utm_medium=link&utm_source=api",
         "previous": {
           "verdict": "PASS",
           "coverageState": "Submitted and indexed",
-          "inspectedAt": "2026-11-16T12:28:30.804Z"
+          "inspectedAt": "2026-11-23T14:03:41.983Z"
         }
       },
       "requests": [],
@@ -638,7 +638,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261123-1402-seo",
+        "runId": "20261130-1455-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -661,7 +661,7 @@
         "indexingState": "INDEXING_ALLOWED",
         "pageFetchState": "SUCCESSFUL",
         "robotsTxtState": "ALLOWED",
-        "lastCrawlTime": "2026-11-14T02:26:19Z",
+        "lastCrawlTime": "2026-11-30T14:00:47Z",
         "googleCanonical": "https://swishquest.com/terms",
         "userCanonical": "https://swishquest.com/terms",
         "crawledAs": "MOBILE",
@@ -670,12 +670,12 @@
           "items": 0,
           "errors": 0
         },
-        "inspectedAt": "2026-11-23T14:04:07.366Z",
-        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=D1v5HXsgS0PPeVzVIXmi_g&utm_medium=link&utm_source=api",
+        "inspectedAt": "2026-11-30T14:56:58.310Z",
+        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=s-zRandklDRzcRv58bzaSg&utm_medium=link&utm_source=api",
         "previous": {
           "verdict": "PASS",
           "coverageState": "Submitted and indexed",
-          "inspectedAt": "2026-11-16T12:28:55.706Z"
+          "inspectedAt": "2026-11-23T14:04:07.366Z"
         }
       },
       "requests": [],
@@ -686,7 +686,7 @@
       "inSitemap": false,
       "expectNoindex": true,
       "audit": {
-        "runId": "20261123-1402-seo",
+        "runId": "20261130-1455-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -718,20 +718,20 @@
           "items": 0,
           "errors": 0
         },
-        "inspectedAt": "2026-11-23T14:02:50.871Z",
-        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=_E_TJrSlX-sg6TdKRAYYBg&utm_medium=link&utm_source=api",
+        "inspectedAt": "2026-11-30T14:55:43.134Z",
+        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=feSVd6FflLHKGYcSgVnweg&utm_medium=link&utm_source=api",
         "previous": {
           "verdict": "NEUTRAL",
           "coverageState": "URL is unknown to Google",
-          "inspectedAt": "2026-11-16T12:27:40.485Z"
+          "inspectedAt": "2026-11-23T14:02:50.871Z"
         }
       },
       "requests": [],
       "indexnow": null,
       "decision": {
-        "runId": "20261123-1402-seo",
+        "runId": "20261130-1455-seo",
         "kind": "none",
-        "ref": "SEO-20261123-1402-seo-001",
+        "ref": "SEO-20261130-1455-seo-001",
         "recheckAfter": null
       }
     },
@@ -739,7 +739,7 @@
       "inSitemap": false,
       "expectNoindex": true,
       "audit": {
-        "runId": "20261123-1402-seo",
+        "runId": "20261130-1455-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -771,20 +771,20 @@
           "items": 0,
           "errors": 0
         },
-        "inspectedAt": "2026-11-23T14:03:48.310Z",
-        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=j-iyP1nbZaPoZKZyFrBKxQ&utm_medium=link&utm_source=api",
+        "inspectedAt": "2026-11-30T14:56:39.761Z",
+        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=DZKVCxlb0oaF9QkmBeYFNA&utm_medium=link&utm_source=api",
         "previous": {
           "verdict": "NEUTRAL",
           "coverageState": "URL is unknown to Google",
-          "inspectedAt": "2026-11-16T12:28:36.979Z"
+          "inspectedAt": "2026-11-23T14:03:48.310Z"
         }
       },
       "requests": [],
       "indexnow": null,
       "decision": {
-        "runId": "20261123-1402-seo",
+        "runId": "20261130-1455-seo",
         "kind": "none",
-        "ref": "SEO-20261123-1402-seo-001",
+        "ref": "SEO-20261130-1455-seo-001",
         "recheckAfter": null
       }
     },
@@ -792,7 +792,7 @@
       "inSitemap": false,
       "expectNoindex": true,
       "audit": {
-        "runId": "20261123-1402-seo",
+        "runId": "20261130-1455-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -824,20 +824,20 @@
           "items": 0,
           "errors": 0
         },
-        "inspectedAt": "2026-11-23T14:03:16.524Z",
-        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=yWaQ11y0OgixxKZGoQ1arw&utm_medium=link&utm_source=api",
+        "inspectedAt": "2026-11-30T14:56:07.930Z",
+        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=hJHkmsPfOQtMa2Ju-G9aKg&utm_medium=link&utm_source=api",
         "previous": {
           "verdict": "NEUTRAL",
           "coverageState": "URL is unknown to Google",
-          "inspectedAt": "2026-11-16T12:28:05.515Z"
+          "inspectedAt": "2026-11-23T14:03:16.524Z"
         }
       },
       "requests": [],
       "indexnow": null,
       "decision": {
-        "runId": "20261123-1402-seo",
+        "runId": "20261130-1455-seo",
         "kind": "none",
-        "ref": "SEO-20261123-1402-seo-001",
+        "ref": "SEO-20261130-1455-seo-001",
         "recheckAfter": null
       }
     },
@@ -845,7 +845,7 @@
       "inSitemap": false,
       "expectNoindex": true,
       "audit": {
-        "runId": "20261123-1402-seo",
+        "runId": "20261130-1455-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -877,20 +877,20 @@
           "items": 0,
           "errors": 0
         },
-        "inspectedAt": "2026-11-23T14:03:03.796Z",
-        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=_MWF-N8XYd6uWefTdDprNw&utm_medium=link&utm_source=api",
+        "inspectedAt": "2026-11-30T14:55:55.486Z",
+        "link": "https://search.google.com/search-console/inspect?resource_id=sc-domain:swishquest.com&id=2MLeMzUP4dIiFGF8eZQcAg&utm_medium=link&utm_source=api",
         "previous": {
           "verdict": "NEUTRAL",
           "coverageState": "URL is unknown to Google",
-          "inspectedAt": "2026-11-16T12:27:53.029Z"
+          "inspectedAt": "2026-11-23T14:03:03.796Z"
         }
       },
       "requests": [],
       "indexnow": null,
       "decision": {
-        "runId": "20261123-1402-seo",
+        "runId": "20261130-1455-seo",
         "kind": "none",
-        "ref": "SEO-20261123-1402-seo-001",
+        "ref": "SEO-20261130-1455-seo-001",
         "recheckAfter": null
       }
     }
@@ -926,6 +926,15 @@
     {
       "runId": "20261123-1402-seo",
       "at": "2026-11-23T14:02:32.427Z",
+      "status": "ok",
+      "indexed": 13,
+      "notIndexed": 1,
+      "failedChecks": 0,
+      "cards": 0
+    },
+    {
+      "runId": "20261130-1455-seo",
+      "at": "2026-11-30T14:55:25.714Z",
       "status": "ok",
       "indexed": 13,
       "notIndexed": 1,
