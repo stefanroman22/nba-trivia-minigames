@@ -1,0 +1,24 @@
+{
+  "updatedAt": "2026-12-07T08:35:37.585Z",
+  "tickets": [
+    {
+      "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
+      "title": "UI: Online Tic-Tac-Toe: the decided board and You win! / Draw! banner is replaced by the results at once (+3)",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "frontend",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "migrated 2026-12-07, was ui-check fp:c97e4ae4239a,1f93576360b3,0a9ca32af74c,faa7eb801d7c ids:UIC-20261101-0226-001,UIC-20261101-0226-003,UIC-20261101-0226-006,UIC-20261101-0226-007 run:20261101-0226",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-07T08:35:37.585Z",
+      "updatedAt": "2026-12-07T08:35:37.585Z",
+      "doneAt": ""
+    }
+  ]
+}
