@@ -1,0 +1,21 @@
+{
+  "id": "seo-20261207T1442Z",
+  "division": "seo",
+  "name": "seo-weekly",
+  "startedAt": "2026-12-07T14:42:12.380Z",
+  "finishedAt": "2026-12-07T14:45:27.665Z",
+  "status": "ok",
+  "summary": "The weekly SEO check looked at 18 pages (13 indexed by Google, 1 not) and found no problem and 1 thing needs you (docs/seo/owner-actions.md).",
+  "counts": {
+    "pages": 18,
+    "indexed": 13,
+    "notIndexed": 1,
+    "problems": 0,
+    "filed": 0,
+    "ownerActions": 1
+  },
+  "items": [],
+  "needsOwner": 1,
+  "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/47844926980",
+  "notes": []
+}
