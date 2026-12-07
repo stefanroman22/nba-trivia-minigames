@@ -1,0 +1,434 @@
+{
+  "teen-masking|/series-winner|.om-matchup .om-pc-tag": {
+    "key": "5d9d7ae6d0be",
+    "card": "3fa2cfb1-c595-8138-be07-fc895477bb2b",
+    "status": "To Do",
+    "decision": "skip",
+    "run": "20261014-1153x",
+    "at": "2026-10-15T19:07:21.784Z",
+    "id": "UIC-20261014-1153-001"
+  },
+  "teen-masking|/series-winner|.om-stage--results .om-pc-tag": {
+    "key": "193af9d6b382",
+    "card": "3fa2cfb1-c595-8138-be07-fc895477bb2b",
+    "status": "To Do",
+    "decision": "skip",
+    "run": "20261014-1153x",
+    "at": "2026-10-15T19:07:21.784Z",
+    "id": "UIC-20261014-1153-002"
+  },
+  "color-contrast|/|.is-active > .seg-label": {
+    "key": "b2fd8634a5f3",
+    "card": "3fa2cfb1-c595-810d-b055-d15b09fccd24",
+    "status": "To Do",
+    "decision": "skip:open",
+    "run": "20261016-0003",
+    "at": "2026-10-15T22:02:37.077Z",
+    "id": "UIC-20261014-1153-004"
+  },
+  "link-in-text-block|/privacy|p:nth-child(5) > a": {
+    "key": "a99ac3cd6103",
+    "card": "3fa2cfb1-c595-810d-b055-d15b09fccd24",
+    "status": "To Do",
+    "decision": "skip:open",
+    "run": "20261016-0003",
+    "at": "2026-10-15T22:02:37.077Z",
+    "id": "UIC-20261014-1153-008"
+  },
+  "double-transition|/name-logo|#root > div": {
+    "key": "ec0d3b49cc1a",
+    "card": "3fa2cfb1-c595-817e-baac-d0c0778dcfee",
+    "status": "To Do",
+    "decision": "skip:open",
+    "run": "20261016-0003",
+    "at": "2026-10-15T22:02:37.077Z",
+    "id": "UIC-20261014-1153-007"
+  },
+  "cls|/|document": {
+    "key": "13d58347bdcd",
+    "card": "3fa2cfb1-c595-81bc-8390-ed160a9a99e9",
+    "status": "To Do",
+    "decision": "skip:open",
+    "run": "20261016-0003",
+    "at": "2026-10-15T22:02:37.077Z",
+    "id": "UIC-20261014-1153-003"
+  },
+  "advisory|/api/signup|x-forwarded-for": {
+    "key": "5850dbc01b06",
+    "card": "3fb2cfb1-c595-819e-b41c-fa2287d364ff",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261016-0918-logic",
+    "at": "2026-10-16T06:28:00.683Z",
+    "id": "UIC-20261016-0918-logic-001"
+  },
+  "advisory|/trivia/log-session|log-session-replay": {
+    "key": "f73b9b7aa5db",
+    "card": "3fb2cfb1-c595-8186-ab8b-ddf2362656ce",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261016-0918-logic",
+    "at": "2026-10-16T06:28:00.683Z",
+    "id": "UIC-20261016-0918-logic-002"
+  },
+  "server-error|/api/signup|POST /api/signup/ password: 12345678 (JSON number)": {
+    "key": "6e09e83a7aef",
+    "card": "3fb2cfb1-c595-81af-95b2-fb3e3d1d1ced",
+    "status": "QA",
+    "decision": "skip:open",
+    "run": "20261017-0350-logic",
+    "at": "2026-10-17T01:02:20.647Z",
+    "id": "UIC-20261017-0350-logic-001"
+  },
+  "validation-gap|/api/signup|POST /api/signup/ password: similar to the username": {
+    "key": "930c46515412",
+    "card": "3fb2cfb1-c595-81af-95b2-fb3e3d1d1ced",
+    "status": "QA",
+    "decision": "skip:open",
+    "run": "20261017-0350-logic",
+    "at": "2026-10-17T01:02:20.647Z",
+    "id": "UIC-20261017-0350-logic-002"
+  },
+  "match-flow|/wordle|div.stage-inner > div > div.om > div.om-stage": {
+    "key": "ce3c6347e7df",
+    "card": "4042cfb1-c595-8183-b711-ee1a01d4d6d2",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261025-0128",
+    "at": "2026-10-25T05:35:10.206Z",
+    "id": "UIC-20261025-0128-001"
+  },
+  "stage-resized|/who-are-ya|.stage-shell": {
+    "key": "7bca3cf8340f",
+    "card": "4042cfb1-c595-8116-8aa3-d7c11e2a2e9e",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261025-0128",
+    "at": "2026-10-25T05:35:10.206Z",
+    "id": "UIC-20261025-0128-007"
+  },
+  "a11y|/|.lb-row:nth-child(1) > span:nth-child(2)": {
+    "key": "32d0cd02bed5",
+    "card": "4042cfb1-c595-81ac-bb4a-e83020c1df0d",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261025-0128",
+    "at": "2026-10-25T05:35:10.206Z",
+    "id": "UIC-20261025-0128-002"
+  },
+  "tap-target|/|div > div.engage-strip > div.lb-card > div.lb-head > button.lb-viewall": {
+    "key": "85ef3f879796",
+    "card": "4042cfb1-c595-81ac-bb4a-e83020c1df0d",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261025-0128",
+    "at": "2026-10-25T05:35:10.206Z",
+    "id": "UIC-20261025-0128-010"
+  },
+  "stage-resized|/contexto|.stage-shell": {
+    "key": "883e0d73ce88",
+    "card": "4042cfb1-c595-81ca-bccb-f099a0d01590",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261025-0128",
+    "at": "2026-10-25T05:35:10.206Z",
+    "id": "UIC-20261025-0128-003"
+  },
+  "clipped|/series-winner|aside.rail > div.rail-list > button.rail-item.is-active > span.rail-meta > span.rail-name": {
+    "key": "e2ad57eebf56",
+    "card": "4042cfb1-c595-81ca-bccb-f099a0d01590",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261025-0128",
+    "at": "2026-10-25T05:35:10.206Z",
+    "id": "UIC-20261025-0128-008"
+  },
+  "tap-target|/contexto|div > div.stage-inner > div > div.playing-wrap > button.exit-link.is-report": {
+    "key": "e096f6ff0238",
+    "card": "4042cfb1-c595-81ca-bccb-f099a0d01590",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261025-0128",
+    "at": "2026-10-25T05:35:10.206Z",
+    "id": "UIC-20261025-0128-013"
+  },
+  "stage-resized|/guess-mvps|.stage-shell": {
+    "key": "46220f9b87f6",
+    "card": "4042cfb1-c595-81ca-bccb-f099a0d01590",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261025-0128",
+    "at": "2026-10-25T05:35:10.206Z",
+    "id": "UIC-20261025-0128-004"
+  },
+  "tap-target|/guess-mvps|div.stage-inner > div > div > div > button.report-link": {
+    "key": "da7fc245a45a",
+    "card": "4042cfb1-c595-81ca-bccb-f099a0d01590",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261025-0128",
+    "at": "2026-10-25T05:35:10.206Z",
+    "id": "UIC-20261025-0128-014"
+  },
+  "stage-resized|/series-winner|.stage-shell": {
+    "key": "fd3e1eb0c8e1",
+    "card": "4042cfb1-c595-81ca-bccb-f099a0d01590",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261025-0128",
+    "at": "2026-10-25T05:35:10.206Z",
+    "id": "UIC-20261025-0128-005"
+  },
+  "tap-target|/series-winner|div.stage-inner > div > div > div > button.report-link": {
+    "key": "8cb5090938e9",
+    "card": "4042cfb1-c595-81ca-bccb-f099a0d01590",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261025-0128",
+    "at": "2026-10-25T05:35:10.206Z",
+    "id": "UIC-20261025-0128-015"
+  },
+  "stage-resized|/starting-five|.stage-shell": {
+    "key": "3cc2215d9f03",
+    "card": "4042cfb1-c595-81ca-bccb-f099a0d01590",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261025-0128",
+    "at": "2026-10-25T05:35:10.206Z",
+    "id": "UIC-20261025-0128-006"
+  },
+  "tap-target|/starting-five|div > div.stage-inner > div > div.playing-wrap > button.exit-link.is-report": {
+    "key": "8ef133623701",
+    "card": "4042cfb1-c595-81ca-bccb-f099a0d01590",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261025-0128",
+    "at": "2026-10-25T05:35:10.206Z",
+    "id": "UIC-20261025-0128-016"
+  },
+  "feedback-missing|/tictactoe|.feedback-slot > *": {
+    "key": "cffa7fd07a97",
+    "card": "4042cfb1-c595-81ca-bccb-f099a0d01590",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261025-0128",
+    "at": "2026-10-25T05:35:10.206Z",
+    "id": "UIC-20261025-0128-011"
+  },
+  "stage-resized|/tictactoe|.stage-shell": {
+    "key": "1f93576360b3",
+    "card": "40b2cfb1-c595-8122-ba4c-e73d3772ad8d",
+    "status": "To Do",
+    "decision": "skip:open",
+    "run": "20261129-0354",
+    "at": "2026-11-29T05:10:51.402Z",
+    "id": "UIC-20261129-0354-003"
+  },
+  "tap-target|/tictactoe|div > div.stage-inner > div > div.playing-wrap > button.exit-link.is-report": {
+    "key": "b71ccf82f337",
+    "card": "4042cfb1-c595-81ca-bccb-f099a0d01590",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261025-0128",
+    "at": "2026-10-25T05:35:10.206Z",
+    "id": "UIC-20261025-0128-017"
+  },
+  "tap-target|/who-would-win|div > div.stage-inner > div > div.playing-wrap > button.exit-link.is-report": {
+    "key": "7989118628f8",
+    "card": "4042cfb1-c595-81ca-bccb-f099a0d01590",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261025-0128",
+    "at": "2026-10-25T05:35:10.206Z",
+    "id": "UIC-20261025-0128-018"
+  },
+  "tap-target|/wordle|div > div.stage-inner > div > div.playing-wrap > button.exit-link.is-report": {
+    "key": "b3d648750d42",
+    "card": "4042cfb1-c595-81ca-bccb-f099a0d01590",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261025-0128",
+    "at": "2026-10-25T05:35:10.206Z",
+    "id": "UIC-20261025-0128-019"
+  },
+  "clipped|/starting-five|div.ar > div.ar-board > div.s5-cards > div.s5-card.is-correct:nth-of-type(2) > span.s5-card-pos": {
+    "key": "219d334f8319",
+    "card": "4042cfb1-c595-81ca-bccb-f099a0d01590",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261025-0128",
+    "at": "2026-10-25T05:35:10.206Z",
+    "id": "UIC-20261025-0128-020"
+  },
+  "clipped|/starting-five|div.gf > div.gf-board > div.s5-cards > div.s5-card:nth-of-type(2) > span.s5-card-pos": {
+    "key": "4f5e7e5dcf57",
+    "card": "4042cfb1-c595-81ca-bccb-f099a0d01590",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261025-0128",
+    "at": "2026-10-25T05:35:10.206Z",
+    "id": "UIC-20261025-0128-021"
+  },
+  "slow-action|/|log in success - > nav avatar usable": {
+    "key": "1c7ef966a0de",
+    "card": "40b2cfb1-c595-8195-80a6-c0fee09c78a9",
+    "status": "To Do",
+    "decision": "regression",
+    "run": "20261101-0226",
+    "at": "2026-11-01T04:17:15.109Z",
+    "id": "UIC-20261101-0226-002"
+  },
+  "duel-banner|/tictactoe|.ttt-banner": {
+    "key": "c97e4ae4239a",
+    "card": "40b2cfb1-c595-8122-ba4c-e73d3772ad8d",
+    "status": "To Do",
+    "decision": "skip:open",
+    "run": "20261129-0354",
+    "at": "2026-11-29T05:10:51.402Z",
+    "id": "UIC-20261129-0354-001"
+  },
+  "notice-covers|/tictactoe|.om-notice": {
+    "key": "0a9ca32af74c",
+    "card": "40b2cfb1-c595-8122-ba4c-e73d3772ad8d",
+    "status": "To Do",
+    "decision": "skip:open",
+    "run": "20261129-0354",
+    "at": "2026-11-29T05:10:51.402Z",
+    "id": "UIC-20261129-0354-002"
+  },
+  "tap-target|/series-winner|div.stage-inner > div > div.om > div.om-stage.om-stage--results > button.om-exit": {
+    "key": "faa7eb801d7c",
+    "card": "40b2cfb1-c595-8122-ba4c-e73d3772ad8d",
+    "status": "To Do",
+    "decision": "regression",
+    "run": "20261101-0226",
+    "at": "2026-11-01T04:17:15.109Z",
+    "id": "UIC-20261101-0226-007"
+  },
+  "clipped|/series-winner|div.fp > div.fp-body > div.fp-meta > strong.fp-meta-game > span.fp-meta-name": {
+    "key": "113fe2205828",
+    "card": "40b2cfb1-c595-81e0-9b27-fd889cb7f6ef",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261101-0226",
+    "at": "2026-11-01T04:17:15.109Z",
+    "id": "UIC-20261101-0226-004"
+  },
+  "cls|/name-logo|div#root > footer.site-footer": {
+    "key": "92a769293f8c",
+    "card": "40b2cfb1-c595-811b-8202-c8cffdb076f4",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261101-0226",
+    "at": "2026-11-01T04:17:15.109Z",
+    "id": "UIC-20261101-0226-005"
+  },
+  "check-bug|env|ttt-feedback-recorder-race": {
+    "key": "5159f119d7ce",
+    "card": "40b2cfb1-c595-81f4-839e-e59802751810",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261101-0226",
+    "at": "2026-11-01T04:17:25.046Z"
+  },
+  "check-bug|env|rooms-join-throttle-window": {
+    "key": "996e1ff2696e",
+    "card": "4122cfb1-c595-8197-bcc1-f7060126d64f",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261108-0236-logic",
+    "at": "2026-11-08T02:40:56.720Z"
+  },
+  "match-flow|/series-winner|.om-stage--play": {
+    "key": "5f5a13f0ef8d",
+    "card": "40b2cfb1-c595-8122-ba4c-e73d3772ad8d",
+    "status": "To Do",
+    "decision": "skip:open",
+    "run": "20261108-0241",
+    "at": "2026-11-08T04:27:26.090Z",
+    "id": "UIC-20261108-0241-003"
+  },
+  "tap-target|/name-logo|div.stage-inner > div > div.om > div.om-stage.om-stage--play > button.om-exit": {
+    "key": "829b010e0b60",
+    "card": "40b2cfb1-c595-8122-ba4c-e73d3772ad8d",
+    "status": "To Do",
+    "decision": "skip:open",
+    "run": "20261129-0354",
+    "at": "2026-11-29T05:10:51.402Z",
+    "id": "UIC-20261129-0354-004"
+  },
+  "check-bug|spec|latency-rank-up-modal": {
+    "key": "44ed9d72df0b",
+    "card": "4122cfb1-c595-81fb-a9a5-fa4bc0fcf861",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261108-0241",
+    "at": "2026-11-08T04:27:27.235Z"
+  },
+  "stage-resized|/fan-favorites|.stage-shell": {
+    "key": "d8200859dbc2",
+    "card": "4192cfb1-c595-814b-9aa6-e448be78483d",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261115-0256",
+    "at": "2026-11-15T04:25:50.672Z",
+    "id": "UIC-20261115-0256-001"
+  },
+  "check-bug|env|waya-photo-cdn-blocked": {
+    "key": "6f635af7305e",
+    "card": "4192cfb1-c595-81df-a0ea-d632ec51cb2e",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261115-0256",
+    "at": "2026-11-15T04:25:53.792Z"
+  },
+  "check-bug|spec|mp-rank-up-modal": {
+    "key": "0b82eab62797",
+    "card": "4192cfb1-c595-816a-b24d-ef0e70e811e3",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261115-0256",
+    "at": "2026-11-15T04:25:53.792Z"
+  },
+  "check-bug|spec|signup-numeric-row-similar-to-username": {
+    "key": "47fc12d5559c",
+    "card": "4202cfb1-c595-81ff-830e-c38ae5dd65a0",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261122-0320-logic",
+    "at": "2026-11-22T03:22:48.621Z"
+  },
+  "clipped|/fan-favorites|div.gf > div.gf-board > div.ff-board > div.ff-slot.is-hit:nth-of-type(10) > span.ff-answer": {
+    "key": "2968b642e02e",
+    "card": "4202cfb1-c595-811d-9cbe-daa525ee2212",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261122-0322",
+    "at": "2026-11-22T04:40:28.434Z",
+    "id": "UIC-20261122-0322-003"
+  },
+  "check-bug|spec|waya-photo-none-in-map": {
+    "key": "dcdc065fe223",
+    "card": "4192cfb1-c595-81df-a0ea-d632ec51cb2e",
+    "status": "QA",
+    "decision": "skip:open",
+    "run": "20261129-0354",
+    "at": "2026-11-29T05:10:52.634Z"
+  },
+  "check-bug|env|mp-clipped-autoheight-glide": {
+    "key": "04891ec7a879",
+    "card": "4202cfb1-c595-813a-a44b-f3d1f73b8836",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261122-0322",
+    "at": "2026-11-22T04:40:31.433Z"
+  },
+  "check-bug|env|mp-resume-chip-race": {
+    "key": "7a9ed527b31c",
+    "card": "4202cfb1-c595-8165-bf1d-e3494807dbe9",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261122-0322",
+    "at": "2026-11-22T04:40:31.433Z"
+  }
+}
