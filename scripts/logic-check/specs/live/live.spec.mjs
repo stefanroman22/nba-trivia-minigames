@@ -218,7 +218,7 @@ test('[LC-LIVE-05] Google sign-in: the GIS script loads, the shipped client id i
       const r = await api.get(abs(baseURL, c)).catch(() => null);
       if (!r) continue;
       if (r.text.includes(clientId)) { shipped = true; break; }
-      for (const m of r.text.matchAll(/static\/chunks\/[\w.~-]+\.js/g)) if (!chunks.some((x) => x.includes(m[0]))) lazy.add(m[0]);
+      for (const m of r.text.matchAll(/static\/(?:[\w-]+\/)?chunks\/[\w.~-]+\.js/g)) if (!chunks.some((x) => x.includes(m[0]))) lazy.add(m[0]);
     }
     for (const c of shipped ? [] : [...lazy].slice(0, 60)) {
       const r = await api.get(abs(baseURL, `/_next/${c}`)).catch(() => null);
