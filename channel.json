@@ -1,14 +1,17 @@
 {
-  "blocks": [
+  "blocks": [],
+  "deferred": [],
+  "resolved": [
     {
       "service": "auth",
       "by": "LC-LIVE-05",
       "finding": "UIC-20261207-0859-logic-001",
       "card": "t-20261207-logic-check-lc-live-05-fails-on-the",
       "runId": "20261207-0859-logic",
-      "since": "2026-12-07T09:00:04.753Z"
+      "since": "2026-12-07T09:00:04.753Z",
+      "resolvedAt": "2026-12-07T09:16:01.469Z",
+      "commit": "26faebeda7db7fc8c4fd89075684674f1258f1a6",
+      "how": "fix on main"
     }
-  ],
-  "deferred": [],
-  "resolved": []
+  ]
 }
