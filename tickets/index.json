@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:36:32.450Z",
+  "updatedAt": "2026-12-07T08:36:34.512Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -531,6 +531,25 @@
       "model": "",
       "createdAt": "2026-12-07T08:36:32.450Z",
       "updatedAt": "2026-12-07T08:36:32.450Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261207-difficulty-t1-record-the-level-of-every",
+      "title": "Difficulty T1: record the level of every finished game",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "fullstack",
+      "difficulty": "",
+      "target": "dev",
+      "source": "difficulty-plan 2026-12-07",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-07T08:36:34.512Z",
+      "updatedAt": "2026-12-07T08:36:34.512Z",
       "doneAt": ""
     }
   ]
