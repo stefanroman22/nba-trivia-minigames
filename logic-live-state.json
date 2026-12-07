@@ -1,13 +1,9 @@
 {
-  "lastOutcome": "fail",
-  "consecutiveFailures": 2,
-  "failing": [
-    "LC-LIVE-05"
-  ],
-  "cards": [
-    "LC-LIVE-05"
-  ],
-  "action": "cards",
-  "runId": "20261207-0859-logic",
-  "at": "2026-12-07T09:00:02.565Z"
+  "lastOutcome": "pass",
+  "consecutiveFailures": 0,
+  "failing": [],
+  "cards": [],
+  "action": "none",
+  "runId": "20261207-0914-logic",
+  "at": "2026-12-07T09:14:53.446Z"
 }
