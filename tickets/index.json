@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:40:27.779Z",
+  "updatedAt": "2026-12-07T08:40:29.320Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -37,25 +37,6 @@
       "model": "",
       "createdAt": "2026-12-07T08:35:49.748Z",
       "updatedAt": "2026-12-07T08:35:49.748Z",
-      "doneAt": ""
-    },
-    {
-      "id": "t-20261207-check-bug-mp-res-01-resume-check",
-      "title": "[check-bug] MP-RES-01: resume check expects the 'Reconnecting' chip text, a sub-second SwapText state the rec…",
-      "status": "QA",
-      "priority": "P1",
-      "category": "pipeline",
-      "difficulty": "standard",
-      "target": "dev",
-      "source": "check-bug fp:7a9ed527b31c cb:MP-RES-01; checker:ui run:20261122-0322",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/check-bug-mp-res-01-resume",
-      "commit": "e444f8c88e785023f79692de74a3b29b074f1158",
-      "model": "",
-      "createdAt": "2026-12-07T08:35:53.924Z",
-      "updatedAt": "2026-12-07T08:35:53.924Z",
       "doneAt": ""
     },
     {
@@ -570,6 +551,25 @@
       "createdAt": "2026-12-07T08:36:49.064Z",
       "updatedAt": "2026-12-07T08:36:49.064Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261207-check-bug-mp-res-01-resume-check",
+      "title": "[check-bug] MP-RES-01: resume check expects the 'Reconnecting' chip text, a sub-second SwapText state the rec…",
+      "status": "Done",
+      "priority": "P1",
+      "category": "pipeline",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "check-bug fp:7a9ed527b31c cb:MP-RES-01; checker:ui run:20261122-0322",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/check-bug-mp-res-01-resume",
+      "commit": "e444f8c88e785023f79692de74a3b29b074f1158",
+      "model": "",
+      "createdAt": "2026-12-07T08:35:53.924Z",
+      "updatedAt": "2026-12-07T08:40:29.320Z",
+      "doneAt": "2026-12-07T08:40:29.320Z"
     },
     {
       "id": "t-20261207-check-bug-mp-match-01-mp-prop-02",
