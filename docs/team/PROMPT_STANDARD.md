@@ -1,6 +1,6 @@
 # Prompt standard
 
-How every task in this project is written before an agent works on it: a Notion card, a brief
+How every task in this project is written before an agent works on it: a board ticket, a brief
 (`scripts/team/brief.mjs`), a ticket filed by the marketing team or the testers, and any prompt one agent
 writes for another. The evidence behind each rule is in
 `docs/team/research/2026-12-07-prompting-and-agent-loops.md`; re-read that file and this one at every

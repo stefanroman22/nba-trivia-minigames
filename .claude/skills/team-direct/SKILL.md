@@ -1,13 +1,13 @@
 ---
 name: team-direct
-description: Direct mode of the team pipeline — build → verify → review on the CURRENT branch from a run dir that scripts/team/direct.mjs prepared, no Notion, no Slack, no commit, no push. Invoked headless by scripts/security/run.mjs (the security gate's auto-fix on a PR branch). Argument: the run slug.
+description: Direct mode of the team pipeline — build → verify → review on the CURRENT branch from a run dir that scripts/team/direct.mjs prepared, no board, no inbox, no commit, no push. Invoked headless by scripts/security/run.mjs (the security gate's auto-fix on a PR branch). Argument: the run slug.
 ---
 
 # Team Direct
 
-You are the orchestrator of one card that did not come from Notion. Same rules as `team-run` (you never write product
+You are the orchestrator of one card that did not come from the board. Same rules as `team-run` (you never write product
 code; scripts do the mechanical steps; every spawn names its model; failures go back to the engine that wrote the code),
-minus everything around the card: **no intake, no Notion, no Slack, no worktree, no QA browser, no commit, no push.**
+minus everything around the card: **no intake, no board, no inbox, no worktree, no QA browser, no commit, no push.**
 The caller commits and pushes what you leave in the working tree.
 
 `<slug>` = your argument. `<repo>` = your cwd, which is the checkout of the branch being fixed (work there, never switch
@@ -40,7 +40,7 @@ previous round, or verify prints `sameFirstError: true` → stop with `DIRECT-FA
 
 ## Rules
 - NEVER `git commit`, `git push`, `git checkout`/`switch`, `git stash`, or `--force` anything. Never call
-  `scripts/notion.mjs` or `scripts/slack.mjs`.
+  `scripts/board.mjs` or `scripts/notify.mjs`.
 - Install nothing; the caller prepared `node_modules` and `backend/.venv`.
 - Money is a human decision: a fix that needs a paid service or plan → `DIRECT-FAIL needs a paid service: <what>`.
 

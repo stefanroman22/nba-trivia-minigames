@@ -1,16 +1,18 @@
 name: Main Sync
-# After the owner merges dev → main, flip every QA card whose commit is now on main to Done.
-# The only code path allowed to set Done (docs/team/PIPELINE.md §4).
+# After a push to main (a merge of a relay PR, a hotfix, an agent's push with its own credentials), flip every QA ticket
+# whose commit is now on main to Done on the board (branch team-state, scripts/board.mjs; docs/team/BOARD.md). The
+# only code path allowed to set Done besides the promote job of dev-ci.yml (docs/team/PIPELINE.md §4).
 on:
   push:
     branches: [main]
+concurrency:
+  group: main-sync
+  cancel-in-progress: false
 jobs:
   sync:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
-    env:
-      NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+      contents: write # the board branch team-state only (board.mjs pushes it with the checkout's token)
     steps:
       - uses: actions/checkout@v5
         with:
@@ -18,13 +20,13 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 20
-      - name: Promote QA cards whose commit is on main
+      - name: Mark QA tickets whose commit is on main Done
         run: |
           set -euo pipefail
-          node scripts/notion.mjs list-qa | jq -r '.[] | "\(.id) \(.commit)"' | while read -r id sha; do
-            [ -z "$sha" ] && { echo "skip $id: no Commit"; continue; }
+          node scripts/board.mjs list-qa | jq -r '.[] | "\(.id) \(.commit)"' | while read -r id sha; do
+            [ -z "$sha" ] && { echo "skip $id: no commit"; continue; }
             if git merge-base --is-ancestor "$sha" HEAD 2>/dev/null; then
-              node scripts/notion.mjs mark-done "$id" && echo "done: $id ($sha)"
+              node scripts/board.mjs mark-done "$id" && echo "done: $id ($sha)"
             else
               echo "not on main yet: $id ($sha)"
             fi

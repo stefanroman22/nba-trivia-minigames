@@ -1,0 +1,101 @@
+// node --test scripts/team/intake.test.mjs — intake.mjs on the board (BOARD_DIR, no network). The scripts are copied
+// into a temporary root so the run dirs (.team/run) of this checkout are never touched.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+function setup() {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "intake-test-"));
+  const root = path.join(dir, "root");
+  for (const p of ["scripts/lib", "scripts/team", "scripts/board.mjs", "scripts/notify.mjs", "scripts/check-core/lib", ".claude/team/config.json"]) {
+    mkdirSync(path.dirname(path.join(root, p)), { recursive: true });
+    cpSync(path.join(REPO, p), path.join(root, p), { recursive: true });
+  }
+  const env = { ...process.env, BOARD_DIR: path.join(dir, "board"), TEAM_ATTACH_DIR: path.join(root, ".team/attachments") };
+  delete env.TEAM_PIPELINE_RUN; delete env.TEAM_ONLY;
+  const run = (script, args) => spawnSync(process.execPath, [path.join(root, script), ...args], { cwd: root, encoding: "utf8", env });
+  const board = (...a) => { const r = run("scripts/board.mjs", a); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+  const file = (name, text) => { const p = path.join(dir, name); writeFileSync(p, text); return p; };
+  const create = (title, ...flags) => JSON.parse(board("create-card", title, "--body-file", file("b.md", `## Goal\n${title}\n`), ...flags)).id;
+  return { dir, root, run, board, file, create, done: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+test("intake picks from the board's queue, P0 first, and writes card.json with the spec", () => {
+  const t = setup();
+  try {
+    t.create("Tidy the footer", "--priority", "P2", "--category", "frontend");
+    const p0 = t.create("Fix the api health route", "--priority", "P0", "--category", "backend");
+    const r = t.run("scripts/team/intake.mjs", ["--remaining", "90", "--lanes", "1"]);
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.picks[0].id, p0);
+    assert.equal(out.leftTodo, 2);
+    const card = JSON.parse(readFileSync(path.join(t.root, ".team/run", out.picks[0].slug, "card.json"), "utf8"));
+    assert.match(card.spec, /## Goal\nFix the api health route/);
+    assert.equal(card.target, "dev");
+  } finally { t.done(); }
+});
+
+test("a paused board stops intake with exit 3", () => {
+  const t = setup();
+  try {
+    t.create("Anything");
+    t.board("pause");
+    const r = t.run("scripts/team/intake.mjs", ["--remaining", "90"]);
+    assert.equal(r.status, 3);
+    assert.equal(JSON.parse(r.stdout).paused, true);
+  } finally { t.done(); }
+});
+
+test("a held ticket the owner approved in a chat comes back with his decision; one he did not answer stays out", () => {
+  const t = setup();
+  try {
+    const answered = t.create("Center the score", "--category", "frontend");
+    const waiting = t.create("Change the consent text", "--category", "backend");
+    for (const [id, br] of [[answered, "review/center-the-score"], [waiting, "review/change-the-consent-text"]]) {
+      t.board("claim", id, "--model", "m");
+      t.board("hold-card", id, "--branch", br, "--reason", "owner-only surface");
+    }
+    t.board("decide", answered, "approved");
+    const r = t.run("scripts/team/intake.mjs", ["--remaining", "90", "--lanes", "2"]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, new RegExp(`owner answered held ${answered}: approved`));
+    const out = JSON.parse(r.stdout);
+    assert.deepEqual(out.picks.map((p) => p.id), [answered]);
+    // no git remote in the temp root: the held branch's work cannot be checked, which counts as work (never a rebuild)
+    assert.deepEqual(out.picks[0].held, { branch: "review/center-the-score", decision: "approved", note: "" });
+    assert.equal(out.picks[0].slug, "center-the-score");
+    assert.equal(out.picks[0].stage, "held-resume");
+    assert.ok(existsSync(path.join(t.root, ".team/run/center-the-score/state.json")));
+    // the same words written as a comment are not an answer
+    t.board("comment", waiting, "--by", "owner-agent", "--note-file", t.file("c.txt", "approved, ship it"));
+    t.board("set-status", waiting, "To Do");
+    t.board("set-props", waiting, "--no-needs-human");
+    const r2 = t.run("scripts/team/intake.mjs", ["--remaining", "90", "--lanes", "2", "--running", "center-the-score"]);
+    const p = JSON.parse(r2.stdout).picks.find((x) => x.id === waiting);
+    assert.ok(p, r2.stderr);
+    assert.equal(p.held, undefined, "no decision line: it starts like any other card, never as approved");
+  } finally { t.done(); }
+});
+
+test("--only compares ticket ids exactly: t-…-share-2 and t-…-share2 are two tickets", () => {
+  const t = setup();
+  try {
+    const share = t.create("Share", "--category", "docs", "--created-at", "2026-12-07T08:00:00Z");
+    const share2nd = t.create("Share", "--category", "frontend", "--created-at", "2026-12-07T09:00:00Z");
+    const share2 = t.create("Share2", "--category", "backend", "--created-at", "2026-12-07T10:00:00Z");
+    assert.deepEqual([share, share2nd, share2], ["t-20261207-share", "t-20261207-share-2", "t-20261207-share2"]);
+    for (const [only, want] of [[share2, share2], [share2nd, share2nd]]) {
+      const r = t.run("scripts/team/intake.mjs", ["--remaining", "90", "--lanes", "2", "--only", only]);
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(JSON.parse(r.stdout).picks.map((p) => p.id), [want], `--only ${only}`);
+      rmSync(path.join(t.root, ".team"), { recursive: true, force: true });
+    }
+  } finally { t.done(); }
+});

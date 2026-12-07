@@ -1456,3 +1456,25 @@ weekly direction review on Fable; trivial edits and report triggers on Haiku. En
 `medium`. Close call: default reviewer Sonnet vs Opus. Opus won because review now gates production.
 Consequences: review costs more per card, engines less. Watch `fixCycles` per card; if it rises, set
 engine effort back to `high` before touching models. Detail: `docs/team/PIPELINE.md` §14.
+
+## 2026-12-07 — No Notion, no Slack: the board is files on `team-state`, the owner is reached in chat
+Context: the owner asked to drop Slack ("it doesn't make any difference to use Slack"), to remove the
+Notion board, to get tickets from himself in a chat or from the owner agent, to hear what needs him
+twice a day (07:30 and 17:30 Central European time) and answer in that chat, to see every division on
+the admin page, and for everything he corrects to become a rule the pipelines follow.
+Decision: tickets, the owner's inbox and one record per scheduled run are plain files on the branch
+`team-state` (`docs/team/BOARD.md`; `scripts/board.mjs`, `scripts/notify.mjs`), written with git and the
+job's own token, so no division needs a secret for it. Two scheduled chat sessions run the `team-report`
+skill; his answer is recorded with `board.mjs decide`, which an unattended run may not call. The
+`tickets` skill splits what he says into tickets in the prompt standard; the `owner-feedback` skill
+writes a confirmed correction into `docs/team/OWNER_PROFILE.md`; the owner agent's daily step
+(`owner-direction`) turns marketing proposals and Backlog tickets into a ticket, a question or a parked
+no, at most five releases and three questions a day. The admin page reads the three index files through
+`GET /api/admin/divisions/`.
+Alternatives: keep Notion as a read-only view (two sources of truth, a token to rotate); a database table
+for the board (migrations and an API for something scripts and Actions must write without the backend).
+Consequences: the repository is public, so the backlog is too: nothing private goes on the branch, and a
+security ticket says what to fix, not how to abuse it. Every scheduled run is now a commit on
+`team-state`; Vercel is told not to build that branch. A question waits until the next report session
+instead of pinging him at once. The agent decides more by itself, bounded by the owner-only list, the
+daily caps and the switch `ownerGate.autoPromote`.

@@ -39,7 +39,7 @@ export function writeState(slug, patch) {
 
 /**
  * kebab-case title, ≤30 chars, unique against existing run dirs: a dir is reused only when its
- * card.json belongs to the same Notion card (a resume); any other occupant gets a -2/-3 suffix.
+ * card.json belongs to the same ticket (a resume); any other occupant gets a -2/-3 suffix.
  */
 export function slugFor(title, cardId = null) {
   let base = String(title).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");

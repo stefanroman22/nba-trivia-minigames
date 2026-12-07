@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Direct mode: run the pipeline's build → verify → review loop on an existing branch without a Notion card (the security
+// Direct mode: run the pipeline's build → verify → review loop on an existing branch without a board ticket (the security
 // gate's auto-fix on a PR branch, scripts/security/run.mjs). This node stands in for intake + classify: it writes the
 // same .team/run/<slug>/card.json, classify.json and state.json from a spec file, then calls brief.mjs, so the engines
-// get the brief they always get. The `team-direct` skill drives the rest; it never commits, pushes or touches Notion/Slack.
+// get the brief they always get. The `team-direct` skill drives the rest; it never commits, pushes or touches the board or the inbox.
 // Usage: node scripts/team/direct.mjs <slug> --spec-file <md> --title <text> --base <sha> --branch <name> [--repo <dir>] [--files a,b]
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";

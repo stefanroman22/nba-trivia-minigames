@@ -27,7 +27,7 @@ const card = readJson(resolve(dir, "card.json"));
 const classify = readJson(resolve(dir, "classify.json"), {});
 if (!card) { console.error(`no card.json for ${slug} — run intake first`); process.exit(2); }
 
-// check cards (scripts/check-core/notion-push.mjs): the findings.json attachment is the acceptance — never the card body,
+// check cards (scripts/check-core/board-push.mjs): the findings.json attachment is the acceptance — never the card body,
 // which may list only the top findings. A missing attachment still gets a verify assertion, so QA fails loudly.
 const check = isCheckCard(card);
 const findingsFile = check ? card.findingsFile || resolve(ROOT, ".team/attachments", String(card.id), "findings.json") : null;

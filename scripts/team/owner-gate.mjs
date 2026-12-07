@@ -83,7 +83,7 @@ if (d.action === "hold") {
   const report = readJson(resolve(dir, "build-report.json"), {});
   const needsYou = resolve(ROOT, ".team", `needs-you-${slug}.json`);
   writeJson(needsYou, {
-    pageId: card.id, title: card.title, category: card.category, priority: card.priority, cardUrl: card.url || null,
+    ticket: card.id, title: card.title, category: card.category, priority: card.priority,
     why: d.why, open: d.fixes, did: report.did || null, rounds: round, branch: `review/${slug}`,
   });
   out.needsYou = `.team/needs-you-${slug}.json`;

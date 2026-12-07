@@ -204,8 +204,6 @@ jobs:
       contents: write
       statuses: write # the status of a promotion merge commit (below)
       actions: write # delete the promotion PR's unapproved Security run (below)
-    env:
-      NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -277,23 +275,24 @@ jobs:
           git push origin main
           [ -n "${tmp:-}" ] && git push origin --delete "$tmp" || true
       # A GITHUB_TOKEN push does not fire other on:push workflows (GitHub's anti-recursion
-      # behavior), so main-sync.yml never sees this push. Do the same QA -> Done marking
+      # behavior), so main-sync.yml never sees this push. Do the same QA -> Done marking on the
+      # board (branch team-state, pushed with this checkout's token; contents: write above)
       # inline instead of relying on that trigger. main-sync.yml stays correct for the OTHER
       # way main can move: an agent explicitly pushing main with its own (non-GITHUB_TOKEN)
       # credentials, which IS a normal push event.
-      - name: Promote QA cards whose commit is on main
+      - name: Mark QA tickets whose commit is on main Done
         run: |
           set -euo pipefail
-          node scripts/notion.mjs list-qa | jq -r '.[] | "\(.id) \(.commit)"' | while read -r id sha; do
-            [ -z "$sha" ] && { echo "skip $id: no Commit"; continue; }
+          node scripts/board.mjs list-qa | jq -r '.[] | "\(.id) \(.commit)"' | while read -r id sha; do
+            [ -z "$sha" ] && { echo "skip $id: no commit"; continue; }
             if git merge-base --is-ancestor "$sha" HEAD 2>/dev/null; then
-              node scripts/notion.mjs mark-done "$id" && echo "done: $id ($sha)"
+              node scripts/board.mjs mark-done "$id" && echo "done: $id ($sha)"
             else
               echo "not on main yet: $id ($sha)"
             fi
           done
       # Production changed: probe it once the deploys had time to finish (both Vercel projects build from this push),
-      # instead of waiting up to 6 hours for the next scheduled run. A failing probe posts to Slack by itself and, when
+      # instead of waiting up to 6 hours for the next scheduled run. A failing probe tells the owner by itself and, when
       # it fails twice in a row, files a Target = main card that the pipeline fixes (logic-live.yml). Never blocking.
       - name: Check production after the deploy
         env:

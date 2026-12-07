@@ -66,7 +66,8 @@ agent (`stefan`) reviews every finished card. A card it approves ships to `dev` 
 trailer `Owner-Review: agent <patch id>`, and when every commit `main` lacks carries such a trailer, `dev` is
 promoted to `main` automatically (`auto-promote.yml`). A card it cannot clear in three
 reviews, or that touches an owner-only surface (legal, ads, auth, migrations, the relay, CI, game
-data, motion timings), is held on `review/<slug>` for the owner. Never add that trailer by hand, and
+data, motion timings), is held on `review/<slug>` for the owner; once he approves it, it ships to `dev`,
+and a change to an owner-only surface reaches `main` only when he promotes by hand. Never add that trailer by hand, and
 never in a session with the owner: session work has no trailer, so it waits for the owner's promote
 as before. Switch: `ownerGate.autoPromote` in `.claude/team/config.json`. `docs/team/PIPELINE.md` §17.
 
@@ -124,7 +125,8 @@ common way a new or edited game ends up inconsistent with the rest of the app.
 | `docs/CREDENTIALS.md` | creating/rotating any token — expiry dates, blast radius, rotation steps (update it in the same commit) |
 | `docs/games/MASTER_PLAN.md` | adding a new game or checking what's already shipped/planned |
 | `.claude/README.md` | changing the coding-agent model/effort profile |
-| `docs/team/PIPELINE.md` | operating or debugging the autonomous team pipeline (§12 Slack, §14 models, §17 owner gate and auto-promotion) |
+| `docs/team/PIPELINE.md` | operating or debugging the autonomous team pipeline (§12 board, inbox and reports, §14 models, §17 owner gate and auto-promotion) |
+| `docs/team/BOARD.md` | reading or writing a ticket, an inbox item or a run record (`scripts/board.mjs`, `scripts/notify.mjs`, the `team-state` branch) |
 | `docs/team/PROMPT_STANDARD.md` | writing a card, a ticket, a brief or a prompt for another agent |
 | `docs/team/OWNER_PROFILE.md` | judging whether the owner would accept a change (the owner agent's evidence base) |
 | `docs/ui-check/README.md` | running UI audits or fixing UI-check findings |
@@ -138,11 +140,20 @@ Subagent models/effort follow a named profile: `npm run engine <fast|balanced|de
 model policy (which work goes to fable/opus/sonnet/haiku) is `docs/team/PIPELINE.md` §14. See `.claude/README.md`.
 
 ## Autonomous team pipeline
-An unattended pipeline turns Notion task cards into commits on `dev` (check cards with
+An unattended pipeline turns board tickets into commits on `dev` (check cards with
 `Target = main`: on `main`, see Shipping): intake → classify → brief →
 [plan] → build → verify → QA → review → owner review → ship, run headlessly via the `team-run` skill (a scheduled
 cloud routine, plus `npm run team` on demand). The mechanical steps are scripts in `scripts/team/`;
 agents work from one generated brief per card (`.team/run/<slug>/brief.md`) and are resumed, not
-respawned, when a gate fails. Notion is the control surface — write cards and set `Status = To Do`.
+respawned, when a gate fails. The board is files on the branch `team-state` (`docs/team/BOARD.md`; never merge it, and nothing private goes on
+it: the repository is public). There is no Notion board and no Slack (owner, 2026-12-07).
+**How work reaches the pipeline and how the owner is reached (owner, 2026-12-07).** Tickets come from the
+owner in a chat (the `tickets` skill splits what he says into tickets written to `docs/team/PROMPT_STANDARD.md`
+and files them `To Do`) or from the owner agent's daily step (`owner-direction` skill: marketing proposals and
+Backlog tickets become a ticket, a question for him, or a parked no). He is told what needs him in two
+scheduled chat sessions, 07:30 and 17:30 Europe/Amsterdam (`team-report` skill), and answers there; the
+session records the answer with `node scripts/board.mjs decide`. When he corrects something a pipeline did and
+confirms the result, record the rule with the `owner-feedback` skill in the same session, so the owner agent
+decides the same way next time. The admin page (`/admin` → Divisions) shows every division's last runs.
 Task worktrees live under `C:\Users\stefa\.team-worktrees`, never in this checkout — never build
 pipeline tasks in the main checkout. See `docs/team/PIPELINE.md`.

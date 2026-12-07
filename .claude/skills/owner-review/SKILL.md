@@ -66,7 +66,7 @@ and the card's history (attempts, stage, last error). Decide who can unblock it.
 - `retry`: the failure has a cause the pipeline can fix with better instructions. Allowed once per
   card (the orchestrator enforces it).
 - `backlog`: not worth another attempt now (low value, blocked by another card, flaky environment).
-  It leaves the queue quietly and shows in the daily report's counts.
+  It leaves the queue quietly and shows in the owner report's queue counts.
 - `owner`: it needs something only he has: a decision, a secret, money, a look on a real device.
 
 ## Job 3: answer a direction question

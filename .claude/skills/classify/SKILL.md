@@ -5,17 +5,17 @@ description: Classify a team task — difficulty, areas, risk, model/effort tier
 
 # Classify a Task
 
-Input: task title + spec text (from `node scripts/notion.mjs get-spec <pageId>`), the card's Category and its Priority.
+Input: task title + spec text (from `node scripts/board.mjs get-spec <ticketId>`), the card's Category and its Priority.
 The spec text may contain `[Image attached: <path>]` / `[File attached: <path>]` lines and `## Comment (...)` sections — the owner's comments and their images are part of the spec.
 
 ## Check cards (pre-classified — skip the procedure below)
 A card whose `source` in card.json starts with `ui-check` or `logic-check` was made by
-`scripts/check-core/notion-push.mjs` from validated checker findings (docs/team/PIPELINE.md § "Check cards").
+the checkers (`scripts/check-core`) from validated checker findings (docs/team/PIPELINE.md § "Check cards").
 Its `findingsFile` (the `findings.json` attachment) already says what to change, where and how it is
 accepted, so do not re-derive it:
 - `areas` from Category: `frontend` → `["frontend"]`, `backend` → `["backend"]`, `CI/CD` → `["ci"]`
   (built by backend-engine, which owns `ci` findings; `fullstack` → both, as usual).
-- `difficulty` = the card's Difficulty (always set by notion-push). `risk` and the model rubric below as usual,
+- `difficulty` = the card's Difficulty (always set by the checkers). `risk` and the model rubric below as usual,
   with one addition: a `logic-check` card (a behaviour bug, where finding the cause is the work) or any check
   card whose Difficulty is `hard` gets `engineModel: "opus"`.
 - `ticket` (see "The ticket" below): `goal` = the production defect gone, `doneWhen` = "every finding in

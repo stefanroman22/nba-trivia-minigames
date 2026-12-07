@@ -1,4 +1,4 @@
-// Check cards (docs/team/PIPELINE.md § "Check cards"): Notion cards made by scripts/check-core/notion-push.mjs
+// Check cards (docs/team/PIPELINE.md § "Check cards"): board tickets the checkers file (scripts/check-core)
 // from ui-check / logic-check findings. Their `findings.json` attachment is the source of truth for the brief's
 // `## Check findings` section and for gate 2, which runs `verify.mjs --from <file>` (spec §3.5).
 import { basename } from "node:path";
@@ -8,7 +8,7 @@ export const isCheckCard = (card) => /^(ui|logic)-check\b/.test(String(card?.sou
 
 /**
  * The findings.json path from get-spec's `[File attached: <path> (<label>)]` lines. The label is the
- * file name Notion holds, so it is stripped before the path is used; null when the card has none.
+ * file name the ticket holds, so it is stripped before the path is used; null when the card has none.
  */
 export function findingsFileFrom(spec) {
   for (const m of String(spec || "").matchAll(/\[File attached: ([^\]]+)\]/g)) {
@@ -18,7 +18,7 @@ export function findingsFileFrom(spec) {
   return null;
 }
 
-/** card.json fields of a Notion row + its spec: { source, target, findingsFile }. `readable(path)` checks the file. */
+/** card.json fields of a board ticket + its spec: { source, target, findingsFile }. `readable(path)` checks the file. */
 export function checkFields(row, spec, readable = () => true) {
   const file = findingsFileFrom(spec);
   return {
@@ -133,11 +133,11 @@ export function verifyPlan(card, assertions) {
   return { check, files: [], error: "check card without findings attachment" };
 }
 
-/** The Notion comment `ship-card` posts: dev (default), main (Target = main) or a PR to main (relay change). */
+/** The log line `board.mjs ship-card` writes: dev (default), main (Target = main) or a PR to main (relay change). */
 export function shipCommentText({ sha, target = "dev", pr = null, devUrl = "" }) {
   const s = String(sha).slice(0, 7);
-  if (pr) return `🔀 relay change — PR to main: ${pr} (${s}). Merge the PR with a merge commit (not squash/rebase): the merge deploys the relay by itself (relay-deploy.yml, after the production frontend) and reports here; do not untick Needs human. main-sync marks this card Done once the PR is merged — a squash or rebase rewrites the SHA, and the card must then be set Done by hand.`;
-  if (target === "main") return `✅ on main (${s}) — production deploys from main (swishquest.com); main-sync marks this card Done.`;
+  if (pr) return `🔀 relay change — PR to main: ${pr} (${s}). Merge the PR with a merge commit (not squash/rebase): the merge deploys the relay by itself (relay-deploy.yml, after the production frontend) and reports here. main-sync marks this ticket Done once the PR is merged — a squash or rebase rewrites the SHA, and the ticket must then be set Done by hand (board.mjs mark-done).`;
+  if (target === "main") return `✅ on main (${s}) — production deploys from main (swishquest.com); main-sync marks this ticket Done.`;
   return `✅ on dev (${s}) — check ${devUrl}`;
 }
 

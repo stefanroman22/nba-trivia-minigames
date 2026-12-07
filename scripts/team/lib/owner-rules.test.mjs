@@ -20,7 +20,8 @@ test("owner-only surfaces are found by path", () => {
   assert.deepEqual(ids(["multiplayer_server/test/rooms.integration.test.js", "multiplayer_server/scripts/sim_turngames.js"]), []);
   for (const f of [".github/workflows/dev-ci.yml", "backend/vercel.json", "vercel.json", "moderation_service/classifier.py", "backend/requirements.txt", "package-lock.json", "scripts/security/run.mjs", ".gitleaks.toml",
     ".claude/agents/stefan.md", ".claude/skills/ship/SKILL.md", ".claude/skills/team-run/SKILL.md", "docs/team/OWNER_PROFILE.md", "scripts/team/lib/touched.mjs", "scripts/team/hold.mjs", "scripts/team/intake.mjs",
-    "scripts/lib/team-config.mjs", "scripts/lib/notion-spec.mjs", "scripts/notion.mjs", "CLAUDE.md"]) assert.deepEqual(ids([f]), ["ci"], f);
+    "scripts/lib/team-config.mjs", "scripts/lib/board-store.mjs", "scripts/lib/board-model.mjs", "scripts/board.mjs",
+    "scripts/notify.mjs", "scripts/check-core/lib/state-store.mjs", ".claude/skills/team-report/SKILL.md", "CLAUDE.md"]) assert.deepEqual(ids([f]), ["ci"], f);
   for (const f of ["backend/trivia/data/wordle.json", "backend/trivia/data_static/x.json", "backend/trivia/questions/specs/who-are-ya.json", "backend/trivia/data_pipeline/publish_v3.py"]) assert.deepEqual(ids([f]), ["game-data"], f);
   assert.deepEqual(ids(["src\\motion\\tokens.ts"]), ["timing"]);
   assert.deepEqual(ids(["src/motion/variants.ts"]), ["timing"]);
@@ -61,9 +62,11 @@ test("needs-owner and a missing verdict never ship", () => {
   assert.equal(decide({ files: ui, verdict: { verdict: "ok" }, round: 1 }).action, "hold");
 });
 
-test("Stefan's own approval ships anything, with the owner trailer", () => {
+test("Stefan's own approval ships anything to dev, with the owner trailer; an owner-only surface then waits for his promote", () => {
   const d = decide({ files: ["src/app/privacy/page.tsx"], verdict: null, round: 1, ownerDecision: "approved" });
-  assert.deepEqual([d.action, d.trailer, d.promotable], ["ship", "owner", true]);
+  assert.deepEqual([d.action, d.trailer, d.promotable], ["ship", "owner", false]);
+  const plain = decide({ files: ["src/views/Landpage.tsx"], verdict: null, round: 1, ownerDecision: "approved" });
+  assert.deepEqual([plain.action, plain.trailer, plain.promotable], ["ship", "owner", true]);
 });
 
 const ID = (n) => String(n).repeat(40).slice(0, 40);
@@ -111,7 +114,9 @@ test("owner-only surfaces need Stefan's trailer, in docs too", () => {
   const legalByAgent = promotable([c("l1", "agent", ["src/app/terms/page.tsx"])], { mode: "approved" });
   assert.equal(legalByAgent.eligible, false);
   assert.match(legalByAgent.blocking[0].why, /legal/);
-  assert.equal(promotable([c("l2", "owner", ["src/app/terms/page.tsx"])], { mode: "approved" }).eligible, true);
+  // even with his trailer: a board approval can be written by anyone with push access, so he promotes these by hand
+  assert.equal(promotable([c("l2", "owner", ["src/app/terms/page.tsx"])], { mode: "approved" }).eligible, false);
+  assert.equal(promotable([c("l5", "owner", ["src/views/Landpage.tsx"])], { mode: "approved" }).eligible, true);
   assert.equal(promotable([c("l3", null, ["docs/legal/OPEN_ITEMS.md"])], { mode: "approved" }).eligible, false);
   assert.equal(promotable([c("l4", null, ["docs/team/OWNER_PROFILE.md"])], { mode: "approved" }).eligible, false);
 });

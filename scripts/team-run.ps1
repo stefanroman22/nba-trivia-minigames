@@ -16,7 +16,7 @@ if (Test-Path $lock) {
 }
 Set-Content $lock $PID -Encoding ascii
 
-# Load .env.team into this process (NOTION_TOKEN etc.)
+# Load .env.team into this process (local settings; the board needs no token: git pushes team-state)
 $envFile = Join-Path $repo ".env.team"
 if (Test-Path $envFile) {
   Get-Content $envFile | ForEach-Object {
@@ -31,6 +31,8 @@ try {
   # browser, etc.) is still running, cutting a task off mid-stage even though it was making
   # real progress. Bounded (not 0/infinite) so a genuinely hung step still gets killed.
   $env:CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS = "1800000"
+  # Inside a run nothing may record the owner's answer: board.mjs decide refuses while this is set (docs/team/BOARD.md).
+  $env:TEAM_PIPELINE_RUN = "1"
   # v2: the orchestrator runs on Sonnet (it calls scripts and relays messages); heavy models are spawned explicitly.
   claude --dangerously-skip-permissions --model sonnet -p "/team-run" 2>&1 | Tee-Object -FilePath $log
 } finally {

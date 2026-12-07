@@ -1,6 +1,6 @@
 ---
 name: ui-fix
-description: Fix open UI-check findings. Clusters them by owner and shared files, has frontend-engine / backend-engine fix and re-verify each cluster (fix, verify, repeat) in a fix worktree, gates every cluster with code review and a regression run, marks findings fixed, and ships. Findings of a production-code run (`--ref main`) go to production as a hotfix (PR to main, merge, back-merge to dev, production check) and close their Notion cards; findings of any other run ship to dev. Use when asked to fix UI-check findings or to run ui-fix.
+description: Fix open UI-check findings. Clusters them by owner and shared files, has frontend-engine / backend-engine fix and re-verify each cluster (fix, verify, repeat) in a fix worktree, gates every cluster with code review and a regression run, marks findings fixed, and ships. Findings of a production-code run (`--ref main`) go to production as a hotfix (PR to main, merge, back-merge to dev, production check) and close their board tickets; findings of any other run ship to dev. Use when asked to fix UI-check findings or to run ui-fix.
 ---
 
 # UI fix (orchestrator)
@@ -57,7 +57,7 @@ node scripts/check-core/lib/clusters.mjs <args>
 ```
 It prints `runDir <dir> · runId <id> · <n> open finding(s) · <m> cluster(s)`, then per cluster
 `#<i> <engine> [prod]: <ids>` and one line per finding: id, severity, owner, suite, `perf`, route,
-`checks=`, `files=`. It is the same clustering `notion-push.mjs` turns into Notion cards, so a card
+`checks=`, `files=`. It is the same clustering the checkers turn into board tickets, so a card
 normally matches one cluster.
 
 Owners map to engines: `frontend` → `frontend-engine`; `backend` and `ci` → `backend-engine`. A
@@ -169,18 +169,18 @@ Only when at least one cluster was committed. Nothing committed → `node script
    const all = readFindingsDoc(run).findings;
    const byKey = new Map(all.flatMap((f) => findingKeys(f).map((k) => [k, f])));
    const keys = all.filter((f) => mine.has(f.id)).flatMap(findingKeys);
-   const cards = keys.length ? JSON.parse(execFileSync(process.execPath, ["scripts/notion.mjs", "find-cards", ...keys.flatMap((k) => ["--source-fp", k])], { encoding: "utf8" }) || "[]") : [];
+   const cards = keys.length ? JSON.parse(execFileSync(process.execPath, ["scripts/board.mjs", "find-cards", ...keys.flatMap((k) => ["--source-fp", k])], { encoding: "utf8" }) || "[]") : [];
    const of = (ck, s) => [...new Set(ck.map((k) => byKey.get(k)).filter((f) => f && (mine.has(f.id) || f.status === "fixed" ? "fixed" : "open") === s).map((f) => f.id))].join(",") || "-";
    for (const c of cards) {
      const ck = ((String(c.source).match(/fp:(\S+)/) || [])[1] || "").split(",").filter(Boolean);
      const open = of(ck, "open");
      console.log(`${c.status === "Done" ? "done" : open === "-" ? "complete" : "partial"} ${c.id} · ${c.status} · target ${c.target || "-"} · fixed ${of(ck, "fixed")} · open ${open} · unseen ${ck.filter((k) => !byKey.has(k)).length} · ${c.title}`);
    }
-   if (!cards.length) console.log("no Notion card holds these findings");
+   if (!cards.length) console.log("no board ticket holds these findings");
    ' <runId> <ids>
    ```
    A card is `complete` when none of the findings its `Source` names is still open in this run
-   (`unseen` keys were not reported by this run). A Notion error (no `.env.team` token, API down) →
+   (`unseen` keys were not reported by this run). A board error (git cannot fetch or push the branch `team-state`) →
    ship without card updates and tell the owner which findings' cards were not updated.
 
 Every `git` command below runs in the worktree (`git -C <worktree> …`); `gh` runs from here.
@@ -223,19 +223,19 @@ Every `git` command below runs in the worktree (`git -C <worktree> …`); `gh` r
    cards already in QA whose Commit is on `main`). `SHA=$(git -C <worktree> rev-parse <head>)`. Per
    lookup line:
    - `complete`, status `To Do`/`Backlog`, not a relay card: when its target is not `main`,
-     `node scripts/notion.mjs set-props <cardId> --target main`; then
-     `node scripts/notion.mjs ship-card <cardId> --commit <SHA> --branch <head> --target main`
+     `node scripts/board.mjs set-props <cardId> --target main`; then
+     `node scripts/board.mjs ship-card <cardId> --commit <SHA> --branch <head> --target main`
      (QA + Commit; its comment says "on main") and
-     `node scripts/notion.mjs comment <cardId> "fixed by ui-fix <runId>: PR #<n> to main, back-merged to dev"`.
-   - a relay card: `node scripts/notion.mjs ship-card <cardId> --commit <relay PR head SHA> --branch fix/ui-check-<runId>-relay --target main --pr <relay PR url>`
-     and `node scripts/notion.mjs set-props <cardId> --target main --needs-human` (main-sync marks it
+     `node scripts/board.mjs comment <cardId> "fixed by ui-fix <runId>: PR #<n> to main, back-merged to dev"`.
+   - a relay card: `node scripts/board.mjs ship-card <cardId> --commit <relay PR head SHA> --branch fix/ui-check-<runId>-relay --target main --pr <relay PR url>`
+     and `node scripts/board.mjs set-props <cardId> --target main --needs-human` (main-sync marks it
      Done once the owner merges the relay PR with a merge commit).
-   - `partial`: `node scripts/notion.mjs comment <cardId> "ui-fix <runId> fixed <fixed ids> (PR #<n> to main, <SHA7>); still open: <open ids>"`.
+   - `partial`: `node scripts/board.mjs comment <cardId> "ui-fix <runId> fixed <fixed ids> (PR #<n> to main, <SHA7>); still open: <open ids>"`.
    - status `In progress` or `QA` (a pipeline run took it meanwhile): comment the same way and list
      it for the owner (the pipeline's change may duplicate this one). `done`: nothing.
 8. `gh pr merge <n> --merge`, then `git -C <worktree> push origin --delete <head>` (no
    `--delete-branch`: the local branch is checked out in the worktree). The merge fails →
-   `node scripts/notion.mjs set-status <cardId> "To Do"` for every non-relay card step 7 ship-carded,
+   `node scripts/board.mjs set-status <cardId> "To Do"` for every non-relay card step 7 ship-carded,
    leave the PR open, report.
 9. **Back-merge** `main → dev` (merge commit, merged PR), in the worktree:
    ```
@@ -255,8 +255,8 @@ Every `git` command below runs in the worktree (`git -C <worktree> …`); `gh` r
    `git -C <worktree> branch -D backmerge/ui-fix-<runId>`, fix the gh account if that was it, and
    redo this step from the fetch **once**. Still failing → `main` stays shipped; on every card step 7
    ship-carded,
-   `node scripts/notion.mjs comment <cardId> "⚠️ shipped to main (<SHA7>) but the back-merge main→dev failed: <reason / conflicting files> — merge main into dev by hand" --mention`
-   and `node scripts/notion.mjs set-props <cardId> --needs-human`; report `back-merge failed: <reason>`.
+   `node scripts/board.mjs comment <cardId> "⚠️ shipped to main (<SHA7>) but the back-merge main→dev failed: <reason / conflicting files> — merge main into dev by hand" --mention`
+   and `node scripts/board.mjs set-props <cardId> --needs-human`; report `back-merge failed: <reason>`.
 10. **Production check**, read-only (the same as the `ship` skill's; never roll back, never fix
     forward here). A push to `main` deploys the frontend AND the backend Vercel projects.
     `MSHA=$(gh pr view <n> --json mergeCommit --jq .mergeCommit.oid)` (the merge commit on `main`):
@@ -265,8 +265,8 @@ Every `git` command below runs in the worktree (`git -C <worktree> …`); `gh` r
       `Vercel – backend` is `success` (`failure`/`error` → stop polling: a failure);
     - then `curl -fsS https://swishquest.com/ -o /dev/null` and `curl -fsS https://backend-kappa-one-42.vercel.app/api/health/`.
     Any failure or timeout → on every card step 7 ship-carded,
-    `node scripts/notion.mjs set-props <cardId> --needs-human` and
-    `node scripts/notion.mjs comment <cardId> "⚠️ <MSHA7> is on main but production did not check out: <what failed> — please look" --mention`;
+    `node scripts/board.mjs set-props <cardId> --needs-human` and
+    `node scripts/board.mjs comment <cardId> "⚠️ <MSHA7> is on main but production did not check out: <what failed> — please look" --mention`;
     report it as the first line to the owner.
     Optional, when the checks passed: the live subset for the fixed findings that can be seen live,
     `node scripts/ui-check/run.mjs --live --only "<ids>"`, `<ids>` = the `@live` guest checks (the
@@ -290,7 +290,7 @@ Every `git` command below runs in the worktree (`git -C <worktree> …`); `gh` r
 5. `gh pr checks <n> --watch`. A failing check → fix (in the worktree), push, watch again, at most 2
    times; still failing → leave the PR open and report it as open with the failing check.
 6. `gh pr merge <n> --merge`, then `git -C <worktree> push origin --delete fix/ui-check-<runId>`.
-   Then, per `complete` card of step 3: `node scripts/notion.mjs ship-card <cardId> --commit <SHA>
+   Then, per `complete` card of step 3: `node scripts/board.mjs ship-card <cardId> --commit <SHA>
    --branch fix/ui-check-<runId>` (`SHA` = the branch head that was merged; `main-sync` marks it Done
    at the next promote); `partial` cards get the comment of the main path. **Stop at dev.** Never
    promote to `main` unless the owner explicitly asks in this conversation.

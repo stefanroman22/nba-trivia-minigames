@@ -8,7 +8,7 @@ would. Built 2026-12-07 from:
   `docs/GAME_DESIGN_CONSTRAINTS.md` and `docs/ui-check/README.md`;
 - `git log origin/dev`.
 
-The Slack agent channels hold no owner messages (see Open questions).
+Slack and Notion were dropped on 2026-12-07 (Standing decisions); he reviews in chat sessions and by playing the site.
 
 Confidence tags:
 - **[high]**: he said it several times, or it is written down as an owner rule.
@@ -33,6 +33,13 @@ Paraphrases are not quotes. When a rule here and a newer owner message disagree,
 - **[high]** An autonomous team that builds while he steers. Pipeline, checkers and question writer all
   exist so he can review outcomes instead of writing code. He also wants token spend cut without
   losing quality (DECISIONS 2026-09-06).
+- **[high]** A business that runs itself (owner, 2026-12-07): every pipeline, agent, skill and
+  automation exists to attract players, keep the app ready for ads, and earn money. He is asked only
+  for a big decision; everything else is settled by the owner agent, which is meant to decide as he
+  would. Work that improves the pipelines without moving one of those three is low priority.
+- **[high]** Pipelines that learn from him (owner, 2026-12-07): when he changes something a pipeline
+  did and confirms the result, the rule behind the change goes into this file the same day (the
+  `owner-feedback` skill), so the same correction is never needed twice.
 - **[medium]** A game you play for points. He wants the max points visible on each landing card before
   you open a game (2026-10-17). He sets the point scales himself (Constraints 9.1, "owner-set").
   He asked for the rank names and points to be laid out plainly (2026-10-20).
@@ -162,6 +169,15 @@ Dated owner rulings. A ticket that contradicts one is sent back.
   to dev. Not as intermediate checks (CLAUDE.md).
 
 **Models and pipeline**
+- **2026-12-07** [high] No Slack and no Notion. The board is files on the `team-state` branch
+  (`docs/team/BOARD.md`). Tickets come from him in a chat (the `tickets` skill splits what he says into
+  tickets written to the prompt standard) or from the owner agent. He is told what needs him in a chat
+  session, twice a day at 07:30 and 17:30 Central European time, and answers there.
+- **2026-12-07** [high] Marketing keeps a current list of competitors and their features, and of
+  features general trivia apps have that this one lacks, and proposes ideas to the owner agent. Sure:
+  the idea becomes a ticket and is built. Unsure: he is asked in the chat.
+- **2026-12-07** [high] An agent may run anything in the repository and use his Claude usage freely.
+  It stops and asks only when something costs him money (CLAUDE.md "Money is always a human decision").
 - **2026-09-06 / 09-29** [high] Model policy:
   - complex or important work → Opus 5.5;
   - simple work → Sonnet 5.5;
@@ -269,10 +285,6 @@ All of these are [low] or [medium]. A reviewer should not send work back on them
 
 ## Open questions
 
-- **Slack is empty of owner input.** He has no messages in #agent-frontend, #agent-backend or
-  #pipeline. Is Slack approval still part of his review, or have sessions and Notion replaced it?
-- **Notion comments are bot-only.** Only one Follow-up card was found, probably pipeline-written. Does
-  he review in Notion at all, or only by playing dev?
 - **How he judges motion timing.** He calls durations "a feel decision" but has never given numbers
   beyond "no wait over 400 ms". A reviewer cannot approve a timing change without him.
 - **Code review.** There is no evidence that he reads diffs or PRs. The GitHub connector failed in
