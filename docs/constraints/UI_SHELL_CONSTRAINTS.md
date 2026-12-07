@@ -143,7 +143,7 @@ Note: `src/views/Admin.tsx` and `Landpage.tsx` also re-import `LandPage.css`/`Gl
 ## Rule UI-5: Shell/page markup styles with hand-written CSS classes, not Tailwind utilities
 
 Tailwind is live (`@import "tailwindcss";` in `src/index.css`, loaded by `layout.tsx`;
-`postcss.config.js` uses `@tailwindcss/postcss`; `tailwind.config.js` scans `./src/**/*.{js,jsx,ts,tsx}`),
+`postcss.config.js` uses `@tailwindcss/postcss`, which finds the sources itself; there is no `tailwind.config.js`),
 but no shell page (`Navigation.tsx`, `src/views/**`, `src/components/modals/**`,
 `src/components/ui/**`) styles itself with utilities. They use classes from their own page CSS plus
 the shared `ui.css` classes (`.btn`, `.chip`, `.field`, `.surface`, …) and inline `style` for
@@ -157,10 +157,8 @@ one-offs.
 <button type="button" onClick={() => go("games-grid")} className="nav-link">Games</button>
 ```
 
-**Exceptions:** `src/app/template.tsx` uses `className="w-full h-full"` (the only live Tailwind
-utility in the shell); `src/components/Footer.tsx` is written entirely in Tailwind but is not imported
-by anything (dead code, not a second convention). Don't use either as a template. (`tailwind.config.js`
-also lists a nonexistent `./index.html`, a Vite leftover — harmless.)
+**Exception:** `src/app/template.tsx` uses `className="w-full h-full"` (the only live Tailwind
+utility in the shell). Don't use it as a template.
 
 ## Rule UI-6: New component-scoped classes take a short, unique prefix — all CSS is global
 
@@ -202,8 +200,8 @@ document.documentElement.classList.remove("light");
 try { localStorage.setItem("nba3via-theme", "dark"); } catch { /* ignore */ }
 ```
 
-Build and review shell UI as dark-only. `src/hooks/useTheme.ts` (a toggle hook) exists but nothing in
-the shell mounts a theme toggle; don't wire one in.
+Build and review shell UI as dark-only. There is no theme toggle (the unused `useTheme` hook was
+removed 2026-12-07); don't wire one in.
 
 ## Rule UI-8: Every overlay goes through the single `ModalHost` + `Modal` shell
 
@@ -267,7 +265,7 @@ showErrorAlert("Finish your current game first.", "Game in progress", "Continue 
 
 The `.swal2-*` overrides live in `src/styles/LandPage.css` (global via `layout.tsx`) even though the
 alerts fire from non-landing code — edit that file to change the look. Any new `Swal.fire` outside
-`Alerts.tsx` (as `src/components/GameCard.tsx` and `src/utils/GameUtils.tsx` do today) must use the
+`Alerts.tsx` (as `src/utils/GameUtils.tsx` does today) must use the
 same `customClass` names.
 
 ## Rule UI-10: `<Button>` is for CTA-weight actions; small inline controls are hand-rolled `<button>`s
@@ -531,8 +529,8 @@ const interactive = !reduce && !disabled;
 whileHover={interactive ? { y: -2 } : undefined}
 ```
 
-Note `src/components/motion/Spinner.tsx` and `src/components/ui/Spinner.tsx` are two different
-spinners (framer ring with label vs CSS `.spinner-ring`); whole-stage loading is `CourtLoader`.
+The compact spinner is `src/components/ui/Spinner.tsx` (CSS `.spinner-ring`, optional label);
+whole-stage loading is `CourtLoader`.
 
 ---
 
