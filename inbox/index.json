@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:37:17.743Z",
+  "updatedAt": "2026-12-07T08:37:19.692Z",
   "items": [
     {
       "id": "i-20261207-restart-the-30-day-clean-up-of-stored",
@@ -76,6 +76,19 @@
       "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/docs/reviews/2026-12-07-usage-audit.md",
       "askedAt": "2026-12-07T08:37:17.743Z",
       "updatedAt": "2026-12-07T08:37:17.743Z",
+      "state": "open",
+      "answer": null
+    },
+    {
+      "id": "i-20261207-let-the-marketing-scout-open-competitor",
+      "kind": "decision",
+      "ticket": null,
+      "division": "marketing",
+      "title": "Let the marketing scout open competitor sites?",
+      "why": "The competitor list (19 entries) was built from search results only, because the cloud environment blocks those sites. Yes = I propose adding the 20 hosts listed in docs/marketing/competitors.json to the environment's network list (you approve the list once); no = the list stays search-based and says so.",
+      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/docs/marketing/competitors.md",
+      "askedAt": "2026-12-07T08:37:19.692Z",
+      "updatedAt": "2026-12-07T08:37:19.692Z",
       "state": "open",
       "answer": null
     }
