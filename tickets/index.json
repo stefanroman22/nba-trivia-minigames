@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:36:12.073Z",
+  "updatedAt": "2026-12-07T08:36:14.248Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -341,6 +341,25 @@
       "model": "",
       "createdAt": "2026-12-07T08:36:12.073Z",
       "updatedAt": "2026-12-07T08:36:12.073Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261207-keyboard-focus-is-lost-when-confirm-or",
+      "title": "Keyboard: focus is lost when Confirm or a choice button disables itself",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "frontend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "site-review 2026-12-07 C-14 follow-up",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-07T08:36:14.248Z",
+      "updatedAt": "2026-12-07T08:36:14.248Z",
       "doneAt": ""
     }
   ]
