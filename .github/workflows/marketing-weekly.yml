@@ -1,0 +1,155 @@
+name: Marketing weekly
+# The marketing team's week (scripts/marketing/run.mjs, docs/marketing/README.md), on GitHub's runner: the owner's PC
+# can be off. Scripts collect Search Console (the SEO agent's credentials), the SEO agent's state and the product
+# database (read-only); fixed signals decide which agent has something to judge (most weeks none: no model usage);
+# the agents run through claude -p on the Max subscription (CLAUDE_CODE_OAUTH_TOKEN, as seo-weekly.yml); at most the
+# week's cap of tickets become Notion cards (Source `marketing fp:[<id>] …`, To Do, Target dev); docs/marketing/ is
+# committed to dev. No Slack.
+#
+# Start time. GitHub fires this repo's crons hours late and sometimes not at all, so the run is "once per week, whenever
+# a trigger arrives": three triggers a week (Monday after the SEO run, Wednesday, Friday), and the gate (run.mjs status,
+# read-only, the public checks-state branch) lets a scheduled trigger through only when the week (from Monday 00:00
+# Europe/Paris) has no ok run and no run in flight. A failed run does not count, so a later trigger retries it.
+# GitHub runs scheduled workflows only from main: this file is inert until dev is promoted.
+#
+# What it touches. Tooling: a checkout of dev. Writes: marketing/state.json on checks-state (fast-forward pushes, never
+# force; dates, ids and keyed hashes only), Notion cards, and one commit of docs/marketing/ pushed to dev when the run
+# changed it (a plain push with this job's token; a rejection is logged and the files stay in the run artifact).
+# The repo is public: logs and the artifact are world-readable, so the private digest, the Search Console rows, the
+# product numbers, the evidence files and the agents' working files are never uploaded.
+on:
+  schedule:
+    - cron: "17 8 * * 1"
+    - cron: "17 8 * * 3"
+    - cron: "17 8 * * 5"
+  workflow_dispatch:
+    inputs:
+      notion:
+        description: "live files cards; dry prints them; off skips the board"
+        type: choice
+        options: [live, dry, "off"]
+        default: live
+      agents:
+        description: "the agents through claude -p (CLAUDE_CODE_OAUTH_TOKEN)"
+        type: choice
+        options: ["on", "off"]
+        default: "on"
+      wake:
+        description: "make one agent run this week whatever the signals say"
+        type: choice
+        options: [none, lead, analyst, ads, strategy]
+        default: none
+      force:
+        description: "run even if this week already has an ok run"
+        type: boolean
+        default: false
+      dry_run:
+        description: "read and judge only: no card, commit or state write"
+        type: boolean
+        default: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      run: ${{ github.event_name != 'schedule' || steps.week.outputs.run == 'true' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: dev
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: This week's run in the state store
+        id: week
+        if: github.event_name == 'schedule'
+        run: node scripts/marketing/run.mjs status --event schedule --github-output
+
+  weekly:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write # the state store branch and the docs/marketing commit to dev
+    concurrency:
+      group: marketing-weekly
+      cancel-in-progress: false
+    env:
+      HAS_DB: ${{ secrets.MARKETING_DATABASE_URL != '' || secrets.DATABASE_URL != '' }}
+    steps:
+      - name: Settings for this event
+        id: knobs
+        env:
+          NOTION: ${{ inputs.notion || 'live' }}
+          AGENTS: ${{ inputs.agents || 'on' }}
+          WAKE: ${{ inputs.wake || 'none' }}
+          FORCE: ${{ inputs.force && '--force' || '' }}
+          DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          set -euo pipefail
+          W=""; [ "$WAKE" != "none" ] && W="--$WAKE"
+          { echo "args=--notion $NOTION $W $FORCE $DRY"; echo "agents=$AGENTS"; } >> "$GITHUB_OUTPUT"
+          echo "event ${{ github.event_name }} · notion $NOTION · agents $AGENTS · wake $WAKE $FORCE $DRY · database $HAS_DB"
+      - uses: actions/checkout@v5
+        with:
+          ref: dev # run.mjs commits docs/marketing/ only from a checkout at origin/dev
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22 # Claude Code needs 22
+          cache: npm
+      - name: Install (tooling)
+        run: npm ci --no-audit --no-fund
+      - uses: actions/setup-python@v6
+        if: env.HAS_DB == 'true'
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install (backend, for the read-only product numbers)
+        if: env.HAS_DB == 'true'
+        run: pip install -r backend/requirements.txt
+      - name: Claude Code for the agents (Max subscription token, no API key)
+        id: claude
+        if: steps.knobs.outputs.agents == 'on'
+        continue-on-error: true
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          npm install -g --no-audit --no-fund @anthropic-ai/claude-code@2.1.285
+          OUT="$(echo 'Reply with the single word OK and nothing else.' | claude -p --model haiku 2>&1 || true)"
+          echo "preflight: $(echo "$OUT" | head -c 200)"
+          echo "$OUT" | grep -q OK
+          echo "agents=on" >> "$GITHUB_OUTPUT"
+      - name: Weekly marketing run (scripts/marketing/run.mjs)
+        env:
+          GOOGLE_SEO_CLIENT_ID: ${{ secrets.GOOGLE_SEO_CLIENT_ID }}
+          GOOGLE_SEO_CLIENT_SECRET: ${{ secrets.GOOGLE_SEO_CLIENT_SECRET }}
+          GOOGLE_SEO_REFRESH_TOKEN: ${{ secrets.GOOGLE_SEO_REFRESH_TOKEN }}
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          MARKETING_DATABASE_URL: ${{ secrets.MARKETING_DATABASE_URL }} # preferred: a read-only role
+          DATABASE_URL: ${{ secrets.DATABASE_URL }} # fallback when the read-only secret is not set
+          DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
+          CHECKS_STATE_TOKEN: ${{ github.token }}
+          AGENTS: ${{ steps.claude.outputs.agents || 'off' }}
+        run: node scripts/marketing/run.mjs --holder "cloud-${{ github.run_id }}" --event "${{ github.event_name }}" --commit on --agents "$AGENTS" ${{ steps.knobs.outputs.args }}
+      - name: Run files (14 days; public files only)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: marketing-weekly-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 14
+          if-no-files-found: ignore
+          include-hidden-files: true # the run dir and log are under the hidden .ui-check/
+          path: |
+            .ui-check/marketing/logs/run-*.log
+            .ui-check/marketing/runs/*/status.md
+            .ui-check/marketing/runs/*/report.md
+            .ui-check/marketing/runs/*/owner-decisions.md
