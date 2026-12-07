@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:35:53.924Z",
+  "updatedAt": "2026-12-07T08:35:55.822Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -170,6 +170,25 @@
       "model": "",
       "createdAt": "2026-12-07T08:35:53.924Z",
       "updatedAt": "2026-12-07T08:35:53.924Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261207-performance-cache-public-api-responses",
+      "title": "Performance: cache public API responses at the CDN",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "backend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "site-review 2026-12-07 P-4",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-07T08:35:55.822Z",
+      "updatedAt": "2026-12-07T08:35:55.822Z",
       "doneAt": ""
     }
   ]
