@@ -1,4 +1,23 @@
 {
-  "updatedAt": "2026-12-07T08:40:30.933Z",
-  "divisions": {}
+  "updatedAt": "2026-12-07T08:46:07.116Z",
+  "divisions": {
+    "checks": [
+      {
+        "id": "checks-20261207T0846Z",
+        "division": "checks",
+        "name": "logic-live",
+        "startedAt": "2026-12-07T08:46:06.902Z",
+        "finishedAt": "2026-12-07T08:46:06.902Z",
+        "status": "ok",
+        "summary": "1 live check(s) failed for the first time; a ticket is filed if they fail again in six hours.",
+        "counts": {
+          "failing": 1
+        },
+        "items": [],
+        "needsOwner": 0,
+        "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/47783341010",
+        "notes": []
+      }
+    ]
+  }
 }
