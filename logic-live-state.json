@@ -1,9 +1,11 @@
 {
-  "lastOutcome": "pass",
-  "consecutiveFailures": 0,
-  "failing": [],
+  "lastOutcome": "fail",
+  "consecutiveFailures": 1,
+  "failing": [
+    "LC-LIVE-05"
+  ],
   "cards": [],
-  "action": "none",
-  "runId": "20261207-0543-logic",
-  "at": "2026-12-07T05:43:23.361Z"
+  "action": "slack",
+  "runId": "20261207-0846-logic",
+  "at": "2026-12-07T08:46:05.234Z"
 }
