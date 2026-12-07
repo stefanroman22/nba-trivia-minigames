@@ -1,0 +1,13 @@
+{
+  "id": "i-20261207-marketing-d4-run-the-seo-agent-s-phase",
+  "kind": "decision",
+  "ticket": null,
+  "division": "marketing",
+  "title": "Marketing D4: Run the SEO agent's phase 2 (on-page checks and the Search Console query view) in the weekly schedule (--areas indexing,onpage), with the 90-day window and the lower thresholds of",
+  "why": "The query data that tells which page to improve is only pulled in phase 2, which today runs only on demand. Cost: none (PageSpeed stays optional: PSI_API_KEY is free). Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
+  "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
+  "askedAt": "2026-12-07T08:37:31.873Z",
+  "updatedAt": "2026-12-07T08:37:31.873Z",
+  "state": "open",
+  "answer": null
+}
