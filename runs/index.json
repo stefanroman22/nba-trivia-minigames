@@ -1,7 +1,23 @@
 {
-  "updatedAt": "2026-12-07T14:45:27.665Z",
+  "updatedAt": "2026-12-07T18:08:37.056Z",
   "divisions": {
     "checks": [
+      {
+        "id": "checks-20261207T1808Z",
+        "division": "checks",
+        "name": "logic-live",
+        "startedAt": "2026-12-07T18:08:36.756Z",
+        "finishedAt": "2026-12-07T18:08:36.756Z",
+        "status": "ok",
+        "summary": "The live site passed every read-only check.",
+        "counts": {
+          "failing": 0
+        },
+        "items": [],
+        "needsOwner": 0,
+        "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/47886982978",
+        "notes": []
+      },
       {
         "id": "checks-20261207T0933Z",
         "division": "checks",
@@ -67,22 +83,6 @@
         "notes": []
       }
     ],
-    "team": [
-      {
-        "id": "team-20261207T0851Z",
-        "division": "team",
-        "name": "session",
-        "startedAt": "2026-12-07T08:51:36.329Z",
-        "finishedAt": "2026-12-07T08:51:36.329Z",
-        "status": "ok",
-        "summary": "The board moved out of Notion: 36 tickets and 23 inbox items were created, eight finished tickets reached production, and state branches no longer trigger Vercel deployments.",
-        "counts": {},
-        "items": [],
-        "needsOwner": 12,
-        "url": null,
-        "notes": []
-      }
-    ],
     "seo": [
       {
         "id": "seo-20261207T1442Z",
@@ -103,6 +103,22 @@
         "items": [],
         "needsOwner": 1,
         "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/47844926980",
+        "notes": []
+      }
+    ],
+    "team": [
+      {
+        "id": "team-20261207T0851Z",
+        "division": "team",
+        "name": "session",
+        "startedAt": "2026-12-07T08:51:36.329Z",
+        "finishedAt": "2026-12-07T08:51:36.329Z",
+        "status": "ok",
+        "summary": "The board moved out of Notion: 36 tickets and 23 inbox items were created, eight finished tickets reached production, and state branches no longer trigger Vercel deployments.",
+        "counts": {},
+        "items": [],
+        "needsOwner": 12,
+        "url": null,
         "notes": []
       }
     ]
