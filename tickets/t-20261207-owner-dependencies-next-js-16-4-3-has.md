@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-owner-dependencies-next-js-16-4-3-has"
 title: "[owner · dependencies] Next.js 16.4.3 has published advisories: move to the patched 16.4.x"
-status: "QA"
+status: "Done"
 priority: "P1"
 category: "CI/CD"
 difficulty: "standard"
@@ -14,8 +14,8 @@ branch: ""
 commit: "912e0c4"
 model: ""
 createdAt: "2026-12-07T08:36:38.596Z"
-updatedAt: "2026-12-07T08:36:38.596Z"
-doneAt: ""
+updatedAt: "2026-12-07T08:40:30.933Z"
+doneAt: "2026-12-07T08:40:30.933Z"
 ---
 > Done on 2026-12-07: `next` 16.4.3 → 16.4.6 (commit 912e0c4). The promotion to `main` marks this ticket Done.
 
