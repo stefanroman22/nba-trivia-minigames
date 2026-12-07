@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:37:11.950Z",
+  "updatedAt": "2026-12-07T08:37:13.939Z",
   "items": [
     {
       "id": "i-20261207-restart-the-30-day-clean-up-of-stored",
@@ -37,6 +37,19 @@
       "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/docs/team/NEXT_PROMOTION.md",
       "askedAt": "2026-12-07T08:37:11.950Z",
       "updatedAt": "2026-12-07T08:37:11.950Z",
+      "state": "open",
+      "answer": null
+    },
+    {
+      "id": "i-20261207-move-the-board-to-a-private-repository",
+      "kind": "decision",
+      "ticket": null,
+      "division": "team",
+      "title": "Move the board to a private repository?",
+      "why": "Tickets, the backlog, marketing proposals and security findings (file and fix steps) are files on a public branch, so anyone can read the roadmap and any hole before it is fixed. A private GitHub repository is free but needs one access token you create and store as a secret. I would do it; until then security tickets stay public for the hours before the pipeline fixes them.",
+      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/docs/team/BOARD.md",
+      "askedAt": "2026-12-07T08:37:13.939Z",
+      "updatedAt": "2026-12-07T08:37:13.939Z",
       "state": "open",
       "answer": null
     }
