@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:35:47.800Z",
+  "updatedAt": "2026-12-07T08:35:49.748Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -113,6 +113,25 @@
       "model": "",
       "createdAt": "2026-12-07T08:35:47.800Z",
       "updatedAt": "2026-12-07T08:35:47.800Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261207-ui-fan-favorites-giannis-antetokounmpo",
+      "title": "UI: Fan Favorites: 'Giannis Antetokounmpo' is cut with an ellipsis in its revealed slot at phone-414",
+      "status": "To Do",
+      "priority": "P2",
+      "category": "frontend",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "migrated 2026-12-07, was ui-check fp:2968b642e02e ids:UIC-20261122-0322-003 run:20261122-0322",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-07T08:35:49.748Z",
+      "updatedAt": "2026-12-07T08:35:49.748Z",
       "doneAt": ""
     }
   ]
