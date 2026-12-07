@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:36:34.512Z",
+  "updatedAt": "2026-12-07T08:36:36.545Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -550,6 +550,25 @@
       "model": "",
       "createdAt": "2026-12-07T08:36:34.512Z",
       "updatedAt": "2026-12-07T08:36:34.512Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261207-difficulty-t2-one-difficulty-switch-in",
+      "title": "Difficulty T2: one difficulty switch in the game shell (pilot on Tic-Tac-Toe)",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "frontend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "difficulty-plan 2026-12-07",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-07T08:36:36.545Z",
+      "updatedAt": "2026-12-07T08:36:36.545Z",
       "doneAt": ""
     }
   ]
