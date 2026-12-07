@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:37:09.631Z",
+  "updatedAt": "2026-12-07T08:37:11.950Z",
   "items": [
     {
       "id": "i-20261207-restart-the-30-day-clean-up-of-stored",
@@ -24,6 +24,19 @@
       "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/docs/marketing/ads-readiness.md",
       "askedAt": "2026-12-07T08:37:09.631Z",
       "updatedAt": "2026-12-07T08:37:09.631Z",
+      "state": "open",
+      "answer": null
+    },
+    {
+      "id": "i-20261207-the-multiplayer-relay-does-not-deploy",
+      "kind": "failed",
+      "ticket": null,
+      "division": "team",
+      "title": "The multiplayer relay does not deploy: the RAILWAY_TOKEN secret is missing",
+      "why": "relay-deploy.yml last ran on 2026-10-27 and stopped because the GitHub secret RAILWAY_TOKEN is not set, so relay changes on main never reach Railway. Add a Railway project token (production environment) as that secret, then answer 'done' and the deploy is run again.",
+      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/docs/team/NEXT_PROMOTION.md",
+      "askedAt": "2026-12-07T08:37:11.950Z",
+      "updatedAt": "2026-12-07T08:37:11.950Z",
       "state": "open",
       "answer": null
     }
