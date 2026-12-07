@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:37:36.119Z",
+  "updatedAt": "2026-12-07T08:37:38.044Z",
   "items": [
     {
       "id": "i-20261207-restart-the-30-day-clean-up-of-stored",
@@ -193,6 +193,19 @@
       "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
       "askedAt": "2026-12-07T08:37:36.119Z",
       "updatedAt": "2026-12-07T08:37:36.119Z",
+      "state": "open",
+      "answer": null
+    },
+    {
+      "id": "i-20261207-marketing-d8-confirm-the-do-not-install",
+      "kind": "decision",
+      "ticket": null,
+      "division": "marketing",
+      "title": "Marketing D8: Confirm the do-not-install list: GA4, Microsoft Clarity, Hotjar-style session replay, PostHog, self-hosted Plausible or Umami.",
+      "why": "So no agent proposes them again: each needs consent, a new processor or a paid server for what the event table answers at this size. Cost: none. Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
+      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
+      "askedAt": "2026-12-07T08:37:38.044Z",
+      "updatedAt": "2026-12-07T08:37:38.044Z",
       "state": "open",
       "answer": null
     }
