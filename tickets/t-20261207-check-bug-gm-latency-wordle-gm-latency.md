@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-check-bug-gm-latency-wordle-gm-latency"
 title: "[check-bug] GM-LATENCY-wordle, GM-LATENCY-contexto: GM-LATENCY-wordle/contexto hang on the Rank up! modal (fr…"
-status: "QA"
+status: "Done"
 priority: "P1"
 category: "pipeline"
 difficulty: "standard"
@@ -14,8 +14,8 @@ branch: "team/check-bug-gm-latency-wordle"
 commit: "6c4334dd0f79b2465201cff5f064e7a981bb96d8"
 model: ""
 createdAt: "2026-12-07T08:35:41.862Z"
-updatedAt: "2026-12-07T08:35:41.862Z"
-doneAt: ""
+updatedAt: "2026-12-07T08:40:21.002Z"
+doneAt: "2026-12-07T08:40:21.002Z"
 ---
 ## Goal
 The checker stops reporting a failure that its own environment causes, so a real regression in this area is reported again.

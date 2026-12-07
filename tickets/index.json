@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:40:19.332Z",
+  "updatedAt": "2026-12-07T08:40:21.002Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -18,25 +18,6 @@
       "model": "",
       "createdAt": "2026-12-07T08:35:37.585Z",
       "updatedAt": "2026-12-07T08:35:37.585Z",
-      "doneAt": ""
-    },
-    {
-      "id": "t-20261207-check-bug-gm-latency-wordle-gm-latency",
-      "title": "[check-bug] GM-LATENCY-wordle, GM-LATENCY-contexto: GM-LATENCY-wordle/contexto hang on the Rank up! modal (fr…",
-      "status": "QA",
-      "priority": "P1",
-      "category": "pipeline",
-      "difficulty": "standard",
-      "target": "dev",
-      "source": "check-bug fp:44ed9d72df0b cb:GM-LATENCY-wordle; cb:GM-LATENCY-contexto; checker:ui run:20261108-0241",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/check-bug-gm-latency-wordle",
-      "commit": "6c4334dd0f79b2465201cff5f064e7a981bb96d8",
-      "model": "",
-      "createdAt": "2026-12-07T08:35:41.862Z",
-      "updatedAt": "2026-12-07T08:35:41.862Z",
       "doneAt": ""
     },
     {
@@ -665,6 +646,25 @@
       "createdAt": "2026-12-07T08:36:49.064Z",
       "updatedAt": "2026-12-07T08:36:49.064Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261207-check-bug-gm-latency-wordle-gm-latency",
+      "title": "[check-bug] GM-LATENCY-wordle, GM-LATENCY-contexto: GM-LATENCY-wordle/contexto hang on the Rank up! modal (fr…",
+      "status": "Done",
+      "priority": "P1",
+      "category": "pipeline",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "check-bug fp:44ed9d72df0b cb:GM-LATENCY-wordle; cb:GM-LATENCY-contexto; checker:ui run:20261108-0241",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/check-bug-gm-latency-wordle",
+      "commit": "6c4334dd0f79b2465201cff5f064e7a981bb96d8",
+      "model": "",
+      "createdAt": "2026-12-07T08:35:41.862Z",
+      "updatedAt": "2026-12-07T08:40:21.002Z",
+      "doneAt": "2026-12-07T08:40:21.002Z"
     },
     {
       "id": "t-20261207-check-bug-lc-rooms-09-lc-rooms-09-trips",
