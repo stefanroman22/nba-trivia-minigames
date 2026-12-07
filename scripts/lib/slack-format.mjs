@@ -4,6 +4,9 @@
 // failCardText ({title, category, attempts, maxAttempts, model, effort, planModel, stage, reason, fixCycles, replanned, lastError, cardUrl, needsHuman, half?})
 // runSummaryText ({start, end, shipped:[{title,category}], failed:[{title,category,stage,attempts,maxAttempts,channel}], leftTodo})
 // sessionReportText ({label, start, end, shipped:[{title,category,sha}], qaWaiting, doneCount}) → {head, text}
+// needsYouCardText ({title, category, priority, why, did, open[], look, cardUrl})
+// dailyReportText ({label, needsYou:[{title,url,held}], shipped:[{title}], onDev, promote:{eligible,why,mode}, todo, inProgress}) → {head, text}
+// muted (line, rules) → the config rule that mutes a routine line, or null
 import { CATEGORIES } from "./team-config.mjs";
 
 export const sha7 = (sha) => String(sha || "").slice(0, 7);
@@ -34,6 +37,7 @@ export function failCardText(t) {
     `Failed at: ${t.stage} — ${t.reason}`,
     `Tried: ${tried}. Last error: ${t.lastError || "n/a"}`,
     `Post-mortem: ${t.cardUrl}`,
+    ...(t.question ? [`Needs from you: ${t.question}`] : []),
     footer,
   ].join("\n");
 }
@@ -65,6 +69,64 @@ export function sessionReportText(s) {
   for (const t of s.shipped) lines.push(`• ${t.title} (${sha7(t.sha)})`);
   lines.push(tail);
   return { head, text: lines.join("\n") };
+}
+
+// The only pipeline message Stefan gets between daily reports: a card he has to decide. ✅ ships it, 🔄 plus a reply
+// sends it back with his words (scripts/team/intake.mjs reads both through poll-reactions).
+export function needsYouCardText(t) {
+  const lines = [
+    `🟡 Needs you · ${t.title}   ·   ${t.category || "?"} · ${t.priority || "P2"}`,
+    `Why: ${t.why || "the owner review could not clear it"}`,
+  ];
+  if (t.did) lines.push(`Done so far: ${t.did}`);
+  if ((t.open || []).length) lines.push(`Open: ${t.open.slice(0, 3).join(" · ")}`);
+  const where = [t.look ? `Look: ${t.look}` : "", t.cardUrl ? `Card: ${t.cardUrl}` : ""].filter(Boolean).join("   ·   ");
+  if (where) lines.push(where);
+  lines.push(t.kind === "direction"
+    ? "Nothing is built yet.   ✅ go ahead as proposed   ·   🔄 reply here with your answer"
+    : "✅ ship it   ·   🔄 reply here with what to change");
+  return lines.join("\n");
+}
+
+const MAX_LISTED = 8;
+const listed = (items, line) => {
+  const out = items.slice(0, MAX_LISTED).map(line);
+  if (items.length > MAX_LISTED) out.push(`• … and ${items.length - MAX_LISTED} more`);
+  return out;
+};
+
+// One message a day. What needs Stefan comes first and in full; what shipped without him is titles only.
+export function dailyReportText(r) {
+  const head = `📋 *Daily report* · ${r.label}`;
+  const lines = [head];
+  const needs = r.needsYou || [];
+  if (needs.length) {
+    lines.push(`*Needs you (${needs.length})*`);
+    lines.push(...listed(needs, (n) => `• ${n.title} — ${n.held ? "ready for your look" : "the pipeline could not finish it"}${n.url ? ` · ${n.url}` : ""}`));
+  } else {
+    lines.push("Nothing needs you.");
+  }
+  const shipped = r.shipped || [];
+  lines.push(`*In production since the last report: ${shipped.length}*`);
+  lines.push(...listed(shipped, (s) => `• ${s.title}`));
+  if (r.onDev) {
+    const p = r.promote || {};
+    lines.push(`On dev, not in production yet: ${r.onDev}${p.eligible ? " (cleared; promotion is running or queued)" : p.why ? ` (waiting: ${p.why})` : ""}`);
+  }
+  lines.push(`Queue: ${r.todo ?? "?"} to do · ${r.inProgress ?? "?"} in progress`);
+  for (const n of r.notes || []) lines.push(n);
+  return { head, text: lines.join("\n") };
+}
+
+/** @param {Array<{ match: string, unless?: string }>} rules config slack.mute → the first rule that mutes `line`, or null */
+export function muted(line, rules) {
+  const first = String(line || "").split("\n")[0];
+  for (const r of rules || []) {
+    let m, u;
+    try { m = new RegExp(r.match, "u"); u = r.unless ? new RegExp(r.unless, "u") : null; } catch { continue; } // a broken pattern mutes nothing
+    if (m.test(first) && !(u && u.test(String(line)))) return r;
+  }
+  return null;
 }
 
 // Returns [{agent, did, assumed}] from a "## Agent notes" block (commit body or PR body), or [].

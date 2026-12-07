@@ -4,7 +4,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { CONFIG_PATH, loadEnvTeam, loadConfig, channelsFor } from "./lib/team-config.mjs";
-import { qaCardText, failCardText, runSummaryText, sessionReportText, parseAgentNotes } from "./lib/slack-format.mjs";
+import { qaCardText, failCardText, runSummaryText, sessionReportText, parseAgentNotes, needsYouCardText, dailyReportText, muted } from "./lib/slack-format.mjs";
+import { reportWindow } from "./lib/report-window.mjs";
 
 loadEnvTeam();
 const TOKEN = process.env.SLACK_BOT_TOKEN;
@@ -29,7 +30,13 @@ async function apiTry(method, params = {}, post = false) {
   } catch { return { ok: false, error: "fetch_failed" }; }
 }
 
-const agentChannelId = (key) => cfg.slack?.agentChannels?.[key];
+// One channel (owner, 2026-12-07): with slack.singleChannel every channel key resolves to slack.ownerChannel, approved
+// work and first failures are not announced at all, and routine lines matching slack.mute are dropped. What reaches
+// Slack is what Stefan has to act on, plus one daily report. docs/team/PIPELINE.md §12.
+const single = Boolean(cfg.slack?.singleChannel);
+const ownerChannel = () => cfg.slack?.ownerChannel || cfg.slack?.generalChannel;
+const agentChannelId = (key) => (single && cfg.slack?.agentChannels?.[key] ? ownerChannel() : cfg.slack?.agentChannels?.[key]);
+const quiet = (what) => console.log(`quiet: ${what} (single-channel mode posts only what needs the owner)`);
 
 async function cmdPing(channel, ...text) {
   const r = await api("chat.postMessage", { channel, text: text.join(" ") || "ping from nba-team-pipeline" }, true);
@@ -39,10 +46,12 @@ async function cmdPing(channel, ...text) {
 // Plain text to one channel. <channel> is a config key ("general", "frontend", "backend")
 // or a raw channel id; text "-" reads it from stdin (multi-line CI messages). Fails loudly.
 async function cmdPostText(channel, ...text) {
-  const chan = channel === "general" ? cfg.slack?.generalChannel : (agentChannelId(channel) || channel);
+  const chan = channel === "general" || channel === "owner" ? (single ? ownerChannel() : cfg.slack?.generalChannel) : (agentChannelId(channel) || channel);
   if (!chan) { console.error(`no channel for "${channel}" in config`); process.exit(2); }
   const body = text.length === 1 && text[0] === "-" ? readFileSync(0, "utf8").trim() : text.join(" ").trim();
   if (!body) { console.error("post-text: empty message"); process.exit(2); }
+  const rule = single ? muted(body, cfg.slack?.mute) : null;
+  if (rule) { console.log(`muted (routine line, slack.mute "${rule.match}"): ${body.split("\n")[0].slice(0, 120)}`); return; }
   const r = await api("chat.postMessage", { channel: chan, text: body, unfurl_links: false }, true);
   console.log(`posted ts=${r.ts} channel=${r.channel}`);
 }
@@ -71,6 +80,7 @@ async function cmdResolveChannels() {
 // One QA card per agent channel the Category routes to. Fullstack cards carry `halves`
 // ({frontend:{did,model,effort}, backend:{...}}) so each channel gets its own half.
 async function cmdPostQaCard(jsonPath) {
+  if (single) return quiet("shipped card");
   const t = readJson(jsonPath);
   const keys = channelsFor(t.category, cfg);
   const refs = [];
@@ -92,6 +102,13 @@ async function cmdPostQaCard(jsonPath) {
 
 async function cmdPostFailCard(jsonPath) {
   const t = readJson(jsonPath);
+  if (single) {
+    // a failure that retries by itself is not the owner's business; one that is parked for him is
+    if (!t.needsHuman) return quiet("failed attempt, back in To Do");
+    const r = await apiTry("chat.postMessage", { channel: ownerChannel(), text: failCardText(t), unfurl_links: false }, true);
+    console.log(r.ok ? "posted fail card to the owner channel" : `fail card failed (non-fatal): ${r.error}`);
+    return;
+  }
   for (const key of channelsFor(t.category, cfg)) {
     const chan = agentChannelId(key);
     if (!chan) continue;
@@ -100,7 +117,23 @@ async function cmdPostFailCard(jsonPath) {
   }
 }
 
+// A card held for Stefan (scripts/team/hold.mjs): the one message he gets about it. Its ts goes to the card's SlackTs,
+// so poll-reactions finds his ✅ or 🔄 at the next run.
+async function cmdPostNeedsYou(jsonPath) {
+  const t = readJson(jsonPath);
+  const chan = ownerChannel();
+  if (!chan) { console.error("no ownerChannel / generalChannel in config"); process.exit(1); }
+  const r = await apiTry("chat.postMessage", { channel: chan, text: needsYouCardText(t), unfurl_links: false }, true);
+  if (!r.ok) { console.error(`needs-you card failed: ${r.error}`); process.exit(1); }
+  if (t.pageId) {
+    try { sh(`node scripts/notion.mjs set-props ${t.pageId} --slack-ts "${chan}:${r.ts}"`); }
+    catch { console.error(`could not store slack ts for ${t.pageId}: his reaction will not be picked up`); process.exit(1); }
+  }
+  console.log(`posted needs-you card ts=${r.ts}`);
+}
+
 async function cmdPostRunSummary(jsonPath) {
+  if (single) return quiet("run summary");
   const r0 = readJson(jsonPath);
   const chan = cfg.slack?.generalChannel;
   if (!chan) { console.error("no generalChannel in config"); process.exit(1); }
@@ -138,8 +171,10 @@ async function cmdPollReactions() {
     }
     if (!fix && !ok) continue;
     items.push(fix
-      ? { action: "followup", pageId: card.id, title: card.title, category: card.category, note: notes.join(" | ") || "reviewer flagged 🔄 with no note — re-examine" }
-      : { action: "ack", pageId: card.id, title: card.title, category: card.category, note: "" });
+      ? { action: "followup", pageId: card.id, title: card.title, category: card.category, held: Boolean(card.held), note: notes.join(" | ") || "reviewer flagged 🔄 with no note — re-examine" }
+      : { action: "ack", pageId: card.id, title: card.title, category: card.category, held: Boolean(card.held), note: "" });
+    // a held card's reaction is cleared by intake once release-card worked: a failed release must be read again
+    if (card.held) continue;
     try { sh(`node scripts/notion.mjs clear-slack-ts ${card.id}`); }
     catch { console.error(`could not clear slack ts for ${card.id} (non-fatal)`); }
   }
@@ -176,6 +211,7 @@ async function cmdDigestWindow(startISO, endISO, label) {
     const r = await apiTry("chat.postMessage", { channel: chan, text }, true);
     console.log(r.ok ? `posted session line (${shipped.length} shipped)` : `session line failed (non-fatal): ${r.error}`);
   }
+  if (single) return; // no per-engine detail: the daily report is the one summary
   // Per-engine detail from the commit bodies' Agent notes, only when there is work.
   const nameMap = { "frontend-engine": "frontend", "backend-engine": "backend" };
   const buckets = { frontend: [], backend: [] };
@@ -190,6 +226,37 @@ async function cmdDigestWindow(startISO, endISO, label) {
   }
 }
 
+// The daily owner report (config report.timeZone / report.at, default 17:30 Europe/Amsterdam): what needs him, what
+// reached production since the last report, what waits on dev and why. Safe to trigger late, early or twice: the
+// window is the latest report time that has passed, and a report already posted for that day is not repeated.
+//   node scripts/slack.mjs daily-report [--dry-run] [--now <ISO>]
+async function cmdDailyReport(flags) {
+  const dry = flags.includes("--dry-run");
+  const nowArg = flags[flags.indexOf("--now") + 1];
+  const now = flags.includes("--now") && nowArg ? new Date(nowArg) : new Date();
+  const w = reportWindow(now, cfg.report || {});
+  const json = (c, fallback) => { try { return JSON.parse(sh(c)); } catch { console.error(`${c.split(" ").slice(2, 4).join(" ")} failed (non-fatal)`); return fallback; } };
+  const needsYou = json("node scripts/notion.mjs list-needs-human", []);
+  const shipped = json(`node scripts/notion.mjs list-done-since ${w.start.toISOString()}`, []);
+  const onDev = json("node scripts/notion.mjs list-qa", []).filter((c) => !c.held && c.commit).length;
+  const todo = json("node scripts/notion.mjs list-todo", null)?.length;
+  const inProgress = json("node scripts/notion.mjs list-in-progress", null)?.length;
+  let promote = null;
+  if (onDev) { try { sh("git fetch origin main dev --quiet"); promote = JSON.parse(sh("node scripts/team/promote-gate.mjs")); } catch { promote = null; } }
+  const { head, text } = dailyReportText({ label: w.label, needsYou, shipped, onDev, promote, todo, inProgress });
+  if (dry) { console.log(text); return; }
+  const chan = ownerChannel();
+  if (!chan) { console.error("no ownerChannel / generalChannel in config"); process.exit(1); }
+  // duplicate guard, failing open like digest-window: a missing report is worse than a double
+  const key = head.replace("📋 ", "");
+  const hist = await apiTry("conversations.history", { channel: chan, oldest: String(w.end.getTime() / 1000 - 60), limit: "200" });
+  if (hist.ok && (hist.messages || []).some((m) => m.bot_id && (m.text || "").includes(key))) { console.log(`already posted for ${w.day}, skipping`); return; }
+  if (!hist.ok) console.error(`duplicate-guard check failed (posting anyway): ${hist.error}`);
+  const r = await apiTry("chat.postMessage", { channel: chan, text, unfurl_links: false }, true);
+  if (!r.ok) { console.error(`daily report failed: ${r.error}`); process.exit(1); }
+  console.log(`posted daily report for ${w.day} (${needsYou.length} need the owner, ${shipped.length} in production)`);
+}
+
 const [cmd, ...args] = process.argv.slice(2);
 const run = {
   "ping": () => cmdPing(args[0], ...args.slice(1)),
@@ -197,6 +264,8 @@ const run = {
   "resolve-channels": cmdResolveChannels,
   "post-qa-card": () => cmdPostQaCard(args[0]),
   "post-fail-card": () => cmdPostFailCard(args[0]),
+  "post-needs-you": () => cmdPostNeedsYou(args[0]),
+  "daily-report": () => cmdDailyReport(args),
   "post-run-summary": () => cmdPostRunSummary(args[0]),
   "poll-reactions": cmdPollReactions,
   "digest-window": () => cmdDigestWindow(args[0], args[1], args.slice(2).join(" ")),

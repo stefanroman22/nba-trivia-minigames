@@ -1,16 +1,24 @@
 name: Dev CI and Promote
 
 # Runs lint/security on pushes to dev and on PRs targeting dev. Promotion to
-# main is NOT part of that automatic run for anyone (human, Claude, or the
-# team pipeline) — it only runs when this workflow is dispatched manually
-# ("Run workflow" in the Actions tab, or `gh workflow run dev-ci.yml`), so
-# dev is always the default destination and production is an explicit step.
+# main only runs when this workflow is dispatched ("Run workflow" in the
+# Actions tab, or `gh workflow run dev-ci.yml`). Two things dispatch it:
+# the owner, and auto-promote.yml, which does so only when every commit
+# main lacks was cleared by the owner review (owner, 2026-12-07;
+# docs/team/PIPELINE.md §17) and passes the commit it checked as `auto_sha`.
+# One uncleared commit on dev (a session PR, a change to an owner-only
+# surface) keeps everything on dev until the owner promotes by hand.
 on:
   push:
     branches: [dev]
   pull_request:
     branches: [dev]
   workflow_dispatch:
+    inputs:
+      auto_sha:
+        description: "Set only by auto-promote.yml: the dev commit the owner gate cleared. Leave empty to promote by hand."
+        required: false
+        default: ""
 
 # A promotion (dispatch) has its own group and is never cancelled: its security gate can run long, and a push to dev
 # must not kill it halfway through an auto-fix. Pushes and PRs still cancel their own older runs.
@@ -221,6 +229,31 @@ jobs:
             --jq '.workflow_runs[].id' | while read -r id; do
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/runs/$id" && echo "deleted run $id" || echo "could not delete run $id"
           done || true
+      # An automatic promotion (auto-promote.yml) may push only the commit the owner gate cleared. Between that check
+      # and this step dev can move (a PR merged in a session with the owner, a security auto-fix by the gate above):
+      # then nothing is pushed and the owner promotes by hand. The gate is run once more here, with main's own copy of
+      # the script, its rules and its switch, on exactly the commit about to be pushed.
+      - name: An automatic promotion pushes only what the owner gate cleared
+        if: inputs.auto_sha != ''
+        env:
+          SCANNED: ${{ needs.security-gate.outputs.sha }}
+          AUTO_SHA: ${{ inputs.auto_sha }}
+        run: |
+          set -euo pipefail
+          if [ "$SCANNED" != "$AUTO_SHA" ]; then
+            echo "::error::dev moved after the owner gate cleared ${AUTO_SHA:0:7} (the gate scanned ${SCANNED:0:7}): not promoting automatically. Promote by hand once you have looked at what was added."
+            exit 1
+          fi
+          git fetch origin main dev
+          git worktree add --detach "$RUNNER_TEMP/main-gate" origin/main
+          if [ ! -f "$RUNNER_TEMP/main-gate/scripts/team/promote-gate.mjs" ]; then
+            echo "::error::the promote gate is not on main: an automatic promotion cannot be checked"
+            exit 1
+          fi
+          node "$RUNNER_TEMP/main-gate/scripts/team/promote-gate.mjs" --base origin/main --head "$SCANNED" | tee "$RUNNER_TEMP/gate.json"
+          { echo "### Owner gate, checked again before the push"; echo '```json'; cat "$RUNNER_TEMP/gate.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ "$(jq -r .eligible "$RUNNER_TEMP/gate.json")" = "true" ] || { echo "::error::the owner gate does not clear ${SCANNED:0:7} for production"; exit 1; }
+          git worktree remove --force "$RUNNER_TEMP/main-gate"
       - name: Merge dev into main and push
         env:
           SCANNED: ${{ needs.security-gate.outputs.sha }}
@@ -259,3 +292,12 @@ jobs:
               echo "not on main yet: $id ($sha)"
             fi
           done
+      # Production changed: probe it once the deploys had time to finish (both Vercel projects build from this push),
+      # instead of waiting up to 6 hours for the next scheduled run. A failing probe posts to Slack by itself and, when
+      # it fails twice in a row, files a Target = main card that the pipeline fixes (logic-live.yml). Never blocking.
+      - name: Check production after the deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 300
+          gh workflow run logic-live.yml --ref main -R "$GITHUB_REPOSITORY" || echo "could not start the live probes (non-fatal)"

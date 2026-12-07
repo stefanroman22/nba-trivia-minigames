@@ -30,7 +30,18 @@ export async function assembleSpec({ blocks = [], files = [], comments = [], bot
   }
 
   for (const c of comments) {
-    if (c.created_by?.id === botId) continue;
+    // The pipeline's own comments are not part of the spec, with two exceptions that the next attempt must read:
+    // the owner's answer to a held card, which scripts/notion.mjs release-card records for him ("OWNER-DECISION:
+    // approved" or "changes — <his note>"), and the guidance triage-card leaves after a failed card's one triage.
+    const own = c.created_by?.id === botId;
+    if (own) {
+      const day = String(c.created_time || "").slice(0, 10);
+      const decision = plain(c.rich_text).match(/^OWNER-DECISION:\s*(.+)$/s);
+      if (decision) out.push(`## Owner decision (${day})`, decision[1].trim());
+      const guidance = plain(c.rich_text).match(/^TRIAGE-GUIDANCE:\s*(.+)$/s);
+      if (guidance) out.push(`## Triage guidance (${day})`, guidance[1].trim());
+      continue;
+    }
     const who = c.created_by?.name || "owner";
     out.push(`## Comment (${who}, ${String(c.created_time || "").slice(0, 10)})`);
     const body = plain(c.rich_text);
@@ -41,4 +52,23 @@ export async function assembleSpec({ blocks = [], files = [], comments = [], bot
     }
   }
   return out.join("\n");
+}
+
+/**
+ * Stefan's answer to a held card, as data. Only the pipeline's own comments count (a card body or a person's comment
+ * that merely contains the words is not an answer), and only an answer written after the card was last held: an old
+ * "approved" says nothing about work that was held again since.
+ * @param {object[]} comments Notion comments, any order
+ * @param {string} botId the integration's user id
+ * @returns {{ decision: "approved"|"changes", note: string, at: string } | null}
+ */
+export function ownerDecisionOf(comments, botId) {
+  const own = (comments || []).filter((c) => c.created_by?.id === botId).map((c) => ({ at: String(c.created_time || ""), text: plain(c.rich_text) })).sort((a, b) => a.at.localeCompare(b.at));
+  let answer = null;
+  for (const c of own) {
+    if (c.text.includes("🟡 held for the owner")) { answer = null; continue; }
+    const m = c.text.match(/^OWNER-DECISION:\s*(approved|changes)\b\s*(?:—|-)?\s*([\s\S]*)$/);
+    if (m) answer = { decision: m[1], note: m[2].trim(), at: c.at };
+  }
+  return answer;
 }

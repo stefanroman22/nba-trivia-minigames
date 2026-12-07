@@ -12,7 +12,8 @@ which `main` is already shipped); never set Notion status here on failure.
 
 ## Pre-flight (SHIP-FAIL if any fails)
 1. `git -C <worktree> status --porcelain` shows only intended files. **Never stage `__pycache__`/`*.pyc`.**
-2. verify stage passed; QA verdict.json (if QA ran) has `"pass": true`; code review has no blocker/major left.
+2. verify stage passed; QA verdict.json (if QA ran) has `"pass": true`; code review has no blocker/major left;
+   `.team/run/<slug>/state.json` has `ownerGate.action: "ship"` (Target = dev cards).
 
 ## Which path
 Read `target` from `<repo>/.team/run/<slug>/card.json`. `"main"` (a check card, see docs/team/PIPELINE.md
@@ -31,9 +32,16 @@ Read `target` from `<repo>/.team/run/<slug>/card.json`. `"main"` (a check card, 
      assumed: <≤20 words, or "none">
 
    One `- agent:` bullet per engine that contributed (a fullstack task has two).
+   Do not write an `Owner-Review:` line: step 3b adds it.
    Use `git commit -F <file>` so the body is verbatim.
 2. `git -C <worktree> fetch origin dev`
 3. `git -C <worktree> rebase origin/dev`. Conflict → `git rebase --abort` → `SHIP-FAIL rebase conflict with dev: <files>`.
+3b. Stamp: `node scripts/team/owner-gate.mjs stamp <slug> --repo <worktree>`. It checks that the commit is the
+   diff the owner review cleared and amends it with the trailer `Owner-Review: <agent|owner> <patch id>`, which
+   is what lets `dev` be promoted without Stefan (`scripts/team/promote-gate.mjs`). `ok: false` →
+   `SHIP-FAIL owner stamp: <its why>`; never type the trailer yourself, it would clear nothing. After a repeat
+   of steps 2–4 (step 5) the commit keeps its trailer: do not stamp twice.
+   A check card with `target: "main"` has no owner review, no stamp and no trailer.
 4. If `origin/dev` advanced since the branch was cut (`git rev-list --count <old base>..origin/dev` > 0):
    re-run the static checks only — `npm run lint`, `npx tsc --noEmit`, `npm run build`, and
    `cd backend && .venv/<bin>/python manage.py test` when `backend/` changed. Any failure →

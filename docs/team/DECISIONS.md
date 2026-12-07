@@ -1428,3 +1428,31 @@ Context: check card (Target main), one finding (UIC-20261101-0226-002): the page
 Weighed: engineModel sonnet (one file, two constants, explicit acceptance check AC-BLOCK-03) vs opus (the motion/timing override: changing a hold, the exit and when the modal closes is sequencing judgment, and the earlier fix did not hold).
 Decision: opus/high, standard, risk low (UI timing only; login/session logic and the auth API are untouched), frontend + ui, no plan, no design round.
 Consequences: if the engine ends up changing the auth flow itself (not just timers/constants), escalate risk to high on replan.
+
+## 2026-12-07 — Owner review agent, holds and automatic promotion; one quiet Slack channel
+Context: the owner asked for an agent that reviews finished cards as he would, sends approved work to
+production, sends rejected work back up to three times, and puts only what it cannot clear in Slack; for
+Slack to be one channel with nothing he does not have to act on; and for one report a day at 17:30.
+Decision: an owner agent (`stefan`, Opus) gives a verdict; a script (`scripts/team/owner-gate.mjs`)
+decides ship, fix or hold from it, with a list of owner-only surfaces by path. Approved commits are
+stamped `Owner-Review: agent <patch id>` by the script (the id ties the approval to that diff; a copied
+or hand-written trailer clears nothing); `auto-promote.yml` promotes `dev` only when every commit `main`
+lacks is cleared, pushes only the commit it checked, and runs with the gate and its switch from `main`.
+An independent review of the first version found the approval was not tied to the diff or to the
+promoted commit; that is why the trailer carries an id and the promotion a commit. Held work lives on `review/<slug>`, never on
+`dev`. Slack posts are reduced to held cards, failures the triage hands to him, and one daily report.
+Consequences: production no longer waits for him on ordinary cards. The agent cannot judge motion or
+feel, so a change that is wrong in the hand can ship; the owner-only list, the production probes after
+each promotion and the switch `ownerGate.autoPromote` bound that. Session work never carries the
+trailer, so it still waits for his promote. Detail: `docs/team/PIPELINE.md` §17.
+
+## 2026-12-07 — Model policy for the Claude 5 family; engines at medium effort
+Context: the owner asked to align the pipeline with Anthropic's guide (Fable 5.2 hardest open-ended work,
+Opus 5.5 everyday coding with judgment, Sonnet 5.5 well-scoped work, Haiku 5.5 high-volume and
+sub-tasks) and to spend tokens where they buy accuracy.
+Decision: orchestrator, classify, plans and well-scoped builds on Sonnet; default code review, owner
+review, motion, risky builds and bugs with an unknown cause on Opus; design rounds, risky review and the
+weekly direction review on Fable; trivial edits and report triggers on Haiku. Engine effort `high` →
+`medium`. Close call: default reviewer Sonnet vs Opus. Opus won because review now gates production.
+Consequences: review costs more per card, engines less. Watch `fixCycles` per card; if it rises, set
+engine effort back to `high` before touching models. Detail: `docs/team/PIPELINE.md` §14.

@@ -4,7 +4,7 @@
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { ROOT, STATUS, CATEGORIES, loadEnvTeam, loadConfig, text } from "./lib/team-config.mjs";
-import { assembleSpec } from "./lib/notion-spec.mjs";
+import { assembleSpec, ownerDecisionOf } from "./lib/notion-spec.mjs";
 import { shipCommentText } from "./team/lib/check-card.mjs";
 import { markdownToBlocks, blockBatches } from "./lib/notion-blocks.mjs";
 
@@ -54,6 +54,8 @@ const SCHEMA = {
 const TARGETS = ["dev", "main"];
 
 const arg = (args, flag) => { const i = args.indexOf(flag); return i > -1 ? args[i + 1] : undefined; };
+// --note-file <path> (text that came from a card, an agent or Slack: never on a command line) or --note "<text>"
+const noteOf = (args) => { const f = arg(args, "--note-file"); return (f && fs.existsSync(f) ? fs.readFileSync(f, "utf8") : arg(args, "--note") || "").replace(/\s+/g, " ").trim(); };
 const plain = (rich) => (rich || []).map((t) => t.plain_text).join("");
 const isControl = (p) => plain(p.properties?.Name?.title).startsWith("CONTROL");
 const row = (p) => ({
@@ -67,8 +69,12 @@ const row = (p) => ({
   slackTs: plain(p.properties.SlackTs?.rich_text),
   source: plain(p.properties.Source?.rich_text),
   target: p.properties.Target?.select?.name || null,
+  branch: plain(p.properties.Branch?.rich_text),
+  needsHuman: Boolean(p.properties["Needs human"]?.checkbox),
   url: p.url,
 });
+// A card held for the owner (owner gate, docs/team/PIPELINE.md §17): its work waits on the branch review/<slug>.
+const isHeld = (r) => /^review\//.test(r.branch || "");
 
 async function queryAll(filter) {
   let cursor, results = [];
@@ -125,13 +131,32 @@ async function cmdListTodo() {
   const rank = { P0: 0, P1: 1, P2: 2 };
   const rows = pages.map((p) => ({ ...row(p), created: p.created_time }))
     .sort((a, b) => (rank[a.priority] - rank[b.priority]) || a.created.localeCompare(b.created))
-    .map(({ created, commit, slackTs, ...r }) => r);
+    .map(({ created, commit, slackTs, needsHuman, ...r }) => r);
   console.log(JSON.stringify(rows, null, 2));
+}
+
+// Everything that waits for Stefan: held cards (QA + Needs human, work on review/<slug>) and parked failures (To Do + Needs human).
+async function cmdListNeedsHuman() {
+  const pages = await queryAll({ and: [
+    { property: "Needs human", checkbox: { equals: true } },
+    { or: [{ property: "Status", select: { equals: STATUS.TODO } }, { property: "Status", select: { equals: STATUS.QA } }] },
+  ] });
+  console.log(JSON.stringify(pages.map((p) => { const r = row(p); return { id: r.id, title: r.title, category: r.category, priority: r.priority, status: p.properties.Status?.select?.name || null, held: isHeld(r), branch: r.branch, url: r.url, since: p.last_edited_time }; }), null, 2));
+}
+
+// Cards that reached production since <iso> (mark-done is the last edit of a card, so its edit time is the promotion).
+async function cmdListDoneSince(iso) {
+  if (!iso || Number.isNaN(Date.parse(iso))) { console.error("list-done-since <ISO time> required"); process.exit(2); }
+  const pages = await queryAll({ and: [
+    { property: "Status", select: { equals: STATUS.DONE } },
+    { timestamp: "last_edited_time", last_edited_time: { on_or_after: new Date(iso).toISOString() } },
+  ] });
+  console.log(JSON.stringify(pages.map((p) => { const r = row(p); return { id: r.id, title: r.title, category: r.category, commit: r.commit, url: r.url }; }), null, 2));
 }
 
 async function cmdListQa() {
   const pages = await queryAll({ property: "Status", select: { equals: STATUS.QA } });
-  console.log(JSON.stringify(pages.map((p) => { const r = row(p); return { id: r.id, title: r.title, category: r.category, commit: r.commit, url: r.url }; }), null, 2));
+  console.log(JSON.stringify(pages.map((p) => { const r = row(p); return { id: r.id, title: r.title, category: r.category, commit: r.commit, url: r.url, held: isHeld(r) && r.needsHuman }; }), null, 2));
 }
 
 async function cmdListInProgress() {
@@ -217,6 +242,60 @@ async function cmdFailCard(pageId, args) {
   console.log(JSON.stringify({ attempts, needsHuman, maxAttempts: MAX_ATTEMPTS }));
 }
 
+// Owner gate: the finished work waits for Stefan on review/<slug>. QA + Needs human keeps it out of the To Do queue,
+// and the promote job skips it (no Commit). His Slack reaction brings it back through intake (release-card).
+async function cmdHoldCard(pageId, args) {
+  const branch = arg(args, "--branch"), reason = arg(args, "--reason") || "needs the owner", model = arg(args, "--model");
+  if (!branch) { console.error("--branch required"); process.exit(2); }
+  await api(`pages/${pageId}`, "PATCH", { properties: {
+    Status: { select: { name: STATUS.QA } },
+    "Needs human": { checkbox: true },
+    Branch: { rich_text: text(branch) },
+    Commit: { rich_text: [] },
+    ...(model ? { Model: { rich_text: text(model) } } : {}),
+  } });
+  await comment(pageId, `🟡 held for the owner on \`${branch}\`: ${reason}`, true);
+  console.log("held");
+}
+
+// Stefan answered a held card: back to To Do with his decision, which get-spec shows the next run as "## Owner decision".
+// A card that used up its attempts gets ONE triage by the owner agent (.claude/skills/owner-review, job 2) before it
+// may reach Stefan. retry: one more attempt, with the guidance in the spec. backlog: out of the queue, quietly.
+// (action "owner" needs no command: fail-card already set Needs human.)
+async function cmdTriageCard(pageId, args) {
+  const action = arg(args, "--action"), note = noteOf(args);
+  if (!["retry", "backlog"].includes(action)) { console.error("--action must be retry or backlog"); process.exit(2); }
+  if (action === "retry") {
+    if (!note) { console.error("--note (the guidance for the next attempt) is required for retry"); process.exit(2); }
+    await api(`pages/${pageId}`, "PATCH", { properties: { Status: { select: { name: STATUS.TODO } }, "Needs human": { checkbox: false }, Attempts: { number: Math.max(0, MAX_ATTEMPTS - 1) } } });
+    await comment(pageId, `TRIAGE-GUIDANCE: ${note}`, false);
+  } else {
+    await api(`pages/${pageId}`, "PATCH", { properties: { Status: { select: { name: STATUS.BACKLOG } }, "Needs human": { checkbox: false } } });
+    await comment(pageId, `↩️ moved to Backlog by triage${note ? `: ${note}` : ""}`, false);
+  }
+  console.log(action === "retry" ? "retrying" : "backlog");
+}
+async function cmdReleaseCard(pageId, args) {
+  const decision = arg(args, "--decision"), note = noteOf(args);
+  if (!["approved", "changes"].includes(decision)) { console.error("--decision must be approved or changes"); process.exit(2); }
+  // the answer first: a card back in To Do without it would be picked up with no decision, or with an older one
+  await comment(pageId, `OWNER-DECISION: ${decision}${note ? ` — ${note}` : ""}`, false);
+  await api(`pages/${pageId}`, "PATCH", { properties: { Status: { select: { name: STATUS.TODO } }, "Needs human": { checkbox: false }, Attempts: { number: 0 } } });
+  console.log("released");
+}
+
+// Stefan's answer to a held card as JSON ({ decision, note, at }) or null: scripts/lib/notion-spec.mjs ownerDecisionOf.
+async function cmdHeldDecision(pageId) {
+  let cur, comments = [];
+  do {
+    const r = await api(`comments?block_id=${pageId}&page_size=100${cur ? `&start_cursor=${cur}` : ""}`, "GET", undefined, COMMENTS_VERSION);
+    comments = comments.concat(r.results);
+    cur = r.has_more ? r.next_cursor : null;
+  } while (cur);
+  const me = await api("users/me");
+  console.log(JSON.stringify(ownerDecisionOf(comments, me.id)));
+}
+
 async function cmdMarkDone(pageId) {
   await setStatus(pageId, STATUS.DONE);
   await comment(pageId, "🚀 in production", true);
@@ -243,6 +322,7 @@ async function cmdSetProps(pageId, args) {
   const source = arg(args, "--source"); if (source) props.Source = { rich_text: text(source) };
   const target = targetProp(args); if (target) props.Target = target;
   if (args.includes("--needs-human")) props["Needs human"] = { checkbox: true }; // parks the card (list-todo skips it)
+  if (args.includes("--no-needs-human")) props["Needs human"] = { checkbox: false };
   await api(`pages/${pageId}`, "PATCH", { properties: props });
   console.log("props set");
 }
@@ -290,7 +370,10 @@ function targetProp(args) {
 async function cmdCreateCard(title, args) {
   const priority = arg(args, "--priority") || "P1";
   if (!["P0", "P1", "P2"].includes(priority)) { console.error("--priority must be P0, P1 or P2"); process.exit(1); }
-  const props = { Name: { title: text(title) }, Status: { select: { name: STATUS.TODO } }, Priority: { select: { name: priority } } };
+  // --status Backlog: a suggestion (direction review, marketing, the difficulty plan) that waits for someone to queue it
+  const status = arg(args, "--status") || STATUS.TODO;
+  if (![STATUS.TODO, STATUS.BACKLOG].includes(status)) { console.error(`--status must be "${STATUS.TODO}" or "${STATUS.BACKLOG}"`); process.exit(1); }
+  const props = { Name: { title: text(title) }, Status: { select: { name: status } }, Priority: { select: { name: priority } } };
   const cat = arg(args, "--category"); if (cat) props.Category = { select: { name: cat } };
   // Difficulty override: classify honors it over its own guess (hard => design round).
   const difficulty = arg(args, "--difficulty");
@@ -320,7 +403,7 @@ async function cmdArchiveCard(pageId) { await api(`pages/${pageId}`, "PATCH", { 
 
 async function cmdListAwaitingFeedback() {
   const pages = await queryAll({ property: "SlackTs", rich_text: { is_not_empty: true } });
-  console.log(JSON.stringify(pages.map((p) => { const r = row(p); return { id: r.id, title: r.title, slackTs: r.slackTs, category: r.category }; }).filter((x) => x.slackTs), null, 2));
+  console.log(JSON.stringify(pages.map((p) => { const r = row(p); return { id: r.id, title: r.title, slackTs: r.slackTs, category: r.category, held: isHeld(r) && r.needsHuman }; }).filter((x) => x.slackTs), null, 2));
 }
 
 async function cmdClearSlackTs(pageId) { await api(`pages/${pageId}`, "PATCH", { properties: { SlackTs: { rich_text: [] } } }); console.log("slack-ts cleared"); }
@@ -404,6 +487,12 @@ const run = {
   "check-pause": cmdCheckPause,
   "list-todo": cmdListTodo,
   "list-qa": cmdListQa,
+  "list-needs-human": cmdListNeedsHuman,
+  "list-done-since": () => cmdListDoneSince(args[0]),
+  "hold-card": () => cmdHoldCard(args[0], args.slice(1)),
+  "release-card": () => cmdReleaseCard(args[0], args.slice(1)),
+  "held-decision": () => cmdHeldDecision(args[0]),
+  "triage-card": () => cmdTriageCard(args[0], args.slice(1)),
   "list-in-progress": cmdListInProgress,
   "get-spec": () => cmdGetSpec(args[0]),
   "claim": () => cmdClaim(args[0], args.slice(1)),

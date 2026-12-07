@@ -4,14 +4,14 @@
 
 An autonomous coding pipeline: you write task cards on a Notion board, and unattended
 agent runs pick them up, build them (intake → classify → brief → [plan, hard only] → build →
-verify → QA → review), and push each finished one straight to `dev` — no PR, no automated review
-gate. Since 2026-10-03 (v2) the mechanical steps are scripts under `scripts/team/` (intake,
+verify → QA → review → owner review), and push each finished one straight to `dev` — no PR. Since
+2026-12-07 an owner agent reviews every finished card the way Stefan would; what it approves may be
+promoted to production without him, and what it cannot clear in three reviews is held for him (§17). Since 2026-10-03 (v2) the mechanical steps are scripts under `scripts/team/` (intake,
 brief, verify, qa, review-package); agents do classify, planning, building and reviewing, work
 from one generated brief per card (`.team/run/<slug>/brief.md`) instead of re-reading the
 constraint docs, and a failed gate resumes the same engine instead of spawning a new one. Up to
-two cards with disjoint areas run at once. Design: `designs/2026-10-03-pipeline-v2-loop-architecture.md`. Production
-is a separate, deliberate step you (or an agent you explicitly ask) take later. You mostly
-interact with it through Notion, not the terminal.
+two cards with disjoint areas run at once. Design: `designs/2026-10-03-pipeline-v2-loop-architecture.md`. You mostly
+interact with it through Notion, and you hear from it in one Slack channel, only when it needs you (§12).
 
 **SEO rules before dev** (`docs/seo/README.md` "Before dev"). When a plan file is an SEO path
 (`scripts/seo/lib/seo-paths.mjs`: pages, layouts, sitemap, robots, `GameUtils.tsx`, the SEO config…), the brief quotes
@@ -28,13 +28,15 @@ fullstack / CI/CD / pipeline / AI / docs, Priority optional). Put details, mocku
 screenshots in the card body; you can also drop files on the `Attachments` property or add
 them later as a comment with an image — the pipeline reads all three. The next run (02:00,
 10:00, or `npm run team`) claims To Do cards, works them, and pushes each finished one to
-`dev`; the card moves to **QA** and you get a card in `#agent-frontend` / `#agent-backend`
-with what to check and the model that did it. React ✅ (fine) or 🔄 + reply (needs work →
-a Follow-up card appears in To Do). `dev` is where the pipeline stops on its own — production is
-never automatic. Promote when you're ready: run "Promote dev to main" from the Actions tab (or
-`gh workflow run dev-ci.yml`), or explicitly ask an agent to push `dev` to `main`; the cards move
-to **Done** once their commit lands there. The `CONTROL` row's `Paused` checkbox is the global
-kill switch.
+`dev`; the card moves to **QA**. You are not told about it: the owner agent already reviewed it.
+When every commit on `dev` was cleared that way, `dev` is promoted to `main` by itself and the
+cards move to **Done** (§17). A card the owner agent could not clear is held on a branch and shows
+up in `#pipeline` as "🟡 Needs you": react ✅ to ship it, or 🔄 and reply with what to change.
+Once a day at 17:30 one report lists what needs you and what reached production. You can still
+promote by hand at any time ("Promote dev to main" in the Actions tab, or `gh workflow run
+dev-ci.yml`); that is also the way to release commits the owner agent did not review (session
+work, owner-only surfaces). The `CONTROL` row's `Paused` checkbox is the global kill switch, and
+`ownerGate.autoPromote: "off"` in `.claude/team/config.json` stops automatic promotion alone.
 
 **Queue order.** A run takes `P0` cards first, then `P1`, then `P2`, oldest first within a priority.
 Notion timestamps only have minute precision, so cards created in the same minute have no
@@ -59,8 +61,10 @@ In PowerShell avoid double quotes inside a title argument (they get stripped); u
 - **To Do** — queued; the next run claims it (unless `Needs human` is checked).
 - **In progress** — a run owns it. If a run dies mid-task the card stays here and the next run
   resumes it from `.team/run/<slug>/state.json` (intake detects the existing run dir).
-- **QA** — its commit is on `dev` (and on the dev Vercel site). Waiting for your check and for
-  someone to promote `dev` to `main` (manually, or by explicitly asking an agent to).
+- **QA** — its commit is on `dev` (and on the dev Vercel site), waiting for promotion to `main`
+  (automatic when everything on `dev` was cleared, §17; otherwise yours).
+  **QA with `Needs human` ✔ and a `Branch` of `review/<slug>`** — held for you: finished work that is
+  on that branch and not on `dev`. Your ✅ or 🔄 on its Slack card moves it on.
 - **Done** — its commit is on `main` (production). Only `main-sync.yml` sets this.
 
 Card properties the pipeline fills: `Model` (who built it, e.g. `sonnet · high · plan fable`),
@@ -68,11 +72,12 @@ Card properties the pipeline fills: `Model` (who built it, e.g. `sonnet · high 
 
 ## 5. When a task fails
 
-The run posts a ❌ card in the task's agent channel (stage, reason, model, last error) and a
-post-mortem comment on the Notion card (also appended to `docs/team/RETRO.md`); the card goes back
-to **To Do** with `Attempts` +1 and is retried next run. After the second failure the pipeline
-checks **Needs human** and skips the card until you uncheck it. Fix the spec (clarify scope, add
-context or a screenshot as a comment), uncheck `Needs human`, and it's back in the queue.
+A post-mortem comment goes on the Notion card (and into `docs/team/RETRO.md`); the card goes back to
+**To Do** with `Attempts` +1 and is retried next run. You are not told. After the second failure the
+owner agent triages it once: retry with guidance (one more attempt), move it to Backlog, or hand it
+to you. Only the last case reaches Slack, as a ❌ card that says what it needs from you; the card
+then has **Needs human** checked and is skipped until you uncheck it. Fix the spec (clarify scope,
+add context or a screenshot as a comment), uncheck `Needs human`, and it is back in the queue.
 
 ## 6. Protected paths
 
@@ -171,37 +176,41 @@ step 6b) before pushing `main`. PRs to `main` (ui-fix, relay) get the gate like 
 
 ## 12. Slack layer
 
-`scripts/slack.mjs` (zero-dep; commands: `ping`, `resolve-channels`, `post-qa-card`,
-`post-fail-card`, `post-run-summary`, `poll-reactions`, `digest-window`). App `hoops-24-team`
-in the Roman Technologies workspace.
+`scripts/slack.mjs` (zero-dep; commands: `ping`, `post-text`, `resolve-channels`, `post-needs-you`,
+`post-fail-card`, `daily-report`, `poll-reactions`, and the older `post-qa-card`, `post-run-summary`,
+`digest-window`). App `hoops-24-team` in the Roman Technologies workspace.
 
-**Channels.** `#agent-frontend` gets every `frontend` and `docs` task; `#agent-backend` gets
-`backend`, `CI/CD`, `AI`, `pipeline`; a `fullstack` task (or any task the classifier splits) gets
-one card in each channel describing that half. The mapping is `slack.categoryChannels` in
-`.claude/team/config.json`. `#pipeline` is overview only.
+**One channel, only what needs the owner (owner, 2026-12-07).** With `slack.singleChannel: true`
+every channel key (`general`, `frontend`, `backend`, `owner`) resolves to `slack.ownerChannel`
+(`#pipeline`). What is posted there:
 
-**QA card** (agent channel, when a task reaches QA): title · Category · Priority; model, effort,
-whether a design round ran, fix cycles; what the engine did; a *Check:* line (navigate → action →
-expected result); the dev URL + commit; the legend `✅ approve · 🔄 needs work — reply to say what`.
-React 🔄 (+ a reply with detail) → the next run creates `Follow-up: <title>` in To Do, same
-Category, body = your reply. ✅ just acknowledges (Done comes from the `main` merge). Only
-reactions from `slack.slackUserId` count. Reactions are polled at the start of the next run.
+| Message | When | What the owner does |
+|---|---|---|
+| 🟡 Needs you (`post-needs-you`) | a card was held (§17) | ✅ ships it; 🔄 plus a reply sends it back with his words |
+| ❌ failure card (`post-fail-card`) | a card is out of attempts and the triage says only he can unblock it | fix the card, uncheck Needs human |
+| 📋 Daily report (`daily-report`) | 17:30 Europe/Amsterdam, always, once | read |
+| a line from another system that is not muted | production probe failing, a relay deploy that failed, a secret found, a data refresh that failed | as the line says |
 
-**Failure card** (agent channel): stage and one-line reason, model/effort, fix cycles + replan,
-last error, link to the post-mortem, and whether it retries next run or is waiting on you.
+What is no longer posted: a card for every shipped task, first failures that retry by themselves, the
+per-run summary, and routine lines from other systems. The last are dropped by `slack.mute` in the
+config: a list of `{ "match": <regex on the first line>, "unless": <regex on the whole text> }`.
+A line that matches `match` and not `unless` is logged as `muted` and not sent. Add a rule there when a
+system proves chatty; remove one to hear it again. `#agent-frontend` and `#agent-backend` are unused.
 
-**Run summary** (`#pipeline`, once per run): shipped / failed / left-in-To-Do counts, per-category
-counts (categories with zero omitted), one line per shipped task, and one line per failure
-pointing at its agent channel.
+**Reactions.** Only reactions from `slack.slackUserId` count. They are polled at the start of the next
+run (`intake.mjs` → `poll-reactions`). On a held card they are his decision (§17). The message id of
+each card is stored on its Notion card (`SlackTs`), so any run, cloud or local, picks them up.
 
-**Session reports** (07:30 / 17:30, `team-reports.yml` → `digest-window`): commits that reached
-`dev` in the window (from `git log`, by the `Notion:` line in each commit body), per-category
-counts, `QA: n waiting · Done: n reached main this window`, plus per-engine detail from each
-commit's `## Agent notes`.
+**Daily report.** `node scripts/slack.mjs daily-report [--dry-run] [--now <ISO>]`. Sections: *Needs you*
+(held cards and cards parked with Needs human, from `notion.mjs list-needs-human`), *In production since
+the last report* (cards set Done in the window, titles only), *On dev, not in production yet* with the
+promote gate's reason, and the queue counts. The window ends at the latest 17:30 local that has passed
+(`scripts/lib/report-window.mjs`, DST-correct), and a day that already has its report is skipped, so
+the command is safe to trigger late, early or twice. `--dry-run` prints instead of posting.
 
-**Troubleshooting.** No Slack posts → check the bot is in all three channels and
-`node scripts/slack.mjs resolve-channels` resolves them. Slack failures are non-fatal
-everywhere — a task that fails to post is still on `dev`.
+**Troubleshooting.** No Slack posts → check the bot is in `#pipeline` and
+`node scripts/slack.mjs resolve-channels` resolves it. Slack failures are non-fatal everywhere: a
+held card is still held in Notion and listed in the daily report.
 
 ## 13. Cloud operation
 
@@ -225,31 +234,16 @@ returns named assertion failures — deterministic, no visual judgment required.
 The **CTO** review/merge gate (§10) is unaffected by any of this — it already runs in
 GitHub Actions and doesn't care where the worker ran.
 
-**Reports.** The nightly/daytime Slack summary is now the `Team Reports` GitHub Actions
-workflow (`.github/workflows/team-reports.yml`), on a cron at **05:30 and 15:30 UTC**
-(07:30 / 17:30 local in summer). It calls `node scripts/slack.mjs digest-window <start>
-<end> <label>`, which lists PRs merged to `dev` with `mergedAt` inside `[start, end)`,
-posts one session line to `#pipeline` (`N task(s) shipped` + titles/links, or "no work
-this session" when the window was empty), and — only when there's something to say — a
-per-engine detail post to `#agent-frontend`/`#agent-backend` from each PR's `## Agent
-notes` block. The window for each run is read from `github.event.schedule` — or from the
-`session` dispatch input (`night`/`day`) — never guessed from the clock, and the two
-windows are back-to-back so no merge falls in a gap or gets reported twice.
-
-**Who actually fires it (since 2026-08-30).** GitHub's own scheduler proved hours late
-(3–6h observed), so the punctual trigger is the Cloudflare Worker **`nba-report-cron`**
-(`infra/report-cron/`, account `8d0328…`, subdomain `stefanroman.workers.dev`): cron
-`30 5 * * *` / `30 15 * * *` UTC → `workflow_dispatch` with the matching `session`. The
-GitHub crons stay enabled as a late-firing backup. Double-posting is impossible: the
-duplicate guard in `cmdDigestWindow` (`scripts/slack.mjs`) skips the whole run if the
-window's report already sits in `#pipeline` history (bot-authored, within `end`+23h — the
-same label recurs daily, hence the bound; matching is emoji-free because Slack stores
-`📋` as `:clipboard:`). Whichever scheduler fires first posts; the other logs
-`already posted, skipping`. The Worker's `GITHUB_TOKEN` secret is a fine-grained PAT
-(repo-scoped, Actions R/W) that **expires yearly** — re-enter it with
-`wrangler secret put GITHUB_TOKEN -c infra/report-cron/wrangler.toml`. Worker health is
-visible only in the Cloudflare dashboard (a failed dispatch throws, marking the
-invocation failed).
+**Reports.** One report a day, due 17:30 Europe/Amsterdam (`daily-report`, §12). Two triggers, and
+the script's own duplicate guard makes it harmless when both fire:
+- a Claude scheduled task in the pipeline's cloud environment, cron `CRON_TZ=Europe/Amsterdam 30 17 * * *`,
+  prompt "Run `node scripts/slack.mjs daily-report` and reply with its last line." (model: Haiku). This
+  is the punctual one; it is created once, after the code is on `main`.
+- the `Team Reports` workflow (`.github/workflows/team-reports.yml`), on GitHub's cron at 15:32, 16:32
+  and 18:47 UTC. GitHub's scheduler runs late by minutes to hours, so this is the fallback only.
+The Cloudflare Worker `nba-report-cron` (`infra/report-cron/`) that used to dispatch the old twice-daily
+session reports is no longer needed; it dispatched with a `session` input the workflow no longer has,
+so its calls fail. Delete the Worker, or leave it: it costs nothing and posts nothing.
 
 **Local scheduled tasks — retire only after cutover.** To switch fully to cloud, run
 `scripts/unregister-team-cron.ps1` to retire the local `nba-team-pipeline` /
@@ -280,10 +274,9 @@ script needs these hosts allowed in the routine's network settings: `registry.np
 for the orchestrator (v2 — it calls scripts and relays messages; the heavy models are spawned
 explicitly where §14 says so).
 
-**All crons are UTC.** The report crons (`30 5` / `30 15`) and the routine's schedule are
-expressed in UTC, not local time — at UTC+2 that is 07:30/17:30 local for the reports and
-02:00/10:00 local for the worker (`0 0,8 * * *`). Shift the numbers if you want different
-local times.
+**Time zones.** GitHub crons are UTC and know no daylight saving; that is why the report workflow
+fires at both candidate times and lets the script decide. Claude scheduled tasks take
+`CRON_TZ=<zone>` and follow the local clock (the pipeline routine: `CRON_TZ=Europe/Berlin 0 2,10 * * *`).
 
 **Stateless Slack loop.** The Slack reaction→follow-up loop stores each posted card's
 Slack message id on its Notion card (`SlackTs`), so reactions are ingested by any run,
@@ -300,40 +293,47 @@ pipeline keeps running exactly as before, on the local scheduled tasks:
 
 ## 14. Model policy
 
-**Opus is no longer banned.** The 2026-09-06 ban targeted Opus 5 specifically for token cost;
-Opus 5.5 (released 2026-09-22) and Sonnet 5.5 (released 2026-09-28) are meaningfully faster and,
-for Sonnet, cheaper than their 5.x predecessors, which changes that calculus. The rolling aliases
-`opus` and `sonnet` now resolve to the 5.5 versions. `planner-architect-opus` (pinned
-`claude-opus-4-8`, the workaround used to reach an Opus family model during the ban) is no longer
-referenced by this policy and is unused — left in place rather than deleted. The models in play:
+**Owner, 2026-12-07.** The pipeline follows Anthropic's guide to the Claude 5 family: Fable 5.2 for
+the hardest, most open-ended work; Opus 5.5 for everyday coding and knowledge work that needs
+judgment; Sonnet 5.5 for well-scoped work where speed and usage matter; Haiku 5.5 for high-volume
+work and small sub-tasks. (Mythos 5.2 is not available to this account and is not used.) The aliases
+`fable`, `opus`, `sonnet`, `haiku` are rolling and resolve to those versions.
 
-| Model | Id | Used for |
-|---|---|---|
-| Fable 5.1 | alias `fable` | Classify, code review, CTO gate, the orchestrator itself, and design rounds for hard/multi-area tasks. No longer used as an implementer. |
-| Opus 5.5 | alias `opus` | Implementation for tasks needing real judgment a plan can't fully pin down — whether or not a design round ran. Replaces Fable's old "complex but small" implementer role. |
-| Sonnet 5.5 | alias `sonnet` | The default implementer for clearly-defined steps (however many) or a fully detailed spec, plus verify and browser QA. |
-| Haiku 4.5 | alias `haiku` | Trivial implementation only (copy/config, zero logic). |
+The rule: **scripts do everything mechanical; the cheapest model that passes the gates first time does
+the rest.** A fix round costs more than the gap between two models, so the pick follows what a wrong
+first attempt costs, not how long the task is. The orchestrator passes every model explicitly.
 
-The v2 rule (2026-10-03): **scripts do everything mechanical; Haiku assembles; Sonnet is the
-default worker everywhere; Opus only where feel or judgment lives inside code; Fable only where
-a wrong call is expensive — hard planning and risky review.** The single source of truth is
-`designs/2026-10-03-pipeline-v2-loop-architecture.md` §9; the orchestrator passes every model
-explicitly (never relying on agent frontmatter or the `npm run engine` profile):
+| Role | Model | Effort | Why |
+|---|---|---|---|
+| Orchestrator (`team-run` session) | **sonnet** | medium | It follows a procedure: calls scripts, relays text. `scripts/team-run.ps1` passes `--model sonnet`; the cloud routine's model is set in its UI. |
+| `planner-architect`: classify + ticket rewrite | **sonnet** | medium | Well-scoped reading and sorting. |
+| `planner-architect`: short plan for a `standard` card without steps | **sonnet** | medium | |
+| `planner-architect`: design round (`hard` only) and its replan | **fable** | high | Open-ended; a wrong design wastes every later stage. One pass, 10-minute cap. |
+| Engines (`frontend-engine`, `backend-engine`) | **haiku** trivial · **sonnet** well-scoped (the default) · **opus** for motion, `risk: high`, non-trivial P0, a bug with an unknown cause, `[opus]` plan steps | medium (agent file) | Fix round 3 escalates one model up. |
+| verify, qa, review-package, owner-gate, promote-gate, hold | scripts | | No model. |
+| `browser-qa` | **sonnet** | medium | Only for `"flow"` assertions a script cannot express. |
+| `code-reviewer` | **opus** default · **sonnet** trivial · **fable** for P0, `risk: high`, `hard`, security, protected paths | high | Since §17, review is what stands between an engine and production. `review-package.mjs` prints the pick. |
+| `motion-reviewer` | **opus** | high | Only when the diff touches motion code. |
+| `stefan`: owner review, triage, direction question | **opus** | high | Judgment on evidence, screenshots included. |
+| `stefan`: weekly direction review (`owner-direction`) | **fable** | high | Open-ended, once a week. |
+| Marketing team | **sonnet** analysis · **opus** the weekly judgment | medium | `docs/marketing/README.md`. |
+| Testers | scripts; **sonnet** once per new failure (the checker's own judge; `--agent-model haiku` allowed, nothing larger) | low | A green day and a failure that is already carded use no model. Smoke cards are ordinary check cards (`Target = main`); its runs live in `.ui-check/smoke`. `docs/testers/README.md`. |
+| Checker judges (`ui-check-*`, `logic-check-triage`) | **sonnet** | medium | Unchanged. |
+| SEO agent | **fable** | high | Unchanged (weekly, judgment on thin data). |
+| Daily report | script; the scheduled task that runs it: **haiku** | low | |
+| CTO review (GitHub Actions) | **fable** | | Pinned in `.github/workflows/claude.yml`. |
 
-| Role | Model |
-|---|---|
-| Orchestrator (`team-run` session) | **sonnet** — `scripts/team-run.ps1` passes `--model sonnet`; the cloud routine's model is set in its UI. |
-| `planner-architect` — classify | **sonnet**. |
-| `planner-architect` — short plan for a `standard` card whose spec has no numbered steps | **sonnet**. |
-| `planner-architect` — design round (`hard` only: security, protocol, data regeneration, new patterns, owner Difficulty=hard) + its replan | **fable**, one pass, 10-minute cap. |
-| Implementer (`frontend-engine`, `backend-engine`) | **haiku** trivial · **sonnet** default · **opus** for motion/animation, `risk: high`, non-trivial P0, and `[opus]`-tagged plan steps. Fix round 3 escalates one model up. |
-| verify, qa, review-package | scripts — no model. |
-| `browser-qa` | **sonnet**, only for `"flow"` assertions a script cannot express. |
-| `code-reviewer` | **sonnet** for trivial/standard risk-low P1/P2; **fable** for P0, `risk: high`, `hard`, security, or protected paths (`review-package.mjs` prints the pick). |
-| `motion-reviewer` | **opus**, only when the diff touches `src/motion/**`, `components/motion/**`, a `framer-motion` import, or CSS transitions/animations. |
-| CTO review (GitHub Actions) | **fable**, pinned in `.github/workflows/claude.yml`. |
+Effort is the `effort:` line of each agent file (a spawn can set the model, not the effort). Engines moved
+from `high` to `medium` on 2026-12-07: with four gates behind them the extra thinking bought little, and
+it was the largest single token cost of a run. If `fixCycles` per card (recorded on every commit and
+card) rises after this change, set the engines back to `high` before changing any model.
 
-History: `docs/team/DECISIONS.md` 2026-09-06 (Opus ban), 2026-09-29 (reversal), 2026-10-03 (v2).
+What changed on 2026-12-07 and why: the default reviewer went from Sonnet to Opus (auto-promotion
+leans on review); bugs with an unknown cause go to Opus (two parked cards were diagnosis problems given
+to Sonnet); the unused `planner-architect-opus` agent (pinned to Opus 4.8 during the 2026-09 ban) was
+deleted; the docs no longer name Fable 5.1 or Haiku 4.5. Prompt rules per model: `docs/team/PROMPT_STANDARD.md`.
+
+History: `docs/team/DECISIONS.md` 2026-09-06 (Opus ban), 2026-09-29 (reversal), 2026-10-03 (v2), 2026-12-07.
 
 ## 15. Check cards
 
@@ -351,7 +351,7 @@ the truth. Design: `docs/superpowers/specs/2026-10-15-checks-prod-logic-design.m
 - **classify** pre-classifies: areas from Category, tier = Difficulty, docs from the findings'
   `fix.rules` prefixes (`UI-`/`RULE`/`MP-`/`AUTH-`/`BE-`), CODE_MAP hits from their `files`. No plan
   writer and no design round, even for a `hard` card.
-- **brief** adds `## Check findings` right after `## Spec` (per finding: Current, Expected, Files, How
+- **brief** adds `## Check findings` right after `## Original card` (per finding: Current, Expected, Files, How
   to fix, Acceptance — verbatim from the attachment, ≤ 60 lines each, ≤ 400 in all; a check card's
   brief may run to 500 lines), quotes exactly the rule ids `fix.rules` names, and writes the QA
   assertion `{"verify": "<findingsFile>"}`. The engine follows "Fixing a UI-check finding" in its
@@ -425,3 +425,104 @@ and runs `brief.mjs`; then `claude -p "/team-direct <slug>"` (skill `.claude/ski
 engine) → `verify.mjs` → fable review with the usual fix rounds, and ends with `DIRECT-DONE`/`DIRECT-FAIL`. It never
 commits, pushes or touches Notion/Slack: `scripts/security/run.mjs` commits, pushes and re-scans (2 rounds per PR at
 most). docs/security/README.md.
+
+## 17. Owner gate, holds and automatic promotion
+
+**Owner, 2026-12-07.** Stefan asked for an agent that stands in for him: it reviews every card the
+pipeline finishes, what it approves goes to production, what it rejects goes back with the reason,
+and only a card it could not clear in three reviews reaches him. This section is how that works and
+where its limits are.
+
+**The flow.** After code review, the orchestrator spawns the `stefan` agent (`.claude/agents/stefan.md`,
+skill `owner-review`, Opus). It judges the product from the brief's "Done when" checks, the QA
+screenshots and verdict, and the review package, using `docs/team/OWNER_PROFILE.md` (how Stefan reviews,
+built from his sessions), and writes `.team/run/<slug>/owner-review.json` with a verdict:
+`approve`, `reject` (with fixes) or `needs-owner` (with one question). Then
+`node scripts/team/owner-gate.mjs <slug>` decides. The agent gives an opinion; the script decides, so the
+round cap and the owner-only surfaces never depend on a prompt.
+
+| Verdict | Condition | What happens |
+|---|---|---|
+| approve | the diff touches no owner-only surface | ship to `dev`; the commit is stamped `Owner-Review: agent <patch id>` |
+| approve | the diff touches an owner-only surface | **hold** |
+| reject | review 1 or 2 (`ownerGate.maxRounds` = 3) | fix round: the fixes go to the engine, then every gate and a new owner review |
+| reject | review 3 | **hold** |
+| needs-owner | any | **hold** |
+| no readable verdict | any | **hold** (never a ship) |
+
+**Owner-only surfaces** (`scripts/team/lib/owner-rules.mjs`, by path): legal text and consent (the legal
+pages, credits, the consent, retention and account-data code), ads loading and placement (including the
+root layout that mounts the loader), sign-in, sessions, bans and permissions (the user views, models and
+URLs, Django settings, URLs and throttles, the admin API, `Api.tsx`, the login form), database migrations,
+the multiplayer relay (everything but its tests and sims), CI and deploys (workflows, `vercel.json`, the
+moderation service, dependency lockfiles, the security scripts), the pipeline's own gate (the gate scripts,
+intake, hold, `notion.mjs`, the `stefan` and `code-reviewer` agents, the `ship`, `team-run` and owner
+skills, `OWNER_PROFILE.md`, `CLAUDE.md`), question and game data and the code that builds it, and the
+motion tokens and variants. They are the things Stefan has said are his (money, legal, feel, question
+data) or that are expensive to get wrong. The agent may approve the work; it still waits for him. The
+list errs towards a hold: a path on it costs him one Slack card, a path missing from it can reach
+production unseen.
+
+**The approval is tied to the diff.** `owner-gate.mjs` records the patch id of the diff it cleared
+(`git patch-id --stable` with no context lines, `scripts/team/lib/patch-id.mjs`; a rebase does not change
+it, an edit does). At ship, `owner-gate.mjs stamp` refuses a commit whose id is another one and writes the
+trailer `Owner-Review: <agent|owner> <patch id>`. The promote gate reads trailers from the commit's
+trailer block only and accepts one only when its id is the commit's own, so the words copied into another
+commit, a squash or a message clear nothing.
+
+**Hold** (`scripts/team/hold.mjs`). The work is committed and pushed to the branch `review/<slug>`
+(never to `dev`), the card goes to QA with `Needs human` ✔ and that branch, and one "🟡 Needs you" card
+goes to Slack with why, what is open and a compare link. Vercel builds a preview for the branch; the
+link is on the branch's latest commit in GitHub. His answer, read at the start of the next run:
+- ✅ → `release-card --decision approved`: the card returns to To Do, the run rebases the branch on
+  `dev`, runs verify and QA again, and ships stamped `Owner-Review: owner`. His ✅ covers the diff he was
+  shown: if a gate fails and an engine changes it, the card goes through the agent's review again.
+- 🔄 plus a reply → `release-card --decision changes --note-file <his words>`: the card returns with his
+  note as the task, is built on top of the held work, and goes through every gate and a fresh three
+  reviews. If it is held again, the new work replaces the old on `review/<slug>` (a push with a lease on
+  the tip the run started from).
+- no reaction → it stays held and is listed in every daily report.
+
+His answer is read from the pipeline's own `OWNER-DECISION` comment, and only when that comment is newer
+than the hold (`notion.mjs held-decision`); the same words in a card body or in someone's comment are not
+an answer. Only intake writes that comment, from a reaction by `slack.slackUserId`.
+
+A card held before anything was built (a direction question, `hold.mjs --kind direction`) has no work on
+its branch. Its Slack card says so; ✅ means "go ahead as proposed", a reply is his answer, and the card
+then starts like any other with the answer in its spec.
+
+**Automatic promotion** (`scripts/team/promote-gate.mjs`, `.github/workflows/auto-promote.yml`). When
+"Dev CI and Promote" finishes green for a push to `dev`, the workflow asks whether every commit `main`
+lacks was cleared: a valid `Owner-Review:` trailer (commits that touch only docs are exempt; a commit on
+an owner-only surface needs `owner`). A merge commit that changes nothing itself is skipped; a merge with
+its own changes (a conflict resolution, an edit made inside it) cannot be cleared by anyone but Stefan.
+If everything is cleared it dispatches the normal promotion with the commit it checked (`auto_sha`): PR,
+security gate, push to `main`, cards to Done, then one run of the production probes five minutes later.
+If not, nothing happens and the daily report says what is waiting and why.
+- The promotion pushes only that commit. If `dev` moved in the meantime (a session PR, a security
+  auto-fix), the promote job stops and Stefan promotes by hand. The gate runs once more, with main's copy,
+  on the commit about to be pushed.
+- `auto-promote.yml` is a `workflow_run` workflow, so its file, the gate script, its rules and the switch
+  `ownerGate.autoPromote` (`"approved"` or `"off"`) all come from `main`: a commit on `dev` cannot clear
+  itself, remove the gate or switch it on. Nothing promotes automatically until Stefan has promoted the
+  gate to `main` once by hand.
+- Work merged to `dev` in a session with Stefan carries no trailer. It blocks automatic promotion until
+  he promotes by hand, which is the rule CLAUDE.md already had for session work, and the kill switch.
+- Checker findings (`Target = main`) keep their hotfix flow and are not owner-reviewed (§15).
+
+**Before the build.** Classify may set `ticket.needsDirection` (the card can be read two ways). The
+orchestrator asks the `stefan` agent once (`owner-review` job 3); a low-confidence answer on something
+expensive to undo holds the card before any build is spent on it.
+
+**Once a week** the same agent, on Fable, runs the `owner-direction` skill: it reads what the pipeline,
+marketing and the testers did, counts its own approvals, holds and misses, files at most five Backlog
+cards and writes `docs/team/direction/<date>.md` with the decisions that are Stefan's.
+
+**What this does not do.** Stefan reviews by playing on his phone and judges motion and feel. The agent
+sees screenshots, the motion reviewer's findings and code. It can check spacing, consistency, repeated
+information, "applied to every game" and the Done-when checks; it cannot feel a transition. A change
+that is correct on paper and wrong in the hand can therefore reach production. Three things bound that:
+the owner-only list, the production probes after every promotion, and the fact that a hand promotion
+or `autoPromote: "off"` restores the old behaviour at once. The weekly direction review counts every
+approved card that later came back as a bug or a 🔄; that count is the measure of whether to keep
+this switched on.

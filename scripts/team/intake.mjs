@@ -5,7 +5,7 @@
 //   { picks: [{ slug, id, title, tier, budgetMin, laneKeys, category, priority, resumed, stage }], leftTodo, remainingMin }
 // Usage: node scripts/team/intake.mjs --remaining <min> [--only <pageId>] [--running <slug,...>] [--lanes 2]
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { ROOT, loadConfig, loadEnvTeam } from "../lib/team-config.mjs";
 import { tierBudget, areasOf, laneKeys, pickNext } from "./lib/budget.mjs";
@@ -23,6 +23,16 @@ const running = (arg("--running", "") || "").split(",").map((s) => s.trim()).fil
 const node = (script, ...args) => execFileSync(process.execPath, [resolve(ROOT, script), ...args], { encoding: "utf8", cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] }).trim();
 const notion = (...args) => node("scripts/notion.mjs", ...args);
 const notionStatus = (...args) => { try { notion(...args); return 0; } catch (e) { return e.status ?? 1; } };
+const TEAM_DIR = resolve(ROOT, ".team");
+mkdirSync(TEAM_DIR, { recursive: true });
+/** Does review/<slug> hold work (a commit dev lacks)? A fetch that fails counts as work: the held path then stops at
+ *  the worktree step with a clear error instead of rebuilding from nothing. */
+function heldWork(branch) {
+  try {
+    execFileSync("git", ["-C", ROOT, "fetch", "--quiet", "origin", "dev", branch], { stdio: "ignore" });
+    return Number(execFileSync("git", ["-C", ROOT, "rev-list", "--count", `origin/dev..origin/${branch}`], { encoding: "utf8" }).trim()) > 0;
+  } catch { return true; }
+}
 const fail = (msg, code = 1) => { console.log(JSON.stringify({ error: msg, picks: [], leftTodo: null, remainingMin })); process.exit(code); };
 
 const cfg = loadConfig();
@@ -54,10 +64,24 @@ for (const c of inProgress) {
 // run dirs whose card is no longer In progress belong to a finished/failed run that did not clean up
 for (const r of ours) if (!inProgress.some((c) => sameId(c.id, r.card.id)) && !running.includes(r.slug)) console.error(`[intake] orphan run dir .team/run/${r.slug} (card not In progress) — delete it if the card is done`);
 
-// 0b. Slack reactions → follow-up cards (non-fatal)
+// 0b. Slack reactions (non-fatal). On a card held for the owner (docs/team/PIPELINE.md §17) his ✅ or 🔄 is the
+// decision: the card goes back to To Do carrying it, and this same run can pick it up. On any other card a 🔄
+// becomes a follow-up card, as before.
 try {
   const items = JSON.parse(node("scripts/slack.mjs", "poll-reactions") || "[]");
   for (const it of items) {
+    if (it.held) {
+      const approved = it.action === "ack";
+      // his words go through a file, never a command line
+      const noteFile = resolve(TEAM_DIR, `owner-note-${String(it.pageId).replace(/[^a-z0-9]/gi, "")}.txt`);
+      writeFileSync(noteFile, it.note || "no note given: re-examine against the card");
+      const rc = notionStatus("release-card", it.pageId, "--decision", approved ? "approved" : "changes", ...(approved ? [] : ["--note-file", noteFile]));
+      rmSync(noteFile, { force: true });
+      // the Slack card stays "awaiting" until the release worked, so a failed release is read again next run
+      if (!rc) notionStatus("clear-slack-ts", it.pageId);
+      console.error(`[intake] owner ${approved ? "approved" : "asked for changes on"} held card ${it.title}${rc ? " (release-card FAILED, still held)" : ""}`);
+      continue;
+    }
     if (it.action !== "followup") continue;
     notionStatus("create-card", `Follow-up: ${it.title}`, "--category", it.category || "frontend", "--body", `Slack feedback on ${it.title}: ${it.note || ""} (original card: ${it.pageId})`);
     console.error(`[intake] follow-up card created for ${it.title}`);
@@ -76,7 +100,9 @@ const picks = pickNext([...resumes, ...queue], remainingMin, { lanes, running: r
 const out = [];
 for (const c of picks) {
   const resumed = Boolean(c._slug);
-  const slug = c._slug || slugFor(c.title, c.id);
+  // a card the owner released from a hold comes back on its review branch, under the slug that branch was made for
+  const heldBranch = !resumed && /^review\/[a-z0-9-]+$/.test(c.branch || "") ? c.branch : null;
+  const slug = c._slug || (heldBranch ? heldBranch.slice("review/".length) : slugFor(c.title, c.id));
   const dir = runDir(slug);
   if (!resumed) {
     let spec = "";
@@ -85,8 +111,18 @@ for (const c of picks) {
     const tier = c.difficulty || "standard";
     // check cards: Source / Target props and the findings.json attachment (a file that parses as JSON) for brief + QA
     const readable = (f) => { try { JSON.parse(readFileSync(f, "utf8")); return true; } catch { return false; } };
-    writeJson(resolve(dir, "card.json"), { ...c, slug, spec, attachments, tier, budgetMin: tierBudget(tier), areas: [...areasOf(c)], laneKeys: [...laneKeys(c)], ...checkFields(c, spec, readable) });
-    writeState(slug, { pageId: c.id, tier, stage: "classify", resumed: false });
+    // his answer, read from the pipeline's own record of it and only if it is newer than the hold (notion.mjs
+    // held-decision); text in the card body or in a comment that looks like an answer is not one
+    let answer = null;
+    if (heldBranch) { try { answer = JSON.parse(notion("held-decision", c.id) || "null"); } catch { answer = null; } }
+    // a card held before anything was built (a direction question) has nothing on its branch: his answer is in the
+    // spec as "## Owner decision", and the card starts like any other
+    const built = heldBranch && answer ? heldWork(heldBranch) : false;
+    const held = answer && built ? { branch: heldBranch, decision: answer.decision, note: answer.note } : null;
+    writeJson(resolve(dir, "card.json"), { ...c, slug, spec, attachments, tier, budgetMin: tierBudget(tier), areas: [...areasOf(c)], laneKeys: [...laneKeys(c)], ...checkFields(c, spec, readable), ...(held ? { held } : {}) });
+    // a fresh state file: a hold or an earlier attempt on this machine left its old one behind
+    rmSync(resolve(dir, "state.json"), { force: true });
+    writeState(slug, { pageId: c.id, tier, stage: held ? "held-resume" : "classify", resumed: false, ownerRounds: 0, ownerGate: null, ...(held ? { branch: heldBranch } : {}) });
   } else {
     writeState(slug, { resumed: true });
   }
@@ -96,6 +132,7 @@ for (const c of picks) {
   while (usedLanes.has(laneNo)) laneNo += 1;
   writeState(slug, { lane: laneNo });
   const st = readState(slug);
-  out.push({ slug, id: c.id, title: c.title, tier: st.tier, budgetMin: tierBudget(st.tier), lane: laneNo, laneKeys: [...laneKeys(c)], category: c.category, priority: c.priority, resumed, stage: st.stage });
+  const heldNow = readJson(resolve(dir, "card.json"))?.held || null;
+  out.push({ slug, id: c.id, title: c.title, tier: st.tier, budgetMin: tierBudget(st.tier), lane: laneNo, laneKeys: [...laneKeys(c)], category: c.category, priority: c.priority, resumed, stage: st.stage, ...(heldNow ? { held: heldNow } : {}) });
 }
 console.log(JSON.stringify({ picks: out, leftTodo, remainingMin, lanesAre: "1-based: pass --lane <n> to verify.mjs and qa.mjs" }, null, 2));

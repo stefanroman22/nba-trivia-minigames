@@ -32,26 +32,29 @@ on the spawn call → the agent file's frontmatter `model:` → `CLAUDE_CODE_SUB
 parent session's model. Every fleet agent declares a frontmatter model and the orchestrator
 passes one explicitly per spawn, so the profile's `subagentModel` is a fallback that rarely
 decides anything — the per-task policy in `docs/team/PIPELINE.md` §14 is what governs.
-`planner-architect-opus` pins the full id `claude-opus-4-8` in its frontmatter; it predates the
-2026-09-29 policy (below) and is now unused — the `opus` alias is used directly instead.
+The profile also sets `CLAUDE_CODE_EFFORT_LEVEL`, which is the effort of the main session and the
+fallback for an agent whose file has no `effort:` line. Every fleet agent has one (engines, planner,
+QA and judges `medium`; reviewers and the owner agent `high`), and a spawn cannot override it, so
+changing an agent's effort means editing its file.
 
 ## The engines (`.claude/agents/`)
 
 - `frontend-engine` — React/TS/Tailwind/Next.js (`src/`)
 - `backend-engine` — Django/DRF (`backend/`) + Socket.IO (`multiplayer_server/`)
-- `code-reviewer` — read-only audit
+- `code-reviewer` — read-only audit (opus by default; `scripts/team/review-package.mjs` picks)
+- `stefan` — the owner's stand-in: reviews every finished card, triages failed ones, answers direction
+  questions, runs the weekly direction review (`docs/team/PIPELINE.md` §17)
 - `ui-check-guest`, `ui-check-account`, `ui-check-games`, `ui-check-multiplayer` — UI-check judges
   (sonnet / medium): turn one suite's digest into findings (`docs/ui-check/README.md`)
 - `logic-check-triage` — Logic Check triage (sonnet / medium): turns a Logic run's failures into findings, only
   when a check failed (`docs/logic-check/README.md`)
 - verify gate — `scripts/team/verify.mjs` (lint / typecheck / build / Django tests; no agent)
 
-The main orchestrator model is `model` in `.claude/settings.json` (default `fable`) — edit it directly if needed.
-Opus 5 was banned pipeline-wide from 2026-09-06 to 2026-09-29 for cost; as of 2026-09-29 the
-`opus` alias (now Opus 5.5) is allowed again, for implementation only — see `docs/team/PIPELINE.md` §14.
-`.claude/settings.json`'s `permissions.deny` should no longer list `Agent(model:opus)` /
-`Agent(model:claude-opus-5)` and `availableModels` should include `opus` — pending the owner's
-approval to edit that file directly (self-modification of pipeline permissions).
+`model` in `.claude/settings.json` (`fable`) is the model of an interactive session in this repo, the
+owner's own sessions included. The pipeline's orchestrator does not use it: `scripts/team-run.ps1` passes
+`--model sonnet`, and a cloud routine's model is chosen in its UI (set it to Sonnet 5.5 for the pipeline
+and Haiku 5.5 for the daily report). The aliases are rolling: `fable` = Fable 5.2, `opus` = Opus 5.5,
+`sonnet` = Sonnet 5.5, `haiku` = Haiku 5.5. Who uses which, and why: `docs/team/PIPELINE.md` §14.
 
 ## Caveat: `max` effort
 

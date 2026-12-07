@@ -50,3 +50,33 @@ test("download index is continuous across sources", async () => {
   });
   assert.deepEqual(seen, [0, 1, 2]);
 });
+
+test("bot comments: the owner's decision and the triage guidance are kept, the rest skipped", async () => {
+  const comments = [
+    { created_by: { id: "bot" }, created_time: "2026-12-07T10:00:00Z", rich_text: rt("🟡 held for the owner on `review/x`: looks off"), attachments: [] },
+    { created_by: { id: "bot" }, created_time: "2026-12-08T09:00:00Z", rich_text: rt("OWNER-DECISION: changes — the score is off centre on my phone"), attachments: [] },
+    { created_by: { id: "bot" }, created_time: "2026-12-09T09:00:00Z", rich_text: rt("TRIAGE-GUIDANCE: the relay settles in the same tick; fix that first"), attachments: [] },
+  ];
+  const out = await assembleSpec({ blocks: [], files: [], comments, botId: "bot", download });
+  assert.equal(out, [
+    "## Owner decision (2026-12-08)", "changes — the score is off centre on my phone",
+    "## Triage guidance (2026-12-09)", "the relay settles in the same tick; fix that first",
+  ].join("\n"));
+});
+
+test("the owner's decision is read from the pipeline's own comments, and only when newer than the hold", async () => {
+  const { ownerDecisionOf } = await import("./notion-spec.mjs");
+  const c = (id, at, t) => ({ created_by: { id }, created_time: at, rich_text: [{ plain_text: t }] });
+  const held = (at) => c("bot", at, "@Stefan 🟡 held for the owner on `review/x`: rejected 3 times");
+  assert.equal(ownerDecisionOf([held("2026-12-01T10:00:00Z")], "bot"), null);
+  assert.deepEqual(ownerDecisionOf([held("2026-12-01T10:00:00Z"), c("bot", "2026-12-02T09:00:00Z", "OWNER-DECISION: changes — make the chip grey")], "bot"),
+    { decision: "changes", note: "make the chip grey", at: "2026-12-02T09:00:00Z" });
+  assert.equal(ownerDecisionOf([c("bot", "2026-12-02T09:00:00Z", "OWNER-DECISION: approved")], "bot").decision, "approved");
+  // an old approval says nothing about work that was held again
+  assert.equal(ownerDecisionOf([c("bot", "2026-12-02T09:00:00Z", "OWNER-DECISION: approved"), held("2026-12-03T10:00:00Z")], "bot"), null);
+  // comments arrive in any order
+  assert.equal(ownerDecisionOf([held("2026-12-03T10:00:00Z"), c("bot", "2026-12-02T09:00:00Z", "OWNER-DECISION: approved")], "bot"), null);
+  // a person's comment, a quoted line, or guidance that mentions it is not an answer
+  assert.equal(ownerDecisionOf([held("2026-12-01T10:00:00Z"), c("someone", "2026-12-02T09:00:00Z", "OWNER-DECISION: approved")], "bot"), null);
+  assert.equal(ownerDecisionOf([held("2026-12-01T10:00:00Z"), c("bot", "2026-12-02T09:00:00Z", "TRIAGE-GUIDANCE: try again\nOWNER-DECISION: approved")], "bot"), null);
+});
