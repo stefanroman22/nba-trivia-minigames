@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:37:46.509Z",
+  "updatedAt": "2026-12-07T08:37:48.590Z",
   "items": [
     {
       "id": "i-20261207-restart-the-30-day-clean-up-of-stored",
@@ -258,6 +258,19 @@
       "look": null,
       "askedAt": "2026-12-07T08:37:46.509Z",
       "updatedAt": "2026-12-07T08:37:46.509Z",
+      "state": "open",
+      "answer": null
+    },
+    {
+      "id": "i-20261207-starting-five-positions-are-wrong-in",
+      "kind": "question",
+      "ticket": null,
+      "division": "team",
+      "title": "Starting Five: positions are wrong in about 225 of 503 lineups. Republish with corrected positions?",
+      "why": "A correct name can be rejected because the data put the player in the wrong slot. The fix re-derives positions with the current fetcher and republishes the data, which is only done in a question-writer session you start: say 'fix the Starting Five positions' in a coding session. Answer 'seen' here; the ticket stays in Backlog as the record.",
+      "look": null,
+      "askedAt": "2026-12-07T08:37:48.590Z",
+      "updatedAt": "2026-12-07T08:37:48.590Z",
       "state": "open",
       "answer": null
     }
