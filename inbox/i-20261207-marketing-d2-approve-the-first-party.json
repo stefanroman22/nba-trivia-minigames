@@ -1,0 +1,13 @@
+{
+  "id": "i-20261207-marketing-d2-approve-the-first-party",
+  "kind": "decision",
+  "ticket": null,
+  "division": "marketing",
+  "title": "Marketing D2: Approve the first-party event table as a new processing purpose: the event list in docs/marketing/tickets/mkt-events-backend.md, no identifier for guests (an in-memory per-tab id o",
+  "why": "Activation, games per session, share rate and the sign-up funnel cannot be measured without it; the policy today promises no analytics, so the wording must change first. Cost: none. Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
+  "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
+  "askedAt": "2026-12-07T08:37:27.824Z",
+  "updatedAt": "2026-12-07T08:37:27.824Z",
+  "state": "open",
+  "answer": null
+}
