@@ -1,0 +1,13 @@
+{
+  "id": "i-20261207-owner-feel-tic-tac-toe-reveal-timing",
+  "kind": "question",
+  "ticket": "t-20261207-owner-feel-tic-tac-toe-reveal-timing",
+  "division": "team",
+  "title": "Tic-Tac-Toe reveal: keep its slower pace or use the pace of every other game?",
+  "why": "The end reveal runs at 500/380 ms; the design rule says 300/260 ms. Timing is your feel decision, so nothing was changed. Answer 'keep' (the rule gets an exception) or 'match the rule'.",
+  "look": null,
+  "askedAt": "2026-12-07T08:37:42.299Z",
+  "updatedAt": "2026-12-07T08:37:42.299Z",
+  "state": "open",
+  "answer": null
+}
