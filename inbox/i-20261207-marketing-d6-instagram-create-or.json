@@ -1,0 +1,13 @@
+{
+  "id": "i-20261207-marketing-d6-instagram-create-or",
+  "kind": "decision",
+  "ticket": null,
+  "division": "marketing",
+  "title": "Marketing D6: Instagram: create or convert a professional account for Swish Quest, and start a manual four-week Reels test before anything is automated.",
+  "why": "Reels are the surface that reaches non-followers; automation (a Meta developer app and its credentials) only pays off once a manual test shows interest. Cost: free (an account; app credentials as secrets only if automation follows). Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
+  "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
+  "askedAt": "2026-12-07T08:37:40.220Z",
+  "updatedAt": "2026-12-07T08:37:40.220Z",
+  "state": "open",
+  "answer": null
+}
