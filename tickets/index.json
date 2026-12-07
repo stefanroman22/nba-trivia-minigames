@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:36:26.342Z",
+  "updatedAt": "2026-12-07T08:36:28.493Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -474,6 +474,25 @@
       "model": "",
       "createdAt": "2026-12-07T08:36:26.342Z",
       "updatedAt": "2026-12-07T08:36:26.342Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261207-difficulty-t5-report-only-derived",
+      "title": "Difficulty T5 (report only): derived levels for Who Are Ya and Career Path",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "backend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "difficulty-plan 2026-12-07",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-07T08:36:28.493Z",
+      "updatedAt": "2026-12-07T08:36:28.493Z",
       "doneAt": ""
     }
   ]
