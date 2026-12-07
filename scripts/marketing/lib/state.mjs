@@ -7,7 +7,7 @@
 //       lastLead, lastAnalyst, lastAds, lastStrategy        ISO dates of the agents' last successful runs
 //       flagKeys: ['<path>|<flag>']                         Search Console flags already shown to the lead
 //       moveKeys: ['<path>|up|down']                        page moves already shown to the lead
-//       sources: { gsc, product, events, notion, seo }      true when the source answered last run
+//       sources: { gsc, product, events, board, seo }      true when the source answered last run
 //       decisions: { D1: 'open', ... }                      the decisions' statuses last run (a change wakes the lead)
 //       doneSeen: { '<ticket id>': 'YYYY-MM-DD' }           first run that saw the ticket's card Done (measurement clock)
 //       measured: [ids], verified: [ids]                    tickets the lead measured / the analyst verified

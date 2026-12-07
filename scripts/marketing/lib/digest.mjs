@@ -14,7 +14,7 @@ const win = (w) => (w ? [w.clicks, w.impressions, w.ctr === null ? '–' : `${w.
 /** The private digest (markdown). Missing sources are named with the reason, never silently left out. */
 export function privateDigest(x) {
   const L = [];
-  L.push(`# Marketing digest ${x.runId}`, '', `PRIVATE: Search Console and product numbers. Never copy a number or a query from this file into a ticket, docs/marketing/, a log or Slack: private evidence goes to <runDir>/evidence/<ticket id>.md only.`, '');
+  L.push(`# Marketing digest ${x.runId}`, '', `PRIVATE: Search Console and product numbers. Never copy a number or a query from this file into a ticket, docs/marketing/, a log or the run record: private evidence goes to <runDir>/evidence/<ticket id>.md only.`, '');
   L.push(`Generated ${new Date(x.now).toISOString()} · week from ${new Date(x.weekStart).toISOString().slice(0, 10)} · site ${x.site}`, '');
   L.push('## Sources', '', ...Object.entries(x.sources).map(([k, v]) => `- ${k}: ${v.ok ? 'ok' : 'missing'}${v.note ? ` (${v.note})` : ''}`), '');
   L.push('## Why agents run this week', '');
@@ -122,6 +122,41 @@ export function publicLines(lines, privateTerms = []) {
     (privacyErrors(t, privateTerms).length || /\d{3,}/.test(t) ? dropped : ok).push(t);
   }
   return { ok, dropped: dropped.length };
+}
+
+const count = (k, one, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
+const ROLE_WORDS = { analyst: 'the analyst', lead: 'the growth lead', ads: 'the ads planner', strategist: 'the strategist' };
+
+/**
+ * The run record (docs/team/BOARD.md, division marketing): { status, summary, counts, items }. Public: counts and ticket
+ * titles only, never a number from Search Console or the product. `failures`: the run's failure lines; `finished`:
+ * false when it stopped before its status line.
+ */
+export function runRecordOf({ filed = [], newDecisions = [], openDecisions = 0, agents = {}, failures = [], finished = true }) {
+  const tickets = filed.filter((f) => f.action === 'card');
+  const items = tickets.map((f) => ({ title: f.title || f.id, result: 'filed', ref: f.cardId }));
+  const counts = { filed: tickets.length, newDecisions: newDecisions.length, openDecisions };
+  if (!finished) return { status: 'failed', summary: 'The weekly marketing run stopped with an error before it finished; the next trigger this week tries again.', counts, items };
+  const judged = Object.entries(agents).filter(([, v]) => v === 'ran').map(([k]) => ROLE_WORDS[k] || k);
+  const missed = Object.entries(agents).filter(([, v]) => v && v !== 'ran' && !/^off/.test(v)).map(([k]) => ROLE_WORDS[k] || k);
+  const parts = [judged.length ? `${judged.join(' and ')} reviewed the week` : 'nothing new needed a review'];
+  parts.push(tickets.length ? `${count(tickets.length, 'new ticket')} went to the pipeline` : 'no ticket was filed');
+  if (newDecisions.length) parts.push(`${count(newDecisions.length, 'new question')} ${newDecisions.length === 1 ? 'is' : 'are'} in your inbox`);
+  let summary = `In the weekly marketing run ${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+  if (openDecisions) summary += `; ${count(openDecisions, 'decision')} in docs/marketing/owner-decisions.md still ${openDecisions === 1 ? 'waits' : 'wait'} for you`;
+  if (missed.length) summary += `; ${missed.join(' and ')} did not finish`;
+  if (failures.length) summary += `; ${count(failures.length, 'step')} failed (see the run log)`;
+  return { status: failures.length || missed.length ? 'partial' : 'ok', summary: `${summary}.`, counts, items };
+}
+
+/** The inbox item for a decision the run proposed (public: the decision's own text, already privacy-screened). */
+export function decisionItem(d, { repo = 'stefanroman22/nba-trivia-minigames' } = {}) {
+  return {
+    kind: 'decision', division: 'marketing', ticket: null,
+    title: `Marketing ${d.id}: ${String(d.question).slice(0, 180)}`,
+    why: `${String(d.why || '').slice(0, 380)} Cost: ${d.cost || 'none'}. Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.`,
+    look: `https://github.com/${repo}/blob/dev/docs/marketing/owner-decisions.md`,
+  };
 }
 
 /** The one console/log line of a run (public). */

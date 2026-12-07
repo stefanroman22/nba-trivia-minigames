@@ -6,7 +6,7 @@
 const SETUP = {
   gsc: 'Search Console data: the `GOOGLE_SEO_CLIENT_ID`, `GOOGLE_SEO_CLIENT_SECRET`, `GOOGLE_SEO_REFRESH_TOKEN` secrets the SEO run already uses (docs/seo/README.md → Owner setup). Free.',
   product: 'Product data: a read-only database role and its URL as the GitHub secret `MARKETING_DATABASE_URL` (docs/marketing/README.md → Owner setup). Without it the run falls back to `DATABASE_URL` when that secret exists. Free.',
-  notion: 'Filing tickets: the `NOTION_TOKEN` secret (already used by the SEO and check runs). Free.',
+  board: 'Filing tickets: the board (the branch team-state) could not be read; the workflow needs `contents: write` (docs/team/BOARD.md). Free.',
   agents: 'The agents: the `CLAUDE_CODE_OAUTH_TOKEN` secret (already used by the SEO and check runs). Uses the Max subscription; no API key.',
 };
 

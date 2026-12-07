@@ -1,0 +1,1306 @@
+{
+  "_doc": "Competitor list of the marketing team. Same facts as competitors.md in a shape a script can diff. Every feature row has source \"search\" and the URL of the search result it came from; a feature that is not listed was not seen (it is not \"absent\"). Refreshed by the marketing-scout agent.",
+  "schemaVersion": 1,
+  "lastChecked": "2026-12-07",
+  "method": "WebSearch result summaries and public articles; pages were not opened (the session could not reach the sites)",
+  "featureKeys": {
+    "daily_puzzle": "A puzzle or set that is the same for every player and changes each day",
+    "streak": "A consecutive-days counter shown to the player",
+    "streak_protection": "Freeze, restore or repair of a broken streak",
+    "archive": "Past daily puzzles can be played later",
+    "unlimited_mode": "Random or practice play beyond the daily puzzle",
+    "share_result": "A spoiler-free result the player can copy or share",
+    "accounts": "An account or sign-in that saves progress or unlocks social features",
+    "leaderboard": "A ranking of players, companies or friends",
+    "friends_social": "Friends, friend streaks or friend comparison",
+    "multiplayer_realtime": "Live 1v1 or room play against another person",
+    "difficulty_levels": "The player can choose or filter by difficulty",
+    "rarity_score": "A score based on how many other players gave the same answer",
+    "stats": "A personal stats screen (played, wins, distribution, box score)",
+    "timed_play": "A per-question or per-round clock is part of the game",
+    "survival_run": "One life: a wrong answer ends the run",
+    "post_game_analysis": "A tool that reviews the finished game",
+    "user_generated": "Players can create their own quizzes or questions",
+    "native_app": "A native mobile app exists",
+    "notifications": "Reminders sent to the player (push or in-app warnings)"
+  },
+  "accessValues": {
+    "free": "available without paying",
+    "paid": "behind a subscription or purchase",
+    "account": "needs a sign-in",
+    "unknown": "the source does not say"
+  },
+  "confidence": {
+    "medium": "a first-party text (store listing, help page, newsroom, owner press release) appeared in a search result and agrees with other results",
+    "low": "third-party or dated sources only, or the sources disagree"
+  },
+  "swishQuest": {
+    "name": "Swish Quest",
+    "url": "https://swishquest.com",
+    "checkedIn": "repository, 2026-12-07",
+    "features": {
+      "daily_puzzle": {
+        "value": "yes",
+        "note": "Wordle and Contexto: one play per Paris day (src/utils/wordleDaily.ts, dailyGame.ts)"
+      },
+      "streak": {
+        "value": "yes",
+        "note": "signed-in players: streak_days, streak_best on the profile; needs a scoring game a day (backend/users/models.py)"
+      },
+      "streak_protection": {
+        "value": "partial",
+        "note": "one held freeze covers one missed day (streak_freezes, default 1); no restore, no way to hold more was found"
+      },
+      "archive": {
+        "value": "no",
+        "note": "no archive of past daily puzzles found in src/"
+      },
+      "unlimited_mode": {
+        "value": "partial",
+        "note": "the non-daily games can be replayed (Play again); Wordle and Contexto are daily-only"
+      },
+      "share_result": {
+        "value": "no",
+        "note": "only the hidden SuperDraft has a share action; ticket mkt-share-daily waits for decision D5"
+      },
+      "accounts": {
+        "value": "yes",
+        "note": "optional; the landing page says no sign-up is needed to play"
+      },
+      "leaderboard": {
+        "value": "yes",
+        "note": "global and weekly boards (backend/users/leaderboard.py)"
+      },
+      "friends_social": {
+        "value": "yes",
+        "note": "friend requests, friendships, friend rooms"
+      },
+      "multiplayer_realtime": {
+        "value": "yes",
+        "note": "online matchmaking and friend rooms on the socket server; Tic-Tac-Toe duel is the flagship"
+      },
+      "difficulty_levels": {
+        "value": "partial",
+        "note": "Easy/Medium/Hard on Tic-Tac-Toe only (docs/games/DIFFICULTY_PLAN.md)"
+      },
+      "rarity_score": {
+        "value": "partial",
+        "note": "built in NBA Grid, which is hidden: true in src/utils/GameUtils.tsx today"
+      },
+      "stats": {
+        "value": "partial",
+        "note": "profile shows rank, points and streak; no per-game distribution screen was found"
+      },
+      "timed_play": {
+        "value": "unknown",
+        "note": "a session timer exists for tie-breaks; no per-question clock checked"
+      },
+      "survival_run": {
+        "value": "unknown",
+        "note": "not checked game by game"
+      },
+      "post_game_analysis": {
+        "value": "no",
+        "note": "none found"
+      },
+      "user_generated": {
+        "value": "no",
+        "note": "none found; questions are written only through the owner question writer"
+      },
+      "native_app": {
+        "value": "no",
+        "note": "web app with a manifest (installable as a PWA); no native app"
+      },
+      "notifications": {
+        "value": "no",
+        "note": "no service worker, web push or reminder email found"
+      }
+    },
+    "monetisation": "none visible: ad slots are mounted but render nothing while ads are off (src/components/ads/AdSlot.tsx)"
+  },
+  "competitors": [
+    {
+      "id": "poeltl",
+      "name": "Poeltl",
+      "url": "https://poeltl.nbpa.com",
+      "kind": "nba-daily",
+      "confidence": "medium",
+      "summary": "Daily NBA player guesser in the style of Wordle, relaunched by the players union (NBPA) in February 2024.",
+      "features": [
+        {
+          "key": "daily_puzzle",
+          "access": "free",
+          "note": "eight tries to find the mystery player of the day",
+          "source": "search",
+          "sourceUrl": "https://sportskeeda.com/pop-culture/how-play-poeltl-everything-know-nba-word-guessing-game",
+          "seen": "2026-12-07"
+        }
+      ],
+      "extras": [
+        {
+          "note": "Each guess is compared on team, conference, division, position, height, age and jersey number, with green for a match and yellow for close.",
+          "sourceUrl": "https://sportskeeda.com/pop-culture/how-play-poeltl-everything-know-nba-word-guessing-game",
+          "source": "search",
+          "seen": "2026-12-07"
+        },
+        {
+          "note": "An optional silhouette of the player appears after the first guess and sharpens with each guess.",
+          "sourceUrl": "https://progameguides.com/wordle/what-is-poeltl-a-guessing-game-for-nba-fans/",
+          "source": "search",
+          "seen": "2026-12-07"
+        },
+        {
+          "note": "Owned and relaunched by the NBPA with Jakob Poeltl and Gabe Danon (February 2024).",
+          "sourceUrl": "https://nbpa.com/news/nbpa-jakob-poeltl-and-gabe-danon-come-together-to-relaunch-online-guessing-game-poeltl",
+          "source": "search",
+          "seen": "2026-12-07"
+        }
+      ],
+      "monetisation": {
+        "type": "unknown",
+        "note": "not verified",
+        "source": "search",
+        "seen": "2026-12-07"
+      },
+      "notVerified": [
+        "streak, stats and share result (the search results do not describe them)",
+        "a practice or unlimited mode (one article hints at one, for a similar game)",
+        "ads or subscription"
+      ],
+      "lastChecked": "2026-12-07"
+    },
+    {
+      "id": "immaculate-grid",
+      "name": "Immaculate Grid (basketball grid)",
+      "url": "https://immaculategrid.com",
+      "kind": "nba-daily",
+      "confidence": "medium",
+      "summary": "Daily 3x3 grid: fill each square with a player who fits the row and the column. Owned by Sports Reference, which runs a basketball grid next to the baseball one.",
+      "features": [
+        {
+          "key": "daily_puzzle",
+          "access": "free",
+          "note": "a new grid every day, 9:00 AM ET per 2024 coverage",
+          "source": "search",
+          "sourceUrl": "https://www.sportskeeda.com/basketball/immaculate-grid-nba-how-play-rules-format",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "rarity_score",
+          "access": "free",
+          "note": "each square shows how rare the pick is; the nine squares add up to a rarity score and a lower total is better",
+          "source": "search",
+          "sourceUrl": "https://www.forums.nba-live.com/viewtopic.php?p=2088647",
+          "seen": "2026-12-07"
+        }
+      ],
+      "extras": [
+        {
+          "note": "Nine guesses; a right or a wrong answer both use one. One wrong answer ends any chance of a perfect grid.",
+          "sourceUrl": "https://www.sportskeeda.com/basketball/immaculate-grid-nba-how-play-rules-format",
+          "source": "search",
+          "seen": "2026-12-07"
+        },
+        {
+          "note": "In the baseball version (MLB coverage) players chase very low rarity totals, so obscure answers become the game inside the game.",
+          "sourceUrl": "https://inkl.com/news/immaculate-grid-has-diehard-mlb-fans-chasing-super-low-rarity-scores-to-find-lesser-known-names",
+          "source": "search",
+          "seen": "2026-12-07"
+        },
+        {
+          "note": "Sports Reference runs it; a basketball grid numbered 691 dated June 2025 shows it is ongoing.",
+          "sourceUrl": "https://info.sports-reference.com/ig-bbr-all-time-recap-0725",
+          "source": "search",
+          "seen": "2026-12-07"
+        }
+      ],
+      "monetisation": {
+        "type": "unknown",
+        "note": "not verified",
+        "source": "search",
+        "seen": "2026-12-07"
+      },
+      "notVerified": [
+        "streak, archive, accounts, share format",
+        "ads or subscription",
+        "current rules (the sources are 2024 coverage)"
+      ],
+      "lastChecked": "2026-12-07"
+    },
+    {
+      "id": "hoopgrids",
+      "name": "HoopGrids",
+      "url": "https://hoopgrids.com",
+      "kind": "nba-daily",
+      "confidence": "low",
+      "summary": "Daily NBA 3x3 grid game in the same family as Immaculate Grid.",
+      "features": [
+        {
+          "key": "daily_puzzle",
+          "access": "free",
+          "note": "a new grid daily; nine guesses per the Sportskeeda explainer",
+          "source": "search",
+          "sourceUrl": "https://sportskeeda.com/basketball/news-what-nba-immaculate-grid-taking-closer-look-rules-trivia-game",
+          "seen": "2026-12-07"
+        }
+      ],
+      "extras": [
+        {
+          "note": "A game-portal listing describes it as NBA trivia plus word puzzles on a 3x3 grid with daily challenges.",
+          "sourceUrl": "https://www.hahagames.com/game/hoop-grids",
+          "source": "search",
+          "seen": "2026-12-07"
+        }
+      ],
+      "monetisation": {
+        "type": "unknown",
+        "note": "not verified",
+        "source": "search",
+        "seen": "2026-12-07"
+      },
+      "notVerified": [
+        "an unlimited mode (a search for it only found another site)",
+        "streak, accounts, share, ads"
+      ],
+      "lastChecked": "2026-12-07"
+    },
+    {
+      "id": "renderfoot",
+      "name": "RenderFoot NBA games",
+      "url": "https://www.renderfoot.com/nba",
+      "kind": "nba-daily",
+      "confidence": "medium",
+      "summary": "Independent site with two NBA games, an NBA grid and a player guesser, each with a daily puzzle and an unlimited mode; it also runs football games, among them a tic-tac-toe played with a friend through a link.",
+      "features": [
+        {
+          "key": "daily_puzzle",
+          "access": "free",
+          "note": "a daily board for the NBA grid; the player guesser changes at midnight UTC",
+          "source": "search",
+          "sourceUrl": "https://www.renderfoot.com/games/guess-the-nba-player",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "unlimited_mode",
+          "access": "free",
+          "note": "after the daily board, switch to a new random grid with the same rules and player pool; both NBA games have it",
+          "source": "search",
+          "sourceUrl": "https://www.renderfoot.com/games/nba-grid",
+          "seen": "2026-12-07"
+        }
+      ],
+      "extras": [
+        {
+          "note": "Guess the NBA Player: six clues compare the guess with the mystery player, eight guesses.",
+          "sourceUrl": "https://www.renderfoot.com/games/guess-the-nba-player",
+          "source": "search",
+          "seen": "2026-12-07"
+        },
+        {
+          "note": "The site says the grid draws on rosters back to the 2015-16 season from a licensed NBA data feed.",
+          "sourceUrl": "https://www.renderfoot.com/games/nba-grid",
+          "source": "search",
+          "seen": "2026-12-07"
+        },
+        {
+          "note": "A football tic-tac-toe page offers online play with a friend: pick a league, send the link, take turns (football, not NBA).",
+          "sourceUrl": "https://www.renderfoot.com/games/tic-tac-toe/online?league=liga-mx",
+          "source": "search",
+          "seen": "2026-12-07"
+        }
+      ],
+      "monetisation": {
+        "type": "unknown",
+        "note": "not verified",
+        "source": "search",
+        "seen": "2026-12-07"
+      },
+      "notVerified": [
+        "streak, accounts, share, leaderboard",
+        "ads or subscription"
+      ],
+      "lastChecked": "2026-12-07"
+    },
+    {
+      "id": "nba-play",
+      "name": "NBA Play (NBA.com and the NBA App)",
+      "url": "https://www.nba.com/news/nba-play-how-to-play-and-faqs",
+      "kind": "nba-daily",
+      "confidence": "medium",
+      "summary": "The league's own hub of daily games, six at the time of the FAQ: Trivia, Hoop Connect, Rank, IQ, Full Court Guess and Player Path.",
+      "features": [
+        {
+          "key": "daily_puzzle",
+          "access": "free",
+          "note": "anyone can play each game once a day; new versions launch each morning (7 am ET per the FAQ, 9 am ET per an awards entry)",
+          "source": "search",
+          "sourceUrl": "https://www.nba.com/news/nba-play-how-to-play-and-faqs",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "streak",
+          "access": "account",
+          "note": "NBA ID members build a streak on any of the six games; the best daily streak shows in the box score",
+          "source": "search",
+          "sourceUrl": "https://www.nba.com/news/nba-play-how-to-play-and-faqs",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "archive",
+          "access": "unknown",
+          "note": "archived past games can be filtered by game type or by difficulty",
+          "source": "search",
+          "sourceUrl": "https://support.watch.nba.com/hc/en-us/articles/20058275982103-NBA-Play",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "difficulty_levels",
+          "access": "unknown",
+          "note": "easy, medium, hard and expert, as an archive filter",
+          "source": "search",
+          "sourceUrl": "https://support.watch.nba.com/hc/en-us/articles/20058275982103-NBA-Play",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "stats",
+          "access": "account",
+          "note": "a \"box score\" per player, which needs an NBA ID",
+          "source": "search",
+          "sourceUrl": "https://support.watch.nba.com/hc/en-us/articles/20058275982103-NBA-Play",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "leaderboard",
+          "access": "account",
+          "note": "with an NBA ID a fan can join a leaderboard and compare results",
+          "source": "search",
+          "sourceUrl": "https://support.watch.nba.com/hc/en-us/articles/20058275982103-NBA-Play",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "timed_play",
+          "access": "free",
+          "note": "NBA Rank: two minutes to fill a ranked list",
+          "source": "search",
+          "sourceUrl": "https://www.nba.com/news/nba-play-how-to-play-and-faqs",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "accounts",
+          "access": "account",
+          "note": "NBA ID unlocks streaks, box score and leaderboard",
+          "source": "search",
+          "sourceUrl": "https://support.watch.nba.com/hc/en-us/articles/20058275982103-NBA-Play",
+          "seen": "2026-12-07"
+        }
+      ],
+      "extras": [
+        {
+          "note": "A separate playoff prediction game ran a streak that resets to zero on a wrong pick.",
+          "sourceUrl": "https://www.nba.com/news/play-nba-pickem-streak-to-the-finals",
+          "source": "search",
+          "seen": "2026-12-07"
+        },
+        {
+          "note": "An awards entry says the games are available exclusively in the NBA App; the FAQ and support pages suggest a web page too. Sources conflict.",
+          "sourceUrl": "https://hashtagsports.com/awards/shortlist-2024/nba-play-daily-interactive-games-in-nba-app",
+          "source": "search",
+          "seen": "2026-12-07"
+        }
+      ],
+      "monetisation": {
+        "type": "unknown",
+        "note": "not verified; a league product, no ads or price seen in the results",
+        "source": "search",
+        "seen": "2026-12-07"
+      },
+      "notVerified": [
+        "whether the archive needs an NBA ID",
+        "the current game list (one support page names NBA Blast instead of Trivia)",
+        "ads or subscription"
+      ],
+      "lastChecked": "2026-12-07"
+    },
+    {
+      "id": "clutchpoints-games",
+      "name": "ClutchPoints Games",
+      "url": "https://clutchpoints.com/play",
+      "kind": "nba-daily",
+      "confidence": "low",
+      "summary": "A basketball media site's games hub: Sportle (daily NBA player guesser), Clutch Bracket, Over Under, Miss Match, Face Off and Rewind.",
+      "features": [
+        {
+          "key": "daily_puzzle",
+          "access": "free",
+          "note": "Sportle is listed as a daily NBA player guessing game",
+          "source": "search",
+          "sourceUrl": "https://clutchpoints.com/play",
+          "seen": "2026-12-07"
+        }
+      ],
+      "extras": [],
+      "monetisation": {
+        "type": "unknown",
+        "note": "not verified",
+        "source": "search",
+        "seen": "2026-12-07"
+      },
+      "notVerified": [
+        "rules, streaks, share, accounts, ads for any of the games"
+      ],
+      "lastChecked": "2026-12-07"
+    },
+    {
+      "id": "dribble-game",
+      "name": "Dribble Game: Basketball Trivia",
+      "url": "https://apps.apple.com/app/id6446917146",
+      "kind": "nba-app",
+      "confidence": "medium",
+      "summary": "Basketball trivia mobile app with several modes; free to download with a subscription and one-time purchases.",
+      "features": [
+        {
+          "key": "daily_puzzle",
+          "access": "free",
+          "note": "a daily game identical for every player",
+          "source": "search",
+          "sourceUrl": "https://apps.apple.com/app/id6446917146",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "share_result",
+          "access": "free",
+          "note": "daily results can be shared",
+          "source": "search",
+          "sourceUrl": "https://apps.apple.com/app/id6446917146",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "native_app",
+          "access": "free",
+          "note": "iOS app, and an Android app listed as \"Dribble Hoops Sports Trivia\"",
+          "source": "search",
+          "sourceUrl": "https://appgoblin.info/apps/com.dribble_game_mobile",
+          "seen": "2026-12-07"
+        }
+      ],
+      "extras": [
+        {
+          "note": "Modes named by a tracker: Classic Dribble, Griddy (identify four stars merged into one headshot), Swipeball, Faceball.",
+          "sourceUrl": "https://chrome-stats.com/d/id6446917146",
+          "source": "search",
+          "seen": "2026-12-07"
+        },
+        {
+          "note": "A store-listing version note says the Freestyle and Speed modes became free.",
+          "sourceUrl": "https://apps.apple.com/gt/app/id6446917146?l=es-mx",
+          "source": "search",
+          "seen": "2026-12-07"
+        }
+      ],
+      "monetisation": {
+        "type": "subscription+purchases+ads",
+        "note": "the iOS listing shows a monthly Pro subscription (4.99 dollars), a 39.99 one-time unlock, a 24-hour battle pass and token packs; the Android listing is described as ad-supported. Prices may be outdated.",
+        "sourceUrl": "https://apps.apple.com/app/id6446917146",
+        "source": "search",
+        "seen": "2026-12-07"
+      },
+      "notVerified": [
+        "current prices and tier names",
+        "streaks, leaderboard, multiplayer"
+      ],
+      "lastChecked": "2026-12-07"
+    },
+    {
+      "id": "br-streaks",
+      "name": "Bleacher Report Streaks",
+      "url": "https://bleacherreport.com/articles/10131645-play-streaks-brs-daily-sports-trivia-game",
+      "kind": "sports-trivia",
+      "confidence": "low",
+      "summary": "A daily ten-question survivor trivia game in the B/R app, covering several sports, with themed editions.",
+      "features": [
+        {
+          "key": "daily_puzzle",
+          "access": "free",
+          "note": "ten questions a day, available every day in the B/R app",
+          "source": "search",
+          "sourceUrl": "https://bleacherreport.com/articles/10131645-play-streaks-brs-daily-sports-trivia-game",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "survival_run",
+          "access": "free",
+          "note": "one life: a wrong answer ends the run; the articles say few players finish perfectly",
+          "source": "search",
+          "sourceUrl": "https://bleacherreport.com/articles/10131645-play-streaks-brs-daily-sports-trivia-game",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "timed_play",
+          "access": "free",
+          "note": "a short clock per question (20 seconds in the sources)",
+          "source": "search",
+          "sourceUrl": "https://nodereport.bleacherreport.com/articles/10131872-play-streaks-brs-daily-sports-trivia-game",
+          "seen": "2026-12-07"
+        }
+      ],
+      "extras": [
+        {
+          "note": "Some days are themed, for example an NFL-only edition.",
+          "sourceUrl": "https://bleacherreport.com/articles/10138896-play-streaks-nfl-edition-brs-daily-trivia-game",
+          "source": "search",
+          "seen": "2026-12-07"
+        }
+      ],
+      "monetisation": {
+        "type": "unknown",
+        "note": "not verified",
+        "source": "search",
+        "seen": "2026-12-07"
+      },
+      "notVerified": [
+        "the current rules (the articles are from 2024)",
+        "whether it still runs",
+        "streak display, share, ads"
+      ],
+      "lastChecked": "2026-12-07"
+    },
+    {
+      "id": "tiki-taka-toe",
+      "name": "Tiki Taka Toe",
+      "url": "https://apps.apple.com/gb/app/tiki-taka-toe/id6476237985",
+      "kind": "sports-adjacent",
+      "confidence": "medium",
+      "summary": "Football (soccer) trivia tic-tac-toe app: name a player who fits the row and column of a square before placing a mark. Not basketball, but the closest match to Swish Quest's Tic-Tac-Toe duel.",
+      "features": [
+        {
+          "key": "multiplayer_realtime",
+          "access": "free",
+          "note": "challenge a friend with a room code, or play a random opponent online; also pass-and-play on one device",
+          "source": "search",
+          "sourceUrl": "https://apps.apple.com/gb/app/tiki-taka-toe/id6476237985",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "difficulty_levels",
+          "access": "free",
+          "note": "the offline AI opponent has several difficulty levels",
+          "source": "search",
+          "sourceUrl": "https://apps.apple.com/gb/app/tiki-taka-toe/id6476237985",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "native_app",
+          "access": "free",
+          "note": "iPhone app",
+          "source": "search",
+          "sourceUrl": "https://apps.apple.com/gb/app/tiki-taka-toe/id6476237985",
+          "seen": "2026-12-07"
+        }
+      ],
+      "extras": [
+        {
+          "note": "Grid categories: teams, countries, trophies, managers, teammates, leagues and a wildcard. A single-player Box2Box mode fills a grid by naming players.",
+          "sourceUrl": "https://apps.apple.com/gb/app/tiki-taka-toe/id6476237985",
+          "source": "search",
+          "seen": "2026-12-07"
+        }
+      ],
+      "monetisation": {
+        "type": "unknown",
+        "note": "listed as free; purchases and ads not verified",
+        "source": "search",
+        "seen": "2026-12-07"
+      },
+      "notVerified": [
+        "matchmaking details such as timers or ranking",
+        "ads or purchases"
+      ],
+      "lastChecked": "2026-12-07"
+    },
+    {
+      "id": "nyt-games",
+      "name": "NYT Games (Wordle, Connections, Connections Sports Edition, Strands, Spelling Bee, Crossword)",
+      "url": "https://www.nytimes.com/games",
+      "kind": "general-trivia",
+      "confidence": "medium",
+      "summary": "The largest daily-puzzle product. Most daily games are free to play; the subscription unlocks archives, synced stats and tools. Connections Sports Edition is a daily sports-themed grouping puzzle made with The Athletic.",
+      "features": [
+        {
+          "key": "daily_puzzle",
+          "access": "free",
+          "note": "Wordle, Connections, Connections Sports Edition, Strands and others are playable without a subscription",
+          "source": "search",
+          "sourceUrl": "https://thenewyorktimeshelpcenter.helpjuice.com/360052272251-New-York-Times-Games-Subscription",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "streak",
+          "access": "account",
+          "note": "Wordle statistics show current and max streak and need the day finished before local midnight; a free account saves progress across devices",
+          "source": "search",
+          "sourceUrl": "https://thenewyorktimeshelpcenter.helpjuice.com/24611727334932-Wordle",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "stats",
+          "access": "account",
+          "note": "played, win percentage, streaks and a guess distribution for Wordle; subscribers get stats, badges and streaks across devices and games",
+          "source": "search",
+          "sourceUrl": "https://thenewyorktimeshelpcenter.helpjuice.com/360052272251-New-York-Times-Games-Subscription",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "archive",
+          "access": "paid",
+          "note": "archives of Wordle, Connections and Strands, and the past 14 days of Spelling Bee, for subscribers",
+          "source": "search",
+          "sourceUrl": "https://www.tomsguide.com/gaming/nyt-games-rolling-out-wordle-archive-with-access-to-over-1000-puzzles",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "share_result",
+          "access": "free",
+          "note": "a Share button copies a spoiler-free summary of the Wordle result",
+          "source": "search",
+          "sourceUrl": "https://thenewyorktimeshelpcenter.helpjuice.com/24611727334932-Wordle",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "post_game_analysis",
+          "access": "paid",
+          "note": "Wordle Bot and Connections Bot review a finished game for subscribers",
+          "source": "search",
+          "sourceUrl": "https://thenewyorktimeshelpcenter.helpjuice.com/24611727334932-Wordle",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "accounts",
+          "access": "free",
+          "note": "an account is optional for Wordle; it saves progress",
+          "source": "search",
+          "sourceUrl": "https://thenewyorktimeshelpcenter.helpjuice.com/24611727334932-Wordle",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "native_app",
+          "access": "free",
+          "note": "iOS and Android app, free to download with in-app purchase",
+          "source": "search",
+          "sourceUrl": "https://apps.apple.com/us/app/id307569751",
+          "seen": "2026-12-07"
+        }
+      ],
+      "extras": [
+        {
+          "note": "Since 2025, archive play also counts toward Wordle stats, per the help centre.",
+          "sourceUrl": "https://thenewyorktimeshelpcenter.helpjuice.com/24611727334932-Wordle",
+          "source": "search",
+          "seen": "2026-12-07"
+        },
+        {
+          "note": "A family subscription with separate Wordles per person was launched in September 2025.",
+          "sourceUrl": "https://www.niemanlab.org/2025/09/the-new-york-times-launches-a-family-subscription-with-separate-wordles-for-everyone/",
+          "source": "search",
+          "seen": "2026-12-07"
+        }
+      ],
+      "monetisation": {
+        "type": "subscription",
+        "note": "Games subscription; the price figures in the sources disagree (about 50 dollars a year in September 2025 coverage, 6 dollars a month in January 2024 coverage). The help centre points to the live price page.",
+        "sourceUrl": "https://www.niemanlab.org/2025/09/the-new-york-times-launches-a-family-subscription-with-separate-wordles-for-everyone/",
+        "source": "search",
+        "seen": "2026-12-07"
+      },
+      "notVerified": [
+        "the current price",
+        "ads on the free games"
+      ],
+      "lastChecked": "2026-12-07"
+    },
+    {
+      "id": "sporcle",
+      "name": "Sporcle",
+      "url": "https://www.sporcle.com",
+      "kind": "general-trivia",
+      "confidence": "medium",
+      "summary": "Large library of user-made quizzes (many on the NBA) plus daily games; free with ads, with a paid ad-free tier called Sporcle Orange.",
+      "features": [
+        {
+          "key": "daily_puzzle",
+          "access": "free",
+          "note": "free members play daily Sporcle Games with limited access and ads",
+          "source": "search",
+          "sourceUrl": "https://www.sporcle.com/memberships/",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "archive",
+          "access": "paid",
+          "note": "Orange members get the full archive of Sporcle Games and early access to new ones",
+          "source": "search",
+          "sourceUrl": "https://www.sporcle.com/memberships/",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "stats",
+          "access": "paid",
+          "note": "advanced stats are listed among Orange benefits",
+          "source": "search",
+          "sourceUrl": "https://apps.apple.com/app/id1572007006",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "user_generated",
+          "access": "unknown",
+          "note": "quiz creation tools are listed among Orange benefits; the quiz library is large",
+          "source": "search",
+          "sourceUrl": "https://support.sporcle.com/hc/en-us/categories/33888260123277-Sporcle-Orange-and-Florins",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "native_app",
+          "access": "free",
+          "note": "iOS app with a subscription in the app",
+          "source": "search",
+          "sourceUrl": "https://apps.apple.com/app/id1572007006",
+          "seen": "2026-12-07"
+        }
+      ],
+      "extras": [
+        {
+          "note": "A badge-level progression for players exists.",
+          "sourceUrl": "https://www.sporcle.com/blog/2021/08/introducing-badge-levels/",
+          "source": "search",
+          "seen": "2026-12-07"
+        }
+      ],
+      "monetisation": {
+        "type": "ads+subscription",
+        "note": "ads on the free tier (one reviewer says the app shows far more than the website); Orange removes them: 7 days free then 3.99 dollars a month or 43.99 a year on the membership page.",
+        "sourceUrl": "https://www.sporcle.com/memberships/",
+        "source": "search",
+        "seen": "2026-12-07"
+      },
+      "notVerified": [
+        "whether any NBA quiz is locked behind Orange",
+        "the current price in other regions"
+      ],
+      "lastChecked": "2026-12-07"
+    },
+    {
+      "id": "contexto",
+      "name": "Contexto",
+      "url": "https://contexto.me",
+      "kind": "general-trivia",
+      "confidence": "low",
+      "summary": "Daily word game: each guess returns a rank for how close in meaning it is to the hidden word. Several unrelated sites and apps use the name.",
+      "features": [
+        {
+          "key": "daily_puzzle",
+          "access": "free",
+          "note": "the target word changes each day",
+          "source": "search",
+          "sourceUrl": "https://medium.com/@poatek/the-technology-behind-contexto-me-79579cfa9334",
+          "seen": "2026-12-07"
+        }
+      ],
+      "extras": [
+        {
+          "note": "Which similarity model the original uses is disputed between sources; treat it as unknown.",
+          "sourceUrl": "https://macmyths.com/how-contextos-word-similarity-ranking-works/",
+          "source": "search",
+          "seen": "2026-12-07"
+        }
+      ],
+      "monetisation": {
+        "type": "unknown",
+        "note": "not verified",
+        "source": "search",
+        "seen": "2026-12-07"
+      },
+      "notVerified": [
+        "hints, give-up, archive on contexto.me itself",
+        "ads or subscription"
+      ],
+      "lastChecked": "2026-12-07"
+    },
+    {
+      "id": "geoguessr",
+      "name": "GeoGuessr",
+      "url": "https://www.geoguessr.com",
+      "kind": "general-trivia",
+      "confidence": "low",
+      "summary": "Location-guessing game; the free tier has shrunk over time and most modes now need a subscription.",
+      "features": [
+        {
+          "key": "daily_puzzle",
+          "access": "unknown",
+          "note": "a Daily Challenge of five locations; sources disagree on whether it is still free",
+          "source": "search",
+          "sourceUrl": "https://geoguessr.freshdesk.com/support/solutions/articles/206000054356-steam-edition-faq",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "streak",
+          "access": "paid",
+          "note": "keeping the Daily Challenge streak needs a paid plan (Steam FAQ)",
+          "source": "search",
+          "sourceUrl": "https://geoguessr.freshdesk.com/support/solutions/articles/206000054356-steam-edition-faq",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "multiplayer_realtime",
+          "access": "free",
+          "note": "casual duels are free; ranked and party duels need a subscription",
+          "source": "search",
+          "sourceUrl": "https://geoguessr.freshdesk.com/support/solutions/articles/206000054356-steam-edition-faq",
+          "seen": "2026-12-07"
+        }
+      ],
+      "extras": [
+        {
+          "note": "The App Store listing says the Daily Challenge lets you compare your score with players around the world.",
+          "sourceUrl": "https://apps.apple.com/ca/app/geoguessr/id1049876497",
+          "source": "search",
+          "seen": "2026-12-07"
+        }
+      ],
+      "monetisation": {
+        "type": "subscription",
+        "note": "PRO plans; the figures disagree between an App Store listing and a competitor's comparison page, so no price is stated here",
+        "sourceUrl": "https://geoguessr.com/go-pro-to-continue-playing-geoguessr",
+        "source": "search",
+        "seen": "2026-12-07"
+      },
+      "notVerified": [
+        "whether the Daily Challenge is free today",
+        "leaderboard access by tier",
+        "current price"
+      ],
+      "lastChecked": "2026-12-07"
+    },
+    {
+      "id": "puzzmo",
+      "name": "Puzzmo",
+      "url": "https://www.puzzmo.com",
+      "kind": "general-trivia",
+      "confidence": "low",
+      "summary": "Daily puzzle site by independent game designers, with a free daily set and a paid Plus tier.",
+      "features": [
+        {
+          "key": "daily_puzzle",
+          "access": "free",
+          "note": "a new set of puzzles every day with no subscription needed",
+          "source": "search",
+          "sourceUrl": "https://www.inverse.com/gaming/puzzmo-mini-crosswords-puzzle-game-secrets-words-wordle",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "archive",
+          "access": "paid",
+          "note": "playing archived puzzles needs a subscription (2024-era article), with a seven-day trial",
+          "source": "search",
+          "sourceUrl": "https://www.inverse.com/gaming/puzzmo-mini-crosswords-puzzle-game-secrets-words-wordle",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "leaderboard",
+          "access": "paid",
+          "note": "a 2023 review says paying players can compare scores; sources are dated",
+          "source": "search",
+          "sourceUrl": "https://digitaltrends.com/gaming/puzzmo-announcement-zach-gage-interview",
+          "seen": "2026-12-07"
+        }
+      ],
+      "extras": [],
+      "monetisation": {
+        "type": "subscription",
+        "note": "Plus at 3.99 dollars a month or 39.99 a year on the iOS listing",
+        "sourceUrl": "https://apps.apple.com/app/id6714482734",
+        "source": "search",
+        "seen": "2026-12-07"
+      },
+      "notVerified": [
+        "streaks and friends (a search returned nothing)",
+        "whether the paid features are unchanged since 2023-2024"
+      ],
+      "lastChecked": "2026-12-07"
+    },
+    {
+      "id": "linkedin-games",
+      "name": "LinkedIn Games",
+      "url": "https://www.linkedin.com/help/linkedin/answer/a6863543",
+      "kind": "general-trivia",
+      "confidence": "medium",
+      "summary": "Daily logic and word puzzles inside LinkedIn (Queens, Crossclimb, Pinpoint at launch in May 2024, more since), built around streaks and a leaderboard of your professional connections.",
+      "features": [
+        {
+          "key": "daily_puzzle",
+          "access": "free",
+          "note": "new puzzles daily at midnight Pacific time; no prizes",
+          "source": "search",
+          "sourceUrl": "https://www.linkedin.com/help/linkedin/answer/a6863543",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "streak",
+          "access": "account",
+          "note": "consecutive daily wins, shown on the launch page and the results page; sign-in unlocks it",
+          "source": "search",
+          "sourceUrl": "https://www.linkedin.com/help/linkedin/answer/a6863543",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "leaderboard",
+          "access": "account",
+          "note": "a connections leaderboard per game, and a top-50 ranking of companies and schools by average score",
+          "source": "search",
+          "sourceUrl": "https://www.linkedin.com/help/linkedin/answer/a6863543",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "friends_social",
+          "access": "account",
+          "note": "the connections leaderboard compares you with people you know",
+          "source": "search",
+          "sourceUrl": "https://www.linkedin.com/help/linkedin/answer/a6863543",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "accounts",
+          "access": "free",
+          "note": "games can be played without signing in; signing in adds streaks and leaderboards",
+          "source": "search",
+          "sourceUrl": "https://www.linkedin.com/help/linkedin/answer/a6863543",
+          "seen": "2026-12-07"
+        }
+      ],
+      "extras": [
+        {
+          "note": "Launch coverage frames the games as a way to extend time spent on the network.",
+          "sourceUrl": "https://techcrunch.com/2024/05/01/linkedin-launches-gaming-three-logic-puzzles-aiming-to-extend-time-spent-on-its-networking-platform",
+          "source": "search",
+          "seen": "2026-12-07"
+        }
+      ],
+      "monetisation": {
+        "type": "unknown",
+        "note": "not verified; engagement feature of a larger product",
+        "sourceUrl": "https://techcrunch.com/2024/05/01/linkedin-launches-gaming-three-logic-puzzles-aiming-to-extend-time-spent-on-its-networking-platform",
+        "source": "search",
+        "seen": "2026-12-07"
+      },
+      "notVerified": [
+        "the current game list (a guide lists eight games, the launch coverage three)",
+        "archive, share, ads"
+      ],
+      "lastChecked": "2026-12-07"
+    },
+    {
+      "id": "trivia-crack",
+      "name": "Trivia Crack",
+      "url": "https://apps.apple.com/gb/app/trivia-crack/id651510680",
+      "kind": "general-trivia",
+      "confidence": "medium",
+      "summary": "Mobile general-knowledge trivia with real-time friend duels, a ranking system and a creator for player-made quizzes; monetised with lives, coins and ads.",
+      "features": [
+        {
+          "key": "multiplayer_realtime",
+          "access": "free",
+          "note": "friends in real-time duels, plus solo challenges",
+          "source": "search",
+          "sourceUrl": "https://apps.apple.com/gb/app/trivia-crack/id651510680",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "friends_social",
+          "access": "free",
+          "note": "play friends; a ranking moves players up or down by points",
+          "source": "search",
+          "sourceUrl": "https://apps.apple.com/gb/app/trivia-crack/id651510680",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "user_generated",
+          "access": "free",
+          "note": "players create their own trivia episodes (an AI Quiz Creator is named in the listing)",
+          "source": "search",
+          "sourceUrl": "https://apps.apple.com/gb/app/trivia-crack/id651510680",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "native_app",
+          "access": "free",
+          "note": "iOS and Android",
+          "source": "search",
+          "sourceUrl": "https://apps.apple.com/gb/app/trivia-crack/id651510680",
+          "seen": "2026-12-07"
+        }
+      ],
+      "extras": [
+        {
+          "note": "Players collect characters by winning questions or duels.",
+          "sourceUrl": "https://apps.apple.com/gb/app/trivia-crack/id651510680",
+          "source": "search",
+          "seen": "2026-12-07"
+        }
+      ],
+      "monetisation": {
+        "type": "ads+purchases",
+        "note": "listings sell lives packs, coins and credits, and a no-ads version or purchase; reviews repeatedly complain about ads",
+        "sourceUrl": "https://apps.apple.com/app/id723795263",
+        "source": "search",
+        "seen": "2026-12-07"
+      },
+      "notVerified": [
+        "current pricing and whether the lives system changed",
+        "streaks or daily play"
+      ],
+      "lastChecked": "2026-12-07"
+    },
+    {
+      "id": "duolingo",
+      "name": "Duolingo",
+      "url": "https://www.duolingo.com",
+      "kind": "retention-reference",
+      "confidence": "medium",
+      "summary": "Not trivia. Language learning whose daily streak is the standard example of a retention mechanic.",
+      "features": [
+        {
+          "key": "streak",
+          "access": "free",
+          "note": "consecutive days with at least one completed lesson, shown as a flame",
+          "source": "search",
+          "sourceUrl": "https://blog.duolingo.com/how-duolingo-streak-builds-habit",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "streak_protection",
+          "access": "free",
+          "note": "a Streak Freeze covers a missed day automatically; up to two can be held; one source prices one at 200 gems",
+          "source": "search",
+          "sourceUrl": "https://stealthoptional.com/apps/how-to-use-streak-freeze-duolingo/",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "friends_social",
+          "access": "free",
+          "note": "Friend Streaks: share a streak with up to five friends, shown next to your own",
+          "source": "search",
+          "sourceUrl": "https://blog.duolingo.com/ko/friend-streak/",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "notifications",
+          "access": "free",
+          "note": "a third-party FAQ says the app sends push reminders before the streak expires at local midnight; lower confidence",
+          "source": "search",
+          "sourceUrl": "https://shapes.inc/duolingostreak/faq",
+          "seen": "2026-12-07"
+        }
+      ],
+      "extras": [
+        {
+          "note": "Duolingo does not repair broken streaks directly, but ran a limited-time restoration for lost streaks of 30 days or more.",
+          "sourceUrl": "https://www.pocketgamer.biz/duolingo-is-restoring-lost-streaks-for-a-limited-time-aiming-to-recover-lapsed-users/",
+          "source": "search",
+          "seen": "2026-12-07"
+        }
+      ],
+      "monetisation": {
+        "type": "unknown",
+        "note": "not verified from the results (a gem economy is mentioned)",
+        "sourceUrl": "https://stealthoptional.com/apps/how-to-use-streak-freeze-duolingo/",
+        "source": "search",
+        "seen": "2026-12-07"
+      },
+      "notVerified": [
+        "leagues and streak society (a search returned nothing)",
+        "whether notifications are push or in-app, and their timing"
+      ],
+      "lastChecked": "2026-12-07"
+    },
+    {
+      "id": "snapchat",
+      "name": "Snapchat (Snapstreaks)",
+      "url": "https://www.snapchat.com",
+      "kind": "retention-reference",
+      "confidence": "medium",
+      "summary": "Not trivia. A streak between two friends who exchange snaps each day, with a paid way to restore a lost one.",
+      "features": [
+        {
+          "key": "streak",
+          "access": "free",
+          "note": "a streak starts when two people exchange snaps on consecutive days; a flame and a day count show it",
+          "source": "search",
+          "sourceUrl": "https://beebom.com/what-are-snapchat-streaks",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "friends_social",
+          "access": "free",
+          "note": "the streak exists between two friends, so each one is the other's reason to return",
+          "source": "search",
+          "sourceUrl": "https://beebom.com/what-are-snapchat-streaks",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "streak_protection",
+          "access": "paid",
+          "note": "a Restore feature (March 2023): one free restore for non-subscribers, five a month for Snapchat+, extra ones about 0.99 dollars each; the time window differs by source",
+          "source": "search",
+          "sourceUrl": "https://newsroom.snap.com/keep-the-streak-with-restore?lang=el-GR",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "notifications",
+          "access": "free",
+          "note": "an hourglass icon warns that the streak is about to end",
+          "source": "search",
+          "sourceUrl": "https://beebom.com/what-are-snapchat-streaks",
+          "seen": "2026-12-07"
+        }
+      ],
+      "extras": [],
+      "monetisation": {
+        "type": "subscription+purchases",
+        "note": "streak restores are part of the Snapchat+ plan and sold singly",
+        "sourceUrl": "https://newsroom.snap.com/keep-the-streak-with-restore?lang=el-GR",
+        "source": "search",
+        "seen": "2026-12-07"
+      },
+      "notVerified": [
+        "Snap's own help page (the details come from news and how-to sites and disagree)"
+      ],
+      "lastChecked": "2026-12-07"
+    },
+    {
+      "id": "strava",
+      "name": "Strava",
+      "url": "https://www.strava.com",
+      "kind": "retention-reference",
+      "confidence": "medium",
+      "summary": "Not trivia. A fitness network whose free tier is social and whose paid tier holds the leaderboards; kept here as the example of what moving a competitive feature behind a paywall looks like.",
+      "features": [
+        {
+          "key": "leaderboard",
+          "access": "paid",
+          "note": "full segment leaderboards moved to the subscription; free users see the top ten",
+          "source": "search",
+          "sourceUrl": "https://www.bikeradar.com/news/strava-leaderboards-routes-subscription/",
+          "seen": "2026-12-07"
+        },
+        {
+          "key": "friends_social",
+          "access": "free",
+          "note": "recording, sharing and the social network stay free",
+          "source": "search",
+          "sourceUrl": "https://www.engadget.com/strava-is-moving-some-free-features-behind-a-subscription-120156844.html",
+          "seen": "2026-12-07"
+        }
+      ],
+      "extras": [
+        {
+          "note": "Strava said most new development would be for subscribers only.",
+          "sourceUrl": "https://www.bikeradar.com/news/strava-leaderboards-routes-subscription/",
+          "source": "search",
+          "seen": "2026-12-07"
+        }
+      ],
+      "monetisation": {
+        "type": "subscription",
+        "note": "prices disagree between sources, so none is stated",
+        "sourceUrl": "https://www.techradar.com/health-fitness/strava-is-still-the-best-training-app-for-runners-and-cyclists-but-its-getting-expensive",
+        "source": "search",
+        "seen": "2026-12-07"
+      },
+      "notVerified": [
+        "kudos, challenges, clubs and streaks (a search returned nothing on them)",
+        "current price"
+      ],
+      "lastChecked": "2026-12-07"
+    }
+  ],
+  "hostsToVerifyFirstHand": [
+    {
+      "host": "poeltl.nbpa.com",
+      "why": "Poeltl: streak, stats, share, practice mode"
+    },
+    {
+      "host": "www.immaculategrid.com",
+      "why": "Immaculate Grid: streak, archive, accounts, share, ads"
+    },
+    {
+      "host": "www.hoopgrids.com",
+      "why": "HoopGrids: unlimited mode, streak, accounts, ads"
+    },
+    {
+      "host": "www.renderfoot.com",
+      "why": "RenderFoot NBA games: accounts, share, ads"
+    },
+    {
+      "host": "www.nba.com",
+      "why": "NBA Play: current game list, whether the archive needs an NBA ID"
+    },
+    {
+      "host": "support.watch.nba.com",
+      "why": "NBA Play help pages"
+    },
+    {
+      "host": "clutchpoints.com",
+      "why": "ClutchPoints Games: rules, ads"
+    },
+    {
+      "host": "apps.apple.com",
+      "why": "store listings: Dribble Game, Tiki Taka Toe, Trivia Crack, NYT Games, Sporcle, Puzzmo, GeoGuessr (current prices, purchases)"
+    },
+    {
+      "host": "bleacherreport.com",
+      "why": "B/R Streaks: whether it still runs"
+    },
+    {
+      "host": "www.nytimes.com",
+      "why": "NYT Games: free-tier ads, current price"
+    },
+    {
+      "host": "thenewyorktimeshelpcenter.helpjuice.com",
+      "why": "NYT help centre"
+    },
+    {
+      "host": "www.sporcle.com",
+      "why": "Sporcle: NBA quizzes behind Orange, ads"
+    },
+    {
+      "host": "contexto.me",
+      "why": "Contexto: hints, archive, ads"
+    },
+    {
+      "host": "www.geoguessr.com",
+      "why": "GeoGuessr: today's free tier and price"
+    },
+    {
+      "host": "www.puzzmo.com",
+      "why": "Puzzmo: streaks, friends, current tiers"
+    },
+    {
+      "host": "www.linkedin.com",
+      "why": "LinkedIn Games: current list"
+    },
+    {
+      "host": "blog.duolingo.com",
+      "why": "Duolingo: reminders, leagues"
+    },
+    {
+      "host": "newsroom.snap.com",
+      "why": "Snapchat: restore rules"
+    },
+    {
+      "host": "www.strava.com",
+      "why": "Strava: kudos, challenges, streaks"
+    },
+    {
+      "host": "hoopgoat.com",
+      "why": "HoopGoat and playfootball.games: not found by search at all, so never checked"
+    }
+  ]
+}

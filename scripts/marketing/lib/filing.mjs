@@ -1,4 +1,4 @@
-// From tickets to Notion cards: which ticket is filed this week, deterministically. The growth lead (when it ran) only
+// From tickets to board tickets (docs/team/BOARD.md): which ticket is filed this week, deterministically. The growth lead (when it ran) only
 // orders the candidates (plan.json `file`); this module applies the rules no prompt can bend:
 //   - a ticket already on the board (any status, Done included) is never filed again (dedupe on Source fp:[<id>]);
 //   - an owner-gated ticket is filed only once every decision it names is approved; a declined one never;
@@ -6,7 +6,9 @@
 //   - at most `cardsPerWeek` new cards a week (Monday 00:00 Paris) and at most `openMax` marketing cards in To Do or
 //     In progress at once (the pipeline's queue is shared with everything else the owner asked for);
 //   - an invalid ticket (format, privacy) is reported and skipped.
-// Every card is created as an ordinary To Do card, Target dev, through scripts/notion.mjs (seo/notion-push's cliClient).
+// Every card is created as an ordinary To Do ticket, Target dev, through scripts/board.mjs (seo/board-push's cliClient).
+// The board is public: a ticket carries the ticket file's text only; the run's private evidence (Search Console and
+// product numbers) stays in <runDir>/evidence/ and never reaches it.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { gateOf } from './decisions.mjs';
@@ -73,9 +75,9 @@ export function planFiling({ tickets, decisions, cards, order = null, caps, week
 }
 
 /**
- * Creates the cards of the plan's `file` entries. `client`: { createCard(meta, bodyFile) → id } (seo/notion-push
- * cliClient: --target dev, never an attachment). `evidenceDir`: <runDir>/evidence (private), optional.
- * → [{ id, action: 'card'|'dry'|'error', cardId?, error? }]. Never prints a card body (it can hold private evidence).
+ * Creates the tickets of the plan's `file` entries. `client`: { createCard(meta, bodyFile) → id } (seo/board-push
+ * cliClient: --target dev, never an attachment). `evidenceDir`: <runDir>/evidence (private, stays there), optional: only
+ * named in the log line. → [{ id, title, action: 'card'|'dry'|'error', cardId?, error? }].
  */
 export function fileCards(plan, { tickets, client, runId, workDir, evidenceDir = null, dryRun = false, log = console.log }) {
   const byId = new Map(tickets.map((t) => [t.id, t]));
@@ -83,21 +85,21 @@ export function fileCards(plan, { tickets, client, runId, workDir, evidenceDir =
   for (const e of plan.entries.filter((x) => x.action === 'file')) {
     const t = byId.get(e.id);
     const evFile = evidenceDir ? path.join(evidenceDir, `${t.id}.md`) : null;
-    const evidence = evFile && existsSync(evFile) ? readFileSync(evFile, 'utf8') : null;
+    const evidence = Boolean(evFile && existsSync(evFile));
     const meta = { title: cardTitle(t), category: t.category, priority: t.priority, difficulty: t.difficulty, source: sourceOf(t.id, runId) };
     if (dryRun) {
-      log(`card DRY ${meta.title} · ${meta.category} · ${meta.priority} · ${meta.difficulty} · Source ${meta.source}${evidence ? ' · with private evidence' : ''}`);
-      out.push({ id: t.id, action: 'dry' });
+      log(`card DRY ${meta.title} · ${meta.category} · ${meta.priority} · ${meta.difficulty} · Source ${meta.source}${evidence ? ' · private evidence kept in the run dir' : ''}`);
+      out.push({ id: t.id, title: meta.title, action: 'dry' });
       continue;
     }
     try {
       const dir = path.join(workDir, t.id);
       mkdirSync(dir, { recursive: true });
       const bodyFile = path.join(dir, 'body.md');
-      writeFileSync(bodyFile, cardBody(t, { runId, evidence }));
+      writeFileSync(bodyFile, cardBody(t, { runId }));
       const cardId = client.createCard(meta, bodyFile);
       log(`card ${cardId} ${meta.title}`);
-      out.push({ id: t.id, action: 'card', cardId });
+      out.push({ id: t.id, title: meta.title, action: 'card', cardId });
     } catch (err) {
       log(`error ${t.id} ${String(err.message || err).split('\n')[0]}`);
       out.push({ id: t.id, action: 'error', error: String(err.message || err) });
@@ -106,5 +108,5 @@ export function fileCards(plan, { tickets, client, runId, workDir, evidenceDir =
   return out;
 }
 
-/** The board's marketing cards through the client (one Notion query). */
+/** The board's marketing tickets through the client (one find-cards query). */
 export const listMarketingCards = (client) => client.findCards([SOURCE_KEY]);

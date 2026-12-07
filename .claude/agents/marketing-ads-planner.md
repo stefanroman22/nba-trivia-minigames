@@ -30,7 +30,7 @@ lawyer, a registration or a paid service gets `gate: owner` and names decision D
 
 ## Stops
 Never set `NEXT_PUBLIC_ADS_ENABLED`, a publisher id, or anything in `src/`, `backend/`, `scripts/` or workflows. Money,
-accounts and legal text are the owner's. No git, Notion or Slack.
+accounts and legal text are the owner's. No git, and no board or inbox calls (the run files tickets and tells the owner).
 
 ## Done
 `node scripts/marketing/file-tickets.mjs --validate-only --run-dir <runDir>` prints `tickets: valid (<n>)`. Reply in at

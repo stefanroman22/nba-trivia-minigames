@@ -17,7 +17,7 @@ instead of the raw data. You do not rank, propose or write tickets; the lead doe
    lines: per page that matters, what searchers look for, where the page ranks, where clicks are lost, queries that no
    page answers, queries split over two pages, and how the product side moved (plays, new players, retention) in the
    same window. State the size of each effect and how sure you are; a small sample is said to be small.
-2. **Verify tracking** for each id the prompt lists under Verify (a tracking ticket whose card reached QA or Done):
+2. **Verify tracking** for each id the prompt lists under Verify (a tracking ticket whose board ticket reached QA or Done):
    from the digest's product and events sections, check that the events the ticket describes arrive, in plausible
    proportions (finished games against plays logged by the game itself, share landings never above share clicks,
    sign-ups completed never above sign-ups started, no event that should be impossible). Write
@@ -26,8 +26,8 @@ instead of the raw data. You do not rank, propose or write tickets; the lead doe
 
 ## Boundaries
 Read the run dir, the tickets and, to understand an event's meaning, the code they name (Grep, then about 30 lines).
-Write only `analysis.md` and `verify.json` in the run dir. No database, network or Notion access is needed or
-available; no git, no Slack, nothing under `docs/`, `src/`, `backend/` or `scripts/`.
+Write only `analysis.md` and `verify.json` in the run dir. No database, network or board access is needed or
+available; no git, no inbox, nothing under `docs/`, `src/`, `backend/` or `scripts/`.
 
 ## Done
 Both files parse or read as described (`node -e "JSON.parse(require('fs').readFileSync('<runDir>/verify.json','utf8'))"`

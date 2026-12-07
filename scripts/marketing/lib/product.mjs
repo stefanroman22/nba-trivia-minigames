@@ -24,7 +24,7 @@ export function productEnv(env, mode) {
   const out = { ...env };
   delete out.MARKETING_DATABASE_URL;
   if (url) out.DATABASE_URL = url;
-  for (const k of ['GOOGLE_SEO_CLIENT_ID', 'GOOGLE_SEO_CLIENT_SECRET', 'GOOGLE_SEO_REFRESH_TOKEN', 'NOTION_TOKEN', 'SLACK_BOT_TOKEN', 'CHECKS_STATE_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN']) delete out[k];
+  for (const k of ['GOOGLE_SEO_CLIENT_ID', 'GOOGLE_SEO_CLIENT_SECRET', 'GOOGLE_SEO_REFRESH_TOKEN', 'TEAM_STATE_TOKEN', 'CHECKS_STATE_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN']) delete out[k];
   return { env: out, source: env.MARKETING_DATABASE_URL?.trim() ? 'marketing' : url ? 'database' : 'local' };
 }
 

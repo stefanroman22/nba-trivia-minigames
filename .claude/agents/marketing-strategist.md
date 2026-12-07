@@ -34,7 +34,7 @@ decisions you propose. Proposals go to `<runDir>/strategy-proposals.json` as
 as open decisions.
 
 ## Stops
-No tickets (the lead writes them), no edits outside the two files, no git, Notion or Slack. Money, accounts, legal
+No tickets (the lead writes them), no edits outside the two files, no git, and no board or inbox calls (the run turns your proposals into inbox items). Money, accounts, legal
 text and question data are the owner's; propose them, never assume them.
 
 ## Done

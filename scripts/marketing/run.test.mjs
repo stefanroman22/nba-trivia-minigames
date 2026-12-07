@@ -1,4 +1,4 @@
-// The weekly run end to end with every outside dependency injected: no Notion, Google, database, git or claude.
+// The weekly run end to end with every outside dependency injected: no board, Google, database, git or claude.
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -30,16 +30,18 @@ const gscData = () => ({
 });
 
 function deps({ root, home }, o = {}) {
-  const calls = { agents: [], cards: [], logs: [] };
+  const calls = { agents: [], cards: [], logs: [], inbox: [], records: [] };
   const d = {
-    now: () => NOW, log: (m) => calls.logs.push(m), toLog: (m) => calls.logs.push(m), env: { PATH: '/bin', DATABASE_URL: 'postgres://secret', NOTION_TOKEN: 'n', GOOGLE_SEO_CLIENT_SECRET: 's' },
+    now: () => NOW, log: (m) => calls.logs.push(m), toLog: (m) => calls.logs.push(m), env: { PATH: '/bin', DATABASE_URL: 'postgres://secret', TEAM_STATE_TOKEN: 'n', GOOGLE_SEO_CLIENT_SECRET: 's' },
     root, config, site: 'https://swishquest.com', keywordMap: { '/wordle': { primary: 'nba wordle', related: [] } }, hashKey: 'k',
     state: stateStore({ home, holder: 'test', dryRun: o.dry, now: () => NOW }),
     gsc: async () => ({ ok: true, data: gscData() }),
     seo: () => null,
     product: () => ({ ok: false, why: 'no database configured (MARKETING_DATABASE_URL / DATABASE_URL)' }),
-    cards: () => (o.noNotion ? (() => { throw new Error('no NOTION_TOKEN'); })() : o.cards ?? []),
-    notionClient: { createCard: (m) => { calls.cards.push(m); return `card-${calls.cards.length}`; } },
+    cards: () => (o.noBoard ? (() => { throw new Error('board.mjs find-cards failed: fetch refused'); })() : o.cards ?? []),
+    boardClient: { createCard: (m) => { calls.cards.push(m); return `t-20261207-card-${calls.cards.length}`; } },
+    needsYou: (item) => { calls.inbox.push(item); },
+    record: (r) => { calls.records.push(r); },
     claude: { agent: true, effort: true },
     runAgent: async (a) => {
       calls.agents.push(a);
@@ -66,7 +68,7 @@ test('first run: lead and ads planner run, the lead orders, caps hold, private d
   const r = await runWeekly(opts(sb.home), d);
   assert.equal(r.code, 0, calls.logs.join('\n'));
   assert.deepEqual(calls.agents.map((a) => a.args[a.args.indexOf('--agent') + 1]), ['marketing-growth-lead', 'marketing-ads-planner']);
-  for (const a of calls.agents) for (const k of ['DATABASE_URL', 'NOTION_TOKEN', 'GOOGLE_SEO_CLIENT_SECRET']) assert.equal(k in a.env, false, k);
+  for (const a of calls.agents) for (const k of ['DATABASE_URL', 'TEAM_STATE_TOKEN', 'GOOGLE_SEO_CLIENT_SECRET']) assert.equal(k in a.env, false, k);
   assert.deepEqual(calls.cards.map((c) => c.source.match(/fp:\[(.+?)\]/)[1]), ['mkt-new-idea', 'mkt-seo-onpage-flags'], 'the lead\'s pick first, then rank order, cap 2');
   const tickets = readdirSync(path.join(sb.root, 'docs', 'marketing', 'tickets'));
   assert.ok(tickets.includes('mkt-new-idea.md'));
@@ -74,6 +76,13 @@ test('first run: lead and ads planner run, the lead orders, caps hold, private d
   const decisions = JSON.parse(readFileSync(path.join(sb.root, 'docs', 'marketing', 'decisions.json'), 'utf8'));
   assert.equal(decisions.decisions.at(-1).question, 'Run a third daily game?');
   assert.equal(decisions.decisions.at(-1).proposedBy, 'growth lead');
+  assert.deepEqual(calls.inbox.map((i) => [i.kind, i.division, i.title]), [['decision', 'marketing', `Marketing ${decisions.decisions.at(-1).id}: Run a third daily game?`]], 'one inbox item per new decision');
+  assert.equal(calls.records.length, 1);
+  assert.equal(calls.records[0].status, 'ok');
+  assert.match(calls.records[0].summary, /^In the weekly marketing run the growth lead and the ads planner reviewed the week, 2 new tickets went to the pipeline and 1 new question is in your inbox; \d+ decisions in docs\/marketing\/owner-decisions\.md still wait for you/);
+  assert.deepEqual(calls.records[0].record.items.map((x) => x.ref), ['t-20261207-card-1', 't-20261207-card-2']);
+  for (const r of calls.records) assert.equal(/secret phrase|\b400\b|clicks/.test(JSON.stringify(r)), false);
+  assert.equal(calls.cards.some((c) => 'evidence' in c), false);
   const report = readFileSync(path.join(sb.root, 'docs', 'marketing', 'reports', '2026-12-07.md'), 'utf8');
   const owner = readFileSync(path.join(sb.root, 'docs', 'marketing', 'owner-decisions.md'), 'utf8');
   for (const text of [report, owner, calls.logs.join('\n')]) {
@@ -121,24 +130,38 @@ test('dry run: nothing written to the repo or the state, cards only printed', as
   assert.ok(existsSync(path.join(r.runDir, 'owner-decisions.md')));
   assert.ok(existsSync(path.join(r.runDir, 'report.md')));
   assert.deepEqual(calls.cards, []);
+  assert.deepEqual([calls.inbox, calls.records], [[], []], 'a dry run writes no inbox item and no record');
   assert.equal(existsSync(path.join(sb.home, 'marketing', 'state.json')), false);
   assert.match(readFileSync(path.join(r.runDir, 'report.md'), 'utf8'), /lead: off \(--agents off\)/);
 });
 
-test('without the board nothing is filed (no dedupe possible) and the owner list asks for the token', async () => {
+test('without the board nothing is filed (no dedupe possible) and the owner list says so', async () => {
   const sb = sandbox();
-  const { d, calls } = deps(sb, { noNotion: true });
+  const { d, calls } = deps(sb, { noBoard: true });
   const r = await runWeekly(opts(sb.home, { agents: false }), d);
   assert.equal(r.code, 0);
   assert.deepEqual(calls.cards, []);
-  assert.match(readFileSync(path.join(sb.root, 'docs', 'marketing', 'owner-decisions.md'), 'utf8'), /NOTION_TOKEN/);
+  assert.match(readFileSync(path.join(sb.root, 'docs', 'marketing', 'owner-decisions.md'), 'utf8'), /the board \(the branch team-state\) could not be read/);
 });
 
-test('busy lease: skipped', async () => {
+test('busy lease: skipped, no record (another run of this week writes it)', async () => {
   const sb = sandbox();
-  const { d } = deps(sb);
+  const { d, calls } = deps(sb);
   d.state = { acquire: () => 'busy', read: () => assert.fail(), release: () => assert.fail() };
   assert.deepEqual((await runWeekly(opts(sb.home), d)).skipped, true);
+  assert.deepEqual(calls.records, []);
+});
+
+test('a run that crashes still leaves a failed record', async () => {
+  const sb = sandbox();
+  const { d, calls } = deps(sb);
+  d.seo = () => { throw new Error('x'); };
+  d.product = () => { throw new Error('product exploded'); };
+  const r = await runWeekly(opts(sb.home, { agents: false }), d);
+  assert.equal(r.code, 1);
+  assert.equal(calls.records.length, 1);
+  assert.equal(calls.records[0].status, 'failed');
+  assert.match(calls.records[0].summary, /stopped with an error/);
 });
 
 test('screenDocs reverts a public file with a private figure; admitNewTickets caps new tickets per run', () => {
@@ -167,6 +190,8 @@ test('status: the workflow gate', () => {
 
 test('arguments', () => {
   assert.equal(parseArgs(['--dry-run', '--product', 'local', '--lead']).dispatch.lead, true);
-  assert.throws(() => parseArgs(['--notion', 'maybe']));
+  assert.throws(() => parseArgs(['--notion', 'live']), /unknown argument/);
+  assert.throws(() => parseArgs(['--board', 'maybe']));
+  assert.deepEqual([parseArgs(['--board', 'dry', '--record', 'off']).board, parseArgs(['--record', 'off']).record], ['dry', false]);
   assert.equal(parseArgs(['status', '--github-output']).cmd, 'status');
 });

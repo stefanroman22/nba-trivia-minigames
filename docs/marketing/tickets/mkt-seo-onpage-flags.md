@@ -17,7 +17,7 @@ The weekly Search Console view flags the pages that can actually gain clicks on 
 - The flags live in `scripts/seo/lib/onpage-checks.mjs` (`queryFlags`, constants `LOW_CTR` and `STRIKING`), used by the SEO agent's phase 2 (`scripts/seo/onpage.mjs`, check OP-11 in `scripts/seo/CHECKS.md`) and by the marketing digest (`scripts/marketing/lib/gsc.mjs`).
 - The SEO run pulls page × query for 28 days (`searchConsoleStep` in `scripts/seo/run.mjs`, `c.analytics({ days: 28, ... })`).
 - The routine to support is section 3.3 of `docs/marketing/research/2026-12-07-analytics-growth-ads.md`: a 90-day window; striking distance at positions 8-20 with at least ten impressions; low CTR at a top-10 average position with at least thirty impressions and a CTR below half the median CTR of pages in the same position band; query-without-page; cannibalisation.
-- Privacy rule of the SEO agent (`docs/seo/README.md`): query strings and their numbers never reach the repo, logs, Slack or artifacts; only `queries-summary.md` (private) and Notion card bodies.
+- Privacy rule of the SEO agent (`docs/seo/README.md`): query strings and their numbers never reach the repo, logs, artifacts or the board (it is public); only `queries-summary.md` (private, in the run dir).
 
 ## Scope
 - Make the Search Analytics window of the phase-2 pull 90 days (one constant, used by `searchConsoleStep`).

@@ -66,7 +66,7 @@ test('SEO summary and the owner-actions count', () => {
 });
 
 test('agents: no secret in the env; --agent/--effort only when the CLI knows them; prompt points at the agent file otherwise', () => {
-  const env = agentEnv({ PATH: '/bin', DATABASE_URL: 'postgres://x', MARKETING_DATABASE_URL: 'y', DJANGO_SECRET_KEY: 'k', NOTION_TOKEN: 'n', GOOGLE_SEO_CLIENT_SECRET: 's', CHECKS_STATE_TOKEN: 't', CLAUDE_CODE_OAUTH_TOKEN: 'keep' });
+  const env = agentEnv({ PATH: '/bin', DATABASE_URL: 'postgres://x', MARKETING_DATABASE_URL: 'y', DJANGO_SECRET_KEY: 'k', TEAM_STATE_TOKEN: 'n', GOOGLE_SEO_CLIENT_SECRET: 's', CHECKS_STATE_TOKEN: 't', CLAUDE_CODE_OAUTH_TOKEN: 'keep' });
   assert.deepEqual(Object.keys(env).sort(), ['CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS', 'PATH']);
   const f = claudeFeatures('  --agent <agent>  ...\n  --effort <level>');
   assert.deepEqual(claudeArgs({ agent: 'marketing-growth-lead', model: 'opus', effort: 'medium', features: f }), ['--dangerously-skip-permissions', '--model', 'opus', '--agent', 'marketing-growth-lead', '--effort', 'medium', '-p']);
@@ -82,10 +82,10 @@ test('agents: no secret in the env; --agent/--effort only when the CLI knows the
 test('product: the URL goes to the child only, preferred from MARKETING_DATABASE_URL; failures never print it', () => {
   assert.equal(productEnv({}, 'auto'), null);
   assert.equal(productEnv({ DATABASE_URL: 'u' }, 'off'), null);
-  const e = productEnv({ MARKETING_DATABASE_URL: 'postgres://ro', DATABASE_URL: 'postgres://rw', NOTION_TOKEN: 'n' }, 'auto');
+  const e = productEnv({ MARKETING_DATABASE_URL: 'postgres://ro', DATABASE_URL: 'postgres://rw', TEAM_STATE_TOKEN: 'n' }, 'auto');
   assert.equal(e.env.DATABASE_URL, 'postgres://ro');
   assert.equal(e.source, 'marketing');
-  assert.equal('MARKETING_DATABASE_URL' in e.env || 'NOTION_TOKEN' in e.env, false);
+  assert.equal('MARKETING_DATABASE_URL' in e.env || 'TEAM_STATE_TOKEN' in e.env, false);
   assert.equal(productEnv({}, 'local').source, 'local');
   const dir = mkdtempSync(path.join(os.tmpdir(), 'mkt-product-'));
   const out = path.join(dir, 'p.json');

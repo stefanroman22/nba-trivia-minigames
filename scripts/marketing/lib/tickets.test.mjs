@@ -43,7 +43,7 @@ test('Source round trip and the card body', () => {
   const t = parseTicket(ticketText(), 'docs/marketing/tickets/mkt-test.md');
   const body = cardBody(t, { runId: 'r1', evidence: 'private numbers' });
   assert.ok(body.indexOf('Filed by the marketing team (run r1)') < body.indexOf('## Scope'));
-  assert.ok(body.indexOf('### Evidence (private') < body.indexOf('## Scope'));
+  assert.equal(body.includes('private numbers') || body.includes('### Evidence'), false, 'the board is public: no evidence in a ticket');
   assert.equal(cardTitle(t), '[marketing] A test ticket');
 });
 

@@ -1,7 +1,8 @@
 // The owner's decisions: docs/marketing/decisions.json, the single record of what Stefan approved or declined for the
 // marketing team. The owner changes a status himself, or tells a session ("approve D5"), which edits the file and
-// commits it (that message is his ask to push it to dev). Scripts only ever add new `open` decisions the growth lead
-// proposes (mergeProposed); they never approve anything.
+// commits it (that message is his ask to push it to dev), or answers the decision's item in his inbox, which the
+// weekly run applies (applyAnswers). Scripts add new `open` decisions the growth lead proposes (mergeProposed) and
+// record his own verdict; they never approve anything themselves.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { DECISION_RE } from './tickets.mjs';
 
@@ -64,6 +65,39 @@ export function mergeProposed(doc, proposals = [], { today }) {
     added.push(id);
   }
   return { doc: out, added };
+}
+
+const ANSWER_ID_RE = /^Marketing (D\d+):/;
+const NO_RE = /^\s*(no|nope|decline|declined|reject|rejected|drop it|drop|not now|do not|don't)\b/i;
+
+/**
+ * The owner's answers to the decision items in his inbox (`notify.mjs decisions --division marketing --peek`:
+ * [{ title: "Marketing D5: …", decision, note, at }]) applied to the file. Only an explicit verdict changes a status:
+ * `approved` approves; `dropped`, or an answer that opens with a no, declines. Any other answer (a condition, a question back) leaves
+ * the decision open with his words in `note`, for a session to settle. Only `open` decisions change, so reading the
+ * same answers again changes nothing. → { doc, applied: [{ id, status }], unclear: [ids] }
+ */
+export function applyAnswers(doc, answers = []) {
+  const out = structuredClone(doc);
+  const by = new Map(out.decisions.map((d) => [d.id, d]));
+  const applied = [], unclear = [];
+  for (const a of [...answers].sort((x, y) => String(x?.at ?? '').localeCompare(String(y?.at ?? '')))) {
+    const id = ANSWER_ID_RE.exec(String(a?.title ?? ''))?.[1];
+    const d = id ? by.get(id) : null;
+    if (!d || d.status !== 'open') continue;
+    const words = String(a.note ?? '').replace(/\s+/g, ' ').trim().slice(0, 400);
+    const status = a.decision === 'approved' ? 'approved' : a.decision === 'dropped' || NO_RE.test(words) ? 'declined' : null;
+    if (!status) {
+      const note = words ? `Owner answered ${String(a.at ?? '').slice(0, 10)}: ${words}` : '';
+      if (note && d.note !== note) { d.note = note; unclear.push(id); }
+      continue;
+    }
+    d.status = status;
+    d.answeredOn = /^\d{4}-\d{2}-\d{2}/.test(String(a.at ?? '')) ? String(a.at).slice(0, 10) : new Date().toISOString().slice(0, 10);
+    if (words) d.note = words;
+    applied.push({ id, status });
+  }
+  return { doc: out, applied, unclear };
 }
 
 /** The status of every decision, for the run state (a change since the last run is a signal). */

@@ -59,7 +59,7 @@ test('an invalid or privacy-failing ticket is never filed', () => {
   assert.equal(p.entries[0].action, 'invalid');
 });
 
-test('filing: the card carries Source, Target-less meta and the private evidence; dry run and errors', () => {
+test('filing: the ticket carries Source and Target-less meta, never the private evidence (the board is public); dry run and errors', () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'mkt-filing-'));
   mkdirSync(path.join(dir, 'evidence'));
   writeFileSync(path.join(dir, 'evidence', 'mkt-a.md'), 'PRIVATE evidence line');
@@ -67,12 +67,14 @@ test('filing: the card carries Source, Target-less meta and the private evidence
   const plan = planFiling({ tickets, decisions, cards: [], caps: capsFor(tiers, 0), weekStart: WEEK });
   const calls = [];
   const logs = [];
-  const client = { createCard: (m, f) => { calls.push({ m, body: readFileSync(f, 'utf8') }); if (m.source.includes('mkt-b')) throw new Error('notion down'); return 'card-1'; } };
+  const client = { createCard: (m, f) => { calls.push({ m, body: readFileSync(f, 'utf8') }); if (m.source.includes('mkt-b')) throw new Error('board.mjs create-card failed'); return 't-20261207-mkt-a'; } };
   const r = fileCards(plan, { tickets, client, runId: 'r1', workDir: path.join(dir, 'cards'), evidenceDir: path.join(dir, 'evidence'), log: (l) => logs.push(l) });
   assert.deepEqual(r.map((x) => x.action), ['card', 'error']);
   assert.deepEqual(calls[0].m, { title: '[marketing] A test ticket', category: 'frontend', priority: 'P2', difficulty: 'standard', source: 'marketing fp:[mkt-a] run:r1' });
-  assert.match(calls[0].body, /PRIVATE evidence line/);
-  assert.equal(logs.join('\n').includes('PRIVATE evidence'), false, 'bodies are never logged');
+  assert.equal(calls[0].body.includes('PRIVATE evidence'), false, 'the evidence stays in the run dir');
+  assert.match(calls[0].body, /Filed by the marketing team \(run r1\)/);
+  assert.equal(logs.join('\n').includes('PRIVATE evidence'), false, 'never logged either');
+  assert.deepEqual(r[0], { id: 'mkt-a', title: '[marketing] A test ticket', action: 'card', cardId: 't-20261207-mkt-a' });
   const dry = fileCards(plan, { tickets, client: { createCard: () => assert.fail('no call in a dry run') }, runId: 'r1', workDir: dir, dryRun: true, log: () => {} });
   assert.deepEqual(dry.map((x) => x.action), ['dry', 'dry']);
 });

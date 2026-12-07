@@ -41,7 +41,7 @@ export const bandOf = (v, bands) => bands.reduce((b, lo, i) => (v >= lo ? i : b)
  * → { lead: [], analyst: [], ads: [], strategist: [], verifyIds: [], measureIds: [], memory } where memory is the
  * state to keep if the run completes (the agents that actually ran stamp their own dates in run.mjs).
  * inputs: { now, memory, config (config.json), gsc: { trend, flags, rowCount } | null, product | null,
- * tickets, decisions (doc), cards (marketing cards), plan (filing plan) | null, sources: { gsc, product, events, notion,
+ * tickets, decisions (doc), cards (marketing cards), plan (filing plan) | null, sources: { gsc, product, events, board,
  * seo } booleans, dispatch: { lead, analyst, ads, strategy } booleans, readiness: object (ads planner inputs) }
  */
 export function computeSignals(i) {
@@ -79,7 +79,9 @@ export function computeSignals(i) {
   }
   if (out.measureIds.length) out.lead.push(`measurement due: ${out.measureIds.join(', ')}`);
 
-  const live = Object.entries(i.sources ?? {}).filter(([k, v]) => v && mem.sources[k] !== true && Object.keys(mem.sources).length).map(([k]) => k);
+  // `notion` was the board's key before the board moved to team-state (2026-12-07): the same source, not a new one
+  const was = (k) => mem.sources[k] ?? (k === 'board' ? mem.sources.notion : undefined);
+  const live = Object.entries(i.sources ?? {}).filter(([k, v]) => v && was(k) !== true && Object.keys(mem.sources).length).map(([k]) => k);
   if (live.length) out.lead.push(`data source live: ${live.join(', ')}`);
   next.sources = { ...(i.sources ?? {}) };
 

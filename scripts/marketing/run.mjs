@@ -4,37 +4,42 @@
 // locally (`npm run marketing:run -- --dry-run`). Order (runWeekly):
 //   0. the week's lease on checks-state marketing/state.json (busy or already done this week → exit 0)
 //   1. data, by scripts, zero model usage: Search Console (the SEO agent's client and credentials), the SEO agent's
-//      ledger and owner list, the product database (product_stats.py, read-only), the board's marketing cards (Notion)
+//      ledger and owner list, the product database (product_stats.py, read-only), the board's marketing tickets
 //      → <runDir>/digest.md (PRIVATE) and the raw private files under <runDir>/gsc/ and product.json
 //   2. signals (lib/signals.mjs): which agent has something to judge. A quiet week wakes nobody
 //   3. the agents that have a reason, in order: analyst (sonnet) → growth lead (opus) → ads planner (sonnet) →
 //      strategist (fable, rare). Each through claude -p with no secret in its env; a failed agent never stops the run
-//   4. filing (lib/filing.mjs): at most the week's cap of tickets become Notion cards (Source `marketing fp:[<id>] …`),
-//      deduplicated against the board, owner-gated tickets never filed before their decisions are approved
+//   4. filing (lib/filing.mjs): at most the week's cap of tickets become board tickets (docs/team/BOARD.md, Source
+//      `marketing fp:[<id>] …`; the ticket file's text only, never the private evidence: the board is public),
+//      deduplicated against the board, owner-gated tickets never filed before their decisions are approved; every
+//      decision the agents proposed this run becomes one inbox item for the owner (kind decision)
 //   5. docs/marketing/owner-decisions.md and docs/marketing/reports/<date>.md rewritten (public, number-free), every
 //      changed file under docs/marketing/ screened for private data, then committed and pushed to dev (--commit on)
-//   6. the lease released with the run's outcome and the number-free memory
-//   node scripts/marketing/run.mjs [--dry-run] [--gsc on|off] [--product auto|local|off] [--notion live|dry|off]
+//   6. the lease released with the run's outcome and the number-free memory; one run record on the board (division
+//      marketing, name marketing-weekly; --dry-run / --record off: none). A run the lease skips writes no record.
+//   node scripts/marketing/run.mjs [--dry-run] [--gsc on|off] [--product auto|local|off] [--board live|dry|off] [--record on|off]
 //        [--agents on|off] [--lead] [--analyst] [--ads] [--strategy] [--force] [--commit on|off] [--holder <id>]
 //        [--state-branch checks-state] [--no-state] [--home <dir>] [--now <iso>]
 //   node scripts/marketing/run.mjs status [--event schedule] [--github-output] [--state-branch checks-state] [--force]
-// --dry-run: everything is read and judged, nothing leaves the machine: no lease, no card, no commit, no state write;
-// the owner list and the report go to the run dir. No Slack anywhere (owner, 2026-12-07).
+// --dry-run: everything is read and judged, nothing leaves the machine: no lease, no ticket, no inbox item, no commit,
+// no state write, no run record; the owner list and the report go to the run dir. CHECKS_STATE_TOKEN (Actions) pushes
+// the store, team-state (through check-core/lib/team-state.mjs) and the docs; no child (agent) ever sees it.
 // Exit 0 = the run did its job or was skipped; 1 = an infra failure; 2 = bad arguments.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, uicHome } from '../check-core/lib/home.mjs';
 import { DEFAULT_BRANCH, storeGit } from '../check-core/lib/state-store.mjs';
-import { cliClient } from '../seo/notion-push.mjs';
+import { cliClient } from '../seo/board-push.mjs';
 import { loadKeywordMap } from '../seo/onpage.mjs';
 import { loadConfig as loadSeoConfig } from '../seo/lib/config.mjs';
 import { credentialsFromEnv, tokenSource } from '../seo/lib/google-auth.mjs';
 import { gscClient } from '../seo/lib/gsc-client.mjs';
 import { readStoreState, seoStore } from '../seo/lib/store.mjs';
 import { agentEnv, claudeArgs, detectClaude, outcome, rolePrompt, runClaude } from './lib/agents.mjs';
-import { mergeProposed, readDecisions, validateDecisions, writeDecisions } from './lib/decisions.mjs';
-import { privateDigest, publicLines, publicReport, statusLine } from './lib/digest.mjs';
+import { applyAnswers, mergeProposed, readDecisions, validateDecisions, writeDecisions } from './lib/decisions.mjs';
+import { decisionItem, privateDigest, publicLines, publicReport, runRecordOf, statusLine } from './lib/digest.mjs';
+import { needsYou, notify, runRecord, useToken } from '../check-core/lib/team-state.mjs';
 import { capsFor, fileCards, listMarketingCards, planFiling } from './lib/filing.mjs';
 import { changedPaths, commitDocs, toolingGit } from './lib/git-commit.mjs';
 import { breakdown, privateTermsOf, pullSearchConsole, queries, trend } from './lib/gsc.mjs';
@@ -49,6 +54,7 @@ export const CONFIG_PATH = fileURLToPath(new URL('./config.json', import.meta.ur
 export const ROLES = ['analyst', 'lead', 'ads', 'strategist'];
 const REL = { tickets: 'docs/marketing/tickets', decisions: 'docs/marketing/decisions.json', owner: 'docs/marketing/owner-decisions.md', reports: 'docs/marketing/reports', seoOwner: 'docs/seo/owner-actions.md' };
 const REPORTS_KEPT = 12;
+const REPO = process.env.GITHUB_REPOSITORY || 'stefanroman22/nba-trivia-minigames';
 const firstLine = (e) => String(e?.message ?? e).split('\n')[0];
 const pad = (n) => String(n).padStart(2, '0');
 const writeJson = (f, v) => { mkdirSync(path.dirname(f), { recursive: true }); writeFileSync(f, JSON.stringify(v, null, 2) + '\n'); };
@@ -56,7 +62,7 @@ const writeJson = (f, v) => { mkdirSync(path.dirname(f), { recursive: true }); w
 export const loadConfig = (file = CONFIG_PATH) => JSON.parse(readFileSync(file, 'utf8'));
 
 export function parseArgs(argv) {
-  const o = { cmd: 'run', dryRun: false, gsc: true, product: 'auto', notion: 'live', agents: true, dispatch: {}, force: false, commit: false, holder: `local-${process.pid}`, stateBranch: process.env.CHECKS_STATE_BRANCH || DEFAULT_BRANCH, state: true, home: null, now: null, event: 'workflow_dispatch', githubOutput: false };
+  const o = { cmd: 'run', dryRun: false, gsc: true, product: 'auto', board: 'live', record: true, agents: true, dispatch: {}, force: false, commit: false, holder: `local-${process.pid}`, stateBranch: process.env.CHECKS_STATE_BRANCH || DEFAULT_BRANCH, state: true, home: null, now: null, event: 'workflow_dispatch', githubOutput: false };
   const a = [...argv];
   if (a[0] === 'status') { o.cmd = 'status'; a.shift(); }
   const val = (k) => { const v = a.shift(); if (v === undefined || v.startsWith('--')) throw new Error(`${k} needs a value`); return v; };
@@ -67,7 +73,8 @@ export function parseArgs(argv) {
       case '--dry-run': o.dryRun = true; break;
       case '--gsc': o.gsc = oneOf(k, val(k), ['on', 'off']) === 'on'; break;
       case '--product': o.product = oneOf(k, val(k), ['auto', 'local', 'off']); break;
-      case '--notion': o.notion = oneOf(k, val(k), ['live', 'dry', 'off']); break;
+      case '--board': o.board = oneOf(k, val(k), ['live', 'dry', 'off']); break;
+      case '--record': o.record = oneOf(k, val(k), ['on', 'off']) === 'on'; break;
       case '--agents': o.agents = oneOf(k, val(k), ['on', 'off']) === 'on'; break;
       case '--lead': case '--analyst': case '--ads': case '--strategy': o.dispatch[k.slice(2)] = true; break;
       case '--force': o.force = true; break;
@@ -89,9 +96,10 @@ const runIdOf = (t) => { const d = new Date(t); return `${d.getUTCFullYear()}${p
 
 /**
  * One weekly run. `o`: parseArgs() + home. `d` (injectable): { now, log, toLog, env, root, config, keywordMap, state,
- * gsc() → {ok,data|why}, seo() → summary|null, product(outFile) → {ok,data|why}, cards() → [] (throws without Notion),
- * notionClient, claude: null|{agent,effort}, runAgent({role,args,prompt,timeoutSec,env}) → {status,code},
- * docsGit: null | { changed(), revert(rel), commit({runId}) } }.
+ * gsc() → {ok,data|why}, seo() → summary|null, product(outFile) → {ok,data|why}, cards() → [] (throws when the board
+ * cannot be read), boardClient, claude: null|{agent,effort}, runAgent({role,args,prompt,timeoutSec,env}) → {status,code},
+ * docsGit: null | { changed(), revert(rel), commit({runId}) }, needsYou(item), answers?() → the owner's answered
+ * decision items, record({ status, summary, record }) }.
  * → { code, skipped, runId, runDir, line }
  */
 export async function runWeekly(o, d) {
@@ -115,6 +123,7 @@ export async function runWeekly(o, d) {
 
   let memOut; // undefined until read: a run that fails before that leaves the stored memory alone
   let line = null;
+  const out = { filed: [], newDecisions: [], openDecisions: 0, agents: {} }; // for the run record
   try {
     const memory = d.state.read().memory;
     memOut = memory;
@@ -123,6 +132,15 @@ export async function runWeekly(o, d) {
     let decisions = readDecisions(P(REL.decisions));
     for (const e of validateDecisions(decisions)) fail('decisions.json', e);
     const decisionsRead = decisions;
+    // What the owner answered in his inbox since the decisions were proposed (BOARD.md "decide"): his verdict is
+    // written to the file here, so the tickets it gates are filed in this same run.
+    if (d.answers) {
+      const ans = applyAnswers(decisions, d.answers());
+      if (ans.applied.length || ans.unclear.length) decisions = ans.doc;
+      if (ans.applied.length) log(`decisions: the owner's answers applied (${ans.applied.map((x) => `${x.id} ${x.status}`).join(', ')})`);
+      if (ans.unclear.length) log(`decisions: ${ans.unclear.join(', ')} answered without a clear yes or no; left open with his words`);
+      out.answered = ans.applied;
+    }
     let tickets = readTickets(P(REL.tickets));
     const known = new Set(tickets.map((t) => t.id)); // ticket ids before any agent ran, then after each admitted one
     const preRun = new Set(known);
@@ -153,9 +171,9 @@ export async function runWeekly(o, d) {
     sources.events = { ok: Boolean(product?.events), note: product?.events ? null : 'no analytics_event table yet', publicNote: 'not live yet' };
 
     let cards = null;
-    if (o.notion === 'off') sources.notion = { ok: false, note: 'off (--notion off)', publicNote: 'switched off' };
+    if (o.board === 'off') sources.board = { ok: false, note: 'off (--board off)', publicNote: 'switched off' };
     else {
-      try { cards = await d.cards(); sources.notion = { ok: true, note: null }; } catch (e) { sources.notion = { ok: false, note: firstLine(e), publicNote: 'not readable' }; }
+      try { cards = await d.cards(); sources.board = { ok: true, note: null }; } catch (e) { sources.board = { ok: false, note: firstLine(e), publicNote: 'not readable' }; }
     }
     log(`sources: ${Object.entries(sources).map(([k, v]) => `${k} ${v.ok ? 'ok' : 'missing'}`).join(' · ')}`);
 
@@ -173,7 +191,7 @@ export async function runWeekly(o, d) {
     writeFileSync(path.join(runDir, 'digest.md'), digestOf(plan0));
 
     // 3. Agents.
-    const agents = {};
+    const agents = out.agents;
     const stamp = new Date(now).toISOString();
     const leadPlan = { order: null, summary: [] };
     for (const role of ROLES) {
@@ -234,10 +252,11 @@ export async function runWeekly(o, d) {
     const plan = planFiling({ tickets, decisions, cards: cards ?? [], order: leadPlan.order, caps, weekStart: ws, privateTerms });
     writeFileSync(path.join(runDir, 'digest.md'), digestOf(plan));
     let filed = [];
-    if (!cards) log(`filing: skipped (${sources.notion.note}): without the board there is no dedupe`);
+    if (!cards) log(`filing: skipped (${sources.board.note}): without the board there is no dedupe`);
     else {
-      filed = fileCards(plan, { tickets, client: d.notionClient, runId, workDir: path.join(runDir, 'cards'), evidenceDir: path.join(runDir, 'evidence'), dryRun: dry || o.notion === 'dry', log: toLog });
-      for (const f of filed.filter((x) => x.action === 'error')) fail('notion', `${f.id}: card not created`);
+      filed = fileCards(plan, { tickets, client: d.boardClient, runId, workDir: path.join(runDir, 'cards'), evidenceDir: path.join(runDir, 'evidence'), dryRun: dry || o.board === 'dry', log: toLog });
+      out.filed = filed;
+      for (const f of filed.filter((x) => x.action === 'error')) fail('board', `${f.id}: ticket not created`);
       log(`filing: ${filed.filter((f) => f.action === 'card').length} card(s) created${filed.some((f) => f.action === 'dry') ? `, ${filed.filter((f) => f.action === 'dry').length} dry` : ''} · cap ${caps.cardsPerWeek}/week, ${caps.openMax} open`);
     }
 
@@ -265,7 +284,13 @@ export async function runWeekly(o, d) {
       else if (c.status !== 'nothing') log(`docs: ${c.status}${c.why ? ` (${c.why})` : ''}, files left in the checkout`);
     }
 
-    line = statusLine({ runId, sources, agents, filed, openDecisions: decisions.decisions.filter((x) => x.status === 'open').length });
+    // Every decision proposed this run: one inbox item (the owner's answer is recorded in decisions.json by a session).
+    const before = new Set(decisionsRead.decisions.map((x) => x.id));
+    out.newDecisions = decisions.decisions.filter((x) => x.status === 'open' && !before.has(x.id));
+    if (!dry && o.board === 'live') for (const x of out.newDecisions) await d.needsYou(decisionItem(x, { repo: REPO }));
+    out.openDecisions = decisions.decisions.filter((x) => x.status === 'open').length;
+
+    line = statusLine({ runId, sources, agents, filed, openDecisions: out.openDecisions });
     writeFileSync(path.join(runDir, 'status.md'), `${line}\n${failures.map((f) => `- ${f}\n`).join('')}`);
     log(line);
   } catch (e) {
@@ -274,6 +299,10 @@ export async function runWeekly(o, d) {
     try {
       await d.state.release({ status: failures.length || !line ? 'failed' : 'ok', summary: line ? line.replace(/^marketing \S+: /, '') : failures[0] ?? null, memory: memOut });
     } catch (e) { toLog(`state not written (the lease expires on its own): ${firstLine(e)}`); }
+    if (!dry && o.record) {
+      const r = runRecordOf({ ...out, failures, finished: Boolean(line) });
+      try { await d.record({ status: r.status, summary: r.summary, record: { startedAt: new Date(now).toISOString(), counts: r.counts, items: r.items } }); } catch (e) { toLog(`run record not written: ${firstLine(e)}`); }
+    }
   }
   return { code: failures.length ? 1 : 0, skipped: false, runId, runDir, line };
 }
@@ -370,11 +399,16 @@ export function defaultDeps(o, { log, toLog, token }) {
       return seoSummary(ledger, existsSync(f) ? readFileSync(f, 'utf8') : '');
     },
     product: (outFile) => readProduct({ root, mode: o.product, env, now: o.now, outFile }),
-    cards: () => {
-      if (!env.NOTION_TOKEN && !existsSync(path.join(root, '.env.team'))) throw new Error('no NOTION_TOKEN (env or .env.team)');
-      return listMarketingCards(client);
+    cards: () => listMarketingCards(client),
+    boardClient: client,
+    needsYou: (item) => needsYou(item, { log: toLog }),
+    // --peek: the cursor is never advanced, so an answer is not lost when a run fails before its commit
+    answers: () => {
+      if (o.board !== 'live') return [];
+      const r = notify(['decisions', '--division', 'marketing', '--peek'], { log: toLog });
+      try { const list = JSON.parse(r.ok ? r.out || '[]' : '[]'); return Array.isArray(list) ? list : []; } catch { return []; }
     },
-    notionClient: client,
+    record: ({ status, summary, record }) => runRecord({ division: 'marketing', name: 'marketing-weekly', status, summary, record, log }),
     claude,
     runAgent: ({ args, prompt, timeoutSec, env: e }) => runClaude({ args, prompt, timeoutSec, env: e, cwd: root, log, toLog }),
     docsGit: {
@@ -412,9 +446,10 @@ async function main(argv) {
   const toLog = (m) => appendFileSync(logFile, m.endsWith('\n') ? m : `${m}\n`);
   const log = (m) => { console.log(m); toLog(`${clock()} ${m}`); };
   const token = process.env.CHECKS_STATE_TOKEN || null;
-  delete process.env.CHECKS_STATE_TOKEN; // the store and the docs push only: no child ever sees it
+  delete process.env.CHECKS_STATE_TOKEN; // the store, team-state and the docs push only: no agent ever sees it
+  useToken(token);
   try {
-    log(`marketing-run | repo ${ROOT} | home ${o.home} | store ${o.state ? o.stateBranch : 'off (--no-state)'} | holder ${o.holder} | gsc ${o.gsc ? 'on' : 'off'} · product ${o.product} · notion ${o.notion} · agents ${o.agents ? 'on' : 'off'} · commit ${o.commit ? 'on' : 'off'}${o.dryRun ? ' · DRY RUN' : ''} | log ${logFile}`);
+    log(`marketing-run | repo ${ROOT} | home ${o.home} | store ${o.state ? o.stateBranch : 'off (--no-state)'} | holder ${o.holder} | gsc ${o.gsc ? 'on' : 'off'} · product ${o.product} · board ${o.board} · record ${o.record ? 'on' : 'off'} · agents ${o.agents ? 'on' : 'off'} · commit ${o.commit ? 'on' : 'off'}${o.dryRun ? ' · DRY RUN' : ''} | log ${logFile}`);
     const r = await runWeekly(o, defaultDeps(o, { log, toLog, token }));
     if (r.line && process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${r.line}\n`);
     return r.code;

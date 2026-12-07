@@ -2,7 +2,7 @@
 // in the prompt-standard format (docs/team/PROMPT_STANDARD.md: Goal, Context, Scope, Constraints, Done when). Pure apart
 // from readTickets(). The ticket files are public (the repo is public): validateTicket() refuses query strings from the
 // run's private Search Console data and "<number> impressions/clicks"-style figures, which belong only in a private
-// evidence file (<runDir>/evidence/<id>.md) that reaches the Notion card body and nothing else.
+// evidence file (<runDir>/evidence/<id>.md) that stays in the run dir (the board's tickets are public too).
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { CATEGORIES } from '../../lib/team-config.mjs';
@@ -104,7 +104,7 @@ export function validateTicket(t, { privateTerms = [] } = {}) {
   const done = secs.find((s) => s.name === 'Done when')?.text ?? '';
   const checks = done.split('\n').filter((l) => /^\s*-\s+/.test(l) && /`[^`]+`/.test(l));
   if (!checks.length) err('## Done when needs at least one "- " line with a runnable check in backticks (a command, a ui-check id or route + selector + expect)');
-  if (/^```/m.test(t.body)) err('no code fences: the Notion card body renders them as plain text; use inline backticks');
+  if (/^```/m.test(t.body)) err('no code fences: use inline backticks, one runnable check per line');
   if (/^# /m.test(t.body)) err('no "# " heading in the body: the title is the card name');
   if (t.body.length > MAX_BODY) err(`body is ${t.body.length} characters, at most ${MAX_BODY}`);
 
@@ -144,7 +144,7 @@ export function validateAll(tickets, opts = {}) {
   return e;
 }
 
-/** The Notion Source of a marketing card (the dedupe key: `fp:[<id>]` never matches another id as a substring). */
+/** The board Source of a marketing ticket (the dedupe key: `fp:[<id>]` never matches another id as a substring). */
 export const sourceOf = (id, runId) => `marketing fp:[${id}] run:${runId}`;
 /** The ticket id in a card's Source, or null when it is not a marketing card. */
 export const idFromSource = (source) => /^marketing\b.*?fp:\[(mkt-[a-z0-9-]+)\]/.exec(String(source ?? ''))?.[1] ?? null;
@@ -152,15 +152,14 @@ export const idFromSource = (source) => /^marketing\b.*?fp:\[(mkt-[a-z0-9-]+)\]/
 export const SOURCE_KEY = 'marketing fp:[';
 
 /**
- * The card body: the ticket body, with two additions at the end of ## Context: where the ticket came from and, when the
- * run has one, the private evidence (Search Console queries and numbers; it reaches Notion only).
+ * The ticket body on the board (public): the ticket file's body with one addition at the end of ## Context, where the
+ * ticket came from. The run's private evidence never goes here: it stays in <runDir>/evidence/.
  */
-export function cardBody(t, { runId, evidence = null }) {
+export function cardBody(t, { runId }) {
   const lines = t.body.trimEnd().split('\n');
   const at = lines.findIndex((l) => /^## Scope\s*$/.test(l));
   const add = [
     `- Filed by the marketing team (run ${runId}) from \`docs/marketing/tickets/${path.basename(t.file ?? `${t.id}.md`)}\`. Expected effect: ${t.effect}${t.measure ? `; measured by ${t.measure}` : ''}.`,
-    ...(evidence ? ['', '### Evidence (private: Search Console and product data, kept out of the repo)', '', evidence.trim()] : []),
     '',
   ];
   if (at < 0) return `${[...lines, '', ...add].join('\n')}\n`;

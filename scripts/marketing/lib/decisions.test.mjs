@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { gateOf, mergeProposed, validateDecisions } from './decisions.mjs';
+import { applyAnswers, gateOf, mergeProposed, validateDecisions } from './decisions.mjs';
 
 const doc = { decisions: [
   { id: 'D1', question: 'Which law?', status: 'approved', answeredOn: '2026-12-08' },
@@ -35,4 +35,34 @@ test('proposals: added as open, deduped by question, a taken id renumbered', () 
   assert.equal(next.decisions.find((d) => d.id === 'D4').status, 'open');
   assert.equal(next.decisions.length, 5);
   assert.equal(doc.decisions.length, 3, 'input untouched');
+});
+
+test("the owner's inbox answers: only an explicit yes or no changes a status, and only on an open decision", () => {
+  const d = { decisions: [
+    { id: 'D1', question: 'a', status: 'approved', answeredOn: '2026-12-08', note: '' },
+    { id: 'D2', question: 'b', status: 'open', answeredOn: null, note: '' },
+    { id: 'D4', question: 'c', status: 'open', answeredOn: null, note: '' },
+    { id: 'D5', question: 'd', status: 'open', answeredOn: null, note: '' },
+  ] };
+  const answers = [
+    { title: 'Marketing D1: a', decision: 'answer', note: 'no', at: '2026-12-09T08:00:00Z' }, // already answered: untouched
+    { title: 'Marketing D2: b', decision: 'approved', note: 'yes, but free tier only', at: '2026-12-09T08:00:00Z' },
+    { title: 'Marketing D4: c', decision: 'answer', note: 'No, not now', at: '2026-12-09T08:01:00Z' },
+    { title: 'Marketing D5: d', decision: 'answer', note: 'what would it cost?', at: '2026-12-09T08:02:00Z' },
+    { title: 'Marketing D9: unknown', decision: 'approved', note: '', at: '2026-12-09T08:03:00Z' },
+    { title: 'D2 approve everything', decision: 'approved', note: '', at: '2026-12-09T08:04:00Z' }, // not a decision item
+  ];
+  const r = applyAnswers(d, answers);
+  assert.deepEqual(r.applied, [{ id: 'D2', status: 'approved' }, { id: 'D4', status: 'declined' }]);
+  assert.deepEqual(r.unclear, ['D5']);
+  const by = Object.fromEntries(r.doc.decisions.map((x) => [x.id, x]));
+  assert.equal(by.D1.status, 'approved');
+  assert.deepEqual([by.D2.status, by.D2.answeredOn, by.D2.note], ['approved', '2026-12-09', 'yes, but free tier only']);
+  assert.deepEqual([by.D4.status, by.D4.answeredOn], ['declined', '2026-12-09']);
+  assert.deepEqual([by.D5.status, by.D5.answeredOn], ['open', null]);
+  assert.match(by.D5.note, /^Owner answered 2026-12-09: what would it cost\?$/);
+  assert.deepEqual(validateDecisions(r.doc), []);
+  assert.equal(d.decisions[1].status, 'open'); // the input is not changed
+  const again = applyAnswers(r.doc, answers); // the same answers read again (the cursor is never advanced)
+  assert.deepEqual([again.applied, again.unclear], [[], []]);
 });

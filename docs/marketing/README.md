@@ -2,8 +2,9 @@
 
 The marketing team exists to grow the number of people who play Swish Quest (swishquest.com) with work the
 autonomous pipeline can build. It reads the week's data, decides what is worth building, writes tickets in the
-prompt-standard format and files the best few as Notion cards; the pipeline builds them like any other card.
-It never builds, never spends money and never posts to Slack.
+prompt-standard format and files the best few as tickets on the team board (`docs/team/BOARD.md`); the pipeline builds
+them like any other ticket. It never builds, never spends money and never contacts the owner directly: what needs him
+is an inbox item.
 
 Starting plan: `docs/marketing/research/2026-12-07-analytics-growth-ads.md`. Shared rules for every marketing agent and
 session: the `marketing` skill (`.claude/skills/marketing/SKILL.md`).
@@ -14,10 +15,10 @@ weekly caps, growing with the data. The repo confirms it: about a dozen indexed 
 event data yet, and a pipeline whose queue is shared with everything else. So:
 
 - **Collection is scripts only** (zero model usage): Search Console, the SEO agent's state, the product database and
-  the Notion board are read by `scripts/marketing/run.mjs` and condensed into one private digest.
+  the board's marketing tickets are read by `scripts/marketing/run.mjs` and condensed into one private digest.
 - **Fixed signals decide whether any model runs** (`scripts/marketing/lib/signals.mjs`). Most weeks nothing changed
   enough to judge, and the run only files the next tickets in rank order and rewrites the owner's list.
-- **One deciding agent** (the growth lead). The other three are narrow and rare.
+- **One deciding agent** (the growth lead). The other agents are narrow and rare.
 - **Filing is a script**, so the caps, the dedupe and the owner gates cannot be talked around.
 - **Growth with the data**: the card caps rise with organic clicks (`scripts/marketing/config.json` `caps.tiers`), the
   analyst only wakes when the data is too large for the lead or a tracking ticket needs verifying, and the
@@ -31,11 +32,13 @@ event data yet, and a pipeline whose queue is shared with everything else. So:
 | Analyst | `.claude/agents/marketing-analyst.md` | sonnet, medium | a tracking ticket reached QA/Done and is not verified; the query data is larger than the lead should read (> 400 rows) in a week the lead runs; dispatch | private `analysis.md` for the lead, `verify.json` |
 | Ads planner | `.claude/agents/marketing-ads-planner.md` | sonnet, medium | first run; the traffic band changed, an ads/legal ticket shipped or an ads decision was answered; every 91 days; dispatch | `docs/marketing/ads-readiness.md`, an ads ticket when the plan lacks one |
 | Strategist | `.claude/agents/marketing-strategist.md` | fable, high | the traffic band changed (at most every 84 days); dispatch (`--strategy`) | `docs/marketing/strategy.md`, decision proposals |
+| Scout | `.claude/agents/marketing-scout.md` | sonnet, medium | every two weeks (not part of the weekly run; see "Competitor tracking and proposals"); dispatch | `docs/marketing/competitors.md`, `competitors.json`, `proposals.md` |
 
 Why these models: the lead's call (what is worth the pipeline's time, from mixed and noisy data) is the one judgement
 that matters each week, so it gets opus. The analyst and the ads planner work from a prepared digest with a clear
 output, which is sonnet's job. The strategist is the occasional step back where fable's depth pays, and it is
-rare enough to stay cheap. There is no haiku role: formatting, routing and filing are deterministic and are scripts.
+rare enough to stay cheap. The scout (sonnet) searches and rewrites three public files from a clear checklist: broad but
+shallow work, not a judgement; the judgement on its proposals is the owner agent's. There is no haiku role: formatting, routing and filing are deterministic and are scripts.
 
 ## What runs when
 - `.github/workflows/marketing-weekly.yml`: scheduled Monday, Wednesday and Friday at 08:17 UTC. GitHub fires this
@@ -43,7 +46,7 @@ rare enough to stay cheap. There is no haiku role: formatting, routing and filin
   (`npm run marketing:status`) lets a trigger through only when the week (from Monday 00:00 Europe/Paris) has no ok
   run and none in flight; a failed run is retried by the next trigger. Monday's trigger normally lands after the SEO
   run (Mondays 04:00-05:00 UTC), so the SEO ledger is fresh. Workflows run only from `main`: the file is inert until
-  dev is promoted. Manual runs: Actions, "Marketing weekly", Run workflow (inputs: notion live/dry/off, agents, wake one
+  dev is promoted. Manual runs: Actions, "Marketing weekly", Run workflow (inputs: board live/dry/off, agents, wake one
   agent, force, dry run).
 - Locally: `npm run marketing:run -- --dry-run` (add `--agents off`, `--product local`, `--lead`, `--strategy`, ...).
   `npm run test:marketing` runs the tests; `npm run marketing:tickets -- --validate-only` checks the tickets.
@@ -81,7 +84,7 @@ real figures once it has run.
 | SEO agent's state | `seo/ledger.json` on `checks-state` (read-only) and `docs/seo/owner-actions.md` | none (public branch) | left out of the digest |
 | Product database | `scripts/marketing/product_stats.py`: Django ORM inside a READ ONLY transaction; plays (`GameSession`), guests vs signed-in, plays by game and mode, daily games, sign-ups, active players (`DailyActivity`), signed-in D1/D7 retention, feedback and question-report counts (never message text), and the event metrics once `analytics_event` exists; staff accounts excluded | `MARKETING_DATABASE_URL` (a read-only role, preferred), else `DATABASE_URL` | the digest says so; the owner list asks for the secret |
 | First-party events | the `analytics_event` table (tickets `mkt-events-*`) | as above | "not live yet" |
-| Notion board | `scripts/notion.mjs find-cards --source-fp "marketing fp:["` | `NOTION_TOKEN` | nothing is filed (no dedupe without the board) |
+| Team board | the marketing tickets on the `team-state` branch (`docs/team/BOARD.md`), through `scripts/board.mjs find-cards --source-fp "marketing fp:["` | the job's `CHECKS_STATE_TOKEN` (the workflow's own token) | nothing is filed (no dedupe without the board) |
 | Vercel Web Analytics | not read yet; once enabled (D3), the Vercel MCP's page-view tools or a later script | none for the dashboard | — |
 
 History is never stored: Search Console keeps 16 months and the database keeps plays for 730 days, so every run
@@ -90,12 +93,13 @@ recomputes the twelve weeks it shows.
 ## Privacy
 The repo, its workflow logs and artifacts, and the `checks-state` branch are public. Search queries and traffic or
 product numbers go only to the run dir's private files (`digest.md`, `gsc/`, `product.json`, `evidence/`, the agents'
-working files) and to the Notion card bodies (a ticket's private evidence is appended to its card). Enforced by
+working files); never into a board ticket or inbox item, because the `team-state` branch is public too (a ticket says its
+evidence in words; the evidence file stays in the run dir). Enforced by
 scripts: tickets with a Search Console figure or one of the run's private multi-word queries are refused, every changed
 public file is screened before the commit, the lead's public summary lines with numbers are dropped, the stored state
 keeps page and flag keys and the traffic band only as keyed hashes (key: a secret the run already holds), the
 artifact uploads only the log, `status.md`, `report.md` and `owner-decisions.md`, and the agents' environment holds no
-secret (no database URL, Google, Notion or GitHub token). Feedback message text is never read (the Privacy Policy
+secret (no database URL, Google or GitHub token). Feedback message text is never read (the Privacy Policy
 promises only the operator reads it).
 
 ## How a ticket reaches the pipeline
@@ -112,9 +116,9 @@ files the next ticket in rank order. Filing rules:
 - `gate: owner` → never filed while a named decision is open; never at all once one is declined. These tickets are
   listed for the owner in `docs/marketing/owner-decisions.md` instead of going to To Do.
 - `after: <id>@<status>` waits for that card.
-- The card is an ordinary To Do card (Target dev, the ticket body plus a line naming the ticket file and the expected
-  effect, plus the private evidence when there is one), created through `scripts/notion.mjs create-card` via
-  `scripts/seo/notion-push.mjs` `cliClient`. The pipeline picks it up like any card.
+- The ticket is an ordinary To Do ticket (Target dev, the ticket file's text and nothing private), created through
+  `node scripts/board.mjs create-card "<title>" --body-file <file> …` (`docs/team/BOARD.md`; how any agent files a ticket by hand is
+  the `tickets` skill). The pipeline picks it up like any ticket.
 
 ## First batch (docs/marketing/tickets/, by expected effect on players)
 
@@ -155,8 +159,9 @@ ever through Google's H5 Games Ads programme (no hook point for it exists yet; b
 
 ## Owner to-dos
 
-Decisions (answer in `docs/marketing/decisions.json` or tell a session "approve D5"; the generated list with the
-tickets waiting on each is `docs/marketing/owner-decisions.md`):
+Decisions (answer the decision's item in the 07:30 / 17:30 report chat with a yes or a no: the next weekly run writes
+it to `docs/marketing/decisions.json` and files what it releases; or tell a coding session "approve D5". The generated
+list with the tickets waiting on each is `docs/marketing/owner-decisions.md`):
 - **D1, which law applies.** `src/configurations/legal.ts` names the operator in Romania and the legal docs work under
   Romanian law; the marketing brief says the Netherlands. This decides whether any analytics exemption from consent
   exists and blocks every tracking ticket.
@@ -176,11 +181,14 @@ Setup (all free):
   connection string with that user (the transaction pooler URL works). Without it the run uses `DATABASE_URL` (the
   read-only transaction still protects the data) and `docs/legal/RECORD_OF_PROCESSING.md`'s GitHub row should name
   the marketing run among the jobs holding the database URL (ticket `mkt-events-privacy` covers it).
-- Nothing else new: the run reuses `GOOGLE_SEO_*`, `NOTION_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `DJANGO_SECRET_KEY` and
-  `DATABASE_URL`, which the other workflows already have.
+- Nothing else new: the run reuses `GOOGLE_SEO_*`, `CLAUDE_CODE_OAUTH_TOKEN`, `DJANGO_SECRET_KEY` and
+  `DATABASE_URL`, which the other workflows already have (the board is a branch of this repository, written with the job's own token).
 - The workflow starts working once dev is promoted to main.
 
 ## What comes later
+- **Schedule the scout**: every 14 days (from `lastChecked` in `competitors.json`), in the weekly run or a workflow of its own, with
+  the competitor hosts listed at the top of `competitors.md` allowed so it can open pages. Script and environment work (owner decision
+  for the hosts); until then the scout is started by hand.
 - **Instagram** (D6): a manual four-week Reels test first (question-led Reels from live questions only; questions are
   written only through the owner's question-writer sessions). Only if it shows interest: a Meta developer app, the
   Content Publishing API with the owner approving each post, and an Instagram source in the digest.
@@ -188,16 +196,48 @@ Setup (all free):
 - **More roles only with more data**: e.g. a community/launch agent once share cards exist and the owner chooses
   communities to post in; the strategist recommends when the team should grow.
 
+## Competitor tracking and proposals
+The team keeps a list of who competes for the same player and proposes features from it (owner, 2026-12-07).
+
+| File | What | Who writes it |
+|---|---|---|
+| `docs/marketing/competitors.md` | the readable list: one short section per competitor, then a feature matrix against Swish Quest | scout |
+| `docs/marketing/competitors.json` | the same facts for a script to diff: name, url, kind, features as a list of fixed keys (each with its `source`, URL and date seen), monetisation, `lastChecked` | scout |
+| `docs/marketing/proposals.md` | ranked feature proposals, each with what the player gets, who has it, the expected effect and why, size, gate, and what would make it not worth doing | scout (it copies each `Decision:` from the board, where `stefan` decides) |
+
+The flow, with nothing filed without a decision:
+1. **The scout proposes.** Every two weeks `marketing-scout` re-checks the list (changed features, new entrants, dead
+   sites), updates the two competitor files and `proposals.md`, and puts the top three open proposals in the top block of
+   `proposals.md`. It reads public pages only (never the private digest) and files nothing.
+2. **`stefan` decides.** The owner agent reads `proposals.md` in its daily step (`owner-direction` skill) and gives each open
+   proposal one outcome: a **ticket** (sure he would want it: written with the `tickets` skill, `--source "marketing proposal <P-id>"`,
+   straight to `To Do`), a **question to the owner** (unsure, or it touches money, accounts, legal text, question data or a
+   product direction: one inbox item and the ticket waits in `Backlog`), or **no** (one line of reason, parked). The outcome is
+   written on the proposal's `Decision:` line; the board stays the source of truth (`board.mjs find-cards --source-fp "marketing proposal <P-id>"`).
+3. **The pipeline builds** whatever reached `To Do`; the weekly run's caps do not apply to these tickets because `stefan`, not the
+   weekly filer, files them (the owner agent's own limits do: at most five released and three questions a day).
+
+How the facts were gathered matters: the first list (2026-12-07) came from search results and public articles, not from opening
+the sites (the session's network refused every competitor host), so every feature row says `source: search` and no entry is
+verified first-hand. The hosts a future run needs allowed in the cloud environment, in priority order, are at the top of
+`competitors.md`; allowing them is the owner's decision. Once a host is allowed, the scout opens the page and marks the row `source: fetch`.
+
+Scout cost (estimate, nothing measured yet): about 30-40 searches and up to 20 page reads per run on sonnet at medium effort,
+roughly 150k fresh input, 2-3M cache-read tokens and 25k output, or about $0.70-1.20 API-equivalent per run and about 26 runs
+a year (the runs use the Max subscription, so the real cost is a share of its usage limits). The scout has no scheduler yet:
+today it is run by hand (`claude -p --agent marketing-scout`); a fortnightly scheduled run is script work (below).
+
 ## Files
 - `scripts/marketing/run.mjs` (the week), `file-tickets.mjs` (validate, plan), `product_stats.py`, `config.json`,
   `lib/` (gsc, signals, digest, filing, tickets, decisions, state, owner list, agents, git commit), tests next to them.
 - `docs/marketing/tickets/`, `decisions.json`, `owner-decisions.md` (generated), `reports/` (one per run, last 12 kept,
   generated), `ads-readiness.md` (ads planner), `strategy.md` (strategist, once it has run).
+- `docs/marketing/competitors.md`, `competitors.json`, `proposals.md` (scout; see above).
 - State: `marketing/state.json` on `checks-state` (lease, run history, number-free memory).
 
 ## Not verified yet
-No Google, Notion, production database or claude subscription credential was available while this was built: the
-Search Console pull, the Notion listing and filing, the production database read, the agents' runs, the commit to dev
+No Google, production database or claude subscription credential was available while this was built: the
+Search Console pull, the board listing and filing, the production database read, the agents' runs, the commit to dev
 and the workflow itself are covered by unit tests against fixtures and a local dry run (sqlite), not by a live run.
 Whether Claude Code 2.1.285 (the version the workflows pin) supports `--agent` and `--effort` is not known; the run
 detects it from `claude --help` and otherwise passes only `--model` and tells the agent to read its file. The first

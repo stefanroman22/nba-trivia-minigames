@@ -1,18 +1,18 @@
 #!/usr/bin/env node
-// The ticket tool of the marketing team (the weekly run files cards itself; this is for agents and the owner).
+// The ticket tool of the marketing team (the weekly run files board tickets itself; this is for agents and the owner).
 //   node scripts/marketing/file-tickets.mjs --validate-only [--run-dir <dir>]
 //       every ticket under docs/marketing/tickets/ and docs/marketing/decisions.json checked: format, sections, the
 //       Done-when check, ids, `after:` references, decision ids, and the privacy rule (no Search Console figure; with
 //       --run-dir, none of that run's private multi-word queries). Prints `tickets: valid (<n>)` or one line per
 //       problem (never the private query itself). Exit 0 valid, 1 invalid, 2 bad arguments.
 //   node scripts/marketing/file-tickets.mjs --plan [--cards-file <json>] [--clicks <n>]
-//       this week's filing plan: what would be filed, what waits and why. Cards from --cards-file (a find-cards JSON
-//       dump) or, with NOTION_TOKEN, from the board (read-only). Creates nothing.
+//       this week's filing plan: what would be filed, what waits and why. Tickets from --cards-file (a find-cards JSON
+//       dump) or from the board (scripts/board.mjs find-cards, read-only). Creates nothing.
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT } from '../check-core/lib/home.mjs';
-import { cliClient } from '../seo/notion-push.mjs';
+import { cliClient } from '../seo/board-push.mjs';
 import { loadKeywordMap } from '../seo/onpage.mjs';
 import { readDecisions, validateDecisions } from './lib/decisions.mjs';
 import { capsFor, listMarketingCards, planFiling } from './lib/filing.mjs';
@@ -75,8 +75,9 @@ export function cli(argv, { log = console.log, env = process.env } = {}) {
   const config = JSON.parse(readFileSync(CONFIG, 'utf8'));
   let cards = [];
   if (o.cardsFile) cards = JSON.parse(readFileSync(o.cardsFile, 'utf8'));
-  else if (env.NOTION_TOKEN) cards = listMarketingCards(cliClient());
-  else log('no NOTION_TOKEN and no --cards-file: planning as if the board had no marketing card');
+  else {
+    try { cards = listMarketingCards(cliClient()); } catch (e) { log(`board not readable (${String(e.message).split('\n')[0]}): planning as if it had no marketing ticket`); }
+  }
   const plan = planFiling({ tickets, decisions, cards, caps: capsFor(config.caps.tiers, o.clicks), weekStart: weekStart(Date.now()), privateTerms });
   for (const e of plan.entries) log(`${String(e.rank).padStart(2)} ${e.id.padEnd(28)} ${e.action.padEnd(9)} ${e.why}`);
   log(`filed this week ${plan.filedThisWeek} · open ${plan.open} · room left ${plan.capLeft}`);
