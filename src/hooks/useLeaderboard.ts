@@ -120,14 +120,21 @@ export function useLeaderboard(scope: LeaderboardScope = "global"): LeaderboardD
     if (stale) fetchBoard(userKey, scope);
   }, [userKey, scope]);
 
-  // Tick: keep relative-time labels live and auto-refresh once data is stale.
+  // Tick: keep relative-time labels live and auto-refresh once data is stale. A hidden tab does not
+  // fetch (a landing page left open would call the API every 30 s for nobody); it catches up when shown.
   useEffect(() => {
-    const id = setInterval(() => {
+    const refreshIfStale = () => {
+      if (document.visibilityState !== "visible") return;
       setNow(Date.now());
       const cache = caches[scope];
       if (!cache || Date.now() - cache.fetchedAt >= LEADERBOARD_TTL_MS) fetchBoard(userKey, scope);
-    }, TICK_MS);
-    return () => clearInterval(id);
+    };
+    const id = setInterval(refreshIfStale, TICK_MS);
+    document.addEventListener("visibilitychange", refreshIfStale);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", refreshIfStale);
+    };
   }, [userKey, scope]);
 
   const refresh = useCallback(() => { fetchBoard(userKey, scope); }, [userKey, scope]);
