@@ -1,0 +1,34 @@
+---
+id: "t-20261207-owner-legal-privacy-page-says-photo"
+title: "[owner · legal] Privacy page says photo upload is off, the profile offers it"
+status: "Backlog"
+priority: "P1"
+category: "frontend"
+difficulty: ""
+target: "dev"
+source: "site-review 2026-12-07 S-11"
+needsOwner: true
+paused: false
+attempts: 0
+branch: ""
+commit: ""
+model: ""
+createdAt: "2026-12-07T08:36:05.491Z"
+updatedAt: "2026-12-07T08:36:05.491Z"
+doneAt: ""
+---
+## Goal
+What the privacy page says about profile photos matches what the site does.
+
+## Context
+Independent review, 2026-12-07. `src/app/privacy/page.tsx:52` states that photo upload is switched off. The profile UI offers it (`src/views/UserProfile.tsx:114-117`, `ProfileSettings.tsx:262`).
+
+## Scope
+In: either the sentence on the privacy page, or the upload control. Out: everything else on both pages.
+
+## Constraints
+Legal text is the owner's decision (owner-only surface). Changing the Privacy page may need the 14-day notice the Terms describe.
+
+## Done when
+- The owner has chosen which side changes.
+- The privacy page and the profile agree.
