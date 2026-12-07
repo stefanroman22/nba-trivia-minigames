@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:51:36.329Z",
+  "updatedAt": "2026-12-07T09:00:03.119Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -531,6 +531,25 @@
       "model": "",
       "createdAt": "2026-12-07T08:36:49.064Z",
       "updatedAt": "2026-12-07T08:36:49.064Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261207-logic-check-lc-live-05-fails-on-the",
+      "title": "[logic-check] LC-LIVE-05 fails on the live site: google landing JS (21 chunks, 0 loaded on demand) on /: client id 504454176332-ut7po2glf32fv3dajltgnb5ah…",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "CI/CD",
+      "difficulty": "standard",
+      "target": "main",
+      "source": "logic-check fp:3850f44ffe0b ids:UIC-20261207-0859-logic-001 run:20261207-0859-logic",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-07T09:00:03.119Z",
+      "updatedAt": "2026-12-07T09:00:03.119Z",
       "doneAt": ""
     },
     {
