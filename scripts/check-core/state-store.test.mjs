@@ -216,3 +216,25 @@ test('a push that landed but reported an error counts as done: the change is not
     assert.deepEqual(git(w.bare, 'log', '--format=%s', 'checks-state').split('\n').filter((s) => s === 'append'), ['append'], 'one commit on the remote');
   } finally { w.cleanup(); }
 });
+
+test('every commit of a state branch turns Vercel deployments off for both projects, whatever the writer returns', () => {
+  const w = world(1);
+  try {
+    const [m] = w.machines;
+    update(m.git, () => ({ files: { 'x.json': '{"n":1}\n' }, message: 'first write' })); // the writer names neither file
+    const off = '{\n  "git": {\n    "deploymentEnabled": false\n  }\n}\n';
+    let files = readStore(m.git).files;
+    assert.equal(String(files['vercel.json']), off);
+    assert.equal(String(files['backend/vercel.json']), off);
+    // a writer that drops or rewrites them gets them back in the same commit
+    update(m.git, () => ({ files: { 'x.json': '{"n":2}\n', 'vercel.json': '{}\n' }, message: 'second write' }));
+    files = readStore(m.git).files;
+    assert.equal(String(files['vercel.json']), off);
+    assert.equal(String(files['backend/vercel.json']), off);
+    // and a write that changes nothing else is still no write
+    const before = readStore(m.git).sha;
+    const r = update(m.git, (f) => ({ files: { ...f }, message: 'nothing' }));
+    assert.equal(r.pushed, false);
+    assert.equal(readStore(m.git).sha, before);
+  } finally { w.cleanup(); }
+});

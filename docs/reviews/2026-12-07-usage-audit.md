@@ -45,7 +45,7 @@ probes 51 min (every 6 h); game data usage 41 min (3 of 4 runs cancelled at the 
 
 | Change | Where | Effect |
 |---|---|---|
-| Vercel no longer builds the state branches | `vercel.json`, `backend/vercel.json` (`git.deploymentEnabled`) | each push to `checks-state` created two deployments that failed or were cancelled; with a run record per scheduled run on `team-state` that would have been roughly 380 a month |
+| Vercel no longer builds the state branches | every commit of `team-state`, `checks-state` and `security-state` carries its own `vercel.json` and `backend/vercel.json` with `git.deploymentEnabled: false` (`NO_DEPLOY` in `scripts/check-core/lib/state-store.mjs`) | each push to a state branch was a deployment attempt on both projects. On 2026-12-07 the first 67 board writes used up the plan's 100 deployments a day and blocked deploys for 24 hours. A rule in `main`'s `vercel.json` does not help: Vercel reads the file from the commit it would deploy |
 | The game-data usage report fetches in parallel with a 20-minute limit | `backend/scripts/vercel_usage_report.py`, `game-data-usage.yml` | the report finishes every week instead of one week in four |
 | The landing leaderboard does not refresh in a hidden tab | `src/hooks/useLeaderboard.ts` | a tab left open no longer calls the API every 30 s for nobody |
 | The SEO run's token check uses the smallest model | `seo-weekly.yml` | one large-model call a week saved |
