@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:36:45.115Z",
+  "updatedAt": "2026-12-07T08:36:47.067Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -645,6 +645,25 @@
       "model": "",
       "createdAt": "2026-12-07T08:36:45.115Z",
       "updatedAt": "2026-12-07T08:36:45.115Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261207-account-deleting-an-account-on-a-phone",
+      "title": "Account: deleting an account on a phone lands on the home page (AC-BLOCK-01), and re-check AC-LOGIN-01",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "frontend",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "checks 2026-12-07 local run",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-07T08:36:47.067Z",
+      "updatedAt": "2026-12-07T08:36:47.067Z",
       "doneAt": ""
     }
   ]
