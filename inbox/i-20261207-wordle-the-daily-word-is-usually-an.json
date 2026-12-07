@@ -1,0 +1,13 @@
+{
+  "id": "i-20261207-wordle-the-daily-word-is-usually-an",
+  "kind": "question",
+  "ticket": null,
+  "division": "team",
+  "title": "Wordle: the daily word is usually an obscure surname. Limit it to well-known players?",
+  "why": "484 of the 535 possible words are little-known players, so the daily game is mostly luck. Suggested cut-off: fame tier 3 or better. It changes game data, so it is done in a question-writer session you start: say 'limit the Wordle words' in a coding session. Answer 'seen' here, or the cut-off you want.",
+  "look": null,
+  "askedAt": "2026-12-07T08:37:53.216Z",
+  "updatedAt": "2026-12-07T08:37:53.216Z",
+  "state": "open",
+  "answer": null
+}
