@@ -239,10 +239,13 @@ check("contexto: site and relay pickDaily agree on every day (scheduled day = th
 pinDate("2026-10-04T08:00:00Z");
 const siteToday = await qs.fetchQuestion("contexto");
 relay._resetForTest();
-const relayToday = await relay.fetchQuestion("contexto");
+// An online room never gets a live or coming daily (multiplayer_server/src/gameData.js pickContextoOnline):
+// with this fixture every published day from 10-02 on is protected, so the relay deals an older day or none.
+const relayToday = await relay.fetchQuestion("contexto").catch(() => null);
 globalThis.Date = RealDate;
-check("contexto: on 2026-10-04 the site and the relay both serve ctx-2026-10-04",
-  siteToday.data?.[0]?.qid === "ctx-2026-10-04" && relayToday.qid === "ctx-2026-10-04", `${siteToday.data?.[0]?.qid} / ${relayToday.qid}`);
+check("contexto: on 2026-10-04 the site serves the daily ctx-2026-10-04 and the relay's online deal never does",
+  siteToday.data?.[0]?.qid === "ctx-2026-10-04" && (relayToday === null || relayToday.qid < "ctx-2026-10-02"),
+  `${siteToday.data?.[0]?.qid} / ${relayToday?.qid ?? "no online deal"}`);
 // Solo Contexto loads the day the server's daily gate names (the Paris day), not the browser's UTC date.
 pinDate("2026-10-04T22:30:00Z"); // 00:30 in Paris on the 5th
 const parisDay = await qs.fetchQuestion("contexto", "2026-10-05");

@@ -33,6 +33,9 @@
 // questions.js builds URLs from QUESTIONS_PUBLIC_BASE at load time; the fixture
 // below is keyed BASE-relative, so pin it empty whatever the shell has.
 process.env.QUESTIONS_PUBLIC_BASE = "";
+// SuperDraft is hidden on the site, so the relay refuses it (index.js HIDDEN_GAMES) unless a dev/test
+// relay names it here; this sim needs it for the fairness case below.
+process.env.ALLOW_HIDDEN_GAMES = "superdraft";
 
 const Module = require("module");
 const questions = require("../src/questions");
@@ -140,6 +143,13 @@ const NAMES = [
   { id: 2, full_name: "LeBron James", aliases: [] },
   { id: 3, full_name: "Shaquille O'Neal", aliases: ["Shaq"] },
 ];
+// Today's daily (UTC and Paris), the two before it and the next two, scheduled as solo Contexto sees them.
+const LIVE_DAILIES = [-2, -1, 0, 1, 2].map((n) => {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + n);
+  const day = d.toISOString().slice(0, 10);
+  return [`ctx-${day}`, day];
+});
 const FIXTURE = {
   files: {
     "/questions/manifest.json": {
@@ -156,9 +166,11 @@ const FIXTURE = {
     "/questions/v/t/players-names.json": NAMES,
     "/questions/v/t/superdraft/index.json": { schema: 1, game: "superdraft", version: "t", dataset: { players: "t" }, items: [["sd-0001"]] },
     "/questions/v/t/superdraft/sd-0001.json": SUPERDRAFT_QUESTION,
-    // pickDaily: no item is dated "today", so the FNV fallback over the sorted
-    // index lands on the only item — deterministic whatever day the sim runs.
-    "/questions/v/t/contexto/index.json": { schema: 1, game: "contexto", version: "t", dataset: { players: "t" }, items: [["ctx-2026-09-06", "2026-09-06"]] },
+    // An online room never deals a live or coming daily (gameData.pickContextoOnline): the index
+    // schedules a daily on each day from two days ago to two days ahead of the day the sim runs
+    // (their files are absent: dealing one fails the round), so the only question a room may get
+    // is the old day, ctx-2026-09-06 — deterministic whatever day the sim runs.
+    "/questions/v/t/contexto/index.json": { schema: 1, game: "contexto", version: "t", dataset: { players: "t" }, items: [["ctx-2026-09-06", "2026-09-06"], ...LIVE_DAILIES] },
     "/questions/v/t/contexto/ctx-2026-09-06.json": CONTEXTO_QUESTION,
     "/questions/v/t/tictactoe/index.json": { schema: 1, game: "tictactoe", version: "t", dataset: { players: "t" }, items: [["ttt-0001"]] },
     "/questions/v/t/tictactoe/ttt-0001.json": TTT_QUESTION,
@@ -290,6 +302,8 @@ async function playRound(gameId, suffix) {
     `${JSON.stringify(cA?.secret)}/${cA?.day} vs ${JSON.stringify(cB?.secret)}/${cB?.day}`);
   check("contexto: the round is the dealt question, unchanged",
     JSON.stringify(cA) === JSON.stringify(CONTEXTO_QUESTION));
+  check("contexto: a room is never dealt a live or coming daily (today's included)",
+    !!cA?.qid && !LIVE_DAILIES.some(([qid]) => qid === cA.qid), cA?.qid);
 
   // 4. Round game -> turn game switch. dealRound's turn branch used to leave the
   // previous round's room.gameData in place, so a resume after the switch

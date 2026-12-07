@@ -49,6 +49,14 @@ const TTT_TURN_MS = 25000;       // per-turn clock; timeout = pass (contract #6)
 const IMPOSTER_STEP_MS = 45000;  // per phase-step clock (clue / vote / guess)
 const REVEAL_MS = 6000;          // reveal screen before the results scoreboard
 const TTT_STEALS = 3;            // steals each player starts with
+// A decided duel's final board (the winning move, the banner) stays on screen this long before the
+// results replace it. The SAME hold as src/Game Renderers/TicTacToe.tsx's online terminal state
+// (`later(() => onGameEnd(...), 1800)`): change both together. Settling in the same tick as the
+// final board unmounted the board on matchResult, so the loser never saw the move that beat them.
+const TTT_END_HOLD_MS = 1800;
+// Four timeouts in a row (each player let the clock run out twice) end the duel as a draw: nobody is
+// playing, and without this a duel nobody can or will finish passed turns forever.
+const TTT_IDLE_TURNS_DRAW = 4;
 const IMPOSTER_CLUE_ROUNDS = 2;  // 2 clue rounds, then the vote
 
 // TTT match scoring (fed into room.scores -> the shared rankRoom/settleMatch).
@@ -223,9 +231,28 @@ async function initTTT(room, helpers, isCurrent) {
   broadcastTurnState(room, helpers);
 }
 
+/** True when nobody can move any more: no square has a valid player who is not on the board yet
+ *  (a claim needs one on an empty square, a steal one on an opponent's square), so every turn would
+ *  only run out the clock. */
+function tttStuck(room) {
+  const t = room.turn;
+  const s = t.state;
+  const onBoard = new Set(s.board.filter(Boolean).map((occ) => occ.playerId));
+  const open = (cell) => (t.valid[cell] || []).some((id) => !onBoard.has(id));
+  return room.members.every((uid) => !s.board.some((occ, cell) =>
+    open(cell) && (!occ || (occ.ownerUid !== uid && (s.stealsLeft[uid] || 0) > 0))));
+}
+
 function tttTimeout(room, helpers) {
-  const s = room.turn.state;
+  const t = room.turn;
+  const s = t.state;
   if (s.winnerUid || s.draw) return;
+  t.idleTurns = (t.idleTurns || 0) + 1;
+  if (t.idleTurns >= TTT_IDLE_TURNS_DRAW) {
+    s.draw = true;
+    endTTT(room, helpers);
+    return;
+  }
   s.turnUid = nextMember(room, s.turnUid);
   s.deadlineTs = Date.now() + TTT_TURN_MS;
   armTurnTimer(room, helpers);
@@ -264,8 +291,12 @@ function handleTTT(room, uid, action, helpers) {
   }
 
   // --- answer validation (id lookup against the pre-generated question's valid[cell]) ---
-  // Namesakes (two Eddie Johnsons): the one who fits this square counts.
-  const id = t.lookup.toIds(name).find((x) => t.valid[cell].includes(x)) ?? null;
+  // Exact names first, as the site's resolveIds (src/utils/questions.ts): "Gary Payton" is Gary
+  // Payton, never Gary Payton II. Of the players the name means (two Eddie Johnsons), the one who
+  // fits this square and is not on the board yet counts.
+  const fits = t.lookup.resolveIds(name).filter((x) => t.valid[cell].includes(x));
+  const onBoard = (x) => s.board.some((occ) => occ && occ.playerId === x);
+  const id = fits.find((x) => !onBoard(x)) ?? fits[0] ?? null;
   if (id === null) {
     return helpers.reject(uid, `${name} doesn't fit that square.`);
   }
@@ -285,11 +316,12 @@ function handleTTT(room, uid, action, helpers) {
   // --- apply the move ---
   s.board[cell] = { ownerUid: uid, playerName: displayName, playerId: id };
   if (action.type === "steal") s.stealsLeft[uid] -= 1;
+  t.idleTurns = 0;
 
   const winner = tttWinner(s.board);
   if (winner) {
     s.winnerUid = winner;
-  } else if (s.board.every(Boolean)) {
+  } else if (s.board.every(Boolean) || tttStuck(room)) {
     s.draw = true;
   } else {
     s.turnUid = nextMember(room, uid);
@@ -315,7 +347,18 @@ function endTTT(room, helpers) {
     });
   }
   broadcastTurnState(room, helpers); // final board with winnerUid/draw set
-  helpers.settleMatch(room);
+  // The results follow once the final board has had its hold (TTT_END_HOLD_MS). index.js settles a
+  // held result at once if the room ends first (settleHeld), and refuses a rematch until it is out.
+  room.turn.settling = true;
+  room.turnTimer = setTimeout(() => {
+    room.turnTimer = null;
+    try {
+      helpers.settleMatch(room);
+    } catch (e) {
+      console.error(`[turnGames] settle failed for room ${room.code}:`, e);
+    }
+  }, TTT_END_HOLD_MS);
+  if (room.turnTimer.unref) room.turnTimer.unref();
 }
 
 // =========================================================================
@@ -544,5 +587,5 @@ module.exports = {
   clearTimers,
   // test seams (used by scripts/sim_turngames.js — no network in the sim)
   _setQuestionsForTest: questions._setForTest,
-  _test: { normalizeAnswer, matchesMystery, tttWinner },
+  _test: { normalizeAnswer, matchesMystery, tttWinner, onTimeout, TTT_END_HOLD_MS, TTT_IDLE_TURNS_DRAW },
 };

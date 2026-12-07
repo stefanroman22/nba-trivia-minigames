@@ -38,6 +38,21 @@ const appConst = (name, fallback) => Number(readApp('multiplayer_server/src/inde
 const JOIN_WINDOW_MS = appConst('JOIN_WINDOW_MS', 10000);
 const JOIN_MAX_TRIES = appConst('JOIN_MAX_TRIES', 8);
 const wire = (g) => ({ id: g.id, name: g.name, urlPath: g.path }); // MultiplayerContext serializeGame (functions stripped)
+// The relay counts a positive score as 0 when it arrives sooner after roundData than the game can be finished
+// (index.js MIN_FINISH_MS, since 2026-12-07), so a test that submits a score waits that floor out first. The table's
+// entries are sums and products of numbers and the two FINISH_* constants; anything else falls back to 12 s.
+const finishFloorMs = (gameId) => {
+  const src = readApp('multiplayer_server/src/index.js');
+  const table = src.match(/const MIN_FINISH_MS = \{([\s\S]*?)\n\};/)?.[1] ?? '';
+  const esc = gameId.replace(/[-]/g, '\\-');
+  const expr = table.match(new RegExp(`(?:^|\\n)\\s*"?${esc}"?:\\s*([^,\\n]+),`))?.[1];
+  if (!expr) return appConst('FINISH_CLICK_MS', 250);
+  const filled = expr.replace(/[A-Z_]{3,}/g, (n) => String(appConst(n, NaN)));
+  if (!/^[\d\s+*()]+$/.test(filled)) return 12_000;
+  const ms = Function(`"use strict"; return (${filled});`)();
+  return Number.isFinite(ms) ? ms : 12_000;
+};
+const FLOOR_MARGIN_MS = 400;
 // Messages the relay sends (index.js).
 const MSG = {
   signedOutCreate: 'You need to be signed in to create a room.',
@@ -389,6 +404,7 @@ test('[LC-ROOMS-07] startRoomNow → both get matchFound (friend room) and the s
 });
 
 test('[LC-ROOMS-08] both submitScore (host 50, joiner 10) → matchResult names the host the winner on both sockets; a friend room credits no points', async ({ api, lc }) => {
+  test.setTimeout(90_000); // the score waits out the relay's finish floor (about 10 s for a 5-round game)
   const s = await session(lc);
   try {
     const before = { [HOST]: await points(api, 'logic.actor'), [PEER]: await points(api, 'logic.peer') };
@@ -397,6 +413,7 @@ test('[LC-ROOMS-08] both submitScore (host 50, joiner 10) → matchResult names 
       const { rounds } = await start(s, snap.code);
       if (rounds[HOST] && rounds[PEER]) {
         const marks = { [HOST]: s.c[HOST].mark(), [PEER]: s.c[PEER].mark() };
+        await wait(finishFloorMs(GAME.id) + FLOOR_MARGIN_MS); // a score sooner than the game can be finished counts as 0
         s.c[HOST].emit('submitScore', { code: snap.code, score: 50, elapsedMs: 30_000 });
         const waiting = await s.expect(HOST, 'waitingForOpponent', { since: marks[HOST], what: 'host scored first' });
         const fin = await s.expect(PEER, 'opponentFinished', { since: marks[PEER], what: 'host scored first' });
@@ -510,7 +527,7 @@ test('[LC-ROOMS-09] leaving: guest leaves the lobby / mid-round / drops; the hos
 });
 
 test('[LC-ROOMS-10] matchmaking: cancelFind leaves no queue; findMatch ×2 → matchFound (strangers unmasked, legacy teens included) + roundData on both; scores credit points; play-again accept → matchRestart + a new round; decline → proposalDeclined', async ({ api, lc }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
   // Both strangers carry a legacy teen's age (14): the relay masks nobody (no age rules since 2026-10-26.2).
   await seedLegacyTeen([HOST, PEER]);
   let s = null;
@@ -549,6 +566,7 @@ test('[LC-ROOMS-10] matchmaking: cancelFind leaves no queue; findMatch ×2 → m
       const before = { [HOST]: await meOf(api, 'logic.actor'), [PEER]: await meOf(api, 'logic.peer') };
       const score = { [PEER]: 50, [HOST]: 10 };
       const m = { [HOST]: s.c[HOST].mark(), [PEER]: s.c[PEER].mark() };
+      await wait(finishFloorMs(GAME.id) + FLOOR_MARGIN_MS); // a score sooner than the game can be finished counts as 0
       for (const who of [PEER, HOST]) s.c[who].emit('submitScore', { code, score: score[who], elapsedMs: 25_000 });
       for (const who of [HOST, PEER]) {
         const r = await s.expect(who, 'matchResult', { since: m[who] });

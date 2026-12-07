@@ -20,6 +20,8 @@ const credits = []; // every /trivia/multiplayer-result/ body the relay posted, 
 // file once fetched, so `slowOnce` delays only the next request for a path (a test arms it first).
 const slowOnce = new Map(); // path -> ms
 const Q = "/questions/v/t";
+// Every square of the fixture board accepts any of these six, so a duel can be won (five moves).
+const TTT_NAMES = ["Kobe Bryant", "LeBron James", "Tim Duncan", "Dirk Nowitzki", "Magic Johnson", "Larry Bird"];
 function questionFile(url) {
   const base = `http://127.0.0.1:${backendPort}`;
   const files = {
@@ -27,9 +29,9 @@ function questionFile(url) {
       schema: 1, version: "t", names: `${base}${Q}/players-names.json`,
       games: { tictactoe: { index: `${base}${Q}/tictactoe/index.json` }, imposter: { index: `${base}${Q}/imposter/index.json` } },
     },
-    [`${Q}/players-names.json`]: [{ id: 1, full_name: "Kobe Bryant", aliases: [] }, { id: 2, full_name: "LeBron James", aliases: [] }],
+    [`${Q}/players-names.json`]: TTT_NAMES.map((full_name, i) => ({ id: i + 1, full_name, aliases: [] })),
     [`${Q}/tictactoe/index.json`]: { items: [["ttt-1"]] },
-    [`${Q}/tictactoe/ttt-1.json`]: { rows: [{ label: "A" }, { label: "B" }, { label: "C" }], cols: [{ label: "D" }, { label: "E" }, { label: "F" }], valid: Array(9).fill([1, 2]) },
+    [`${Q}/tictactoe/ttt-1.json`]: { rows: [{ label: "A" }, { label: "B" }, { label: "C" }], cols: [{ label: "D" }, { label: "E" }, { label: "F" }], valid: Array(9).fill([1, 2, 3, 4, 5, 6]) },
     [`${Q}/imposter/index.json`]: { items: [["imp-1"]] },
     [`${Q}/imposter/imp-1.json`]: { names: ["Kobe Bryant", "LeBron James"] },
   };
@@ -78,6 +80,9 @@ test.before(async () => {
       ...process.env, PORT: String(serverPort), API_BASE_URL: `http://127.0.0.1:${backendPort}`,
       CORS_ORIGINS: "http://localhost:5173", DATA_PUBLIC_BASE: "", QUESTIONS_PUBLIC_BASE: `http://127.0.0.1:${backendPort}`,
       MULTIPLAYER_SHARED_SECRET: "relay-key", LOBBY_GRACE_MS: "300", GRACE_MS: "300",
+      // These tests submit scores at machine speed and play hidden Imposter; the production
+      // defaults (score time floors, hidden games refused) are tested in defaults/hardening.
+      MIN_FINISH_SCALE: "0", ALLOW_HIDDEN_GAMES: "imposter",
     },
     stdio: ["ignore", "pipe", "inherit"],
   });
@@ -898,4 +903,107 @@ test("switching away from a live Imposter game mid-round starts the new game for
   dealt.forEach((d) => assert.equal(d.game.id, "name-logo"));
   assert.equal(await stray, false, "the dropped Imposter game still broadcast");
   lee.emit("leaveMatch", {});
+});
+
+/** Play a duel's first four moves (`first` on 0 and 1, `second` on 3 and 4); `first` then wins with cell 2. */
+async function fourMoves(first, second, code) {
+  const moves = [[first, 0], [second, 3], [first, 1], [second, 4]];
+  for (let i = 0; i < moves.length; i++) {
+    const seen = next(second, "turnState");
+    moves[i][0].emit("turnAction", { code, action: { type: "claim", cell: moves[i][1], playerName: TTT_NAMES[i] } });
+    await seen;
+  }
+}
+/** Resolves { state, at } on the first turnState that carries a winner. */
+const finalBoard = (s) => new Promise((resolve) => {
+  const on = (d) => { if (d?.state?.winnerUid) { s.off("turnState", on); resolve({ state: d.state, at: Date.now() }); } };
+  s.on("turnState", on);
+});
+
+test("a decided Tic-Tac-Toe duel shows its final board for the client's 1.8 s hold before the results", async () => {
+  const kim = await player("Kim");
+  const lee = await player("Lee");
+  const snap = await createRoom(kim, "tictactoe", 2);
+  await join(lee, snap.code);
+  const boards = [next(kim, "turnState"), next(lee, "turnState")];
+  kim.emit("startRoomNow", { code: snap.code });
+  await Promise.all(boards);
+  await fourMoves(kim, lee, snap.code);
+
+  const board = finalBoard(lee);
+  const result = next(lee, "matchResult", 5000).then((r) => ({ r, at: Date.now() }));
+  kim.emit("turnAction", { code: snap.code, action: { type: "claim", cell: 2, playerName: TTT_NAMES[4] } });
+  const [fb, res] = await Promise.all([board, result]);
+  assert.equal(fb.state.winnerUid, USERS[tok("Kim")].id, "the loser got the winning board");
+  assert.equal(res.r.outcome, "loss");
+  assert.ok(res.at - fb.at >= 1600, `the results replaced the final board after ${res.at - fb.at} ms`);
+  kim.emit("leaveMatch", {});
+});
+
+test("leaving during the final-board hold settles the duel first; no rematch before the result; a 1v1 credits it", async () => {
+  const mo = await player("Mo");
+  const ned = await player("Ned");
+  mo.emit("findMatch", { game: { id: "tictactoe" } });
+  await next(mo, "searching");
+  const found = next(mo, "matchFound");
+  const boards = [next(mo, "turnState"), next(ned, "turnState")];
+  ned.emit("findMatch", { game: { id: "tictactoe" } });
+  const { code } = await found;
+  await Promise.all(boards);
+  const from = credits.length;
+  await fourMoves(mo, ned, code); // Mo waited, so Mo is the host and moves first
+
+  const board = finalBoard(ned);
+  mo.emit("turnAction", { code, action: { type: "claim", cell: 2, playerName: TTT_NAMES[4] } });
+  await board;
+  const proposal = arrives(ned, "proposalReceived", 300);
+  mo.emit("proposeAgain", { code });
+  assert.equal(await proposal, false, "a rematch was proposed before the result was out");
+
+  const order = [];
+  mo.on("matchResult", () => order.push("matchResult"));
+  mo.on("opponentLeft", () => order.push("opponentLeft"));
+  const result = next(mo, "matchResult");
+  ned.emit("leaveMatch", { code });
+  const r = await result;
+  await wait(300);
+  assert.equal(r.outcome, "win");
+  assert.equal(r.yourScore, 300);
+  assert.deepEqual(order, ["matchResult", "opponentLeft"]);
+  const posted = credits.slice(from).filter((c) => c.game === "tictactoe");
+  assert.equal(posted.length, 1);
+  assert.deepEqual(posted[0].results.map((x) => x.score).sort((a, b) => a - b), [45, 300]);
+});
+
+test("an event naming a room the relay does not know (it restarted) answers roomLeft; closed rooms and seated players stay quiet", async () => {
+  const oli = await player("Oli");
+  const events = [
+    ["startRoomNow", {}], ["setRoomSize", { size: 3 }], ["changeFriendGame", { game: { id: "name-logo" } }],
+    ["stopMatch", {}], ["restartRoom", {}], ["turnAction", { action: { type: "claim", cell: 0, playerName: "Kobe Bryant" } }],
+    ["reportProgress", { round: 1, total: 5 }], ["proposeAgain", {}], ["proposeSwitch", { game: { id: "name-logo" } }],
+    ["respondProposal", { accept: true }], ["cancelProposal", {}],
+  ];
+  for (const [event, payload] of events) {
+    const gone = next(oli, "roomLeft", 1500);
+    oli.emit(event, { code: 999999, ...payload });
+    assert.match((await gone).message, /no longer running/, event);
+  }
+  const junk = arrives(oli, "roomLeft", 300);
+  oli.emit("startRoomNow", { code: "abc" });
+  assert.equal(await junk, false, "a junk code got an answer");
+
+  // A room this relay closed itself: its members were told already, so a late event stays silent.
+  const closed = await createRoom(oli, "name-logo", 2);
+  oli.emit("leaveMatch", { code: closed.code });
+  await wait(150);
+  const stale = arrives(oli, "roomLeft", 400);
+  oli.emit("startRoomNow", { code: closed.code });
+  assert.equal(await stale, false, "a late event for a closed room got roomLeft");
+
+  // Seated in another live room: a stray event naming an unknown room changes nothing.
+  const live = await createRoom(oli, "name-logo", 2);
+  const stray = arrives(oli, "roomLeft", 400);
+  oli.emit("reportProgress", { code: 999999, round: 1, total: 5 });
+  assert.equal(await stray, false, "a seated player was told they left");
+  oli.emit("leaveMatch", { code: live.code });
 });

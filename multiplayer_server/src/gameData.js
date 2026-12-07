@@ -18,7 +18,8 @@
 // one question file, the exact payload the old Supabase questions store served, and
 // fetchQuestionNames() the "question_names" list. questions.js uses them whenever the manifest
 // publishes the game, and falls back to the store otherwise. The pickers live here and mirror
-// src/utils/gameData.ts (contexto: same UTC day -> same question on the site and the relay).
+// src/utils/gameData.ts; pickDaily stays byte-for-byte the site's (the test scripts compare them),
+// but an online room never deals a daily: PICKERS.contexto is pickContextoOnline (see there).
 
 const SCHEMA = 3;
 const MANIFEST_TTL_MS = 60_000;
@@ -271,7 +272,38 @@ function pickDaily(index, today = utcToday()) {
   const sorted = [...index.items].sort((a, b) => String(a[0]).localeCompare(String(b[0])));
   return String(sorted[hashStr(today) % sorted.length][0]);
 }
-const PICKERS = { "career-path": pickWeighted, contexto: (i) => pickDaily(i), imposter: (i) => String(i.items[0][0]) };
+// Online Contexto never deals a daily that is live or coming. Dealing today's daily (what this
+// picker used to do) let anyone who had solved it win every random 1v1 on the first guess, and a
+// "Give up" online revealed it. Every index item is one scheduled day ([qid, "YYYY-MM-DD"]).
+// Protected: every day from ONLINE_RECENT_DAYS back (the solo daily is the Paris day, at most one
+// day ahead of UTC, and the last two dailies are fresh in players' memory) to any future day, plus
+// the FNV fallback a day in [today - RECENT, today + FALLBACK_AHEAD] would show if it has no item
+// scheduled. Dealt: an older day (or an undated item) at random; only when none exists, a day more
+// than ONLINE_AHEAD_DAYS out; never a protected one (no item left: throw, and the round fails to load).
+const ONLINE_RECENT_DAYS = 2;
+const ONLINE_AHEAD_DAYS = 30;
+const ONLINE_FALLBACK_AHEAD_DAYS = 2;
+function addDays(day, n) {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+function pickContextoOnline(index, rand = Math.random, today = utcToday()) {
+  const first = addDays(today, -ONLINE_RECENT_DAYS);
+  const dayOf = (it) => (typeof it[1] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(it[1]) ? it[1] : null);
+  const scheduled = new Set(index.items.map(dayOf).filter(Boolean));
+  const fallback = new Set();
+  for (let d = first; d <= addDays(today, ONLINE_FALLBACK_AHEAD_DAYS); d = addDays(d, 1)) {
+    if (!scheduled.has(d)) fallback.add(pickDaily(index, d));
+  }
+  const free = index.items.filter((it) => !fallback.has(String(it[0])));
+  const past = free.filter((it) => !dayOf(it) || dayOf(it) < first);
+  const far = free.filter((it) => dayOf(it) && dayOf(it) > addDays(today, ONLINE_AHEAD_DAYS));
+  const pool = past.length ? past : far;
+  if (!pool.length) throw new Error("no contexto question can be dealt online without showing a live or coming daily");
+  return String(pool[Math.floor(rand() * pool.length)][0]);
+}
+const PICKERS = { "career-path": pickWeighted, contexto: (i, rand) => pickContextoOnline(i, rand), imposter: (i) => String(i.items[0][0]) };
 
 function hasQuestions(m, game) {
   const entry = m && m.games && m.games[game];
@@ -328,5 +360,5 @@ function _expireManifestForTest() {
 module.exports = {
   ROUND_GAMES, SIDE_GAMES, isConfigured, handles, getManifest, expand, randomizeSides,
   fetchGameRows, deal, dealOrNull, _resetForTest, _expireManifestForTest,
-  hasQuestions, fetchQuestion, fetchQuestionNames, pickRandom, pickWeighted, pickDaily, hashStr, utcToday, PICKERS,
+  hasQuestions, fetchQuestion, fetchQuestionNames, pickRandom, pickWeighted, pickDaily, pickContextoOnline, hashStr, utcToday, PICKERS,
 };
