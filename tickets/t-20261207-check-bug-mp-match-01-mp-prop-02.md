@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-check-bug-mp-match-01-mp-prop-02"
 title: "[check-bug] MP-MATCH-01, MP-PROP-02: clipped detector flags 'Exit game' / chip text while AutoHeight glides t…"
-status: "QA"
+status: "Done"
 priority: "P1"
 category: "pipeline"
 difficulty: "standard"
@@ -14,8 +14,8 @@ branch: "team/check-bug-mp-match-01-mp-prop"
 commit: "a8f6af4991e078a82b7fd40d3a98c796f52c7fe6"
 model: ""
 createdAt: "2026-12-07T08:35:51.696Z"
-updatedAt: "2026-12-07T08:35:51.696Z"
-doneAt: ""
+updatedAt: "2026-12-07T08:40:27.779Z"
+doneAt: "2026-12-07T08:40:27.779Z"
 ---
 ## Goal
 The checker stops reporting a failure that its own environment causes, so a real regression in this area is reported again.
