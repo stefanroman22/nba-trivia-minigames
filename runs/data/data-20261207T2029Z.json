@@ -1,0 +1,20 @@
+{
+  "id": "data-20261207T2029Z",
+  "division": "data",
+  "name": "game-data-usage",
+  "startedAt": "2026-12-07T20:29:12.523Z",
+  "finishedAt": "2026-12-07T20:29:12.523Z",
+  "status": "ok",
+  "summary": "The weekly game-data usage report found live data version 2026-11-10.1 with 5074 published files (17136.3 KB as served) and 0 data deployments in the last 7 days.",
+  "counts": {
+    "files": 5074,
+    "servedKb": 17136,
+    "unmeasured": 0,
+    "deployments": 0,
+    "failedDeployments": 0
+  },
+  "items": [],
+  "needsOwner": 1,
+  "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/47911726031",
+  "notes": []
+}
