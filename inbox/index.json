@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:37:34.051Z",
+  "updatedAt": "2026-12-07T08:37:36.119Z",
   "items": [
     {
       "id": "i-20261207-restart-the-30-day-clean-up-of-stored",
@@ -180,6 +180,19 @@
       "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
       "askedAt": "2026-12-07T08:37:34.051Z",
       "updatedAt": "2026-12-07T08:37:34.051Z",
+      "state": "open",
+      "answer": null
+    },
+    {
+      "id": "i-20261207-marketing-d7-ads-confirm-that-no-launch",
+      "kind": "decision",
+      "ticket": null,
+      "division": "marketing",
+      "title": "Marketing D7: Ads: confirm that no launch date is set until the switch-on conditions in docs/marketing/README.md (Ads) are met, and that the open pre-launch items stay with the owner (AdSense ac",
+      "why": "Ads earn very little at this traffic and add a consent message for every EEA visitor; the legal items are prerequisites, and two of them cost money. Cost: lawyer review and operator registration cost money; the AdSense account is free. Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
+      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
+      "askedAt": "2026-12-07T08:37:36.119Z",
+      "updatedAt": "2026-12-07T08:37:36.119Z",
       "state": "open",
       "answer": null
     }
