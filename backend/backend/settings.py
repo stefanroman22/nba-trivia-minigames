@@ -308,6 +308,11 @@ PHOTO_BLOCK_THRESHOLD = float(os.environ.get("PHOTO_BLOCK_THRESHOLD", "0.85"))
 MULTIPLAYER_SHARED_SECRET = os.environ.get("MULTIPLAYER_SHARED_SECRET")
 PHOTO_REVIEW_THRESHOLD = float(os.environ.get("PHOTO_REVIEW_THRESHOLD", "0.50"))
 
+# Where /api/admin/divisions/ (trivia.admin_divisions) reads the automated divisions' state: the public branch
+# of this repository that holds it (docs/team/BOARD.md). The only inputs to the URL it fetches.
+TEAM_STATE_REPO = os.environ.get("TEAM_STATE_REPO") or "stefanroman22/nba-trivia-minigames"
+TEAM_STATE_BRANCH = os.environ.get("TEAM_STATE_BRANCH") or "team-state"
+
 
 # Password validation
 # https://docs.djangoproject.com/en/5.1/ref/settings/#auth-password-validators
