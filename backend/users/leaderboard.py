@@ -12,12 +12,19 @@ the same name can't collide.
 Banned accounts (users.strikes) are hidden, not deleted: every Postgres path filters them out,
 `remove()` drops them from the ZSET at ban time and `record_score` never re-adds them; an unban
 re-records the score, so the row comes back with its points.
+
+Two reads every landing-page visit makes are cached for BOARD_CACHE_TTL in Django's cache (the
+settings.py tiers, as users/friends_cache.py; a cache failure is a miss): the guest global board
+(`guest_top`) and this week's board (`weekly_board`, whose per-player total stays live). Rows may
+lag a finished game by up to that TTL; `remove()` drops both at ban time.
 """
+import datetime
 import logging
 import os
 import time
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -33,6 +40,44 @@ def _ranked():
     (users.strikes). Age plays no part (no age rules at all since the owner decision of 2026-10-11,
     users.consent)."""
     return User.objects.filter(banned_at__isnull=True)
+
+
+# Seconds a cached board may lag (S-08). Keys are versioned like users:friends-overview:v1, apart from
+# DRF's throttle_<scope>_<ident> counters in the same cache.
+BOARD_CACHE_TTL = 60
+GUEST_TOP_KEY = "users:leaderboard-guest-top:v1:{n}"
+WEEKLY_KEY = "users:leaderboard-weekly:v1:{week}"
+GUEST_TOP_N = 100
+
+
+def _cache_get(key):
+    try:
+        return cache.get(key)
+    except Exception as exc:
+        logger.warning("leaderboard cache unavailable (%s): %s", "get", exc)
+        return None
+
+
+def _cache_set(key, value):
+    try:
+        cache.set(key, value, BOARD_CACHE_TTL)
+    except Exception as exc:
+        logger.warning("leaderboard cache unavailable (%s): %s", "set", exc)
+
+
+def _drop_cached_boards():
+    """Forget the cached guest board and this week's board (a ban must hide the player at once)."""
+    from trivia.wordle_daily import cet_today
+
+    try:
+        cache.delete_many([GUEST_TOP_KEY.format(n=GUEST_TOP_N), WEEKLY_KEY.format(week=_week_label(cet_today()))])
+    except Exception as exc:
+        logger.warning("leaderboard cache unavailable (%s): %s", "delete", exc)
+
+
+def _week_label(today):
+    """The Monday (Paris) of `today`'s week, which names that week's cached board."""
+    return (today - datetime.timedelta(days=today.weekday())).isoformat()
 
 
 def _redis():
@@ -135,7 +180,9 @@ def record_score(user):
 
 
 def remove(user):
-    """Drop a user from the ZSET (no-op without Redis). Called when an account is banned."""
+    """Drop a user from the ZSET (no-op without Redis) and from the cached boards. Called when an account is
+    banned or deleted."""
+    _drop_cached_boards()
     r = _redis()
     if r is None:
         return
@@ -172,30 +219,67 @@ def friends_board(user):
     return board, my_rank, len(board)
 
 
+def guest_top():
+    """(top GUEST_TOP_N rows, total) for a visitor who is not signed in, cached BOARD_CACHE_TTL: the landing
+    page reads it on every visit. Signed-in players get `top()` live, next to their live rank."""
+    key = GUEST_TOP_KEY.format(n=GUEST_TOP_N)
+    cached = _cache_get(key)
+    if cached is not None:
+        return cached["rows"], cached["total"]
+    rows, count = top(GUEST_TOP_N), total()
+    _cache_set(key, {"rows": rows, "total": count})
+    return rows, count
+
+
+def _weekly_snapshot(today):
+    """This week's board rows (top 100) and every public account's weekly total (highest first), cached
+    BOARD_CACHE_TTL per week: the GROUP BY over the week's sessions runs at most once a minute."""
+    from django.db.models import Sum
+
+    from trivia.awarding import week_start_utc
+    from trivia.models import GameSession
+
+    key = WEEKLY_KEY.format(week=_week_label(today))
+    cached = _cache_get(key)
+    if cached is not None:
+        return cached
+    rows = list(
+        GameSession.objects.filter(user__in=_ranked(), finished_at__gte=week_start_utc(today), awarded__gt=0)
+        .values("user__public_id", "user__username", "user__rank", "user__profile_photo_version")
+        .annotate(points=Sum("awarded"))
+        .order_by("-points", "user__public_id")
+    )
+    snapshot = {
+        "board": [
+            _row(r["user__public_id"], r["user__username"], r["user__rank"], r["points"], r["user__profile_photo_version"])
+            for r in rows[:100]
+        ],
+        "totals": [r["points"] for r in rows],
+    }
+    _cache_set(key, snapshot)
+    return snapshot
+
+
 def weekly_board(user=None):
     """This week's board (Monday 00:00 Paris to now) as (rows, my_rank, count, my_points): each public
     account's summed GameSession.awarded. Postgres only — the window is small and resets weekly, so the
-    ZSET's advantage doesn't apply. `my_rank` is None and `my_points` 0 for a guest or a player with
-    nothing this week."""
+    ZSET's advantage doesn't apply. The rows and the count come from a snapshot cached BOARD_CACHE_TTL;
+    the signed-in player's own total is read live (one indexed query) and ranked against it. `my_rank`
+    is None and `my_points` 0 for a guest or a player with nothing this week."""
     from django.db.models import Sum
 
     from trivia.awarding import week_start_utc
     from trivia.models import GameSession
     from trivia.wordle_daily import cet_today
 
-    rows = list(
-        GameSession.objects.filter(user__in=_ranked(), finished_at__gte=week_start_utc(cet_today()), awarded__gt=0)
-        .values("user__public_id", "user__username", "user__rank", "user__profile_photo_version")
-        .annotate(points=Sum("awarded"))
-        .order_by("-points", "user__public_id")
-    )
-    board = [
-        _row(r["user__public_id"], r["user__username"], r["user__rank"], r["points"], r["user__profile_photo_version"]) for r in rows
-    ]
+    today = cet_today()
+    snapshot = _weekly_snapshot(today)
     my_rank = None
-    mine = None
-    if user is not None:
-        mine = next((r["points"] for r in rows if r["user__public_id"] == user.public_id), None)
-        if mine is not None:
-            my_rank = sum(1 for r in rows if r["points"] > mine) + 1
-    return board[:100], my_rank, len(board), mine or 0
+    mine = 0
+    if user is not None and _is_ranked(user):
+        mine = GameSession.objects.filter(
+            user=user, finished_at__gte=week_start_utc(today), awarded__gt=0
+        ).aggregate(total=Sum("awarded"))["total"] or 0
+        if mine:
+            my_rank = sum(1 for points in snapshot["totals"] if points > mine) + 1
+    return snapshot["board"], my_rank, len(snapshot["totals"]), mine

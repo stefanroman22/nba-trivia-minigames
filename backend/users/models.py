@@ -121,6 +121,10 @@ class CustomUser(AbstractUser):
                     raise  # a different integrity problem (e.g. duplicate email)
         raise IntegrityError("Could not allocate a unique public id")
 
+    class Meta(AbstractUser.Meta):
+        # The global board's Postgres path orders every public account by points (users.leaderboard).
+        indexes = [models.Index(fields=["-points"], name="user_points_desc_idx")]
+
     def update_rank(self):
         self.rank = rank_for(self.points, self.active_days)
 

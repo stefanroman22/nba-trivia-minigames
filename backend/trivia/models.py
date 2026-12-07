@@ -155,9 +155,19 @@ class GameSession(models.Model):
     awarded = models.IntegerField(default=0, db_default=0)
     duration_ms = models.BigIntegerField(default=0)
     finished_at = models.DateTimeField(auto_now_add=True)
+    # Solo Wordle/Contexto only: the Paris day the play was claimed for at daily-play, which the
+    # once-a-day rule checks (trivia.awarding). A puzzle started before midnight and finished after it
+    # counts for the day it was dealt. Null for every other play and for rows written before 2026-12.
+    play_day = models.DateField(null=True, blank=True)
 
     class Meta:
-        indexes = [models.Index(fields=["game", "-finished_at"])]
+        indexes = [
+            models.Index(fields=["game", "-finished_at"]),
+            # The weekly board sums `awarded` since Monday (users.leaderboard.weekly_board).
+            models.Index(fields=["finished_at"], name="gamesession_finished_idx"),
+            # One account's recent plays: award()'s per-day and per-hour checks, a player's weekly total.
+            models.Index(fields=["user", "-finished_at"], name="gamesession_user_finished_idx"),
+        ]
 
     def __str__(self):
         return f"{self.game} {self.score}pts ({self.duration_ms}ms)"

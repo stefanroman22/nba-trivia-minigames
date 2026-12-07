@@ -173,8 +173,9 @@ matches, the relay only; see AUTH-7). Both clamp the score with `awarding.clamp_
 step; it is throttled by `ScoreSubmitRateThrottle` (`score-submit`, 60/hour). The award credits every game point
 in full (no daily cap since 2026-10-20), plus the +100 first-scoring-game bonus and the streak milestones (days
 10/25/50/100/200/500/1000, `STREAK_MILESTONES`); solo Wordle and solo LeContexto (`ONE_SCORING_PLAY_A_DAY`, one puzzle a day) credit only the
-day's first scoring solo play (a repeat is logged with its score but awards 0 and touches no streak or active day;
-online rounds are not limited), and the response is the receipt `{awarded, points, rank, rank_up, progress, streak,
+day's first scoring solo play (a repeat is logged with its score but awards 0 and touches no streak or active day).
+Online match rounds are credited at most `MATCH_CREDITS_PER_HOUR` (60) times per account per rolling hour, counted
+inside `award()`'s transaction; a round past that is recorded with its score and `awarded: 0`. The response is the receipt `{awarded, points, rank, rank_up, progress, streak,
 first_game_bonus, streak_bonus, base}`, which `userSlice.applyAward` applies. `users/views.py` `update_profile`
 rejects any `points` field with HTTP 400 (username via JSON, photo via multipart only).
 `CustomUser.update_rank()` uses `users.ranks.rank_for(points, active_days)`: both the point and the
@@ -182,8 +183,8 @@ active-day gate of a rank must be met (table in `docs/superpowers/specs/2026-10-
 The frontend never holds rank labels or thresholds and only displays what the backend returned.
 `users.views.apply_guest_points` is the one other write, capped at 1,000, at signup only.
 `userSlice.tsx`'s `updateRank` action is defined but never dispatched (pre-existing dead code; leave it).
-Known ceiling: clamp x throttle caps gain at 60 x the per-game maximum per hour per account; server-side
-re-scoring is not implemented.
+Known ceiling: clamp x throttle caps gain at 60 x the per-game maximum per hour per account, for solo and for
+online rounds separately; server-side re-scoring is not implemented.
 
 ```python
 ❌ WRONG — trusting a client total, or a second writer that leaves rank stale
@@ -209,7 +210,8 @@ key with 403, clamps with the same per-game caps, skips banned/unknown public id
 round (`room.credited`). The relay then forwards the receipt as `pointsAwarded` and `MultiplayerContext.tsx`
 applies it with `applyAward`. `OnlineMatch.tsx`, `FriendPlay.tsx` and `MultiplayerContext.tsx` still contain no
 `log-session`/`update-profile` call. Known ceiling: scores originate in the browser (as for solo games), so a
-modified client can claim a round's maximum; the relay's 3 s restart throttle bounds how often.
+modified client can claim a round's maximum; the relay's 3 s restart throttle and the backend's 60 credited
+rounds per hour per account (AUTH-6) bound how often. A round of a hidden or unknown game is logged with score 0.
 
 ```python
 ❌ WRONG — awarding regardless of mode/identity
@@ -253,9 +255,11 @@ socket.identifying = identity.verifyToken(token).then((verdict) => {
 `backend/backend/throttles.py` defines `UserRateThrottle` subclasses (account-keyed when authenticated,
 IP-keyed otherwise), applied per view with `@throttle_classes`; rates live in
 `REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]`. Auth-relevant scopes: `auth-login` 30/h (`login_view`,
-`google_login`), `auth-signup` 10/h (`signup_view`), `auth-refresh` 60/h (`SessionRefreshView`),
+`google_login`), `auth-signup` 10/h (`signup_view`), `auth-refresh` 60/h (`SessionRefreshView`, counted per
+account named in the verified refresh token, per IP when the token does not verify),
 `score-submit` 60/h (`log_session`), `user-search` 120/h (`search_users`, `search_friends`),
-`friend-action` 60/h (`send_friend_request`, `block_user`). There is deliberately no
+`friend-action` 60/h (`send_friend_request`, `block_user`), `username-change` 20/h (`update_profile`, only a
+JSON request asking for a different name), `leaderboard` 3000/h (`get_users`; fails open when the cache is down). There is deliberately no
 `DEFAULT_THROTTLE_CLASSES`. Exceptions by design: `logout_view` and `profile_photo_view` are unthrottled.
 Counters live in Django's cache, so `settings.py` tiers `CACHES`: `REDIS_URL` uses `RedisCache`, else
 `DATABASE_URL` uses `DatabaseCache` (table `django_cache_table`), else `LocMemCache` (local only, since it
@@ -279,9 +283,11 @@ def login_view(request):
 
 `src/utils/Api.tsx` runs one refresh at a time (`isRefreshing`); concurrent callers park a `{resolve,
 reject}` waiter and `onRefreshed` settles all of them inside a per-waiter `try/catch`. Every waiter must
-settle on every path. Distinguish outcomes: a server-rejected refresh clears tokens and rejects; a network
-failure throws `SessionNetworkError` and leaves tokens in place; a malformed 200 body rejects and leaves
-tokens. `apiFetch` decides "is this 401 about the token?" from simplejwt's `code === "token_not_valid"`
+settle on every path. Distinguish outcomes: a server-rejected refresh (401/403) clears tokens and rejects; a
+network failure or an answer that is no verdict (429, 5xx) throws `SessionNetworkError` and leaves tokens in
+place; a malformed 200 body rejects and leaves tokens. Tabs share the tokens, so refreshes run one tab at a
+time under the `sq:token-refresh` Web Lock, and a tab that finds the refresh token rotated by another adopts
+it instead of spending (and on refusal clearing) the old one. `apiFetch` decides "is this 401 about the token?" from simplejwt's `code === "token_not_valid"`
 (or a `messages[].message` containing "token"), never by scanning free text, and retries once with a token
 rotated by a concurrent request before starting a refresh.
 

@@ -433,7 +433,8 @@ There is deliberately no `DEFAULT_THROTTLE_CLASSES`: each throttle is a `UserRat
 `backend/backend/throttles.py` with a `scope`, whose rate lives in
 `settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]`, applied with `@throttle_classes([...])` on
 endpoints worth abusing (`login_view`, `signup_view`, `log_session`, `submit_feedback`,
-`wordle_daily_play`, `contexto_daily_play`, friends search/actions, `SessionRefreshView.throttle_classes`). Public game-data
+`wordle_daily_play`, `contexto_daily_play`, friends search/actions, `get_users`, username changes in
+`update_profile`, guest Who Would Win votes in `log_guesses`, `SessionRefreshView.throttle_classes`). Public game-data
 reads stay unthrottled. DRF stores counters in the default cache, so `settings.py` picks `CACHES` by
 environment: `REDIS_URL` set -> `RedisCache`; else `DATABASE_URL` set -> `DatabaseCache`
 (`django_cache_table`, created by `createcachetable` in `vercel.json`'s build); else `LocMemCache`

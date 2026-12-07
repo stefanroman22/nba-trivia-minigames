@@ -32,6 +32,35 @@ class FakeS3:
         return {}
 
 
+def _frontend_current_team(teams):
+    """WhoAreYa.tsx currentTeam(), transcribed: teams.reduce((a, b) => (b.start_year >= a.start_year ? b : a), teams[0])."""
+    current = teams[0]
+    for stint in teams:
+        if stint["start_year"] >= current["start_year"]:
+            current = stint
+    return current
+
+
+class CurrentTeamTieBreakTests(SimpleTestCase):
+    """A-03: among stints with the same start_year the frontend keeps the LAST one listed."""
+
+    def test_equal_start_years_pick_the_last_listed_stint(self):
+        teams = [
+            {"abbr": "LAL", "start_year": 2018},
+            {"abbr": "BKN", "start_year": 2022},
+            {"abbr": "PHX", "start_year": 2022},  # traded mid-season: listed second
+        ]
+        self.assertEqual(snapshot._current_team_abbr(teams), "PHX")
+        self.assertEqual(snapshot._current_team_abbr(teams), _frontend_current_team(teams)["abbr"])
+
+    def test_the_greatest_start_year_wins_wherever_it_is_listed(self):
+        teams = [{"abbr": "MIA", "start_year": 2020}, {"abbr": "BOS", "start_year": 2015}]
+        self.assertEqual(snapshot._current_team_abbr(teams), "MIA")
+
+    def test_no_stints_is_none(self):
+        self.assertIsNone(snapshot._current_team_abbr([]))
+
+
 class SnapshotTests(SimpleTestCase):
     def test_names_and_snapshot_files(self):
         ds = fixture_dataset()
@@ -45,8 +74,7 @@ class SnapshotTests(SimpleTestCase):
         # frontend's currentTeam() reduction exactly - not just "some" stint.
         by_id = {n["id"]: n for n in names}
         for row in ds.playable:
-            expected_abbr = max(row["teams"], key=lambda t: t["start_year"])["abbr"]
-            self.assertEqual(by_id[row["person_id"]]["team_abbr"], expected_abbr)
+            self.assertEqual(by_id[row["person_id"]]["team_abbr"], _frontend_current_team(row["teams"])["abbr"])
         with tempfile.TemporaryDirectory() as tmp:
             q = {"schema": 1, "game": "career-path", "qid": "cp-000001", "player": ds.playable[0]}
             counts = snapshot.write_snapshot(tmp, "2026-09-12.1", "ds-1", {"career-path": [("cp-000001", ["cp-000001", 3], q)]}, names)

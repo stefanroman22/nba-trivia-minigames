@@ -186,7 +186,8 @@ REST_FRAMEWORK = {
         # previously had no limit at all.
         "auth-login": "30/hour",
         "auth-signup": "10/hour",
-        # A real client needs ~4/hour per device (15-minute access tokens).
+        # A real client needs ~4/hour per device (15-minute access tokens). Counted per account
+        # (the refresh token's owner), per IP only for a token that doesn't verify.
         "auth-refresh": "60/hour",
         # A game takes minutes to finish, so this is far above real play.
         "score-submit": "60/hour",
@@ -204,9 +205,17 @@ REST_FRAMEWORK = {
         "name-check": "120/hour",
         "account-data": "10/hour",
         "guess-log": "120/hour",
+        # Guest Who Would Win votes per IP (a guest row can't be deduplicated): ~3 sessions of 10.
+        "who-would-win-guest-vote": "30/hour",
         "seen": "240/hour",
         "report": "10/hour",
         "activity": "120/hour",
+        # Leaderboard list, read on every landing-page visit (guests per IP). Each open tab refreshes it every
+        # 5 minutes (12/hour), so ~45 tabs behind one shared address (school, office) already reach 600/hour;
+        # 3000/hour leaves room for ~250 tabs per address, and the guest read is cached, so it only stops a flood.
+        "leaderboard": "3000/hour",
+        # Renaming: a handful is genuine use; each one runs the moderation check.
+        "username-change": "20/hour",
     },
 }
 
