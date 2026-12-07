@@ -258,8 +258,10 @@ with `validatedAt` are pushed; `--dry-run` reads Notion and prints the cards but
   `<uicHome>/notion-cards.json` mirrors fingerprint → card; Notion is the truth.
 
 The `ui-check` skill pushes after validation (step 3b). The weekly run (`scripts/check-run.mjs` on GitHub Actions or
-the PC's Task Scheduler task `nba-checks`, Sundays 02:00 Europe/Paris) runs Logic Check first, then the audit, the judges and the push on its own, and skips the checks
+the PC's Task Scheduler task `nba-checks`, once a week from Sunday 02:00 Europe/Paris, whenever GitHub's late trigger arrives) runs Logic Check first, then the audit, the judges and the push on its own, and skips the checks
 whose services Logic Check blocked (`docs/logic-check/README.md`, "The channel and the catch-up loop").
+The daily smoke (`docs/testers/README.md`) runs a few of these checks every day in its own home, `<uicHome>/smoke`,
+and pushes its failures through the same `notion-push`.
 
 ## Shipping fixes to production
 

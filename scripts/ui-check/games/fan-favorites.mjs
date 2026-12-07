@@ -25,10 +25,11 @@ const WRONG_FALLBACK = ['Michael Jordan', 'LeBron James', 'Boston Celtics', 'Los
   'Chicago Bulls', 'Gregg Popovich', '2015-16', 'Shaquille ONeal', 'Tim Duncan', 'Golden State Warriors', 'Pat Riley'];
 
 /** src/utils/answerMatch.ts matchAnswer: the index of the answer a guess hits, else -1. */
+const nameKey = (s) => normAnswer(s).replace(/\s+/g, '');
 const matchIdx = (guess, answers) => {
-  const g = normAnswer(guess);
+  const g = nameKey(guess);
   if (!g) return -1;
-  return answers.findIndex((a) => normAnswer(a.answer) === g || (a.aliases || []).some((x) => normAnswer(x) === g));
+  return answers.findIndex((a) => nameKey(a.answer) === g || (a.aliases || []).some((x) => nameKey(x) === g));
 };
 
 const readState = (page) => page.evaluate(() => {

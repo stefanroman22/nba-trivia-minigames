@@ -4,7 +4,7 @@ One agent, two modes, one workflow: `.github/workflows/security.yml` → `script
 
 | | Weekly (mode A) | PR to `main` (mode B) |
 |---|---|---|
-| When | Fridays 12:00 Europe/Amsterdam (crons 09:30/10:30/11:30 UTC + `lib/slot.mjs` gate, DST-safe), or "Run workflow" | every PR to `main`; the promote job (`dev-ci.yml`, via `workflow_call`); the pipeline's `security-gate/<slug>` push before a `Target = main` ship |
+| When | once a week, the week starting Fridays 12:00 Europe/Amsterdam: crons Fri 11:05 and 15:35 UTC; GitHub fires them hours late, so a trigger runs whenever it arrives unless `findings.json` already holds an ok weekly run of that slot (`lib/slot.mjs plan`, DST-safe; a `partial` run is retried by the next trigger). Or "Run workflow" (always runs, no slot) | every PR to `main`; the promote job (`dev-ci.yml`, via `workflow_call`); the pipeline's `security-gate/<slug>` push before a `Target = main` ship |
 | Scope | whole repo; gitleaks over the **full git history** of every branch | the diff against `main` only (gitleaks: the lines the PR adds, plus the PR's commits; osv: what the PR's lockfile changes introduce) |
 | Config | the checkout's | `.security/*` and `.gitleaks.toml` **from the merge base**: a PR cannot mute or re-scope its own findings (its config change counts after merge) |
 | Output | ONE parent Notion card (To Do) for the team pipeline, only when something is new | commit status `security/pr-scan` (required on `main`), one PR comment edited in place — never Notion |

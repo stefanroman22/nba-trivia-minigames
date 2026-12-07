@@ -6,7 +6,10 @@
 //   channel.json            the Logic↔UI block channel (lib/channel.mjs)
 //   notion-cards.json       the cards ledger (lib/cards-ledger.mjs), entries without title/url (the repo is public)
 //   logic-live-state.json   the live probes' consecutive-failure state (logic-check/lib/live-triage.mjs)
-//   weekly.json             { lease, runs[] }: one weekly run at a time, and "already ran since Sunday 00:00 Paris"
+//   weekly.json             { lease, runs[] }: one weekly run at a time, and "this week's period (from Sunday 02:00
+//                           Paris, lib/weekly-slot.mjs weekStart) already ran"
+//   smoke.json              { lease, runs[], open{} }: the daily smoke's run per day and its check → card map
+//                           (scripts/smoke/lib/smoke-state.mjs)
 //   seo/ledger.json         the SEO agent's per-URL ledger (scripts/seo/lib/ledger.mjs); seo/lease.json its run lease
 //   notes/<checker>/…       the judges' and the triage's notes (scripts/<checker>/notes/), canonical copy
 //   notes-base/<checker>/…  dev's version of those notes at the last merge (so a notes edit on dev flows in)
@@ -25,7 +28,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { ROOT } from './home.mjs';
 import { mergeChannel, mergeLedger, mergeSeoLedger, merge3Value } from './state-merge.mjs';
-import { lastSundayMidnight } from './weekly-slot.mjs';
+import { periodStatus } from './period.mjs';
+import { weekStart } from './weekly-slot.mjs';
 
 export const DEFAULT_BRANCH = 'checks-state';
 export const JSON_FILES = ['channel.json', 'notion-cards.json', 'logic-live-state.json', 'seo/ledger.json'];
@@ -336,51 +340,66 @@ export function exportNotes({ git, repo }) {
   return written;
 }
 
-// ---- weekly.json: the run lease and the run history ----
+// ---- period run records (weekly.json, smoke.json): the run lease and the run history ----
 
-const readWeekly = (files) => {
-  const w = parseJson(files['weekly.json']) || {};
-  return { lease: w.lease || null, runs: Array.isArray(w.runs) ? w.runs : [] };
+/** A period run record of the store's files → { ...doc, lease, runs } (other keys, e.g. smoke.json's `open`, kept). */
+export const readPeriodDoc = (files, file) => {
+  const w = parseJson(files[file]) || {};
+  return { ...w, lease: w.lease || null, runs: Array.isArray(w.runs) ? w.runs : [] };
 };
+const readWeekly = (files) => readPeriodDoc(files, 'weekly.json');
 
-/** What a new weekly run would find, read-only → { status: 'free'|'busy'|'done', lease?, run? }. */
+/** What a new weekly run would find, read-only → { status: 'free'|'busy'|'done', lease?, run? } (lib/period.mjs). */
 export function weeklyStatus(files, { holder = null, now = Date.now(), force = false } = {}) {
   const w = readWeekly(files);
-  if (w.lease && Date.parse(w.lease.until) > now && w.lease.holder !== holder) return { status: 'busy', lease: w.lease };
-  if (!force) {
-    const since = lastSundayMidnight(now);
-    const run = w.runs.find((r) => r.status === 'ok' && Date.parse(r.startedAt) >= since);
-    if (run) return { status: 'done', run };
-  }
-  return { status: 'free' };
+  return periodStatus({ slot: weekStart(now), now, runs: w.runs, lease: w.lease, holder, force });
+}
+
+/**
+ * Take the lease of `file`'s period (from `slot`, ms) → { status: 'acquired'|'busy'|'done', lease?, run? }. busy:
+ * another holder's lease has not expired (a run in flight elsewhere); done: a run of this period finished ok (unless
+ * force). Acquired: the lease, and a `running` entry in runs[] (kept: the newest `keep`).
+ */
+export function acquirePeriodLease(git, { file, slot, holder, now = Date.now(), ttlMin = LEASE_TTL_MIN, force = false, scheduled = false, where = null, keep = RUNS_KEPT }) {
+  if (!holder) throw new Error('acquirePeriodLease: holder required');
+  return update(git, (files) => {
+    const w = readPeriodDoc(files, file);
+    const st = periodStatus({ slot, now, runs: w.runs, lease: w.lease, holder, force });
+    if (st.status !== 'free') return { result: st };
+    w.lease = { holder, since: iso(now), until: iso(now + ttlMin * 60_000) };
+    w.runs = [...w.runs.filter((r) => r.holder !== holder), { holder, where, scheduled, startedAt: iso(now), status: 'running' }].slice(-keep);
+    return { files: { ...files, [file]: jsonText(w) }, message: `checks-state: lease ${holder}`, result: { status: 'acquired', lease: w.lease } };
+  }).result;
+}
+
+/**
+ * Release `file`'s lease (when still ours) and record the run's outcome. `mutate(doc)` → doc (optional) changes the
+ * record in the same write (smoke.json's `open` map). → true when written.
+ */
+export function releasePeriodLease(git, { file, holder, status = 'ok', now = Date.now(), summary = null, mutate = null, keep = RUNS_KEPT }) {
+  return update(git, (files) => {
+    let w = readPeriodDoc(files, file);
+    const r = w.runs.find((x) => x.holder === holder);
+    if (r) Object.assign(r, { status, endedAt: iso(now), ...(summary ? { summary } : {}) });
+    else w.runs = [...w.runs, { holder, status, endedAt: iso(now), ...(summary ? { summary } : {}) }].slice(-keep);
+    if (w.lease && w.lease.holder === holder) w.lease = null;
+    if (mutate) w = mutate(w) || w;
+    return { files: { ...files, [file]: jsonText(w) }, message: `checks-state: ${holder} ${status}`, result: true };
+  }).result;
 }
 
 /**
  * Take the weekly lease → { status: 'acquired'|'busy'|'done', lease?, run? }. busy: another holder's lease has not
- * expired (a run in flight elsewhere); done: a run finished ok since Sunday 00:00 Paris time (unless force).
+ * expired (a run in flight elsewhere); done: a run finished ok since this week's slot (Sunday 02:00 Paris; unless force).
  */
 export function acquireLease(git, { holder, now = Date.now(), ttlMin = LEASE_TTL_MIN, force = false, scheduled = false, where = null }) {
   if (!holder) throw new Error('acquireLease: holder required');
-  return update(git, (files) => {
-    const st = weeklyStatus(files, { holder, now, force });
-    if (st.status !== 'free') return { result: st };
-    const w = readWeekly(files);
-    w.lease = { holder, since: iso(now), until: iso(now + ttlMin * 60_000) };
-    w.runs = [...w.runs.filter((r) => r.holder !== holder), { holder, where, scheduled, startedAt: iso(now), status: 'running' }].slice(-RUNS_KEPT);
-    return { files: { ...files, 'weekly.json': jsonText(w) }, message: `checks-state: lease ${holder}`, result: { status: 'acquired', lease: w.lease } };
-  }).result;
+  return acquirePeriodLease(git, { file: 'weekly.json', slot: weekStart(now), holder, now, ttlMin, force, scheduled, where });
 }
 
 /** Release the lease (when still ours) and record the run's outcome. → true when written. */
 export function releaseLease(git, { holder, status = 'ok', now = Date.now(), summary = null }) {
-  return update(git, (files) => {
-    const w = readWeekly(files);
-    const r = w.runs.find((x) => x.holder === holder);
-    if (r) Object.assign(r, { status, endedAt: iso(now), ...(summary ? { summary } : {}) });
-    else w.runs = [...w.runs, { holder, status, endedAt: iso(now), ...(summary ? { summary } : {}) }].slice(-RUNS_KEPT);
-    if (w.lease && w.lease.holder === holder) w.lease = null;
-    return { files: { ...files, 'weekly.json': jsonText(w) }, message: `checks-state: ${holder} ${status}`, result: true };
-  }).result;
+  return releasePeriodLease(git, { file: 'weekly.json', holder, status, now, summary });
 }
 
 /** The store's files (read-only). */

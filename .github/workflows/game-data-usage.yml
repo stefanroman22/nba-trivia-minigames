@@ -17,7 +17,10 @@ permissions:
 jobs:
   report:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The report measures every published file one GET at a time (vercel_usage_report.py published_bytes). Since the
+    # per-question files went live (2026-10-26) that is ~5,100 files, ~112 ms each: 8-10 min, so the old 10 min limit
+    # cancelled the runs of Nov 9, 16 and 30. 20 min until the script fetches in parallel (then about one minute).
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

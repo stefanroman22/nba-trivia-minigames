@@ -145,11 +145,13 @@ Sundays 02:00 Europe/Paris (CET/CEST), `scripts/check-run.mjs`, from one of two 
 
 Design, start-time precision and the activation checklist: `docs/superpowers/specs/2026-10-17-checks-cloud-design.md`.
 
-**Start time (cloud).** Three UTC crons fire around the slot (Sat 23:30, Sun 00:30, Sun 01:30 UTC) and a gate
-(`scripts/check-core/lib/weekly-slot.mjs`) keeps the one 0-45 min ahead of Sunday 02:00 Paris time: it installs
-everything, then sleeps until 02:00:00. GitHub's cron fires late under load and can drop a trigger: a trigger up to
-~22 min late still starts on the slot; a later one starts when it fires; a dropped one is covered by the backup cron 30
-min after the slot, which runs only if the store shows no run this week.
+**Start time (cloud): once per week, whenever the trigger arrives.** GitHub fires this repo's crons 3-23 h late (and
+can drop one), so there is no start-time window. The week's period starts at the slot (Sunday 02:00 Paris = 01:00 UTC in
+winter, 00:00 UTC in summer); two crons fire after it in either DST variant (Sun 01:05 UTC, backup Sun 07:35 UTC), and
+the workflow's first step (`node scripts/check-core/lib/weekly-slot.mjs plan`, over `lib/period.mjs`) runs the week
+unless `weekly.json` shows a run of this period that finished ok, or one in flight. The job is serialized, so two late
+triggers make one run; a run that ended `failed` is retried by the next trigger. A skipped trigger costs about one
+runner minute. "Run workflow" skips a week that already ran ok unless its `force` input is set.
 
 **The state store** (orphan branch `checks-state`, `scripts/check-core/lib/state-store.mjs`, CLI
 `scripts/check-core/state.mjs`): `channel.json`, `notion-cards.json` (without card titles/URLs: the repo is public),
@@ -160,7 +162,7 @@ no writer clobbers another. `state.mjs show` prints it; `state.mjs sync` after a
 and ledger changes. `--no-state` runs on the home alone (the old behaviour).
 
 **One run a week.** The run takes the store's lease first: a live lease of another run (the PC and the cloud started
-together) → exit 0; a run that finished ok since Sunday 00:00 Paris time → exit 0 unless `--force` (`-Force` on the PC,
+together) → exit 0; a run of this week's period (from Sunday 02:00 Paris time) that finished ok → exit 0 unless `--force` (`-Force` on the PC,
 the `force` input on Actions). The lease expires after 7 h, so a killed run never blocks the next.
 
 **Where it runs.** The tooling (these scripts, the skills, the agents) is a checkout of `dev`: on Actions a fresh one;

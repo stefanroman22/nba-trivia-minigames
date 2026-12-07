@@ -3,10 +3,10 @@
 // docs/superpowers/specs/2026-10-17-checks-cloud-design.md). Cross-platform: GitHub Actions runs it
 // (.github/workflows/checks-weekly.yml, ubuntu) and so does the PC's Task Scheduler task `nba-checks` (through
 // scripts/check-run.ps1). Order:
-//   0. lock; the weekly lease in the state store (another run in flight → exit 0; a run already finished ok since Sunday
-//      00:00 Paris → exit 0, unless --force); stop whatever still runs on --ports; recover a killed run's notes; update
-//      the tooling (only the PC's branch checks-nightly: ff from origin/dev, else rebase, conflict = stop); pull the store
-//      (channel, cards ledger, notes overlay)
+//   0. lock; the weekly lease in the state store (another run in flight → exit 0; a run of this week's period, from
+//      Sunday 02:00 Paris, already finished ok → exit 0, unless --force); stop whatever still runs on --ports; recover a
+//      killed run's notes; update the tooling (only the PC's branch checks-nightly: ff from origin/dev, else rebase,
+//      conflict = stop); pull the store (channel, cards ledger, notes overlay)
 //   1. channel resolve (Notion card Done + its Commit on origin/main) → resolved blocks + catch-up lists → push the store
 //   2. catch-up: Logic re-runs the resolved services' checks; if green, UI check runs the deferred checks (--only)
 //   3. Logic Check on main (local suites + live) → triage agent (only on '## FAIL' sections) → report.mjs --validate →

@@ -1,0 +1,108 @@
+# The testers
+
+The automated testers of nba-minigames: what checks the app on a schedule, what it costs, how a failure becomes a card
+and how the fix is re-checked. The checks themselves are Logic Check (`docs/logic-check/README.md`) and UI check
+(`docs/ui-check/README.md`); the testers add no checks of their own, they pick and schedule them.
+
+## What runs when
+
+| Job | Workflow | Slot (the period starts) | Crons (UTC) | Runs |
+|---|---|---|---|---|
+| **Daily smoke** | `smoke-daily.yml` → `scripts/smoke/run.mjs` | every day 03:00 UTC | 03:17, backup 11:47 | a few basic checks on main (below) |
+| Weekly checks | `checks-weekly.yml` → `scripts/check-run.mjs` | Sunday 02:00 Europe/Paris | Sun 01:05, backup Sun 07:35 | every Logic and UI check on main |
+| Security scan | `security.yml` (weekly job) → `scripts/security/run.mjs` | Friday 12:00 Europe/Amsterdam | Fri 11:05, backup Fri 15:35 | `docs/security/README.md` |
+| Live probes | `logic-live.yml` | none (no period) | every 6 h | the read-only `LC-LIVE-` checks against production |
+
+**Once per period, whenever the trigger arrives.** GitHub fires this repo's crons 3-23 h late and sometimes not at
+all, so no job has a start-time window any more (the old one skipped every late trigger). Each scheduled job has a
+period that starts at its slot. A trigger belongs to the period of the latest slot at or before the moment it arrives.
+It runs unless the job's record in its state store shows a run of that period that finished ok, or a run in flight
+(a live lease). The decision is the workflow's first step, before anything is installed; a skipped trigger costs
+about one runner minute. Each job is serialized (`concurrency`), so a second late trigger decides only after the first
+has recorded its outcome: two triggers never make two runs. A run that ended `failed` (infra) does not count, so the
+next trigger of the same period retries it. Shared logic: `scripts/check-core/lib/period.mjs` (tests:
+`scripts/check-core/period.test.mjs`, `weekly-slot.test.mjs`, `scripts/security/slot.test.mjs`).
+
+| Job | Its record |
+|---|---|
+| Daily smoke | `smoke.json` on branch `checks-state` (lease, last runs, the `open` map below) |
+| Weekly checks | `weekly.json` on branch `checks-state` |
+| Security scan | `findings.json` runs on branch `security-state` (an ok `weekly` run of the slot) |
+
+"Run workflow" (manual dispatch): the smoke runs at once (its `force` input is on by default); the weekly checks skip a
+week that already ran ok unless `force` is set; the Security scan always runs. None ever overlaps a run in flight.
+Scheduled workflows run only from `main`: a change to them takes effect once dev is promoted.
+
+## The daily smoke
+
+A subset of the existing checks (`scripts/smoke/lib/selection.mjs`), on a local stack of `origin/main` started the way
+the weekly run starts its stack (a `check-main` worktree, the runner's own sqlite, no production secret), on its own
+ports `8220/4220/5394`:
+
+| What | Checks |
+|---|---|
+| every game loads and one round can be played, on one phone and one desktop | UI `GM-*-perfect` (games suite) on `phone-390` + `desktop-1366` |
+| log in, change a profile field | UI `AC-LOGIN-01`, `AC-PROFILE-01`; Logic `LC-AUTH-01`, `LC-AUTH-03`, `LC-PROFILE-01` |
+| one two-player match on one viewport pair | UI `MP-RESULT-01` (pair A: desktop-1366 + phone-390) |
+| core API and socket | Logic `LC-PAGES-01`, `LC-GAMEDATA-01`, `LC-GAMEDATA-02`, `LC-ROOMS-01`, `LC-ROOMS-07`, `LC-ROOMS-08`, `LC-ROOMS-10` |
+
+Logic runs first (it brings the stack up), then UI check on the same stack. The smoke ignores Logic Check's service
+blocks (`--no-skip-blocked`): it checks every day whether a blocked service works again. Its runs live in their own home,
+`<uicHome>/smoke` (`.ui-check/smoke` on Actions), so they never push the weekly run's runs out of retention; it keeps
+its last 7 runs per checker.
+
+## What it costs
+
+- **Model.** A green day uses no model: Claude Code is not even installed. A failure that no card carries yet starts
+  the failing checker's own agent once (Logic triage and/or the UI judges, `claude -p --model sonnet`, the subagents
+  on their own sonnet; `--agent-model haiku` is allowed, a larger model is refused). A failure that persists is matched
+  to its card and costs no model. The agents authenticate with the repo secret `CLAUDE_CODE_OAUTH_TOKEN` (the owner's
+  Max subscription, no API billing).
+- **Runner minutes.** The repo is public, so GitHub-hosted runner minutes are free and do not count against an
+  allowance. For the record: a green smoke is about 15-20 min on Actions (install, build of main, the checks; the job
+  times out at 75), so about 450-600 min a month, plus about 30 min a month of skipped backup triggers. A new failure
+  adds the agents (at most 2 × 20 min). Were the repo private, that alone would be a quarter of the free plan's 2,000
+  min, and the weekly checks (up to about 6 h a week) would exceed it: making the repo private is a money decision.
+- **Slack.** None: the smoke never posts.
+
+## How a failure becomes a card, and gets re-checked
+
+1. **A check fails.** The smoke looks it up in `smoke.json`'s `open` map (check id → the card that carries it).
+   - Its card is open, closed by hand (Done without a Commit), or Done with a fix not yet on `origin/main` → **known**:
+     no agent, one `seen again in run <id>` comment on an open card (none on a card in QA). A failure that lasts a week
+     is one card with a comment a day, not seven cards.
+   - No card yet, or its card is Done and the fix is on main (a regression) → **unknown**: the checker's agent turns the
+     run into validated findings (`report.mjs --validate`), then `scripts/check-core/notion-push.mjs --target main` files
+     them, deduped by Source exactly as for the weekly run (an open card with the same Source gets a comment instead,
+     a shipped one a `Regression` card), and `check-bugs.mjs` files a broken check. The cards it names are recorded in
+     `open`.
+2. **The pipeline fixes it.** The cards are check cards (`Source` starts with `logic-check` / `ui-check`, `Target =
+   main`): the team pipeline builds the fix, its QA runs `verify.mjs` on the attached findings.json, and the fix ships
+   to main by the hotfix flow (CLAUDE.md, "Shipping").
+3. **The next smoke re-checks it.** A check that passes again leaves `open`, and its card gets `re-checked: <check>
+   passes again in smoke run <id>`. If it fails again after the fix shipped, it is a regression: step 1 makes a new
+   card.
+
+The run's outcome: exit 0 when every failure is known or carded, 1 on an infra failure or on failures nobody carded
+(agents off or unavailable, an agent that did not finish, a push error). A failed run is retried by the day's next
+trigger; its failures are asked about again the next day.
+
+## Running it by hand
+
+```bash
+npm run smoke -- --dry-run                                  # prints the plan, runs nothing
+npm run smoke -- --notion dry --agents off --no-state       # main, prod mode, no card, no store
+npm run smoke -- --mode dev --ref . --notion dry --agents off --no-state --ports django=9100,socket=9200,web=9300
+node scripts/smoke/run.mjs plan --event schedule            # would today's trigger run? (reads checks-state)
+npm run test:smoke                                          # the unit tests
+```
+
+Flags: `--ref main|dev|.|<sha>` or `--repo <dir>` (the app under test; cards of a non-main run get `Target = dev`),
+`--mode prod|dev`, `--ports`, `--home <dir>`, `--state-branch <b>` / `--no-state`, `--notion live|dry`,
+`--agents on|off`, `--agent-model sonnet|haiku`, `--agent-timeout-sec`, `--force`, `--keep-stack`. A run by hand with
+the store on takes the day's lease like the scheduled one, so it counts as the day's run. Its log is
+`<uicHome>/smoke/logs/smoke-<ts>.log`; on Actions the log, digests, REPORT.md and findings.json are a 7-day artifact
+(no screenshots; the repo is public, so the console shows check ids and card ids only).
+
+Testing the workflow: push a branch `ci-test/smoke-daily…` (store `checks-state-test`, Notion dry run, force), or "Run
+workflow" with `state_branch` and `notion` set.

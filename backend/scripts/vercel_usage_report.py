@@ -22,6 +22,7 @@ inventing a percentage of the allowance.
 """
 
 import argparse
+import concurrent.futures
 import gzip
 import json
 import os
@@ -38,6 +39,9 @@ HOBBY_FAST_DATA_TRANSFER_GB = 100
 USAGE_DASHBOARD = "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fusage&title=Usage"
 DAY_MS = 24 * 3600 * 1000
 MAX_PAGES = 20
+# Files measured at once. The published set is ~5,100 files (one per question since 2026-10-26): one at a time that
+# took 8-10 min and the workflow's timeout cancelled it; 16 at a time it is well under a minute.
+WORKERS = 16
 
 
 # ---------------------------------------------------------------- HTTP
@@ -106,14 +110,16 @@ def published_bytes(base, manifest, get=http_get):
             except (OSError, ValueError, KeyError, TypeError) as e:
                 failed.append(f"{index}: question files not listed ({e})")
         raw = served = 0
-        for path in paths:
-            try:
-                r, s = file_size(base, path, get)
-            except (OSError, ValueError) as e:
-                failed.append(str(e))
-                continue
-            raw += r
-            served += s
+        with concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            sizes = [pool.submit(file_size, base, path, get) for path in paths]
+            for future in sizes:  # in path order, so `failed` reads the same as before
+                try:
+                    r, s = future.result()
+                except (OSError, ValueError) as e:
+                    failed.append(str(e))
+                    continue
+                raw += r
+                served += s
         games[game] = {"files": len(paths), "raw": raw, "served": served}
     return {
         "files": sum(g["files"] for g in games.values()),

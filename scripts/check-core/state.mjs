@@ -8,8 +8,8 @@
 //   node scripts/check-core/state.mjs weekly-status [--force] [--github-output]
 //       `weekly free|busy|done …` (read-only): what a weekly run starting now would find
 //   node scripts/check-core/state.mjs lease acquire --holder <id> [--force] [--scheduled] [--where <text>]
-//       exit 0 acquired · 3 busy (another run holds an unexpired lease) · 4 done (a run finished ok since Sunday 00:00
-//       Paris time; --force runs anyway)
+//       exit 0 acquired · 3 busy (another run holds an unexpired lease) · 4 done (a run of this week finished ok: since
+//       Sunday 02:00 Paris, lib/weekly-slot.mjs weekStart; --force runs anyway)
 //   node scripts/check-core/state.mjs lease release --holder <id> [--status ok|failed]
 //   node scripts/check-core/state.mjs notes-export   write the store's notes into this checkout (to PR them to dev)
 // Common: --home <dir> (default UI_CHECK_HOME / uicHome()), --branch <name> (default checks-state, or
@@ -78,7 +78,7 @@ export async function cli(argv, { log = console.log, err = console.error } = {})
       const r = acquireLease(git, { holder: o.holder, force: !!o.force, scheduled: !!o.scheduled, where: o.where || null });
       if (r.status === 'acquired') { log(`lease acquired ${o.holder} until ${r.lease.until}`); return 0; }
       if (r.status === 'busy') { log(`lease busy: ${r.lease.holder} until ${r.lease.until}`); return 3; }
-      log(`lease done: run ${r.run.holder} finished ok at ${r.run.startedAt} (since Sunday 00:00 Paris; --force runs anyway)`);
+      log(`lease done: run ${r.run.holder} finished ok at ${r.run.startedAt} (this week: since Sunday 02:00 Paris; --force runs anyway)`);
       return 4;
     }
     if (cmd === 'lease' && sub === 'release') {
