@@ -157,6 +157,13 @@ export function storeGit({ cwd = ROOT, remote = 'origin', branch = DEFAULT_BRANC
   };
 }
 
+// A state branch lives in a repository that two Vercel projects build from (the site at the root, the API in backend/).
+// Without a vercel.json of its own, every write to the branch is a deployment attempt on both, and a day of board
+// writes uses up the plan's deployment allowance, which then blocks production deploys (seen 2026-12-07). Vercel reads
+// the file from the commit it would deploy, so every commit of a state branch carries these two.
+const NO_DEPLOY_JSON = `${JSON.stringify({ git: { deploymentEnabled: false } }, null, 2)}\n`;
+export const NO_DEPLOY = { 'vercel.json': NO_DEPLOY_JSON, 'backend/vercel.json': NO_DEPLOY_JSON };
+
 /**
  * The CAS loop: fetch → mutate(files of the store now, sha) → commit on that sha → fast-forward push; on 'rejected'
  * fetch again and re-apply. mutate returns { files, message, result } or null (nothing to write: result of the read).
@@ -168,7 +175,7 @@ export function update(git, mutate, { attempts = 12, wait = (n) => 200 * n + Mat
     const before = git.files(parent);
     const r = mutate(before, parent);
     if (!r || !r.files) return { result: r?.result, sha: parent, pushed: false, attempts: n };
-    const files = { 'README.md': README, ...r.files };
+    const files = { 'README.md': README, ...r.files, ...NO_DEPLOY };
     if (parent && sameFiles(before, files)) return { result: r.result, sha: parent, pushed: false, attempts: n };
     const sha = git.commit(files, parent, r.message || 'checks-state: update');
     if (git.push(sha, parent) === 'ok') return { result: r.result, sha, pushed: true, attempts: n };

@@ -4,6 +4,9 @@ The pipelines keep their working state on the branch `team-state` of this reposi
 It replaces the Notion board and the Slack channel (owner, 2026-12-07): tickets come from the owner in
 a chat or from the owner agent, and the owner is told what needs him in a chat session, not in Slack.
 Never merge `team-state` into `dev` or `main` (same rule as `checks-state` and `security-state`).
+Every commit of a state branch carries `vercel.json` and `backend/vercel.json` with `git.deploymentEnabled: false`
+(the store adds them): without them each write is a deployment attempt on both Vercel projects and a day of writes
+uses up the plan's deployment allowance.
 
 The repository is public, so this branch is too. Nothing private goes on it: no Search Console queries,
 no personal data, no secret, and no step-by-step description of an unfixed security hole (a ticket for
