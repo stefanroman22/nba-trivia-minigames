@@ -1,0 +1,13 @@
+{
+  "id": "i-20261207-connections-six-boards-have-a-second",
+  "kind": "question",
+  "ticket": null,
+  "division": "team",
+  "title": "Connections: six boards have a second valid grouping. Fix them in a question session?",
+  "why": "The game is hidden today, so no player is affected yet. Game data is only changed in a question-writer session you start: to fix them, say 'fix the Connections boards' in a coding session. Answer 'seen' here; the ticket stays in Backlog as the record.",
+  "look": null,
+  "askedAt": "2026-12-07T08:37:46.509Z",
+  "updatedAt": "2026-12-07T08:37:46.509Z",
+  "state": "open",
+  "answer": null
+}
