@@ -160,8 +160,9 @@ directory instead, with no git: tests and dry runs.
 
 ## How the owner is reached
 
-- Two scheduled chat sessions a day, 07:30 and 17:30 Europe/Amsterdam, run the `team-report` skill: the
-  overview, then the open inbox. They notify his phone. He answers in that chat in his own words; the
+- Two scheduled messages a day, for 07:30 and 17:30 Europe/Amsterdam, arrive in one standing chat
+  ("Swish Quest reports", which has push access to this branch) and run the `team-report` skill: the
+  overview, then the open inbox. The chat notifies his phone only when something needs him. He answers in that chat in his own words; the
   session records each answer with `board.mjs decide`.
 - A pipeline run that holds a ticket ends its own session with the same inbox lines, so that session
   notifies him too.
