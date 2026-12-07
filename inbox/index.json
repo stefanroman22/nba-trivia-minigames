@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:37:13.939Z",
+  "updatedAt": "2026-12-07T08:37:15.894Z",
   "items": [
     {
       "id": "i-20261207-restart-the-30-day-clean-up-of-stored",
@@ -50,6 +50,19 @@
       "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/docs/team/BOARD.md",
       "askedAt": "2026-12-07T08:37:13.939Z",
       "updatedAt": "2026-12-07T08:37:13.939Z",
+      "state": "open",
+      "answer": null
+    },
+    {
+      "id": "i-20261207-delete-the-four-disabled-question",
+      "kind": "decision",
+      "ticket": null,
+      "division": "team",
+      "title": "Delete the four disabled question workflows?",
+      "why": "doctor-research, editorial-author, maintain-questions and rename-email-derived-names are disabled and contradict your rule that questions are written only in a session you start. Yes = they are removed from .github/workflows; no = they stay disabled.",
+      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/.github/workflows",
+      "askedAt": "2026-12-07T08:37:15.894Z",
+      "updatedAt": "2026-12-07T08:37:15.894Z",
       "state": "open",
       "answer": null
     }
