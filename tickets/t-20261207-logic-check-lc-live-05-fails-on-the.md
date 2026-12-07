@@ -11,10 +11,10 @@ needsOwner: false
 paused: false
 attempts: 0
 branch: ""
-commit: "26faebe7a7db7fc8c4fd89075684674f1258f1a6"
+commit: "26faebeda7db7fc8c4fd89075684674f1258f1a6"
 model: ""
 createdAt: "2026-12-07T09:00:03.119Z"
-updatedAt: "2026-12-07T09:15:41.836Z"
+updatedAt: "2026-12-07T09:15:59.711Z"
 doneAt: "2026-12-07T09:15:41.836Z"
 ---
 Logic check run 20261207-0859-logic (prod build · code .@8685153) found 1 open finding(s) that share files or acceptance checks, so they are fixed together by backend-engine. Target: main.
