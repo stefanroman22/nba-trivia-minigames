@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T18:08:37.056Z",
+  "updatedAt": "2026-12-07T20:14:16.201Z",
   "items": [
     {
       "id": "i-20261207-restart-the-30-day-clean-up-of-stored",
@@ -323,6 +323,19 @@
       "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/seo/owner-actions.md",
       "askedAt": "2026-12-07T14:45:23.585Z",
       "updatedAt": "2026-12-07T14:45:23.585Z",
+      "state": "open",
+      "answer": null
+    },
+    {
+      "id": "i-20261207-game-data-waiting-to-be-published",
+      "kind": "question",
+      "ticket": null,
+      "division": "data",
+      "title": "Game data waiting to be published",
+      "why": "The database has changes that question-names do not show yet (live data version 2026-11-10.1). Run Publish game data with games question-names (or empty for all) and dry_run unticked.",
+      "look": "https://github.com/stefanroman22/nba-trivia-minigames/actions/workflows/publish-game-data.yml",
+      "askedAt": "2026-12-07T20:14:16.201Z",
+      "updatedAt": "2026-12-07T20:14:16.201Z",
       "state": "open",
       "answer": null
     }
