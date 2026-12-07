@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:36:16.206Z",
+  "updatedAt": "2026-12-07T08:36:18.504Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -379,6 +379,25 @@
       "model": "",
       "createdAt": "2026-12-07T08:36:16.206Z",
       "updatedAt": "2026-12-07T08:36:16.206Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261207-owner-infra-the-planned-cookie-session",
+      "title": "[owner · infra] The planned cookie session cannot work while the API is on another site",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "backend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "site-review 2026-12-07 S-13",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-07T08:36:18.504Z",
+      "updatedAt": "2026-12-07T08:36:18.504Z",
       "doneAt": ""
     }
   ]
