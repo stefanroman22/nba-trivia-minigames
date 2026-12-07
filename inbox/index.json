@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T09:33:16.549Z",
+  "updatedAt": "2026-12-07T14:45:23.585Z",
   "items": [
     {
       "id": "i-20261207-restart-the-30-day-clean-up-of-stored",
@@ -310,6 +310,19 @@
       "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/docs/team/PIPELINE.md",
       "askedAt": "2026-12-07T09:20:52.853Z",
       "updatedAt": "2026-12-07T09:20:52.853Z",
+      "state": "open",
+      "answer": null
+    },
+    {
+      "id": "i-20261207-seo-your-to-do-list-changed",
+      "kind": "question",
+      "ticket": null,
+      "division": "seo",
+      "title": "SEO: your to-do list changed",
+      "why": "The weekly SEO run 20261207-1442-seo changed docs/seo/owner-actions.md: steps only you can take (accounts, settings, submissions). Read it on dev and answer here once done or declined.",
+      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/seo/owner-actions.md",
+      "askedAt": "2026-12-07T14:45:23.585Z",
+      "updatedAt": "2026-12-07T14:45:23.585Z",
       "state": "open",
       "answer": null
     }
