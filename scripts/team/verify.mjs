@@ -45,6 +45,9 @@ function run(label, cmd, args, opts = {}) {
   const t0 = Date.now();
   const r = spawnSync(cmd, args, { cwd: opts.cwd || repo, encoding: "utf8", shell: process.platform === "win32" && cmd === "npm", env: { ...process.env, ...(opts.env || {}) }, maxBuffer: 64 * 1024 * 1024 });
   const out = (r.stdout || "") + (r.stderr || "") + (r.error ? `\n${r.error.message}` : "");
+  // Next stops a command once, with exit 1, to show an upgrade notice when its version has a published advisory;
+  // the same command then runs normally. That is not a failure of the card: run it once more.
+  if (r.status !== 0 && !opts.retried && /stopped to show the upgrade recommendation/.test(out)) return run(label, cmd, args, { ...opts, retried: true });
   return { label, cmd: [cmd, ...args].join(" "), ms: Date.now() - t0, exit: r.status ?? 1, out };
 }
 
