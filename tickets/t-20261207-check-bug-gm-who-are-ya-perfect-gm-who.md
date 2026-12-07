@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-check-bug-gm-who-are-ya-perfect-gm-who"
 title: "[check-bug] GM-who-are-ya-perfect, GM-who-are-ya-wrong, GM-who-are-ya-partial: Who Are Ya answer-hidden fails…"
-status: "QA"
+status: "Done"
 priority: "P1"
 category: "pipeline"
 difficulty: "standard"
@@ -14,8 +14,8 @@ branch: "team/check-bug-gm-who-are-ya"
 commit: "2735c08993062f535eb7ccf2d33f6560c95e8a3a"
 model: ""
 createdAt: "2026-12-07T08:35:43.846Z"
-updatedAt: "2026-12-07T08:35:43.846Z"
-doneAt: ""
+updatedAt: "2026-12-07T08:40:22.637Z"
+doneAt: "2026-12-07T08:40:22.637Z"
 ---
 ## Goal
 The checker stops reporting a failure that its own environment causes, so a real regression in this area is reported again.
