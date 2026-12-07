@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:37:15.894Z",
+  "updatedAt": "2026-12-07T08:37:17.743Z",
   "items": [
     {
       "id": "i-20261207-restart-the-30-day-clean-up-of-stored",
@@ -63,6 +63,19 @@
       "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/.github/workflows",
       "askedAt": "2026-12-07T08:37:15.894Z",
       "updatedAt": "2026-12-07T08:37:15.894Z",
+      "state": "open",
+      "answer": null
+    },
+    {
+      "id": "i-20261207-apply-the-remaining-free-usage-savings",
+      "kind": "decision",
+      "ticket": null,
+      "division": "team",
+      "title": "Apply the remaining free usage savings?",
+      "why": "Four changes that cost nothing: a free-tier Redis for the cache instead of Postgres (you create the account), the data freshness check weekly instead of daily, the live logic check twice a day instead of four times, and the SEO agent only in weeks when its inputs changed. Yes = one ticket each; or name the ones you want.",
+      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/docs/reviews/2026-12-07-usage-audit.md",
+      "askedAt": "2026-12-07T08:37:17.743Z",
+      "updatedAt": "2026-12-07T08:37:17.743Z",
       "state": "open",
       "answer": null
     }
