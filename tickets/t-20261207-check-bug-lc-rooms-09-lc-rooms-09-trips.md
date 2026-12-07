@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-check-bug-lc-rooms-09-lc-rooms-09-trips"
 title: "[check-bug] LC-ROOMS-09: LC-ROOMS-09 trips the relay's per-account join throttle because LC-ROOMS-03..08 alre…"
-status: "QA"
+status: "Done"
 priority: "P1"
 category: "pipeline"
 difficulty: "standard"
@@ -14,8 +14,8 @@ branch: "team/check-bug-lc-rooms-09-lc"
 commit: "5a5fab00725da179352bdabab8b55c80989750fb"
 model: ""
 createdAt: "2026-12-07T08:35:39.804Z"
-updatedAt: "2026-12-07T08:35:39.804Z"
-doneAt: ""
+updatedAt: "2026-12-07T08:40:19.332Z"
+doneAt: "2026-12-07T08:40:19.332Z"
 ---
 The Logic check LC-ROOMS-09 is broken by its environment (the check stack, its data or the runner), not by the app. Run 20261108-0236-logic dropped its failure as not an app defect, so until this is fixed the check fails every week and its failures are thrown away: a real regression in this area would not be reported.
 
