@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:36:43.154Z",
+  "updatedAt": "2026-12-07T08:36:45.115Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -626,6 +626,25 @@
       "model": "",
       "createdAt": "2026-12-07T08:36:43.154Z",
       "updatedAt": "2026-12-07T08:36:43.154Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261207-backend-follow-ups-from-the-2026-12-07",
+      "title": "Backend follow-ups from the 2026-12-07 code review (batch)",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "backend",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "site-review 2026-12-07 followups",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-07T08:36:45.115Z",
+      "updatedAt": "2026-12-07T08:36:45.115Z",
       "doneAt": ""
     }
   ]
