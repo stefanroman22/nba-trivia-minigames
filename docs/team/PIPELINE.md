@@ -228,9 +228,12 @@ notes: a list of `{ "match": <regex on the title>, "unless": <regex on the title
 that matches `match` and not `unless` is recorded as a note. Add a rule when a system proves chatty;
 remove one to hear it again.
 
-**Report sessions.** Two Claude scheduled tasks, prompt `/team-report`, at 07:30 and 17:30
-Europe/Amsterdam (`CRON_TZ=Europe/Amsterdam`), model Sonnet (the session may have to record his
-answers). The `team-report` skill runs `node scripts/notify.mjs report`: what shipped since the last
+**Report sessions.** Two Claude scheduled tasks ("NBA report 07:30", "NBA report 17:30",
+`CRON_TZ=Europe/Amsterdam`, fired ten minutes early, inside the window's grace) send a message into one
+standing chat, "Swish Quest reports" (model Sonnet, low effort), which has this repository attached
+with push access. A task that starts a fresh session each time cannot do this job: such a session can
+clone and read the board, but it has no push access, so `decide` cannot record his answers. The chat
+sends a push notification only when something needs him. The `team-report` skill runs `node scripts/notify.mjs report`: what shipped since the last
 report (`doneAt`, and `origin/main` history), which divisions ran and how (run records), what is on
 `dev` and not yet in production with the promote gate's reason, then every open inbox item with one
 line on how to answer. When nothing needs him the session says so in one line. The slot and window
@@ -281,9 +284,11 @@ returns named assertion failures — deterministic, no visual judgment required.
 The **CTO** review/merge gate (§10) is unaffected by any of this — it already runs in
 GitHub Actions and doesn't care where the worker ran.
 
-**Reports.** The two report sessions (§12) are Claude scheduled tasks; they read the board and need no
-secret. Create them once the code is on the branch the session checks out:
-`CRON_TZ=Europe/Amsterdam 30 7 * * *` and `CRON_TZ=Europe/Amsterdam 30 17 * * *`, prompt `/team-report`.
+**Reports.** The two report tasks (§12) fire into the standing chat "Swish Quest reports" and need no
+secret. To rebuild them: create a cloud session with this repository as its source (model Sonnet),
+then two scheduled tasks bound to that session, `CRON_TZ=Europe/Amsterdam 20 7 * * *` and
+`CRON_TZ=Europe/Amsterdam 20 17 * * *`, whose message says: check out `origin/main`, run
+`node scripts/notify.mjs report`, print it unchanged, push-notify only when something needs him.
 
 **Local scheduled tasks — retire only after cutover.** To switch fully to cloud, run
 `scripts/unregister-team-cron.ps1` to retire the local `nba-team-pipeline` Windows scheduled task
@@ -315,7 +320,8 @@ where §14 says so).
 the reports: `CRON_TZ=Europe/Amsterdam`).
 
 **Go-live (one-time).**
-1. Create the routine at claude.ai/code/routines: prompt `/team-run`, this repo, cron 02:00 & 10:00,
+1. Create the routine at claude.ai/code/routines (only the owner can create, enable or edit it: an
+   agent may change only the scheduled tasks it created itself): prompt `/team-run`, this repo, cron 02:00 & 10:00,
    env var `TEAM_CLOUD=1`, push access to `dev`, `team/*`, `review/*`, `main` (check tickets) and
    `team-state`.
 2. Create the two report scheduled tasks (above).

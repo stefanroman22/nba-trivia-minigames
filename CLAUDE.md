@@ -150,9 +150,9 @@ it: the repository is public). There is no Notion board and no Slack (owner, 202
 **How work reaches the pipeline and how the owner is reached (owner, 2026-12-07).** Tickets come from the
 owner in a chat (the `tickets` skill splits what he says into tickets written to `docs/team/PROMPT_STANDARD.md`
 and files them `To Do`) or from the owner agent's daily step (`owner-direction` skill: marketing proposals and
-Backlog tickets become a ticket, a question for him, or a parked no). He is told what needs him in two
-scheduled chat sessions, 07:30 and 17:30 Europe/Amsterdam (`team-report` skill), and answers there; the
-session records the answer with `node scripts/board.mjs decide`. When he corrects something a pipeline did and
+Backlog tickets become a ticket, a question for him, or a parked no). He is told what needs him twice a
+day, for 07:30 and 17:30 Europe/Amsterdam, in one standing chat, "Swish Quest reports" (`team-report` skill),
+and answers there; that chat records the answer with `node scripts/board.mjs decide`. When he corrects something a pipeline did and
 confirms the result, record the rule with the `owner-feedback` skill in the same session, so the owner agent
 decides the same way next time. The admin page (`/admin` → Divisions) shows every division's last runs.
 Task worktrees live under `C:\Users\stefa\.team-worktrees`, never in this checkout — never build
