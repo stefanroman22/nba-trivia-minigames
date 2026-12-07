@@ -9,10 +9,10 @@ const ROUTES = [
   { path: '/', ready: '#games-grid .gtile', shell: true },
   { path: '/privacy', ready: 'main article h1' },
   { path: '/terms', ready: 'main article h1' },
-  { path: '/coming-soon', ready: 'h1:text-is("404")' },
+  { path: '/coming-soon', ready: 'h1:text-is("Soon")', heading: 'guest.comingSoonTitle' },
   { path: '/profile', ready: 'section.ps-empty', shell: true },
   { path: '/admin', ready: '.admin-placeholder', shell: true },
-  { path: '/definitely-not-a-route', ready: 'h1:text-is("404")' },
+  { path: '/definitely-not-a-route', ready: 'h1:text-is("404")', heading: 'guest.notFoundTitle' },
   ...playableGames().map((g) => ({ path: g.path, ready: '.stage-col .idle', shell: true, game: g })),
 ];
 
@@ -26,6 +26,8 @@ test('[G-LAYOUT-01] @live every public route and each game idle screen lays out 
         const shell = await page.evaluate(() => ({ shell: !!document.querySelector('.app-shell'), main: !!document.querySelector('main.page') }));
         if (!shell.shell || !shell.main) audit.violation('shell-missing', { selector: '.app-shell / main.page', measured: JSON.stringify(shell), expected: 'both present', route: r.path });
       }
+      // NoPageFound has two variants (Soon / 404); each page must say its own title, not the other's.
+      if (r.heading) await expect(L(page, r.heading)).toBeVisible();
       if (r.game) await expect(L(page, 'guest.gameTitle')).toHaveText(r.game.name);
       await audit.layout();
       await audit.shot(`idle-${slugOf(r.path)}`);

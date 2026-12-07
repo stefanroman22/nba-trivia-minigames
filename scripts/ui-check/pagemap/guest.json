@@ -55,7 +55,9 @@
   "drawerPanel": { "css": ".drawer-panel" },
 
   "notFoundCode": { "css": "h1:text-is('404')" },
-  "notFoundTitle": { "role": "heading", "name": "Nothing here yet" },
+  "notFoundTitle": { "role": "heading", "name": "Page not found", "exact": true },
+  "comingSoonCode": { "css": "h1:text-is('Soon')" },
+  "comingSoonTitle": { "role": "heading", "name": "Nothing here yet", "exact": true },
   "notFoundHome": { "css": "button:text-is('Back to games')" },
 
   "adminOnly": { "text": "Admins only", "exact": true },

@@ -1,4 +1,5 @@
-import { motion, useReducedMotion, type HTMLMotionProps } from "framer-motion";
+import { motion, type HTMLMotionProps } from "framer-motion";
+import { useReducedMotionSafe } from "../../hooks/useReducedMotionSafe";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
@@ -26,7 +27,8 @@ export default function Button({
   blocked = false,
   ...rest
 }: ButtonProps) {
-  const reduce = useReducedMotion();
+  // Hydration-safe: null (not "reduced") until hydrated, so the first client render matches the server HTML.
+  const reduce = useReducedMotionSafe();
   const interactive = !reduce && !disabled && !blocked;
 
   return (

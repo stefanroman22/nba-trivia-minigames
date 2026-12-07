@@ -42,7 +42,8 @@ async function enter(page, word, turn) {
     await page.keyboard.type(word, { delay: 25 });
     await page.keyboard.press('Enter');
   } else {
-    for (const ch of word) await page.locator(`.playing-wrap .wk-key[aria-label="${ch}"]`).click();
+    // A graded key's label is "<letter>, <grade>" (Wordle.tsx), an ungraded one the bare letter: match both exactly.
+    for (const ch of word) await page.locator(`.playing-wrap .wk-key[aria-label="${ch}"], .playing-wrap .wk-key[aria-label^="${ch}, "]`).click();
     await page.locator('.playing-wrap .wk-key[aria-label="Enter"]').click();
   }
 }
