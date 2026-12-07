@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-check-bug-mp-prop-01-mp-timeout-01-mp"
 title: "[check-bug] MP-PROP-01, MP-TIMEOUT-01: MP-PROP-01 / MP-TIMEOUT-01 hang on pair A: the Rank up! modal covers t…"
-status: "QA"
+status: "Done"
 priority: "P1"
 category: "pipeline"
 difficulty: "standard"
@@ -14,8 +14,8 @@ branch: "team/check-bug-mp-prop-01-mp"
 commit: "e170a6ac43ce9d71e86f67807e57f8783a304daf"
 model: ""
 createdAt: "2026-12-07T08:35:45.753Z"
-updatedAt: "2026-12-07T08:35:45.753Z"
-doneAt: ""
+updatedAt: "2026-12-07T08:40:24.239Z"
+doneAt: "2026-12-07T08:40:24.239Z"
 ---
 ## Goal
 The checker stops reporting a failure that its own environment causes, so a real regression in this area is reported again.
