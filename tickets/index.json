@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:36:14.248Z",
+  "updatedAt": "2026-12-07T08:36:16.206Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -360,6 +360,25 @@
       "model": "",
       "createdAt": "2026-12-07T08:36:14.248Z",
       "updatedAt": "2026-12-07T08:36:14.248Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261207-owner-game-data-starting-five-positions",
+      "title": "[owner · game data] Starting Five: positions are wrong in about 45% of lineups",
+      "status": "Backlog",
+      "priority": "P1",
+      "category": "backend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "site-review 2026-12-07 C-05",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-07T08:36:16.206Z",
+      "updatedAt": "2026-12-07T08:36:16.206Z",
       "doneAt": ""
     }
   ]
