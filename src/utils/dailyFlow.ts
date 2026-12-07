@@ -5,7 +5,7 @@
 export type DailyRecord = { kind: "ok"; day: string } | { kind: "locked" } | { kind: "error" };
 
 export type DailyStart<Q> =
-  | { kind: "ok"; question: Q }
+  | { kind: "ok"; question: Q; day: string } // day: the Paris day the play was recorded for, as the server sent it
   | { kind: "locked" } // already played today (the status said so, or another tab/device won the race)
   | { kind: "unavailable" } // the question did not load: nothing was recorded, the player can retry
   | { kind: "error" }; // the server could not be reached or refused the record: no play
@@ -30,7 +30,7 @@ export async function startDailyQuestion<Q>(deps: DailyFlowDeps<Q>): Promise<Dai
   // Paris midnight passed between the status and the record: the play counts for the new day, so deal its question.
   if (rec.day !== status.day) {
     const fresh = await deps.load(rec.day);
-    return fresh == null ? { kind: "unavailable" } : { kind: "ok", question: fresh };
+    return fresh == null ? { kind: "unavailable" } : { kind: "ok", question: fresh, day: rec.day };
   }
-  return { kind: "ok", question };
+  return { kind: "ok", question, day: rec.day };
 }

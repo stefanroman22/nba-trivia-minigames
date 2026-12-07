@@ -316,8 +316,9 @@ There are **two kinds of data**, handled very differently:
   `GameSession` row behind it. (Until 2026-08-29 it could: the client sent its own total and the
   server added it, so anyone could have topped the leaderboard with a single request.)
 - **Rate limits** on the endpoints worth abusing: sign-in 30/hour, sign-up 10/hour, token refresh
-  60/hour, score submission 60/hour — counted per account when signed in, per IP when not.
-  Password guessing used to be unlimited.
+  60/hour, score submission 60/hour — counted per account when signed in, per IP when not. Token
+  refresh is counted per account too (the account its refresh token belongs to), so many players
+  behind one school or office address don't share one allowance. Password guessing used to be unlimited.
 - **Sessions can't be extended forever.** Refresh tokens rotate, but each carries the *original*
   sign-in time, and refreshing is refused 90 days after that first sign-in no matter how active
   the player has been.
@@ -336,17 +337,26 @@ There are **two kinds of data**, handled very differently:
   process, so limits would quietly stop applying. The app picks Redis when `REDIS_URL` is set and
   a database-backed cache otherwise — never in-memory in production. This is the one setting here
   whose failure mode is invisible, so don't "simplify" it.
-- **Score farming is bounded, not eliminated.** The cap and the rate limit together allow at most
-  60,000 points/hour on one account (versus unbounded before), and every submission leaves an
-  audit row. Closing the gap fully means scoring games on the server rather than trusting a
+- **Score farming is bounded, not eliminated.** Solo: the per-game cap (at most 300 points for a
+  repeatable game; Wordle and Contexto pay once a day) and the 60-an-hour submission limit allow about
+  18,000 points/hour on one account. Online: the relay credits finished 1v1 rounds, and each account is
+  paid for at most 60 rounds in any rolling hour (`trivia/awarding.py` `MATCH_CREDITS_PER_HOUR`; a round
+  past that is still recorded but pays 0): at most ~21,000/hour (60 x Contexto's 350, the highest
+  online cap). Before 2026-12 online rounds had no bound, so two accounts matched against each other
+  could farm the board. The relay also counts a positive score as 0 when it arrives sooner after the
+  round was dealt than the game can be finished (`multiplayer_server/src/index.js` `MIN_FINISH_MS`).
+  Every submission leaves an audit row. Closing the gap fully means scoring games on the server rather than trusting a
   finished score — a bigger project, deliberately not done yet.
 - Sign-in tells you whether an account exists ("no account matches" vs "incorrect password"),
   which leaks which emails are registered. Kept because the *"Several players use that name"*
   message genuinely needs to say that; the rate limit is what makes it hard to exploit.
 - The **multiplayer server verifies identity through Django** (`GET /api/me/` with the player's access
   token, cached 60 s), so a ban takes effect within a minute. It never trusts game objects or page
-  links from a client (rebuilt from the game id) and bounds scores, but match results still never
-  touch account points: scores come from the browser, so a modified client can always win a round game.
+  links from a client (rebuilt from the game id) and clamps scores. Random 1v1 results **do** add account
+  points: the relay posts each finished round to `/trivia/multiplayer-result/` with a shared secret, and
+  Django credits it like a solo game (same per-game caps, hidden games pay nothing) within the hourly bound
+  above; friend rooms never pay. Scores still come from the browser, so a modified client can always
+  claim a round's maximum.
 
 ---
 

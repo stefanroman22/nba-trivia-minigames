@@ -85,7 +85,7 @@ export const games: Game[] = [
     tag: "PREDICT",
     description: "Pick the winner between two teams from a real NBA playoff series.",
     seoDescription: "Guess the winner of real NBA playoff series. Two teams from a historic matchup, five rounds, 20 points per correct call. Free NBA trivia in your browser.",
-    intro: "Travel back through historic NBA Finals and prove your memory of who lifted the trophy.",
+    intro: "Travel back through historic NBA playoff series and prove you remember who came out on top.",
     rules: [
       { n: "1", t: "Two teams from a real playoff series are shown each round." },
       { n: "2", t: "Tap the team you think won that series." },
@@ -146,18 +146,18 @@ export const games: Game[] = [
     name: "Guess the MVP",
     tag: "LEGENDS",
     description: "Every season had a king. Name him.",
-    seoDescription: "Name the NBA MVP for each season shown. Five seasons, 20 points per correct answer. A free NBA MVP trivia quiz, playable in your browser.",
-    intro: "Legends are made in the regular season. Recall who dominated each year.",
+    seoDescription: "Name the NBA MVP, Finals MVP or other award winner for each season shown. Five seasons, 20 points per correct answer. A free NBA awards trivia quiz.",
+    intro: "Legends collect the hardware. Recall who took each award, season by season.",
     rules: [
-      { n: "1", t: "A specific season is shown." },
-      { n: "2", t: "Choose the player who won MVP that year." },
+      { n: "1", t: "A season and an award: MVP, Finals MVP, Defensive Player, Rookie or Sixth Man." },
+      { n: "2", t: "Choose the player who won it that year." },
       { n: "3", t: "5 seasons. 20 points per correct answer." },
     ],
     instruction: `
       <div class="space-y-2">
-        <p>Legends are made in the regular season. Can you recall who dominated the league?</p>
+        <p>Legends collect the hardware. Can you recall who took home each award?</p>
         <ul class="list-disc pl-5 text-sm text-left">
-          <li><strong>Goal:</strong> Select the player who won the MVP award for the specific year displayed.</li>
+          <li><strong>Goal:</strong> Select the player who won the award shown (MVP, Finals MVP, Defensive Player, Rookie of the Year or Sixth Man) for that season.</li>
           <li><strong>Format:</strong> 5 seasons per game.</li>
           <li><strong>Reward:</strong> 20 points per correct answer.</li>
         </ul>
@@ -201,6 +201,7 @@ export const games: Game[] = [
     urlPath: "/starting-five",
     pointsPerCorrect: 60,
     maxPoints: 300,
+    roundsLabel: "1 lineup · 3 lives",
     fetchData: () => fetchGamePool("starting-five", 1),
     handleError: handleErrorDefault,
   },
@@ -231,10 +232,11 @@ export const games: Game[] = [
     loadingMessage: "Fetching NBA game...",
     backgroundImage: `url('${wordleBg.src}')`,
     urlPath: "/wordle",
-    pointsPerCorrect: 10,
+    pointsPerCorrect: 100,
     maxPoints: 500,
     // One play per day, server-gated — see src/utils/wordleDaily.ts. Unlike
     // every other single-player game, this is NOT a locally-sampled pool.
+    roundsLabel: "Daily · 5 guesses",
     fetchData: () => playWordleDaily(),
     handleError: handleErrorDefault,
   },
@@ -266,6 +268,7 @@ export const games: Game[] = [
     urlPath: "/fan-favorites",
     pointsPerCorrect: 50,
     maxPoints: 200,
+    roundsLabel: "1 survey",
     fetchData: () => fetchGamePool("fan-favorites", 1),
     handleError: handleErrorDefault,
   },
@@ -296,6 +299,7 @@ export const games: Game[] = [
     urlPath: "/heatmap",
     pointsPerCorrect: 50,
     maxPoints: 300,
+    roundsLabel: "1 board",
     fetchData: () => fetchGamePool("heatmap", 1),
     handleError: handleErrorDefault,
     hidden: true,
@@ -327,6 +331,7 @@ export const games: Game[] = [
     urlPath: "/connections",
     pointsPerCorrect: 50,
     maxPoints: 200,
+    roundsLabel: "1 board",
     fetchData: () => fetchGamePool("connections", 1),
     handleError: handleErrorDefault,
     hidden: true,
@@ -359,6 +364,7 @@ export const games: Game[] = [
     urlPath: "/career-path",
     pointsPerCorrect: 40,
     maxPoints: 200,
+    roundsLabel: "1 career",
     fetchData: () => fetchQuestion("career-path"),
     handleError: handleErrorDefault,
   },
@@ -389,6 +395,7 @@ export const games: Game[] = [
     urlPath: "/nba-grid",
     pointsPerCorrect: 30,
     maxPoints: 270,
+    roundsLabel: "9 cells · 9 guesses",
     fetchData: () => fetchGamePool("nba-grid", 1),
     handleError: handleErrorDefault,
     hidden: true,
@@ -421,6 +428,7 @@ export const games: Game[] = [
     urlPath: "/who-are-ya",
     pointsPerCorrect: 30,
     maxPoints: 250,
+    roundsLabel: "1 player · 8 guesses",
     fetchData: () => fetchQuestion("who-are-ya"),
     handleError: handleErrorDefault,
   },
@@ -429,20 +437,21 @@ export const games: Game[] = [
     name: "NBA Tic-Tac-Toe",
     tag: "DUEL",
     description: "A more complex tic-tac-toe game.",
-    seoDescription: "NBA Tic-Tac-Toe: claim each square by naming a player who fits its row and column. Get three in a row to win. Free NBA grid trivia in your browser.",
-    intro: "The PvP flagship. Out-think your opponent cell by cell.",
+    seoDescription: "NBA Tic-Tac-Toe: claim each square by naming a player who fits its row and column. Fill the board solo or get three in a row online. Free NBA grid trivia.",
+    intro: "Tic-tac-toe where every cell is an NBA riddle. Fill the board solo, or duel someone online.",
     rules: [
-      { n: "1", t: "On your turn, claim a cell by naming a player who fits its row + column." },
-      { n: "2", t: "25 seconds per turn; 3 steals each to retake an occupied cell." },
-      { n: "3", t: "Three in a row wins the duel." },
+      { n: "1", t: "Pick a cell, then name a player who fits its row + column. Each player once." },
+      { n: "2", t: "Fill all 9 cells in 3 minutes. 30 points a cell, 300 for the full board." },
+      { n: "3", t: "Online it's a duel: 25s turns, 3 steals each, three in a row wins." },
     ],
     instruction: `
       <div class="space-y-2">
-        <p>Tic-tac-toe where every cell is an NBA riddle. Beat the clock and your opponent.</p>
+        <p>Tic-tac-toe where every cell is an NBA riddle. Fill the board before the clock runs out.</p>
         <ul class="list-disc pl-5 text-sm text-left">
-          <li><strong>Goal:</strong> Claim three cells in a row by naming valid players.</li>
-          <li><strong>Turns:</strong> 25s each; time out and the turn passes.</li>
-          <li><strong>Steals:</strong> 3 per player. Retake a cell with a different valid answer.</li>
+          <li><strong>Goal:</strong> Fill all 9 cells by naming a valid player for each; a player counts once.</li>
+          <li><strong>Clock:</strong> 3 minutes for the board.</li>
+          <li><strong>Reward:</strong> 30 points per cell, 300 for a full board.</li>
+          <li><strong>Online:</strong> a duel. 25s turns, 3 steals each, three in a row wins.</li>
         </ul>
         <p class="text-xs italic mt-2">Press 'Play' to begin the challenge!</p>
       </div>
@@ -457,6 +466,7 @@ export const games: Game[] = [
       { key: "medium", label: "Medium" },
       { key: "hard", label: "Hard" },
     ],
+    roundsLabel: "1 board · 3 min",
     fetchData: (opts) => fetchQuestion("tictactoe", undefined, opts?.difficulty),
     handleError: handleErrorDefault,
   },
@@ -487,6 +497,7 @@ export const games: Game[] = [
     urlPath: "/bingo",
     pointsPerCorrect: 10,
     maxPoints: 200,
+    roundsLabel: "1 card",
     fetchData: () => fetchGamePool("bingo", 1),
     handleError: handleErrorDefault,
     hidden: true,
@@ -520,6 +531,7 @@ export const games: Game[] = [
     pointsPerCorrect: 10,
     maxPoints: 350,
     // One play per Paris day, server-gated like Wordle — see src/utils/wordleDaily.ts.
+    roundsLabel: "Daily puzzle",
     fetchData: () => playContextoDaily(),
     handleError: handleErrorDefault,
   },
@@ -550,6 +562,7 @@ export const games: Game[] = [
     urlPath: "/pack-five",
     pointsPerCorrect: 20,
     maxPoints: 220,
+    roundsLabel: "11 cards",
     fetchData: () => fetchWholePool("players-index"),
     handleError: handleErrorDefault,
     hidden: true,
@@ -612,6 +625,7 @@ export const games: Game[] = [
     urlPath: "/imposter",
     pointsPerCorrect: 0,
     maxPoints: 0,
+    roundsLabel: "3+ players",
     fetchData: () => fetchQuestion("imposter"),
     handleError: handleErrorDefault,
     hidden: true,

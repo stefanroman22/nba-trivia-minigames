@@ -9,7 +9,7 @@ import { BACKEND_ORIGIN } from "../configurations/backend";
 import { apiFetch } from "../utils/Api";
 import { fetchWholePool } from "../utils/pool";
 import { matchAnswer, normalizeAnswer } from "../utils/answerMatch";
-import { nbaTeams } from "../constants/nbaTeams";
+import { formerNbaTeams, nbaTeams } from "../constants/nbaTeams";
 import { nbaCoaches } from "../constants/nbaCoaches";
 import { nbaSeasons } from "../utils/seasons";
 import { FAN_FAVORITES_MAX, fanFavoritesScore } from "../utils/gameScoring";
@@ -30,6 +30,14 @@ interface GuessEntry {
   correct: boolean;
   elapsed_ms: number;
 }
+
+/** Team boards may name a former franchise (ff-024 "New Orleans Hornets"), so their list carries those too. */
+const TEAM_SUGGESTIONS = [...nbaTeams, ...formerNbaTeams];
+
+/** "2025-03-14" read as a calendar day: the date-only string parses as UTC midnight, so it is formatted in UTC
+ *  too, or every timezone west of UTC shows the day before. */
+const surveyDateLabel = (date: string) =>
+  new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavoritesProps) {
   const [revealed, setRevealed] = useState<Record<number, boolean>>({});
@@ -101,19 +109,18 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
     };
   }, []);
 
-  // Category-aware autocomplete pool. Always union this board's own answer
-  // names so every correct answer is findable (covers relocated teams, etc.).
+  // Category-aware autocomplete pool, the same list for every board of a category: never this board's
+  // own answers, which would point at them (a name that only shows up on its own board is an answer). A board
+  // answer missing from its list is added to the list (nbaCoaches, formerNbaTeams), so it stays findable.
   // Unknown category — or the player pool still loading — falls back to
   // free-text (empty list => AutoCompleteInput shows no dropdown).
   const suggestions = useMemo(() => {
     if (!question) return [];
-    let base: string[] | null = null;
-    if (question.category === "player") base = playerPool.length ? playerPool : null;
-    else if (question.category === "team") base = nbaTeams;
-    else if (question.category === "coach") base = nbaCoaches;
-    else if (question.category === "season") base = nbaSeasons;
-    if (!base) return [];
-    return Array.from(new Set([...base, ...question.answers.map((a) => a.answer)]));
+    if (question.category === "player") return playerPool;
+    if (question.category === "team") return TEAM_SUGGESTIONS;
+    if (question.category === "coach") return nbaCoaches;
+    if (question.category === "season") return nbaSeasons;
+    return [];
   }, [question, playerPool]);
 
   /** The answer review handed back with the score: the whole board, hits marked. */
@@ -123,9 +130,7 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
           game: "fan-favorites",
           qid: question.qid,
           prompt: question.prompt,
-          asked: `On ${question.survey_date
-            ? new Date(question.survey_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
-            : "survey day"}, we asked 100 NBA fans to name…`,
+          asked: `On ${question.survey_date ? surveyDateLabel(question.survey_date) : "survey day"}, we asked 100 NBA fans to name…`,
           answers: question.answers.map((a, i) => ({ answer: a.answer, count: a.count, hit: !!hits[i] })),
         }
       : undefined;
@@ -145,6 +150,8 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
     apiFetch(`${BACKEND_ORIGIN}/trivia/log-guesses/`, {
       method: "POST",
       body: JSON.stringify({ game: "fan-favorites", entries }),
+      // keepalive lets the request outlive the page when the flush runs on unmount/navigation.
+      keepalive: true,
     }).catch(() => { /* analytics only */ });
   };
 
@@ -227,9 +234,7 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
   if (!question.answers || question.answers.length === 0)
     return <p style={{ color: "var(--muted)" }}>No survey data available.</p>;
 
-  const surveyLabel = question.survey_date
-    ? new Date(question.survey_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
-    : "survey day";
+  const surveyLabel = question.survey_date ? surveyDateLabel(question.survey_date) : "survey day";
 
   return (
     <GameFrame>
@@ -242,7 +247,7 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
 
       <GameFrame.Board>
       {/* Lives */}
-      <div className="ff-lives" aria-label={`${numberLifes} lives left`}>
+      <div className="ff-lives" role="img" aria-label={`${numberLifes} lives left`}>
         {[...Array(3)].map((_, i) => {
           const alive = i < numberLifes;
           return (

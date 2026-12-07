@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import SubmitGuessPopup from "../components/SubmitGuessPopUp";
+import EndSequence, { type EndSequencePhase } from "../components/EndSequence";
+import ScorePanel from "../components/ScorePanel";
 import { Button, GameFrame, Spinner } from "../components/ui";
 import { BACKEND_ORIGIN } from "../configurations/backend";
 import { apiFetch } from "../utils/Api";
@@ -11,6 +13,8 @@ import "../styles/ConnectionsGame.css";
 export interface ConnectionsGameProps {
   gameInfo: ConnectionsBoard[];
   onGameEnd: OnGameEnd;
+  onPlayAgain?: () => void;
+  onClose?: () => void;
   turn?: unknown;
   onTurnAction?: (a: unknown) => void;
   multiplayer?: boolean;
@@ -68,7 +72,10 @@ const shuffle = (arr: string[]) => {
 interface SolvedGroup { idx: number; label: string; difficulty: number; members: string[]; }
 interface GuessEntry { question_id: string; answer: string; correct: boolean; elapsed_ms: number; }
 
-function ConnectionsGame({ gameInfo, onGameEnd, multiplayer }: ConnectionsGameProps) {
+/** One wrong selection, order-free, so the same four tiles picked in another order are the same guess. */
+const selectionKey = (picked: string[]) => [...picked].sort().join("|");
+
+function ConnectionsGame({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplayer }: ConnectionsGameProps) {
   const board = gameInfo && gameInfo.length > 0 ? gameInfo[0] : null;
 
   const [order, setOrder] = useState<string[]>([]);
@@ -77,11 +84,19 @@ function ConnectionsGame({ gameInfo, onGameEnd, multiplayer }: ConnectionsGamePr
   const [hearts, setHearts] = useState(START_HEARTS);
   const [finished, setFinished] = useState(false);
   const [popup, setPopup] = useState({ show: false, text: "", color: "" });
+  // End in place: the board stays (the reveal is the payoff); the action row fades controls → loader → score.
+  const [bottomPhase, setBottomPhase] = useState<EndSequencePhase>("input");
+  const [endState, setEndState] = useState<{ score: number; win: boolean } | null>(null);
 
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const guessLogRef = useRef<GuessEntry[]>([]);
   const startRef = useRef(Date.now());
   const endedRef = useRef(false);
+  // Set the moment the result is decided (board cleared or last heart spent), before React re-renders with
+  // `finished`, so no guess can land during the loss reveal.
+  const decidedRef = useRef(false);
+  // Wrong selections already paid for: the same four again cost nothing ("Already tried").
+  const wrongTriesRef = useRef<Set<string>>(new Set());
   const reduce = useReducedMotion();
 
   const later = (fn: () => void, ms: number) => { timersRef.current.push(setTimeout(fn, ms)); };
@@ -96,6 +111,8 @@ function ConnectionsGame({ gameInfo, onGameEnd, multiplayer }: ConnectionsGamePr
     apiFetch(`${BACKEND_ORIGIN}/trivia/log-guesses/`, {
       method: "POST",
       body: JSON.stringify({ game: "connections", entries }),
+      // keepalive lets the request outlive the page when the flush runs on unmount/navigation.
+      keepalive: true,
     }).catch(() => { /* analytics only */ });
   };
 
@@ -108,8 +125,12 @@ function ConnectionsGame({ gameInfo, onGameEnd, multiplayer }: ConnectionsGamePr
     setHearts(START_HEARTS);
     setFinished(false);
     setPopup({ show: false, text: "", color: "" });
+    setBottomPhase("input");
+    setEndState(null);
     guessLogRef.current = [];
     endedRef.current = false;
+    decidedRef.current = false;
+    wrongTriesRef.current = new Set();
     startRef.current = Date.now();
   }, [board]);
 
@@ -122,7 +143,7 @@ function ConnectionsGame({ gameInfo, onGameEnd, multiplayer }: ConnectionsGamePr
   };
 
   const toggleTile = (name: string) => {
-    if (finished) return;
+    if (finished || decidedRef.current) return;
     setSelected((prev) => {
       if (prev.includes(name)) return prev.filter((n) => n !== name);
       if (prev.length >= 4) return prev; // hard cap at 4
@@ -130,16 +151,25 @@ function ConnectionsGame({ gameInfo, onGameEnd, multiplayer }: ConnectionsGamePr
     });
   };
 
-  // onGameEnd exactly once (endedRef guard + timersRef cleared on unmount/reset).
+  // onGameEnd exactly once (endedRef guard + timersRef cleared on unmount/reset), in place (Rule 7.3): the
+  // solved and revealed bars stay, and the score replaces the controls under them.
   const endGame = (solvedIdx: number[]) => {
     if (endedRef.current) return;
     endedRef.current = true;
+    decidedRef.current = true;
     setFinished(true);
+    setBottomPhase("loader");
     sendGuessLog();
     const review: AnswerReview | undefined = board
       ? { game: "connections", groups: board.groups.map((g, i) => ({ ...g, solved: solvedIdx.includes(i) })) }
       : undefined;
-    later(() => onGameEnd?.(POINTS_PER_GROUP * solvedIdx.length, { review }), 300);
+    const finalScore = POINTS_PER_GROUP * solvedIdx.length;
+    const win = !!board && solvedIdx.length === board.groups.length;
+    later(() => {
+      onGameEnd?.(finalScore, { inPlace: true, review });
+      setEndState({ score: finalScore, win });
+      setBottomPhase("score");
+    }, 300);
   };
 
   const revealRemaining = (currentSolved: SolvedGroup[]) => {
@@ -161,7 +191,7 @@ function ConnectionsGame({ gameInfo, onGameEnd, multiplayer }: ConnectionsGamePr
   };
 
   const handleSubmit = () => {
-    if (finished || selected.length !== 4 || !board) return;
+    if (finished || decidedRef.current || selected.length !== 4 || !board) return;
     const solvedIdxSet = new Set(solved.map((s) => s.idx));
     const { matchIdx, bestOverlap } = evaluateGuess(selected, board.groups, solvedIdxSet);
     const elapsed = Date.now() - startRef.current;
@@ -175,6 +205,7 @@ function ConnectionsGame({ gameInfo, onGameEnd, multiplayer }: ConnectionsGamePr
       setOrder((prev) => prev.filter((t) => !g.members.includes(t)));
       setSelected([]);
       if (nextSolved.length === 4) {
+        decidedRef.current = true;
         flash("Solved! Board cleared", "var(--good)");
         endGame(nextSolved.map((s) => s.idx));
       } else {
@@ -183,12 +214,25 @@ function ConnectionsGame({ gameInfo, onGameEnd, multiplayer }: ConnectionsGamePr
       return;
     }
 
+    // The same wrong four again: already paid for, so it costs nothing.
+    const tryKey = selectionKey(picked);
+    if (wrongTriesRef.current.has(tryKey)) {
+      setSelected([]);
+      flash("Already tried", "var(--muted)");
+      return;
+    }
+    wrongTriesRef.current.add(tryKey);
+
     // Wrong group: -1 heart, "One away!" when exactly 3/4 belong to one unsolved group.
     guessLogRef.current.push({ question_id: board.qid, answer: picked.join(" | "), correct: false, elapsed_ms: elapsed });
-    const nextHearts = hearts - 1;
+    const nextHearts = Math.max(0, hearts - 1);
     setHearts(nextHearts);
     setSelected([]);
     if (nextHearts <= 0) {
+      // The last heart: the board locks now, while the unsolved groups reveal, and the loader takes the controls' place.
+      decidedRef.current = true;
+      setFinished(true);
+      setBottomPhase("loader");
       flash(bestOverlap === 3 ? "One away!" : "Not a group", "var(--bad)");
       revealRemaining(solved);
     } else {
@@ -210,7 +254,7 @@ function ConnectionsGame({ gameInfo, onGameEnd, multiplayer }: ConnectionsGamePr
       <GameFrame.Status
         left={<GameFrame.Label>FIND FOUR GROUPS</GameFrame.Label>}
         right={
-          <span className="cn-hearts" aria-label={`${hearts} of ${START_HEARTS} hearts left`}>
+          <span className="cn-hearts" role="img" aria-label={`${hearts} of ${START_HEARTS} hearts left`}>
             {[...Array(START_HEARTS)].map((_, i) => {
               const alive = i < hearts;
               return (
@@ -276,29 +320,44 @@ function ConnectionsGame({ gameInfo, onGameEnd, multiplayer }: ConnectionsGamePr
         </div>
       </GameFrame.Board>
 
-      {/* Controls: Deselect always; Shuffle hidden in multiplayer (spec) */}
+      {/* Controls: Deselect always; Shuffle hidden in multiplayer (spec) → loader → score (EndSequence) */}
       <GameFrame.Action>
-        <div className="cn-controls">
-          {!multiplayer && (
-            <Button
-              size="sm" variant="secondary"
-              onClick={() => setOrder((prev) => shuffle(prev))}
-              disabled={finished || order.length === 0}
-            >
-              Shuffle
-            </Button>
-          )}
-          <Button
-            size="sm" variant="secondary"
-            onClick={() => setSelected([])}
-            disabled={finished || selected.length === 0}
-          >
-            Deselect
-          </Button>
-          <Button size="sm" onClick={handleSubmit} disabled={!canSubmit}>
-            Submit
-          </Button>
-        </div>
+        <EndSequence
+          phase={bottomPhase}
+          input={
+            <div className="cn-controls">
+              {!multiplayer && (
+                <Button
+                  size="sm" variant="secondary"
+                  onClick={() => setOrder((prev) => shuffle(prev))}
+                  disabled={finished || order.length === 0}
+                >
+                  Shuffle
+                </Button>
+              )}
+              <Button
+                size="sm" variant="secondary"
+                onClick={() => setSelected([])}
+                disabled={finished || selected.length === 0}
+              >
+                Deselect
+              </Button>
+              <Button size="sm" onClick={handleSubmit} disabled={!canSubmit}>
+                Submit
+              </Button>
+            </div>
+          }
+          score={
+            <ScorePanel
+              score={endState?.score ?? 0}
+              outOf={POINTS_PER_GROUP * 4}
+              label={endState?.win ? "Board cleared!" : undefined}
+              won={endState?.win}
+              onPlayAgain={onPlayAgain}
+              onClose={onClose}
+            />
+          }
+        />
       </GameFrame.Action>
 
       <SubmitGuessPopup show={popup.show} text={popup.text} color={popup.color} />

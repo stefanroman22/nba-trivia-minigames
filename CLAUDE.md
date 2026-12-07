@@ -61,6 +61,15 @@ This covers every PR to `dev` or `main`, follow-up fixes included, and the skill
 then stop and report what is ready to go where. (The unattended team pipeline and the weekly
 checker run keep their own documented flows: they have no owner in the loop.)
 
+**Exception — the owner review (owner, 2026-12-07).** In the unattended team pipeline an owner
+agent (`stefan`) reviews every finished card. A card it approves ships to `dev` with the commit
+trailer `Owner-Review: agent <patch id>`, and when every commit `main` lacks carries such a trailer, `dev` is
+promoted to `main` automatically (`auto-promote.yml`). A card it cannot clear in three
+reviews, or that touches an owner-only surface (legal, ads, auth, migrations, the relay, CI, game
+data, motion timings), is held on `review/<slug>` for the owner. Never add that trailer by hand, and
+never in a session with the owner: session work has no trailer, so it waits for the owner's promote
+as before. Switch: `ownerGate.autoPromote` in `.claude/team/config.json`. `docs/team/PIPELINE.md` §17.
+
 When the owner asks for `dev`:
 1. Push the feature branch, open the PR to `dev` (`gh pr create --base dev`), and wait
    for the checks (`gh pr checks <n> --watch`). `gh` must be on the `stefanroman22` account.
@@ -72,8 +81,9 @@ When the owner asks for `dev`:
 Promotion to `main`/production only happens when the owner explicitly asks for it in the
 conversation (e.g. "promote this", "ship it to prod", "push dev to main") or runs the "Promote dev
 to main" workflow themselves. `.github/workflows/dev-ci.yml`'s promote job runs **only** on a
-manual `workflow_dispatch` (`gh workflow run dev-ci.yml` or "Run workflow" in the Actions tab) — a
-push or PR merge into `dev` no longer auto-promotes for anyone, human, Claude, or the team pipeline.
+`workflow_dispatch` (`gh workflow run dev-ci.yml` or "Run workflow" in the Actions tab). A push or
+PR merge into `dev` does not promote by itself; the one automatic dispatcher is `auto-promote.yml`,
+and only for a `dev` whose every new commit the owner review cleared (see the exception above).
 
 Once promotion is explicitly requested, follow the `promote-to-prod` skill
 (`.claude/skills/promote-to-prod/SKILL.md`) — trigger, watch both deploys, verify production,
@@ -114,9 +124,13 @@ common way a new or edited game ends up inconsistent with the rest of the app.
 | `docs/CREDENTIALS.md` | creating/rotating any token — expiry dates, blast radius, rotation steps (update it in the same commit) |
 | `docs/games/MASTER_PLAN.md` | adding a new game or checking what's already shipped/planned |
 | `.claude/README.md` | changing the coding-agent model/effort profile |
-| `docs/team/PIPELINE.md` | operating or debugging the autonomous team pipeline |
+| `docs/team/PIPELINE.md` | operating or debugging the autonomous team pipeline (§12 Slack, §14 models, §17 owner gate and auto-promotion) |
+| `docs/team/PROMPT_STANDARD.md` | writing a card, a ticket, a brief or a prompt for another agent |
+| `docs/team/OWNER_PROFILE.md` | judging whether the owner would accept a change (the owner agent's evidence base) |
 | `docs/ui-check/README.md` | running UI audits or fixing UI-check findings |
 | `docs/logic-check/README.md` | running Logic Check (API, socket, page status), fixing its findings, or the nightly `nba-checks` run and its block/catch-up channel |
+| `docs/marketing/README.md` | the marketing team: the weekly run, its tickets, the owner decisions (D1–D9), ads readiness |
+| `docs/testers/README.md` | the daily smoke (`npm run smoke`), when each scheduled check runs, or why a scheduled run was skipped |
 | `docs/CACHING_SCALING_PLAN.md` | deciding whether friends/leaderboard data needs Redis caching, or touching `users/leaderboard.py`/`users/friends.py`'s query shape |
 
 ## Coding engines & profiles
@@ -126,7 +140,7 @@ model policy (which work goes to fable/opus/sonnet/haiku) is `docs/team/PIPELINE
 ## Autonomous team pipeline
 An unattended pipeline turns Notion task cards into commits on `dev` (check cards with
 `Target = main`: on `main`, see Shipping): intake → classify → brief →
-[plan] → build → verify → QA → review → ship, run headlessly via the `team-run` skill (a scheduled
+[plan] → build → verify → QA → review → owner review → ship, run headlessly via the `team-run` skill (a scheduled
 cloud routine, plus `npm run team` on demand). The mechanical steps are scripts in `scripts/team/`;
 agents work from one generated brief per card (`.team/run/<slug>/brief.md`) and are resumed, not
 respawned, when a gate fails. Notion is the control surface — write cards and set `Status = To Do`.

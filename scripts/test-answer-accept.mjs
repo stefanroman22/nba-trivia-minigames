@@ -15,7 +15,7 @@ register("data:text/javascript," + encodeURIComponent(`
 const { buildNameLookup, pickGuessId } = await import("../src/utils/questions.ts");
 const { matchAnswer, nameKey, sameName } = await import("../src/utils/answerMatch.ts");
 const { nbaTeams, teamAnswerAliases } = await import("../src/constants/nbaTeams.ts");
-const { lineupSlots, placeGuess } = await import("../src/utils/startingFive.ts");
+const { foundAgain, lineupSlots, placeGuess } = await import("../src/utils/startingFive.ts");
 const { acceptedAnswers, idsHitWinner } = await import("../src/utils/awardSeasons.ts");
 
 const NAMES = [
@@ -173,6 +173,35 @@ test("Starting Five: a real player's name never fills another player's card", ()
   assert.equal(placeGuess(bagley, "PG", "Gary Payton II", {}, KNOWN), null);
 });
 
+test("Starting Five: retyping a starter already found, on any card, is 'Already found', never a lost life", () => {
+  const found = { SF: "Tim Hardaway Jr.", PG: "Kyle Lowry" };
+  // The renderer asks placeGuess first: a found starter is no new find…
+  assert.equal(placeGuess(LINEUP, "PF", "Tim Hardaway Jr.", found, KNOWN), null);
+  // …and foundAgain then names him, so the guess is neutral instead of wrong.
+  assert.equal(foundAgain("Tim Hardaway Jr.", found, KNOWN), "Tim Hardaway Jr.");
+  assert.equal(foundAgain("tim hardaway jr", found, KNOWN), "Tim Hardaway Jr.", "the same spelling rules as a find");
+  assert.equal(foundAgain("Kyle Lowry", found, KNOWN), "Kyle Lowry", "typed on another family's card");
+  assert.equal(foundAgain("Jimmy Butler", found, KNOWN), null, "a starter still to find is not 'already found'");
+  assert.equal(foundAgain("Tim Hardaway", found, KNOWN), null, "the father is another real player: still a wrong guess");
+  assert.equal(foundAgain("Dwyane Wade", found, KNOWN), null);
+  assert.equal(foundAgain("Kyle Lowry", {}, KNOWN), null, "nothing found yet");
+});
+
+test("Tic-Tac-Toe solo: a cell takes the player the typed name means, the fitting unused namesake first", () => {
+  // TicTacToe.tsx handleSoloSubmit: resolveIds, then the first id that fits the cell and is unused, else the first.
+  const pick = (typed, valid, used = new Set()) => {
+    const ids = lookup.resolveIds(typed);
+    return ids.find((x) => valid.includes(x) && !used.has(x)) ?? ids[0] ?? null;
+  };
+  assert.equal(pick("Gary Payton", [1627780]), 56, "the father, who does not fit: never claims the son's cell");
+  assert.equal(pick("Tim Hardaway", [203501]), 896, "same for Tim Hardaway / Jr.");
+  assert.equal(pick("Gary Payton II", [1627780]), 1627780);
+  assert.equal(pick("Bobby Portis", [1626171]), 1626171, "no father: the suffix-less name still finds him");
+  assert.equal(pick("Eddie Johnson", [77144]), 77144, "namesakes: the one who fits");
+  assert.equal(pick("Eddie Johnson", [698, 77144], new Set([698])), 77144, "namesakes: the one not used yet");
+  assert.equal(pick("Nobody Here", [56]), null);
+});
+
 const mvpRight = (guess, row) => idsHitWinner(row, lookup.resolveIds(guess)) || matchAnswer(guess, acceptedAnswers(row)) >= 0;
 const mvp1971 = {
   season: "1970-71", mvp: "Kareem Abdul-Jabbar", award: "MVP", prompt: "Who was the MVP in 1970-71?",
@@ -229,4 +258,20 @@ test("Career Path: the father's exact name is not the son", () => {
   assert.ok(!careerRight("Tim Hardaway", { person_id: 203501, full_name: "Tim Hardaway Jr.", aliases: [] }));
   assert.ok(!careerRight("Jaren Jackson", { person_id: 1628991, full_name: "Jaren Jackson Jr.", aliases: [] }));
   assert.ok(careerRight("Gary Payton", { person_id: 56, full_name: "Gary Payton", aliases: [] }));
+});
+
+test("Fan Favorites / matchAnswer: a space typed for a hyphen, apostrophe or dot still hits the slot", () => {
+  const board = [
+    { answer: "Shai Gilgeous-Alexander", aliases: ["sga"] },
+    { answer: "Shaquille O'Neal", aliases: ["shaq"] },
+    { answer: "K.C. Jones", aliases: ["kc jones"] },
+    { answer: "Karl-Anthony Towns", aliases: [] },
+  ];
+  assert.equal(matchAnswer("Shai Gilgeous Alexander", board), 0);
+  assert.equal(matchAnswer("Shaquille O Neal", board), 1);
+  assert.equal(matchAnswer("shaquille oneal", board), 1);
+  assert.equal(matchAnswer("K C Jones", board), 2);
+  assert.equal(matchAnswer("Karl Anthony Towns", board), 3);
+  assert.equal(matchAnswer("Shai", board), -1, "a partial name is still not an answer");
+  assert.equal(matchAnswer("  ", board), -1);
 });

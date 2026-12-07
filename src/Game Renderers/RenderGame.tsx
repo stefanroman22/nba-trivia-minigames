@@ -1,22 +1,5 @@
-
-import PlayOffSeries from "../Game Renderers/PlayOffSeries"
-import NameLogo from "../Game Renderers/NameLogo"
-import GuessMvps from "../Game Renderers/GuessMvps"
-import StartingFive from "../Game Renderers/StartingFive";
-import Wordle from "../Game Renderers/Wordle";
-import FanFavorites from "../Game Renderers/FanFavorites";
-import HeatmapGame from "../Game Renderers/HeatmapGame";
-import ConnectionsGame from "../Game Renderers/ConnectionsGame";
-import CareerPath from "../Game Renderers/CareerPath";
-import NbaGrid from "../Game Renderers/NbaGrid";
-import WhoAreYa from "../Game Renderers/WhoAreYa";
-import TicTacToe from "../Game Renderers/TicTacToe";
-import BingoGame from "../Game Renderers/BingoGame";
-import Contexto from "../Game Renderers/Contexto";
-import PackFive from "../Game Renderers/PackFive";
-import SuperDraft from "../Game Renderers/SuperDraft";
-import ImposterGame from "../Game Renderers/ImposterGame";
-import WhoWouldWin from "../Game Renderers/WhoWouldWin";
+import type { ReactNode } from "react";
+import { preloadable } from "../utils/preloadable";
 import NoPageFound from "../views/NoPageFound";
 import { getContrastColor } from "../constants/nbaTeamColors";
 import { buttonTeamStyle } from "../constants/styles";
@@ -43,6 +26,61 @@ import type {
   WwwMatchup,
 } from "../types/types";
 
+// Each game's renderer (and its CSS) is its own chunk: a game page ships only the game it plays. A board
+// that mounts before its chunk is in renders a `React.lazy` inside a Suspense showing the caller's loader
+// (preloadable.tsx, which also forgets a failed fetch so the next try is fresh); MiniGame and OnlineMatch
+// preload the chunk during their own loader, so the board normally mounts straight from the loaded module
+// with no extra frame. Renderers never render on the server (the stage is idle there), so the server HTML
+// is unchanged.
+const PlayOffSeries = preloadable(() => import("./PlayOffSeries"));
+const NameLogo = preloadable(() => import("./NameLogo"));
+const GuessMvps = preloadable(() => import("./GuessMvps"));
+const StartingFive = preloadable(() => import("./StartingFive"));
+const Wordle = preloadable(() => import("./Wordle"));
+const FanFavorites = preloadable(() => import("./FanFavorites"));
+const HeatmapGame = preloadable(() => import("./HeatmapGame"));
+const ConnectionsGame = preloadable(() => import("./ConnectionsGame"));
+const CareerPath = preloadable(() => import("./CareerPath"));
+const NbaGrid = preloadable(() => import("./NbaGrid"));
+const WhoAreYa = preloadable(() => import("./WhoAreYa"));
+const TicTacToe = preloadable(() => import("./TicTacToe"));
+const BingoGame = preloadable(() => import("./BingoGame"));
+const Contexto = preloadable(() => import("./Contexto"));
+const PackFive = preloadable(() => import("./PackFive"));
+const SuperDraft = preloadable(() => import("./SuperDraft"));
+const ImposterGame = preloadable(() => import("./ImposterGame"));
+const WhoWouldWin = preloadable(() => import("./WhoWouldWin"));
+
+/** Game id -> its renderer, for preloading (the ids renderGame switches on below). */
+const RENDERERS: Record<string, { preload: () => Promise<void> }> = {
+  "series-winner": PlayOffSeries,
+  "name-logo": NameLogo,
+  "guess-mvps": GuessMvps,
+  "starting-five": StartingFive,
+  wordle: Wordle,
+  "fan-favorites": FanFavorites,
+  heatmap: HeatmapGame,
+  connections: ConnectionsGame,
+  "career-path": CareerPath,
+  "nba-grid": NbaGrid,
+  "who-are-ya": WhoAreYa,
+  tictactoe: TicTacToe,
+  bingo: BingoGame,
+  contexto: Contexto,
+  "pack-five": PackFive,
+  superdraft: SuperDraft,
+  imposter: ImposterGame,
+  "who-would-win": WhoWouldWin,
+};
+
+/** Fetches a game's renderer chunk ahead of its first render. Never rejects: it resolves true once the
+ *  chunk is in (or the game has none to fetch) and false when the fetch failed, so a caller about to spend
+ *  something (Play claiming a daily game) can stop first. A later call tries the chunk again. */
+export function preloadGameRenderer(gameId?: string): Promise<boolean> {
+  const renderer = gameId ? RENDERERS[gameId] : undefined;
+  return renderer ? renderer.preload().then(() => true, () => false) : Promise.resolve(true);
+}
+
 interface RenderGameArgs {
   gameId?: string;
   gameData: GameData[];
@@ -57,6 +95,9 @@ interface RenderGameArgs {
   turn?: unknown;
   onTurnAction?: (a: unknown) => void;
   multiplayer?: boolean;
+  /** Shown only if the board mounts before its code chunk is in: the caller's own loader (the shell's
+   *  loading-phase loader solo, OnlineMatch's online), so the wait looks like the loading it follows. */
+  fallback?: ReactNode;
 }
 
 export const renderGame = ({
@@ -69,11 +110,13 @@ export const renderGame = ({
   turn,
   onTurnAction,
   multiplayer,
+  fallback,
 }: RenderGameArgs) => {
   switch (gameId) {
     case "series-winner":
       return (
         <PlayOffSeries
+          fallback={fallback}
           seriesList={gameData as PlayoffSeries[]}
           pointsPerCorrect={pointsPerCorrect}
           buttonTeamStyle={buttonTeamStyle}
@@ -85,6 +128,7 @@ export const renderGame = ({
     case "name-logo":
       return (
         <NameLogo
+          fallback={fallback}
           seriesList={gameData as NbaTeamLogo[]}
           pointsPerCorrect={pointsPerCorrect}
           onGameEnd={onGameEnd}
@@ -95,6 +139,7 @@ export const renderGame = ({
     case "guess-mvps":
       return (
         <GuessMvps
+          fallback={fallback}
           seasonsList={gameData as MvpSeason[]}
           pointsPerCorrect={pointsPerCorrect}
           onGameEnd={onGameEnd}
@@ -104,6 +149,7 @@ export const renderGame = ({
     case "starting-five":
       return (
         <StartingFive
+          fallback={fallback}
           gameInfo={gameData as StartingFiveGame[]}
           pointsPerCorrect={pointsPerCorrect}
           onGameEnd={onGameEnd}
@@ -116,6 +162,7 @@ export const renderGame = ({
       // Once per day: no onPlayAgain (it would only hit the daily lock).
       return (
         <Wordle
+          fallback={fallback}
           gameInfo={gameData as string[]}
           onGameEnd={onGameEnd}
           onClose={onClose}
@@ -126,6 +173,7 @@ export const renderGame = ({
     case "fan-favorites":
       return (
         <FanFavorites
+          fallback={fallback}
           gameInfo={gameData as FanFavoritesQuestion[]}
           onGameEnd={onGameEnd}
           onPlayAgain={onPlayAgain}
@@ -136,6 +184,7 @@ export const renderGame = ({
     case "heatmap":
       return (
         <HeatmapGame
+          fallback={fallback}
           gameInfo={gameData as HeatmapBoard[]}
           onGameEnd={onGameEnd}
           onPlayAgain={onPlayAgain}
@@ -146,8 +195,11 @@ export const renderGame = ({
     case "connections":
       return (
         <ConnectionsGame
+          fallback={fallback}
           gameInfo={gameData as ConnectionsBoard[]}
           onGameEnd={onGameEnd}
+          onPlayAgain={onPlayAgain}
+          onClose={onClose}
           turn={turn}
           onTurnAction={onTurnAction}
           multiplayer={multiplayer}
@@ -157,6 +209,7 @@ export const renderGame = ({
     case "career-path":
       return (
         <CareerPath
+          fallback={fallback}
           gameInfo={gameData as (CareerPathQuestion | PlayerIndexEntry)[]}
           onGameEnd={onGameEnd}
           onPlayAgain={onPlayAgain}
@@ -167,6 +220,7 @@ export const renderGame = ({
     case "nba-grid":
       return (
         <NbaGrid
+          fallback={fallback}
           gameInfo={gameData as GridConfig[]}
           onGameEnd={onGameEnd}
           onPlayAgain={onPlayAgain}
@@ -177,6 +231,7 @@ export const renderGame = ({
     case "who-are-ya":
       return (
         <WhoAreYa
+          fallback={fallback}
           gameInfo={gameData as (WhoAreYaQuestion | PlayerIndexEntry)[]}
           onGameEnd={onGameEnd}
           onPlayAgain={onPlayAgain}
@@ -187,6 +242,7 @@ export const renderGame = ({
     case "tictactoe":
       return (
         <TicTacToe
+          fallback={fallback}
           gameInfo={gameData as (GridConfig | TicTacToeQuestion)[]}
           onGameEnd={onGameEnd}
           onPlayAgain={onPlayAgain}
@@ -200,6 +256,7 @@ export const renderGame = ({
     case "bingo":
       return (
         <BingoGame
+          fallback={fallback}
           gameInfo={gameData as BingoCard[]}
           onGameEnd={onGameEnd}
         />
@@ -210,6 +267,7 @@ export const renderGame = ({
       // Once per day solo: no onPlayAgain (it would only hit the daily lock).
       return (
         <Contexto
+          fallback={fallback}
           gameInfo={gameData as ContextoQuestion[]}
           onGameEnd={onGameEnd}
           onClose={onClose}
@@ -220,6 +278,7 @@ export const renderGame = ({
     case "pack-five":
       return (
         <PackFive
+          fallback={fallback}
           gameInfo={gameData as PlayerIndexEntry[]}
           onGameEnd={onGameEnd}
         />
@@ -230,6 +289,7 @@ export const renderGame = ({
       // online); `multiplayer` only hides the re-roll and picks the objective rule.
       return (
         <SuperDraft
+          fallback={fallback}
           gameInfo={gameData as SuperDraftQuestion[]}
           onGameEnd={onGameEnd}
           onPlayAgain={onPlayAgain}
@@ -241,6 +301,7 @@ export const renderGame = ({
     case "imposter":
       return (
         <ImposterGame
+          fallback={fallback}
           gameInfo={gameData as ImposterQuestion[]}
           onGameEnd={onGameEnd}
           turn={turn}
@@ -252,6 +313,7 @@ export const renderGame = ({
     case "who-would-win":
       return (
         <WhoWouldWin
+          fallback={fallback}
           gameInfo={gameData as WwwMatchup[]}
           onGameEnd={onGameEnd}
           onPlayAgain={onPlayAgain}

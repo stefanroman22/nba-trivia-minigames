@@ -13,7 +13,7 @@ import { BACKEND_ORIGIN } from "../configurations/backend";
 import { apiFetch } from "../utils/Api";
 import { useNames } from "../hooks/useNames";
 import { buildNameLookup } from "../utils/questions";
-import { matchAnswer } from "../utils/answerMatch";
+import { matchAnswer, normalizeAnswer } from "../utils/answerMatch";
 import { CAREER_PATH_MAX, careerPathScore } from "../utils/gameScoring";
 import type { PlayerIndexEntry, PlayerTeamStint, OnGameEnd, CareerPathQuestion } from "../types/types";
 import "../styles/CareerPath.css";
@@ -71,6 +71,10 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
   const [endState, setEndState] = useState<{ score: number; won: boolean } | null>(null);
   const [showPointsAnimation, setShowPointsAnimation] = useState(false);
   const [popUpInfo, setPopUpInfo] = useState({ Text: "", Color: "" });
+  const [popKey, setPopKey] = useState(0);
+  const popTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Players (or, before the names list is in, typed names) already guessed this round: a repeat costs nothing.
+  const triedRef = useRef<Set<string>>(new Set());
   const guessLogRef = useRef<GuessEntry[]>([]);
   // Every guess this round, for the answer review handed back with the score.
   const guessesRef = useRef<string[]>([]);
@@ -87,6 +91,8 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
   const clearTimers = () => {
     timersRef.current.forEach(clearTimeout);
     timersRef.current = [];
+    if (popTimerRef.current) clearTimeout(popTimerRef.current);
+    popTimerRef.current = null;
   };
 
   // Fire-and-forget guess log (the data flywheel, contract #7).
@@ -124,6 +130,7 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
     setShowPointsAnimation(false);
     guessLogRef.current = [];
     guessesRef.current = [];
+    triedRef.current = new Set();
     startRef.current = Date.now();
     const q = gameInfo?.[0];
     setPlayer(q ? (("player" in q ? q.player : q) as PlayerIndexEntry) : null);
@@ -151,22 +158,40 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
 
   const flashPopup = (text: string, color: string) => {
     setPopUpInfo({ Text: text, Color: color });
+    setPopKey((k) => k + 1); // every answer enters again (Rule 6.1)
     setShowPointsAnimation(true);
-    later(() => setShowPointsAnimation(false), 1500);
+    // One hide timer: a newer answer restarts the window instead of being hidden by the older timer.
+    if (popTimerRef.current) clearTimeout(popTimerRef.current);
+    popTimerRef.current = setTimeout(() => setShowPointsAnimation(false), 1500);
   };
 
   const handleGuessSubmit = () => {
     if (!player || phase !== "playing") return;
     const raw = guess.trim();
     setGuess("");
-    if (!raw) return;
+    if (!normalizeAnswer(raw)) return;
 
     const stints = player.teams.length;
     // The shared lookup forgives spaces for hyphens/dots and a missing suffix; the exact match covers
     // the names list not being loaded yet.
+    const ids = lookup?.resolveIds(raw) ?? [];
     const correct =
-      (lookup?.resolveIds(raw).includes(player.person_id) ?? false) ||
+      ids.includes(player.person_id) ||
       matchAnswer(raw, [{ answer: player.full_name, aliases: player.aliases }]) === 0;
+    if (!correct) {
+      // As in Who Are Ya, Contexto and Tic-Tac-Toe, only a new player costs a guess: text that is no
+      // player (once the names list is in) and a player already tried are neutral no-ops (Rule 6.0).
+      if (names?.length && ids.length === 0) {
+        flashPopup("Not in our player pool", "var(--muted)");
+        return;
+      }
+      const key = ids.length ? `id:${ids[0]}` : `name:${normalizeAnswer(raw)}`;
+      if (triedRef.current.has(key)) {
+        flashPopup("Already tried", "var(--muted)");
+        return;
+      }
+      triedRef.current.add(key);
+    }
     guessLogRef.current.push({
       question_id: String(player.person_id),
       answer: raw,
@@ -238,8 +263,18 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
     }
   };
 
+  // Unplayable round: still a GameFrame (Rule 0).
   if (!gameInfo || gameInfo.length === 0)
-    return <p style={{ color: "var(--muted)" }}>No career data available.</p>;
+    return (
+      <GameFrame>
+        <GameFrame.Board>
+          <div className="cp-state" role="alert">
+            <p className="cp-state-title">No career data available</p>
+            <p className="cp-state-msg">Please try again later.</p>
+          </div>
+        </GameFrame.Board>
+      </GameFrame>
+    );
   if (!player) return <Spinner label="Tracing the career path…" />;
 
   const stints = player.teams.length;
@@ -391,6 +426,7 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
               setValue={(val: string) => setGuess(val)}
               suggestions={suggestions}
               onSubmit={handleGuessSubmit}
+              maxResults={8}
               customStyleInput={{ width: "100%", height: "44px", padding: "0 12px", fontSize: "0.88rem" }}
               customStyleSuggestion={{ fontSize: "0.8rem", maxHeight: "160px", minWidth: "100%" }}
             />
@@ -408,7 +444,7 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
       />
       </GameFrame.Action>
 
-      <SubmitGuessPopup show={showPointsAnimation} text={popUpInfo.Text} color={popUpInfo.Color} />
+      <SubmitGuessPopup show={showPointsAnimation} text={popUpInfo.Text} color={popUpInfo.Color} popKey={popKey} />
     </GameFrame>
   );
 }

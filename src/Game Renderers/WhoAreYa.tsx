@@ -29,17 +29,22 @@ export interface WhoAreYaProps {
   multiplayer?: boolean;
 }
 
+/** A player as this game compares him. The data can lack a position (the names list and the
+ *  question payload both carry `null` for a few dozen players) and a guessed player can lack a
+ *  team, so both are read as possibly missing and shown as "—", never guessed at. */
+type WayaPlayer = Omit<PlayerIndexEntry, "position"> & { position: PlayerIndexEntry["position"] | null };
+
 // A guessed player only ever needs to be compared via person_id/full_name/aliases/
 // position/birth_year/jersey/draft/current-team-abbr (buildFeedback, below) — the
 // rest of PlayerIndexEntry is never read for a guess, so it's filled with harmless
 // placeholders here rather than fetching the whole players-index pool just for this.
-function guessedPlayerAsEntry(entry: NamesEntry): PlayerIndexEntry {
+function guessedPlayerAsEntry(entry: NamesEntry): WayaPlayer {
   return {
     person_id: entry.id,
     full_name: entry.full_name,
     aliases: entry.aliases,
     fame_tier: 4,
-    position: entry.position ?? "G",
+    position: entry.position ?? null,
     height_in: null,
     weight_lb: null,
     birth_year: entry.birth_year,
@@ -104,16 +109,16 @@ export interface FeedbackRow {
   pos: ChipVal; age: ChipVal; jersey: ChipVal; draft: ChipVal;
 }
 
-/** Current team = stint with the greatest start_year (contract: last stint). */
-const currentTeam = (p: PlayerIndexEntry): PlayerTeamStint =>
-  p.teams.reduce((a, b) => (b.start_year >= a.start_year ? b : a), p.teams[0]);
+/** Current team = stint with the greatest start_year (contract: last stint); null with no stint. */
+const currentTeam = (p: WayaPlayer): PlayerTeamStint | null =>
+  p.teams.length ? p.teams.reduce((a, b) => (b.start_year >= a.start_year ? b : a), p.teams[0]) : null;
 
 const posFamily = (pos: PlayerIndexEntry["position"]) => new Set(pos.split("-"));
 const familiesOverlap = (a: PlayerIndexEntry["position"], b: PlayerIndexEntry["position"]) =>
   [...posFamily(a)].some((x) => posFamily(b).has(x));
 
 const THIS_YEAR = new Date().getFullYear();
-const ageOf = (p: PlayerIndexEntry) => (p.birth_year == null ? null : THIS_YEAR - p.birth_year);
+const ageOf = (p: WayaPlayer) => (p.birth_year == null ? null : THIS_YEAR - p.birth_year);
 
 /** Numeric chip: exact=hit, |diff|<=closeWithin=close, arrow points toward the mystery value. */
 function numChip(guessVal: number | null, mysteryVal: number | null, closeWithin: number): ChipVal {
@@ -129,17 +134,19 @@ function numChip(guessVal: number | null, mysteryVal: number | null, closeWithin
   };
 }
 
-function buildFeedback(guess: PlayerIndexEntry, mystery: PlayerIndexEntry): FeedbackRow {
+function buildFeedback(guess: WayaPlayer, mystery: WayaPlayer): FeedbackRow {
   const g = currentTeam(guess);
   const m = currentTeam(mystery);
-  const gMeta = TEAM_META[g.abbr];
-  const mMeta = TEAM_META[m.abbr];
+  const gMeta = g ? TEAM_META[g.abbr] : undefined;
+  const mMeta = m ? TEAM_META[m.abbr] : undefined;
   const confState: ChipState =
     !gMeta || !mMeta ? "na" : gMeta.conference === mMeta.conference ? "hit" : "miss";
   const divState: ChipState =
     !gMeta || !mMeta ? "na" : gMeta.division === mMeta.division ? "hit" : "miss";
+  // A missing position on either side cannot be compared: "na", like a missing age or number.
   const posState: ChipState =
-    guess.position === mystery.position ? "hit"
+    guess.position == null || mystery.position == null ? "na"
+    : guess.position === mystery.position ? "hit"
     : familiesOverlap(guess.position, mystery.position) ? "close" : "miss";
 
   let draftChip: ChipVal;
@@ -154,8 +161,8 @@ function buildFeedback(guess: PlayerIndexEntry, mystery: PlayerIndexEntry): Feed
     correct: guess.person_id === mystery.person_id,
     conf: { text: gMeta?.conference ?? "—", state: confState },
     div: { text: gMeta?.division ?? "—", state: divState },
-    team: { text: g.abbr, state: g.abbr === m.abbr ? "hit" : "miss" },
-    pos: { text: guess.position, state: posState },
+    team: !g || !m ? { text: g?.abbr ?? "—", state: "na" } : { text: g.abbr, state: g.abbr === m.abbr ? "hit" : "miss" },
+    pos: { text: guess.position ?? "—", state: posState },
     age: numChip(ageOf(guess), ageOf(mystery), 2),
     jersey: numChip(guess.jersey, mystery.jersey, 5),
     draft: draftChip,
@@ -164,12 +171,19 @@ function buildFeedback(guess: PlayerIndexEntry, mystery: PlayerIndexEntry): Feed
 
 interface GuessEntry { question_id: string; answer: string; correct: boolean; elapsed_ms: number }
 
+/** What a chip's colour (and arrow) says, for screen readers: the colour alone carries it on screen. */
+const CHIP_STATE_SR: Record<ChipState, string> = { hit: "match", close: "close", miss: "no match", na: "unknown" };
+
 function WayaChip({ label, v }: { label: string; v: ChipVal }) {
   return (
     <span className={`waya-chip is-${v.state}`}>
       <span className="waya-chip-label">{label}</span>
       <span className="waya-chip-val tnum">
-        {v.text}{v.arrow ? (v.arrow === "up" ? " ▲" : " ▼") : ""}
+        {v.text}
+        {v.arrow && <span aria-hidden="true">{v.arrow === "up" ? " ▲" : " ▼"}</span>}
+      </span>
+      <span className="sr-only">
+        {`, ${CHIP_STATE_SR[v.state]}${v.arrow ? `, ${v.arrow === "up" ? "higher" : "lower"}` : ""}`}
       </span>
     </span>
   );
@@ -189,14 +203,18 @@ export function WayaRowBody({ row: r }: { row: FeedbackRow }) {
 }
 
 /** The mystery's sub-line under the reveal name ("LAL · F · #23 · Draft 2003 #1"). */
-function mysterySub(mystery: PlayerIndexEntry): string {
-  return `${currentTeam(mystery).name} · ${mystery.position}`
-    + (mystery.jersey != null ? ` · #${mystery.jersey}` : "")
-    + (mystery.draft ? ` · Draft ${mystery.draft.year} #${mystery.draft.pick}` : " · Undrafted");
+function mysterySub(mystery: WayaPlayer): string {
+  // A missing team or position is left out rather than shown as a placeholder.
+  return [
+    currentTeam(mystery)?.name,
+    mystery.position,
+    mystery.jersey != null ? `#${mystery.jersey}` : null,
+    mystery.draft ? `Draft ${mystery.draft.year} #${mystery.draft.pick}` : "Undrafted",
+  ].filter(Boolean).join(" · ");
 }
 
 function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) {
-  const [mystery, setMystery] = useState<PlayerIndexEntry | null>(null);
+  const [mystery, setMystery] = useState<WayaPlayer | null>(null);
   const [rows, setRows] = useState<FeedbackRow[]>([]);
   const [wrongCount, setWrongCount] = useState(0);
   const [guess, setGuess] = useState("");
@@ -210,12 +228,42 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) 
   const guessLogRef = useRef<GuessEntry[]>([]);
   const startRef = useRef(Date.now());
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const popTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [popKey, setPopKey] = useState(0);
+  // The decided result while the 1.5 s loader beat runs: leaving in that window
+  // (Close game) still hands the points to the shell (flushPendingEnd, on unmount).
+  const pendingEndRef = useRef<(() => void) | null>(null);
   const reduce = useReducedMotion();
 
   // All delayed work goes through these so an exit/unmount can never fire a
   // stale onGameEnd (or setState) for an abandoned game.
   const later = (fn: () => void, ms: number) => { timersRef.current.push(setTimeout(fn, ms)); };
-  const clearTimers = () => { timersRef.current.forEach(clearTimeout); timersRef.current = []; };
+  const clearTimers = () => {
+    timersRef.current.forEach(clearTimeout);
+    timersRef.current = [];
+    if (popTimerRef.current) clearTimeout(popTimerRef.current);
+    popTimerRef.current = null;
+  };
+  // A game already decided is not abandoned: its end-call runs now instead of being dropped.
+  const flushPendingEnd = () => {
+    const end = pendingEndRef.current;
+    pendingEndRef.current = null;
+    end?.();
+  };
+  /** Ends in place after the loader beat (Rule 7.3); solo points are never lost to an early exit. */
+  const endAfterBeat = (score: number, didWin: boolean, review: AnswerReview) => {
+    const end = () => onGameEnd?.(score, { inPlace: true, review });
+    // Solo only (the shell passes onClose; an online match does not): online, leaving
+    // the match or the host's restart must not submit a round that is gone.
+    pendingEndRef.current = onClose ? end : null;
+    setBottomPhase("loader");
+    later(() => {
+      pendingEndRef.current = null;
+      end();
+      setEndState({ score, won: didWin });
+      setBottomPhase("score");
+    }, 1500); // linger on the reveal card, then show the score
+  };
 
   // Fire-and-forget guess log (the data flywheel). apiFetch adds the JWT only
   // when one exists, so guests log anonymously and it never blocks the game.
@@ -243,8 +291,9 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) 
   // both shapes here as a temporary compatibility bridge.
   useEffect(() => {
     clearTimers();
+    pendingEndRef.current = null;
     const q = gameInfo?.[0];
-    setMystery(q ? (("player" in q ? q.player : q) as PlayerIndexEntry) : null);
+    setMystery(q ? (("player" in q ? q.player : q) as WayaPlayer) : null);
     setRows([]);
     setWrongCount(0);
     setGuess("");
@@ -258,14 +307,18 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) 
     startRef.current = Date.now();
   }, [gameInfo]);
 
-  // Unmount: cancel pending end-calls and flush any un-sent guesses (abandoned
-  // sessions still feed the flywheel; no-op when already flushed).
-  useEffect(() => () => { clearTimers(); sendGuessLog(); }, []);
+  // Unmount: cancel pending work, deliver a result already decided (Close game
+  // during the loader beat) and flush any un-sent guesses (abandoned sessions
+  // still feed the flywheel; no-op when already flushed).
+  useEffect(() => () => { clearTimers(); flushPendingEnd(); sendGuessLog(); }, []);
 
   const flashPopup = (text: string, color: string) => {
     setPopUpInfo({ Text: text, Color: color });
+    setPopKey((k) => k + 1); // every answer enters again (Rule 6.1)
     setShowPointsAnimation(true);
-    later(() => setShowPointsAnimation(false), 1500);
+    // One hide timer: a newer answer restarts the window instead of being hidden by the older timer.
+    if (popTimerRef.current) clearTimeout(popTimerRef.current);
+    popTimerRef.current = setTimeout(() => setShowPointsAnimation(false), 1500);
   };
 
   const handleGuessSubmit = () => {
@@ -306,12 +359,7 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) 
       setWon(true);
       sendGuessLog();
       flashPopup(`Correct! +${finalScore}`, "var(--good)");
-      setBottomPhase("loader");
-      later(() => {
-        onGameEnd?.(finalScore, { inPlace: true, review });
-        setEndState({ score: finalScore, won: true });
-        setBottomPhase("score");
-      }, 1500);
+      endAfterBeat(finalScore, true, review);
       return;
     }
 
@@ -321,12 +369,7 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) 
       setFinished(true);
       sendGuessLog();
       flashPopup(`Not ${guessed.full_name}.`, "var(--bad)");
-      setBottomPhase("loader");
-      later(() => {
-        onGameEnd?.(0, { inPlace: true, review });
-        setEndState({ score: 0, won: false });
-        setBottomPhase("score");
-      }, 1500); // linger on the reveal card, then show the score
+      endAfterBeat(0, false, review);
     } else {
       flashPopup(`Not ${guessed.full_name}.`, "var(--bad)");
     }
@@ -334,19 +377,17 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) 
 
   /* ---- render states ---- */
   if (names === null) return <Spinner label="Loading players…" />;
-  if (names.length === 0)
+  // Unplayable round (names list failed, or no mystery): still a GameFrame (Rule 0).
+  if (names.length === 0 || !mystery)
     return (
-      <div className="waya-state">
-        <p className="waya-state-title">No data available</p>
-        <p className="waya-state-msg">Please try again later.</p>
-      </div>
-    );
-  if (!mystery)
-    return (
-      <div className="waya-state">
-        <p className="waya-state-title">No mystery player available</p>
-        <p className="waya-state-msg">Please try again later.</p>
-      </div>
+      <GameFrame>
+        <GameFrame.Board>
+          <div className="waya-state" role="alert">
+            <p className="waya-state-title">{names.length === 0 ? "No data available" : "No mystery player available"}</p>
+            <p className="waya-state-msg">Please try again later.</p>
+          </div>
+        </GameFrame.Board>
+      </GameFrame>
     );
 
   const blurPx = finished ? 0 : BLUR_STEPS[Math.min(wrongCount, BLUR_STEPS.length - 1)];
@@ -454,6 +495,7 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) 
                 setValue={setGuess}
                 suggestions={suggestions}
                 onSubmit={handleGuessSubmit}
+                maxResults={8}
                 customStyleInput={{ width: "100%", height: "44px", padding: "0 12px", fontSize: "0.85rem" }}
                 customStyleSuggestion={{ fontSize: "0.8rem", maxHeight: "160px", minWidth: "100%" }}
               />
@@ -476,7 +518,7 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) 
         />
       </GameFrame.Action>
 
-      <SubmitGuessPopup show={showPointsAnimation} text={popUpInfo.Text} color={popUpInfo.Color} />
+      <SubmitGuessPopup show={showPointsAnimation} text={popUpInfo.Text} color={popUpInfo.Color} popKey={popKey} />
     </GameFrame>
   );
 }

@@ -8,9 +8,9 @@ import ScorePanel from "../components/ScorePanel";
 import { Button, GameFrame, Spinner } from "../components/ui";
 import TeamBadge from "../components/ui/TeamBadge";
 import PlayerPhoto from "../components/ui/PlayerPhoto";
-import { BACKEND_ORIGIN } from "../configurations/backend";
 import { preloadPhotosByName, usePersonIdByName } from "../utils/playerPhotos";
-import { lineupSlots, placeGuess } from "../utils/startingFive";
+import { fetchWholePool } from "../utils/pool";
+import { foundAgain, lineupSlots, placeGuess } from "../utils/startingFive";
 import { nameKey } from "../utils/answerMatch";
 import { createGuessLogger } from "../utils/guessLog";
 import type { StartingFiveGame, StartingFivePlayer, OnGameEnd } from "../types/types";
@@ -79,24 +79,37 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
   // Every guess, sent to the guess log on game end / unmount; timed from when the lineup is shown.
   const [guessLog] = useState(() => createGuessLogger("starting-five"));
   const startRef = useRef(Date.now());
+  // Set the moment the game starts ending (the last life or the fifth starter): every input after
+  // that is ignored, so the game ends exactly once and the score shown is the score awarded.
+  const endedRef = useRef(false);
+  // Every pending step (popup hide, reveal, end), cleared on unmount: Close game mid-reveal must
+  // never fire onGameEnd for the abandoned game.
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const later = (fn: () => void, ms: number) => { timersRef.current.push(setTimeout(fn, ms)); };
 
-  useEffect(() => () => guessLog.flush(), [guessLog]);
+  useEffect(() => () => {
+    timersRef.current.forEach(clearTimeout);
+    guessLog.flush();
+  }, [guessLog]);
 
+  // The ~5k names for the autocomplete: the shared cached pool (memory + localStorage, keyed by the
+  // data version), the same list Fan Favorites uses, so a replay downloads nothing.
   useEffect(() => {
     preloadPhotosByName();
-    fetch(`${BACKEND_ORIGIN}/trivia/all-players/`)
+    let cancelled = false;
+    fetchWholePool("all-players")
       .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
-      .then((data) => {
-        if (data.players) setAllPlayers(data.players);
+        if (!cancelled && res.success) setAllPlayers((res.data as unknown as string[]) || []);
       })
       .catch((err) => console.error("Failed to fetch players:", err));
+    return () => { cancelled = true; };
   }, []);
 
   // Fresh state whenever a new lineup loads (e.g. play-again).
   useEffect(() => {
+    timersRef.current.forEach(clearTimeout);
+    timersRef.current = [];
+    endedRef.current = false;
     setGuesses({});
     setCorrectGuesses({});
     setLostReveal({});
@@ -125,14 +138,22 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
       : undefined;
 
   const handleGuessSubmit = (posKey: string) => {
-    if (!currentGame?.starting_5) return;
+    if (endedRef.current || !currentGame?.starting_5) return;
     const playerName = guesses[posKey];
     if (!playerName) return;
-    if (correctGuesses[posKey] === playerName) return;
 
     // Any starter still to find is right: on his own family's card he fills it, on another card he goes
     // to his card at the reveal (the typed card's input is cleared below).
     const match = placeGuess(currentGame.starting_5, posKey, playerName, correctGuesses, knownKeys);
+
+    // A starter already found, typed again on any card: neutral, and it keeps the life (Rule 6.0).
+    if (!match && foundAgain(playerName, correctGuesses, knownKeys)) {
+      setPopUpInfo({ Text: "Already found", Color: "var(--muted)" });
+      setShowPointsAnimation(true);
+      later(() => setShowPointsAnimation(false), 1500);
+      setGuesses((prev) => ({ ...prev, [posKey]: "" }));
+      return;
+    }
 
     guessLog.add({
       question_id: currentGame.game_id,
@@ -148,25 +169,29 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
       setShowPointsAnimation(true);
 
       if (Object.keys(correctGuesses).length + 1 === 5) {
+        endedRef.current = true;
         guessLog.flush();
-        setTimeout(() => setShowPointsAnimation(false), 1500);
+        later(() => setShowPointsAnimation(false), 1500);
         // Win → in-place (Rule 7.3): the completed lineup stays in view while the
         // bottom slot runs loader → score.
         setBottomPhase("loader");
         const found = { ...correctGuesses, [match.slot]: match.name };
-        setTimeout(() => {
+        later(() => {
           onGameEnd?.(maxPoints, { inPlace: true, review: reviewOf(found, found) });
           setEndState({ score: maxPoints, won: true });
           setBottomPhase("score");
         }, 1500);
       } else {
-        setTimeout(() => setShowPointsAnimation(false), 1500);
+        later(() => setShowPointsAnimation(false), 1500);
       }
     } else {
       const newLifes = numberLifes - 1;
       setNumberLifes(newLifes);
 
       if (newLifes <= 0) {
+        // The cards not yet revealed still show their inputs for the stagger below: from here on
+        // they are inert and handleGuessSubmit ignores them, so this is the game's only end.
+        endedRef.current = true;
         guessLog.flush();
         // Build the full correct lineup (the found players where they were found),
         // then reveal the still-unknown players one after another, left → right.
@@ -184,12 +209,12 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
         // Submission fades to a loader the moment the lineup begins revealing…
         setBottomPhase("loader");
         toReveal.forEach((key, i) => {
-          setTimeout(() => setLostReveal((prev) => ({ ...prev, [key]: revealAll[key] })), 300 + i * 260);
+          later(() => setLostReveal((prev) => ({ ...prev, [key]: revealAll[key] })), 300 + i * 260);
         });
         const finishedAt = 300 + toReveal.length * 260 + 300;
         // …then the score settles in place (Rule 7.3), awarding what was earned
         // and logging the session — a loss used to award nothing at all.
-        setTimeout(() => {
+        later(() => {
           onGameEnd?.(finalScore, { inPlace: true, review: reviewOf(correctGuesses, revealAll) });
           setEndState({ score: finalScore, won: false });
           setBottomPhase("score");
@@ -197,7 +222,7 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
       } else {
         setPopUpInfo({ Text: "Not in this lineup", Color: "var(--bad)" });
         setShowPointsAnimation(true);
-        setTimeout(() => setShowPointsAnimation(false), 1500);
+        later(() => setShowPointsAnimation(false), 1500);
       }
     }
 
@@ -231,7 +256,9 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
         <div className="s5-score">
           <span className="s5-score-num tnum font-display">{currentGame.final_score}</span>
           <span className="s5-score-date">
-            {new Date(currentGame.game_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+            {/* game_date is date-only ("2011-03-30"), parsed as UTC midnight: format it in UTC too,
+                or every player west of UTC sees the day before. */}
+            {new Date(currentGame.game_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}
           </span>
         </div>
         {teamBlock(currentGame.team_b)}
@@ -294,12 +321,16 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
                       initial={reduce ? false : { opacity: 0 }}
                       animate={{ opacity: 1 }}
                       exit={reduce ? undefined : { opacity: 0 }}
+                      // Once the game is ending the inputs still on screen (until their card
+                      // reveals) take no focus or input; inert changes nothing visually.
+                      inert={bottomPhase !== "input"}
                     >
                       <AutocompleteInput
                         placeholder="Player…"
                         value={guesses[slot.key] || ""}
                         setValue={(val: string) => setGuesses((prev) => ({ ...prev, [slot.key]: val }))}
                         suggestions={allPlayers}
+                        maxResults={8}
                         onSubmit={() => handleGuessSubmit(slot.key)}
                         customStyleInput={{ width: "100%", height: "38px", padding: "0 clamp(5px, 1.8vw, 12px)", fontSize: "clamp(0.68rem, 2.1vw, 0.82rem)" }}
                         customStyleSuggestion={{ fontSize: "0.78rem", maxHeight: "150px", minWidth: "max(100%, 150px)" }}
@@ -321,6 +352,9 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
           );
         })}
       </div>
+
+      {/* The verdict for screen readers (the popup's slot is aria-hidden); visually hidden, out of flow. */}
+      <span className="sr-only" role="status" aria-live="polite">{showPointsAnimation ? popUpInfo.Text : ""}</span>
 
       </GameFrame.Board>
 

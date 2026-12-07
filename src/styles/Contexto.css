@@ -19,14 +19,17 @@
   gap: 10px;
 }
 
-/* Loading / empty-pool state (not the game root — GameFrame owns that) */
-.cx-center {
+/* Unplayable-round state, inside GameFrame.Board (same as Who Are Ya's .waya-state) */
+.cx-state {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
+  gap: 4px;
+  padding: 24px 16px;
+  text-align: center;
 }
+.cx-state-title { font-weight: 700; color: var(--text); }
+.cx-state-msg { font-size: 0.85rem; color: var(--muted); }
 
 /* Guess list — the ONLY scroll region */
 /* Fixed play-time height (Rule 6.2): the empty prompt and every guess row live inside the
@@ -152,7 +155,6 @@
 .cx-giveup:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .cx-giveup:disabled { opacity: 0.45; cursor: default; }
 
-.cx-note { color: var(--muted); font-size: 0.85rem; text-align: center; margin-top: 8px; }
 
 /* Small phones (390x844): tighter rows, still no page scroll */
 @media (max-width: 480px) {

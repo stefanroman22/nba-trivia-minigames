@@ -169,6 +169,8 @@ VITE_SOCKET_URL=https://nba-multiplayer-production.up.railway.app   # set in .en
 # Ads (src/configurations/ads.ts) — both UNSET in every environment until the owner sets the ads launch day:
 # NEXT_PUBLIC_ADS_ENABLED=true            # only "true" switches on the AdSense tag (non-personalised for everyone) and the footer "Privacy and cookie settings" button; unset/anything else = off
 # NEXT_PUBLIC_ADSENSE_PUB_ID=ca-pub-...   # publisher id: unset = /ads.txt is 404 and no google-adsense-account meta; the AdSense tag also needs it
+# NEXT_PUBLIC_ADSENSE_SLOT_LANDING=...    # ad unit id of the home page slot (components/ads/AdSlot.tsx); unset = the slot reserves its space but asks for no ad
+# NEXT_PUBLIC_ADSENSE_SLOT_GAME=...       # ad unit id of the game page slot; same rule
 ```
 Both ads variables are read at build time (the footer and `<head>` are final on the server), so changing them needs a
 redeploy. Keep them unset in production until launch: the Privacy Policy describes ads as "not live yet" (docs/legal/OPEN_ITEMS.md "Before ads go live").

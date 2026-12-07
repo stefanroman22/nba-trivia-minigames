@@ -28,8 +28,12 @@ const swap = {
  * there's nothing left to choose once you're actually in one.
  */
 export default function MultiplayerPanel({
-  game, gameStarted, showResult,
-}: { game?: Game; gameStarted: boolean; showResult: boolean }) {
+  game, soloInProgress,
+}: {
+  game?: Game;
+  /** A solo run is being played: started, and not yet over (result screen or ended in place). */
+  soloInProgress: boolean;
+}) {
   const { isLoggedIn, user } = useSelector((state: RootState) => state.user);
   const { open } = useModal();
   const { mp, findMatch, leaveMatch } = useMultiplayer();
@@ -63,7 +67,6 @@ export default function MultiplayerPanel({
   // Online play can't start while a solo run, a search or a match is going. The buttons look
   // disabled (Button `blocked`) but a press shows GAME_IN_PROGRESS inside this card — same view, no
   // popup — and the card glides to fit it (AutoHeight); it fades out after a few seconds.
-  const soloInProgress = gameStarted && !showResult;
   const busy = soloInProgress || online || searching;
   const [hintShown, setHintShown] = useState(false);
   const hintTimer = useRef<number | null>(null);
@@ -94,7 +97,7 @@ export default function MultiplayerPanel({
             {game && (
               <FriendPlay
                 game={game}
-                blocked={gameStarted && !showResult}
+                blocked={soloInProgress}
                 onBack={() => setFriendMode(false)}
                 onModeChange={onFriendMode}
               />

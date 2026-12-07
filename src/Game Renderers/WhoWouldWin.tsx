@@ -62,6 +62,9 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
   const sessionRef = useRef(0);
   const startRef = useRef(Date.now());
   const nextRef = useRef<HTMLButtonElement>(null);
+  const cardARef = useRef<HTMLButtonElement>(null);
+  // Set by Next: once the next matchup is on screen its first card takes the focus Next leaves behind.
+  const focusCardRef = useRef(false);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const reduce = useReducedMotion();
 
@@ -91,10 +94,15 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
     startRef.current = Date.now();
   }, [gameInfo]);
 
-  // Disabling the chosen card drops its focus, so hand it to Next.
+  // Disabling the chosen card drops its focus, so hand it to Next; Next is disabled in turn by the next
+  // matchup, so after Next the focus goes to that matchup's first card.
   useEffect(() => {
     if (picked) nextRef.current?.focus({ preventScroll: true });
-  }, [picked]);
+    else if (focusCardRef.current) {
+      focusCardRef.current = false;
+      cardARef.current?.focus({ preventScroll: true });
+    }
+  }, [picked, idx]);
 
   useEffect(() => {
     return () => {
@@ -127,7 +135,8 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
     try {
       const res = await fetch(
         `${BACKEND_ORIGIN}/trivia/who-would-win/tally/?qid=${encodeURIComponent(qid)}`,
-        { signal: AbortSignal.timeout(TALLY_TIMEOUT_MS) },
+        // Older Safari has no AbortSignal.timeout: no signal there (startEnd's wait is bounded on its own).
+        { signal: typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(TALLY_TIMEOUT_MS) : undefined },
       );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const t = (await res.json()) as Tally;
@@ -196,6 +205,7 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
 
   const handleNext = () => {
     if (!picked || ended) return;
+    if (idx + 1 < total) focusCardRef.current = true;
     advance(picks);
   };
 
@@ -324,6 +334,7 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
     const { pct, votes } = splitOf(side);
     return (
       <motion.button
+        ref={side === "a" ? cardARef : undefined}
         type="button"
         className={`www-card${isMine ? " is-mine" : ""}${picked && !isMine ? " is-other" : ""}`}
         onClick={() => handlePick(side)}

@@ -3,6 +3,8 @@ import { apiFetch } from "./Api";
 import { BACKEND_ORIGIN } from "../configurations/backend";
 import { fetchQuestion } from "./questions";
 import { startDailyQuestion } from "./dailyFlow";
+import { dailyCountdownDuration } from "./dailyCountdown";
+import { showConfirm } from "./Alerts";
 
 /** The solo games played once per Europe/Paris day, gated server-side (backend/trivia/wordle_daily.py).
  *  Online rounds of these games have no lock. */
@@ -91,6 +93,11 @@ const startError = (game: DailyLockGame): FetchResult => ({
   error: { title: `Unable to start ${DAILY_COPY[game].short}`, message: "Please try again later." },
 });
 
+/** The `day` a daily-play answer names, kept as the server wrote it (never computed here). */
+export function claimedDay(data: Record<string, unknown>): { day?: string } {
+  return typeof data.day === "string" && data.day ? { day: data.day } : {};
+}
+
 /** Claims today's play of `game` (the server records it): its JSON on success, else the error to show. */
 async function startDailyPlay(game: DailyLockGame): Promise<{ data: Record<string, unknown> } | { failed: FetchResult; locked?: true }> {
   try {
@@ -114,7 +121,7 @@ export async function playWordleDaily(): Promise<FetchResult> {
   if (!Array.isArray(play.data.series)) {
     return { success: false, error: { title: "Unable to start Wordle", message: "Please try again later." } };
   }
-  return { success: true, data: play.data.series };
+  return { success: true, data: play.data.series, ...claimedDay(play.data) };
 }
 
 /** Today's LeContexto: the gate's status names the Paris day, that day's question is loaded from the
@@ -148,20 +155,41 @@ export async function playContextoDaily(): Promise<FetchResult> {
     },
   });
   switch (start.kind) {
-    case "ok": return { success: true, data: [start.question] };
+    case "ok": return { success: true, data: [start.question], day: start.day };
     case "locked": return lockedError("contexto");
     case "unavailable": return loadFailure;
     default: return failure;
   }
 }
 
-/** "3 hours" / "45 minutes" until `nextResetAt` — a plain duration, so it's the
- * same figure for every viewer regardless of their own timezone. */
+/** "5h 12m" / "45m" until `nextResetAt`, the home card's format (dailyCountdown.ts) — a plain
+ * duration, so it's the same figure for every viewer regardless of their own timezone. Once the
+ * moment has passed (the page re-checks the lock then), "a moment". */
 export function formatDailyCountdown(nextResetAt: string): string {
-  const ms = new Date(nextResetAt).getTime() - Date.now();
-  if (ms <= 0) return "any moment now";
-  const totalMinutes = Math.ceil(ms / 60000);
-  if (totalMinutes < 60) return `${totalMinutes} minute${totalMinutes === 1 ? "" : "s"}`;
-  const hours = Math.ceil(totalMinutes / 60);
-  return `${hours} hour${hours === 1 ? "" : "s"}`;
+  return dailyCountdownDuration(nextResetAt) ?? "a moment";
+}
+
+// ---- Leaving a daily run ----
+// A daily play is recorded when it starts and the board lives only in the page, so leaving mid-run
+// (Close game, the Back arrow, a reload) uses up the day. Until a run can be resumed, the game page
+// marks the run here and every way out asks first (useRoomGuard's confirmLeave, the shell's Close
+// game) or lets the browser warn (beforeunload, on the page).
+let dailyRunInProgress: DailyLockGame | null = null;
+
+/** The game page reports whether a daily run is in progress (null when none is). */
+export function setDailyRunInProgress(game: DailyLockGame | null): void {
+  dailyRunInProgress = game;
+}
+
+/** Asks before leaving a daily run in progress; true when there is none or the player confirms. */
+export function confirmLeaveDailyRun(): Promise<boolean> {
+  const game = dailyRunInProgress;
+  if (!game) return Promise.resolve(true);
+  const copy = DAILY_COPY[game];
+  return showConfirm(
+    `You get one ${copy.full} a day. Leave now and today's ${copy.puzzle} counts as played.`,
+    `Leave today's ${copy.short}?`,
+    "Close game",
+    "Keep playing",
+  );
 }

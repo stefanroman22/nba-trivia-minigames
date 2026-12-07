@@ -1,7 +1,8 @@
-// Notable NBA head coaches — the autocomplete decoy pool for coach-category
-// Fan Favorites questions (players/teams already have their own pools). The
-// game also unions in each question's own answer names, so this list only
-// needs enough breadth to give real decoys, not to be exhaustive.
+// Notable NBA head coaches — the autocomplete pool for coach-category Fan
+// Favorites questions (players/teams already have their own pools). The game
+// shows this list alone (a board's own answers are never added: that would
+// point at them), so every coach a board accepts must be on it, under his
+// answer or one of its aliases ("Tommy Heinsohn" for "Tom Heinsohn").
 export const nbaCoaches = [
   "Phil Jackson",
   "Gregg Popovich",
@@ -57,6 +58,8 @@ export const nbaCoaches = [
   "Bill Fitch",
   "Hubie Brown",
   "Tommy Heinsohn",
+  "Bill Russell",
+  "Red Holzman",
   "Bill Sharman",
   "Alex Hannum",
   "Dick Motta",

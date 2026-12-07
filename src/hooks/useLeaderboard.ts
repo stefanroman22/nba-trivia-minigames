@@ -63,7 +63,8 @@ async function fetchBoard(userKey: string | null, scope: LeaderboardScope): Prom
     const data = await response.json();
     const live = Array.isArray(data?.top_100_users) ? data.top_100_users : [];
 
-    if (data?.error) {
+    // A throttled (429) or failed (503) answer is JSON without `error`: it is not an empty board.
+    if (!response.ok || data?.error) {
       caches[scope] = { leaders: [], error: true, userRank: null, numberUsers: null, userPoints: null, userKey, fetchedAt: Date.now() };
     } else {
       caches[scope] = {

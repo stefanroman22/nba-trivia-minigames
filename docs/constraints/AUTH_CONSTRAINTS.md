@@ -283,8 +283,10 @@ def login_view(request):
 
 `src/utils/Api.tsx` runs one refresh at a time (`isRefreshing`); concurrent callers park a `{resolve,
 reject}` waiter and `onRefreshed` settles all of them inside a per-waiter `try/catch`. Every waiter must
-settle on every path. Distinguish outcomes: a server-rejected refresh (401/403) clears tokens and rejects; a
-network failure or an answer that is no verdict (429, 5xx) throws `SessionNetworkError` and leaves tokens in
+settle on every path. Distinguish outcomes: a server-rejected refresh (401, or the 403 `account_banned` payload; any
+other 403 is no verdict) clears tokens and rejects, unless the refresh token in storage is no longer the one that
+was sent (another tab rotated it: never cleared); a
+network failure, a refresh with no answer within 15 s, or an answer that is no verdict (429, 5xx, a plain 403) throws `SessionNetworkError` and leaves tokens in
 place; a malformed 200 body rejects and leaves tokens. Tabs share the tokens, so refreshes run one tab at a
 time under the `sq:token-refresh` Web Lock, and a tab that finds the refresh token rotated by another adopts
 it instead of spending (and on refusal clearing) the old one. `apiFetch` decides "is this 401 about the token?" from simplejwt's `code === "token_not_valid"`
