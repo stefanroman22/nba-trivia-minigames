@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:36:18.504Z",
+  "updatedAt": "2026-12-07T08:36:20.377Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -398,6 +398,25 @@
       "model": "",
       "createdAt": "2026-12-07T08:36:18.504Z",
       "updatedAt": "2026-12-07T08:36:18.504Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261207-owner-game-data-wordle-daily-word-is-an",
+      "title": "[owner · game data] Wordle: daily word is an obscure surname 96% of the time",
+      "status": "Backlog",
+      "priority": "P1",
+      "category": "backend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "site-review 2026-12-07 C-01",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-07T08:36:20.377Z",
+      "updatedAt": "2026-12-07T08:36:20.377Z",
       "doneAt": ""
     }
   ]
