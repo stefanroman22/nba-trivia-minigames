@@ -1,0 +1,13 @@
+{
+  "id": "i-20261207-marketing-d1-which-country-s-law",
+  "kind": "decision",
+  "ticket": null,
+  "division": "marketing",
+  "title": "Marketing D1: Which country's law applies to the site: Romania (as src/configurations/legal.ts and the legal docs say) or the Netherlands (as the marketing brief says)?",
+  "why": "It decides whether any analytics exemption from consent exists, whose regulator matters, and what the Privacy Policy and record of processing must say before any tracking ships. Every tracking ticket waits on it. Cost: none (answer only; if the operator moves country, legal.ts and the legal docs follow in their own change). Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
+  "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
+  "askedAt": "2026-12-07T08:37:25.668Z",
+  "updatedAt": "2026-12-07T08:37:25.668Z",
+  "state": "open",
+  "answer": null
+}
