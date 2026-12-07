@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-check-bug-lc-signup-03-lc-signup-03"
 title: "[check-bug] LC-SIGNUP-03: LC-SIGNUP-03 'numeric only' row: its fixed password is also 'too similar to the use…"
-status: "QA"
+status: "Done"
 priority: "P1"
 category: "pipeline"
 difficulty: "standard"
@@ -14,8 +14,8 @@ branch: "team/check-bug-lc-signup-03-lc"
 commit: "a2d9e2a873e215f3bf118d59f69d233ef25a7571"
 model: ""
 createdAt: "2026-12-07T08:35:47.800Z"
-updatedAt: "2026-12-07T08:35:47.800Z"
-doneAt: ""
+updatedAt: "2026-12-07T08:40:25.892Z"
+doneAt: "2026-12-07T08:40:25.892Z"
 ---
 ## Goal
 The checker stops reporting a failure that its own environment causes, so a real regression in this area is reported again.
