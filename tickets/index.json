@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:36:36.545Z",
+  "updatedAt": "2026-12-07T08:36:38.596Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -569,6 +569,25 @@
       "model": "",
       "createdAt": "2026-12-07T08:36:36.545Z",
       "updatedAt": "2026-12-07T08:36:36.545Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261207-owner-dependencies-next-js-16-4-3-has",
+      "title": "[owner · dependencies] Next.js 16.4.3 has published advisories: move to the patched 16.4.x",
+      "status": "QA",
+      "priority": "P1",
+      "category": "CI/CD",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "site-review 2026-12-07 followups",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "912e0c4",
+      "model": "",
+      "createdAt": "2026-12-07T08:36:38.596Z",
+      "updatedAt": "2026-12-07T08:36:38.596Z",
       "doneAt": ""
     }
   ]
