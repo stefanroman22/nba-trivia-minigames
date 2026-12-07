@@ -15,13 +15,16 @@ name: Weekly checks
 #
 # What it touches. Tooling: a checkout of dev (scripts, skills, agents). App under test: origin/main, built by
 # check-core/lib/checkout.mjs in a worktree, on the runner's own sqlite (DATABASE_URL is blanked; no prod secret is
-# given to this job). Live: GET/HEAD only against https://swishquest.com (the suites' request guard). Writes: Notion
-# cards (deduped by Source), one Slack line, and the branch checks-state (fast-forward pushes of
-# scripts/check-core/lib/state-store.mjs, never force, never dev or main). The repo is public: logs and the artifact
-# below are world-readable, so the run keeps digests and agent transcripts in its log file, not in the console.
+# given to this job). Live: GET/HEAD only against https://swishquest.com (the suites' request guard). Writes: board
+# tickets (deduped by source) and one run record (division checks) on the branch team-state (scripts/board.mjs,
+# scripts/notify.mjs, docs/team/BOARD.md), and the branch checks-state (fast-forward pushes of
+# scripts/check-core/lib/state-store.mjs, never force, never dev or main). Both pushes use this job's token, handed by
+# check-run.mjs only to the steps that write them. The repo is public: logs and the artifact below are world-readable,
+# so the run keeps digests and agent transcripts in its log file, not in the console. A job that fails before
+# check-run.mjs starts still leaves a `failed` run record (the last step).
 #
 # Tests: a push to a branch `ci-test/checks-weekly**` runs a smoke run (Logic pages+live, UI guest on one viewport +
-# live) against the test store `checks-state-test`, Notion dry run, no Slack; workflow_dispatch takes the same knobs.
+# live) against the test store `checks-state-test`, board dry run, no run record; workflow_dispatch takes the same knobs.
 on:
   schedule:
     - cron: "5 1 * * 0"
@@ -39,11 +42,13 @@ on:
       state_branch:
         description: "state store branch (checks-state = the real one)"
         default: checks-state
-      notion:
+      board:
+        description: "live = tickets on the board; dry = printed only"
         type: choice
         options: [live, dry]
         default: live
-      slack:
+      record:
+        description: "the run record on the board (the admin page)"
         type: choice
         options: ["on", "off"]
         default: "on"
@@ -77,18 +82,18 @@ jobs:
           SCOPE: ${{ github.event_name == 'push' && 'smoke' || inputs.scope || 'full' }}
           TOOLING: ${{ github.event_name == 'push' && github.ref_name || inputs.tooling_ref || 'dev' }}
           STATE: ${{ github.event_name == 'push' && 'checks-state-test' || inputs.state_branch || 'checks-state' }}
-          NOTION: ${{ github.event_name == 'push' && 'dry' || inputs.notion || 'live' }}
-          SLACK: ${{ github.event_name == 'push' && 'off' || inputs.slack || 'on' }}
+          BOARD: ${{ github.event_name == 'push' && 'dry' || inputs.board || 'live' }}
+          RECORD: ${{ github.event_name == 'push' && 'off' || inputs.record || 'on' }}
           AGENTS: ${{ inputs.agents || 'on' }}
           FORCE: ${{ (github.event_name == 'push' || inputs.force) && '--force' || '' }}
         run: |
           set -euo pipefail
           case "$STATE" in main|dev) echo "state_branch must not be main or dev"; exit 1;; esac
-          ARGS="--state-branch $STATE --notion $NOTION --slack $SLACK $FORCE"
+          ARGS="--state-branch $STATE --board $BOARD --record $RECORD $FORCE"
           if [ "$SCOPE" = smoke ]; then ARGS="$ARGS --logic-suite pages,live --ui-suite guest --ui-vp desktop-1366"; fi
           if [ "$EVENT" = schedule ]; then ARGS="$ARGS --scheduled"; fi
-          { echo "tooling=$TOOLING"; echo "state=$STATE"; echo "args=$ARGS"; echo "agents=$AGENTS"; echo "force=$FORCE"; } >> "$GITHUB_OUTPUT"
-          echo "event $EVENT · scope $SCOPE · tooling $TOOLING · store $STATE · notion $NOTION · slack $SLACK · agents $AGENTS $FORCE"
+          { echo "tooling=$TOOLING"; echo "state=$STATE"; echo "args=$ARGS"; echo "agents=$AGENTS"; echo "force=$FORCE"; echo "record=$RECORD"; } >> "$GITHUB_OUTPUT"
+          echo "event $EVENT · scope $SCOPE · tooling $TOOLING · store $STATE · board $BOARD · record $RECORD · agents $AGENTS $FORCE"
       - uses: actions/checkout@v5
         with:
           ref: ${{ steps.knobs.outputs.tooling }}
@@ -136,10 +141,9 @@ jobs:
           echo "$OUT" | grep -q OK
           echo "agents=on" >> "$GITHUB_OUTPUT"
       - name: Weekly checks (scripts/check-run.mjs)
+        id: run
         if: steps.plan.outputs.run == 'true'
         env:
-          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
-          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           CHECKS_STATE_TOKEN: ${{ github.token }}
           AGENTS: ${{ steps.claude.outputs.agents || 'off' }}
@@ -158,3 +162,9 @@ jobs:
             .ui-check/runs/*/findings.json
             .ui-check/runs/*/run-meta.json
             .ui-check/runs/*/blocked.json
+      # check-run.mjs writes the week's run record itself; this covers a job that stopped before it did (install, a cancel, the time limit).
+      - name: Run record when the run did not finish
+        if: always() && steps.plan.outputs.run == 'true' && steps.knobs.outputs.record == 'on' && steps.run.outcome != 'success' && steps.run.outcome != 'failure'
+        env:
+          TEAM_STATE_TOKEN: ${{ github.token }}
+        run: node scripts/check-core/lib/team-state.mjs run --division checks --name checks-weekly --status failed --summary "The weekly checks did not finish because the job stopped early (a setup failure, a cancel or the time limit); the next trigger this week tries again."

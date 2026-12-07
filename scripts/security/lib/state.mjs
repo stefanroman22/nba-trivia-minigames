@@ -4,7 +4,7 @@
 //
 //   { version: 1, entries: { <fingerprint>: Entry }, runs: [ { id, mode, at, slot?, status, new, open, resolved, ticket } ] }
 //   Entry: { fp, tool, status: open|resolved|closed, firstSeen, lastSeen, resolvedAt, missed, source: weekly|pr, pr,
-//            ticket (Notion page id | null), ticketedAt, details }
+//            ticket (board ticket id | null; older entries: a Notion page id, mapped by mapTickets), ticketedAt, details }
 //   closed = its ticket was Done but the finding is a secret still in old history: the owner closed it (rotated, history
 //   not purged); never re-ticketed. A new leak is a new fingerprint (it hashes the secret).
 //
@@ -20,7 +20,7 @@ const RUNS_KEPT = 30;
 const README = `# security-state
 
 Durable state of the security scan (weekly full scan + PR scans to main): findings.json, one entry per finding
-fingerprint (new / open / resolved, its Notion ticket). Details are encrypted with the SECURITY_STATE_KEY secret.
+fingerprint (new / open / resolved, its board ticket). Details are encrypted with the SECURITY_STATE_KEY secret.
 Written only by scripts/security/lib/state.mjs (fast-forward pushes, never force). Do not merge this branch anywhere.
 See docs/security/README.md.
 `;
@@ -130,6 +130,28 @@ export function markTicketed(prev, fps, ticket, now = Date.now()) {
   const state = { ...prev, entries: { ...prev.entries } };
   for (const fp of fps) if (state.entries[fp]) state.entries[fp] = { ...state.entries[fp], ticket, ticketedAt: iso(now) };
   return state;
+}
+
+/**
+ * The open entries' tickets against the board (docs/team/BOARD.md) → { state, doneTickets }. A board ticket id is
+ * looked up (`getCard(id).status`); an older Notion page id is matched to the board ticket that carries one of its
+ * fingerprints in its Source (the open Notion cards moved to the board with their Source) and the entries take that
+ * id, or counts as Done when none does (re-ticketed if still found). A lookup that fails leaves the ticket as it is.
+ * `isTicket(id)`, `getCard(id)` and `findCards(fps)` are the board's (injected: pure otherwise).
+ */
+export function mapTickets(prev, { isTicket, getCard, findCards }) {
+  const state = { ...prev, entries: { ...prev.entries } };
+  const doneTickets = new Set();
+  const open = Object.values(prev.entries).filter((e) => e.status === 'open' && e.ticket);
+  for (const t of new Set(open.map((e) => e.ticket))) {
+    try {
+      if (isTicket(t)) { if (getCard(t).status === 'Done') doneTickets.add(t); continue; }
+      const hit = findCards(open.filter((e) => e.ticket === t).map((e) => e.fp))[0];
+      if (!hit || hit.status === 'Done') { doneTickets.add(t); continue; }
+      for (const e of open) if (e.ticket === t) state.entries[e.fp] = { ...e, ticket: hit.id };
+    } catch { /* unreadable: treat as still open */ }
+  }
+  return { state, doneTickets };
 }
 
 export const addRun = (prev, run) => ({ ...prev, runs: [...prev.runs.filter((r) => r.id !== run.id), run].slice(-RUNS_KEPT) });

@@ -1,6 +1,6 @@
 # Card template (spec §8)
 
-You never write the card: `scripts/seo/notion-push.mjs` renders it from a `decision: "card"` finding
+You never write the card: `scripts/seo/board-push.mjs` renders it from a `decision: "card"` finding
 (`scripts/seo/lib/card-body.mjs`) after you return. This is what your finding's fields become, so fill them for it.
 
 ## Properties

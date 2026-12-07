@@ -60,7 +60,7 @@ export async function cli(argv, { log = console.log, err = console.error } = {})
       log(`checks-state ${git.branch} @ ${sha.slice(0, 7)}`);
       log(`blocks ${c.blocks.length}${c.blocks.map((b) => `\n  ${b.service} by ${b.by} (card ${b.card}, since ${b.since})`).join('')}`);
       log(`deferred ${c.deferred.filter((d) => !d.resolvedAt).length} pending · resolved ${c.resolved.length}`);
-      log(`ledger ${Object.keys(j('notion-cards.json') || {}).length} entr(ies) · notes ${Object.keys(files).filter((k) => k.startsWith('notes/')).length} file(s)`);
+      log(`ledger ${Object.keys(j('board-cards.json') || j('notion-cards.json') || {}).length} entr(ies) · notes ${Object.keys(files).filter((k) => k.startsWith('notes/')).length} file(s)`);
       log(`lease ${w.lease ? `${w.lease.holder} until ${w.lease.until}` : 'free'}`);
       for (const r of (w.runs || []).slice(-5)) log(`  run ${r.holder} ${r.status} ${r.startedAt || ''}${r.endedAt ? ` → ${r.endedAt}` : ''}`);
       return 0;

@@ -9,7 +9,9 @@ import gzip
 import importlib.util
 import json
 import os
+import tempfile
 import urllib.parse
+from unittest import mock
 
 from django.conf import settings
 from django.test import SimpleTestCase
@@ -150,3 +152,48 @@ class ReportTests(SimpleTestCase):
     def test_missing_token_is_noted(self):
         msg = usage.build_report(BASE, "", "", "", 7, NOW_MS, FakeHost())
         self.assertIn("VERCEL_TOKEN / VERCEL_DATA_PROJECT_ID not set", msg)
+
+
+class RunRecordTests(SimpleTestCase):
+    """The week's run record (docs/team/BOARD.md): one plain sentence, no host, no token."""
+
+    def test_report_is_markdown_not_slack(self):
+        msg = usage.build_report(BASE, "tok", "prj_x", "team_abc", 7, NOW_MS, FakeHost())
+        self.assertIn(f"[Vercel usage dashboard]({usage.USAGE_DASHBOARD})", msg)
+        self.assertNotIn(":bar_chart:", msg)
+        self.assertNotIn("<http", msg)
+
+    def test_everything_measured_is_ok(self):
+        parts = usage.gather(BASE, "tok", "prj_x", "team_abc", 7, NOW_MS, FakeHost())
+        rec = usage.run_record(parts, 7)
+        self.assertEqual(rec["status"], "ok")
+        self.assertEqual(rec["summary"],
+                         "The weekly game-data usage report found live data version 2026-10-02.1 with 6 published "
+                         f"files ({usage.kb(parts['sizes']['served'])} as served) and 3 data deployments in the "
+                         "last 7 days, 1 of them failed or canceled.")
+        self.assertEqual(rec["counts"]["files"], 6)
+        self.assertEqual(rec["counts"]["deployments"], 3)
+        self.assertNotIn("data.example", rec["summary"])
+        self.assertNotIn("\n", rec["summary"])
+
+    def test_a_missing_section_is_partial(self):
+        rec = usage.run_record(usage.gather(BASE, "", "", "", 7, NOW_MS, FakeHost()), 7)
+        self.assertEqual(rec["status"], "partial")
+        self.assertTrue(rec["summary"].endswith("; it could not measure the deployments list."))
+
+    def test_nothing_measured_is_failed(self):
+        parts = usage.gather(BASE, "tok", "prj_x", "team_abc", 7, NOW_MS,
+                             FakeHost(manifest_status=503, deployments_status=403))
+        rec = usage.run_record(parts, 7)
+        self.assertEqual(rec["status"], "failed")
+        self.assertEqual(rec["counts"], {})
+
+    def test_main_writes_the_record_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            out, record = os.path.join(d, "usage.md"), os.path.join(d, "usage.json")
+            with mock.patch.object(usage, "http_get", FakeHost()), mock.patch.dict(os.environ, {"VERCEL_TOKEN": ""}):
+                self.assertEqual(usage.main(["--base", BASE, "--out", out, "--record", record]), 0)
+            with open(record, encoding="utf-8") as f:
+                rec = json.load(f)
+            self.assertEqual(rec["status"], "partial")  # no VERCEL_TOKEN: the deployments list is not read
+            self.assertTrue(os.path.exists(out))

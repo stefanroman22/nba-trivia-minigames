@@ -122,13 +122,14 @@ The rules (binding, the same text as the agent file):
    `wait` 7 days ("card budget").
 3. With query data (it never changes a card's `urls` or `fingerprint`; a flagged page outside them → the OP-11 `none`
    finding): `low-ctr` → a proposed rewrite in the OP-02/OP-03 card; `striking` → content in the OP-05/OP-06 card;
-   `mismatch` → in the OP-01 card, a keyword-map retarget or a section answering the query. Query strings and numbers
-   go only into the card body (`current`/`howToFix`), never into REPORT.md, owner-actions.md or the agent's return.
+   `mismatch` → in the OP-01 card, a section answering what the page is found for. Query strings and numbers never
+   leave the run dir: the card names the page and the flag, and its copy never quotes a query (the board is public;
+   `board-push.mjs` refuses a ticket holding one), never in REPORT.md, owner-actions.md or the agent's return.
 4. Every card's `howToFix` gives exact copy ready to paste: the proposed title, H1, description, the how-to-play /
    scoring / tips section text, the related-game links, the BreadcrumbList JSON-LD — written from the real game rules
    (read the game's entry and renderer; never invent rules, points or features) and from the keyword map. Copy rules are
    in `references/copy-examples.md`.
-5. A page whose open card already covers the check gets nothing new (notion-push dedupes; do not work around it).
+5. A page whose open card already covers the check gets nothing new (board-push dedupes; do not work around it).
 
 How to apply them, in this order:
 - **A. The summary.** Each `## FAIL OP-nn` section is one finding for that id, its URLs sorted (home and game pages
@@ -146,7 +147,7 @@ How to apply them, in this order:
 - **F. Copy.** For every card, per URL, the copy of rule 4 that its check needs (OP-01/02: title and H1; OP-03:
   description; OP-04/05: the section with its H2s; OP-06: the links; OP-08: the `<img>`, its size and alt as copy-examples says; OP-09: the object).
   When OP-01, OP-02 and OP-04 are all cards, give the same title and H1 in each (the builder applies them once).
-- **G. Guide rule 5.** Same OP check as an open card = the same fingerprint (`OP-nn|onpage`, whatever its URLs): notion-push
+- **G. Guide rule 5.** Same OP check as an open card = the same fingerprint (`OP-nn|onpage`, whatever its URLs): board-push
   comments on the open card and files nothing. Never vary `check` or the fingerprint to get a second card.
 
 Run date = the runId's `YYYYMMDD`. Severity: `major` for OP-01, OP-02, OP-05; `minor` for every other OP finding.
@@ -155,8 +156,8 @@ Run date = the runId's `YYYYMMDD`. Severity: `major` for OP-01, OP-02, OP-05; `m
 ### findings.json (additions; `seo-indexing` "Producing the run's output" holds the base contract)
 Keep every finding already in the file; add the OP findings after them in OP id order, ids numbered after the highest
 `NNN`, skipping a `fingerprint` already present. An OP finding is a phase-1 finding with these values:
-- `check` `OP-01`…`OP-11` · `current` the summary's evidence lines joined with `; ` (plus the query data of rule 3, cards
-  only) · `expected` the OP pass rule of `CHECKS.md` · `fingerprint` `<OP-nn>|onpage` exactly (one card per OP check:
+- `check` `OP-01`…`OP-11` · `current` the summary's evidence lines joined with `; ` (plus the page and flag of rule 3, cards
+  only; never a query or a number) · `expected` the OP pass rule of `CHECKS.md` · `fingerprint` `<OP-nn>|onpage` exactly (one card per OP check:
   the URLs are in `urls` and the card body, never in the fingerprint; IX findings keep `<check>|<urls>`).
 - `card` (never OP-07, OP-11): `files` from "Where the signals are set" (with a note, e.g. `src/types/types.tsx (Game:
   seoTitle, seoHeading)`), `howToFix` (rule 4; one paragraph, copy rule 9; end with `Acceptance: onpage.mjs shows no ##

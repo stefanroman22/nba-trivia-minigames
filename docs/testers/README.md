@@ -29,6 +29,25 @@ next trigger of the same period retries it. Shared logic: `scripts/check-core/li
 | Weekly checks | `weekly.json` on branch `checks-state` |
 | Security scan | `findings.json` runs on branch `security-state` (an ok `weekly` run of the slot) |
 
+**Run records.** Separately from those state stores, every scheduled run leaves exactly one run record on the board
+(branch `team-state`, `runs/index.json`, docs/team/BOARD.md) for the admin page: whether it ran, when, and one plain
+sentence. A failed or cancelled job still gets a `failed` record (a fallback step). A trigger that finds its period
+already done, or a run in flight, writes nothing: the period's own run writes its record. A run skipped for another
+reason writes `skipped` (`seo-audit` when the production deploy never went green). The records only show; nothing in them reaches the owner's inbox unless
+the job also opens an inbox item (named below).
+
+| Division / name | Workflow | A normal run's sentence | Inbox item |
+|---|---|---|---|
+| `testers` / `smoke-daily` | `smoke-daily.yml` | "The daily smoke test passed every basic check on the live code (…)." | never |
+| `checks` / `checks-weekly` | `checks-weekly.yml` (or the PC task) | "The weekly checks ran on the live code and found no new problem." | never |
+| `checks` / `logic-live` | `logic-live.yml` (4 a day) | the live probes passed, or which checks failed and whether a ticket was filed | never |
+| `security` / `security-weekly` | `security.yml` | "The weekly security scan found nothing new, …" | a leaked credential (only the owner can revoke it) |
+| `seo` / `seo-weekly`, `seo` / `seo-audit` | `seo-weekly.yml`, `seo-audit.yml` (each push to main) | the pages checked and indexed; after a deploy, whether anything broke | an owner-actions change |
+| `marketing` / `marketing-weekly` | `marketing-weekly.yml` | the tickets filed and the decisions waiting | each new owner decision |
+| `data` / `game-data-freshness` | `game-data-freshness.yml` (daily) | "The daily game-data check found every game's published data up to date (…)." | stale games to publish (one item, refreshed daily) |
+| `data` / `game-data-usage` | `game-data-usage.yml` (Mondays) | the live data version, the published files and the week's data deployments | never |
+| `data` / `data-refresh`, `data` / `factory-nightly` | `data-refresh.yml`, `factory-nightly.yml` | both disabled since October 2026; the record is wired for when the owner turns one back on | a failed dataset build or validation, an unmerged dataset PR |
+
 "Run workflow" (manual dispatch): the smoke runs at once (its `force` input is on by default); the weekly checks skip a
 week that already ran ok unless `force` is set; the Security scan always runs. None ever overlaps a run in flight.
 Scheduled workflows run only from `main`: a change to them takes effect once dev is promoted.
@@ -63,17 +82,22 @@ its last 7 runs per checker.
   times out at 75), so about 450-600 min a month, plus about 30 min a month of skipped backup triggers. A new failure
   adds the agents (at most 2 × 20 min). Were the repo private, that alone would be a quarter of the free plan's 2,000
   min, and the weekly checks (up to about 6 h a week) would exceed it: making the repo private is a money decision.
-- **Slack.** None: the smoke never posts.
+- **Run record.** Every run that the day's plan starts ends with one run record on the board (division `testers`,
+  name `smoke-daily`, docs/team/BOARD.md), which the admin page shows; the workflow writes a `failed` one when the job
+  stopped before the runner could. A green day reads "The daily smoke test passed every basic check on the live code
+  (games, login and profile, a two-player match, the API)."; a bad one names the failing checks and the tickets filed
+  (`partial` when a failure could not be turned into a ticket). The smoke never asks the owner anything: tickets go to
+  the pipeline. A day skipped because it already ran leaves no second record.
 
-## How a failure becomes a card, and gets re-checked
+## How a failure becomes a ticket, and gets re-checked
 
 1. **A check fails.** The smoke looks it up in `smoke.json`'s `open` map (check id → the card that carries it).
    - Its card is open, closed by hand (Done without a Commit), or Done with a fix not yet on `origin/main` → **known**:
      no agent, one `seen again in run <id>` comment on an open card (none on a card in QA). A failure that lasts a week
      is one card with a comment a day, not seven cards.
    - No card yet, or its card is Done and the fix is on main (a regression) → **unknown**: the checker's agent turns the
-     run into validated findings (`report.mjs --validate`), then `scripts/check-core/notion-push.mjs --target main` files
-     them, deduped by Source exactly as for the weekly run (an open card with the same Source gets a comment instead,
+     run into validated findings (`report.mjs --validate`), then `scripts/check-core/board-push.mjs --target main` files
+     them as board tickets (`scripts/board.mjs`), deduped by Source exactly as for the weekly run (an open card with the same Source gets a comment instead,
      a shipped one a `Regression` card), and `check-bugs.mjs` files a broken check. The cards it names are recorded in
      `open`.
 2. **The pipeline fixes it.** The cards are check cards (`Source` starts with `logic-check` / `ui-check`, `Target =
@@ -91,18 +115,18 @@ trigger; its failures are asked about again the next day.
 
 ```bash
 npm run smoke -- --dry-run                                  # prints the plan, runs nothing
-npm run smoke -- --notion dry --agents off --no-state       # main, prod mode, no card, no store
-npm run smoke -- --mode dev --ref . --notion dry --agents off --no-state --ports django=9100,socket=9200,web=9300
+npm run smoke -- --board dry --record off --agents off --no-state   # main, prod mode, no ticket, no record, no store
+npm run smoke -- --mode dev --ref . --board dry --record off --agents off --no-state --ports django=9100,socket=9200,web=9300
 node scripts/smoke/run.mjs plan --event schedule            # would today's trigger run? (reads checks-state)
 npm run test:smoke                                          # the unit tests
 ```
 
 Flags: `--ref main|dev|.|<sha>` or `--repo <dir>` (the app under test; cards of a non-main run get `Target = dev`),
-`--mode prod|dev`, `--ports`, `--home <dir>`, `--state-branch <b>` / `--no-state`, `--notion live|dry`,
+`--mode prod|dev`, `--ports`, `--home <dir>`, `--state-branch <b>` / `--no-state`, `--board live|dry`, `--record on|off`,
 `--agents on|off`, `--agent-model sonnet|haiku`, `--agent-timeout-sec`, `--force`, `--keep-stack`. A run by hand with
 the store on takes the day's lease like the scheduled one, so it counts as the day's run. Its log is
 `<uicHome>/smoke/logs/smoke-<ts>.log`; on Actions the log, digests, REPORT.md and findings.json are a 7-day artifact
 (no screenshots; the repo is public, so the console shows check ids and card ids only).
 
-Testing the workflow: push a branch `ci-test/smoke-daily…` (store `checks-state-test`, Notion dry run, force), or "Run
-workflow" with `state_branch` and `notion` set.
+Testing the workflow: push a branch `ci-test/smoke-daily…` (store `checks-state-test`, board dry run, no run record, force), or
+"Run workflow" with `state_branch`, `board` and `record` set.

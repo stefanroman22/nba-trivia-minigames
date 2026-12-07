@@ -2,8 +2,8 @@
 // The owner advisories of scripts/logic-check/notes/logic.md ("Owner advisories") as Logic findings, filed once.
 // They are no failing LC check (spec ruling: not a permanently red check), so the triage agent adds them to a run's
 // findings/logic.json with this script; each has a fixed fingerprint (rule `advisory`, its route, its selector) and an
-// API acceptance that FAILS on today's code, so report.mjs --validate keeps it and notion-push makes one card. Once
-// <home>/notion-cards.json holds the fingerprint (any decision), it is never filed again; notion-push's Source dedupe
+// API acceptance that FAILS on today's code, so report.mjs --validate keeps it and board-push makes one ticket. Once
+// <home>/board-cards.json (or the old notion-cards.json) holds the fingerprint (any decision), it is never filed again; board-push's Source dedupe
 // covers the rest (an open card is commented, a card closed by hand is skipped).
 //   node scripts/logic-check/lib/advisories.mjs --run <id>-logic [--home <dir>] [--dry-run]
 // Appends the advisories not carded yet to <runDir>/findings/logic.json (creating it) and prints one line.
@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { uicHome } from '../../check-core/lib/home.mjs';
 import { fingerprint } from '../../check-core/lib/findings.mjs';
+import { ledgerPath, readLedger } from '../../check-core/lib/cards-ledger.mjs';
 
 // 11 sign-up POSTs from one machine, each with its own X-Forwarded-For: the signup throttle (10/hour) never answers
 // 429 because DRF keys a guest on the whole client-supplied header while NUM_PROXIES is unset.
@@ -104,7 +105,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (!run) { console.error('usage: node scripts/logic-check/lib/advisories.mjs --run <id>-logic [--home <dir>] [--dry-run]'); process.exit(2); }
   const home = arg('--home') ? path.resolve(arg('--home')) : uicHome();
   const read = (f, d) => { try { return JSON.parse(readFileSync(f, 'utf8').replace(/^﻿/, '')); } catch { return d; } };
-  const pending = pendingAdvisories(read(path.join(home, 'notion-cards.json'), {}));
+  const pending = pendingAdvisories(readLedger(ledgerPath(home)));
   const file = path.join(home, 'runs', run, 'findings', 'logic.json');
   const current = read(file, []);
   const have = new Set((Array.isArray(current) ? current : current.findings || []).map((f) => fingerprint(f)));

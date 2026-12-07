@@ -4,7 +4,7 @@ Logic Check proves that the app's actions work: every sign-up, login, profile, f
 called through the API or a socket.io client and its answer is checked (status, error text, data, points, events),
 the public pages answer with the app shell and hydrate, and a read-only live suite watches swishquest.com. It never
 looks at layout, motion or styling: that is UI check (`docs/ui-check/README.md`). It runs before UI check every week
-and tells UI check which services are broken, so the same defect reaches Notion once.
+and tells UI check which services are broken, so the same defect reaches the board once.
 
 Design: `docs/superpowers/specs/2026-10-15-checks-prod-logic-design.md` §4-§8. Catalogue: `scripts/logic-check/CHECKS.md`.
 Notes the triage agent reads: `scripts/logic-check/notes/logic.md`. Shared code: `scripts/check-core/README.md`.
@@ -24,7 +24,7 @@ Notes the triage agent reads: `scripts/logic-check/notes/logic.md`. Shared code:
  findings/logic.json ── report.mjs --validate (each acceptance FAILS now) ── findings.json + REPORT.md
    │
    ▼
- notion-push --checker logic ── one [logic-check] card per cluster (Target main), deduped by Source
+ board-push --checker logic ── one [logic-check] card per cluster (Target main), deduped by Source
    │
    ▼
  channel.mjs block-run ── <uicHome>/channel.json blocks the services of the failing checks
@@ -68,7 +68,7 @@ No-overlap matrix (spec §5; `node scripts/ui-check/catalog.mjs` rejects a Logic
 | the live suite only | `node scripts/logic-check/run.mjs --live` (`npm run logic:live`; default https://swishquest.com) |
 | one API case on a run's stack | `node scripts/logic-check/probe.mjs --api '<json>' --run <runId> --keep-stack` |
 | validate the triage's findings | `node scripts/ui-check/report.mjs --run <runId> --validate` |
-| Notion cards | `node scripts/check-core/notion-push.mjs --run <runId> --checker logic --target main [--dry-run]` |
+| Board tickets | `node scripts/check-core/board-push.mjs --run <runId> --checker logic --target main [--dry-run]` |
 | blocks for the pushed findings | `node scripts/check-core/lib/channel.mjs block-run --run <runId> [--dry-run]` |
 | stop a kept stack | `node scripts/logic-check/run.mjs --stop [--ports …]` |
 | harness selftests | `npm run logic:selftest` |
@@ -110,14 +110,14 @@ after promotion; `verify.mjs --live` evaluates them on the live site.
 
 `<uicHome>/channel.json` (`scripts/check-core/lib/channel.mjs`) is how Logic Check tells UI check what is broken:
 
-- **blocks** `{service, by: LC-id, finding, card, runId, since}`: written by `channel.mjs block-run` after notion-push,
+- **blocks** `{service, by: LC-id, finding, card, runId, since}`: written by `channel.mjs block-run` after board-push,
   one per service of each pushed finding's failing `lc` checks (CHECKS.md `services` column). A violation note
   `service games.<id>` (`LC-LIVE-03`, `LC-GAMEDATA-01`) blocks `games.<id>` instead of all of `game-data`. A card
   closed by hand (Done without a Commit: a won't-fix) is never re-blocked.
 - **deferred**: UI check (`--skip-blocked`, on by default) skips every check tagged with a blocked service, records it
   here and lists it under the digest's Coverage gaps as `blocked by LC-… (card …)`.
 - **resolve** (start of every weekly run, or `node scripts/check-core/lib/channel.mjs resolve` by hand): a block is
-  resolved when its card is Done and the card's Commit is an ancestor of `origin/main` (`notion.mjs get-card`, then
+  resolved when its card is Done and the card's Commit is an ancestor of `origin/main` (`board.mjs get-card`, then
   `git merge-base --is-ancestor`), or Done without a Commit (closed by hand). It prints `catchup-logic <LC ids>` and
   `catchup-ui <ids>` (the deferred UI checks it released). `catchup-logic` is every local Logic check tagged with a
   resolved service, never an `LC-LIVE-` check (catch-up runs on local main; the live site may not carry the fix yet,
@@ -154,7 +154,8 @@ triggers make one run; a run that ended `failed` is retried by the next trigger.
 runner minute. "Run workflow" skips a week that already ran ok unless its `force` input is set.
 
 **The state store** (orphan branch `checks-state`, `scripts/check-core/lib/state-store.mjs`, CLI
-`scripts/check-core/state.mjs`): `channel.json`, `notion-cards.json` (without card titles/URLs: the repo is public),
+`scripts/check-core/state.mjs`): `channel.json`, `board-cards.json` (the cards ledger, without ticket titles: the repo is public; a store that still
+holds only the old `notion-cards.json` is read as the ledger until the next sync writes the new name),
 `logic-live-state.json`, `weekly.json` (the run lease and history) and the agents' notes. Every writer (the cloud run,
 the PC run, the live probes, a skill run) syncs its home with it: its own changes since its last sync are merged onto
 the store as it is now (3-way, per block / deferral / ledger entry) and pushed fast-forward only, retried on a race, so
@@ -170,8 +171,8 @@ on the PC the worktree `<worktreeRoot>\checks-nightly` on branch `checks-nightly
 junctions `backend\.venv` and `multiplayer_server\node_modules` to the main checkout's; fast-forwarded from
 `origin/dev` each run, else rebased; a conflict stops the run). The app under test is always `--ref main` (a worktree
 `check-main`, local sqlite). On the PC `UI_CHECK_HOME` is pinned to `%LOCALAPPDATA%\nba-ui-check` (shared with the
-skills) and `.env.team` gives `NOTION_TOKEN` / `SLACK_BOT_TOKEN`; on Actions they are the repo secrets and the home is
-`<checkout>/.ui-check`. `check-run.mjs` refuses the PC's main checkout unless `--allow-main-checkout`.
+skills) and git's own credentials push the board and the run record (branch `team-state`, docs/team/BOARD.md); on
+Actions the job's token does (`TEAM_STATE_TOKEN`), and the home is `<checkout>/.ui-check`. `check-run.mjs` refuses the PC's main checkout unless `--allow-main-checkout`.
 
 Order:
 
@@ -180,12 +181,12 @@ Order:
 1. `channel.mjs resolve` → resolved blocks and catch-up lists; push the store;
 2. catch-up: Logic `--only <catchup-logic>`, then (if green) UI check `--only <catchup-ui> --vp all`;
 3. Logic Check `--suite all --ref main --live` → triage (only on FAIL sections) → `report.mjs --validate` →
-   `notion-push --checker logic` → `channel.mjs block-run`; push the store;
+   `board-push --checker logic` → `channel.mjs block-run`; push the store;
 4. UI check `--suite all --ref main`, then `--live` → the four judges (only on FAIL sections) → validate →
-   `notion-push --checker ui`; push the store;
+   `board-push --checker ui`; push the store;
 5. `retain.mjs --home <uicHome>`;
 6. stop the stack; push the store with the notes the agents and retention changed, restore the checkout's own notes;
-   record the outcome on the lease; one Slack line; release the lock.
+   record the outcome on the lease; the run record; release the lock.
 
 **Notes.** The store holds the canonical notes: a run overlays them into `scripts/{ui,logic}-check/notes/`, the agents
 append, the end of the run merges the edits back (`git merge-file --union`). A notes edit on dev flows in at the next
@@ -193,31 +194,37 @@ run (the store remembers origin/dev's version in `notes-base/`). To bring the st
 `node scripts/check-core/state.mjs notes-export` in a branch checkout, then a PR. `checks-nightly` no longer gets notes
 commits.
 
-**Slack.** One line per run in #pipeline (`check-summary.mjs`): the duration, the catch-up runs, each checker's run id
-and exit code, cards created per checker (regressions, push errors), blocks written, blocks resolved, deferred checks
-pending, and notes (`triage needed`, `agent timed out: <step>`, infra exits, a stopped rebase, a failed store push).
+**Run record.** One per run on the board (`check-summary.mjs --record`: division `checks`, name `checks-weekly`,
+docs/team/BOARD.md), which the admin page shows: status `ok` (both checkers ran, whatever they found), `partial` (a
+checker or an agent did not finish, a store push failed), `failed` (the run aborted), `skipped` (a trigger found the
+week already done), and one plain sentence such as "The weekly checks ran on the live code and filed 2 new tickets
+for the pipeline." (a quiet week: "… and found no new problem."). Its counts hold filed, regressions, blocked and
+deferred; its items are the tickets filed. The technical line (duration, the
+catch-up runs, each checker's run id and exit code, tickets per checker, blocks, deferred checks, notes such as
+`triage needed`, `agent timed out: <step>`) goes to the log and the job summary. Nothing reaches the owner's inbox:
+tickets go to the pipeline.
 
 **Agents** run through `claude -p --model sonnet` (prompt on stdin): the triage with the logic-check skill's step 2, the
 judges with the ui-check skill's steps 2-3. On Actions they authenticate with the repo secret `CLAUDE_CODE_OAUTH_TOKEN`
 (the owner's Max subscription, no API key; a preflight step checks it and the run goes on without agents when it
 fails). Each agent runs under a watchdog: after `--agent-timeout-sec` (default 2700 s) its process tree is killed and
 the step is noted as `agent timed out: <step>`; validation and the push still run on what it wrote. Without `claude`
-the Slack line says "triage needed" / "judges needed".
+the run record is `partial` and its technical line says "triage needed" / "judges needed".
 
 **Exits.** Every run writes `<uicHome>/logs/check-<ts>.log` (child output and agent transcripts, never the console:
-the Actions log is public) and the `.json` state the Slack line is built from; on Actions both, with each run's digest,
+the Actions log is public) and the `.json` state the run record is built from; on Actions both, with each run's digest,
 REPORT.md and findings.json (no screenshots), are a 14-day artifact. `<uicHome>/check-run.lock` keeps two runs on one
 machine from overlapping. Exit 0 = the run did its job (findings are not failures) or was skipped; 1 = aborted or an
 infra failure (the lease records `failed`, so a backup cron may retry); 2 = refused or bad arguments. A hard kill (the
 6 h limit) leaves the stack up until the next run's step 0 and the lease until it expires.
 `node scripts/check-run.mjs --dry-run` (`check-run.ps1 -DryRun`) prints the plan and runs nothing; `--ports …` moves
-the run to another port set; `--logic-suite`, `--ui-suite`, `--ui-vp`, `--ui-live`, `--notion dry`, `--slack off`,
+the run to another port set; `--logic-suite`, `--ui-suite`, `--ui-vp`, `--ui-live`, `--board dry`, `--record off`,
 `--agents off`, `--state-branch <test branch>` narrow a test run (the workflow's `smoke` scope and its push trigger on
 `ci-test/checks-weekly**` use them with the store `checks-state-test`).
 
-The live suite also runs every 6 h on GitHub Actions (`.github/workflows/logic-live.yml`): a Slack line on a failure,
-a card (owner `ci`, scripted triage `lib/live-triage.mjs`, no agent) only when the same check failed in two consecutive
-runs, deduped by Source, and then the card's blocks through the store (`channel.mjs block-run`), so the next weekly UI
+The live suite also runs every 6 h on GitHub Actions (`.github/workflows/logic-live.yml`): a run record each run
+(division `checks`, name `logic-live`), a ticket (owner `ci`, scripted triage `lib/live-triage.mjs`, no agent) only when
+the same check failed in two consecutive runs, deduped by Source, and then the card's blocks through the store (`channel.mjs block-run`), so the next weekly UI
 check defers those services. Its failure state lives in the store too. Active once the workflow file reaches `main`.
 
 ## Planned: checks after a push to main (not active)
@@ -233,7 +240,7 @@ switching it on is a small change, not a design.
    `.github/workflows/logic-live.yml` (guarded by `if: github.event.deployment_status.state == 'success' &&
    github.event.deployment.environment == 'Production'`) and run the same LC-LIVE suite, plus `node
    scripts/ui-check/run.mjs --live` (guest, GET-only) for the visual smoke. A failure right after a deploy is a
-   regression of that deploy: post the Slack line and card on the FIRST failure (the 6-hourly schedule keeps its
+   regression of that deploy: file the ticket on the FIRST failure (the 6-hourly schedule keeps its
    two-in-a-row rule), naming the deployed commit. Cost: GitHub Actions minutes, ~5 min per production deploy; on a
    private repo that counts against the free monthly minutes, so the owner decides before it is switched on.
 2. *Full local re-check, on the PC.* A second scheduled task (`nba-checks-postdeploy`, every 30 min, StartWhenAvailable)
@@ -246,7 +253,7 @@ switching it on is a small change, not a design.
 
 **Already in place.** `--ref main` builds exactly what is live; `check-run.ps1` takes `-Ports`; the channel's
 `resolve` already re-runs a blocked service's checks once its fix commit is on `origin/main` (that is the post-push
-check for checker fixes); Notion dedupe means a re-check never files the same issue twice.
+check for checker fixes); the board's dedupe by Source means a re-check never files the same issue twice.
 
 **To switch it on:** owner OK on the Actions minutes → tier 1 (one workflow edit); then tier 2 (`-IfMainMoved` and the
 file → service map in `check-run.ps1`, a register script for the second task, a selftest of the map).
@@ -263,11 +270,11 @@ These still assert in both checkers (spec §5) and move in a later pass:
 
 `node scripts/check-core/lib/retain.mjs --home <uicHome>` runs at the end of every nightly run (`--dry-run` prints what it
 would do). It keeps the last 5 runs of each checker plus every run an open card references (the cards ledger
-`<uicHome>/notion-cards.json`); older runs lose `shots/` first, then the directory; directories that are not run ids are
+`<uicHome>/board-cards.json`); older runs lose `shots/` first, then the directory; directories that are not run ids are
 never touched. Notes bullets (`scripts/{ui,logic}-check/notes/*.md`) dated by run id or `(YYYY-MM-DD)` and older than
 90 days, naming no open finding, move to `notes/archive/<file>.md`; a file over 150 lines then moves its oldest dated
 bullets older than 30 days, and is otherwise reported, never cut. `channel.json` drops resolved blocks and deferrals after 30 days; the cards ledger
-drops Done entries after 60 days. Notion is never pruned.
+drops Done entries after 60 days (and the entries of the old Notion ledger). The board is never pruned.
 
 ## Owner advisories
 

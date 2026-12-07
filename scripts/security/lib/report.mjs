@@ -1,6 +1,8 @@
-// What the scan writes for people and agents (pure): the weekly parent ticket (one Notion card, groups by root cause and
-// area, ordered by severity), the PR comment (public repo: no exploit paths) and the fix spec the team pipeline's direct
-// mode builds from (scripts/team/direct.mjs).
+// What the scan writes for people and agents (pure): the weekly parent ticket (one board ticket, groups by root cause and
+// area, ordered by severity), the PR comment and the gate comment, the weekly run record, and the fix spec the team
+// pipeline's direct mode builds from (scripts/team/direct.mjs). The board (branch team-state), the PR comment and the run
+// record are public: they say what to fix and where, never how to exploit it (no exploit path, no code snippet, no commit
+// of a leaked secret). Exploit paths stay in the encrypted state and the direct-mode fix spec (a local file).
 import { SEVERITIES, bySeverity, sevRank } from './finding.mjs';
 
 const SEV_LABEL = { critical: 'CRITICAL', high: 'HIGH', medium: 'MEDIUM', low: 'LOW' };
@@ -56,15 +58,16 @@ function groupSteps(g) {
 }
 
 /**
- * The weekly parent ticket → { title, body (markdown-lite for scripts/lib/notion-blocks.mjs), priority, category, source }.
- * Numbered fix steps run across the whole card (1..N) and name files, so the pipeline's brief takes them as the plan.
+ * The weekly parent ticket → { title, body (markdown), priority, category, source }. Public (the board): files, fix steps,
+ * acceptance and tests only. Numbered fix steps run across the whole card (1..N) and name files, so the pipeline's brief
+ * takes them as the plan.
  */
 export function weeklyTicket(findings, { date, runUrl = '', runId = '' }) {
   const groups = groupFindings(findings);
   const c = counts(findings);
   const lines = [
     `## Security scan ${date}: ${findings.length} new finding(s) — ${countText(c)}`,
-    `Weekly full-repository security scan (gitleaks over the full git history, osv-scanner on the lockfiles, Claude security review with .security/scan-instructions.md)${runUrl ? `, run ${runUrl}` : ''}. Only findings with confidence ≥ 8 that are not already ticketed; groups are one root cause each, most severe first. The attached findings.json holds every finding with its fingerprint. See docs/security/README.md.`,
+    `Weekly full-repository security scan (gitleaks over the full git history, osv-scanner on the lockfiles, Claude security review with .security/scan-instructions.md)${runUrl ? `, run ${runUrl}` : ''}. Only findings with confidence ≥ 8 that are not already ticketed; groups are one root cause each, most severe first. This ticket is public: it names what to fix and where; each finding's full details (how it is reached, the code) stay encrypted on the branch security-state. See docs/security/README.md.`,
     `Work order: fix the groups top to bottom, one commit is fine. Every step below names its file. Do not weaken a check to make a finding disappear; a false positive goes into .security/ignore.json with a reason instead.`,
   ];
   let n = 0;
@@ -72,11 +75,10 @@ export function weeklyTicket(findings, { date, runUrl = '', runId = '' }) {
     lines.push(`## ${gi + 1}. [${SEV_LABEL[g.severity]}] ${groupTitle(g)}`);
     lines.push(`Category ${g.category} · area ${g.area} · ${g.findings.length} finding(s) · confidence ${Math.min(...g.findings.map((f) => f.confidence))}–${Math.max(...g.findings.map((f) => f.confidence))}`);
     lines.push('### Affected files');
-    for (const f of g.findings) lines.push(`- \`${loc(f)}\`${f.commit ? ` (commit ${f.commit.slice(0, 7)})` : ''} — ${f.title} [${f.severity}, confidence ${f.confidence}, fp ${f.fingerprint}]`);
-    lines.push('### Why it is exploitable');
-    for (const f of g.findings) lines.push(`- ${f.exploitPath || f.title}`);
+    // a leaked secret: the file only (no line, no commit): the value is live until the owner revokes it
+    for (const f of g.findings) lines.push(`- \`${f.category === 'secret' ? f.file || '(repo)' : loc(f)}\` — ${f.title} [${f.severity}, confidence ${f.confidence}, fp ${f.fingerprint}]`);
     if (g.key === 'leaked-secrets') {
-      lines.push('### Owner actions first (the pipeline cannot do these)');
+      lines.push('### Owner actions first (the pipeline cannot do these; they are in the owner\'s inbox too)');
       lines.push('- Revoke / rotate every credential below at its provider BEFORE anything else: the leaked value stays valid, and readable by anyone who clones this public repository, until it is revoked. Deleting it from the code alone is not a fix.');
       lines.push('- Purge it from git history (git filter-repo --replace-text <file of the leaked values>, then a force-push of every branch that carries it; GitHub support for cached views). The pipeline never force-pushes, so this is a human step.');
       lines.push('- Update docs/CREDENTIALS.md (new expiry, where the new value lives).');
@@ -92,6 +94,53 @@ export function weeklyTicket(findings, { date, runUrl = '', runId = '' }) {
   const fps = findings.map((f) => f.fingerprint);
   const source = `security-check fp:${fps.slice(0, 60).join(',')}${fps.length > 60 ? `,+${fps.length - 60}` : ''} run:${runId}`;
   return { title: `[security] Weekly scan ${date}: ${findings.length} new (${countText(c)})`, body: lines.join('\n') + '\n', priority: cardPriority(findings), category: cardCategory(findings), source };
+}
+
+/** What the weekly run's findings ask of the owner: the leaked secrets (only he can revoke them) → an inbox item or null. */
+export function ownerItem(findings, { ticket = null } = {}) {
+  const n = findings.filter((f) => f.category === 'secret').length;
+  if (!n) return null;
+  return {
+    kind: 'question', division: 'security', ticket: null, look: null,
+    title: `Revoke ${n === 1 ? 'a leaked credential' : `${n} leaked credentials`} at the provider`,
+    why: `The weekly security scan found ${n === 1 ? 'a credential' : `${n} credentials`} in the public repository; only you can revoke and replace ${n === 1 ? 'it' : 'them'} (the provider and file are in the private security state, and the files are named in ${ticket ? `ticket ${ticket}` : 'this week\'s security ticket'}). Answer here once done.`,
+  };
+}
+
+const DETECTOR = { gitleaks: 'the secret search', osv: 'the dependency check', claude: 'the code review' };
+/**
+ * The weekly run record (docs/team/BOARD.md, division security) → { status, summary, counts, items }. One plain sentence,
+ * public: counts and severities only, never what a finding is or where.
+ */
+export function weeklyRecord({ fresh = [], still = [], resolved = [], failed = [], ticket = null, secrets = 0 }) {
+  const parts = [];
+  const c = countText(counts(fresh));
+  parts.push(fresh.length
+    ? `found ${fresh.length} new issue${fresh.length === 1 ? '' : 's'} (${c}) and ${ticket ? 'filed one ticket for the pipeline to fix them' : 'did not file the ticket'}`
+    : 'found nothing new');
+  if (still.length) parts.push(`${still.length} earlier finding${still.length === 1 ? ' is' : 's are'} still open`);
+  if (resolved.length) parts.push(`${resolved.length} ${resolved.length === 1 ? 'was' : 'were'} fixed since the last scan`);
+  let summary = `The weekly security scan ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]}`;
+  if (secrets) summary += `; ${secrets === 1 ? 'a leaked credential needs' : `${secrets} leaked credentials need`} you to revoke ${secrets === 1 ? 'it' : 'them'}`;
+  if (failed.length) summary += `; ${failed.map((t) => DETECTOR[t] || t).join(' and ')} did not run, so a backup trigger this week runs the scan again`;
+  const status = failed.length || (fresh.length && !ticket) ? 'partial' : 'ok';
+  const items = ticket ? [{ title: `Security scan: ${fresh.length} new (${c})`, result: 'filed', ref: ticket }] : [];
+  return { status, summary: `${summary}.`, counts: { new: fresh.length, stillOpen: still.length, resolved: resolved.length, secrets }, items };
+}
+
+/**
+ * The gate comment on a pipeline ticket (public board) when the security gate blocks its push to main: what to fix and
+ * where (title, location, severity, fix steps, acceptance); never the exploit path or the code.
+ */
+export function gateComment(findings) {
+  const lines = [`Security gate blocked the push to main (${findings.length} high/critical finding(s)). Fix these first, then ship again:`];
+  for (const f of [...findings].sort(bySeverity)) {
+    lines.push('', `${f.title} [${f.severity}] in ${f.category === 'secret' ? f.file || '(repo)' : loc(f)}`);
+    for (const s of f.fix) lines.push(`- ${s}`);
+    if (f.acceptance) lines.push(`- Acceptance: ${f.acceptance}`);
+  }
+  if (findings.some((f) => f.category === 'secret')) lines.push('', 'A leaked credential must also be revoked by the owner; the code change alone is not a fix.');
+  return lines.join('\n');
 }
 
 export const COMMENT_MARKER = '<!-- security-scan -->';

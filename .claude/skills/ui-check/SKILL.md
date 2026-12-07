@@ -99,17 +99,18 @@ Then run `node scripts/ui-check/report.mjs --run <runId> --validate` once more. 
 entries are re-run by every `--validate`; whatever is still rejected stays in `rejected.json` and is
 listed for the owner. No third round.
 
-## 3b. Notion cards
-After validation, hand the findings to the team pipeline as one Notion card per cluster:
+## 3b. Board tickets
+After validation, hand the findings to the team pipeline as one ticket per cluster on the team board
+(`scripts/board.mjs`, branch `team-state`, docs/team/BOARD.md; the script's name is historical):
 ```
-node scripts/check-core/notion-push.mjs --run <runId> --checker ui --target main
+node scripts/check-core/board-push.mjs --run <runId> --checker ui --target main
 ```
 `--target main` for a `--ref main` run (and the live run); `--target dev` for any other ref. Add
-`--dry-run` when the owner asked for a preview or no cards (it reads Notion and writes nothing).
+`--dry-run` when the owner asked for a preview or no tickets (it reads the board and writes nothing).
 It pushes validated blocker / major / minor findings (`--severities all` adds polish) and dedupes
 on the cards' `Source` keys, so a re-run adds no duplicate. Read only its result lines: `card <id>
 <title> findings=<ids>`, `skip <keys> <why> card <id>`, `regression <old> → <new>`, `error <keys>
-<message>`, and the last line `notion-push done: N new · N regression · N skipped · N error(s)`.
+<message>`, and the last line `board-push done: N new · N regression · N skipped · N error(s)`.
 An `error` line or exit 1 → run it once more (it skips what it already made), then list what is
 left for the owner. The weekly run (`scripts/check-run.mjs`: GitHub Actions or the PC's task `nba-checks`, Sundays
 02:00 Europe/Paris) runs steps 1, 1b, 3b and 4 itself after Logic Check and calls only steps 2-3 through `claude -p`
@@ -130,7 +131,7 @@ Give the owner:
 - one line per judge from its return (findings count, anything that blocked it);
 - the deferred checks: the run's `ui-check: N check(s) deferred …` line (each id ← the LC check that blocks it, with
   its card), or "none";
-- the Notion cards from step 3b: each created card (id, title, findings), each regression card and
+- the board tickets from step 3b: each created card (id, title, findings), each regression card and
   the card it reopens, each skipped cluster with its reason and card, and any error;
 - the next step: the cards are in To Do for the team pipeline, or the `ui-fix` skill fixes open
   findings now (`ui-fix <runId>`; it ships a `--ref main` run's fixes to production and updates the

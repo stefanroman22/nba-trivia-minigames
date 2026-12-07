@@ -3,20 +3,23 @@ name: Security
 #
 # weekly  Once a week (the week starts Fridays 12:00 Europe/Amsterdam): full-repo scan (gitleaks over the full
 #         history, osv-scanner, Claude security review) → findings by fingerprint on the branch security-state → ONE
-#         parent Notion ticket for the team pipeline with what is new (none when nothing is). GitHub fires this repo's
+#         parent board ticket (team-state, docs/team/BOARD.md; public: what to fix and where, never how to exploit it)
+#         for the team pipeline with what is new (none when nothing is); a leaked credential also becomes an inbox item
+#         for the owner. Every live run that starts ends with one run record (division security, name security-weekly);
+#         a trigger whose slot already ran ok writes none (the week has its record). GitHub fires this repo's
 #         crons hours late, so there is no start-time window: a trigger runs whenever it arrives unless the state holds
 #         an ok weekly run of the latest slot (scripts/security/lib/slot.mjs plan; summer slot 10:00 UTC, winter 11:00
 #         UTC). The job is serialized (concurrency below), so a second trigger decides after the first wrote its run; a
 #         `partial` run (a detector failed) is retried by the next trigger. Both crons are after the slot in either DST
 #         variant: Fri 11:05 UTC primary, Fri 15:35 UTC backup; a skipped trigger costs about one runner minute.
 #         Manual: "Run workflow" (any branch with this file once it is on main). Test: a push to a branch
-#         `ci-test/security-weekly**` runs it with the test store security-state-test and the card in Backlog.
+#         `ci-test/security-weekly**` runs it with the test store security-state-test, the ticket in Backlog, no record.
 #
 # pr      Every PR to main (and the promote job of dev-ci.yml through workflow_call, and the pipeline's
 #         security-gate/* pushes before a Target = main ship): diff-only scan, commit status `security/pr-scan`
 #         (required on main by a ruleset). High/critical at confidence ≥ 8 fail it; for a trusted, same-repo PR the team
 #         pipeline's direct mode (team-direct skill) fixes the branch, the fix is pushed and re-scanned, at most 2 rounds.
-#         Medium/low: PR comment + the state. Never Notion (a gate branch comments its card). A fork PR gets no secrets:
+#         Medium/low: PR comment + the state. Never the board (a gate branch comments its ticket). A fork PR gets no secrets:
 #         deterministic scan only, no status, no fix — the owner reviews it.
 #
 # The repo is public: logs show counts only; findings stay in $RUNNER_TEMP (no artifact upload).
@@ -26,8 +29,8 @@ on:
     - cron: "35 15 * * 5"
   workflow_dispatch:
     inputs:
-      notion:
-        description: "live = To Do card for the pipeline · backlog = card parked in Backlog (test) · dry = no card, no state write"
+      board:
+        description: "live = To Do ticket for the pipeline + run record · backlog = ticket parked in Backlog (test), no record · dry = no ticket, no state write, no record"
         type: choice
         options: [live, backlog, dry]
         default: live
@@ -79,7 +82,7 @@ jobs:
       group: security-weekly
       cancel-in-progress: false
     permissions:
-      contents: write # the state store branch only (fast-forward pushes, never dev or main)
+      contents: write # the state store branch and team-state (ticket, inbox, run record) only (fast-forward pushes, never dev or main)
     steps:
       - uses: actions/checkout@v5
         with:
@@ -97,20 +100,32 @@ jobs:
         if: steps.slot.outputs.run == 'true'
         run: bash scripts/security/install-tools.sh
       - name: Weekly scan
+        id: weekly
         if: steps.slot.outputs.run == 'true'
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          TEAM_STATE_TOKEN: ${{ github.token }}
           SECURITY_STATE_KEY: ${{ secrets.SECURITY_STATE_KEY }}
           SECURITY_STATE_TOKEN: ${{ github.token }}
           TEST_RUN: ${{ github.event_name == 'push' }}
         run: |
           set -euo pipefail
-          if [ "$TEST_RUN" = "true" ]; then NOTION=backlog; STATE=security-state-test; LLM=on; FORCE=--force
-          else NOTION="${{ inputs.notion || 'live' }}"; STATE="${{ inputs.state_branch || 'security-state' }}"; LLM="${{ inputs.llm || 'on' }}"; FORCE="${{ inputs.force && '--force' || '' }}"; fi
+          if [ "$TEST_RUN" = "true" ]; then BOARD=backlog; STATE=security-state-test; LLM=on; FORCE=--force
+          else BOARD="${{ inputs.board || 'live' }}"; STATE="${{ inputs.state_branch || 'security-state' }}"; LLM="${{ inputs.llm || 'on' }}"; FORCE="${{ inputs.force && '--force' || '' }}"; fi
           node scripts/security/run.mjs weekly --run-id "gh-${{ github.run_id }}" \
             --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
-            --slot "${{ steps.slot.outputs.slot }}" --notion "$NOTION" --state-branch "$STATE" --llm "$LLM" $FORCE
+            --slot "${{ steps.slot.outputs.slot }}" --board "$BOARD" --state-branch "$STATE" --llm "$LLM" $FORCE
+      # run.mjs writes the week's record itself (also when it stops with an error); this covers a job that stopped
+      # before it did (the tool install, a cancel, the time limit). Live runs only (not the push test, not backlog/dry).
+      - name: Run record when the scan did not finish
+        if: >-
+          always() && steps.slot.outputs.run == 'true' && github.event_name != 'push' && (inputs.board || 'live') == 'live' &&
+          steps.weekly.outcome != 'success' && steps.weekly.outcome != 'failure'
+        env:
+          TEAM_STATE_TOKEN: ${{ github.token }}
+        run: >-
+          node scripts/check-core/lib/team-state.mjs run --division security --name security-weekly --status failed
+          --summary "The weekly security scan did not finish because the job stopped early (a setup failure, a cancel or the time limit); the next trigger this week tries again."
 
   pr:
     if: >-
@@ -160,7 +175,7 @@ jobs:
       - name: Install gitleaks, osv-scanner, Claude Code
         run: bash scripts/security/install-tools.sh
       # Scan + auto-fix: the only secret here is the Claude token. The agents (review, fix) run in this step, so no
-      # GitHub / state / Notion token is in their process tree; fixes are committed locally and pushed by the next step.
+      # GitHub / state / board token is in their process tree; fixes are committed locally and pushed by the next step.
       - name: Scan (and auto-fix)
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -193,7 +208,7 @@ jobs:
           PUSH_TOKEN: ${{ env.TRUSTED == 'true' && github.token || '' }}
           SECURITY_STATE_TOKEN: ${{ env.TRUSTED == 'true' && github.token || '' }}
           SECURITY_STATE_KEY: ${{ secrets.SECURITY_STATE_KEY }}
-          NOTION_TOKEN: ${{ github.event_name == 'push' && secrets.NOTION_TOKEN || '' }}
+          TEAM_STATE_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail

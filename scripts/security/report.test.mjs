@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { detectSteps } from '../team/lib/steps.mjs';
 import { addedLines, parseClaudeResult } from './lib/detect.mjs';
-import { fixSpec, groupFindings, prComment, weeklyTicket } from './lib/report.mjs';
+import { fixSpec, gateComment, groupFindings, ownerItem, prComment, weeklyRecord, weeklyTicket } from './lib/report.mjs';
 
 const mk = (fp, o = {}) => ({ fingerprint: fp, tool: 'claude', rule: 'idor', category: 'idor', priority: 1, severity: 'high', confidence: 9, title: `t-${fp}`, file: 'backend/users/views.py', line: 10, snippet: 'x', exploitPath: `path-${fp}`, fix: [`Scope the query in \`backend/users/views.py\``], acceptance: 'B gets 404', verify: 'backend/users/tests/test_x.py asserts 404', rootCause: 'unscoped-rooms', area: 'backend', ...o });
 const secret = mk('s1', { tool: 'gitleaks', category: 'secret', priority: 4, severity: 'critical', rootCause: 'leaked-secrets', file: '.env', area: 'other', fix: ['Revoke / rotate it first.', 'Read it from the environment in `.env`.'] });
@@ -26,7 +26,52 @@ test('weekly ticket: P0 for high+, numbered steps across groups name files (the 
   assert.equal(steps.hasPlan, true);
   assert.deepEqual(steps.steps.map((s) => s.n), steps.steps.map((_, i) => i + 1));
   assert.ok(t.body.indexOf('Leaked secrets') < t.body.indexOf('t-a'));
-  for (const h of ['### Affected files', '### Why it is exploitable', '### Fix steps', '### Acceptance criteria', '### How to verify (test to add)']) assert.ok(t.body.includes(h), h);
+  for (const h of ['### Affected files', '### Fix steps', '### Acceptance criteria', '### How to verify (test to add)']) assert.ok(t.body.includes(h), h);
+});
+
+test('weekly ticket is public: no exploit path, no code, no attachment, no commit or line of a leaked secret', () => {
+  const hist = { ...secret, fingerprint: 's2', commit: 'abcdef1234567', line: 7, file: 'backend/.env.old' };
+  const t = weeklyTicket([mk('a', { snippet: 'Room.objects.get(pk=pk)' }), hist, low], { date: '2026-12-11', runId: 'r1' });
+  for (const x of ['path-a', 'path-s2', 'path-l1', 'Why it is exploitable', 'Room.objects.get(pk=pk)', 'abcdef1', 'backend/.env.old:7', 'findings.json']) assert.ok(!t.body.includes(x), x);
+  assert.match(t.body, /`backend\/.env.old` — /);
+  assert.match(t.body, /`backend\/users\/views.py:10` — /);
+});
+
+test('owner item: only for leaked secrets, a question naming the ticket, nothing about where', () => {
+  assert.equal(ownerItem([mk('a'), low]), null);
+  const i = ownerItem([secret, { ...secret, fingerprint: 's2' }, mk('a')], { ticket: 't-20261211-security' });
+  assert.equal(i.kind, 'question');
+  assert.equal(i.division, 'security');
+  assert.equal(i.ticket, null);
+  assert.match(i.title, /^Revoke 2 leaked credentials/);
+  assert.match(i.why, /ticket t-20261211-security/);
+  assert.ok(!i.why.includes('.env'));
+});
+
+test('weekly record: one plain sentence of counts; partial on a failed detector or a missing ticket', () => {
+  const quiet = weeklyRecord({ still: ['x', 'y'], resolved: ['z'] });
+  assert.equal(quiet.status, 'ok');
+  assert.equal(quiet.summary, 'The weekly security scan found nothing new, 2 earlier findings are still open and 1 was fixed since the last scan.');
+  assert.deepEqual(quiet.items, []);
+  assert.equal(weeklyRecord({}).summary, 'The weekly security scan found nothing new.');
+  const busy = weeklyRecord({ fresh: [mk('a'), secret], ticket: 't-20261211-sec', secrets: 1 });
+  assert.equal(busy.status, 'ok');
+  assert.equal(busy.summary, 'The weekly security scan found 2 new issues (1 critical, 1 high) and filed one ticket for the pipeline to fix them; a leaked credential needs you to revoke it.');
+  assert.deepEqual(busy.items, [{ title: 'Security scan: 2 new (1 critical, 1 high)', result: 'filed', ref: 't-20261211-sec' }]);
+  assert.deepEqual(busy.counts, { new: 2, stillOpen: 0, resolved: 0, secrets: 1 });
+  const broken = weeklyRecord({ fresh: [low], failed: ['osv'] });
+  assert.equal(broken.status, 'partial');
+  assert.match(broken.summary, /did not file the ticket; the dependency check did not run, so a backup trigger this week runs the scan again\.$/);
+  for (const r of [quiet, busy, broken]) assert.ok(!/path-|views\.py|\.env/.test(r.summary));
+});
+
+test('gate comment: what and where for the next attempt, never the exploit path or the code', () => {
+  const c = gateComment([mk('a', { snippet: 'Room.objects.get(pk=pk)' }), secret]);
+  assert.match(c, /^Security gate blocked the push to main \(2 high\/critical finding\(s\)\)/);
+  assert.match(c, /in backend\/users\/views.py:10/);
+  assert.match(c, /- Scope the query in `backend\/users\/views.py`/);
+  assert.match(c, /revoked by the owner/);
+  assert.ok(!c.includes('path-a') && !c.includes('Room.objects.get(pk=pk)') && !c.includes('path-s1'));
 });
 
 test('PR comment: no exploit paths (public repo), one marker, secret warning', () => {

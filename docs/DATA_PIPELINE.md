@@ -85,8 +85,7 @@ and needs the header `X-Relay-Key`.
 
 The monthly refresh as a GitHub Actions workflow, through the relay, so no PC is needed
 (spec §4.13). Jobs: **sync** (`sync_nba_data --seasons 2 --max-games 20 --timeout 25 --journal`,
-journaled as `FactoryRun` kind `refresh`; any dataset failure fails the run and the job, and the
-nightly `factory_health` reports `refresh_failed`) → **curated** (`generate_players_curated
+journaled as `FactoryRun` kind `refresh`; any dataset failure fails the run and the job) → **curated** (`generate_players_curated
 --rewrite-all-players`, built with the workflow's own code; raw cache restored from this month's
 workflow cache and also kept 7 days as the `nba-raw-cache` artifact) → **validate**
 (`curated_validate.py`, parity included, also the workflow's own code) → **land** (the only job
@@ -164,9 +163,9 @@ schtasks /Delete /TN "NBA Data Refresh" /F
 
 ## Monitoring
 
-- Actions → **Data refresh** — the run summary and the Slack line in `#agent-backend` on a
-  curated/validate/land failure; the `FactoryRun` (kind `refresh`) journal, and the nightly
-  `factory_health` reports `refresh_failed`.
+- Actions → **Data refresh** — the run summary, the run record of the `data` division (admin page →
+  Divisions) and, on a curated/validate/land failure, an inbox item for the owner; the `FactoryRun`
+  (kind `refresh`) journal.
 - `SyncRun` table — one row per dataset per run (status/rows/error).
 - `backend/scripts/last_refresh.log` — transcript of the latest run of the PC fallback only.
 

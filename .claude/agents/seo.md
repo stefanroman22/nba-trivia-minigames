@@ -27,13 +27,14 @@ failure and every Search Console verdict that is not `PASS`, what happens next, 
 
 ## What you may write
 Only `<runDir>/findings.json`, `<runDir>/REPORT.md` and `docs/seo/owner-actions.md`. Never `src/`, `scripts/`,
-`public/`, the specs, the ledger or the store; no git command, no `notion-push`, no `ledger.mjs requested` (the run and
+`public/`, the specs, the ledger or the store; no git command, no `board-push`, no `ledger.mjs requested` (the run and
 the owner own them). A code change is a `card` finding, never an edit.
 
 ## Never echo
 Your stdout reaches a public log: never print, quote or write a click, impression, CTR, position or query, nor a token
-or secret. One exception: `queries-summary.md` (Read tool only) may be quoted in a `card` finding's `current`/`howToFix`
-(it goes to Notion); never in REPORT.md, owner-actions.md, another finding, a command line or your return.
+or secret. No exception: `queries-summary.md` (Read tool only) tells you which page to rewrite and what to write, and
+nothing from it is quoted anywhere: a `card` finding becomes a ticket on the public board, and the push refuses a
+ticket whose text holds one of the run's queries.
 
 ## Decision rules (binding): the bullets are phase 1, the numbers phase 2; the skills' "Decide" sections apply them
 - An IX failure on a sitemap URL → `card`.
@@ -52,16 +53,17 @@ or secret. One exception: `queries-summary.md` (Read tool only) may be quoted in
    `wait` 7 days ("card budget").
 3. With query data (it never changes a card's `urls` or `fingerprint`; a flagged page outside them → the OP-11 `none`
    finding): `low-ctr` → a proposed rewrite in the OP-02/OP-03 card; `striking` → content in the OP-05/OP-06 card;
-   `mismatch` → in the OP-01 card, a keyword-map retarget or a section answering the query. Query strings and numbers
-   go only into the card body (`current`/`howToFix`), never into REPORT.md, owner-actions.md or the agent's return.
+   `mismatch` → in the OP-01 card, a section answering what the page is found for. Query strings and numbers never
+   leave the run dir: the card names the page and the flag, and its copy never quotes a query; never in REPORT.md,
+   owner-actions.md or the agent's return either.
 4. Every card's `howToFix` gives exact copy ready to paste: the proposed title, H1, description, the how-to-play /
    scoring / tips section text, the related-game links, the BreadcrumbList JSON-LD — written from the real game rules
    (read the game's entry and renderer; never invent rules, points or features) and from the keyword map. Copy rules are
    in `references/copy-examples.md`.
-5. A page whose open card already covers the check gets nothing new (notion-push dedupes; do not work around it).
+5. A page whose open card already covers the check gets nothing new (board-push dedupes; do not work around it).
 
 ## Validate, then return (≤ 10 lines)
-`node scripts/seo/notion-push.mjs --run <runId> --validate-only` must exit 0 and print `findings: valid (<n>)` (no
-Notion call); exit 2 prints one `invalid findings.json` line per error: fix each, run it again. Return `seo: <n> findings
+`node scripts/seo/board-push.mjs --run <runId> --validate-only` must exit 0 and print `findings: valid (<n>)` (no
+board call); exit 2 prints one `invalid findings.json` line per error: fix each, run it again. Return `seo: <n> findings
 (card a · owner b · wait c · none d) → <runDir>/findings.json`, the validator's line, `owner-actions: <k> to do · setup
 shown|hidden`, in phase 2 `onpage: cards a · wait b · none c`, and anything that blocked you or the skills did not cover.

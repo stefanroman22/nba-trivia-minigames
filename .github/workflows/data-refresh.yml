@@ -7,11 +7,14 @@ name: Data refresh
 #                           "refresh" (failed on any dataset failure, which also fails the job)
 #   curated  (relay)        manage.py generate_players_curated, resumable: the raw cache is a workflow
 #                           cache of this month, so a re-run picks up where the last one stopped
-#   validate (no secrets)   trivia/games/curated_validate.py (parity included); on failure Slack and
-#                           stop: nothing was committed or uploaded, the previous dataset stays
+#   validate (no secrets)   trivia/games/curated_validate.py (parity included); on failure stop:
+#                           nothing was committed or uploaded, the previous dataset stays
 #   land     (Storage)      PR of players_curated.json + all-players.json to dev, merged right away,
-#                           then manage.py upload_dataset (only once merged; otherwise Slack)
+#                           then manage.py upload_dataset (only once merged)
 #   supply                  dispatches publish-game-data.yml (trigger data-refresh, every game), main only
+#   record   (team-state)   full runs only: the run record (division data, name data-refresh,
+#                           docs/team/BOARD.md), plus one inbox item when the owner must act (the dataset
+#                           build or validation failed, or the PR was not merged)
 # Smoke mode (a push to refresh/test-*, or a dispatch with limit > 0): one season, 5 games per season,
 # the first N players into build/, validation reported but not enforced, a draft [test] PR that is
 # never merged, and no upload or supply.
@@ -109,7 +112,7 @@ jobs:
     needs: [mode, sync]
     runs-on: ubuntu-latest
     # Backstop only: the build step has its own limit, so a slow fetch fails as a step (not a
-    # cancelled job) and the cache save, uploads and Slack line below still run.
+    # cancelled job) and the cache save and uploads below still run.
     timeout-minutes: 340
     env:
       NBA_RELAY_BASE: ${{ vars.NBA_RELAY_BASE }}
@@ -172,13 +175,6 @@ jobs:
           name: refresh-dataset
           path: build/
           overwrite: true
-      - name: Tell Slack
-        if: failure() && needs.mode.outputs.smoke == 'false'
-        env:
-          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          node scripts/slack.mjs post-text backend - <<< "Data refresh ${{ needs.mode.outputs.date }}: building players_curated.json failed; nothing was committed or uploaded, the previous dataset stays. Re-run the workflow to resume from the cache: $RUN_URL"
 
   validate:
     needs: [mode, curated]
@@ -205,13 +201,6 @@ jobs:
           cp build/players_curated.json backend/trivia/data_static/players_curated.json
           if [ -f build/all-players.json ]; then cp build/all-players.json backend/trivia/data/all-players.json; fi
           cd backend && DATABASE_URL="" python trivia/games/curated_validate.py
-      - name: Tell Slack
-        if: failure() && needs.mode.outputs.smoke == 'false'
-        env:
-          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          node scripts/slack.mjs post-text backend - <<< "Data refresh ${{ needs.mode.outputs.date }}: the regenerated dataset failed validation; nothing was committed or uploaded, the previous dataset stays. $RUN_URL"
 
   land:
     needs: [mode, validate]
@@ -220,6 +209,9 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+    outputs:
+      merged: ${{ steps.pr.outputs.merged }}
+      branch: ${{ steps.pr.outputs.branch }}
     env:
       DATE: ${{ needs.mode.outputs.date }}
       SMOKE: ${{ needs.mode.outputs.smoke }}
@@ -294,12 +286,9 @@ jobs:
         if: needs.mode.outputs.smoke == 'false' && steps.pr.outputs.merged != 'true'
         env:
           BRANCH: ${{ steps.pr.outputs.branch }}
-          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           pr_url=$(gh pr view "$BRANCH" --json url -q .url 2>/dev/null || echo "$BRANCH")
           echo "Data refresh $DATE: the PR $pr_url was not merged; dataset NOT uploaded to Storage." >> "$GITHUB_STEP_SUMMARY"
-          node scripts/slack.mjs post-text backend - <<< "Data refresh $DATE: the PR $pr_url was not merged, so the dataset was NOT uploaded to Storage. Merge it, then run upload_dataset. $RUN_URL"
       - uses: actions/setup-python@v6
         if: needs.mode.outputs.smoke == 'false' && steps.pr.outputs.merged == 'true'
         with:
@@ -338,3 +327,62 @@ jobs:
           gh workflow run publish-game-data.yml --repo "$GITHUB_REPOSITORY" --ref main \
             -f dry_run=false -f target=vercel -f trigger=data-refresh
           echo "Publish game data dispatched (trigger data-refresh)." >> "$GITHUB_STEP_SUMMARY"
+
+  # One run record per full run (smoke runs leave none), and one inbox item when the owner must act. Its own job with
+  # a clean checkout: land's checkout keeps its push credentials, which must not meet TEAM_STATE_TOKEN's header.
+  record:
+    needs: [mode, sync, curated, validate, land, supply]
+    if: always() && needs.mode.result == 'success' && needs.mode.outputs.smoke == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # the run record and the inbox item are commits on the branch team-state (scripts/notify.mjs)
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5 # notify.mjs: node built-ins only, no npm install
+        with:
+          node-version: 22
+      - name: Run record
+        env:
+          TEAM_STATE_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          DATE: ${{ needs.mode.outputs.date }}
+          SYNC: ${{ needs.sync.result }}
+          CURATED: ${{ needs.curated.result }}
+          VALIDATE: ${{ needs.validate.result }}
+          LAND: ${{ needs.land.result }}
+          MERGED: ${{ needs.land.outputs.merged }}
+          BRANCH: ${{ needs.land.outputs.branch }}
+          SUPPLY: ${{ needs.supply.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          ask() { # kind title why look
+            node scripts/check-core/lib/team-state.mjs needs-you --division data --kind "$1" --title "$2" --why "$3" --look "$4"
+          }
+          lead="The monthly NBA data refresh of $DATE"
+          if [ "$SYNC" != success ]; then
+            status=failed; summary="$lead failed while syncing the NBA data into the database; nothing was committed or uploaded."
+          elif [ "$CURATED" != success ]; then
+            status=failed; summary="$lead failed while building the player dataset; nothing was committed or uploaded and the previous dataset stays."
+            ask failed "Data refresh: the player dataset build failed" "Building players_curated.json failed, so nothing was committed or uploaded and the previous dataset stays. Re-run the workflow to resume from this month's cache." "$RUN_URL"
+          elif [ "$VALIDATE" != success ]; then
+            status=failed; summary="$lead built a player dataset that failed validation; nothing was committed or uploaded and the previous dataset stays."
+            ask failed "Data refresh: the new player dataset failed validation" "The regenerated players_curated.json failed curated_validate.py, so nothing was committed or uploaded and the previous dataset stays." "$RUN_URL"
+          elif [ "$MERGED" != true ] && [ -n "$BRANCH" ]; then
+            pr_url=$(gh pr view "$BRANCH" --repo "$GITHUB_REPOSITORY" --json url -q .url 2>/dev/null || echo "$RUN_URL")
+            status=partial; summary="$lead built and validated a new player dataset, but its pull request was not merged, so it was not uploaded."
+            ask question "Data refresh: merge the dataset pull request" "The new player dataset passed validation but its pull request to dev was not merged, so Storage still holds the old one. Merge it, then run manage.py upload_dataset." "$pr_url"
+          elif [ "$LAND" != success ]; then
+            status=failed; summary="$lead validated a new player dataset but failed while landing or uploading it."
+          elif [ "$SUPPLY" = success ]; then
+            status=ok; summary="$lead synced the NBA data, rebuilt, validated, landed and uploaded the player dataset, and started the game-data publish."
+          elif [ "$SUPPLY" = skipped ]; then
+            status=ok; summary="$lead synced the NBA data and rebuilt, validated, landed and uploaded the player dataset; the publish is only started from main."
+          else
+            status=partial; summary="$lead landed and uploaded the player dataset, but could not start the game-data publish."
+          fi
+          node scripts/check-core/lib/team-state.mjs run --division data --name data-refresh --status "$status" --summary "$summary"

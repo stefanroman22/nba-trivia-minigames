@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Clusters of open findings: one engine (frontend → frontend-engine; backend, ci → backend-engine) and a shared
-// file or acceptance check per cluster, so one cluster is one engine dispatch (ui-fix) and one Notion card
-// (notion-push). `[prod]` clusters hold a perf criterion and sort last (budgets are enforced only in prod builds).
+// file or acceptance check per cluster, so one cluster is one engine dispatch (ui-fix) and one board ticket
+// (board-push). `[prod]` clusters hold a perf criterion and sort last (budgets are enforced only in prod builds).
 //   node scripts/check-core/lib/clusters.mjs [runId|-] [severities|all] [owners|all] [suites|all] [ids|all]
 import { readFileSync } from 'node:fs';
 import path from 'node:path';

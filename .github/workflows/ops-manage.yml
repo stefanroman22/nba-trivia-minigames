@@ -16,7 +16,6 @@ on:
         type: choice
         options:
           - import_editorial_seeds
-          - factory_health
           - showmigrations
           - factory_supply
           - apply_editorial_proposals
@@ -71,7 +70,7 @@ jobs:
             cmd=$(printf '%s' "$REF_NAME" | sed -E 's#^ops/run-([a-z_]+)(-.*)?$#\1#')
           fi
           case "$cmd" in
-            import_editorial_seeds|factory_health|showmigrations|factory_supply|apply_editorial_proposals|seed_who_would_win_votes|recount_progression|sync_leaderboard|tictactoe_difficulty|question_writer) ;;
+            import_editorial_seeds|showmigrations|factory_supply|apply_editorial_proposals|seed_who_would_win_votes|recount_progression|sync_leaderboard|tictactoe_difficulty|question_writer) ;;
             *) echo "::error::command '$cmd' is not allow-listed"; exit 1 ;;
           esac
           if [ -n "$INPUT_ARGS" ]; then

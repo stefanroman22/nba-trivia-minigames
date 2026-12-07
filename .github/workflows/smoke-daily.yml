@@ -7,8 +7,11 @@ name: Daily smoke
 #
 # Model use: a green day runs scripts only (Claude Code is not even installed). Only a failure that no card carries yet
 # starts the checker's own agent (Logic triage / UI judges) through `claude -p --model sonnet`; a failure that persists
-# is matched to its card in smoke.json and only commented on. Cards: scripts/check-core/notion-push.mjs (Target main,
-# deduped by Source, a regression of a shipped fix gets a new card). No Slack.
+# is matched to its ticket in smoke.json and only commented on. Tickets: board tickets on the branch team-state
+# (docs/team/BOARD.md) through scripts/check-core/board-push.mjs (Target main, deduped by Source, a regression of a
+# shipped fix gets a new ticket). Every run that starts ends with one run record (division testers, name smoke-daily):
+# the runner writes it, and the last step writes a `failed` one when the runner never got that far. A trigger the
+# day's plan skips (an ok run of today, one in flight) writes none: the day already has its record.
 #
 # Start time: once per day, whenever the trigger arrives (GitHub fires this repo's crons hours late, or drops them).
 # The day's period starts 03:00 UTC; a trigger runs unless smoke.json on checks-state shows an ok run of that period or
@@ -19,7 +22,8 @@ name: Daily smoke
 # GitHub runs scheduled workflows only from the default branch (main): this file is inert until dev is promoted.
 #
 # The repo is public: logs and the artifact are world-readable; the console shows check ids and card ids only.
-# Tests: a push to a branch `ci-test/smoke-daily**` runs it against the test store checks-state-test, Notion dry run.
+# Tests: a push to a branch `ci-test/smoke-daily**` runs it against the test store checks-state-test, board dry run,
+# no run record.
 on:
   schedule:
     - cron: "17 3 * * *"
@@ -32,10 +36,16 @@ on:
       state_branch:
         description: "state store branch (checks-state = the real one)"
         default: checks-state
-      notion:
+      board:
+        description: "board tickets (live) or only print them (dry)"
         type: choice
         options: [live, dry]
         default: live
+      record:
+        description: "one run record on team-state (the admin page)"
+        type: choice
+        options: ["on", "off"]
+        default: "on"
       agents:
         description: "triage / judges through claude -p on a new failure (CLAUDE_CODE_OAUTH_TOKEN)"
         type: choice
@@ -54,7 +64,7 @@ jobs:
     # A green run is about 15-20 min (install + build of main + checks); a new failure adds at most 2 x 20 min of agents.
     timeout-minutes: 75
     permissions:
-      contents: write # the state store branch only
+      contents: write # the state store branch and team-state (tickets, the run record) only
     concurrency:
       group: smoke-daily-${{ github.event_name == 'push' && 'checks-state-test' || inputs.state_branch || 'checks-state' }}
       cancel-in-progress: false
@@ -65,16 +75,17 @@ jobs:
           EVENT: ${{ github.event_name }}
           TOOLING: ${{ github.event_name == 'push' && github.ref_name || inputs.tooling_ref || 'dev' }}
           STATE: ${{ github.event_name == 'push' && 'checks-state-test' || inputs.state_branch || 'checks-state' }}
-          NOTION: ${{ github.event_name == 'push' && 'dry' || inputs.notion || 'live' }}
+          BOARD: ${{ github.event_name == 'push' && 'dry' || inputs.board || 'live' }}
+          RECORD: ${{ github.event_name == 'push' && 'off' || inputs.record || 'on' }}
           AGENTS: ${{ inputs.agents || 'on' }}
           FORCE: ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.force)) && '--force' || '' }}
         run: |
           set -euo pipefail
           case "$STATE" in main|dev) echo "state_branch must not be main or dev"; exit 1;; esac
-          ARGS="--state-branch $STATE --notion $NOTION --agents $AGENTS $FORCE"
+          ARGS="--state-branch $STATE --board $BOARD --record $RECORD --agents $AGENTS $FORCE"
           if [ "$EVENT" = schedule ]; then ARGS="$ARGS --scheduled"; fi
-          { echo "tooling=$TOOLING"; echo "state=$STATE"; echo "args=$ARGS"; echo "force=$FORCE"; } >> "$GITHUB_OUTPUT"
-          echo "event $EVENT · tooling $TOOLING · store $STATE · notion $NOTION · agents $AGENTS $FORCE"
+          { echo "tooling=$TOOLING"; echo "state=$STATE"; echo "args=$ARGS"; echo "force=$FORCE"; echo "record=$RECORD"; } >> "$GITHUB_OUTPUT"
+          echo "event $EVENT · tooling $TOOLING · store $STATE · board $BOARD · record $RECORD · agents $AGENTS $FORCE"
       - uses: actions/checkout@v5
         with:
           ref: ${{ steps.knobs.outputs.tooling }}
@@ -109,9 +120,9 @@ jobs:
           node node_modules/playwright-core/cli.js install --with-deps chromium
       # Claude Code is installed by run.mjs only when a failure needs an agent (--install-claude): a green day never.
       - name: Smoke (scripts/smoke/run.mjs)
+        id: smoke
         if: steps.plan.outputs.run == 'true'
         env:
-          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           CHECKS_STATE_TOKEN: ${{ github.token }}
         run: node scripts/smoke/run.mjs --holder "smoke-cloud-${{ github.run_id }}-${{ github.run_attempt }}" --install-claude 2.1.285 ${{ steps.knobs.outputs.args }}
@@ -128,3 +139,12 @@ jobs:
             .ui-check/smoke/runs/*/REPORT.md
             .ui-check/smoke/runs/*/findings.json
             .ui-check/smoke/runs/*/run-meta.json
+      # The runner writes the day's record itself (also on a failed run). This one covers a job that broke before the
+      # runner finished (install, a cancel, the time limit): the day still gets a record, status failed.
+      - name: Run record when the smoke did not finish
+        if: always() && steps.plan.outputs.run == 'true' && steps.knobs.outputs.record == 'on' && steps.smoke.outcome != 'success' && steps.smoke.outcome != 'failure'
+        env:
+          TEAM_STATE_TOKEN: ${{ github.token }}
+        run: >-
+          node scripts/check-core/lib/team-state.mjs run --division testers --name smoke-daily --status failed
+          --summary "The daily smoke test did not finish because the job stopped early (a setup failure, a cancel or the time limit); the next trigger today tries again."

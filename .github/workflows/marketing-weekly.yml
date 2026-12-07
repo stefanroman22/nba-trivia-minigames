@@ -3,8 +3,10 @@ name: Marketing weekly
 # can be off. Scripts collect Search Console (the SEO agent's credentials), the SEO agent's state and the product
 # database (read-only); fixed signals decide which agent has something to judge (most weeks none: no model usage);
 # the agents run through claude -p on the Max subscription (CLAUDE_CODE_OAUTH_TOKEN, as seo-weekly.yml); at most the
-# week's cap of tickets become Notion cards (Source `marketing fp:[<id>] …`, To Do, Target dev); docs/marketing/ is
-# committed to dev. No Slack.
+# week's cap of tickets become board tickets on team-state (docs/team/BOARD.md; Source `marketing fp:[<id>] …`, To Do,
+# Target dev; never the private evidence: the board is public); every decision the agents propose becomes one item in
+# the owner's inbox; docs/marketing/ is committed to dev; every run that starts ends with one run record (division
+# marketing, name marketing-weekly; the last step writes a `failed` one when the run never got that far).
 #
 # Start time. GitHub fires this repo's crons hours late and sometimes not at all, so the run is "once per week, whenever
 # a trigger arrives": three triggers a week (Monday after the SEO run, Wednesday, Friday), and the gate (run.mjs status,
@@ -13,7 +15,8 @@ name: Marketing weekly
 # GitHub runs scheduled workflows only from main: this file is inert until dev is promoted.
 #
 # What it touches. Tooling: a checkout of dev. Writes: marketing/state.json on checks-state (fast-forward pushes, never
-# force; dates, ids and keyed hashes only), Notion cards, and one commit of docs/marketing/ pushed to dev when the run
+# force; dates, ids and keyed hashes only), tickets, inbox items and the run record on team-state, and one commit of
+# docs/marketing/ pushed to dev when the run
 # changed it (a plain push with this job's token; a rejection is logged and the files stay in the run artifact).
 # The repo is public: logs and the artifact are world-readable, so the private digest, the Search Console rows, the
 # product numbers, the evidence files and the agents' working files are never uploaded.
@@ -24,8 +27,8 @@ on:
     - cron: "17 8 * * 5"
   workflow_dispatch:
     inputs:
-      notion:
-        description: "live files cards; dry prints them; off skips the board"
+      board:
+        description: "live files tickets and inbox items; dry prints them; off skips the board"
         type: choice
         options: [live, dry, "off"]
         default: live
@@ -44,7 +47,7 @@ on:
         type: boolean
         default: false
       dry_run:
-        description: "read and judge only: no card, commit or state write"
+        description: "read and judge only: no ticket, inbox item, commit, state write or run record"
         type: boolean
         default: false
 
@@ -75,7 +78,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
-      contents: write # the state store branch and the docs/marketing commit to dev
+      contents: write # the state store branch, team-state (tickets, inbox, record) and the docs/marketing commit to dev
     concurrency:
       group: marketing-weekly
       cancel-in-progress: false
@@ -85,7 +88,7 @@ jobs:
       - name: Settings for this event
         id: knobs
         env:
-          NOTION: ${{ inputs.notion || 'live' }}
+          BOARD: ${{ inputs.board || 'live' }}
           AGENTS: ${{ inputs.agents || 'on' }}
           WAKE: ${{ inputs.wake || 'none' }}
           FORCE: ${{ inputs.force && '--force' || '' }}
@@ -93,8 +96,8 @@ jobs:
         run: |
           set -euo pipefail
           W=""; [ "$WAKE" != "none" ] && W="--$WAKE"
-          { echo "args=--notion $NOTION $W $FORCE $DRY"; echo "agents=$AGENTS"; } >> "$GITHUB_OUTPUT"
-          echo "event ${{ github.event_name }} · notion $NOTION · agents $AGENTS · wake $WAKE $FORCE $DRY · database $HAS_DB"
+          { echo "args=--board $BOARD $W $FORCE $DRY"; echo "agents=$AGENTS"; echo "record=$([ -z "$DRY" ] && echo on || echo off)"; } >> "$GITHUB_OUTPUT"
+          echo "event ${{ github.event_name }} · board $BOARD · agents $AGENTS · wake $WAKE $FORCE $DRY · database $HAS_DB"
       - uses: actions/checkout@v5
         with:
           ref: dev # run.mjs commits docs/marketing/ only from a checkout at origin/dev
@@ -128,16 +131,16 @@ jobs:
           echo "$OUT" | grep -q OK
           echo "agents=on" >> "$GITHUB_OUTPUT"
       - name: Weekly marketing run (scripts/marketing/run.mjs)
+        id: run
         env:
           GOOGLE_SEO_CLIENT_ID: ${{ secrets.GOOGLE_SEO_CLIENT_ID }}
           GOOGLE_SEO_CLIENT_SECRET: ${{ secrets.GOOGLE_SEO_CLIENT_SECRET }}
           GOOGLE_SEO_REFRESH_TOKEN: ${{ secrets.GOOGLE_SEO_REFRESH_TOKEN }}
-          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           MARKETING_DATABASE_URL: ${{ secrets.MARKETING_DATABASE_URL }} # preferred: a read-only role
           DATABASE_URL: ${{ secrets.DATABASE_URL }} # fallback when the read-only secret is not set
           DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
-          CHECKS_STATE_TOKEN: ${{ github.token }}
+          CHECKS_STATE_TOKEN: ${{ github.token }} # the store, team-state and the docs push (run.mjs keeps it from every agent)
           AGENTS: ${{ steps.claude.outputs.agents || 'off' }}
         run: node scripts/marketing/run.mjs --holder "cloud-${{ github.run_id }}" --event "${{ github.event_name }}" --commit on --agents "$AGENTS" ${{ steps.knobs.outputs.args }}
       - name: Run files (14 days; public files only)
@@ -153,3 +156,12 @@ jobs:
             .ui-check/marketing/runs/*/status.md
             .ui-check/marketing/runs/*/report.md
             .ui-check/marketing/runs/*/owner-decisions.md
+      # run.mjs writes the week's record itself (also when it fails); this covers a job that stopped before it did
+      # (install, a cancel, the time limit).
+      - name: Run record when the run did not finish
+        if: always() && steps.knobs.outputs.record == 'on' && steps.run.outcome != 'success' && steps.run.outcome != 'failure'
+        env:
+          TEAM_STATE_TOKEN: ${{ github.token }}
+        run: >-
+          node scripts/check-core/lib/team-state.mjs run --division marketing --name marketing-weekly --status failed
+          --summary "The weekly marketing run did not finish because the job stopped early (a setup failure, a cancel or the time limit); the next trigger this week tries again."

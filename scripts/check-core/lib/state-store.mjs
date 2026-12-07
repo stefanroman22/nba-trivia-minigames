@@ -4,7 +4,9 @@
 //
 // Branch layout (flat files, no app code):
 //   channel.json            the Logic↔UI block channel (lib/channel.mjs)
-//   notion-cards.json       the cards ledger (lib/cards-ledger.mjs), entries without title/url (the repo is public)
+//   board-cards.json        the cards ledger (lib/cards-ledger.mjs: fingerprint → board ticket), entries without
+//                           title/url (the repo is public). notion-cards.json, its pre-2026-12-07 name, seeds it once
+//                           and is otherwise left alone
 //   logic-live-state.json   the live probes' consecutive-failure state (logic-check/lib/live-triage.mjs)
 //   weekly.json             { lease, runs[] }: one weekly run at a time, and "this week's period (from Sunday 02:00
 //                           Paris, lib/weekly-slot.mjs weekStart) already ran"
@@ -30,9 +32,10 @@ import { ROOT } from './home.mjs';
 import { mergeChannel, mergeLedger, mergeSeoLedger, merge3Value } from './state-merge.mjs';
 import { periodStatus } from './period.mjs';
 import { weekStart } from './weekly-slot.mjs';
+import { LEDGER_FILE, LEGACY_LEDGER_FILE } from './cards-ledger.mjs';
 
 export const DEFAULT_BRANCH = 'checks-state';
-export const JSON_FILES = ['channel.json', 'notion-cards.json', 'logic-live-state.json', 'seo/ledger.json'];
+export const JSON_FILES = ['channel.json', LEDGER_FILE, 'logic-live-state.json', 'seo/ledger.json'];
 export const NOTES = [
   { checker: 'ui-check', dir: path.join('scripts', 'ui-check', 'notes') },
   { checker: 'logic-check', dir: path.join('scripts', 'logic-check', 'notes') },
@@ -74,14 +77,27 @@ export function storeGit({ cwd = ROOT, remote = 'origin', branch = DEFAULT_BRANC
     if (r.status !== 0 && !allowFail) throw new Error(`git ${args[0]} failed: ${out.stderr.trim().split('\n').slice(-2).join(' ')}`);
     return out;
   };
+  const tipOf = (r) => String(r.stdout).trim().split(/\s/)[0] || null;
+  const have = (sha) => run(['cat-file', '-e', `${sha}^{commit}`], { allowFail: true }).status === 0;
+  // The local ref only keeps the next fetch small (git negotiates from it): moved best-effort, never a failure. Several
+  // processes of one checkout, and its worktrees (they share .git), write the store at the same time, and a ref lock
+  // held by one of them must not fail the others.
+  const keep = (sha) => { run(['update-ref', ref, sha], { allowFail: true }); };
   return {
     branch, remote, cwd,
-    /** Fetch the branch → its commit sha, or null when the branch does not exist yet. */
+    /**
+     * Fetch the branch → its commit sha, or null when the branch does not exist yet. The tip comes from ls-remote; the
+     * fetch writes no ref at all (no FETCH_HEAD, no remote-tracking ref: --refmap=), so it takes no lock another process
+     * can hold. The branch only moves by fast-forward, so the tip fetched a moment later contains the one listed.
+     */
     fetch() {
-      const ls = run(['ls-remote', '--heads', remote, `refs/heads/${branch}`]);
-      if (!String(ls.stdout).trim()) return null;
-      run(['fetch', '--quiet', '--no-tags', remote, `+refs/heads/${branch}:${ref}`]);
-      return String(run(['rev-parse', ref]).stdout).trim();
+      for (let n = 1; ; n++) {
+        const sha = tipOf(run(['ls-remote', '--heads', remote, `refs/heads/${branch}`]));
+        if (!sha) return null;
+        if (!have(sha)) run(['fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--refmap=', remote, `refs/heads/${branch}`]);
+        if (have(sha)) { keep(sha); return sha; }
+        if (n >= 3) throw new Error(`git fetch ${branch}: ${sha.slice(0, 7)} is no longer on the remote branch (was it rewritten?)`);
+      }
     },
     /** The files of a commit → { path: Buffer }. */
     files(sha) {
@@ -109,15 +125,17 @@ export function storeGit({ cwd = ROOT, remote = 'origin', branch = DEFAULT_BRANC
       } finally { rmSync(tmp, { recursive: true, force: true }); }
     },
     /** Fast-forward push (never force) of `sha` made on `parent` → 'ok' | 'rejected' (another writer moved the
-     *  branch, or holds its lock right now: fetch and retry); any other failure throws. */
+     *  branch, or holds its lock right now: fetch and retry); any other failure throws. A push that reports a failure
+     *  but whose commit is the remote head now landed: 'ok' (re-applying it would write the change twice). */
     push(sha, parent) {
       const r = run(['push', '--porcelain', remote, `${sha}:refs/heads/${branch}`], { allowFail: true });
-      if (r.status === 0) { run(['update-ref', ref, sha]); return 'ok'; }
+      if (r.status === 0) { keep(sha); return 'ok'; }
+      const now = run(['ls-remote', '--heads', remote, `refs/heads/${branch}`], { allowFail: true });
+      const head = now.status === 0 ? tipOf(now) : undefined;
+      if (head === sha) { keep(sha); return 'ok'; }
       const text = `${r.stdout}\n${r.stderr}`;
       if (/rejected|non-fast-forward|fetch first|cannot lock ref|failed to update ref|incorrect old value/i.test(text)) return 'rejected';
-      const now = run(['ls-remote', '--heads', remote, `refs/heads/${branch}`], { allowFail: true });
-      const head = String(now.stdout).trim().split(/\s/)[0] || null;
-      if (now.status === 0 && head !== (parent || null)) return 'rejected';
+      if (head !== undefined && head !== (parent || null)) return 'rejected';
       throw new Error(`git push ${branch} failed: ${text.trim().split('\n').slice(-3).join(' ')}`);
     },
     /** `git show <ref>:<path>` of the tooling checkout (dev's notes) → Buffer | undefined. */
@@ -207,8 +225,8 @@ export function mergeJsonFiles(base, local, remote) {
   const store = {}, out = {};
   const c = mergeChannel(base['channel.json'], local['channel.json'], remote['channel.json']);
   store['channel.json'] = c; out['channel.json'] = c;
-  const l = mergeLedger(base['notion-cards.json'], local['notion-cards.json'], remote['notion-cards.json']);
-  store['notion-cards.json'] = l.store; out['notion-cards.json'] = l.local;
+  const l = mergeLedger(base[LEDGER_FILE], local[LEDGER_FILE], remote[LEDGER_FILE]);
+  store[LEDGER_FILE] = l.store; out[LEDGER_FILE] = l.local;
   const s = merge3Value(base['logic-live-state.json'], local['logic-live-state.json'], remote['logic-live-state.json']);
   if (s !== undefined) { store['logic-live-state.json'] = s; out['logic-live-state.json'] = s; }
   const g = mergeSeoLedger(base['seo/ledger.json'], local['seo/ledger.json'], remote['seo/ledger.json']);
@@ -243,9 +261,15 @@ export function mergeNotes({ S = {}, B = null, L = {}, D = {}, H = {} }, mergeTe
   return { notes, devBase };
 }
 
+/** The ledger under its old name (notion-cards.json) stands in while board-cards.json does not exist (on that side). */
+export function withLegacyLedger(files, legacy) {
+  if (files[LEDGER_FILE] === undefined) { const old = legacy(); if (old !== undefined) files[LEDGER_FILE] = old; }
+  return files;
+}
+
 /**
  * Sync a home with the store: push its changes since the last sync, take everything else.
- *   home: the checkers' home (channel.json, notion-cards.json, logic-live-state.json, state-base/).
+ *   home: the checkers' home (channel.json, board-cards.json, logic-live-state.json, state-base/).
  *   notes: true → also the notes of `repo` (scripts/<checker>/notes, written as an overlay into that checkout);
  *   headRev: dev's version of the notes (default origin/dev, else HEAD).
  *   dryRun: compute and report, write nothing (no push, no local file).
@@ -253,8 +277,8 @@ export function mergeNotes({ S = {}, B = null, L = {}, D = {}, H = {} }, mergeTe
  */
 export function sync({ git, home, notes = false, repo = git.cwd, headRev = null, message = 'checks-state: sync', dryRun = false, log = () => {} }) {
   const bdir = baseDir(home, git.branch);
-  const base = Object.fromEntries(JSON_FILES.map((f) => [f, readLocalJson(path.join(bdir, f))]));
-  const local = Object.fromEntries(JSON_FILES.map((f) => [f, readLocalJson(path.join(home, f))]));
+  const base = withLegacyLedger(Object.fromEntries(JSON_FILES.map((f) => [f, readLocalJson(path.join(bdir, f))])), () => readLocalJson(path.join(bdir, LEGACY_LEDGER_FILE)));
+  const local = withLegacyLedger(Object.fromEntries(JSON_FILES.map((f) => [f, readLocalJson(path.join(home, f))])), () => readLocalJson(path.join(home, LEGACY_LEDGER_FILE)));
   // dev's notes: origin/dev (the same on every machine; the PC's tooling branch may carry commits of its own), else HEAD.
   if (!headRev) headRev = spawnSync('git', ['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/dev'], { cwd: repo, windowsHide: true }).status === 0 ? 'refs/remotes/origin/dev' : 'HEAD';
   // Notes: the working copy and its base, read once (the merge is re-applied on every push attempt).
@@ -275,7 +299,7 @@ export function sync({ git, home, notes = false, repo = git.cwd, headRev = null,
 
   let merged = null;
   const res = update(git, (files) => {
-    const remote = Object.fromEntries(JSON_FILES.map((f) => [f, parseJson(files[f])]));
+    const remote = withLegacyLedger(Object.fromEntries(JSON_FILES.map((f) => [f, parseJson(files[f])])), () => parseJson(files[LEGACY_LEDGER_FILE]));
     const m = mergeJsonFiles(base, local, remote);
     const next = {};
     for (const [k, v] of Object.entries(files)) next[k] = v;

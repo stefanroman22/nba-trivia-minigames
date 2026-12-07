@@ -96,7 +96,7 @@ ban gate of AUTH-13, adding no query; `django.contrib.sessions` exists only for 
 `@api_view` plus `permission_classes` (`AllowAny` for login/signup/google/logout, `IsAuthenticated` for
 `me/`, `update-profile/` and every friends endpoint; `get_users` reads `request.user.is_authenticated`
 itself so guests can view the global board). Admin endpoints (`trivia/admin_api.py`,
-`trivia/feedback_api.py`, mounted at `api/admin/` via `trivia/admin_urls.py`) use `IsAdminUser`, i.e.
+`trivia/feedback_api.py`, `trivia/admin_divisions.py`, mounted at `api/admin/` via `trivia/admin_urls.py`) use `IsAdminUser`, i.e.
 `is_staff`. `user_payload()` returns `"is_admin": bool(user.is_staff)` purely as a UI hint (its comment says
 so); `Admin.tsx` and `Navigation.tsx` read `user.is_admin` to show or hide UI, never to authorize.
 `is_staff` is granted only by `users/management/commands/promote_admin.py` or Django admin, never by an API

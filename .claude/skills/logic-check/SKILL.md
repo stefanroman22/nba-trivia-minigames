@@ -1,6 +1,6 @@
 ---
 name: logic-check
-description: Run Logic Check on production code (API, socket protocol and page-status checks of nba-minigames, plus the read-only live suite), have the logic-check-triage agent turn failures into validated findings, push them as Notion cards, block the broken services for UI check, and hand the owner REPORT.md. Use when asked for a logic check, an API/backend check, or "check that the actions work".
+description: Run Logic Check on production code (API, socket protocol and page-status checks of nba-minigames, plus the read-only live suite), have the logic-check-triage agent turn failures into validated findings, push them as board tickets, block the broken services for UI check, and hand the owner REPORT.md. Use when asked for a logic check, an API/backend check, or "check that the actions work".
 ---
 
 # Logic check (orchestrator)
@@ -10,7 +10,7 @@ Scripts measure, one triage agent judges (only when something failed), you only 
 
 **Token rules** (as the ui-check skill). Never open `results.json`, digest bodies, `findings/logic.json` or
 `findings.json`. You read only: the run's console output tail, the count of `## FAIL` headers in `digest.md`, the
-first 8 lines of `digest.md`, `rejected.json`, the result lines of notion-push and channel.mjs, and the header,
+first 8 lines of `digest.md`, `rejected.json`, the result lines of board-push and channel.mjs, and the header,
 `## Summary` and `## Coverage gaps` sections of `REPORT.md`. Logic Check has no images.
 
 ## 1. Run the suites
@@ -50,13 +50,16 @@ infra (nothing written): run it once more, then report the error. Anything rejec
 re-dispatch the triage once (same prompt plus `Re-dispatch: report.mjs rejected these findings of yours. Fix them per
 "Re-dispatch" in your agent file.` and the entries, verbatim JSON), then run the validate command once more. No third round.
 
-## 4. Notion cards
+## 4. Board tickets
 ```
-node scripts/check-core/notion-push.mjs --run <runId> --checker logic --target main
+node scripts/check-core/board-push.mjs --run <runId> --checker logic --target main
 ```
-`--dry-run` when the owner asked for a preview (it reads Notion and writes nothing; then skip step 5). Read only its
+One ticket per cluster on the team board (`scripts/board.mjs`, branch `team-state`, docs/team/BOARD.md; the script's
+name is historical). The board is public: a ticket names screenshots but never attaches one, and a security finding
+says what to fix and where, never how it is abused. `--dry-run` when the owner asked for a preview (it reads the board
+and writes nothing; then skip step 5). Read only its
 result lines: `card <id> <title> findings=<ids>`, `skip <keys> <why> card <id>`, `regression <old> → <new>`,
-`error <keys> <message>` and `notion-push done: N new · N regression · N skipped · N error(s)`. An `error` line or
+`error <keys> <message>` and `board-push done: N new · N regression · N skipped · N error(s)`. An `error` line or
 exit 1 → run it once more (it skips what it already made).
 
 ## 5. Blocks for UI check
@@ -66,7 +69,7 @@ node scripts/check-core/lib/channel.mjs block-run --run <runId>
 For each finding pushed in step 4 it calls the channel's `block` for every service of the finding's failing `lc`
 checks (the `services` column of `scripts/logic-check/CHECKS.md`; a violation note `service games.<id>` from
 `LC-LIVE-03` / `LC-GAMEDATA-01` blocks that game instead of all of `game-data`), with the finding id and its card. It
-never re-blocks a service whose card was closed by hand (notion-push printed `done without commit (closed by hand)`:
+never re-blocks a service whose card was closed by hand (board-push printed `done without commit (closed by hand)`:
 a won't-fix). It prints `block <service> by <LC-id> card <card> finding <id> (new|kept)`, `skip … (no block)` and
 `block-run: N new · M kept · K skipped`. One block by hand, when the owner asks:
 `node scripts/check-core/lib/channel.mjs block --service <service> --by <LC-id> --finding <findingId> --card <cardId> --run <runId>`.

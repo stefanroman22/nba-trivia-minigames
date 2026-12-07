@@ -207,7 +207,8 @@ trim the 399 KB of HTML each game page ships and check the response time of game
 | **Clicks falling after a change**        | Compare the before and after dates; revert if needed     |
 
 > **Automation.** The SEO agent will take this over as its Phase 2 skill: it reads the query data weekly, proposes the
-> title, heading and content changes as Notion cards, and re-checks each change after 28 days. It needs the Search
+> title, heading and content changes as board tickets (never with the query data itself: the board is public), and
+> re-checks each change after 28 days. It needs the Search
 > Console access from the Phase 1 owner setup.
 
 ## Sources

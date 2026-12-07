@@ -1,8 +1,9 @@
 """Weekly usage report for the game-data host (phase 5 of the publishing design).
 
-Run by .github/workflows/game-data-usage.yml; writes a Slack message (--out) that
-the workflow posts with ``node scripts/slack.mjs post-text``. Standard library only,
-read-only: it only GETs the public manifest/files and Vercel's deployments list.
+Run by .github/workflows/game-data-usage.yml: writes the report as Markdown (--out, the job
+summary) and the week's run record (--record, a JSON file the workflow hands to
+``scripts/check-core/lib/team-state.mjs run --division data``; docs/team/BOARD.md). Standard
+library only, read-only: it only GETs the public manifest/files and Vercel's deployments list.
 
 What it CAN measure:
   * the live manifest version and publish time (DATA_PUBLIC_BASE/manifest.json)
@@ -18,7 +19,7 @@ this project is on Hobby. So the report links to the usage dashboard instead of
 inventing a percentage of the allowance.
 
     VERCEL_TOKEN=... VERCEL_ORG_ID=team_... VERCEL_DATA_PROJECT_ID=prj_... \
-    python backend/scripts/vercel_usage_report.py --base https://data.example --out usage.txt
+    python backend/scripts/vercel_usage_report.py --base https://data.example --out usage.md --record usage.json
 """
 
 import argparse
@@ -171,34 +172,34 @@ def kb(n):
 def format_message(base, days, manifest=None, manifest_error=None, sizes=None,
                    deploys=None, deploys_error=None, dashboard=USAGE_DASHBOARD):
     host = urllib.parse.urlparse(base).netloc or base
-    lines = [f":bar_chart: *Game data weekly usage* ({host})"]
+    lines = [f"**Game data weekly usage** ({host})", ""]
     if manifest:
-        lines.append(f"• Live data version {manifest.get('version', '?')}, "
+        lines.append(f"- Live data version {manifest.get('version', '?')}, "
                      f"published {manifest.get('published_at', '?')}")
     else:
-        lines.append(f"• Live manifest unavailable: {manifest_error}")
+        lines.append(f"- Live manifest unavailable: {manifest_error}")
     if sizes:
         biggest = sorted(sizes["games"].items(), key=lambda kv: kv[1]["served"], reverse=True)[:3]
         detail = ", ".join(f"{g} {kb(v['served'])}" for g, v in biggest)
-        lines.append(f"• Published set: {sizes['files']} files, {kb(sizes['raw'])} raw / "
+        lines.append(f"- Published set: {sizes['files']} files, {kb(sizes['raw'])} raw / "
                      f"{kb(sizes['served'])} gzip as served (largest: {detail})")
         if sizes["failed"]:
-            lines.append(f"  ({len(sizes['failed'])} file(s) could not be measured: "
-                         f"{'; '.join(sizes['failed'][:3])})")
+            lines.append(f"  - {len(sizes['failed'])} file(s) could not be measured: "
+                         f"{'; '.join(sizes['failed'][:3])}")
     if deploys is not None:
-        lines.append(f"• Data deployments, last {days} days: {deploys['total']} "
+        lines.append(f"- Data deployments, last {days} days: {deploys['total']} "
                      f"({deploys['ready']} ready, {deploys['failed']} failed/canceled)")
     else:
-        lines.append(f"• Data deployments: unavailable ({deploys_error})")
-    lines.append(f"• Bandwidth used: not available via API on the Hobby plan (Vercel's usage API "
+        lines.append(f"- Data deployments: unavailable ({deploys_error})")
+    lines.append(f"- Bandwidth used: not available via API on the Hobby plan (Vercel's usage API "
                  f"is Pro/Enterprise only). Hobby includes {HOBBY_FAST_DATA_TRANSFER_GB} GB Fast Data "
                  f"Transfer a month, shared with the website; check it on the "
-                 f"<{dashboard}|Vercel usage dashboard>.")
+                 f"[Vercel usage dashboard]({dashboard}).")
     return "\n".join(lines)
 
 
-def build_report(base, token, project_id, team_id, days, now_ms, get=http_get):
-    """The Slack message; every section degrades to a note instead of failing."""
+def gather(base, token, project_id, team_id, days, now_ms, get=http_get):
+    """Every section of the report; each one degrades to an error note instead of failing."""
     manifest = manifest_error = sizes = deploys = deploys_error = None
     try:
         status, _, body = get(f"{base}/manifest.json?usage={now_ms // 1000}", {"Cache-Control": "no-cache"})
@@ -216,7 +217,49 @@ def build_report(base, token, project_id, team_id, days, now_ms, get=http_get):
             deploys_error = str(e)
     else:
         deploys_error = "VERCEL_TOKEN / VERCEL_DATA_PROJECT_ID not set"
-    return format_message(base, days, manifest, manifest_error, sizes, deploys, deploys_error)
+    return {"manifest": manifest, "manifest_error": manifest_error, "sizes": sizes,
+            "deploys": deploys, "deploys_error": deploys_error}
+
+
+def build_report(base, token, project_id, team_id, days, now_ms, get=http_get):
+    """The Markdown report; every section degrades to a note instead of failing."""
+    return format_message(base, days, **gather(base, token, project_id, team_id, days, now_ms, get))
+
+
+def run_record(parts, days):
+    """The week's run record: status ok|partial|failed, one plain sentence, counts.
+
+    ok: every section measured; partial: a section (or some files) could not be measured;
+    failed: neither the published set nor the deployments could be read."""
+    manifest, sizes, deploys = parts.get("manifest"), parts.get("sizes"), parts.get("deploys")
+    said = []
+    if manifest and sizes:
+        said.append(f"live data version {manifest.get('version', '?')} with {sizes['files']} published files "
+                    f"({kb(sizes['served'])} as served)")
+    if deploys is not None:
+        n = deploys["total"]
+        said.append(f"{n} data deployment{'' if n == 1 else 's'} in the last {days} days"
+                    + (f", {deploys['failed']} of them failed or canceled" if deploys["failed"] else ""))
+    missing = []
+    if not (manifest and sizes):
+        missing.append("the published set")
+    elif sizes["failed"]:
+        missing.append(f"{len(sizes['failed'])} published file{'' if len(sizes['failed']) == 1 else 's'}")
+    if deploys is None:
+        missing.append("the deployments list")
+    if not said:
+        status = "failed"
+        summary = "The weekly game-data usage report could not read the published set or the deployments list."
+    else:
+        status = "partial" if missing else "ok"
+        summary = "The weekly game-data usage report found " + " and ".join(said)
+        summary += f"; it could not measure {' or '.join(missing)}." if missing else "."
+    counts = {}
+    if sizes:
+        counts.update(files=sizes["files"], servedKb=round(sizes["served"] / 1024), unmeasured=len(sizes["failed"]))
+    if deploys is not None:
+        counts.update(deployments=deploys["total"], failedDeployments=deploys["failed"])
+    return {"status": status, "summary": summary, "counts": counts}
 
 
 def main(argv=None):
@@ -224,19 +267,25 @@ def main(argv=None):
     parser.add_argument("--base", default=os.environ.get("DATA_PUBLIC_BASE", ""),
                         help="Public base URL of the data host (default $DATA_PUBLIC_BASE)")
     parser.add_argument("--days", type=int, default=7)
-    parser.add_argument("--out", default=None, help="Write the Slack message here (also printed)")
+    parser.add_argument("--out", default=None, help="Write the Markdown report here (also printed)")
+    parser.add_argument("--record", default=None, help="Write the run record (JSON: status, summary, counts) here")
     args = parser.parse_args(argv)
     if not args.base:
         print("::error::no --base / DATA_PUBLIC_BASE")
         return 1
-    message = build_report(
-        args.base.rstrip("/"), os.environ.get("VERCEL_TOKEN", ""),
+    base = args.base.rstrip("/")
+    parts = gather(
+        base, os.environ.get("VERCEL_TOKEN", ""),
         os.environ.get("VERCEL_DATA_PROJECT_ID", ""), os.environ.get("VERCEL_ORG_ID", ""),
-        args.days, int(time.time() * 1000))
+        args.days, int(time.time() * 1000), get=http_get)
+    message = format_message(base, args.days, **parts)
     print(message)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:
             f.write(message + "\n")
+    if args.record:
+        with open(args.record, "w", encoding="utf-8") as f:
+            json.dump(run_record(parts, args.days), f)
     return 0
 
 

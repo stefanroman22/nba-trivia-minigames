@@ -114,7 +114,7 @@ is on an account surface.
    or a line.
 5. Write the fix: `change` (concrete edits), `reuse` (existing shared pieces by name and path:
    `AutoHeight`/`AutoSize` in `src/components/motion/AutoHeight.tsx`, `SwapText`, `SegmentedTabs`,
-   `MotionButton`, the `swap`/`fadeIn`/`popIn` variants in `src/motion/variants.ts`,
+   the `swap`/`fadeIn`/`popIn` variants in `src/motion/variants.ts`,
    `src/motion/tokens.ts`, the `theme.css` tokens, `src/utils/Alerts.tsx`...), `build` (only what
    CODE_MAP + Grep prove missing), `rules` (rule ids from the map).
 6. Write `<runDir>/findings/account.json` with the Write tool, then validate it (Bash tool; fix every line it prints):

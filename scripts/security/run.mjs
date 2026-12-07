@@ -2,10 +2,12 @@
 // The security agent, two modes (docs/security/README.md):
 //
 //   weekly  full-repo scan (gitleaks over the full history, osv-scanner, Claude review) → state by fingerprint on the
-//           branch security-state (new / still open / resolved) → ONE parent Notion ticket for the team pipeline with
-//           the new findings (confidence ≥ 8, deduped, grouped by root cause and area, most severe first); none when
-//           nothing is new.
-//     node scripts/security/run.mjs weekly --run-id <id> [--run-url <url>] [--slot <iso>] [--notion live|backlog|dry]
+//           branch security-state (new / still open / resolved) → ONE parent board ticket (docs/team/BOARD.md, public:
+//           what to fix and where, never how to exploit it) for the team pipeline with the new findings (confidence ≥ 8,
+//           deduped, grouped by root cause and area, most severe first); none when nothing is new. A leaked credential
+//           also becomes an inbox item (only the owner can revoke it). Live mode ends with one run record (division
+//           security, name security-weekly); backlog (a test run) and dry write none.
+//     node scripts/security/run.mjs weekly --run-id <id> [--run-url <url>] [--slot <iso>] [--board live|backlog|dry]
 //          [--state-branch security-state] [--llm on|off] [--model fable] [--force]
 //
 //   pr      diff-only scan of the checked-out branch against --base, in two phases so the agents never share a process
@@ -16,9 +18,10 @@
 //             tooling (PROTECTED) are reverted, never committed. Writes the outcome to --result.
 //       node scripts/security/run.mjs pr --phase scan --base <ref> --branch <name> --result <file> [--pr <n>] [--trusted]
 //            [--fix on|off] [--llm on|off] [--model opus] [--max-rounds 2]
-//     report  (env: GH_TOKEN, PUSH_TOKEN, the state store token/key, NOTION_TOKEN for gate branches) push the local
+//     report  (env: GH_TOKEN, PUSH_TOKEN, the state store token/key, TEAM_STATE_TOKEN for gate branches) push the local
 //             auto-fix commits, set the commit status `security/pr-scan`, write the PR comment, record medium/low in the
-//             state; a pipeline gate branch (security-gate/*) gets its blocking findings on its Notion card instead.
+//             state; a pipeline gate branch (security-gate/*) gets its blocking findings (what and where, public) as a
+//             comment on its board ticket instead.
 //       node scripts/security/run.mjs pr --phase report --result <file> --branch <name> [--pr <n>]
 //            [--state-branch security-state] [--gate-card]
 //   status  node scripts/security/run.mjs status --sha <sha> --state pending|success|failure|error --desc <text>
@@ -33,8 +36,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MIN_CONFIDENCE, applyIgnore, blocking, bySeverity, dedupe, normalise } from './lib/finding.mjs';
 import { claude, gitleaks, mergeBase, osv } from './lib/detect.mjs';
-import { countText, counts, fixSpec, prComment, weeklyTicket, COMMENT_MARKER } from './lib/report.mjs';
-import { STATE_BRANCH, addRun, markTicketed, openStore, readState, reconcile, recordPr, slotDone, writeState } from './lib/state.mjs';
+import { countText, counts, fixSpec, gateComment, ownerItem, prComment, weeklyRecord, weeklyTicket, COMMENT_MARKER } from './lib/report.mjs';
+import { STATE_BRANCH, addRun, mapTickets, markTicketed, openStore, readState, reconcile, recordPr, slotDone, writeState } from './lib/state.mjs';
+import { boardClient, isTicketId, needsYou, runRecord, takeToken } from '../check-core/lib/team-state.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const WIN = process.platform === 'win32';
@@ -66,8 +70,10 @@ const tmpDir = () => {
   return mkdtempSync(path.join(base, 'run-'));
 };
 const secret = process.env.SECURITY_STATE_KEY || null;
-// agents (the review, the fix) never get a GitHub / Notion / state credential, even where the step has one
-const AGENT_ENV = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(GH_TOKEN|GITHUB_TOKEN|NOTION_TOKEN|SLACK_BOT_TOKEN|SECURITY_STATE_TOKEN|SECURITY_STATE_KEY|PUSH_TOKEN|ACTIONS_RUNTIME_TOKEN|ACTIONS_ID_TOKEN_REQUEST_TOKEN)$/.test(k)));
+// the team-state token leaves the env before anything runs (lib/team-state.mjs hands it to board.mjs / notify.mjs only)
+takeToken();
+// agents (the review, the fix) never get a GitHub / board / state credential, even where the step has one
+const AGENT_ENV = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(GH_TOKEN|GITHUB_TOKEN|TEAM_STATE_TOKEN|SECURITY_STATE_TOKEN|SECURITY_STATE_KEY|PUSH_TOKEN|ACTIONS_RUNTIME_TOKEN|ACTIONS_ID_TOKEN_REQUEST_TOKEN)$/.test(k)));
 
 /**
  * The config files the scan obeys → { dir, ignore, instructions, gitleaksConfig }. Weekly: the checkout's. PR: the merge
@@ -111,18 +117,16 @@ const stillPresent = (entry, details) => {
   return !!want && readFileSync(p, 'utf8').split(/\r?\n/).some((l) => normalise(l) === want);
 };
 
-function notion(args) {
-  const r = node('scripts/notion.mjs', args);
-  if (r.status !== 0) throw new Error(`notion ${args[0]} failed: ${String(r.stderr).trim().split('\n').pop()}`);
-  return r.stdout.trim();
-}
+const board = () => boardClient({ root: ROOT });
 
 // ---------------------------------------------------------------- weekly
 
 async function weekly() {
+  const started = Date.now();
   const runId = arg('--run-id') || `local-${Date.now()}`;
   const slot = arg('--slot') || '';
-  const notionMode = arg('--notion', 'live');
+  const boardMode = arg('--board', 'live');
+  if (!['live', 'backlog', 'dry'].includes(boardMode)) { console.error('--board live|backlog|dry'); return 2; }
   const llm = arg('--llm', 'on') === 'on';
   const store = openStore({ branch: arg('--state-branch', STATE_BRANCH) });
   const prev = readState(store);
@@ -131,15 +135,15 @@ async function weekly() {
 
   const tmp = tmpDir();
   const s = scan({ mode: 'weekly', llm, model: arg('--model', 'fable'), tmp, cfg: scanConfig({ mode: 'weekly', tmp }) });
-  // Tickets that are Done while their finding is re-reported get re-ticketed (not fixed, or regressed).
-  const doneTickets = new Set();
-  if (notionMode !== 'dry' && process.env.NOTION_TOKEN) {
-    for (const t of new Set(Object.values(prev.entries).filter((e) => e.status === 'open' && e.ticket).map((e) => e.ticket))) {
-      try { if (JSON.parse(notion(['get-card', t])).status === 'Done') doneTickets.add(t); } catch { /* archived or unreadable: treat as still open */ }
-    }
+  // Tickets that are Done while their finding is re-reported get re-ticketed (not fixed, or regressed). Entries from
+  // before the board (a Notion page id) take the id of the board ticket that carries their fingerprint.
+  let base = prev, doneTickets = new Set();
+  if (boardMode !== 'dry') {
+    const b = board();
+    ({ state: base, doneTickets } = mapTickets(prev, { isTicket: isTicketId, getCard: b.getCard, findCards: b.findCards }));
   }
   const now = Date.now();
-  const rec = reconcile(prev, s.findings, { now, secret, doneTickets, stillPresent, failedTools: [...s.failed, ...(llm ? [] : ['claude'])] });
+  const rec = reconcile(base, s.findings, { now, secret, doneTickets, stillPresent, failedTools: [...s.failed, ...(llm ? [] : ['claude'])] });
   log(`kept ${s.findings.length} (confidence ≥ ${MIN_CONFIDENCE}; ${s.dropped} dropped) → new ${rec.fresh.length} · still open ${rec.still.length} · resolved ${rec.resolved.length}`);
 
   let ticket = null;
@@ -147,33 +151,55 @@ async function weekly() {
   if (rec.fresh.length) {
     const t = weeklyTicket(rec.fresh, { date: new Date(now).toISOString().slice(0, 10), runUrl: arg('--run-url', ''), runId });
     const bodyFile = path.join(tmp, 'ticket.md');
-    const attach = path.join(tmp, 'findings.json');
     writeFileSync(bodyFile, t.body);
-    writeFileSync(attach, JSON.stringify({ runId, findings: rec.fresh }, null, 2));
-    if (notionMode === 'dry') {
+    if (boardMode === 'dry') {
       log(`DRY: would create "${t.title}" (${t.priority}, ${t.category}); body ${bodyFile}`);
     } else {
-      ticket = notion(['create-card', t.title, '--priority', t.priority, '--category', t.category, '--source', t.source, '--target', 'dev', '--body-file', bodyFile, '--attach', attach]).split('\n').pop();
-      if (notionMode === 'backlog') notion(['set-status', ticket, 'Backlog']);
-      log(`ticket ${ticket} (${countText(counts(rec.fresh))})${notionMode === 'backlog' ? ' in Backlog (test run)' : ''}`);
-      state = markTicketed(state, rec.fresh.map((f) => f.fingerprint), ticket, now);
+      // no attachment: the board is public; the findings in full stay encrypted in the state
+      try {
+        ticket = board().createCard({ title: t.title, priority: t.priority, category: t.category, source: t.source, target: 'dev', ...(boardMode === 'backlog' ? { status: 'Backlog' } : {}) }, bodyFile);
+        log(`ticket ${ticket} (${countText(counts(rec.fresh))})${boardMode === 'backlog' ? ' in Backlog (test run)' : ''}`);
+        state = markTicketed(state, rec.fresh.map((f) => f.fingerprint), ticket, now);
+      } catch (e) { log(`ticket not created: ${e.message.split('\n')[0]} (the findings stay new: the next run tickets them)`); }
     }
   } else log('nothing new: no ticket');
 
-  const status = s.failed.length ? 'partial' : 'ok';
+  const secrets = rec.fresh.filter((f) => f.category === 'secret').length;
+  const record = weeklyRecord({ fresh: rec.fresh, still: rec.still, resolved: rec.resolved, failed: s.failed, ticket, secrets });
+  // partial: a detector failed, or the new findings got no ticket (live/backlog); the backup trigger retries the slot
+  const unticketed = boardMode !== 'dry' && rec.fresh.length > 0 && !ticket;
+  const status = s.failed.length || unticketed ? 'partial' : 'ok';
   const run = { id: runId, mode: 'weekly', at: new Date(now).toISOString(), slot: slot || null, status, failed: s.failed, new: rec.fresh.length, open: rec.still.length + rec.fresh.length, resolved: rec.resolved.length, ticket };
-  if (notionMode !== 'dry') {
+  if (boardMode !== 'dry') {
     // re-apply on top of whatever a PR run wrote meanwhile: this run's entries win for the fingerprints it touched
-    const touched = new Set(Object.keys(state.entries).filter((fp) => state.entries[fp] !== prev.entries[fp]));
+    const touched = new Set(Object.keys(state.entries).filter((k) => state.entries[k] !== prev.entries[k]));
     writeState(store, (cur) => {
       const entries = { ...cur.entries };
       for (const fp of touched) entries[fp] = state.entries[fp];
       return addRun({ ...cur, entries }, run);
     }, `security-state: weekly ${runId} (${rec.fresh.length} new, ${rec.resolved.length} resolved)`);
   }
+  if (boardMode === 'live') {
+    const item = ticket ? ownerItem(rec.fresh, { ticket }) : null;
+    if (item) needsYou(item, { dir: tmp, log, root: ROOT });
+    runRecord({ division: 'security', name: 'security-weekly', status: record.status, summary: record.summary, dir: tmp, log, root: ROOT,
+      record: { startedAt: new Date(started).toISOString(), counts: record.counts, items: record.items } });
+  }
   output({ result: status, ticket: ticket || '', new: rec.fresh.length });
-  if (s.failed.length) { log(`detector(s) failed: ${s.failed.join(', ')}: run marked partial (a backup trigger retries)`); return 1; }
-  return 0;
+  if (s.failed.length) log(`detector(s) failed: ${s.failed.join(', ')}: run marked partial (a backup trigger retries)`);
+  if (unticketed) log('new findings without a ticket: run marked partial (a backup trigger retries)');
+  return status === 'ok' ? 0 : 1;
+}
+
+/** weekly() that always leaves a run record in live mode: a crash writes a `failed` one (the workflow retries). */
+async function weeklyRun() {
+  try { return await weekly(); } catch (e) {
+    log(`weekly run stopped: ${String(e.message).split('\n')[0].slice(0, 200)}`);
+    if (arg('--board', 'live') === 'live') runRecord({ division: 'security', name: 'security-weekly', status: 'failed', log, root: ROOT,
+      summary: 'The weekly security scan stopped with an error before it finished; a backup trigger this week runs it again.' });
+    output({ result: 'failed' });
+    return 1;
+  }
 }
 
 // ---------------------------------------------------------------- pr: scan phase
@@ -299,10 +325,10 @@ function push(sha, branch) {
   if (r.status !== 0) throw new Error(`push to ${branch} rejected (${String(r.stderr).trim().split('\n').pop()}); a new push re-runs the scan`);
 }
 
-/** The Notion card a pipeline commit names (`Notion: <url>` in the ship skill's commit body) → page id or null. */
+/** The board ticket a pipeline commit names (`Ticket: <id>` in the ship skill's commit body) → ticket id or null. */
 export function cardOf(body) {
-  const m = /Notion:\s*\S*?(?<![0-9a-f])([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![0-9a-f])/i.exec(String(body));
-  return m ? m[1] : null;
+  const m = /^Ticket:\s*(t-\d{8}-[a-z0-9][a-z0-9-]*)\s*$/im.exec(String(body));
+  return m && isTicketId(m[1]) ? m[1] : null;
 }
 
 async function prReport() {
@@ -352,12 +378,13 @@ async function prReport() {
       writeState(openStore({ branch: arg('--state-branch', STATE_BRANCH) }), (cur) => addRun(recordPr(cur, other, { secret, pr }), { id: `pr-${pr || branch}-${sha.slice(0, 7)}`, mode: 'pr', at: new Date().toISOString(), status: result, pr, new: other.length }), `security-state: PR ${pr || branch} (${other.length} not blocking)`);
     } catch (e) { log(`state not written: ${e.message}`); }
   }
-  // a pipeline gate branch: blocking findings go to its Notion card (private), so the next attempt can fix them
-  if (flag('--gate-card') && result === 'fail' && process.env.NOTION_TOKEN) {
+  // a pipeline gate branch: blocking findings go to its board ticket (public: what and where, no exploit path), so the
+  // next attempt can fix them
+  if (flag('--gate-card') && result === 'fail') {
     const card = cardOf(tgit(['log', '-1', '--format=%B', head]));
     if (card) {
-      try { notion(['comment', card, `🔒 security gate blocked the push to main (${block.length} high/critical). Fix these first:\n\n${fixSpec(block, { branch, round: 0 })}`.slice(0, 1900)]); log(`findings commented on card ${card}`); } catch (e) { log(`card comment failed: ${e.message}`); }
-    } else log('gate branch: no Notion card named in the head commit');
+      try { board().comment(card, gateComment(block).slice(0, 4000)); log(`findings commented on ticket ${card}`); } catch (e) { log(`ticket comment failed: ${e.message}`); }
+    } else log('gate branch: no board ticket named in the head commit');
   }
   output({ result, sha, blocking: block.length, rounds: res.rounds });
   log(`result ${result}: ${desc}`);
@@ -371,7 +398,7 @@ async function status() {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const phase = arg('--phase', 'scan');
-  const code = cmd === 'weekly' ? await weekly()
+  const code = cmd === 'weekly' ? await weeklyRun()
     : cmd === 'pr' ? await (phase === 'report' ? prReport() : prScan())
       : cmd === 'status' ? await status()
         : (console.error('usage: run.mjs weekly … | pr --phase scan|report … | status …'), 2);

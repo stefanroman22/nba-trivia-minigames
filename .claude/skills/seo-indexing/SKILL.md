@@ -191,7 +191,7 @@ Site: <site> · audit <n> urls, <k> failing checks · Search Console <m inspecte
 ## Coverage gaps
 - <the digest's lines; inspection errors; "Search Console not measured" when it did not run>   (or "- none")
 ```
-`ref`: card → `card: [seo] <IX-nn> <what> on <n> page(s)` (notion-push files it after you); owner → its `OA` id;
+`ref`: card → `card: [seo] <IX-nn> <what> on <n> page(s)` (board-push files it after you); owner → its `OA` id;
 wait → `recheck <date>`; none → the reason in three words. `<why>`: "no Google credentials" when the setup
 finding is in the findings, else "--gsc off or the pull failed". `<n>`, `<k>`: the digest header; `<m>`, `<date>`:
 `gsc-summary.md`. Counts and states only, never a Search Analytics value.
@@ -202,6 +202,6 @@ order: `OA-<runId>-1`, `-2`, … ; the setup finding goes under `## Setup (once)
 findings), every other one under `## Do now`.
 
 ### Validate
-`node scripts/seo/notion-push.mjs --run <runId> --validate-only` (or `--run-dir <runDir>`): exit 0 and
-`findings: valid (<n>)`; it never calls Notion, so no token is needed. Exit 2: fix every `invalid findings.json` line,
+`node scripts/seo/board-push.mjs --run <runId> --validate-only` (or `--run-dir <runDir>`): exit 0 and
+`findings: valid (<n>)`; it never calls the board, so nothing is written. Exit 2: fix every `invalid findings.json` line,
 run it again.

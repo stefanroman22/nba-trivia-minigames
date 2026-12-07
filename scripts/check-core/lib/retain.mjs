@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Retention (spec §7), end of every nightly run. Each checker prunes its own data:
 // - runs (<home>/runs/<id>): keep the newest `keepRuns` per checker (run-meta.json `checker`, else the id: `-logic` →
-//   logic, anything else → ui) plus every run in `openRunIds` or named by a non-Done entry of <home>/notion-cards.json;
+//   logic, anything else → ui) plus every run in `openRunIds` or named by a non-Done entry of <home>/board-cards.json;
 //   older runs lose their shots/ first, then the whole directory. Only names that are run ids count (YYYYMMDD-HHmm[x|-<suffix>]):
 //   any other directory under runs/ (`explore`, `fix1-selftest`, …) is never touched and never counts as the newest run. The newest run of each checker is never deleted.
 // - notes (scripts/{ui,logic}-check/notes/*.md): a bullet dated `(YYYY-MM-DD)` (or a run id `(YYYYMMDD-HHmm…)`) older
@@ -9,7 +9,8 @@
 //   then moves its oldest dated bullets older than `capMinDays` (default 30; same open-id rule) until it fits; if it is still
 //   over, it is left as is and reported `overCap: true` (recent bullets are never archived just to meet the cap).
 // - channel.json: resolved blocks and resolved deferred items older than `channelDays` are dropped.
-// - notion-cards.json: Done entries older than `cardsDays` are dropped. Notion itself is never pruned.
+// - board-cards.json: Done entries older than `cardsDays` are dropped, and so are entries of the old Notion ledger (their
+//   card is no board ticket id: they keep no run open) once older than `cardsDays`. The board itself is never pruned.
 // dryRun: reports (and prints) what would go, changes nothing.
 //   node scripts/check-core/lib/retain.mjs [--dry-run] [--keep 5] [--home <dir>]   (prints every kept run and ignored dir too)
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -18,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { ROOT, uicHome } from './home.mjs';
 import { channelPath, readChannel, writeChannel } from './channel.mjs';
 import { ledgerPath, readLedger } from './cards-ledger.mjs';
+import { isTicketId } from './team-state.mjs';
 
 const DAY = 86_400_000;
 export const NOTES_DIRS = [path.join(ROOT, 'scripts', 'ui-check', 'notes'), path.join(ROOT, 'scripts', 'logic-check', 'notes')];
@@ -80,12 +82,12 @@ export async function retain({ home = uicHome(), keepRuns = 5, openRunIds = new 
   const say = (m) => log(`retain${dryRun ? ' (dry run)' : ''}: ${m}`);
   const report = { dryRun, runs: { deleted: [], kept: [] }, notes: [], channel: { blocks: 0, deferred: 0 }, cards: [] };
 
-  // Open work from the ledger (non-Done entries), on top of what the caller knows from Notion.
+  // Open work from the ledger (non-Done entries of board tickets), on top of what the caller knows from the board.
   const ledgerFile = ledgerPath(home);
   const ledger = readLedger(ledgerFile);
   const openRuns = new Set(openRunIds);
   const openIds = new Set(openFindingIds);
-  for (const e of Object.values(ledger)) if (e && e.status !== 'Done') { if (e.run) openRuns.add(e.run); if (e.id) openIds.add(e.id); }
+  for (const e of Object.values(ledger)) if (e && e.status !== 'Done' && isTicketId(e.card)) { if (e.run) openRuns.add(e.run); if (e.id) openIds.add(e.id); }
 
   // 1. Runs.
   const runsDir = path.join(home, 'runs');
@@ -142,11 +144,11 @@ export async function retain({ home = uicHome(), keepRuns = 5, openRunIds = new 
     }
   }
 
-  // 4. Cards ledger: Done entries older than cardsDays.
-  const drop = Object.entries(ledger).filter(([, e]) => e && e.status === 'Done' && e.at && t - Date.parse(e.at) > cardsDays * DAY).map(([fp]) => fp);
+  // 4. Cards ledger: Done entries (and old Notion entries) older than cardsDays.
+  const drop = Object.entries(ledger).filter(([, e]) => e && (e.status === 'Done' || !isTicketId(e.card)) && e.at && t - Date.parse(e.at) > cardsDays * DAY).map(([fp]) => fp);
   report.cards = drop;
   if (drop.length) {
-    say(`notion-cards.json: drop ${drop.length} Done entr${drop.length === 1 ? 'y' : 'ies'}`);
+    say(`board-cards.json: drop ${drop.length} Done or old Notion entr${drop.length === 1 ? 'y' : 'ies'}`);
     if (!dryRun) {
       const keep = Object.fromEntries(Object.entries(ledger).filter(([fp]) => !drop.includes(fp)));
       writeFileSync(ledgerFile, JSON.stringify(keep, null, 2) + '\n');

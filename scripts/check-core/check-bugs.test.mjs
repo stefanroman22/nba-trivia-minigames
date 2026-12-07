@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { validateBug, bugKey, bugFingerprint, cardFor, renderBugBody, pushBugs, loadBugs } from './check-bugs.mjs';
-import { seenText } from './notion-push.mjs';
+import { seenText } from './board-push.mjs';
 
 const RUN = '20261025-0128';
 const bug = (o = {}) => ({
@@ -32,7 +32,7 @@ function fakeClient(cards = []) {
   };
 }
 const quiet = () => {};
-const tmpLedger = () => path.join(mkdtempSync(path.join(os.tmpdir(), 'cb-')), 'notion-cards.json');
+const tmpLedger = () => path.join(mkdtempSync(path.join(os.tmpdir(), 'cb-')), 'board-cards.json');
 
 test('validateBug: a full entry is fine; missing pieces are named', () => {
   assert.deepEqual(validateBug(bug()), []);

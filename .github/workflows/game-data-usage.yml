@@ -1,7 +1,9 @@
 name: Game data usage
-# Weekly read-only report on the game-data host, posted to #agent-backend: live data
-# version, size of the published set (raw and gzip'd), data deployments this week, and
-# a link to the Vercel usage dashboard. Bandwidth served is NOT reported: Vercel's usage
+# Weekly read-only report on the game-data host: live data version, size of the published
+# set (raw and gzip'd), data deployments this week, and a link to the Vercel usage dashboard,
+# in the job summary. The week's run record (division data, name game-data-usage,
+# docs/team/BOARD.md) carries the one-sentence result: ok, partial when a section could not
+# be measured, failed when nothing could (or the job stopped early). Bandwidth served is NOT reported: Vercel's usage
 # API (GET /v1/billing/charges) is Pro/Enterprise only and this team is on Hobby
 # (see backend/scripts/vercel_usage_report.py). VERCEL_TOKEN is only used to list
 # deployments.
@@ -13,7 +15,7 @@ concurrency:
   group: game-data-usage
   cancel-in-progress: false
 permissions:
-  contents: read
+  contents: write # the run record is a commit on the branch team-state (scripts/notify.mjs)
 jobs:
   report:
     runs-on: ubuntu-latest
@@ -23,6 +25,11 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false # notify.mjs pushes team-state with TEAM_STATE_TOKEN; a stored header would be a second one
+      - uses: actions/setup-node@v5 # notify.mjs: node built-ins only, no npm install
+        with:
+          node-version: 22
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
@@ -34,9 +41,14 @@ jobs:
           VERCEL_DATA_PROJECT_ID: ${{ secrets.VERCEL_DATA_PROJECT_ID }}
         run: |
           mkdir -p build
-          python backend/scripts/vercel_usage_report.py --out build/usage-report.txt
-          cat build/usage-report.txt >> "$GITHUB_STEP_SUMMARY"
-      - name: Post to Slack
+          python backend/scripts/vercel_usage_report.py --out build/usage-report.md --record build/usage-record.json
+          cat build/usage-report.md >> "$GITHUB_STEP_SUMMARY"
+      # One record per run: the report's own (--record), or failed when the report never wrote it.
+      - name: Run record
+        if: always()
         env:
-          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
-        run: node scripts/slack.mjs post-text backend - < build/usage-report.txt
+          TEAM_STATE_TOKEN: ${{ github.token }}
+        run: >-
+          node scripts/check-core/lib/team-state.mjs run --division data --name game-data-usage
+          --from build/usage-record.json --status failed
+          --summary "The weekly game-data usage report did not finish because the job stopped early (a setup failure, a cancel or the time limit); next Monday's run tries again."

@@ -146,7 +146,12 @@ the request body, so feedback can't be filed under someone else's name.
 **Admin panel** (`/api/admin/...`, every route `IsAdminUser`-gated): `games` +
 `source-rows` back the Games tab; `feedback`, `feedback/stats` and `feedback/<id>` back
 the Feedback tab. The list and the stats share one filter parser, so the charts and the
-table below them always describe the same set of rows.
+table below them always describe the same set of rows. `divisions` (`trivia/admin_divisions.py`)
+backs the Divisions tab: it relays the three index files of the automated divisions' state
+(`runs/`, `tickets/`, `inbox/index.json` on the public `team-state` branch, contract in
+`docs/team/BOARD.md`) from raw.githubusercontent.com, cached 5 minutes (a failure 30 s, the last good
+copy kept for a day), 3 s and 1 MB per file; the URL comes only from `TEAM_STATE_REPO` /
+`TEAM_STATE_BRANCH`, and a file it cannot read is `null` with `stale: true`, never a 5xx.
 
 ### Player identity (built for millions of accounts)
 - Every account gets a **permanent 6-character public ID** (e.g. `#K7F3QD`) generated from

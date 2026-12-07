@@ -46,10 +46,10 @@ function fixtureHome() {
       { service: 'auth', by: 'LC-AUTH-03', resolvedAt: daysAgo(2) },
     ],
   }));
-  writeFileSync(path.join(home, 'notion-cards.json'), JSON.stringify({
-    'fp-old-done': { card: 'a', status: 'Done', run: '20261001-0200', at: daysAgo(61), id: 'UIC-20261001-0200-001' },
-    'fp-new-done': { card: 'b', status: 'Done', run: '20261001-0200', at: daysAgo(5) },
-    'fp-open': { card: 'c', status: 'To Do', run: '20261002-0200', at: daysAgo(70), id: 'UIC-20260601-0200-007' },
+  writeFileSync(path.join(home, 'board-cards.json'), JSON.stringify({
+    'fp-old-done': { card: 't-20261001-old-done', status: 'Done', run: '20261001-0200', at: daysAgo(61), id: 'UIC-20261001-0200-001' },
+    'fp-new-done': { card: 't-20261001-new-done', status: 'Done', run: '20261001-0200', at: daysAgo(5) },
+    'fp-open': { card: 't-20261002-open', status: 'To Do', run: '20261002-0200', at: daysAgo(70), id: 'UIC-20260601-0200-007' },
   }));
   return { home, notes };
 }
@@ -108,7 +108,7 @@ test('retain keeps the newest N per checker plus open-card runs; prunes notes, c
   assert.deepEqual(ch.resolved.map((b) => b.by), ['LC-AUTH-03']);
   assert.deepEqual(ch.deferred.map((d) => d.blockedBy), ['LC-AUTH-03', 'LC-AUTH-01']); // pending ones always stay
   assert.equal(ch.blocks.length, 1);
-  const ledger = JSON.parse(readFileSync(path.join(home, 'notion-cards.json'), 'utf8'));
+  const ledger = JSON.parse(readFileSync(path.join(home, 'board-cards.json'), 'utf8'));
   assert.deepEqual(Object.keys(ledger).sort(), ['fp-new-done', 'fp-open']);
 });
 
@@ -145,4 +145,21 @@ test('the cap pass archives only bullets older than capMinDays; a file still ove
   assert.equal(r.overCap, true);
   const fits = pruneNotes(text, { now: NOW, notesMax: 5, notesDays: 90 });
   assert.deepEqual([fits.archived, fits.overCap], [['- (2026-08-01) old enough for the cap'], false]);
+});
+
+test('the old Notion ledger is read when board-cards.json is missing: its entries keep no run, and age out under the new name', async () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'retain-legacy-'));
+  for (const id of ['20261001-0100', '20261002-0100', '20261003-0100']) {
+    mkdirSync(path.join(home, 'runs', id), { recursive: true });
+    writeFileSync(path.join(home, 'runs', id, 'run-meta.json'), '{"checker":"ui"}');
+  }
+  writeFileSync(path.join(home, 'notion-cards.json'), JSON.stringify({
+    'fp-notion-open': { card: '3be2cfb1-c595-816e-9ff8-fa0909d3641f', status: 'To Do', run: '20261001-0100', at: daysAgo(70) },
+    'fp-notion-recent': { card: '3be2cfb1c595816e9ff8fa0909d3641f', status: 'To Do', run: '20261001-0100', at: daysAgo(3) },
+  }));
+  const r = await retain({ home, keepRuns: 1, notesDirs: [], now: NOW, log: () => {} });
+  assert.ok(!existsSync(path.join(home, 'runs', '20261001-0100')), 'a Notion entry keeps no run open');
+  assert.deepEqual(r.cards, ['fp-notion-open']);
+  const ledger = JSON.parse(readFileSync(path.join(home, 'board-cards.json'), 'utf8'));
+  assert.deepEqual(Object.keys(ledger), ['fp-notion-recent']);
 });

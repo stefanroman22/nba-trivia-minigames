@@ -1,21 +1,21 @@
-// node --test scripts/seo/notion-push.test.mjs — the findings contract (validateFindings, Task 3's regression findings
-// included), the card a finding becomes (renderCard), and notion-push's dedupe decisions against an injected fake Notion
-// client (as scripts/check-core/notion-push.test.mjs). Never calls the real Notion.
+// node --test scripts/seo/board-push.test.mjs — the findings contract (validateFindings, Task 3's regression findings
+// included), the card a finding becomes (renderCard), and board-push's dedupe decisions against an injected fake Notion
+// client (as scripts/check-core/board-push.test.mjs). Never calls the real Notion.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fpKey } from '../check-core/lib/card-body.mjs';
-import { seenText } from '../check-core/notion-push.mjs';
+import { seenText } from '../check-core/board-push.mjs';
 import { fingerprintOf, validateFindings, readFindings } from './lib/findings.mjs';
 import { renderCard } from './lib/card-body.mjs';
-import { pushFindings, cliClient, cli } from './notion-push.mjs';
+import { pushFindings, cliClient, cli, leakedQuery, privateQueries } from './board-push.mjs';
 import { writeRegressionFindings } from './lib/digest.mjs';
 
 const RUN = '20261027-0600-seo';
 const SITE = 'https://swishquest.com';
-const tmp = () => mkdtempSync(path.join(os.tmpdir(), 'seo-notion-push-'));
+const tmp = () => mkdtempSync(path.join(os.tmpdir(), 'seo-board-push-'));
 
 /** A valid `card` finding; `over` replaces fields (the fingerprint follows check and urls, OP-nn|onpage for an OP check, unless given). */
 function finding(over = {}) {
@@ -119,7 +119,7 @@ function fakeClient({ cards = [], shipped = () => true } = {}) {
     createCard: (m, bodyFile, ...rest) => {
       calls.create.push({ m, body: readFileSync(bodyFile, 'utf8'), rest });
       const id = `new-${calls.create.length}`;
-      cards.push({ id, title: m.title, source: m.source, status: 'To Do', commit: '', url: `https://notion.test/${id}` });
+      cards.push({ id, title: m.title, source: m.source, status: 'To Do', commit: '', url: `https://board.test/${id}` });
       return id;
     },
     isShipped: shipped,
@@ -157,19 +157,19 @@ test('pushFindings: Done card with Commit not on main → skip, no comment', () 
 });
 
 test('pushFindings: Done card with Commit on main → regression card', () => {
-  const client = fakeClient({ cards: [{ id: 'old-1', title: 'old', source: `seo-check fp:${K} run:r0`, status: 'Done', commit: 'abc1234', url: 'https://notion.test/old-1' }] });
+  const client = fakeClient({ cards: [{ id: 'old-1', title: 'old', source: `seo-check fp:${K} run:r0`, status: 'Done', commit: 'abc1234', url: 'https://board.test/old-1' }] });
   const { results, out } = push(client);
   assert.equal(client.calls.create.length, 1);
   const { m, body } = client.calls.create[0];
   assert.equal(m.title, '[seo] Regression: IX-04 canonical on 2 page(s)');
-  assert.ok(body.includes('https://notion.test/old-1'));
-  assert.deepEqual(results, [{ action: 'regression', id: `SEO-${RUN}-001`, cardId: 'new-1', why: 'regression of old-1' }]);
+  assert.ok(body.includes('https://board.test/old-1'));
+  assert.deepEqual(results, [{ action: 'regression', id: `SEO-${RUN}-001`, cardId: 'new-1', title: m.title, why: 'regression of old-1' }]);
   assert.ok(out.includes('regression old-1 → new-1'), out.join('\n'));
   assert.equal(client.calls.comment.length, 0);
   // A regression is P0 whatever its check (IX-06 alone would be P1).
   const ix06 = finding({ check: 'IX-06' });
   const k06 = fpKey(ix06.fingerprint);
-  const back = fakeClient({ cards: [{ id: 'old-6', title: 'old', source: `seo-check fp:${k06} run:r0`, status: 'Done', commit: 'abc1234', url: 'https://notion.test/old-6' }] });
+  const back = fakeClient({ cards: [{ id: 'old-6', title: 'old', source: `seo-check fp:${k06} run:r0`, status: 'Done', commit: 'abc1234', url: 'https://board.test/old-6' }] });
   assert.equal(renderCard(ix06, { runId: RUN, site: SITE }).priority, 'P1');
   assert.equal(push(back, docOf(ix06)).results[0].action, 'regression');
   assert.equal(back.calls.create[0].m.priority, 'P0');
@@ -226,13 +226,16 @@ test('createCard is called with --target dev always', () => {
   const { m, rest } = client.calls.create[0];
   assert.deepEqual([m.target, m.priority], ['dev', 'P0']);
   assert.deepEqual(rest, []);
-  // cliClient: whatever the card says, the notion.mjs argv has --target dev and never --attach.
+  // cliClient: whatever the card says, the board.mjs argv has --target dev and never an attachment.
   const argv = [];
-  const spawn = (cmd, args) => { argv.push(args); return { status: 0, stdout: 'https://www.notion.so/x\ncard-id-1\n', stderr: '' }; };
-  const cli = cliClient({ root: tmp(), spawn });
-  const id = cli.createCard({ ...m, target: 'main' }, 'body.md', ['findings.json']);
-  assert.equal(id, 'card-id-1');
+  const spawn = (cmd, args) => { argv.push(args); return { status: 0, stdout: '{"id":"t-20261207-seo-x"}\n', stderr: '' }; };
+  const cli = cliClient({ root: tmp(), spawn, token: null });
+  const id = cli.createCard({ ...m, target: 'main', status: 'Backlog' }, 'body.md', ['findings.json']);
+  assert.equal(id, 't-20261207-seo-x');
+  assert.equal(argv.length, 1, 'create-card only: no attach call');
   const a = argv[0];
+  assert.equal(path.basename(a[0]), 'board.mjs');
+  assert.equal(a.includes('--status'), false);
   assert.equal(a[a.indexOf('--target') + 1], 'dev');
   assert.equal(a.filter((x) => x === '--target').length, 1);
   assert.equal(a.includes('--attach'), false);
@@ -291,7 +294,7 @@ test('renderCard: OP-01/02/05 are P1, the other OP ids P2, category frontend, th
   assert.equal(card.category, 'frontend');
   assert.equal(renderCard(opFinding('OP-08', { files: ['.github/workflows/x.yml'] }), { runId: RUN, site: SITE }).category, 'frontend');
   // A regression (a Done card back, or regression: true) stays the OP priority; for an IX id it is still P0.
-  const back = [{ id: 'old-1', url: 'https://notion.test/old-1', commit: 'abc1234' }];
+  const back = [{ id: 'old-1', url: 'https://board.test/old-1', commit: 'abc1234' }];
   assert.equal(renderCard(opFinding('OP-05'), { runId: RUN, site: SITE, regressionOf: back }).priority, 'P1');
   assert.equal(renderCard(opFinding('OP-09'), { runId: RUN, site: SITE, regressionOf: back }).priority, 'P2');
   assert.equal(renderCard({ ...opFinding('OP-04'), regression: true }, { runId: RUN, site: SITE }).priority, 'P2');
@@ -301,7 +304,7 @@ test('renderCard: OP-01/02/05 are P1, the other OP ids P2, category frontend, th
 test('pushFindings: an OP card back after a Done card on main → a regression card at the OP priority, not P0', () => {
   const f = opFinding('OP-02');
   const k = fpKey(f.fingerprint);
-  const client = fakeClient({ cards: [{ id: 'old-2', title: 'old', source: `seo-check fp:${k} run:r0`, status: 'Done', commit: 'abc1234', url: 'https://notion.test/old-2' }] });
+  const client = fakeClient({ cards: [{ id: 'old-2', title: 'old', source: `seo-check fp:${k} run:r0`, status: 'Done', commit: 'abc1234', url: 'https://board.test/old-2' }] });
   const { results } = push(client, docOf(f));
   assert.equal(results[0].action, 'regression');
   assert.equal(client.calls.create[0].m.title, '[seo] Regression: OP-02 title on 1 page(s)');
@@ -324,5 +327,34 @@ test('--validate-only: a valid findings.json → exit 0, "findings: valid (n)", 
   const bad = run(docOf(finding({ files: [] }), finding({ id: `SEO-${RUN}-002`, check: 'GSC' })));
   assert.equal(bad.code, 2);
   assert.equal(bad.made, 0);
-  assert.ok(bad.out.length >= 2 && bad.out.every((l) => l.startsWith('notion-push: invalid findings.json: ')), bad.out.join('\n'));
+  assert.ok(bad.out.length >= 2 && bad.out.every((l) => l.startsWith('board-push: invalid findings.json: ')), bad.out.join('\n'));
+});
+
+// ---- the board is public: no Search Console query in a ticket
+
+test('privateQueries: the run\'s page × query strings minus the keyword map\'s; leakedQuery matches whole phrases only', () => {
+  const dir = tmp();
+  assert.deepEqual(privateQueries(dir), [], 'no export, nothing to guard');
+  writeFileSync(path.join(dir, 'gsc-analytics-pq.json'), JSON.stringify([
+    { keys: [`${SITE}/wordle`, 'nba wordle'], clicks: 3 }, { keys: [`${SITE}/wordle`, 'Wordle NBA Hint Today'], clicks: 1 },
+    { keys: [`${SITE}/`, 'nba'], clicks: 9 }, { keys: [`${SITE}/`, 'lebron rookie stats'], clicks: 2 },
+  ]));
+  const q = privateQueries(dir, { keywordMap: { '/wordle': { primary: 'nba wordle', related: ['nba wordle today'] } } });
+  assert.deepEqual(q, ['wordle nba hint today', 'lebron rookie stats']);
+  assert.equal(leakedQuery('Users search "Lebron Rookie Stats" here', q), 'lebron rookie stats');
+  assert.equal(leakedQuery('lebron rookie statsheet', q), null);
+  assert.equal(leakedQuery('The title should name nba wordle', q), null);
+});
+
+test('pushFindings: a ticket holding a private query is an error, never filed; the others still go', () => {
+  const client = fakeClient();
+  const leak = finding({ current: 'ranks for "lebron rookie stats" at position 4' });
+  const clean = finding({ id: `SEO-${RUN}-002`, urls: [`${SITE}/wordle`], fingerprint: fingerprintOf('IX-05', `${SITE}/wordle`) });
+  const { results } = push(client, docOf(leak, clean), { privateQueries: ['lebron rookie stats'] });
+  assert.equal(results[0].action, 'error');
+  assert.match(results[0].why, /Search Console query data/);
+  assert.equal(results[1].action, 'card');
+  assert.equal(client.calls.create.length, 1);
+  assert.ok(!client.calls.create[0].body.includes('lebron'));
+  assert.equal(results[1].title, client.calls.create[0].m.title);
 });

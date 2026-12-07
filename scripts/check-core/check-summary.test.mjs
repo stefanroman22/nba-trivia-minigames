@@ -1,4 +1,4 @@
-// node --test scripts/check-core/check-summary.test.mjs — the nightly run's one Slack line (check-run.ps1).
+// node --test scripts/check-core/check-summary.test.mjs — the weekly run's technical line and its run record (check-run.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -6,8 +6,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { duration, summaryLine } from './lib/check-summary.mjs';
-import { LINE_MAX } from './lib/slack-line.mjs';
+import { LINE_MAX, duration, oneLine, runSummary, summaryLine } from './lib/check-summary.mjs';
 import { defer } from './lib/channel.mjs';
 
 test('duration formats seconds', () => {
@@ -39,7 +38,8 @@ test('CLI reads the state file and the pending deferrals of channel.json', () =>
   const cli = fileURLToPath(new URL('./lib/check-summary.mjs', import.meta.url));
   const r = spawnSync(process.execPath, [cli, '--state', state, '--home', home], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(r.stdout.trim(), 'nba-checks 1m · logic r1 exit 0: no cards pushed, 0 block(s) written · ui not run + live not run: no cards pushed · resolved 0 · deferred 1');
+  assert.equal(r.stdout.trim().split('\n')[0], 'nba-checks 1m · logic r1 exit 0: no cards pushed, 0 block(s) written · ui not run + live not run: no cards pushed · resolved 0 · deferred 1');
+  assert.equal(r.stdout.trim().split('\n')[1], 'record ok: The weekly checks ran on the live code and found no new problem.');
   assert.equal(spawnSync(process.execPath, [cli], { encoding: 'utf8' }).status, 2);
 });
 
@@ -51,4 +51,32 @@ test('summaryLine: checks dropped as check bugs are named as unverified, with th
   });
   assert.ok(line.includes(' · UNVERIFIED 3 check(s) (LC-GAMEDATA-02, AC-LOGIN-01, AC-PROFILE-02): 2 new check-bug card(s), 1 still open'), line);
   assert.ok(!summaryLine({ durationSec: 60, unverified: { checks: [] } }).includes('UNVERIFIED'));
+});
+
+test('oneLine squeezes newlines and caps the length', () => {
+  assert.equal(oneLine('logic-check 3 FAIL\n  auth blocked\n'), 'logic-check 3 FAIL · auth blocked');
+  assert.equal(oneLine('x'.repeat(1000)).length, LINE_MAX);
+});
+
+test('runSummary: one plain sentence, counts and the filed tickets; no run id or path', () => {
+  const state = {
+    cards: { logic: { new: 1, regression: 1, skipped: 2, errors: 0 }, ui: { new: 2, regression: 0, skipped: 0, errors: 0 }, checkBugs: { new: 1, seen: 0, errors: 0 } },
+    resolved: 2, blocks: { new: 1 }, filed: [{ title: '[ui-check] X', ref: 't-20261206-x' }],
+    notes: [],
+  };
+  const r = runSummary(state, { exitCode: 0, deferred: 3 });
+  assert.equal(r.status, 'ok');
+  assert.equal(r.summary, 'The weekly checks ran on the live code and filed 4 new tickets for the pipeline (1 for something that broke again), saw 2 known problems still open, confirmed 2 fixes on the live code and flagged 1 check that is out of date.');
+  assert.deepEqual(r.counts, { filed: 4, regressions: 1, stillOpen: 2, resolved: 2, outdatedChecks: 1, blocked: 1, deferred: 3 });
+  assert.deepEqual(r.items, [{ title: '[ui-check] X', result: 'filed', ref: 't-20261206-x' }]);
+});
+
+test('runSummary: partial when failures were not carded, failed on an infra exit or an abort', () => {
+  const partial = runSummary({ notes: ['logic triage needed: /h/runs/x/digest.md'] });
+  assert.equal(partial.status, 'partial');
+  assert.equal(partial.summary, 'The weekly checks ran on the live code and found no new problem, but some failures could not be sorted into tickets this time.');
+  assert.ok(!partial.summary.includes('/h/runs'));
+  assert.equal(runSummary({ cards: { ui: { errors: 1 } } }).status, 'partial');
+  assert.equal(runSummary({ notes: ['logic run infra exit 2 (run r), see /x.log'] }, { exitCode: 1 }).status, 'failed');
+  assert.match(runSummary({ notes: ['aborted: checks-nightly: rebase conflicts'] }, { exitCode: 1 }).summary, /stopped part-way/);
 });

@@ -29,7 +29,7 @@ const nextBin = (repo) => path.join(repo, 'node_modules', 'next', 'dist', 'bin',
 // Everything `next build` reads from the repo. A change elsewhere (scripts, docs, backend code)
 // does not invalidate the build, so committing a runner fix never costs a rebuild.
 const BUILD_PATHS = ['src', 'public', 'backend/trivia/data', 'next.config.ts', 'package.json', 'package-lock.json',
-  'postcss.config.js', 'tailwind.config.js', 'tsconfig.json'];
+  'postcss.config.js', 'tsconfig.json'];
 // The browser-side env next.config.ts inlines, and the files Next reads them from for `next build`.
 const INLINED_ENV = ['VITE_BACKEND_URL', 'VITE_SOCKET_URL', 'VITE_DATA_BASE', 'VITE_QUESTIONS_BASE'];
 const BUILD_ENV_FILES = ['.env.production.local', '.env.local', '.env.production', '.env'];

@@ -29,7 +29,7 @@ export const PSI_URL = 'https://www.googleapis.com/pagespeedonline/v5/runPagespe
 export const PSI_TIMEOUT_MS = 120_000;
 /** Game pages PageSpeed Insights measures besides the home page. */
 export const PSI_GAME_PAGES = 3;
-export const PRIVATE_LINE = 'PRIVATE: do not copy into REPORT.md, owner-actions.md, logs or Slack';
+export const PRIVATE_LINE = 'PRIVATE: do not copy into REPORT.md, owner-actions.md, a ticket or logs';
 const UNIQUE_TEXT_MAX = 1500;
 
 const infra = (message) => Object.assign(new Error(message), { infra: true });

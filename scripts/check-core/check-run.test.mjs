@@ -12,7 +12,7 @@ test('parseArgs: defaults are the PC task\'s port set and the checks-state store
   const o = parseArgs([]);
   assert.equal(o.ports, 'django=8210,socket=4210,web=5384');
   assert.equal(o.stateBranch, process.env.CHECKS_STATE_BRANCH || 'checks-state');
-  assert.equal(o.notion, 'live'); assert.equal(o.slack, true); assert.equal(o.agents, true);
+  assert.equal(o.board, 'live'); assert.equal(o.record, true); assert.equal(o.agents, true);
 });
 
 test('parseArgs: refuses main/dev as the store, bad ports, unknown args', () => {
@@ -20,7 +20,9 @@ test('parseArgs: refuses main/dev as the store, bad ports, unknown args', () => 
   assert.throws(() => parseArgs(['--state-branch', 'dev']), /never main or dev/);
   assert.throws(() => parseArgs(['--ports', '8200']), /--ports/);
   assert.throws(() => parseArgs(['--bogus']), /unknown argument/);
-  assert.throws(() => parseArgs(['--slack', 'maybe']), /on\|off/);
+  assert.throws(() => parseArgs(['--record', 'maybe']), /on\|off/);
+  assert.throws(() => parseArgs(['--board', 'maybe']), /--board live\|dry/);
+  assert.throws(() => parseArgs(['--notion', 'live']), /unknown argument/);
 });
 
 test('stepArgs: the full run is the old check-run.ps1 command lines', () => {
@@ -28,16 +30,17 @@ test('stepArgs: the full run is the old check-run.ps1 command lines', () => {
   assert.deepEqual(s.logic, ['scripts/logic-check/run.mjs', '--suite', 'all', '--ref', 'main', '--live', '--keep-stack', '--ports', 'django=8210,socket=4210,web=5384']);
   assert.deepEqual(s.ui, ['scripts/ui-check/run.mjs', '--suite', 'all', '--ref', 'main', '--keep-stack', '--ports', 'django=8210,socket=4210,web=5384']);
   assert.deepEqual(s.uiLive, ['scripts/ui-check/run.mjs', '--live']);
-  assert.deepEqual(s.push('r1', 'ui'), ['scripts/check-core/notion-push.mjs', '--run', 'r1', '--checker', 'ui', '--target', 'main']);
-  assert.deepEqual(s.summary('st.json'), ['scripts/check-core/lib/check-summary.mjs', '--state', 'st.json', '--post']);
+  assert.deepEqual(s.push('r1', 'ui'), ['scripts/check-core/board-push.mjs', '--run', 'r1', '--checker', 'ui', '--target', 'main']);
+  assert.deepEqual(s.summary('st.json'), ['scripts/check-core/lib/check-summary.mjs', '--state', 'st.json', '--exit', '0', '--record']);
+  assert.deepEqual(s.summary('st.json', 1).slice(3, 5), ['--exit', '1']);
 });
 
-test('stepArgs: a smoke run (CI verification) narrows the suites, dries Notion and keeps Slack quiet', () => {
-  const s = stepArgs(parseArgs(['--logic-suite', 'pages', '--ui-suite', 'guest', '--ui-vp', 'desktop-1366', '--notion', 'dry', '--slack', 'off', '--ports', 'django=8300,socket=4300,web=5474']));
+test('stepArgs: a smoke run (CI verification) narrows the suites, dries the board and writes no run record', () => {
+  const s = stepArgs(parseArgs(['--logic-suite', 'pages', '--ui-suite', 'guest', '--ui-vp', 'desktop-1366', '--board', 'dry', '--record', 'off', '--ports', 'django=8300,socket=4300,web=5474']));
   assert.deepEqual(s.logic, ['scripts/logic-check/run.mjs', '--suite', 'pages', '--ref', 'main', '--keep-stack', '--ports', 'django=8300,socket=4300,web=5474']);
   assert.ok(s.ui.includes('--vp') && s.ui.includes('desktop-1366'));
   assert.ok(s.push('r', 'logic').includes('--dry-run'));
-  assert.ok(!s.summary('x').includes('--post'));
+  assert.ok(!s.summary('x').includes('--record'));
   assert.equal(stepArgs(parseArgs(['--ui-suite', 'none', '--ui-live', 'off'])).ui, null);
 });
 

@@ -1,5 +1,5 @@
-// node --test scripts/check-core/notion-push.test.mjs — clusters parity with the ui-fix skill's former inline script,
-// the card body snapshot, and notion-push's dedupe decisions against an injected fake Notion client.
+// node --test scripts/check-core/board-push.test.mjs — clusters parity with the ui-fix skill's former inline script,
+// the card body snapshot, and board-push's dedupe decisions against an injected fake Notion client.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { planClusters, planLines, selectOpen, perfIdsFrom, isRunId } from './lib/clusters.mjs';
 import { cardMeta, renderBody, fpKey, BODY_FULL } from './lib/card-body.mjs';
-import { pushRun, seenText, sourceHasRun } from './notion-push.mjs';
+import { pushRun, seenText, sourceHasRun } from './board-push.mjs';
 
 const FIX = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const doc = JSON.parse(readFileSync(path.join(FIX, 'findings-20261014-1153x.json'), 'utf8'));
@@ -67,11 +67,11 @@ function fakeClient({ cards = [], shipped = () => true } = {}) {
     isShipped: shipped,
   };
 }
-const tmp = () => mkdtempSync(path.join(os.tmpdir(), 'notion-push-'));
+const tmp = () => mkdtempSync(path.join(os.tmpdir(), 'board-push-'));
 const push = (client, extra = {}) => {
   const dir = tmp();
   const out = [];
-  const results = pushRun({ doc, runId: RUN, severities: ['blocker'], client, runDir: '/runs/x', exists: () => false, log: (l) => out.push(l), ledgerFile: path.join(dir, 'notion-cards.json'), workDir: dir, perfIds, ...extra });
+  const results = pushRun({ doc, runId: RUN, severities: ['blocker'], client, runDir: '/runs/x', exists: () => false, log: (l) => out.push(l), ledgerFile: path.join(dir, 'board-cards.json'), workDir: dir, perfIds, ...extra });
   return { results, out, dir };
 };
 
@@ -85,7 +85,7 @@ test('no hit → one card with Source, Target and the cluster findings attached;
   assert.deepEqual(attach.findings.map((f) => f.id), ['UIC-20261014-1153-001', 'UIC-20261014-1153-002']);
   assert.equal(results[0].action, 'create');
   assert.ok(out.some((l) => l.startsWith('card new-1 [ui-check] Masked stranger')));
-  const ledger = JSON.parse(readFileSync(path.join(dir, 'notion-cards.json'), 'utf8'));
+  const ledger = JSON.parse(readFileSync(path.join(dir, 'board-cards.json'), 'utf8'));
   assert.equal(ledger['teen-masking|/series-winner|.om-matchup .om-pc-tag'].card, 'new-1');
 });
 
@@ -170,7 +170,7 @@ test('one failing cluster logs an error and the others still push; the ledger is
   assert.equal(results[0].action, 'error');
   assert.ok(out.some((l) => l.startsWith('error ') && l.includes('Notion 400')));
   assert.ok(results.slice(1).every((r) => r.action === 'create'));
-  const ledger = JSON.parse(readFileSync(path.join(dir, 'notion-cards.json'), 'utf8'));
+  const ledger = JSON.parse(readFileSync(path.join(dir, 'board-cards.json'), 'utf8'));
   const pushed = new Set(results.slice(1).flatMap((r) => r.ids));
   assert.deepEqual(new Set(Object.values(ledger).map((e) => e.id)), pushed);
   assert.ok(Object.values(ledger).every((e) => e.decision === 'create' && e.card.startsWith('new-')));
@@ -195,7 +195,7 @@ test('--dry-run writes nothing: no card, no comment, no ledger', () => {
   const { out, dir } = push(client, { dryRun: true });
   assert.equal(client.calls.create.length, 0);
   assert.ok(out.some((l) => l.startsWith('card DRY ')));
-  assert.equal(existsSync(path.join(dir, 'notion-cards.json')), false);
+  assert.equal(existsSync(path.join(dir, 'board-cards.json')), false);
   const open = fakeClient({ cards: [{ id: 'c1', title: 't', source: `ui-check fp:${K1} run:r0`, status: 'To Do', commit: '' }] });
   push(open, { dryRun: true });
   assert.equal(open.calls.comment.length, 0);
@@ -219,5 +219,5 @@ test('--checker logic: [logic-check] title, logic Source, Logic engine protocol 
   assert.ok(!body.includes('--run '));
   assert.ok(!body.includes('Fixing a UI-check finding'));
   assert.equal(attach.checker, 'logic');
-  assert.ok(out[0].startsWith('notion-push logic-check run 20261016-0200-logic'));
+  assert.ok(out[0].startsWith('board-push logic-check run 20261016-0200-logic'));
 });

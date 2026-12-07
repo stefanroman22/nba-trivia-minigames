@@ -1,9 +1,9 @@
 // node --test scripts/smoke/ — the daily smoke's decisions (lib/smoke-state.mjs), its selection and its argument rules.
-// The I/O (Notion, the store push, the agents) is not run here: the period lease is covered on a real local git store
+// The I/O (the board, the store push, the agents) is not run here: the period lease is covered on a real local git store
 // by scripts/check-core/period.test.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { byCard, cardsOfRun, checkOutcomes, checksOfFinding, classifyFailures, nextOpen, runsToPrune, summaryLines } from './lib/smoke-state.mjs';
+import { byCard, cardsOfRun, checkOutcomes, checksOfFinding, classifyFailures, nextOpen, recordOf, runsToPrune, summaryLines } from './lib/smoke-state.mjs';
 import { LOGIC_CHECKS, SMOKE_PORTS, UI_CHECKS, UI_VIEWPORTS } from './lib/selection.mjs';
 import { parseArgs, stepArgs, targetOf } from './run.mjs';
 import { latestDailySlot, planPeriod } from '../check-core/lib/period.mjs';
@@ -34,7 +34,7 @@ test('classifyFailures: open / closed by hand / fix not on main are known (no mo
     c4: { status: 'Done', commit: 'def', onMain: true },
   };
   let calls = 0;
-  const lookup = (id) => { calls++; if (!cards[id]) throw new Error('notion down'); return cards[id]; };
+  const lookup = (id) => { calls++; if (!cards[id]) throw new Error('board down'); return cards[id]; };
   const r = classifyFailures(['A', 'B', 'C', 'D', 'E', 'F', 'G'], open, lookup);
   assert.deepEqual(r.known, [
     { check: 'A', card: 'c1', why: 'open', status: 'In Progress' },
@@ -42,7 +42,7 @@ test('classifyFailures: open / closed by hand / fix not on main are known (no mo
     { check: 'C', card: 'c3', why: 'pending', status: 'Done' },
     { check: 'F', card: 'c1', why: 'open', status: 'In Progress' },
   ]);
-  assert.deepEqual(r.unknown, ['D', 'E', 'G']); // D a regression, E Notion did not answer, G never carded
+  assert.deepEqual(r.unknown, ['D', 'E', 'G']); // D a regression, E the board did not answer, G never carded
   assert.equal(calls, 5, 'one lookup per card (c1 twice in open, looked up once)');
 });
 
@@ -130,7 +130,7 @@ test('arguments: never a model larger than sonnet, never the main/dev branch as 
   assert.equal(o.agentModel, 'sonnet');
   assert.equal(targetOf(o), 'main');
   assert.equal(targetOf(parseArgs(['--repo', '.'])), 'dev');
-  const s = stepArgs(parseArgs(['--notion', 'dry', '--mode', 'dev', '--ref', 'dev']));
+  const s = stepArgs(parseArgs(['--board', 'dry', '--mode', 'dev', '--ref', 'dev']));
   assert.ok(s.push('R', 'ui').includes('--dry-run'));
   assert.deepEqual(s.push('R', 'ui').slice(-3), ['--target', 'dev', '--dry-run']);
   assert.ok(s.ui.includes('--no-skip-blocked') && s.ui.includes('--skip-slow'));
@@ -153,8 +153,30 @@ test('the CLI: `plan` and --dry-run exit 0 and execute nothing', () => {
   assert.equal(p.status, 0, p.stderr);
   assert.match(p.stdout, /^run=true$/m);
   assert.match(p.stdout, /^slot=2026-12-07T03:00:00.000Z$/m);
-  const d = spawnSync(process.execPath, [cli, '--dry-run', '--notion', 'dry', '--agents', 'off'], { encoding: 'utf8', timeout: 60_000 });
+  const d = spawnSync(process.execPath, [cli, '--dry-run', '--board', 'dry', '--agents', 'off'], { encoding: 'utf8', timeout: 60_000 });
   assert.equal(d.status, 0, d.stderr);
   assert.match(d.stdout, /nothing is executed/);
   assert.equal(spawnSync(process.execPath, [cli, '--agent-model', 'opus'], { encoding: 'utf8' }).status, 2);
+});
+
+test('recordOf: the run record says ok / partial / failed in one plain sentence, check and ticket ids only', () => {
+  const green = recordOf({ status: 'ok', checkers: { logic: { failing: [] }, ui: { failing: [] } }, notes: [] });
+  assert.equal(green.status, 'ok');
+  assert.match(green.summary, /^The daily smoke test passed every basic check/);
+  const known = recordOf({ status: 'ok', checkers: { logic: { failing: ['LC-AUTH-01'] }, ui: { failing: ['G-LOAD-01'] } },
+    known: [{ check: 'LC-AUTH-01', card: 't-20261201-auth', why: 'open' }], cards: { ui: { new: 1, regression: 0 } }, cleared: [{ check: 'AC-LOGIN-01', card: 't-20261120-login' }], notes: [] });
+  assert.equal(known.status, 'ok');
+  assert.equal(known.summary, 'The daily smoke test found 2 failing checks: 1 already has a ticket and 1 new ticket was filed; 1 check that failed before passes again.');
+  assert.deepEqual(known.items, [
+    { title: 'LC-AUTH-01', result: 'failed', ref: 't-20261201-auth' },
+    { title: 'G-LOAD-01', result: 'failed', ref: '' },
+    { title: 'AC-LOGIN-01', result: 'passed', ref: 't-20261120-login' },
+  ]);
+  assert.deepEqual(known.counts, { failing: 2, filed: 1, known: 1, passingAgain: 1 });
+  const partial = recordOf({ status: 'failed', checkers: { ui: { failing: ['G-LOAD-01'] } }, notes: ['ui failures not carded (--agents off): G-LOAD-01'] });
+  assert.equal(partial.status, 'partial');
+  assert.match(partial.summary, /could not be turned into tickets\.$/);
+  const infra = recordOf({ status: 'failed', checkers: {}, notes: ['logic infra exit 2 (run -), see smoke-x.log'] });
+  assert.equal(infra.status, 'failed');
+  assert.ok(!infra.summary.includes('smoke-x.log'));
 });

@@ -17,7 +17,7 @@ territory; this doc only states the *boundary* task code must respect.
 | Central game-data store | `backend/trivia/models.py` |
 | Classic (non-modular) endpoints | `backend/trivia/views.py`, `backend/trivia/urls.py` |
 | Modular per-game backend + registry | `backend/trivia/games/__init__.py`, `backend/trivia/games/heatmap.py` |
-| Admin-panel API | `backend/trivia/admin_api.py`, `backend/trivia/admin_urls.py` |
+| Admin-panel API | `backend/trivia/admin_api.py`, `backend/trivia/admin_divisions.py`, `backend/trivia/admin_urls.py` |
 | Accounts / auth / friends | `backend/users/views.py`, `backend/users/friends.py`, `backend/users/tokens.py` |
 | Redis-or-Postgres service | `backend/users/leaderboard.py` |
 | Pre-generated questions | `backend/trivia/questions/runner.py`, `backend/trivia/questions/games/__init__.py` |
@@ -211,8 +211,9 @@ if not rows:
 ## Rule BE-9: `@api_view` is for POST bodies, permission/throttle-gated, or admin endpoints — public read-only round data is a plain Django view
 
 `@api_view` (+ `permission_classes`, `throttle_classes`) is used across `users/views.py`,
-`users/friends.py`, `trivia/admin_api.py`/`trivia/feedback_api.py` (`IsAdminUser`, return DRF
-`Response`) and on `trivia/views.py`'s state-changing or throttled endpoints (`log_guesses`,
+`users/friends.py`, `trivia/admin_api.py`/`trivia/feedback_api.py`/`trivia/admin_divisions.py` (`IsAdminUser`, return DRF
+`Response`; `admin_divisions` is the one admin view that makes an outbound request, to a URL built only from
+`settings.TEAM_STATE_REPO`/`TEAM_STATE_BRANCH` and three fixed paths, never from request input) and on `trivia/views.py`'s state-changing or throttled endpoints (`log_guesses`,
 `log_session`, `submit_feedback`, `wordle_daily_status`, `wordle_daily_play`, `contexto_daily_status`,
 `contexto_daily_play`). The rest of
 `trivia/views.py` (`get_random_playoff_series`, `get_mvps`, `get_manifest`, `get_pool`, ...) and all

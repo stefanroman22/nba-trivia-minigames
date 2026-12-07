@@ -33,8 +33,8 @@ the audit runs without it. Full text: `docs/seo/README.md` → Owner setup.
        **Desktop app**; the consent screen **published to Production** (a Testing app's refresh token dies after 7
        days) with you as the only user.
 2. [ ] `node scripts/seo/auth.mjs` on your PC; sign in as the Search Console owner account.
-3. [ ] `gh secret set` the three Google secrets with the commands it printed. Keep `NOTION_TOKEN`, `SLACK_BOT_TOKEN`
-       and `CLAUDE_CODE_OAUTH_TOKEN` as they are.
+3. [ ] `gh secret set` the three Google secrets with the commands it printed. Keep `CLAUDE_CODE_OAUTH_TOKEN` as it
+       is.
 4. [ ] Later, optional: a Bing Webmaster Tools API key (`BING_WEBMASTER_KEY`). Bing itself: bing.com/webmasters →
        sign in → "Import from Google Search Console" → pick swishquest.com.
 

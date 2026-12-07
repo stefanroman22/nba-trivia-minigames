@@ -3,9 +3,12 @@ name: Factory nightly
 # stats (rollup_answers), enforce the 30-day answer retention below the roll-up watermark
 # (prune_personal_data), compact and prune the journal (factory_cleanup), the doctor's signal
 # scan (doctor_scan: quarantines or queues suspect questions, picks the Thursday audit; a
-# quarantine dispatches a publish of the question games so it leaves play), then the watchdog
-# (factory_health) posts ONE Slack message to #agent-backend only when something is off.
+# quarantine dispatches a publish of the question games so it leaves play), then one run record
+# (division data, name factory-nightly, docs/team/BOARD.md) naming any step that failed.
 # All steps are idempotent; every command journals its run.
+# Disabled since the question factory was retired (2026-10-30). rollup_answers is what lets
+# prune_personal_data delete answers (it prunes only below the roll-up watermark): whether the
+# roll-up runs again, here or elsewhere, is the owner's call (retention is a legal surface).
 # Design: docs/superpowers/specs/2026-10-12-question-factory-design.md.
 on:
   schedule:
@@ -21,13 +24,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      contents: read
+      contents: write # the run record is a commit on the branch team-state (scripts/notify.mjs)
       actions: write
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false # notify.mjs pushes team-state with TEAM_STATE_TOKEN; a stored header would be a second one
+      - uses: actions/setup-node@v5 # notify.mjs: node built-ins only, no npm install
+        with:
+          node-version: 22
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
@@ -36,12 +44,15 @@ jobs:
       - name: Install
         run: pip install -r backend/requirements-pipeline.txt
       - name: Roll up answers and plays
+        id: rollup
         working-directory: backend
         run: python manage.py rollup_answers
       - name: Prune personal data
+        id: prune
         working-directory: backend
         run: python manage.py prune_personal_data
       - name: Cleanup
+        id: cleanup
         working-directory: backend
         run: python manage.py factory_cleanup
       - name: Doctor signal scan
@@ -59,16 +70,32 @@ jobs:
           gh workflow run publish-game-data.yml --ref "${{ github.ref_name }}" \
             -f games=career-path,who-are-ya,tictactoe,contexto,fan-favorites,who-would-win -f target=vercel -f dry_run=false
           echo "Doctor quarantined ${{ steps.doctor.outputs.quarantined }} question(s); publish dispatched." >> "$GITHUB_STEP_SUMMARY"
-      - name: Health
+      - name: Run record
         if: always()
-        working-directory: backend
         env:
-          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          TEAM_STATE_TOKEN: ${{ github.token }}
+          ROLLUP: ${{ steps.rollup.outcome }}
+          PRUNE: ${{ steps.prune.outcome }}
+          CLEANUP: ${{ steps.cleanup.outcome }}
+          DOCTOR: ${{ steps.doctor.outcome }}
+          QUARANTINED: ${{ steps.doctor.outputs.quarantined }}
         run: |
-          python manage.py factory_health --slack > health.txt
-          if [ -s health.txt ]; then
-            cat health.txt
-            node ../scripts/slack.mjs post-text backend - < health.txt
+          set -uo pipefail
+          failed=()
+          [ "$ROLLUP" = success ] || failed+=("the answer roll-up")
+          [ "$PRUNE" = success ] || failed+=("the personal-data prune")
+          [ "$CLEANUP" = success ] || failed+=("the journal cleanup")
+          [ "$DOCTOR" = success ] || failed+=("the doctor scan")
+          q="${QUARANTINED//[^0-9]/}"; q="${q:-0}"
+          if [ ${#failed[@]} -eq 0 ]; then
+            status=ok
+            summary="The nightly upkeep rolled up answers, pruned personal data past its retention period, cleaned the journal and ran the doctor scan, which quarantined ${q} question(s)."
+          elif [ ${#failed[@]} -eq 4 ]; then
+            status=failed
+            summary="The nightly upkeep did not run any of its steps (a setup failure, a cancel or the time limit); tonight's run tries again."
           else
-            echo "Factory health: all clear"
+            status=partial
+            list=$(printf '%s, ' "${failed[@]}"); list="${list%, }"
+            summary="The nightly upkeep ran, but ${list} did not finish; the job log names the error."
           fi
+          node scripts/check-core/lib/team-state.mjs run --division data --name factory-nightly --status "$status" --summary "$summary" --count "quarantined=${q}"
