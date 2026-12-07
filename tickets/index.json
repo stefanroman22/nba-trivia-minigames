@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:36:38.596Z",
+  "updatedAt": "2026-12-07T08:36:41.029Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -588,6 +588,25 @@
       "model": "",
       "createdAt": "2026-12-07T08:36:38.596Z",
       "updatedAt": "2026-12-07T08:36:38.596Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261207-online-play-follow-ups-from-the-2026-12",
+      "title": "Online play follow-ups from the 2026-12-07 review (batch)",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "multiplayer",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "site-review 2026-12-07 followups",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-07T08:36:41.029Z",
+      "updatedAt": "2026-12-07T08:36:41.029Z",
       "doneAt": ""
     }
   ]
