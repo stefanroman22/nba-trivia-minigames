@@ -3,6 +3,8 @@ import { preload } from "react-dom";
 import { games, visibleGames, backgroundUrl } from "../../utils/GameUtils";
 import MiniGame from "../../views/Trivia/MiniGame";
 import JsonLd from "../../components/JsonLd";
+import AdsLoader from "../../components/AdsLoader";
+import { ADS_ENABLED, ADSENSE_PUB_ID } from "../../configurations/ads";
 import { ORG_ID, SITE_NAME, SITE_URL } from "../../configurations/site";
 
 /** Every playable, non-hidden game lives at /<slug>; "coming-soon" has its own page.
@@ -62,6 +64,8 @@ export default async function GamePage({ params }: { params: Promise<{ game: str
     <>
       <JsonLd data={gameJsonLd} />
       <MiniGame />
+      {/* The AdSense tag, on the pages with ad slots only; nothing at all while ads are off. */}
+      {ADS_ENABLED && ADSENSE_PUB_ID ? <AdsLoader pubId={ADSENSE_PUB_ID} /> : null}
     </>
   );
 }

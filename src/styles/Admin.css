@@ -7,7 +7,7 @@
 .admin-sub { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
 
 /* Tabs — same "selected" language as the game rail chips. */
-.admin-tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+.admin-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
 .admin-tab {
   padding: 9px 18px;
   border: 1px solid var(--line2);

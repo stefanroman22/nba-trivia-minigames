@@ -8,7 +8,7 @@ from io import StringIO
 from django.core.management import call_command
 
 from trivia.models import DataCorrection, FactoryRun, Question, WrongAnswerStats
-from trivia.questions import checker, corrections, doctor, health
+from trivia.questions import checker, corrections, doctor
 from trivia.questions.games import GAME_MODULES
 from trivia.tests.test_checker_jobs import BREF, CheckerJobsTestCase
 from trivia.tests.test_doctor import WEDNESDAY, DoctorTestCase
@@ -227,7 +227,7 @@ class ApplyDoctorVerdictTests(DoctorResearchTestCase):
         self.assertNotIn("doctor_queue", row.quality)
         self.assertIn("doctor_released_at", row.quality)
 
-    def test_needs_owner_is_an_event_the_health_check_reports(self):
+    def test_needs_owner_is_an_event(self):
         row = self.quarantine(self.rows[0])
         self.write(self.verdict(row, "needs_owner", rationale="sources disagree"))
         output = self.apply()
@@ -237,9 +237,6 @@ class ApplyDoctorVerdictTests(DoctorResearchTestCase):
         run = self.run_()
         self.assertEqual(run.status, "degraded")
         self.assertTrue(run.events.filter(action="needs_owner", qid=row.qid).exists())
-        found = [f for f in health.check(run.finished_at) if f["code"] == "needs_owner"]
-        self.assertEqual(len(found), 1)
-        self.assertIn(f"career-path/{row.qid}", found[0]["text"])
 
     def test_editorial_kinds_are_deferred(self):
         a, b, c = (self.quarantine(r) for r in self.rows[:3])

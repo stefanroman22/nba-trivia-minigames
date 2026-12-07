@@ -29,7 +29,7 @@ const nextBin = (repo) => path.join(repo, 'node_modules', 'next', 'dist', 'bin',
 // Everything `next build` reads from the repo. A change elsewhere (scripts, docs, backend code)
 // does not invalidate the build, so committing a runner fix never costs a rebuild.
 const BUILD_PATHS = ['src', 'public', 'backend/trivia/data', 'next.config.ts', 'package.json', 'package-lock.json',
-  'postcss.config.js', 'tailwind.config.js', 'tsconfig.json'];
+  'postcss.config.js', 'tsconfig.json'];
 // The browser-side env next.config.ts inlines, and the files Next reads them from for `next build`.
 const INLINED_ENV = ['VITE_BACKEND_URL', 'VITE_SOCKET_URL', 'VITE_DATA_BASE', 'VITE_QUESTIONS_BASE'];
 const BUILD_ENV_FILES = ['.env.production.local', '.env.local', '.env.production', '.env'];
@@ -460,14 +460,16 @@ export function relayDataEnv(repo = appRepo()) {
   return { DATA_PUBLIC_BASE: process.env.DATA_PUBLIC_BASE || pick('VITE_DATA_BASE'), QUESTIONS_PUBLIC_BASE: process.env.QUESTIONS_PUBLIC_BASE || pick('VITE_QUESTIONS_BASE') };
 }
 
-/** The socket server with the env scripts/dev.mjs passes, on the given ports, plus the data hosts and the relay key. */
+/** The socket server with the env scripts/dev.mjs passes, on the given ports, plus the data hosts and the relay key.
+ *  LOBBY_GRACE_MS is 10 s here (production: 5 min) so the suites' "dropped in the lobby, removed after the grace"
+ *  cases stay short; the production default is covered by multiplayer_server/test/defaults.integration.test.js. */
 function startSocket(port, webPort, djangoPort, relayKey, repo, ports) {
   if (!existsSync(path.join(repo, 'multiplayer_server', 'node_modules'))) {
     throw new Error(`${repo}: multiplayer_server has no node_modules — run \`npm ci --prefix multiplayer_server\` in the main checkout (a checkout junctions it)`);
   }
   return startDetached(`socket-${port}`, port, process.execPath, ['multiplayer_server/src/index.js'], {
     repo, ports,
-    env: { ...process.env, ...relayDataEnv(repo), MULTIPLAYER_SHARED_SECRET: relayKey, PORT: String(port), CORS_ORIGINS: `http://localhost:${webPort}`, API_BASE_URL: `http://localhost:${djangoPort}` },
+    env: { ...process.env, ...relayDataEnv(repo), MULTIPLAYER_SHARED_SECRET: relayKey, PORT: String(port), LOBBY_GRACE_MS: process.env.LOBBY_GRACE_MS || '10000', CORS_ORIGINS: `http://localhost:${webPort}`, API_BASE_URL: `http://localhost:${djangoPort}` },
   });
 }
 

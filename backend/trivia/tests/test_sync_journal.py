@@ -1,6 +1,6 @@
 """sync_nba_data --journal records the cloud refresh as FactoryRun(kind="refresh").
 
-Spec §4.13: a failed refresh must be visible (factory_health's refresh_failed) and the
+Spec §4.13: a failed refresh must be visible in the journal and the
 workflow must not look green, so a dataset failure fails the run and the command.
 """
 from io import StringIO

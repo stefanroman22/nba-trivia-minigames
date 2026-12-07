@@ -162,8 +162,8 @@ export function claude({ root, mode, base = null, tmp, model, maxTurns, timeoutM
   const args = ['-p', '--model', model, '--output-format', 'json', '--max-turns', String(maxTurns), '--add-dir', tmp,
     '--allowedTools', 'Read,Grep,Glob',
     '--disallowedTools', 'Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Read(//proc/**),Grep(//proc/**)'];
-  // the review never needs a GitHub or Notion credential: strip them from its environment
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(GH_TOKEN|GITHUB_TOKEN|NOTION_TOKEN|SLACK_BOT_TOKEN|SECURITY_STATE_TOKEN|SECURITY_STATE_KEY|PUSH_TOKEN)$/.test(k)));
+  // the review never needs a GitHub, board or state credential: strip them from its environment
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(GH_TOKEN|GITHUB_TOKEN|TEAM_STATE_TOKEN|SECURITY_STATE_TOKEN|SECURITY_STATE_KEY|PUSH_TOKEN)$/.test(k)));
   const r = sh('claude', args, { cwd: root, input: prompt, env, shell: WIN, timeout: timeoutMin * 60_000 });
   writeFileSync(path.join(tmp, 'claude-out.json'), `${r.stdout || ''}\n${r.stderr || ''}`);
   if (r.error || r.status !== 0) return { ok: false, findings: [], note: `claude failed (${r.error?.code || `exit ${r.status}`})` };

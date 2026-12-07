@@ -43,11 +43,13 @@ because the scripts do the bulk work.
   `seo-onpage` ("Inputs"), which print coverage fields and page signals only.
 - Never print or write a click, impression, CTR, position or query: the weekly run's stdout is a public log, and the
   repo, its branches and the run artifacts are world-readable. Search Analytics lives only, with phase 2, in the run
-  dir's `gsc-analytics-pq.json` and `queries-summary.md` (never uploaded) and in Notion card bodies.
+  dir's `gsc-analytics-pq.json` and `queries-summary.md` (never uploaded). The board (tickets, inbox, run records) is
+  public too.
 - Query data (phase 2): `queries-summary.md` is read with the Read tool, never through Bash. Its query strings and
-  numbers may be written only into the `current`/`howToFix` of a `card` finding in `findings.json` (they reach the
-  Notion card body); never into `REPORT.md`, `docs/seo/owner-actions.md`, another finding, a log, Slack or a return.
-  `notion-push.mjs --dry-run` never prints card bodies; `--dry-run --print-body` does: local session only, never paste it.
+  numbers never leave the run dir: not into `findings.json` (its cards become public board tickets, and `board-push.mjs`
+  refuses a ticket whose text holds one of the run's queries), `REPORT.md`, `docs/seo/owner-actions.md`, a log or a
+  return. It tells you which page to rewrite and what to write; the ticket carries the page, the flag name and the copy.
+  `board-push.mjs --dry-run` never prints ticket bodies; `--dry-run --print-body` does: local session only.
 - Never a secret: `run.mjs` strips them from the agent's env; do not go looking for them.
 - Source code: Grep, then Read about 30 lines around the hit. Never a whole file you do not need.
 
@@ -55,7 +57,7 @@ because the scripts do the bulk work.
 The weekly run (GitHub Actions `seo-weekly.yml`, Mondays 06:00 Europe/Paris) calls the agent through `claude -p`. By
 hand, the same steps with the judgement in this session:
 ```
-node scripts/seo/run.mjs --notion dry --slack off --agents off
+node scripts/seo/run.mjs --board dry --record off --agents off
 ```
 - Add `--dry-run` to keep everything on this machine (no store push, no ping, no owner-actions commit),
   `--gsc off` for the audit alone (no Google credentials needed), `--no-state` to use this home's ledger only (no git).
@@ -65,8 +67,9 @@ node scripts/seo/run.mjs --notion dry --slack off --agents off
 - Phase 2 on top: add `--areas indexing,onpage` (the on-page step, and with Google credentials Search Analytics page ×
   query; `PSI_API_KEY` in the env adds PageSpeed data). After `seo-indexing`, load `seo-onpage` and do its "Producing
   the run's output" on the same `<runDir>`. The on-page step alone: `node scripts/seo/onpage.mjs --site <site>`.
-- Validate: `node scripts/seo/notion-push.mjs --run <runId> --validate-only` (exit 0, no Notion call). A preview of the
-  cards: `--dry-run` instead (reads Notion, needs `NOTION_TOKEN`); cards for real only when the owner asks: neither flag.
+- Validate: `node scripts/seo/board-push.mjs --run <runId> --validate-only` (exit 0, no board call). A preview of the
+  tickets: `--dry-run` instead (reads the board, writes nothing); tickets for real only when the owner asks: neither
+  flag (`scripts/board.mjs`, docs/team/BOARD.md).
 - To delegate instead: `--agents on` (`--agent-model fable`, watchdog `--agent-timeout-sec 1800`), or dispatch
   `subagent_type: "seo"` with the run's prompt: `Load the seo skill, then the seo-indexing skill. Run dir: <runDir>.
   Site: <site>. Write <runDir>/findings.json and docs/seo/owner-actions.md per the skill. Return ≤ 10 lines.` (phase 2:

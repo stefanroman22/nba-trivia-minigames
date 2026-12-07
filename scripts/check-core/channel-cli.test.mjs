@@ -87,7 +87,7 @@ test('block-run CLI writes the planned blocks from a run dir + ledger (and nothi
     { id: 'UIC-20261017-0200-logic-002', fingerprint: 'status|/api/me|y', validatedAt: 'x', acceptance: { criteria: ['c'], checks: [{ lc: 'LC-AUTH-03' }] } },
   ] }));
   writeFileSync(path.join(dir, 'results.json'), JSON.stringify([{ checkId: 'LC-SIGNUP-03', status: 'failed', violations: [] }, { checkId: 'LC-AUTH-03', status: 'failed', violations: [] }]));
-  writeFileSync(path.join(home, 'notion-cards.json'), JSON.stringify({
+  writeFileSync(path.join(home, 'board-cards.json'), JSON.stringify({
     'validation-gap|/api/signup|x': { card: 'card-1', run: runId, decision: 'create' },
     'status|/api/me|y': { card: 'card-2', run: runId, decision: 'skip:byHand' },
   }));

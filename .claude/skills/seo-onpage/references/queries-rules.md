@@ -7,11 +7,13 @@ the run's Coverage gaps say so.
 ## Privacy (binding)
 - `queries-summary.md` is PRIVATE (its first line says so). Read it with the Read tool only; never `cat`, `grep` or
   echo it through Bash, never quote it in a command line.
-- Query strings and Search Analytics numbers (impressions, clicks, CTR, position) may be written in exactly one place:
-  the `current` and `howToFix` fields of a `decision: "card"` finding in `findings.json`. They reach Notion in the card
-  body and nowhere else.
-- Never in `REPORT.md`, `docs/seo/owner-actions.md`, your return text, a log line, a `wait`/`none` finding, `expected`,
-  `files`, `acceptance` or a fingerprint. The flag names (`low-ctr`, `striking`, `mismatch`) and page paths are not
+- Query strings and Search Analytics numbers (impressions, clicks, CTR, position) never leave the run dir. A card
+  becomes a ticket on the public board: `scripts/seo/board-push.mjs` refuses a ticket whose text holds one of the run's
+  queries (a phrase of `gsc-analytics-pq.json` that no `keyword-map.json` entry already contains), and that card is not
+  filed. So never in any finding (`current`, `howToFix`, `expected`, `files`, `acceptance`, a fingerprint),
+  `REPORT.md`, `docs/seo/owner-actions.md`, your return text or a log line.
+- What the data gives a card: which page to work on, the flag name, and copy written from the page's keyword-map
+  queries and the game's real rules. The proposed copy never repeats a Search Console query verbatim. The flag names (`low-ctr`, `striking`, `mismatch`) and page paths are not
   values, but `REPORT.md` still carries only counts of them.
 - `gsc-analytics-pq.json` (the raw rows) is never opened: `queries-summary.md` is its summary.
 
@@ -32,9 +34,9 @@ the check (not in that card's `urls`) gets the OP-11 `none` finding instead (las
 `wait` (over the card budget) is not a card: the query data never goes into it.
 | flag | goes to | what you add | guide (area 11) |
 |---|---|---|---|
-| `low-ctr` | the run's OP-02 card; also the OP-03 card when the run has one | `current`: `Search Console 28 days, <path>: <impressions> impressions, CTR <x> %, top query "<q>"`; `howToFix`: a rewritten title and description for the page that answers the top queries (copy rules apply) | "Many impressions, CTR under about 2%: rewrite the title and description" |
-| `striking` | the run's OP-05 card; also the OP-06 card when the run has one | `current`: `… position <p> for "<q>"`; `howToFix`: content for the page (a section on what the query asks, from the game's real rules) and related-game links | "Average position 8 to 20: strengthen content and internal links" |
-| `mismatch` | the run's OP-01 card | `current`: `… top query "<q>" vs primary "<primary>"`; `howToFix`: one of (a) retarget: the new `scripts/seo/keyword-map.json` entry, `"<path>": { "primary": "…", "related": ["…"] }`, only when the query fits the game better than the current primary and also appears in Google autocomplete (public), and the card says so (`the query is in Google autocomplete`); (b) otherwise a section answering the query, when the game does what the query asks and the primary stays. `keyword-map.json` is in the public repo: it never receives a query seen only in Search Console. If you cannot verify the query in Google autocomplete during this session, choose (b); never write "the query is in Google autocomplete" unverified. | "Ranking for an unexpected query: add a section that answers it, or give it its own page" |
+| `low-ctr` | the run's OP-02 card; also the OP-03 card when the run has one | `current`: `Search Console 28 days, <path>: flag low-ctr (many impressions, few clicks)`; `howToFix`: a rewritten title and description for the page, from its keyword-map queries, that says what the searcher gets (copy rules apply) | "Many impressions, CTR under about 2%: rewrite the title and description" |
+| `striking` | the run's OP-05 card; also the OP-06 card when the run has one | `current`: `… <path>: flag striking (close to page one)`; `howToFix`: content for the page (a section on what searchers ask about the game, from its real rules) and related-game links | "Average position 8 to 20: strengthen content and internal links" |
+| `mismatch` | the run's OP-01 card | `current`: `… <path>: flag mismatch (Google ranks the page for something other than its primary query "<primary>")`; `howToFix`: a section that answers what the page is found for, written from the game's real rules, without quoting the query; the primary stays. A retarget (a new `keyword-map.json` primary) is never a ticket: `REPORT.md` says "OP-11: a retarget of <path> may be worth a look in a local session" and the owner decides it with `queries-summary.md` open, on his PC. | "Ranking for an unexpected query: add a section that answers it, or give it its own page" |
 | no such card in this run (no page fails that check, or it is over the budget), or the page passes that check (not in the card's `urls`) | nothing new | the page goes into the OP-11 `none` finding only (`current`: `<path>: <flags>; no on-page card to attach (re-check on the next 28-day window)`) | see the 28-day rule |
 
 A flagged page never opens a card on its own: the on-page checks decide what is broken (rule 1), the query data
@@ -44,7 +46,7 @@ says where it hurts most and what to write.
 - The window is always the last 28 days (`days: 28`). Never judge a page on a shorter slice, never compare two runs'
   numbers (you never see the previous one).
 - A change needs a full window of its own: a card's effect is re-checked 28 days after it is live. End every card that
-  carries query data with: `Re-check: 28 days after this is live, the seo run reads this page's query data again; a flag
+  a query flag shaped with: `Re-check: 28 days after this is live, the seo run reads this page's query data again; a flag
   before then is the old copy.`
 - That is also why a flag alone never opens a card (the last row above): the page's copy may be younger than the
   window. The OP-11 `none` finding keeps it visible in `findings.json`; the owner reads the numbers in Search Console's

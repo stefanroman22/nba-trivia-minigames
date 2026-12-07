@@ -66,8 +66,8 @@ export function mergeChannel(base, local, remote) {
   return out;
 }
 
-// notion-cards.json (lib/cards-ledger.mjs): the store keeps an entry without its card title and URL (the repo is
-// public; the URL is the title as a slug; Notion stays the truth and the card id is enough). Local copies keep theirs.
+// board-cards.json (lib/cards-ledger.mjs): the store keeps an entry without its card title and URL (the repo is public;
+// the board stays the truth and the ticket id is enough). Local copies keep theirs.
 const PRIVATE_LEDGER_FIELDS = ['title', 'url'];
 export function publicEntry(e) {
   if (!e || typeof e !== 'object') return e;

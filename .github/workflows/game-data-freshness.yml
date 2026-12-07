@@ -1,8 +1,11 @@
 name: Game data freshness
 # Daily read-only check: builds every game's rows from the DB without writing to it
 # (manage.py publish_game_data_v3 --check-only), diffs them against the live manifest
-# on the data host, and posts ONE Slack message to #agent-backend naming any game whose
-# data changed but wasn't published. Nothing stale (or the check can't tell): no message.
+# on the data host. Every run leaves one run record (division data, name game-data-freshness,
+# docs/team/BOARD.md): ok when every game is published, ok plus one inbox item for the owner
+# when a game's data changed but was not published (publishing is the owner's call: the
+# Publish game data workflow), partial when the check could not tell, failed when it did not
+# finish. The inbox item keeps one title, so a daily repeat refreshes it instead of adding one.
 # Design: docs/team/designs/2026-10-02-independent-game-data-publishing.md (phase 5).
 on:
   schedule:
@@ -12,7 +15,7 @@ concurrency:
   group: game-data-freshness
   cancel-in-progress: false
 permissions:
-  contents: read
+  contents: write # the run record and the inbox item are commits on the branch team-state (scripts/notify.mjs)
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -21,6 +24,11 @@ jobs:
       DATA_PUBLIC_BASE: ${{ vars.DATA_PUBLIC_BASE }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false # notify.mjs pushes team-state with TEAM_STATE_TOKEN; a stored header would be a second one
+      - uses: actions/setup-node@v5 # notify.mjs: node built-ins only, no npm install
+        with:
+          node-version: 22
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
@@ -40,18 +48,46 @@ jobs:
         if: steps.check.outputs.result == 'unknown'
         run: echo "::warning::Freshness check result is unknown (live manifest unreachable or a game failed to build); see the job summary."
 
-      - name: Post stale games to Slack
+      - name: Ask the owner to publish stale games
         if: steps.check.outputs.stale != ''
         env:
-          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          TEAM_STATE_TOKEN: ${{ github.token }}
           STALE: ${{ steps.check.outputs.stale }}
           LIVE_VERSION: ${{ steps.check.outputs.live_version }}
           PUBLISH_URL: ${{ github.server_url }}/${{ github.repository }}/actions/workflows/publish-game-data.yml
         run: |
           set -euo pipefail
           games="${STALE//,/, }"
-          {
-            echo ":warning: *Game data not published:* ${games}"
-            echo "The database has changes these games don't show yet (live data version ${LIVE_VERSION:-unknown})."
-            echo "Publish: <${PUBLISH_URL}|Publish game data> → Run workflow, games \`${STALE}\` (or empty for all), dry_run unticked."
-          } | node scripts/slack.mjs post-text backend -
+          node scripts/check-core/lib/team-state.mjs needs-you --division data --kind question \
+            --title "Game data waiting to be published" \
+            --why "The database has changes that ${games} do not show yet (live data version ${LIVE_VERSION:-unknown}). Run Publish game data with games ${STALE} (or empty for all) and dry_run unticked." \
+            --look "$PUBLISH_URL"
+
+      # One record per run, also when the check step broke (then result is empty: failed).
+      - name: Run record
+        if: always()
+        env:
+          TEAM_STATE_TOKEN: ${{ github.token }}
+          RESULT: ${{ steps.check.outputs.result }}
+          STALE: ${{ steps.check.outputs.stale }}
+          LIVE_VERSION: ${{ steps.check.outputs.live_version }}
+        run: |
+          set -uo pipefail
+          games="${STALE//,/, }"
+          n=0; [ -n "$STALE" ] && n=$(( $(tr -cd ',' <<<"$STALE" | wc -c) + 1 ))
+          version="${LIVE_VERSION:-unknown}"
+          if [ -n "$STALE" ]; then
+            status=ok
+            summary="The daily game-data check found ${n} game(s) whose data changed but is not published yet (${games}); publishing waits for you."
+          elif [ "$RESULT" = fresh ]; then
+            status=ok
+            summary="The daily game-data check found every game's published data up to date (live data version ${version})."
+          elif [ "$RESULT" = unknown ]; then
+            status=partial
+            summary="The daily game-data check could not tell whether the published game data is current, because the live manifest was unreachable or a game failed to build."
+          else
+            status=failed
+            summary="The daily game-data check did not finish because the job stopped early (a setup failure, a cancel or the time limit); tomorrow's run tries again."
+          fi
+          node scripts/check-core/lib/team-state.mjs run --division data --name game-data-freshness \
+            --status "$status" --summary "$summary" --count "stale=${n}"

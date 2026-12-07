@@ -28,8 +28,42 @@ class SignupRateThrottle(UserRateThrottle):
 class RefreshRateThrottle(UserRateThrottle):
     """Token refresh. A real client needs ~4/hour (15-minute access tokens); the
     limit leaves room for several devices and tabs while capping churn, since each
-    refresh writes a blacklist row."""
+    refresh writes a blacklist row.
+
+    A refresh request carries no access token, so the stock key was always the IP and
+    every player behind one address (a school, an office, a mobile carrier's NAT) shared
+    one bucket (S-02). The key is the account the refresh token belongs to, read from a
+    token whose signature and expiry verify (the body's `refresh`, else the HttpOnly
+    refresh cookie of /api/auth/refresh/). A token that doesn't verify can't name an
+    account, so junk is still counted per IP; a forged account id fails the signature."""
     scope = "auth-refresh"
+
+    def get_cache_key(self, request, view):
+        user_id = _refresh_token_user_id(request)
+        if user_id is None:
+            return super().get_cache_key(request, view)
+        return self.cache_format % {"scope": self.scope, "ident": f"refresh-user-{user_id}"}
+
+
+def _refresh_token_user_id(request):
+    """The account id in the request's refresh token when it verifies (signature + expiry), else None.
+    The blacklist is not consulted: a rotated-out token still names its owner's bucket."""
+    from django.conf import settings
+    from rest_framework_simplejwt.settings import api_settings
+    from rest_framework_simplejwt.state import token_backend
+
+    try:
+        data = request.data if isinstance(request.data, dict) else {}
+        raw = data.get("refresh") or request.COOKIES.get(settings.REFRESH_COOKIE_NAME)
+        if not raw or not isinstance(raw, str):
+            return None
+        payload = token_backend.decode(raw, verify=True)
+    except Exception:
+        return None
+    if payload.get(api_settings.TOKEN_TYPE_CLAIM) != "refresh":
+        return None
+    user_id = payload.get(api_settings.USER_ID_CLAIM)
+    return None if user_id is None else str(user_id)[:64]
 
 
 class ScoreSubmitRateThrottle(UserRateThrottle):
@@ -103,3 +137,63 @@ class ReportRateThrottle(UserRateThrottle):
     """"Report a problem" on a question. Open to guests, so without a limit it is an open write path;
     a player with a real problem reports a few, not dozens."""
     scope = "report"
+
+
+class LeaderboardRateThrottle(UserRateThrottle):
+    """The leaderboard list (users.views.get_users), which every landing-page visit reads, guests
+    included. Far above the client's own refresh (on open, then every 5 minutes) and generous for
+    many players behind one address; it only bounds a script hammering the board's queries."""
+    scope = "leaderboard"
+
+    def allow_request(self, request, view):
+        # Unlike the other throttles this one fails open: the board is the public landing-page read and
+        # users/leaderboard.py already falls back to Postgres when the cache is down, so a counter
+        # read/write error must not turn it into a 500.
+        try:
+            return super().allow_request(request, view)
+        except Exception:
+            return True
+
+
+class UsernameChangeRateThrottle(UserRateThrottle):
+    """Username changes on update-profile (S-15). Each one runs the moderation word check and
+    rewrites the leaderboard entry; a person renames a few times, not dozens. Only a request that
+    asks for a different name counts: photo uploads and no-op saves on the same view are not
+    throttled here."""
+    scope = "username-change"
+
+    def allow_request(self, request, view):
+        if not _is_username_change(request):
+            return True
+        return super().allow_request(request, view)
+
+
+def _is_username_change(request):
+    if not (request.content_type or "").startswith("application/json"):
+        return False
+    try:
+        data = request.data
+    except Exception:
+        return False
+    username = data.get("username") if isinstance(data, dict) else None
+    return bool(username) and username != getattr(request.user, "username", None)
+
+
+class WhoWouldWinGuestVoteRateThrottle(UserRateThrottle):
+    """Guest Who Would Win votes through log-guesses (B-08). The split decides whether other players
+    score 10 or 5, and a guest row carries no identifier to deduplicate on, so guest votes are
+    bounded per IP far below the shared guess-log rate. The renderer posts one vote per matchup
+    (10 a session), so this is a few sessions an hour per address; signed-in votes are deduplicated
+    per account and question in trivia.views.log_guesses instead and are not counted here."""
+    scope = "who-would-win-guest-vote"
+
+    def allow_request(self, request, view):
+        if getattr(request.user, "is_authenticated", False):
+            return True
+        try:
+            data = request.data
+        except Exception:
+            return True
+        if not isinstance(data, dict) or str(data.get("game", ""))[:40] != "who-would-win":
+            return True
+        return super().allow_request(request, view)

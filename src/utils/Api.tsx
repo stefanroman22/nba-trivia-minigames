@@ -1,6 +1,6 @@
 import { BACKEND_URL } from "../configurations/backend";
 import type { User } from "../store/userSlice";
-import { isSessionUser } from "./session";
+import { isAccessTokenExpired, isSessionUser } from "./session";
 import { banFromResponse, isBanPayload, reportBan } from "./ban";
 
 // Token-refresh queue: many requests can 401 at once, but only one refresh should
@@ -18,8 +18,9 @@ import { banFromResponse, isBanPayload, reportBan } from "./ban";
 export type RefreshResult = { access: string; user?: User };
 
 /** Thrown by refreshSession when the request never reached the server — offline, DNS,
- *  timeout, wake-from-sleep. Distinguishes "couldn't ask" from "asked and was told no": a
- *  caller sees this and leaves tokens/cache alone instead of treating it as a dead session. */
+ *  timeout, wake-from-sleep — or the server answered without judging the token (429 throttled,
+ *  5xx). Distinguishes "couldn't ask" from "asked and was told no": a caller sees this and
+ *  leaves tokens/cache alone instead of treating it as a dead session. */
 export class SessionNetworkError extends Error {
   constructor(message = "Network error while refreshing session") {
     super(message);
@@ -69,11 +70,105 @@ export function clearTokens() {
   localStorage.removeItem("refreshToken");
 }
 
+/** Every tab shares the tokens in localStorage, and each refresh rotates the refresh token and
+ *  blacklists the old one. Two tabs refreshing at once used to send the same token: the second was
+ *  refused and cleared the first one's fresh tokens, which logged both out. Refreshes therefore run
+ *  one tab at a time under this Web Lock (where the browser has it), and a tab that finds the token
+ *  rotated by another one adopts it instead of spending the old one. */
+const REFRESH_LOCK = "sq:token-refresh";
+/** The refresh request gives up after this long. It holds the lock above, so a stalled connection would
+ *  otherwise block the refresh in every tab; giving up is the network-error case (the session stays). */
+const REFRESH_TIMEOUT_MS = 15_000;
+
+async function withRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== "undefined" && "locks" in navigator ? navigator.locks : undefined;
+  if (!locks?.request) return fn();
+  let started = false;
+  try {
+    return await (locks.request(REFRESH_LOCK, () => { started = true; return fn(); }) as Promise<T>);
+  } catch (err) {
+    // The lock itself failed (denied, an opaque origin): refresh without it, as a browser with no Web
+    // Locks does. A failure of the refresh itself (it ran) is the caller's to see.
+    if (started) throw err;
+    return fn();
+  }
+}
+
+/** The tokens another tab stored after this one read `seen`: a different refresh token next to a
+ *  live access token. Null when nothing changed (or what changed is not usable). */
+function rotatedElsewhere(seen: string | null): RefreshResult | null {
+  const refresh = getRefreshToken();
+  const access = getAccessToken();
+  if (!refresh || refresh === seen || !access || isAccessTokenExpired(access)) return null;
+  return { access };
+}
+
+/** One refresh against the server, run under the cross-tab lock. `seen` is the refresh token this
+ *  tab knew when it decided to refresh. */
+async function runRefresh(seen: string | null): Promise<RefreshResult> {
+  // While this tab waited for the lock, another one rotated the token: use what it stored.
+  const adopted = rotatedElsewhere(seen);
+  if (adopted) return adopted;
+
+  const refresh = getRefreshToken();
+  if (!refresh) throw new Error("No refresh token available");
+
+  let res: Response;
+  try {
+    res = await fetch(`${BACKEND_URL}/token/refresh/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh }),
+      // Older Safari has no AbortSignal.timeout: no signal there.
+      signal: typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(REFRESH_TIMEOUT_MS) : undefined,
+    });
+  } catch {
+    // The request never reached the server, or got no answer in time. This says nothing about whether
+    // the refresh token is still good, so it — and the cached user — stay put; only
+    // a server verdict may clear them.
+    throw new SessionNetworkError();
+  }
+
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    console.error("Refresh failed:", res.status, errorData);
+
+    // Only a 401, or the ban 403 (`account_banned`, not 401: hand it to the ban screen), is a verdict on
+    // the token. Any other 403 (a firewall, a proxy) says nothing about it and is handled as a 5xx below.
+    const banned = res.status === 403 && isBanPayload(errorData);
+    if (res.status === 401 || banned) {
+      if (banned) reportBan(errorData);
+      // Another tab rotated the token meanwhile (one without the lock, or one that got in between): ours
+      // is simply the old one, and the session lives on in what that tab stored. Never clear those.
+      const stored = getRefreshToken();
+      if (stored && stored !== refresh) {
+        const elsewhere = rotatedElsewhere(refresh);
+        if (elsewhere) return elsewhere;
+        throw new SessionNetworkError("Session was refreshed in another tab");
+      }
+      // The server answered and said no: the refresh token is genuinely dead.
+      clearTokens();
+      throw new Error("Refresh token expired or invalid");
+    }
+
+    // 429 (throttled), 5xx or anything else: the server did not judge the token, so like a
+    // network failure it leaves the tokens and the cached user alone.
+    throw new SessionNetworkError(`Session refresh unavailable (HTTP ${res.status})`);
+  }
+
+  // A malformed 200 body, or setTokens throwing (storage quota / private mode), throws from here.
+  // It is not a session verdict: the server said yes, so the tokens are left as they are.
+  const data = await res.json();
+  setTokens(data.access, data.refresh);
+  return isSessionUser(data.user) ? { access: data.access, user: data.user } : { access: data.access };
+}
+
 /** Rotate the refresh token. One refresh runs at a time — concurrent callers share its
- *  outcome. Resolves with the new access token (+ the user when the backend sends it).
- *  A server-rejected refresh clears the tokens and rejects every waiter; a network
- *  failure (SessionNetworkError) or a malformed response rejects every waiter too, but
- *  leaves the tokens in place (AUTH-11). */
+ *  outcome, and other tabs wait their turn (REFRESH_LOCK). Resolves with the new access token
+ *  (+ the user when the backend sends it). Only a server refusal (401/403) clears the tokens; it
+ *  rejects every waiter. A network failure or an answer that is no verdict (429, 5xx:
+ *  SessionNetworkError) or a malformed response rejects every waiter too, but leaves the tokens
+ *  in place (AUTH-10). */
 export async function refreshSession(): Promise<RefreshResult> {
   // A refresh is already in flight — wait for its outcome rather than starting a
   // second one. Whether tokens survive depends on how it settles (see above).
@@ -84,65 +179,19 @@ export async function refreshSession(): Promise<RefreshResult> {
   }
 
   isRefreshing = true;
-  const refresh = getRefreshToken();
-
-  if (!refresh) {
-    isRefreshing = false;
-    const err = new Error("No refresh token available");
-    onRefreshed(null, err);
-    throw err;
-  }
-
-  let res: Response;
+  const seen = getRefreshToken();
+  let result: RefreshResult;
   try {
-    res = await fetch(`${BACKEND_URL}/token/refresh/`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refresh }),
-    });
-  } catch {
-    // The request itself never reached the server. This says nothing about whether
-    // the refresh token is still good, so it — and the cached user — stay put; only
-    // a server answer (ok or not) may clear them.
-    isRefreshing = false;
-    const networkError = new SessionNetworkError();
-    onRefreshed(null, networkError);
-    throw networkError;
-  }
-
-  if (!res.ok) {
-    const errorData = await res.json().catch(() => ({}));
-    console.error("Refresh failed:", errorData);
-
-    // A banned account's refresh answers 403 `account_banned` (not 401): hand it to the ban
-    // screen. The tokens are cleared below either way.
-    if (res.status === 403 && isBanPayload(errorData)) reportBan(errorData);
-
-    // The server answered and said no: the refresh token is genuinely dead.
-    clearTokens();
-    isRefreshing = false;
-    const authError = new Error("Refresh token expired or invalid");
-    onRefreshed(null, authError);
-    throw authError;
-  }
-
-  try {
-    const data = await res.json();
-    setTokens(data.access, data.refresh);
-    const result: RefreshResult = isSessionUser(data.user)
-      ? { access: data.access, user: data.user }
-      : { access: data.access };
-    isRefreshing = false;
-    onRefreshed(result);
-    return result;
+    result = await withRefreshLock(() => runRefresh(seen));
   } catch (err) {
-    // A malformed 200 body, or setTokens throwing (storage quota / private mode), is
-    // not a session verdict — the server said yes, so the tokens are left as they are.
     isRefreshing = false;
     const error = err instanceof Error ? err : new Error(String(err));
     onRefreshed(null, error);
     throw error;
   }
+  isRefreshing = false;
+  onRefreshed(result);
+  return result;
 }
 
 export async function apiFetch(url: string, options: RequestInit = {}) {
@@ -220,13 +269,16 @@ export async function apiFetch(url: string, options: RequestInit = {}) {
       }
     } catch (err) {
       if (err instanceof SessionNetworkError) {
-        // Couldn't reach the server to refresh — not a verdict on the session.
-        // Leave the tokens as they are and let the caller see the real error.
+        // Couldn't reach the server to refresh, or it answered 429/5xx — not a verdict on
+        // the session. Leave the tokens as they are and let the caller see the real error.
         console.error("Session check failed (network):", err);
         throw err;
       }
-      // --- 5. The server rejected the refresh: clear everything and force logout ---
-      clearTokens();
+      // refreshSession clears the tokens itself when the server refused the refresh. Still
+      // holding one means this was no verdict (a malformed answer, the retry failing offline):
+      // the session stays, and the caller sees the real error.
+      if (getRefreshToken()) throw err;
+      // --- 5. The server rejected the refresh: the session is over ---
       console.error("Session expired:", err);
       throw new Error("Session expired. Please log in again.");
     }

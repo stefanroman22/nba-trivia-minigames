@@ -36,7 +36,9 @@ const diff = git("diff", range, "--", ".", ...EXCLUDE) + git("diff", "HEAD", "--
 const commits = git("log", "--oneline", `${base}..HEAD`);
 const tier = classify.difficulty || card.tier || "standard";
 const risk = classify.risk || "low";
-const reviewModel = card.priority === "P0" || risk === "high" || tier === "hard" || cls.protected ? "fable" : "sonnet";
+// The review is what stands between an engine's work and production once the owner agent approves it (auto-promote),
+// so its default is opus; fable where a wrong call is expensive, sonnet only for a trivial card. PIPELINE.md §14.
+const reviewModel = card.priority === "P0" || risk === "high" || tier === "hard" || cls.protected ? "fable" : tier === "trivial" ? "sonnet" : "opus";
 const m = stat.match(/(\d+) files? changed(?:, (\d+) insertions?)?(?:, (\d+) deletions?)?/);
 
 const md = [

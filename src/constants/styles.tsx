@@ -3,9 +3,6 @@
 import type { CSSProperties } from "react";
 
 
-export const colors = {
-  orange: "#ff7400"
-}
 export const inputStyle: CSSProperties = {
   width: "clamp(200px, 30vw, 320px)",
   maxWidth: "100%",
@@ -57,47 +54,6 @@ export const suggestionBoxStyle: CSSProperties = {
   overscrollBehavior: "contain",
 };
 
-export const handleMouseEnter = (e: { currentTarget: { style: { filter: string; transform: string; }; }; }) => {
-  e.currentTarget.style.filter = "brightness(1.08)";
-  e.currentTarget.style.transform = "translateY(-2px)";
-};
-
-export const handleMouseLeave = (e: { currentTarget: { style: { filter: string; transform: string; }; }; }) => {
-  e.currentTarget.style.filter = "none";
-  e.currentTarget.style.transform = "translateY(0)";
-};
-
-export const handleHoverEnter = (
-  e: React.MouseEvent<HTMLAnchorElement | SVGSVGElement>
-) => {
-  e.currentTarget.style.color = "#ea750e"; // orange on hover
-};
-
-export const handleHoverLeave = (
-  e: React.MouseEvent<HTMLAnchorElement | SVGSVGElement>
-) => {
-  e.currentTarget.style.color = "white"; // white by default
-};
-
-export const buttonStyle: CSSProperties = {
-  padding: "0.7rem 1.5rem",
-  backgroundColor: "var(--brand)",
-  color: "#fff",
-  borderRadius: "10px",
-  fontWeight: "bold",
-  border: "none",
-  boxShadow: "0 12px 30px -12px var(--brand)",
-  transition: "filter 0.2s ease, transform 0.2s ease",
-};
-
-export const sideCardStyle: React.CSSProperties = {
-  backgroundColor: "#1e1e1e",
-  padding: "1.5rem",
-  borderRadius: "10px",
-  boxShadow: "0 4px 10px rgba(42, 41, 41, 0.4)",
-  textAlign: "center"
-};
-
 export const buttonTeamStyle: CSSProperties = {
   padding: "0.7rem 1.5rem",
   backgroundColor: "#2f1805ff",
@@ -106,19 +62,6 @@ export const buttonTeamStyle: CSSProperties = {
   fontWeight: "bold",
   border: "none",
   transition: "background 0.3s ease, transform 0.2s ease",
-};
-
-export const linkStyle: React.CSSProperties = {
-  color: "white",
-  textDecoration: "none",
-  cursor: "pointer",
-  fontWeight: "bold",
-  transition: "color 0.3s ease",
-};
-
-export const animationStyle = {
-  transition: "all 0.3s ease-in-out",
-  transformOrigin: "center",
 };
 
 

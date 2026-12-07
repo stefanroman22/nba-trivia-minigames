@@ -26,7 +26,7 @@ reuse one, because a rule may have changed.
    Game names keep their own spelling and punctuation (`Who Are Ya?`, `LeContexto`, `NBA Tic-Tac-Toe`).
 8. **Unique per page.** No sentence that appears on every game page: shared sentences are removed before OP-05 counts
    words, and shared links (same target and anchor) do not count for OP-06.
-9. **One paragraph in the card.** `howToFix` becomes one paragraph in Notion (newlines collapse). Write the
+9. **One paragraph in the card.** `howToFix` becomes one paragraph of the ticket (newlines collapse). Write the
    implementation in one or two sentences, then one labelled segment per page ending in ` ·`, `"/wordle": seoTitle
    "…"; seoHeading "…" ·`, every pasteable text in double quotes, and close with the acceptance sentence.
 

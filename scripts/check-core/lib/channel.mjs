@@ -7,8 +7,9 @@
 // - resolved[]: blocks moved here by resolve() with { resolvedAt, commit, how }.
 // resolve({ isDone, isOnMain }): a block is resolved when its card is Done and the card's commit is on origin/main
 // (isOnMain(sha)); a Done card without a commit (closed by hand) resolves too (`how: 'closed without commit'`) so it never
-// blocks forever — Logic re-blocks it on its next failure. The callers inject the lookups (Notion card status, git
-// merge-base --is-ancestor), so this module needs neither. Every function takes { file } (default <home>/channel.json).
+// blocks forever — Logic re-blocks it on its next failure. A block whose card is a Notion page id (written before the
+// board replaced Notion on 2026-12-07) resolves the same way (`how: 'notion card retired'`). The callers inject the
+// lookups (board ticket status, git merge-base --is-ancestor), so this module needs neither. Every function takes { file } (default <home>/channel.json).
 // No lock: every write is an atomic replace, but two concurrent read-modify-writes of one home can lose one update. That
 // is fine because a weekly run (check-run.mjs) is sequential; add a lock (like stack.json's) before running checkers in
 // parallel on one home. Across machines (the cloud run, the PC, the live probes) the homes merge through the state store
@@ -18,12 +19,12 @@
 //       one block (idempotent per service + LC id) → `block <s> by <LC> card <card> (new|kept)`
 //   node scripts/check-core/lib/channel.mjs block-run --run <runId> [--dry-run]
 //       every block a pushed Logic run implies (planBlocks): for each validated open finding of <runDir>/findings.json
-//       that notion-push gave a card in this run (<home>/notion-cards.json), the services of its `lc` checks that FAILED
+//       that board-push gave a ticket in this run (<home>/board-cards.json), the services of its `lc` checks that FAILED
 //       in the run's results.json (a violation note `service games.<id>` blocks that game instead of the row's
-//       services); a card closed by hand (notion-push "done without commit", ledger decision skip:byHand) is never
+//       services); a card closed by hand (board-push "done without commit", ledger decision skip:byHand) is never
 //       re-blocked. Prints one `block …` / `skip …` line each and `block-run: N new · M kept · K skipped (closed by hand)`.
 //   node scripts/check-core/lib/channel.mjs resolve [--fake <lookups.json>]
-//       resolve() with Notion (`notion.mjs get-card <id>`: Status Done + its Commit) and git (`git fetch origin main`, then
+//       resolve() with the board (`board.mjs get-card <id>`: status Done + its commit) and git (`git fetch origin main`, then
 //       `git merge-base --is-ancestor <Commit> origin/main`) → `resolved …` / `error card …` lines, then
 //       `catchup-logic <LC ids|->` (catchUpLogicIds: the resolved services' local Logic checks, never LC-LIVE; a
 //       games.<id> also LC-GAMEDATA-01 + the round-dealing rooms checks for an online game), `catchup-ui <ids|->` (the released deferred UI
@@ -36,6 +37,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, uicHome } from './home.mjs';
 import { checksForServices, loadServiceMaps, servicesOf } from './services.mjs';
+import { readLedger, ledgerPath } from './cards-ledger.mjs';
+import { boardClient, isTicketId } from './team-state.mjs';
 
 export const channelPath = (home = uicHome()) => path.join(home, 'channel.json');
 const empty = () => ({ blocks: [], deferred: [], resolved: [] });
@@ -56,11 +59,11 @@ export function writeChannel(c, { file = channelPath() } = {}) {
   return c;
 }
 
-/** Block `service` because Logic check `by` failed (finding id, Notion card id). Idempotent per (service, by): a repeat
+/** Block `service` because Logic check `by` failed (finding id, board ticket id). Idempotent per (service, by): a repeat
  *  keeps `since` and updates finding/card/runId. → { added, block } */
 export function block({ service, by, finding = null, card = null, runId = null }, { file = channelPath(), now } = {}) {
   if (!service || !by) throw new Error('channel.block needs { service, by }');
-  if (!card) throw new Error(`channel.block ${service} by ${by}: needs the finding's Notion card id (a block is written once its card exists; resolve() needs it)`);
+  if (!card) throw new Error(`channel.block ${service} by ${by}: needs the finding's ticket id (a block is written once its card exists; resolve() needs it)`);
   const c = readChannel({ file });
   let b = c.blocks.find((x) => x.service === service && x.by === by);
   const added = !b;
@@ -111,7 +114,7 @@ export async function resolve({ isDone, isOnMain }, { file = channelPath(), now 
       const done = typeof d === 'object' && d !== null ? !!d.done : !!d;
       const commit = typeof d === 'object' && d !== null ? d.commit || null : null;
       if (!done) { status.set(card, { done: false }); continue; }
-      if (!commit) { status.set(card, { done: true, commit: null, how: 'closed without commit' }); continue; }
+      if (!commit) { status.set(card, { done: true, commit: null, how: (typeof d === 'object' && d?.how) || 'closed without commit' }); continue; }
       status.set(card, (await isOnMain(commit)) ? { done: true, commit, how: 'fix on main' } : { done: false });
     } catch (e) {
       status.set(card, { error: String(e.message || e).split('\n')[0] });
@@ -155,8 +158,8 @@ export function servicesToBlock(checkId, failing, maps) {
 
 /**
  * The blocks a pushed Logic run implies → { blocks: [{ service, by, finding, card, runId }], skipped: [{ finding, card, why }] }.
- * doc: the run's findings.json; results: its results.json; ledger: <home>/notion-cards.json; maps: the services maps.
- * Only validated open findings that notion-push recorded for THIS run with a real card; a card closed by hand
+ * doc: the run's findings.json; results: its results.json; ledger: <home>/board-cards.json; maps: the services maps.
+ * Only validated open findings that board-push recorded for THIS run with a real card; a card closed by hand
  * (decision skip:byHand) is skipped, never re-blocked. One block per (service, LC id), first finding wins.
  */
 export function planBlocks({ doc, results = [], ledger = {}, runId, maps }) {
@@ -218,14 +221,16 @@ export function fakeLookups(fake) {
   };
 }
 
-/** resolve() lookups against Notion (scripts/notion.mjs get-card) and git (origin/main, fetched once). */
-export function realLookups({ root = ROOT } = {}) {
+/** A block's card that is no board ticket (a Notion page id from before 2026-12-07): resolved, Logic re-blocks on a failure. */
+export const RETIRED = { done: true, commit: null, how: 'notion card retired' };
+
+/** resolve() lookups against the board (scripts/board.mjs get-card) and git (origin/main, fetched once). `getCard` is injectable. */
+export function realLookups({ root = ROOT, getCard = (card) => boardClient({ root }).getCard(card) } = {}) {
   let fetched = false;
   return {
     isDone: (card) => {
-      const r = spawnSync(process.execPath, [path.join(root, 'scripts', 'notion.mjs'), 'get-card', card], { cwd: root, encoding: 'utf8', timeout: 60_000 });
-      if (r.status !== 0) throw new Error(`notion.mjs get-card ${card}: ${String(r.stderr || r.stdout || r.error?.message || `exit ${r.status}`).trim().split('\n').pop()}`);
-      const c = JSON.parse(r.stdout);
+      if (!isTicketId(card)) return RETIRED;
+      const c = getCard(card);
       return { done: c.status === 'Done', commit: c.commit || null };
     },
     isOnMain: (sha) => {
@@ -290,7 +295,7 @@ export async function cli(argv, { log = console.log, err = console.error } = {})
     const dir = path.join(home, 'runs', o.run);
     const doc = read(path.join(dir, 'findings.json'), null);
     if (!doc) { log(`block-run: no findings.json in ${dir} — nothing to block`); return 0; }
-    const plan = planBlocks({ doc, results: read(path.join(dir, 'results.json'), []), ledger: read(path.join(home, 'notion-cards.json'), {}), runId: o.run, maps: loadServiceMaps() });
+    const plan = planBlocks({ doc, results: read(path.join(dir, 'results.json'), []), ledger: readLedger(ledgerPath(home)), runId: o.run, maps: loadServiceMaps() });
     let added = 0, kept = 0;
     for (const b of plan.blocks) {
       if (o.dryRun) { log(`block ${b.service} by ${b.by} card ${b.card} finding ${b.finding} (dry run)`); continue; }

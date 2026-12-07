@@ -191,7 +191,8 @@ if (!uid || room.members[0] !== uid || !game?.id) return;
 ## Rule MP-7: Reconnection is a uid-keyed grace timer; resume replays the live-state helpers
 
 `disconnect` (only when the dropping socket is still the player's active socket) starts
-`room.graceTimers[uid]`: `GRACE_MS` (30 s) in a live match, `LOBBY_GRACE_MS` (10 s) in a lobby.
+`room.graceTimers[uid]`: `GRACE_MS` (30 s) in a live match, `LOBBY_GRACE_MS` (5 min) in a lobby (a
+phone host who switches apps to share the code is offline until they come back; 10 s closed the room).
 On the next `identify` with the same uid the relay clears the timer, rejoins the Socket.IO room,
 emits `resumeMatch` built by `snapshotFor(room, uid)` (which reuses `rankRoom` and derives
 per-player `playing` vs `waiting`), re-pushes `turnState` via `turnGames.resumeFor` for turn games,
@@ -218,7 +219,10 @@ room.graceTimers[uid] = setTimeout(() => {
 
 ## Rule MP-8: All ranking and tie-break logic lives in `rankRoom()`
 
-Score DESC, then elapsed time ASC (null counts as slowest); a tie needs equal score **and** time.
+Score DESC, then elapsed time ASC (null counts as slowest); a tie needs equal score **and** time, except
+that time never ranks a score of 0 (every 0 ties: a 0-0 used to go to whoever gave up first).
+`submitScore` counts a positive score as 0 when it arrives sooner after `roundData` than the game's
+fastest honest finish (`MIN_FINISH_MS` in `index.js`, one table, each entry explained there).
 `settleMatch()` (live `matchResult`, including the `standings` array) and `snapshotFor()` (resume
 `standings`) both call `rankRoom(room)`, per its own comment. Client results views consume
 `standings`/`outcome`. Turn games feed `room.scores` and call `helpers.settleMatch(room)` so they
@@ -354,8 +358,8 @@ onTurnAction?.({ type: "clue", text });
 
 ## Rule MP-14: A room deals one question; anything a renderer derives beyond the payload must be a pure function of it
 
-`questions.deal(gameId)` picks one question (weighted for career-path, `pickDaily` for contexto,
-first item for imposter, random otherwise) and `dealRound` emits that same object to every member;
+`questions.deal(gameId)` picks one question (weighted for career-path, `pickContextoOnline` for
+contexto, first item for imposter, random otherwise) and `dealRound` emits that same object to every member;
 resume re-serves `room.gameData`. `multiplayer_server/scripts/sim_round_fanout.js` proves it for
 superdraft and contexto (one deal per room, identical payloads, identical after resume, zero
 Django fetches) and that a round-game -> turn-game switch resumes with `gameData: null` and a
@@ -364,8 +368,10 @@ not roll per-client dice in a room. SuperDraft's online
 objective is `OBJECTIVES[hashStr(question.qid) % OBJECTIVES.length]` (`objectiveForQid`), using the
 same FNV-1a as `multiplayer_server/src/gameData.js`'s `hashStr` (used by `questions.js`) and
 `src/utils/gameData.ts` (re-exported by `src/utils/questions.ts`); solo
-uses `dailyObjective()`. Contexto is a single daily secret: every room on a given UTC day gets the
-same word.
+uses `dailyObjective()`. Contexto online is never a daily: `gameData.pickContextoOnline` deals a day
+at least three days old at random (else one more than 30 days out), never today's (UTC or Paris), a
+recent one, a coming one, or the FNV fallback of an unscheduled day around today. Dealing today's
+daily let anyone who had solved it win every 1v1 on the first guess. `pickDaily` stays the site's twin.
 
 ```tsx
 ❌ hypothetical: each client rolling its own objective in a room
@@ -388,7 +394,8 @@ minus `NOT_ONLINE` (`src/utils/roomSizes.ts`: `"coming-soon"`, `"who-would-win"`
 the current game and any game whose cast (`roomBounds(id).max`) is below the seated count. The
 `MiniGame.tsx` rail/strip also import `visibleGames`. `games` stays correct for route resolution
 (`MiniGame.tsx` finds the game by `urlPath` so deep links to hidden games still resolve). The relay
-does not validate game ids against visibility, so the picker is the only gate.
+refuses hidden ids too (`HIDDEN_GAMES` in `index.js`, checked in `cleanGame`: "That game can't be played
+online."), so hiding or showing a game edits both lists; `ALLOW_HIDDEN_GAMES` lets a dev/test relay deal one.
 
 ```tsx
 ❌ hypothetical: a new picker importing the full list
@@ -408,8 +415,9 @@ data: names, labels, ids, flags; one case per online game). `OnlineMatch` passes
 step that moves the player from playing to waiting, and `MATCH_RESTART` / `MATCH_FOUND` /
 `FRIEND_LOBBY` / `RESET` clear it, so the store only ever holds the latest round's review, and only
 from your own submit on. Turn games are the one exception to "playing to waiting": the relay settles
-them the instant the board ends, so `matchResult` can unmount TicTacToe / ImposterGame before their
-delayed end call fires. `MATCH_RESULT` then builds the review from the final `mp.turnState` with the
+them without waiting for a submit (Tic-Tac-Toe after `TTT_END_HOLD_MS`, the same 1.8 s the renderer
+holds its final board; Imposter at once), so `matchResult` can unmount TicTacToe / ImposterGame before
+their delayed end call fires. `MATCH_RESULT` then builds the review from the final `mp.turnState` with the
 same pure builders the renderers use (`src/utils/turnReview.ts`: `tttReview`, `imposterReview`). "See answers" (`.om-review`) renders only when `mp.review` is set, on the
 waiting, results and ended screens, and opens the `answerReview` modal, which reads `mp.review` live;
 `ModalHost` closes it the moment the store drops the review (a restart or switch). The review stays

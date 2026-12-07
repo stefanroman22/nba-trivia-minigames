@@ -27,7 +27,7 @@ Only `<runDir>/findings/logic.json`, `<runDir>/check-bugs/logic.json` (section "
   `LC-SIGNUP-UI-01`) left one.
 - No edits outside `<runDir>/findings/logic.json`, `<runDir>/check-bugs/logic.json`, `<runDir>/probe/` and `scripts/logic-check/notes/logic.md`: never
   `src/`, `backend/`, `multiplayer_server/`, the specs, `CHECKS.md`, `lib/`, `accepted.json` or the channel. No git
-  command that changes state, no `run.mjs --stop`, no `notion-push`, no `channel.mjs` (the orchestrator owns them).
+  command that changes state, no `run.mjs --stop`, no `board-push`, no `channel.mjs` (the orchestrator owns them).
 - Never read the whole digest, `results.json`, a whole constraint doc or `docs/team/CODE_MAP.md` whole.
 - Never mark an expected-by-the-spec failure as fine: a matrix row the backend accepts is a finding (or, when the
   backend's documented behaviour proves the row wrong, a `spec` entry in `check-bugs/logic.json`, not a finding).
@@ -126,7 +126,7 @@ passing criteria stay as guards.
 keying (minor, `ci`) and the replayable `log-session` / unknown-game cap (minor, `backend`). Step 6's
 `advisories.mjs` adds them with fixed fingerprints (`advisory|/api/signup|x-forwarded-for`,
 `advisory|/trivia/log-session|log-session-replay`) and acceptance that fails on today's code, only while
-`<home>/notion-cards.json` has no card for them; after that notion-push dedupes them. Never author them by hand.
+`<home>/notion-cards.json` has no card for them; after that board-push dedupes them. Never author them by hand.
 
 ## Notes file
 Append only what a later run can reuse (a harness false positive and why, a protocol fact, a budget), one bullet

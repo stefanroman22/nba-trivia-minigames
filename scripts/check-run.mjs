@@ -3,19 +3,23 @@
 // docs/superpowers/specs/2026-10-17-checks-cloud-design.md). Cross-platform: GitHub Actions runs it
 // (.github/workflows/checks-weekly.yml, ubuntu) and so does the PC's Task Scheduler task `nba-checks` (through
 // scripts/check-run.ps1). Order:
-//   0. lock; the weekly lease in the state store (another run in flight → exit 0; a run already finished ok since Sunday
-//      00:00 Paris → exit 0, unless --force); stop whatever still runs on --ports; recover a killed run's notes; update
-//      the tooling (only the PC's branch checks-nightly: ff from origin/dev, else rebase, conflict = stop); pull the store
-//      (channel, cards ledger, notes overlay)
-//   1. channel resolve (Notion card Done + its Commit on origin/main) → resolved blocks + catch-up lists → push the store
+//   0. lock; the weekly lease in the state store (another run in flight → exit 0; a run of this week's period, from
+//      Sunday 02:00 Paris, already finished ok → exit 0, unless --force); stop whatever still runs on --ports; recover a
+//      killed run's notes; update the tooling (only the PC's branch checks-nightly: ff from origin/dev, else rebase,
+//      conflict = stop); pull the store (channel, cards ledger, notes overlay)
+//   1. channel resolve (board ticket Done + its commit on origin/main) → resolved blocks + catch-up lists → push the store
 //   2. catch-up: Logic re-runs the resolved services' checks; if green, UI check runs the deferred checks (--only)
 //   3. Logic Check on main (local suites + live) → triage agent (only on '## FAIL' sections) → report.mjs --validate →
-//      notion-push --checker logic → channel block-run → push the store
-//   4. UI check on main, then the @live subset → the judges (only on FAIL sections; they validate) → notion-push --checker ui
+//      board-push --checker logic → channel block-run → push the store
+//   4. UI check on main, then the @live subset → the judges (only on FAIL sections; they validate) → board-push --checker ui
 //      → push the store
 //   5. retain.mjs (runs, notes, channel, cards ledger)
-//   6. stop the stack; push the store (notes included) and drop the notes overlay; the lease → the run's outcome; one
-//      Slack line; release the lock
+//   6. stop the stack; push the store (notes included) and drop the notes overlay; the lease → the run's outcome; the run
+//      record on the board (division checks, lib/check-summary.mjs --record); release the lock
+// Tickets, comments and the run record go through scripts/board.mjs / scripts/notify.mjs (docs/team/BOARD.md, branch
+// team-state) via lib/team-state.mjs. The repo token (CHECKS_STATE_TOKEN) also pushes team-state: it is handed only to
+// those steps (as TEAM_STATE_TOKEN), never to the checkers or the agents. A run skipped because another holds the lease,
+// or because this week already ran ok, writes no record: the week's record is the run that did the work.
 // The state store (branch checks-state, scripts/check-core/lib/state-store.mjs) is the single source of truth for the
 // channel, the cards ledger and the notes: every writer pushes only its own changes (3-way merge, fast-forward pushes),
 // so the cloud run, the PC run, the live probes and a skill run never clobber each other. --no-state works on the home
@@ -25,12 +29,12 @@
 // this file lives in (Actions: a fresh checkout of dev; the PC: <worktreeRoot>/checks-nightly). Refuses the PC's main
 // checkout unless --allow-main-checkout. Agents run through `claude -p` (Sonnet) with the prompt on stdin, killed with
 // their process tree after --agent-timeout-sec (default 2700 = 45 min) → "agent timed out: <step>"; without `claude`
-// (or --agents off) the Slack line says "triage needed" / "judges needed". Lock <home>/check-run.lock (a live pid =
-// another run: exit 0); log <home>/logs/check-<ts>.log (+ .json state the Slack line is built from).
+// (or --agents off) the run notes "triage needed" / "judges needed" (the record says partial). Lock <home>/check-run.lock
+// (a live pid = another run: exit 0); log <home>/logs/check-<ts>.log (+ .json state the run record is built from).
 //   node scripts/check-run.mjs [--dry-run] [--ports django=8210,socket=4210,web=5384] [--allow-main-checkout]
 //        [--agent-timeout-sec 2700] [--force] [--scheduled] [--holder <id>] [--state-branch checks-state] [--no-state]
 //        [--logic-suite all|<list>] [--ui-suite all|none|<list>] [--ui-vp all|<ids>] [--ui-live on|off]
-//        [--notion live|dry] [--slack on|off] [--agents on|off]
+//        [--board live|dry] [--record on|off] [--agents on|off]
 // Exit 0 = the run did its job (findings are not failures) or was skipped; 1 = aborted or an infra failure (a checker
 // exit 2, no digest); 2 = bad arguments / refused.
 import { spawn, spawnSync } from 'node:child_process';
@@ -50,7 +54,7 @@ export function parseArgs(argv) {
   const o = {
     dryRun: false, ports: 'django=8210,socket=4210,web=5384', allowMainCheckout: false, agentTimeoutSec: 2700, force: false,
     scheduled: false, holder: null, stateBranch: process.env.CHECKS_STATE_BRANCH || DEFAULT_BRANCH, state: true,
-    logicSuite: 'all', uiSuite: 'all', uiVp: 'all', uiLive: true, notion: 'live', slack: true, agents: true,
+    logicSuite: 'all', uiSuite: 'all', uiVp: 'all', uiLive: true, board: 'live', record: true, agents: true,
   };
   const onOff = (a, v) => { if (v !== 'on' && v !== 'off') throw new Error(`${a} on|off`); return v === 'on'; };
   for (let i = 0; i < argv.length; i++) {
@@ -69,8 +73,8 @@ export function parseArgs(argv) {
     else if (a === '--ui-suite') o.uiSuite = val();
     else if (a === '--ui-vp') o.uiVp = val();
     else if (a === '--ui-live') o.uiLive = onOff(a, val());
-    else if (a === '--notion') { o.notion = val(); if (!['live', 'dry'].includes(o.notion)) throw new Error('--notion live|dry'); }
-    else if (a === '--slack') o.slack = onOff(a, val());
+    else if (a === '--board') { o.board = val(); if (!['live', 'dry'].includes(o.board)) throw new Error('--board live|dry'); }
+    else if (a === '--record') o.record = onOff(a, val());
     else if (a === '--agents') o.agents = onOff(a, val());
     else throw new Error(`unknown argument ${a}`);
   }
@@ -93,17 +97,17 @@ export function stepArgs(o) {
     uiCatchUp: (ids) => ['scripts/ui-check/run.mjs', '--only', ids, '--vp', 'all', '--ref', 'main', '--keep-stack', ...P],
     logic: ['scripts/logic-check/run.mjs', '--suite', o.logicSuite, '--ref', 'main', ...(logicLive ? ['--live'] : []), '--keep-stack', ...P],
     validate: (id) => ['scripts/ui-check/report.mjs', '--run', id, '--validate', '--keep-stack'],
-    push: (id, checker) => ['scripts/check-core/notion-push.mjs', '--run', id, '--checker', checker, '--target', 'main', ...(o.notion === 'dry' ? ['--dry-run'] : [])],
-    checkBugs: (id) => ['scripts/check-core/check-bugs.mjs', '--run', id, ...(o.notion === 'dry' ? ['--dry-run'] : [])],
+    push: (id, checker) => ['scripts/check-core/board-push.mjs', '--run', id, '--checker', checker, '--target', 'main', ...(o.board === 'dry' ? ['--dry-run'] : [])],
+    checkBugs: (id) => ['scripts/check-core/check-bugs.mjs', '--run', id, ...(o.board === 'dry' ? ['--dry-run'] : [])],
     blockRun: (id) => ['scripts/check-core/lib/channel.mjs', 'block-run', '--run', id],
     ui: o.uiSuite === 'none' ? null : ['scripts/ui-check/run.mjs', '--suite', o.uiSuite, ...(o.uiVp !== 'all' ? ['--vp', o.uiVp] : []), '--ref', 'main', '--keep-stack', ...P],
     uiLive: o.uiLive ? ['scripts/ui-check/run.mjs', '--live', ...(o.uiVp !== 'all' ? ['--vp', o.uiVp] : [])] : null,
     retain: (home) => ['scripts/check-core/lib/retain.mjs', '--home', home],
-    summary: (stateFile) => ['scripts/check-core/lib/check-summary.mjs', '--state', stateFile, ...(o.slack ? ['--post'] : [])],
+    summary: (stateFile, exitCode = 0) => ['scripts/check-core/lib/check-summary.mjs', '--state', stateFile, '--exit', String(exitCode), ...(o.record ? ['--record'] : [])],
   };
 }
 
-export const triagePrompt = (run, ports) => `Run only step 2 (Triage) of the logic-check skill (.claude/skills/logic-check/SKILL.md) for runDir ${run.runDir}, runId ${run.id}, mode prod. The stack is up on ${ports} (kept). Do not run the suites, report.mjs, notion-push, channel.mjs or run.mjs --stop: scripts/check-run.mjs runs those. Return at most 10 lines.`;
+export const triagePrompt = (run, ports) => `Run only step 2 (Triage) of the logic-check skill (.claude/skills/logic-check/SKILL.md) for runDir ${run.runDir}, runId ${run.id}, mode prod. The stack is up on ${ports} (kept). Do not run the suites, report.mjs, board-push, channel.mjs or run.mjs --stop: scripts/check-run.mjs runs those. Return at most 10 lines.`;
 export const judgesPrompt = (run, ports) => `Run only steps 2 and 3 of the ui-check skill (.claude/skills/ui-check/SKILL.md) for runDir ${run.runDir}, runId ${run.id}, mode prod: dispatch the judges for the suites that ran, then node scripts/ui-check/report.mjs --run ${run.id} --validate --ports ${ports} (one re-dispatch round; always pass these --ports: a --live run records none). The stack is up on ${ports} (kept). Do not run steps 1, 1b, 3b or 4: scripts/check-run.mjs runs the suites, pushes the cards and stops the stack. Return at most 10 lines.`;
 
 /** The last line matching re → its match, else null. */
@@ -163,14 +167,14 @@ function planLines(o, { home, logFile, stateFile, lock, branch, isMain, claude }
     `log      ${logFile} (+ ${stateFile})`,
     `lock     ${lock} (${existsSync(lock) ? `held by pid ${readFileSync(lock, 'utf8').trim()}` : 'free'})`,
     `store    ${store}; holder ${o.holder}${o.force ? '; --force: runs even if this week already ran' : ''}`,
-    `claude   ${claude ? 'on PATH' : 'not used: agents are skipped, the Slack line says triage/judges needed'}; watchdog ${o.agentTimeoutSec} s per agent (process tree killed)`,
+    `claude   ${claude ? 'on PATH' : 'not used: agents are skipped, the run notes triage/judges needed (record: partial)'}; watchdog ${o.agentTimeoutSec} s per agent (process tree killed)`,
     `ports    ${o.ports}`,
-    `notion   ${o.notion}${o.notion === 'dry' ? ' (notion-push --dry-run: no cards, so no new blocks)' : ''} · slack ${o.slack ? 'on' : 'off'}`,
-    `env      .env.team of ${ROOT} or of the main checkout -> NOTION_TOKEN, SLACK_BOT_TOKEN (Actions: secrets)`,
+    `board    ${o.board}${o.board === 'dry' ? ' (board-push --dry-run: no tickets, so no new blocks)' : ''} · run record ${o.record ? 'on' : 'off'}`,
+    `env      .env.team of ${ROOT} or of the main checkout (Actions: secrets); the board needs no token, only git push access to team-state`,
     `0a. lease: state.mjs lease acquire --holder ${o.holder} (busy or done this week -> exit 0)`,
     `0b. ${n(s.stop)}   (a stale stack is never reused)`,
     '0c. store sync --notes (a killed run\'s notes), release the notes overlay',
-    '0d. if branch checks-nightly: git fetch origin dev; git merge --ff-only origin/dev, else git rebase origin/dev (conflict: rebase --abort, stop, Slack); npm ci when package-lock.json changed',
+    '0d. if branch checks-nightly: git fetch origin dev; git merge --ff-only origin/dev, else git rebase origin/dev (conflict: rebase --abort, stop, record failed); npm ci when package-lock.json changed',
     '0e. store sync --notes (pull: channel, cards ledger, notes overlay)',
     `1.  ${n(s.resolve)}   -> resolved blocks; catchup-logic <LC ids>; catchup-ui <deferred UI ids>; store sync`,
     `2a. if catchup-logic: ${n(s.logicCatchUp('<catchup-logic>'))}`,
@@ -188,7 +192,7 @@ function planLines(o, { home, logFile, stateFile, lock, branch, isMain, claude }
     `5.  ${n(s.retain(home))}`,
     `6a. ${n(s.stop)}`,
     '6b. store sync --notes, release the notes overlay; lease release (ok | failed)',
-    `6c. ${n(s.summary(stateFile))}   (one line to #pipeline${o.slack ? '' : ': --slack off, printed only'})`,
+    `6c. ${n(s.summary(stateFile))}   (the run record, division checks${o.record ? '' : ': --record off, printed only'})`,
     `6d. remove ${lock}`,
   ];
 }
@@ -239,10 +243,12 @@ async function main(argv) {
   };
   let exitCode = 0, infra = false, leaseHeld = false, skipped = false;
 
-  const runNode = (args) => new Promise((resolveP) => {
+  // The steps that write to the board get the repo token as TEAM_STATE_TOKEN (lib/team-state.mjs); nothing else does.
+  const boardEnv = token ? { ...process.env, TEAM_STATE_TOKEN: token } : process.env;
+  const runNode = (args, { board = false } = {}) => new Promise((resolveP) => {
     log(`> node ${args.join(' ')}`);
     const lines = [];
-    const child = spawn(process.execPath, args, { cwd: ROOT, env: process.env, windowsHide: true });
+    const child = spawn(process.execPath, args, { cwd: ROOT, env: board ? boardEnv : process.env, windowsHide: true });
     let buf = '';
     const onData = (d) => {
       const s = String(d); toLog(s.replace(/\n$/, ''));
@@ -313,20 +319,21 @@ async function main(argv) {
     return true;
   };
   const pushCards = async (name, id) => {
-    const r = await runNode(S.push(id, name));
-    const m = lastMatch(r.lines, /^notion-push done: (\d+) new \S (\d+) regression \S (\d+) skipped \S (\d+) error/);
+    const r = await runNode(S.push(id, name), { board: true });
+    for (const l of r.lines) { const f = /^card (t-\S+) (.*?) findings=/.exec(l); if (f) (state.filed ||= []).push({ title: f[2], ref: f[1] }); }
+    const m = lastMatch(r.lines, /^board-push done: (\d+) new \S (\d+) regression \S (\d+) skipped \S (\d+) error/);
     const c = state.cards[name] ||= { new: 0, regression: 0, skipped: 0, errors: 0 };
     if (m) { c.new += +m[1]; c.regression += +m[2]; c.skipped += +m[3]; c.errors += +m[4]; } else if (r.code !== 0) c.errors += 1;
   };
-  // Failures a judge or the triage dropped as the check's own fault (<runDir>/check-bugs/*.json) → [check-bug] cards, and
-  // their checks go into the Slack line as unverified: dropped quietly, a stale check guards nothing week after week.
+  // Failures a judge or the triage dropped as the check's own fault (<runDir>/check-bugs/*.json) → [check-bug] tickets, and
+  // their checks go into the summary as unverified: dropped quietly, a stale check guards nothing week after week.
   const pushCheckBugs = async (runDir, id) => {
     if (!runDir) return;
     const { bugs, bad } = loadBugs(runDir);
     if (!bugs.length && !bad.length) return;
     const un = state.unverified ||= { checks: [] };
     for (const b of bugs) for (const ch of Array.isArray(b?.checks) ? b.checks : []) if (typeof ch === 'string' && !un.checks.includes(ch)) un.checks.push(ch);
-    const r = await runNode(S.checkBugs(id));
+    const r = await runNode(S.checkBugs(id), { board: true });
     const m = lastMatch(r.lines, /^check-bugs done: (\d+) new \S (\d+) seen again \S (\d+) error/);
     const c = state.cards.checkBugs ||= { new: 0, seen: 0, errors: 0 };
     if (m) { c.new += +m[1]; c.seen += +m[2]; c.errors += +m[3]; } else if (r.code !== 0) c.errors += 1;
@@ -352,7 +359,7 @@ async function main(argv) {
     storeSync('start', true);
 
     // 1. Resolve blocks whose card is Done with its commit on origin/main.
-    const res = await runNode(S.resolve);
+    const res = await runNode(S.resolve, { board: true });
     state.resolved = res.lines.filter((l) => l.startsWith('resolved ')).length;
     const cl = lastMatch(res.lines, /^catchup-logic (\S+)/), cu = lastMatch(res.lines, /^catchup-ui (\S+)/);
     const catchLogic = cl && cl[1] !== '-' ? cl[1] : null, catchUi = cu && cu[1] !== '-' ? cu[1] : null;
@@ -411,7 +418,7 @@ async function main(argv) {
           state.notes.push(`ui judges needed: ${u.digest}`);
         } else if (!existsSync(path.join(u.runDir, 'findings.json'))) {
           // report.mjs writes findings.json even with nothing kept: without it validation never finished (a stack
-          // error, a timeout), so the judges' findings never reach Notion.
+          // error, a timeout), so the judges' findings never reach the board.
           state.notes.push(`ui ${u.id}: validation did not finish (no findings.json), its ${u.fails} FAIL section(s) were not carded`);
         }
       }
@@ -439,10 +446,10 @@ async function main(argv) {
       state.endedAt = new Date().toISOString();
       try {
         writeFileSync(stateFile, JSON.stringify(state, null, 2));
-        const r = await runNode(S.summary(stateFile));
+        const r = await runNode(S.summary(stateFile, exitCode), { board: true });
         const line = r.lines.find((l) => l.startsWith('nba-checks '));
         if (line && process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n`);
-      } catch (e) { log(`summary not posted: ${e.message}`); }
+      } catch (e) { log(`run record not written: ${e.message}`); }
       log(`check-run done in ${Math.round((Date.now() - started.getTime()) / 60000)} min`);
     }
     rmSync(lock, { force: true });

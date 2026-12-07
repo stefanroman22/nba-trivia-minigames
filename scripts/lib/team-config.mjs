@@ -10,13 +10,7 @@ export const ENV_PATH = resolve(ROOT, ".env.team");
 export const STATUS = Object.freeze({
   BACKLOG: "Backlog", TODO: "To Do", IN_PROGRESS: "In progress", QA: "QA", DONE: "Done",
 });
-export const CATEGORIES = Object.freeze(["frontend", "backend", "fullstack", "CI/CD", "pipeline", "AI", "docs"]);
-
-const DEFAULT_CHANNELS = {
-  frontend: "frontend", docs: "frontend",
-  backend: "backend", "CI/CD": "backend", AI: "backend", pipeline: "backend",
-  fullstack: "both",
-};
+export const CATEGORIES = Object.freeze(["frontend", "backend", "fullstack", "CI/CD", "pipeline", "AI", "docs", "multiplayer"]);
 
 // Populate process.env from .env.team without overriding values already set.
 export function loadEnvTeam() {
@@ -30,12 +24,3 @@ export function loadEnvTeam() {
 export function loadConfig() {
   return existsSync(CONFIG_PATH) ? JSON.parse(readFileSync(CONFIG_PATH, "utf8")) : {};
 }
-
-// Which agent channel key(s) a card's Category posts to: ["frontend"], ["backend"], or both.
-export function channelsFor(category, cfg) {
-  const map = { ...DEFAULT_CHANNELS, ...(cfg?.slack?.categoryChannels || {}) };
-  const v = map[category] || "backend";
-  return v === "both" ? ["frontend", "backend"] : [v];
-}
-
-export const text = (s) => [{ type: "text", text: { content: String(s).slice(0, 1900) } }];

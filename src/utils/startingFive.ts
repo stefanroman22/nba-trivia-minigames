@@ -40,6 +40,18 @@ export function lineupSlots(
 }
 
 /**
+ * The already-found starter a typed name names again (on any card), or null. Checked only after placeGuess
+ * found no new starter, so retyping a found player is a no-op ("Already found") instead of costing a life.
+ */
+export function foundAgain(
+  typed: string,
+  found: Record<string, string>,
+  knownKeys?: ReadonlySet<string> | null,
+): string | null {
+  return Object.values(found).find((name) => sameName(typed, name, knownKeys)) ?? null;
+}
+
+/**
  * Where a name typed on card `posKey` goes, or null when it names no starter still to find. A starter of the
  * card's own position family fills that card (as before); any other unfound starter is still right and fills
  * his own card at the reveal (lineupSlots), so the board shows what the reveal would. `knownKeys` (nameKeys of

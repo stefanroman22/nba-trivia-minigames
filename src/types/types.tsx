@@ -222,6 +222,10 @@ export interface FetchResult {
   success: boolean;
   data?: GameData[];
   error?: GameError;
+  /** Daily games (Wordle, Contexto): the Paris day daily-play claimed the play for, as the server sent
+   *  it. MiniGame sends it back unchanged with the run's log-session, so a run started before Paris
+   *  midnight and finished after it is paid for the day it was started. */
+  day?: string;
 }
 
 /** A question's difficulty band (Tic-Tac-Toe: item [1] of the published question index). */

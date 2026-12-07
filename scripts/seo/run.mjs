@@ -15,21 +15,25 @@
 //   5. the seo agent: claude -p --model <--agent-model> (prompt on stdin, the process tree killed after
 //      --agent-timeout-sec) writes findings.json, REPORT.md and docs/seo/owner-actions.md; that file, when it changed and
 //      this is not --dry-run, is committed and pushed to dev. A failed / skipped agent → placeholder REPORT.md and the
-//      Slack line says "judgement needed"; the run goes on. The agent's env holds no secret (SECRET_ENV)
-//   6. notion-push (only with a findings.json) → decisions mirrored into the ledger
+//      run record says the judgement did not run; the run goes on. The agent's env holds no secret (SECRET_ENV). When
+//      owner-actions.md changed, one inbox item tells the owner to look at it (docs/team/BOARD.md, needs-you)
+//   6. board tickets (board-push.mjs, only with a findings.json; a ticket holding Search Console query data is refused:
+//      the board is public) → decisions mirrored into the ledger
 //   7. IndexNow for the URLs whose audit result changed → ledger.urls[url].indexnow
 //   8. the history entry; push the store (not when --site is another host than config.json's site: a preview's URLs
 //      never reach the store's ledger, the run goes on store-read-only as under --dry-run)
-//   9. one Slack line (config.json slackChannel; --dry-run / --slack off: printed as `dry: <line>`); release the lease
-//   node scripts/seo/run.mjs [--dry-run] [--site <url>] [--gsc on|off] [--notion live|dry] [--slack on|off] [--agents on|off]
+//   9. the technical line (lib/run-line.mjs seoLine: log and step summary) and one run record on the board (division seo,
+//      name seo-weekly; --dry-run / --record off: none); release the lease. A run skipped by the lease writes no record.
+//   node scripts/seo/run.mjs [--dry-run] [--site <url>] [--gsc on|off] [--board live|dry] [--record on|off] [--agents on|off]
 //        [--agent-model fable] [--agent-timeout-sec 1800] [--holder <id>] [--state-branch checks-state] [--no-state] [--home <dir>]
 //        [--areas indexing|indexing,onpage]
 // --areas: default indexing (phase 1 alone, exactly as before phase 2 existed); onpage runs only on top of indexing.
 // --dry-run: everything is measured and written to the run dir, nothing leaves the machine (no lease or ledger push, no
-// card, no ping, no commit, no Slack). --no-state: the home's ledger alone (no git). Run dir
+// ticket, no ping, no commit, no inbox item, no run record). --no-state: the home's ledger alone (no git). Run dir
 // <home>/seo/runs/<runId>/, log <home>/seo/logs/run-<ts>.log. Nothing secret and no Search Analytics number reaches the
-// console, the log or the Slack line. CHECKS_STATE_TOKEN (Actions) authenticates the store and the owner-actions push
-// (as an http extraheader through git's env) and is removed from the env before any child starts.
+// console, the log or the run record. CHECKS_STATE_TOKEN (Actions) authenticates the store, team-state (tickets, inbox,
+// run record: through check-core/lib/team-state.mjs) and the owner-actions push (as an http extraheader through git's
+// env) and is removed from the env before any child starts.
 // Exit 0 = the run did its job (findings are not failures) or was skipped; 1 = an infra failure; 2 = bad arguments.
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -40,7 +44,7 @@ import { ROOT, uicHome } from '../check-core/lib/home.mjs';
 import { DEFAULT_BRANCH } from '../check-core/lib/state-store.mjs';
 import { newRunId, runAudit } from './audit.mjs';
 import { cli as indexnowCli } from './indexnow.mjs';
-import { cliClient, pushFindings } from './notion-push.mjs';
+import { cliClient, privateQueries, pushFindings } from './board-push.mjs';
 import { allFailures as onpageFailures, cli as onpageCli } from './onpage.mjs';
 import { loadConfig } from './lib/config.mjs';
 import { allFailures, writeDigest } from './lib/digest.mjs';
@@ -49,7 +53,8 @@ import { GSC_CHECK, OP_NO_CARD, findingsPath, fingerprintOf, readFindings, valid
 import { credentialsFromEnv, tokenSource } from './lib/google-auth.mjs';
 import { gscClient } from './lib/gsc-client.mjs';
 import { applyAudit, applyDecisions, applyInspections, baselineFrom, summary } from './lib/ledger.mjs';
-import { postSeoLine, seoLine } from './lib/slack.mjs';
+import { seoLine, seoRecord } from './lib/run-line.mjs';
+import { needsYou, runRecord, useToken } from '../check-core/lib/team-state.mjs';
 import { lease, pullLedger, pushLedger, readLocalLedger, readStoreState, seoStore, writeLocalLedger } from './lib/store.mjs';
 
 const WIN = process.platform === 'win32';
@@ -58,7 +63,7 @@ const MODEL_RE = /^[\w.[\]-]+$/; // it reaches a shell command line on Windows
 const HISTORY_MAX = 52;
 const OWNER_ACTIONS_REL = 'docs/seo/owner-actions.md';
 const REJECTED = 'owner actions: push rejected, file left in the run artifact';
-export const SECRET_ENV = ['GOOGLE_SEO_CLIENT_ID', 'GOOGLE_SEO_CLIENT_SECRET', 'GOOGLE_SEO_REFRESH_TOKEN', 'NOTION_TOKEN', 'SLACK_BOT_TOKEN', 'CHECKS_STATE_TOKEN', 'PSI_API_KEY'];
+export const SECRET_ENV = ['GOOGLE_SEO_CLIENT_ID', 'GOOGLE_SEO_CLIENT_SECRET', 'GOOGLE_SEO_REFRESH_TOKEN', 'TEAM_STATE_TOKEN', 'CHECKS_STATE_TOKEN', 'PSI_API_KEY'];
 export const SETUP_ACTION = { action: 'Set up Search Console access', clickPath: 'docs/seo/README.md → Owner setup' };
 /** The areas --areas takes, in run order: phase 1 (indexing) and phase 2 (onpage, opt-in, only on top of indexing). */
 export const AREAS = ['indexing', 'onpage'];
@@ -74,7 +79,7 @@ function parseAreas(v) {
 
 export function parseArgs(argv) {
   const o = {
-    dryRun: false, site: null, gsc: true, notion: 'live', slack: true, agents: true, agentModel: 'fable', agentTimeoutSec: 1800,
+    dryRun: false, site: null, gsc: true, board: 'live', record: true, agents: true, agentModel: 'fable', agentTimeoutSec: 1800,
     holder: null, stateBranch: process.env.CHECKS_STATE_BRANCH || DEFAULT_BRANCH, state: true, home: null, areas: ['indexing'],
   };
   const onOff = (a, v) => { if (v !== 'on' && v !== 'off') throw new Error(`${a} on|off`); return v === 'on'; };
@@ -85,8 +90,8 @@ export function parseArgs(argv) {
     else if (a === '--no-state') o.state = false;
     else if (a === '--site') o.site = val();
     else if (a === '--gsc') o.gsc = onOff(a, val());
-    else if (a === '--notion') { o.notion = val(); if (!['live', 'dry'].includes(o.notion)) throw new Error('--notion live|dry'); }
-    else if (a === '--slack') o.slack = onOff(a, val());
+    else if (a === '--board') { o.board = val(); if (!['live', 'dry'].includes(o.board)) throw new Error('--board live|dry'); }
+    else if (a === '--record') o.record = onOff(a, val());
     else if (a === '--agents') o.agents = onOff(a, val());
     else if (a === '--agent-model') o.agentModel = val();
     else if (a === '--agent-timeout-sec') o.agentTimeoutSec = Number(val());
@@ -191,7 +196,7 @@ function placeholderReport({ runId, site, why, runDir }) {
 /**
  * One weekly run (the order in the header). `o`: parseArgs() plus `home`. `deps` (all injectable): { now, log, toLog?,
  * env, config, credentials, ledgerStore: { acquire, pull, push, release }, audit, gsc, onpage, runAgent, ownerActionsFile,
- * ownerActionsChanged, commitOwnerActions, notionPush, indexnow, postLine }.
+ * ownerActionsChanged, commitOwnerActions, boardPush, ownerItem, indexnow, record }.
  * → { code, skipped, state, line } (code: 1 when any step could not do its job, else 0).
  */
 export async function runWeekly(o, deps) {
@@ -210,7 +215,7 @@ export async function runWeekly(o, deps) {
   const reportFile = path.join(runDir, 'REPORT.md');
   const s = {
     runId, site, urls: 0, indexed: 0, notIndexed: 0, auditFails: 0, cards: { new: 0, seen: 0 }, ownerActions: 0,
-    durationMs: 0, judgementNeeded: false, failures: [],
+    durationMs: 0, judgementNeeded: false, failures: [], filed: [],
   };
   const fail = (step, e) => { const m = `${step}: ${firstLine(e)}`; log(m); s.failures.push(m); };
   const soft = async (step, fn) => { try { return await fn(); } catch (e) { fail(step, e); return null; } };
@@ -296,17 +301,19 @@ export async function runWeekly(o, deps) {
         s.ownerActions = doc.findings.filter((f) => f.decision === 'owner').length;
       }
 
-      // 6. Notion cards.
-      at = 'notion';
+      // 6. Board tickets.
+      at = 'board';
       if (existsSync(findingsPath(runDir))) {
-        const r = await soft('notion', () => d.notionPush({ runId, runDir, dryRun: dry || o.notion === 'dry' }));
-        if (r?.errors?.length) fail('notion', `findings.json invalid (${r.errors.length} error(s))`);
+        const r = await soft('board', () => d.boardPush({ runId, runDir, dryRun: dry || o.board === 'dry' }));
+        if (r?.errors?.length) fail('board', `findings.json invalid (${r.errors.length} error(s))`);
         const results = r?.results ?? [];
-        s.cards.new = results.filter((x) => x.action === 'card' || x.action === 'regression').length;
+        const filed = results.filter((x) => x.action === 'card' || x.action === 'regression');
+        s.cards.new = filed.length;
+        s.filed = filed.map((x) => ({ title: x.title || x.id, result: 'filed', ref: x.cardId }));
         s.cards.seen = results.filter((x) => x.action === 'skip' && !String(x.why ?? '').startsWith('decision')).length;
         const errors = results.filter((x) => x.action === 'error').length;
-        if (errors) fail('notion', `${errors} card error(s)`);
-      } else log('notion: skipped (no findings.json)');
+        if (errors) fail('board', `${errors} ticket error(s)`);
+      } else log('board: skipped (no findings.json)');
 
       // 7. IndexNow.
       at = 'indexnow';
@@ -339,12 +346,14 @@ export async function runWeekly(o, deps) {
       }
     }
 
-    // 9. One Slack line (the lease goes in the finally).
-    at = 'slack';
+    // 9. The technical line and the run record (the lease goes in the finally).
+    at = 'record';
     s.durationMs = d.now() - started;
     line = seoLine(s);
-    if (dry || !o.slack) log(`dry: ${line}`);
-    else { const p = await d.postLine(line); if (p?.ok !== false) log(line); }
+    log(line);
+    const rec = seoRecord(s);
+    if (dry || !o.record) log(`dry: run record ${rec.status}: ${rec.summary}`);
+    else await d.record({ ...rec, record: { startedAt: new Date(started).toISOString(), counts: rec.counts, items: s.filed } });
   } catch (e) {
     fail(at, e);
   } finally {
@@ -375,14 +384,20 @@ export async function runWeekly(o, deps) {
     let changed = false;
     try { changed = await d.ownerActionsChanged(); } catch (e) { log(`owner actions: ${firstLine(e)}`); }
     if (!changed) return;
+    let pushed = false;
     try {
       const r = await d.commitOwnerActions({ runId });
-      if (r?.status === 'pushed') log('owner actions: committed and pushed to dev');
+      pushed = r?.status === 'pushed';
+      if (pushed) log('owner actions: committed and pushed to dev');
       else if (r?.status === 'skipped') log(`owner actions: ${r.why}, file left in the run artifact`);
       else log(REJECTED);
     } catch (e) {
       log(REJECTED);
       toLog(`  ${firstLine(e)}`);
+    }
+    // the one thing the owner must look at: what changed in his to-do list (on dev, or in this run's artifact)
+    if (o.board === 'live') {
+      try { await d.ownerItem({ runId, pushed }); } catch (e) { log(`owner actions: inbox item not written (${firstLine(e)})`); }
     }
   }
 }
@@ -529,14 +544,26 @@ export function commitOwnerActions({ runId, token, toLog, git = toolingGit(token
   return { status: p.status === 0 ? 'pushed' : 'rejected' };
 }
 
-/** findings.json → notion-push's pushFindings (validated first, as the CLI). → { results } | { errors } */
-function notionStep({ runDir, dryRun, log }) {
+/**
+ * findings.json → board-push's pushFindings (validated first, as the CLI), with the run's private Search Console
+ * queries so a ticket that holds one is refused (the board is public). → { results } | { errors }
+ */
+function boardStep({ runDir, dryRun, log }) {
   let doc;
   try { doc = readFindings(runDir); } catch { return { errors: ['findings.json is not JSON'] }; }
   const errors = validateFindings(doc);
-  if (errors.length) { for (const e of errors) log(`notion-push: invalid findings.json: ${e}`); return { errors }; }
-  return { results: pushFindings(doc, cliClient(), { dryRun, log }) };
+  if (errors.length) { for (const e of errors) log(`board-push: invalid findings.json: ${e}`); return { errors }; }
+  return { results: pushFindings(doc, cliClient(), { dryRun, log, privateQueries: privateQueries(runDir) }) };
 }
+
+const REPO = process.env.GITHUB_REPOSITORY || 'stefanroman22/nba-trivia-minigames';
+/** The inbox item for a changed docs/seo/owner-actions.md (no Search Console data: the file itself never holds any). */
+export const ownerActionsItem = ({ runId, pushed }) => ({
+  kind: 'question', division: 'seo', ticket: null,
+  title: 'SEO: your to-do list changed',
+  why: `The weekly SEO run ${runId} changed docs/seo/owner-actions.md: steps only you can take (accounts, settings, submissions). ${pushed ? 'Read it on dev' : 'Its push to dev failed, so read it in the run\'s artifact'} and answer here once done or declined.`,
+  look: pushed ? `https://github.com/${REPO}/blob/dev/${OWNER_ACTIONS_REL}` : null,
+});
 
 async function indexnowStep({ runId, runDir, ledgerFile, previousFile, dryRun, home, log }) {
   const code = await indexnowCli(['--run', runId, '--run-dir', runDir, '--ledger', ledgerFile, '--previous', previousFile, '--home', home, ...(dryRun ? ['--dry-run'] : [])], { log, err: log });
@@ -559,9 +586,10 @@ export function defaultDeps(o, { home, log, toLog, token }) {
     ownerActionsFile: path.join(ROOT, ...OWNER_ACTIONS_REL.split('/')),
     ownerActionsChanged: () => String(spawnSync('git', ['status', '--porcelain', '--', OWNER_ACTIONS_REL], { cwd: ROOT, encoding: 'utf8', windowsHide: true }).stdout || '').trim() !== '',
     commitOwnerActions: ({ runId }) => commitOwnerActions({ runId, token, toLog }),
-    notionPush: (a) => notionStep({ ...a, log }),
+    boardPush: (a) => boardStep({ ...a, log }),
+    ownerItem: (a) => needsYou(ownerActionsItem(a), { log: toLog }),
     indexnow: (a) => indexnowStep({ ...a, home, log }),
-    postLine: (line) => postSeoLine(line, { channel: config.slackChannel, log }),
+    record: ({ status, summary, record }) => runRecord({ division: 'seo', name: 'seo-weekly', status, summary, record, log }),
   };
 }
 
@@ -588,9 +616,10 @@ async function main(argv) {
   }
   writeFileSync(lock, String(process.pid));
   const token = process.env.CHECKS_STATE_TOKEN || null;
-  delete process.env.CHECKS_STATE_TOKEN; // the store's and the owner-actions push only: no child ever sees it
+  delete process.env.CHECKS_STATE_TOKEN; // the store's, the owner-actions push and board.mjs / notify.mjs only: no other child sees it
+  useToken(token);
   try {
-    log(`seo-run | repo ${ROOT} | home ${o.home} | store ${o.state ? o.stateBranch : 'off (--no-state)'} | holder ${o.holder} | gsc ${o.gsc ? 'on' : 'off'} · notion ${o.notion} · slack ${o.slack ? 'on' : 'off'} · agents ${o.agents ? o.agentModel : 'off'}${o.areas.includes('onpage') ? ` · areas ${o.areas.join(',')}` : ''} | log ${logFile}`);
+    log(`seo-run | repo ${ROOT} | home ${o.home} | store ${o.state ? o.stateBranch : 'off (--no-state)'} | holder ${o.holder} | gsc ${o.gsc ? 'on' : 'off'} · board ${o.board} · record ${o.record ? 'on' : 'off'} · agents ${o.agents ? o.agentModel : 'off'}${o.areas.includes('onpage') ? ` · areas ${o.areas.join(',')}` : ''} | log ${logFile}`);
     const r = await runWeekly(o, defaultDeps(o, { home: o.home, log, toLog, token }));
     if (r.line && process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${r.line}\n`);
     return r.code;

@@ -1,0 +1,61 @@
+name: Auto-promote
+
+# Automatic promotion of dev to main (owner, 2026-12-07; docs/team/PIPELINE.md §17).
+# After "Dev CI and Promote" finished green for a push to dev, ask the promote gate whether every commit main lacks
+# was cleared by the owner review. If so, dispatch the normal promotion (dev-ci.yml: PR, security gate, push) with
+# the commit that was checked; that workflow refuses to push anything else.
+#
+# Why its own workflow: a `workflow_run` workflow always runs the file on the default branch (main), and this job
+# checks out main, so the gate script, its rules (scripts/team/lib/owner-rules.mjs) and its switch
+# (.claude/team/config.json ownerGate.autoPromote) all come from main. A commit on dev cannot clear itself, drop the
+# gate, or switch it on. Nothing promotes automatically until the owner has promoted this file to main once by hand,
+# and promoting by hand stays possible at any time ("Run workflow" on Dev CI and Promote).
+on:
+  workflow_run:
+    workflows: ["Dev CI and Promote"]
+    types: [completed]
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auto-promote
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: Is dev cleared for production?
+    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write # dispatch dev-ci.yml
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+      - name: Ask the promote gate
+        id: gate
+        env:
+          CHECKED: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin dev
+          no() { echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"; echo "eligible=false" >> "$GITHUB_OUTPUT"; exit 0; }
+          [ -f scripts/team/promote-gate.mjs ] || no "the promote gate is not on main yet: promote once by hand to switch auto-promotion on"
+          # only dev's tip is promoted: a newer push has its own CI run and its own turn here
+          [ "$(git rev-parse origin/dev)" = "$CHECKED" ] || no "dev moved past ${CHECKED:0:7}: the newer push decides"
+          node scripts/team/promote-gate.mjs --base origin/main --head "$CHECKED" --github-output | tee gate.json
+          { echo "### Auto-promote gate"; echo '```json'; cat gate.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Start the promotion of exactly that commit
+        if: steps.gate.outputs.eligible == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECKED: ${{ github.event.workflow_run.head_sha }}
+        run: gh workflow run dev-ci.yml --ref dev -R "$GITHUB_REPOSITORY" -f auto_sha="$CHECKED"

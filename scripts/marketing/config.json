@@ -1,0 +1,80 @@
+{
+  "_doc": "Marketing team config. Docs: docs/marketing/README.md. Site and Search Console property come from scripts/seo/config.json.",
+  "gsc": {
+    "trendDays": 91,
+    "queryDays": 90,
+    "breakdownDays": 28
+  },
+  "caps": {
+    "_doc": "Cards the filer may create per week (Monday 00:00 Paris) and marketing cards that may sit in To Do / In progress at once. The tier is picked by organic clicks in the last 7 complete days (Search Console); no Search Console data = the first tier.",
+    "tiers": [
+      {
+        "minWeeklyClicks": 0,
+        "cardsPerWeek": 2,
+        "openMax": 3
+      },
+      {
+        "minWeeklyClicks": 500,
+        "cardsPerWeek": 3,
+        "openMax": 4
+      },
+      {
+        "minWeeklyClicks": 2500,
+        "cardsPerWeek": 4,
+        "openMax": 5
+      }
+    ]
+  },
+  "signals": {
+    "_doc": "When the agents run. Everything here is a script decision: no model is asked whether to run a model.",
+    "pageChange": {
+      "minImpressions": 30,
+      "ratio": 0.5
+    },
+    "leadMaxQuietWeeks": 4,
+    "leadBacklogEmptyWeeks": 2,
+    "measureAfterDays": 28,
+    "feedbackWeekly": 5,
+    "analystQueryRows": 400,
+    "adsMaxIntervalDays": 91,
+    "strategistMinIntervalDays": 84,
+    "trafficBands": [
+      0,
+      1000,
+      10000,
+      30000
+    ],
+    "newTicketsPerRun": 3
+  },
+  "agents": {
+    "analyst": {
+      "agent": "marketing-analyst",
+      "model": "sonnet",
+      "effort": "medium",
+      "timeoutSec": 1200
+    },
+    "lead": {
+      "agent": "marketing-growth-lead",
+      "model": "opus",
+      "effort": "medium",
+      "timeoutSec": 1800
+    },
+    "ads": {
+      "agent": "marketing-ads-planner",
+      "model": "sonnet",
+      "effort": "medium",
+      "timeoutSec": 1200
+    },
+    "strategist": {
+      "agent": "marketing-strategist",
+      "model": "fable",
+      "effort": "high",
+      "timeoutSec": 2400
+    }
+  },
+  "ads": {
+    "_doc": "Conditions under which the ads planner may recommend switching ads on (docs/marketing/README.md, Ads). Switching on stays the owner's decision.",
+    "monthlyPageviews": 30000,
+    "gamesPerSession": 2
+  }
+}

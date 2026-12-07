@@ -4,7 +4,7 @@ import AutocompleteInput from "../components/AutoCompleteInput";
 import SubmitGuessPopup from "../components/SubmitGuessPopUp";
 import ProgressBar from "../components/ui/ProgressBar";
 import { Button, GameFrame } from "../components/ui";
-import { BACKEND_ORIGIN } from "../configurations/backend";
+import { fetchWholePool } from "../utils/pool";
 import { matchAnswer } from "../utils/answerMatch";
 import { acceptedAnswers, awardPrompt, awardQuestionId, idsHitWinner, promptReserve, winnersText } from "../utils/awardSeasons";
 import { useNames } from "../hooks/useNames";
@@ -37,35 +37,47 @@ function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd }: GuessMvpsProps)
   const [showAnswer, setShowAnswer] = useState(false);
   const [showPointsAnimation, setShowPointsAnimation] = useState(false);
   const [score, setScore] = useState(0);
-  const [allPlayers, setAllPlayers] = useState([]);
-  const [playersError, setPlayersError] = useState(false);
+  const [allPlayers, setAllPlayers] = useState<string[]>([]);
   // Each round's guess and verdict, for the answer review handed back with the score.
   const picksRef = useRef<{ pick: string; correct: boolean }[]>([]);
   // Every answer, sent to the guess log on game end / unmount; the clock restarts each round.
   const [guessLog] = useState(() => createGuessLogger("guess-mvps"));
   const roundStartRef = useRef(Date.now());
+  // A round is judged once: set by its first submit, cleared when the next round starts, so a submit during the
+  // reveal (retyping the revealed answer, a double Enter) adds no points and schedules no second advance.
+  const lockedRef = useRef(false);
+  // The running total, so the last round's end call reads the score it was given exactly once.
+  const scoreRef = useRef(0);
+  // The reveal → next-round timers, cleared on unmount so a closed game never reports a result.
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const later = (fn: () => void, ms: number) => {
+    timersRef.current.push(setTimeout(fn, ms));
+  };
 
   const currentSeason = seasonsList[currentIndex];
   // The shared names list: a typed name -> every player it can mean (aliases, namesakes).
   const names = useNames();
   const lookup = useMemo(() => (names ? buildNameLookup(names) : null), [names]);
 
-  useEffect(() => { roundStartRef.current = Date.now(); }, [currentIndex]);
-  useEffect(() => () => guessLog.flush(), [guessLog]);
-
   useEffect(() => {
-    fetch(`${BACKEND_ORIGIN}/trivia/all-players/`)
+    roundStartRef.current = Date.now();
+    lockedRef.current = false;
+  }, [currentIndex]);
+  useEffect(() => () => {
+    timersRef.current.forEach(clearTimeout);
+    timersRef.current = [];
+    guessLog.flush();
+  }, [guessLog]);
+
+  // The ~5k names for the autocomplete: the shared cached pool, the same list Starting Five and Fan Favorites use.
+  useEffect(() => {
+    let cancelled = false;
+    fetchWholePool("all-players")
       .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
+        if (!cancelled && res.success) setAllPlayers((res.data as unknown as string[]) || []);
       })
-      .then((data) => {
-        if (data.players) setAllPlayers(data.players);
-      })
-      .catch((err) => {
-        console.error("Failed to fetch players:", err);
-        setPlayersError(true);
-      });
+      .catch((err) => console.error("Failed to fetch players:", err));
+    return () => { cancelled = true; };
   }, []);
 
 
@@ -73,6 +85,8 @@ function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd }: GuessMvpsProps)
   if (!playerName || typeof playerName !== "string" || playerName.trim() === "") {
     return; // don't run if no valid team
   }
+  if (lockedRef.current) return; // this round is already judged
+  lockedRef.current = true;
 
   // Any co-winner is right (Rookie of the Year 1971, 1995, 2000), by the shared names lookup (aliases such as
   // "Lew Alcindor", spaces, suffixes) or, before the names load or on an old row, by his exact name.
@@ -92,21 +106,23 @@ function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd }: GuessMvpsProps)
   picksRef.current[currentIndex] = { pick: playerName.trim(), correct: isCorrect };
 
   if (isCorrect) {
-    setScore((prev) => prev + pointsPerCorrect);
+    scoreRef.current += pointsPerCorrect;
+    setScore(scoreRef.current);
     setShowPointsAnimation(true);
-    setTimeout(() => {
-      moveToNext(true);
+    later(() => {
+      moveToNext();
     }, 1500);
   } else {
     setShowAnswer(true);
-    setTimeout(() => {
-      moveToNext(false);
+    later(() => {
+      moveToNext();
     }, 1800);
   }
   };
 
 
-  const moveToNext = (wasCorrect : boolean) => {
+  const moveToNext = () => {
+    timersRef.current = [];
     setShowPointsAnimation(false);
     setShowAnswer(false);
     setGuess("");
@@ -114,7 +130,7 @@ function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd }: GuessMvpsProps)
     if (currentIndex < seasonsList.length - 1) {
       setCurrentIndex((prev) => prev + 1);
     } else {
-      if (onGameEnd) onGameEnd(score + (wasCorrect ? pointsPerCorrect : 0), {
+      if (onGameEnd) onGameEnd(scoreRef.current, {
         review: {
           game: "guess-mvps",
           rounds: seasonsList.map((s, i) => ({
@@ -156,6 +172,7 @@ function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd }: GuessMvpsProps)
             value={guess}
             setValue={setGuess}
             suggestions={allPlayers}
+            maxResults={8}
             onSubmit={handleGuessSubmit}
             customStyleInput={{ width: "100%" }}
           />
@@ -172,12 +189,6 @@ function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd }: GuessMvpsProps)
             Confirm
           </Button>
         </GameFrame.InputRow>
-
-        {playersError && (
-          <p style={{ color: "var(--brand)", fontSize: "0.8rem", textAlign: "center" }}>
-            Couldn't load player suggestions.
-          </p>
-        )}
       </GameFrame.Action>
 
       <SubmitGuessPopup

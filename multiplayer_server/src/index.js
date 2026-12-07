@@ -73,7 +73,9 @@ const PROPOSAL_TIMEOUT_MS = 30000; // how long a play-again / switch request sta
 const TURN_GAMES = new Set(["tictactoe", "imposter"]);
 
 const LOBBY_TTL_MS = 15 * 60000;   // unfilled lobbies self-destruct after this long
-const LOBBY_GRACE_MS = Number(process.env.LOBBY_GRACE_MS) || 10000; // reconnect window for a player who drops while in a lobby
+// Reconnect window for a player who drops while in a lobby. Minutes, not seconds: a phone host who
+// switches apps to send the code is disconnected until they come back, and 10 s closed their room.
+const LOBBY_GRACE_MS = Number(process.env.LOBBY_GRACE_MS) || 5 * 60000;
 const JOIN_WINDOW_MS = 10000;      // join-attempt rate limit window…
 const JOIN_MAX_TRIES = 8;          // …and how many tries a socket gets per window (anti brute-force)
 const CODE_ALLOC_TRIES = 8;        // bounded retries against the 900k active-code space
@@ -89,6 +91,32 @@ const AWAY_NOTICE_MS = 15 * 60000; // how long a player removed while away (grac
 const AWAY_MESSAGE = "You were away too long and left the room.";
 const MAX_SCORE = 500;             // every game's maxPoints (solo Wordle's 500 is the largest)
 const INTRO_ALLOWANCE_MS = 5000;   // the VS intro (2.6 s) + latency between the deal and the first answer
+
+// Fastest honest finish per round game, in ms after the round reached the players (roundData). A
+// positive score that arrives sooner is recorded as 0 (submitScore): no human finishes that fast,
+// and a client claiming 500 the instant a round is dealt was farming points. Each entry is only
+// what the renderer itself enforces after the last answer (its reveal/hold timers, read from
+// src/Game Renderers/*.tsx) plus a physical floor per answer; the client's 2.6 s VS intro, reading
+// time and network are NOT counted, so a fast honest player has seconds of margin. Answers:
+// FINISH_CLICK_MS = a click (human reaction time), FINISH_TYPE_MS = a name or word typed and sent
+// (a few keys at ~80 ms + reaction). A game not listed gets one click.
+const FINISH_CLICK_MS = 250;
+const FINISH_TYPE_MS = 500;
+const MIN_FINISH_MS = {
+  "series-winner": 5 * (FINISH_CLICK_MS + 1800),   // 5 picks, each held 1800 ms before the next (PlayOffSeries)
+  "name-logo": 5 * (FINISH_TYPE_MS + 1500),        // 5 typed answers, 1500 ms after a right one (1800 wrong) (NameLogo)
+  "guess-mvps": 5 * (FINISH_TYPE_MS + 1500),       // same as name-logo (GuessMvps)
+  "starting-five": 4 * FINISH_TYPE_MS + 300 + 4 * 260 + 300, // fastest scoring end: 1 hit + 3 misses, 4 cards revealed (StartingFive)
+  "fan-favorites": 3 * FINISH_TYPE_MS + 700,       // clear a 3-answer board, then 700 ms (boards hold 6-17) (FanFavorites)
+  wordle: FINISH_TYPE_MS + 1750 + 500,             // first-guess win, the row flip (1750) + loader (500) (Wordle)
+  "career-path": FINISH_TYPE_MS,                   // first guess right; the end is synchronous (CareerPath)
+  "who-are-ya": FINISH_TYPE_MS + 1500,             // first guess right, 1500 ms before the end (WhoAreYa)
+  contexto: FINISH_TYPE_MS + 1500,                 // first guess right, 1500 ms before the end (Contexto)
+};
+// Tests only (a relay driven at machine speed): scales every floor; leave unset anywhere real.
+const MIN_FINISH_SCALE = process.env.MIN_FINISH_SCALE ? Math.max(0, Number(process.env.MIN_FINISH_SCALE) || 0) : 1;
+if (MIN_FINISH_SCALE !== 1) console.warn(`MIN_FINISH_SCALE=${MIN_FINISH_SCALE}: score time floors scaled (tests only)`);
+const minFinishMs = (gameId) => (MIN_FINISH_MS[gameId] ?? FINISH_CLICK_MS) * MIN_FINISH_SCALE;
 
 // Matchmaking: nobody waits for a "fair" opponent who may never come (few players online). A new
 // searcher is paired at once with a waiting player within RANK_REACH rank levels if there is one
@@ -130,6 +158,11 @@ const queues = new Map();
 // uid -> when a grace timeout removed them from their room (their player record is gone by then), so
 // the next identify can tell the client it left instead of leaving it on a dead screen.
 const awayRemoved = new Map();
+// room code -> when this process closed it. Its members were told (opponentLeft, friendRoomCancelled…),
+// so a late event naming it is stale and gets no answer; a code this process never held (the relay
+// restarted under a live room) does get one (see roomGone in the connection handler).
+const closedRooms = new Map();
+const GONE_MESSAGE = "This room is no longer running.";
 
 // =========================
 //  Helpers
@@ -231,10 +264,16 @@ const QUESTION_GAMES = new Set(["career-path", "who-are-ya", "contexto", "superd
 // are refused) and its fields are type-checked, because the room broadcasts it to the opponent:
 // a forged urlPath used to navigate the opponent's browser off-site.
 const KNOWN_GAMES = new Set([...Object.keys(gameEndpoints), ...QUESTION_GAMES, ...TURN_GAMES]);
+// Games the site hides (src/utils/GameUtils.tsx `hidden: true`): no picker offers them, but a deep
+// link to a hidden game's page still opened its online panel, so the relay refuses them too. Keep
+// in step with GameUtils.tsx when a game is hidden or shown. ALLOW_HIDDEN_GAMES (comma-separated
+// ids) lets a local dev or test relay deal one anyway; leave it unset anywhere real.
+const HIDDEN_GAMES = new Set(["heatmap", "connections", "nba-grid", "bingo", "pack-five", "superdraft", "imposter"]);
+for (const id of (process.env.ALLOW_HIDDEN_GAMES || "").split(",").map((s) => s.trim())) HIDDEN_GAMES.delete(id);
 
 function cleanGame(game) {
   const id = typeof game?.id === "string" ? game.id : "";
-  if (!KNOWN_GAMES.has(id)) return null;
+  if (!KNOWN_GAMES.has(id) || HIDDEN_GAMES.has(id)) return null;
   const text = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
   const num = (v) => {
     const n = Math.floor(Number(v));
@@ -278,6 +317,7 @@ async function dealRound(room) {
   room.turnTimer = null;
   room.turn = null;
   room.gameData = null;
+  room.roundAt = null;
   room.dealtAt = Date.now();
   // This deal's generation: backToLobby/destroyRoom (and any newer deal) bump it, so a round
   // that finishes loading after the room moved on can tell it is stale.
@@ -311,6 +351,7 @@ async function dealRound(room) {
     room.scores = Object.fromEntries(room.members.map((m) => [m, null]));
     room.times = Object.fromEntries(room.members.map((m) => [m, null]));
     room.phase = "playing";
+    room.roundAt = Date.now(); // the score time floor (MIN_FINISH_MS) counts from here
     room.members.forEach((uid) => toUid(uid, "roundData", { gameData, game: room.game }));
   } catch (err) {
     if (room.dealGen !== gen) return; // a deal the room already abandoned has nothing to report
@@ -332,19 +373,22 @@ function abandonDeal(room, message) {
 /**
  * Rank a room's members for the final scoreboard: score DESC, then elapsed
  * time ASC (a null time counts as slowest). "tie" only when score AND time
- * both match (or both times are null); slower equal-scorers get "loss". Rows
+ * both match (or both times are null), or the score is 0 (time never ranks a 0);
+ * slower equal-scorers get "loss". Rows
  * carry elapsedMs so clients can show how a tie was broken. Shared by
  * settleMatch AND snapshotFor so live results and resumes can never disagree.
  * Rows are internal ({ uid, score, elapsedMs, outcome }); standingsFor() builds
  * the wire rows for one recipient.
  */
 function rankRoom(room) {
-  const timeKey = (uid) => (room.times[uid] == null ? Infinity : room.times[uid]);
+  // Time only separates players who scored: at 0 nobody achieved anything, and ranking by time made
+  // whoever gave up first the winner of a 0-0 (Wordle: both out of guesses). Every 0 ties.
+  const timeKey = (e) => (e.score <= 0 ? 0 : room.times[e.uid] == null ? Infinity : room.times[e.uid]);
   const ranked = room.members
     .map((uid) => ({ uid, score: room.scores[uid] ?? 0, elapsedMs: room.times[uid] ?? null }))
-    .sort((a, b) => b.score - a.score || timeKey(a.uid) - timeKey(b.uid));
+    .sort((a, b) => b.score - a.score || timeKey(a) - timeKey(b));
   const best = ranked[0];
-  const sameAsBest = (e) => e.score === best.score && timeKey(e.uid) === timeKey(best.uid);
+  const sameAsBest = (e) => e.score === best.score && timeKey(e) === timeKey(best);
   const winners = ranked.filter(sameAsBest);
   return ranked.map((e) => ({
     uid: e.uid,
@@ -399,6 +443,7 @@ function creditRoom(room) {
 
 /** Compute and send the final result to every player (any room size). */
 function settleMatch(room) {
+  if (room.turn) room.turn.settling = false; // a turn game's held result (turnGames endTTT) is out now
   room.phase = "results";
   creditRoom(room);
   // Shared scoreboard, best score first — the client renders this for 3-player rooms.
@@ -424,6 +469,14 @@ const turnHelpers = {
   isOnline: (uid) => !!socketIdOf(uid),
 };
 
+/** A decided turn game holds its result while the final board shows (turnGames endTTT); this settles
+ *  it at once, for paths that end or replace the round before the hold is over. */
+function settleHeld(room) {
+  if (!room.turn?.settling || room.phase === "results") return;
+  turnGames.clearTimers(room);
+  settleMatch(room);
+}
+
 /** Tear a room down completely and free all members. */
 function destroyRoom(room, reason) {
   if (!room) return;
@@ -441,6 +494,7 @@ function destroyRoom(room, reason) {
     if (sid) io.sockets.sockets.get(sid)?.leave(room.code);
   });
   rooms.delete(room.code);
+  closedRooms.set(room.code, Date.now());
   console.log(`Room ${room.code} destroyed (${reason})`);
 }
 
@@ -482,6 +536,9 @@ function restartRound(room, gameObj, why, notice = null) {
  *  everyone; a guest leaving a friend room frees the seat: the lobby carries on, a round carries on
  *  if two or more remain (and it isn't a turn game), otherwise everyone returns to the lobby. */
 function removeMember(room, uid, why) {
+  // A decided turn game still showing its final board: its result goes out first, as it would have
+  // if the player had left from the results (and a 1v1's credits with it).
+  settleHeld(room);
   const name = nameOf(uid);
   const shownId = new Map(othersOf(room, uid).map((m) => [m, publicIdOf(uid, m)]));
   if (room.type !== "friend" || room.members[0] === uid) {
@@ -722,6 +779,7 @@ setInterval(() => {
   const now = Date.now();
   for (const [uid, w] of joinWindows) if (now - w.start > JOIN_WINDOW_MS) joinWindows.delete(uid);
   for (const [uid, at] of awayRemoved) if (now - at > AWAY_NOTICE_MS) awayRemoved.delete(uid);
+  for (const [code, at] of closedRooms) if (now - at > AWAY_NOTICE_MS) closedRooms.delete(code);
 }, 60000).unref();
 
 /** A friend lobby that never fills evaporates, freeing its code for reuse. */
@@ -836,6 +894,24 @@ io.on("connection", (socket) => {
       socket.token = null;
       socket.disconnect(true);
     }
+  }
+
+  // A room-scoped event naming a room this player does not sit in. Rooms live in memory, so after a
+  // relay restart every live screen names a room this process never held; a player removed while
+  // away names one that no longer seats them. Answer roomLeft, which the client already turns into
+  // "back to idle" (lobby) or the ended screen (match), instead of a bare return that left them on a
+  // dead screen. Silent for a junk code, a room this process closed itself (its members were told),
+  // and a player seated in another live room (a stale event from an old screen).
+  function roomGone(uid, code) {
+    const n = Number(code);
+    if (!uid || !Number.isInteger(n) || n <= 0) return;
+    if (rooms.get(players.get(uid)?.roomCode)?.members.includes(uid)) return;
+    const room = rooms.get(n);
+    if (room) {
+      if (!room.members.includes(uid)) socket.emit("roomLeft", { message: AWAY_MESSAGE });
+      return;
+    }
+    if (!closedRooms.has(n)) socket.emit("roomLeft", { message: GONE_MESSAGE });
   }
 
   // Verified: key the player by the server's payload (minus the email, which
@@ -1024,7 +1100,8 @@ io.on("connection", (socket) => {
     const room = rooms.get(Number(code));
     const uid = uidOf(socket);
     const game = cleanGame(sent);
-    if (!room || room.type !== "friend" || room.phase !== "lobby") return;
+    if (!room?.members.includes(uid)) return roomGone(uid, code);
+    if (room.type !== "friend" || room.phase !== "lobby") return;
     if (!uid || room.members[0] !== uid || !game) return;
     // A game with a smaller cast than the seated players would strand someone: refuse it.
     const { max } = turnGames.roomConfigFor(game.id);
@@ -1046,7 +1123,8 @@ io.on("connection", (socket) => {
   socket.on("setRoomSize", ({ code, size } = {}) => {
     const room = rooms.get(Number(code));
     const uid = uidOf(socket);
-    if (!room || room.type !== "friend" || room.phase !== "lobby") return;
+    if (!room?.members.includes(uid)) return roomGone(uid, code);
+    if (room.type !== "friend" || room.phase !== "lobby") return;
     if (!uid || room.members[0] !== uid) return;
     room.capacity = clampRoomSize(room.gameId, size, room.members.length);
     const snap = lobbySnapshot(room);
@@ -1057,7 +1135,8 @@ io.on("connection", (socket) => {
   socket.on("startRoomNow", ({ code } = {}) => {
     const room = rooms.get(Number(code));
     const uid = uidOf(socket);
-    if (!room || room.type !== "friend" || room.phase !== "lobby") return;
+    if (!room?.members.includes(uid)) return roomGone(uid, code);
+    if (room.type !== "friend" || room.phase !== "lobby") return;
     if (!uid || room.members[0] !== uid) return;
     // Start / Stop / Start loops re-deal (and may re-fetch) a round each time, like restartRoom.
     if (Date.now() - Math.max(room.restartedAt || 0, room.dealtAt || 0) < RESTART_MIN_MS) {
@@ -1085,7 +1164,8 @@ io.on("connection", (socket) => {
   socket.on("stopMatch", ({ code } = {}) => {
     const room = rooms.get(Number(code));
     const uid = uidOf(socket);
-    if (!room || room.type !== "friend" || room.phase === "lobby") return;
+    if (!room?.members.includes(uid)) return roomGone(uid, code);
+    if (room.type !== "friend" || room.phase === "lobby") return;
     if (!uid || room.members[0] !== uid) return;
     // From the results the round already finished: nothing was "ended".
     backToLobby(room, room.phase === "results" ? "The host went back to the lobby." : "The host ended the match.", uid);
@@ -1099,7 +1179,8 @@ io.on("connection", (socket) => {
   socket.on("restartRoom", ({ code, game: sent } = {}) => {
     const room = rooms.get(Number(code));
     const uid = uidOf(socket);
-    if (!room || room.type !== "friend" || room.phase === "lobby") return;
+    if (!room?.members.includes(uid)) return roomGone(uid, code);
+    if (room.type !== "friend" || room.phase === "lobby") return;
     if (!uid || room.members[0] !== uid) return;
     if (Date.now() - Math.max(room.restartedAt || 0, room.dealtAt || 0) < RESTART_MIN_MS) {
       socket.emit("friendError", { message: "Wait a moment before starting another game." });
@@ -1135,7 +1216,8 @@ io.on("connection", (socket) => {
   socket.on("turnAction", ({ code, action } = {}) => {
     const room = rooms.get(Number(code));
     const uid = uidOf(socket);
-    if (!room || !uid || !room.members.includes(uid) || !room.turn) return;
+    if (!room?.members.includes(uid)) return roomGone(uid, code);
+    if (!room.turn) return;
     if (!action || typeof action !== "object") return;
     turnGames.handleAction(room, uid, action, turnHelpers);
   });
@@ -1161,7 +1243,15 @@ io.on("connection", (socket) => {
     // A score sent for the round the host just switched away from (in flight while the new one dealt).
     if (Date.now() - (room.switchedAt || 0) < SWITCH_STALE_MS) return;
 
-    room.scores[uid] = Math.min(Math.max(Math.floor(Number(score) || 0), 0), MAX_SCORE);
+    let points = Math.min(Math.max(Math.floor(Number(score) || 0), 0), MAX_SCORE);
+    // A positive score sooner after the round reached the players than anyone can finish this game
+    // (MIN_FINISH_MS) is refused: it counts as 0, so the round still settles and nothing is credited.
+    const sinceRound = Date.now() - (room.roundAt || room.dealtAt || 0);
+    if (points > 0 && sinceRound < minFinishMs(room.gameId)) {
+      console.warn(`Room ${room.code}: ${room.gameId} score ${points} ${sinceRound} ms after the round (floor ${minFinishMs(room.gameId)} ms) counted as 0`);
+      points = 0;
+    }
+    room.scores[uid] = points;
     // Play time breaks equal-score ties (fastest wins); junk values count as slowest. A claimed
     // time can't undercut the real time since the deal (minus the intro), so 0 ms can't win ties.
     const ms = Number(elapsedMs);
@@ -1182,7 +1272,7 @@ io.on("connection", (socket) => {
   socket.on("reportProgress", ({ code, round, total } = {}) => {
     const room = rooms.get(code);
     const uid = uidOf(socket);
-    if (!room || !uid || !room.members.includes(uid)) return;
+    if (!room?.members.includes(uid)) return roomGone(uid, code);
     const int = (v) => Math.min(Math.max(Math.floor(Number(v)) || 0, 0), 1000);
     othersOf(room, uid).forEach((m) => toUid(m, "opponentProgress", { id: publicIdOf(uid, m), username: nameOf(uid), round: int(round), total: int(total) }));
   });
@@ -1193,11 +1283,13 @@ io.on("connection", (socket) => {
   const propose = (type, code, game) => {
     const room = rooms.get(code);
     const uid = uidOf(socket);
-    if (!room || !uid || !room.members.includes(uid)) return;
+    if (!room?.members.includes(uid)) return roomGone(uid, code);
     // A lobby starts through startRoomNow (which enforces the game's minimum players).
     if (room.phase === "lobby") return;
     // Friend rooms are run by their host (restartRoom); the handshake is for random 1v1 rooms.
     if (room.type === "friend") return;
+    // A decided turn game whose result is still held (turnGames endTTT): no rematch before it is out.
+    if (room.turn?.settling) return;
 
     // If someone else already has a proposal open, treat this as an accept.
     if (room.proposal && room.proposal.fromUid !== uid) {
@@ -1253,7 +1345,8 @@ io.on("connection", (socket) => {
   socket.on("respondProposal", ({ code, accept } = {}) => {
     const room = rooms.get(code);
     const uid = uidOf(socket);
-    if (!room || !room.proposal || !uid || !room.members.includes(uid)) return;
+    if (!room?.members.includes(uid)) return roomGone(uid, code);
+    if (!room.proposal) return;
     if (room.proposal.fromUid === uid) return; // can't answer your own
     if (accept) {
       registerAccept(room, uid);
@@ -1267,7 +1360,8 @@ io.on("connection", (socket) => {
   socket.on("cancelProposal", ({ code } = {}) => {
     const room = rooms.get(code);
     const uid = uidOf(socket);
-    if (!room || !room.proposal || room.proposal.fromUid !== uid) return;
+    if (!room?.members.includes(uid)) return roomGone(uid, code);
+    if (!room.proposal || room.proposal.fromUid !== uid) return;
     clearProposal(room);
     othersOf(room, uid).forEach((m) => toUid(m, "proposalCancelled", {}));
   });

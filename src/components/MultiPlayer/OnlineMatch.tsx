@@ -4,7 +4,8 @@ import { useSelector } from "react-redux";
 import "../../styles/Multiplayer.css";
 import { playerKey, useMultiplayer } from "../../context/MultiplayerContext";
 import { useModal } from "../../context/ModalContext";
-import { renderGame } from "../../Game Renderers/RenderGame";
+import { renderGame, preloadGameRenderer } from "../../Game Renderers/RenderGame";
+import ErrorBoundary from "../ErrorBoundary";
 import { popIn, swap as swapVariants } from "../../motion/variants";
 import { CourtLoader } from "../ui";
 import SessionTimer from "../ui/SessionTimer";
@@ -61,6 +62,10 @@ export default function OnlineMatch() {
   // Feeds the score-then-time tiebreak and the on-screen session timer.
   const startRef = useRef<number>(Date.now());
   const [playStartedAt, setPlayStartedAt] = useState<number>();
+  // The match's board is its own chunk: fetch it while the search / VS card is on screen (and again for a
+  // switched game), so the round never waits on it.
+  const matchGameId = mp.game?.id;
+  useEffect(() => { void preloadGameRenderer(matchGameId); }, [matchGameId]);
   useEffect(() => {
     if (mp.phase === "playing") {
       startRef.current = Date.now();
@@ -144,7 +149,9 @@ export default function OnlineMatch() {
     body = (
       <motion.div key="playing" {...swap} className="om-stage om-stage--play">
         {mp.gameData || mp.turnState ? (
-          renderGame({
+          // A renderer that throws is replaced by a short notice; the match controls below still lead out.
+          <ErrorBoundary inline>
+          {renderGame({
             gameId: mp.game?.id,
             // Turn games carry no round data (state comes via `turn`); renderers tolerate [].
             gameData: mp.gameData ?? EMPTY_ROUND,
@@ -154,7 +161,10 @@ export default function OnlineMatch() {
             turn: mp.turnState,
             onTurnAction: sendTurnAction,
             multiplayer: true,
-          })
+            // Normally unused: the board's chunk is preloaded from the search / VS card on.
+            fallback: <CourtLoader label="Loading the game..." scale={0.8} />,
+          })}
+          </ErrorBoundary>
         ) : (
           <CourtLoader label="Loading the game..." scale={0.8} />
         )}

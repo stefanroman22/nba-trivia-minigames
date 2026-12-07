@@ -141,9 +141,12 @@ function PlayOffSeries({
                 {i === 1 && (
                   <span className="font-display" style={{ fontSize: 13, color: "var(--muted)", alignSelf: "center" }}>VS</span>
                 )}
+                {/* aria-disabled, not disabled: disabling the focused button would drop keyboard
+                    focus to the page after every pick. handlePickWinner ignores clicks while locked. */}
                 <motion.button
+                  type="button"
                   onClick={() => handlePickWinner(t.name)}
-                  disabled={showWinner}
+                  aria-disabled={showWinner || undefined}
                   whileHover={!reduce && !showWinner ? { y: -2 } : undefined}
                   whileTap={!reduce && !showWinner ? { scale: 0.96 } : undefined}
                   style={pickStyle(t.name)}
@@ -168,6 +171,8 @@ function PlayOffSeries({
               </div>
             ))}
           </div>
+          {/* The verdict for screen readers (the popup's slot is aria-hidden); visually hidden, out of flow. */}
+          <span className="sr-only" role="status" aria-live="polite">{feedback?.text ?? ""}</span>
         </div>
       </GameFrame.Board>
 

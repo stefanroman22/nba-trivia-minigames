@@ -4,13 +4,15 @@ name: Logic live probes
 # run.mjs fails on any refused write), no browser, no stack, no accounts. Spec: docs/superpowers/specs/
 # 2026-10-15-checks-prod-logic-design.md §7. Runs on main (the default branch), so the catalogue and origins the probes
 # read are what the live site runs.
-#   pass                         → nothing posted, state cleared
-#   a failing check              → one Slack line (general = #pipeline); no card the first time it fails
-#   the same check failing in two consecutive runs → Slack line + scripted triage (lib/live-triage.mjs, no agent) of
-#                                  those checks only → findings (owner ci) → notion-push --checker logic --target main
-#                                  (deduped by Source: a later failure comments on the open card instead of a new one)
-#                                  → channel block-run: the card's services are blocked for UI check (spec §7)
-#   infra (exit 2, or exit 1 with no failing check: guard mismatch, crash) → "logic-live infra: …" Slack line, no cards
+#   pass                         → state cleared
+#   a failing check              → no ticket the first time it fails
+#   the same check failing in two consecutive runs → scripted triage (lib/live-triage.mjs, no agent) of those checks
+#                                  only → findings (owner ci) → board-push --checker logic --target main: a board ticket
+#                                  (deduped by source: a later failure comments on the open ticket instead of a new one)
+#                                  → channel block-run: the ticket's services are blocked for UI check (spec §7)
+#   infra (exit 2, or exit 1 with no failing check: guard mismatch, crash) → no ticket
+# Every run ends with one run record on the board (division checks, name logic-live; docs/team/BOARD.md) that says
+# which of these happened. Nothing reaches the owner: tickets go to the pipeline.
 # The failing ids per run (logic-live-state.json), the channel and the cards ledger live in the checks state store
 # (branch checks-state, scripts/check-core/lib/state-store.mjs): pulled first, pushed last (3-way merge, fast-forward
 # only), shared with the weekly run (checks-weekly.yml, or the PC's task), so a live block reaches the next UI check.
@@ -22,7 +24,7 @@ concurrency:
   group: logic-live
   cancel-in-progress: false
 permissions:
-  contents: write # the checks-state branch only
+  contents: write # the checks-state and team-state branches only
 jobs:
   live:
     runs-on: ubuntu-latest
@@ -60,22 +62,16 @@ jobs:
           URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/logic-check/lib/live-triage.mjs state --exit "$EXIT" --file .ui-check/logic-live-state.json --run "$RUN" --url "$URL"
 
-      - name: Slack line
-        if: steps.state.outputs.action != 'none'
-        env:
-          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
-          LINE: ${{ steps.state.outputs.line }}
-        run: node scripts/slack.mjs post-text general "$LINE"
-
-      - name: Findings and Notion cards (second consecutive failure)
+      - name: Findings and tickets (second consecutive failure)
+        id: cards
         if: always() && steps.state.outputs.action == 'cards'
         env:
-          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          TEAM_STATE_TOKEN: ${{ github.token }}
           RUN: ${{ steps.probe.outputs.run }}
           CARDS: ${{ steps.state.outputs.cards }}
         run: |
           node scripts/logic-check/lib/live-triage.mjs triage --run "$RUN" --ids "$CARDS"
-          node scripts/check-core/notion-push.mjs --run "$RUN" --checker logic --target main
+          node scripts/check-core/board-push.mjs --run "$RUN" --checker logic --target main
           node scripts/check-core/lib/channel.mjs block-run --run "$RUN"
 
       - name: Push the state store
@@ -89,6 +85,26 @@ jobs:
         env:
           RUN: ${{ steps.probe.outputs.run }}
         run: cat ".ui-check/runs/$RUN/digest.md" >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Run record
+        if: always()
+        env:
+          TEAM_STATE_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ steps.state.outputs.outcome }}
+          ACTION: ${{ steps.state.outputs.action }}
+          IDS: ${{ steps.state.outputs.ids }}
+          CARDS: ${{ steps.cards.outcome }}
+        run: |
+          n=$(printf '%s' "$IDS" | tr ',' '\n' | grep -c . || true)
+          case "$OUTCOME" in
+            pass) status=ok; text="The live site passed every read-only check.";;
+            fail) status=ok
+              if [ "$ACTION" = cards ] && [ "$CARDS" = success ]; then text="$n live check(s) failed twice in a row, so a ticket was filed for the pipeline."
+              elif [ "$ACTION" = cards ]; then status=partial; text="$n live check(s) failed twice in a row, but the ticket could not be filed; the next run in six hours tries again."
+              else text="$n live check(s) failed for the first time; a ticket is filed if they fail again in six hours."; fi;;
+            *) status=failed; text="The live checks could not run against the site; the next run in six hours tries again.";;
+          esac
+          node scripts/check-core/lib/team-state.mjs run --division checks --name logic-live --status "$status" --summary "$text" --count failing="$n"
 
       - name: Fail the job when the probes did not pass
         if: steps.probe.outputs.exit != '0'

@@ -7,10 +7,13 @@
 //   3. `railway up --ci --service <id>` from multiplayer_server/ (RAILWAY_TOKEN = a project token of the production
 //      environment; the service is RAILWAY_SERVICE, else the project's only service, found through Railway's API);
 //   4. /health answers from a NEW instance (uptime shorter than the time since the deploy started);
-//   5. report: a comment on every card whose Commit is in the push (scripts/notion.mjs find-by-commit) and one line in
-//      #pipeline. Without RAILWAY_TOKEN it reports that and exits 1.
+//   5. report: a comment on every ticket whose commit is in the push (scripts/board.mjs find-by-commit); a deploy that
+//      worked is a note in the team's run record, one that failed an inbox item for the owner (scripts/notify.mjs).
+//      Without RAILWAY_TOKEN it reports that and exits 1.
 //   node scripts/team/relay-deploy.mjs --sha <sha> [--before <sha>] [--run-url <url>] [--idle-wait-min 10] [--dry-run]
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -32,7 +35,7 @@ export function frontendState(statuses) {
 export const isNewInstance = (health, since, now = Date.now()) =>
   !!health && health.ok === true && Number.isFinite(health.uptimeS) && health.uptimeS * 1000 < now - since;
 
-/** The one-line report of a deploy (Notion comment and Slack). */
+/** The one-line report of a deploy (ticket comment, and a note or an inbox item). */
 export function reportLine(r) {
   const at = `${String(r.sha).slice(0, 7)}${r.runUrl ? ` · ${r.runUrl}` : ''}`;
   if (r.ok) return `🚀 relay deployed (${at}): new instance up${r.uptimeS != null ? `, uptime ${r.uptimeS}s` : ''}${r.liveRooms ? ` · deployed with ${r.liveRooms} live room(s) after the idle wait` : ''}`;
@@ -88,8 +91,8 @@ async function serviceId(log) {
   return services[0].id;
 }
 
-function notion(...a) {
-  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'notion.mjs'), ...a], { cwd: ROOT, encoding: 'utf8' });
+function board(...a) {
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'board.mjs'), ...a], { cwd: ROOT, encoding: 'utf8' });
   if (r.status !== 0) throw new Error((r.stderr || r.stdout || '').trim().split('\n').pop());
   return r.stdout.trim();
 }
@@ -100,15 +103,20 @@ function report(r, { before, dryRun, log }) {
   if (dryRun) return;
   const range = before && !/^0+$/.test(before) ? `${before}..${r.sha}` : `${r.sha}~1..${r.sha}`;
   const shas = spawnSync('git', ['rev-list', '--max-count=50', range], { cwd: ROOT, encoding: 'utf8' }).stdout.split(/\s+/).filter(Boolean);
-  if (process.env.NOTION_TOKEN) {
-    try {
-      for (const c of JSON.parse(notion('find-by-commit', ...(shas.length ? shas : [r.sha])) || '[]')) { notion('comment', c.id, line); log(`commented on card ${c.id}`); }
-    } catch (e) { log(`notion report failed: ${e.message}`); }
-  }
-  if (process.env.SLACK_BOT_TOKEN) {
-    const s = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'slack.mjs'), 'post-text', 'general', '-'], { cwd: ROOT, input: line, encoding: 'utf8' });
-    if (s.status !== 0) log(`slack report failed: ${(s.stderr || '').trim().split('\n').pop()}`);
-  }
+  let tickets = [];
+  try {
+    tickets = JSON.parse(board('find-by-commit', ...(shas.length ? shas : [r.sha])) || '[]');
+    for (const c of tickets) { board('comment', c.id, line); log(`commented on ticket ${c.id}`); }
+  } catch (e) { log(`board report failed: ${e.message}`); }
+  const notify = (...a) => spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'notify.mjs'), ...a], { cwd: ROOT, encoding: 'utf8' });
+  if (r.ok) { notify('note', '--division', 'team', line); return; }
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'relay-deploy-'));
+  const file = path.join(dir, 'item.json');
+  writeFileSync(file, JSON.stringify({ kind: 'failed', division: 'team', ticket: tickets.length === 1 ? tickets[0].id : null,
+    title: `Relay deploy of ${String(r.sha).slice(0, 7)} failed`, why: `${r.error}. The production frontend may be ahead of the relay until it is deployed.`, look: r.runUrl || null }));
+  const s = notify('needs-you', file);
+  if (s.status !== 0) log(`inbox item failed: ${(s.stderr || '').trim().split('\n').pop()}`);
+  rmSync(dir, { recursive: true, force: true });
 }
 
 async function main(argv) {

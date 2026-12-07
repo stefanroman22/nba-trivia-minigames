@@ -2,10 +2,10 @@ UI check run 20261014-1153x (prod build · code c58db03) found 2 open finding(s)
 ## Findings
 ### UIC-20261014-1153-001 · Masked stranger "Player" still shows a permanent player ID (VS intro)
 blocker · backend · security · route /series-winner · viewports pairA, pairB, pairC, pairD · state: 1v1 random match, searching / match found; both players
-Current: The 1v1 opponent is shown as "Player" (teen masking) but the card still prints the #ID (#G8RW2B / #RG8H3M), which lets anyone find and friend-request a masked teen.
+Current: left out: the board is public; reproduce it from the acceptance checks and the files below
 Expected: A masked stranger shows no #ID tag on any online surface (intro, results).
 Evidence: check MP-MATCH-01 · opponent tag #G8RW2B shown next to Player · selector .om-matchup .om-pc-tag
-![UIC-20261014-1153-001 MP-MATCH-01](/runs/20261014-1153x/sheets/MP-MATCH-01.jpg)
+- evidence image (run dir): /runs/20261014-1153x/sheets/MP-MATCH-01.jpg
 - shot (run dir): shots/MP-MATCH-01/mp@pairA-host-host-searching.jpg
 Files:
 - multiplayer_server/src/index.js:206 — publicUser masks username and photo but still sends the permanent id
@@ -22,10 +22,10 @@ Acceptance:
 - verify: node scripts/ui-check/verify.mjs UIC-20261014-1153-001 --from <attached findings.json> --mode dev
 ### UIC-20261014-1153-002 · Masked stranger "Player" still shows a permanent player ID (results)
 blocker · backend · security · route /series-winner · viewports pairA, pairB, pairC, pairD · state: 1v1 random match, results; both players
-Current: The 1v1 opponent is shown as "Player" (teen masking) but the card still prints the #ID (#G8RW2B / #RG8H3M), which lets anyone find and friend-request a masked teen.
+Current: left out: the board is public; reproduce it from the acceptance checks and the files below
 Expected: A masked stranger shows no #ID tag on any online surface (intro, results).
 Evidence: check MP-RESULT-01 · opponent tag #G8RW2B shown next to Player · selector .om-stage--results .om-pc-tag
-![UIC-20261014-1153-002 MP-RESULT-01](/runs/20261014-1153x/sheets/MP-RESULT-01.jpg)
+- evidence image (run dir): /runs/20261014-1153x/sheets/MP-RESULT-01.jpg
 - shot (run dir): shots/MP-RESULT-01/mp@pairA-host-playing.jpg
 Files:
 - multiplayer_server/src/index.js:206 — publicUser masks username and photo but still sends the permanent id

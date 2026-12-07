@@ -27,6 +27,7 @@ import type { AppDispatch, RootState } from "../store";
 import { applyAward, type AwardReceipt } from "../store/userSlice";
 import { getAccessToken, refreshSession } from "../utils/Api";
 import { BAN_CODE, reportBan } from "../utils/ban";
+import { askLeaveRoom, isRoomHost } from "../utils/roomLeave";
 import { isAccessTokenExpired } from "../utils/session";
 import type { Game, GameData, PlayerInfo } from "../types/types";
 import type { AnswerReview } from "../types/review";
@@ -649,15 +650,6 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(id);
   }, [mp.notice]);
 
-  // ---- Make sure the right game page is mounted once a room is live (also
-  //      moves everyone when the host changes the lobby's game). ----
-  useEffect(() => {
-    if (mp.phase === "idle" || !mp.game?.urlPath) return;
-    if (pathname !== mp.game.urlPath) {
-      navigate(mp.game.urlPath, { state: { id: mp.game.id } });
-    }
-  }, [mp.code, mp.phase, mp.game, pathname, navigate]);
-
   // Before any online action: signed in, and a live connection. A socket the server dropped (or a
   // network blip after which socket.io gave up) is reconnected here rather than failing silently.
   // Callers switch the UI to its busy state FIRST and await this behind it: a click must answer
@@ -745,6 +737,39 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
     dispatch({ t: "RESET" });
   }, []);
   const clearNotice = useCallback(() => dispatch({ t: "CLEAR_NOTICE" }), []);
+
+  // ---- Keep the room's game page mounted: a room that goes live elsewhere, or a host who changes
+  //      the lobby's game, moves the player to that page. A page the player left on their own
+  //      (browser Back, a footer link: controls that don't go through useRoomGuard) is not undone:
+  //      searching and "Match ended" simply leave; a live room or match asks first, and only "Stay"
+  //      returns to the game. ----
+  const roomPageRef = useRef<{ room: string; path: string } | null>(null);
+  const askingLeaveRef = useRef(false);
+  useEffect(() => {
+    if (mp.phase === "idle" || !mp.game?.urlPath) { roomPageRef.current = null; return; }
+    if (askingLeaveRef.current) return; // the leave question is open: its answer decides
+    const target = mp.game.urlPath;
+    const room = `${mp.code ?? ""}|${target}`;
+    const prev = roomPageRef.current;
+    roomPageRef.current = { room, path: pathname };
+    if (pathname === target) return;
+    // Same room, same game, and the player was on its page a moment ago: they left it themselves.
+    const leftByPlayer = prev !== null && prev.room === room && prev.path === target;
+    if (!leftByPlayer) {
+      navigate(target, { state: { id: mp.game.id } });
+      return;
+    }
+    if (mp.phase === "searching" || mp.phase === "ended") { leaveMatch(); return; }
+    askingLeaveRef.current = true;
+    const s = mpRef.current;
+    const host = isRoomHost({ phase: s.phase, roomType: s.roomType, role: s.role, hostUid: s.lobby?.hostUid }, userRef.current);
+    void askLeaveRoom(s.phase, s.roomType, host).then((ok) => {
+      askingLeaveRef.current = false;
+      if (ok) { leaveMatch(); return; }
+      const now = mpRef.current;
+      if (now.phase !== "idle" && now.game?.urlPath) navigate(now.game.urlPath, { state: { id: now.game.id } });
+    });
+  }, [mp.code, mp.phase, mp.game, pathname, navigate, leaveMatch]);
 
   const value = useMemo<MultiplayerContextValue>(() => ({
     mp, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame,

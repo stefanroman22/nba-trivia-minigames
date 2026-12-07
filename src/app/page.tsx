@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Landpage from "../views/Landpage";
 import JsonLd from "../components/JsonLd";
+import AdsLoader from "../components/AdsLoader";
+import { ADS_ENABLED, ADSENSE_PUB_ID } from "../configurations/ads";
 import { visibleGames } from "../utils/GameUtils";
 import {
   LOGO_URL, ORG_ID, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL, WEBSITE_ID,
@@ -40,6 +42,8 @@ export default function HomePage() {
     <>
       <JsonLd data={homeJsonLd} />
       <Landpage />
+      {/* The AdSense tag, on the pages with ad slots only; nothing at all while ads are off. */}
+      {ADS_ENABLED && ADSENSE_PUB_ID ? <AdsLoader pubId={ADSENSE_PUB_ID} /> : null}
     </>
   );
 }

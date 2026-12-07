@@ -2,7 +2,8 @@ name: Relay deploy
 # Every push to main that changes multiplayer_server/ (a shipped pipeline card, a promotion, a hotfix) deploys the
 # Railway relay: after the production frontend of that commit is live, once live rooms drain (10 min at most), with
 # `railway up` (secret RAILWAY_TOKEN: a project token of the production environment). It checks /health answers from
-# the new instance and reports on the card(s) whose Commit is in the push and in #pipeline. scripts/team/relay-deploy.mjs.
+# the new instance and reports on the board: a comment on the ticket(s) whose commit is in the push, a note in the team's
+# run record when it worked, an inbox item for the owner when it did not. scripts/team/relay-deploy.mjs.
 on:
   push:
     branches: [main]
@@ -16,13 +17,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
-      contents: read
+      contents: write # the board branch team-state only (board.mjs / notify.mjs push it with the checkout's token)
       statuses: read
     env:
       RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
       RAILWAY_SERVICE: ${{ vars.RAILWAY_SERVICE }}
-      NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
-      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5

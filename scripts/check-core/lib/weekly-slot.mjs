@@ -1,25 +1,25 @@
 #!/usr/bin/env node
-// The weekly checks slot: Sundays 02:00 Europe/Paris wall-clock time, DST-correct (CET in winter, CEST in summer).
-// GitHub's cron is UTC and fires late (minutes, sometimes an hour or more, at the start of an hour under load) or not at
-// all, so .github/workflows/checks-weekly.yml schedules three UTC crons ahead of the slot and lets planStart() decide:
-//   wait  the slot is 0-45 min ahead: set up, then sleep until it (the run starts on the minute)
-//   now   the slot passed less than 3 h ago (a late trigger, or the backup cron 30 min after the slot); the store's
-//         "already ran since Sunday 00:00" check (state.mjs weekly-status, then the run's lease) skips a duplicate
-//   skip  more than 45 min ahead (the other DST variant's cron) or more than 3 h late, or not a weekend
+// The weekly checks slot: Sundays 02:00 Europe/Paris wall-clock time, DST-correct (CET in winter, CEST in summer), and
+// the decision a scheduled trigger of .github/workflows/checks-weekly.yml makes (lib/period.mjs): a week's period starts
+// at its slot, and a trigger runs whenever it arrives unless the store (weekly.json on checks-state) shows a run of that
+// period that finished ok, or one in flight. GitHub fires this repo's crons 3-23 h late, so there is no start-time
+// window any more (the old 45 min early / 180 min late gate skipped the weeks whose triggers all came late).
 // The slot of a DST-change Sunday: the first instant whose Paris wall clock reads ≥ 02:00 — 02:00 CEST (00:00 UTC) on
 // the last Sunday of October (02:00 happens twice), 03:00 CEST (01:00 UTC) on the last Sunday of March (02:00 never
 // happens).
 //   node scripts/check-core/lib/weekly-slot.mjs plan --event <schedule|workflow_dispatch|push> [--now <iso>]
-//       prints `run=true|false`, `wait=<seconds>`, `slot=<iso>`, `reason=<text>` (also to $GITHUB_OUTPUT)
-//   node scripts/check-core/lib/weekly-slot.mjs wait --until <iso>   sleeps until then (no-op when past)
+//        [--state-branch <name>] [--force]
+//       prints `run=true|false`, `slot=<iso>`, `status=free|busy|done|unknown`, `reason=<text>` (also to $GITHUB_OUTPUT).
+//       With --state-branch the store's weekly.json is read (no token needed: the branch is public); without it, or
+//       when the read fails, the plan says run and check-run.mjs's own lease decides.
 import { appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { planLines, planPeriod } from './period.mjs';
 
 export const TZ = 'Europe/Paris';
 const MIN = 60_000;
-export const EARLY_MAX_MIN = 45;
-export const LATE_MAX_MIN = 180;
+const DAY = 1440 * MIN;
 
 const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short' });
 
@@ -45,14 +45,24 @@ export function weekendSlot(now) {
   const p = parisParts(now);
   if (p.wd !== 0 && p.wd !== 6) return null;
   // The Sunday: today, or tomorrow on a Saturday (noon UTC + 1 day keeps the date arithmetic off the DST edges).
-  const sunday = p.wd === 0 ? p : parisParts(Date.UTC(p.y, p.m - 1, p.d, 12) + 1440 * MIN);
+  const sunday = p.wd === 0 ? p : parisParts(Date.UTC(p.y, p.m - 1, p.d, 12) + DAY);
   return slotOn(sunday.y, sunday.m, sunday.d);
 }
 
-/** The most recent Sunday 00:00 Paris time at or before `now` (the start of the week the store's dedupe counts). */
+/** The latest slot at or before `now`: the start of the weekly checks' period `now` belongs to. */
+export function weekStart(now) {
+  const p = parisParts(now);
+  const s = parisParts(Date.UTC(p.y, p.m - 1, p.d, 12) - p.wd * DAY); // this week's Sunday (Paris date)
+  const slot = slotOn(s.y, s.m, s.d);
+  if (slot <= now) return slot;
+  const prev = parisParts(Date.UTC(s.y, s.m - 1, s.d, 12) - 7 * DAY);
+  return slotOn(prev.y, prev.m, prev.d);
+}
+
+/** The most recent Sunday 00:00 Paris time at or before `now` (the SEO agent's week boundary, scripts/seo/lib/ledger.mjs). */
 export function lastSundayMidnight(now) {
   const p = parisParts(now);
-  const noon = Date.UTC(p.y, p.m - 1, p.d, 12) - p.wd * 1440 * MIN;
+  const noon = Date.UTC(p.y, p.m - 1, p.d, 12) - p.wd * DAY;
   const s = parisParts(noon);
   for (let t = Date.UTC(s.y, s.m - 1, s.d) - 180 * MIN; t <= Date.UTC(s.y, s.m - 1, s.d, 3); t += 15 * MIN) {
     const q = parisParts(t);
@@ -61,37 +71,46 @@ export function lastSundayMidnight(now) {
   throw new Error('weekly-slot: no Sunday midnight');
 }
 
-/** → { run, waitSec, slot (ms|null), reason }. Only a `schedule` event is gated; any other event runs now. */
-export function planStart({ event, now = Date.now() }) {
-  if (event !== 'schedule') return { run: true, waitSec: 0, slot: null, reason: `${event}: runs now` };
-  const slot = weekendSlot(now);
-  if (slot === null) return { run: false, waitSec: 0, slot: null, reason: 'not a weekend in Paris' };
-  const ahead = slot - now;
-  if (ahead > EARLY_MAX_MIN * MIN) return { run: false, waitSec: 0, slot, reason: `slot ${Math.round(ahead / MIN)} min ahead: the cron nearer to it runs it` };
-  if (ahead >= 0) return { run: true, waitSec: Math.ceil(ahead / 1000), slot, reason: `slot in ${Math.round(ahead / MIN)} min` };
-  if (-ahead <= LATE_MAX_MIN * MIN) return { run: true, waitSec: 0, slot, reason: `slot passed ${Math.round(-ahead / MIN)} min ago (late trigger or backup cron)` };
-  return { run: false, waitSec: 0, slot, reason: `slot passed ${Math.round(-ahead / MIN)} min ago: too late` };
+/**
+ * One trigger's plan → { run, slot (ms), status, reason }. `weekly`: the store's weekly.json ({ lease, runs }), or null
+ * when not read. Every event is decided the same way (a manual run of a week that already ran ok skips too, unless
+ * `force`; the workflow's push test passes force).
+ */
+export function planStart({ event, now = Date.now(), weekly = null, force = false }) {
+  return planPeriod({ event, now, latestSlot: weekStart, doc: weekly, force });
 }
 
 function arg(argv, name) { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const argv = process.argv.slice(2);
-  if (argv[0] === 'plan') {
-    const now = arg(argv, '--now') ? Date.parse(arg(argv, '--now')) : Date.now();
-    const p = planStart({ event: arg(argv, '--event') || 'workflow_dispatch', now });
-    const lines = [`run=${p.run}`, `wait=${p.waitSec}`, `slot=${p.slot === null ? '' : new Date(p.slot).toISOString()}`, `until=${new Date(now + p.waitSec * 1000).toISOString()}`, `reason=${p.reason}`];
-    for (const l of lines) console.log(l);
-    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, lines.join('\n') + '\n');
-  } else if (argv[0] === 'wait') {
-    const until = Date.parse(arg(argv, '--until') || '');
-    if (!Number.isFinite(until)) { console.error('weekly-slot: wait --until <iso>'); process.exit(2); }
-    const ms = until - Date.now();
-    console.log(ms > 0 ? `weekly-slot: sleeping ${Math.round(ms / 1000)} s until ${new Date(until).toISOString()}` : 'weekly-slot: slot reached, starting now');
-    if (ms > 0) await new Promise((r) => setTimeout(r, ms));
-    console.log(`weekly-slot: start ${new Date().toISOString()}`);
-  } else {
-    console.error('usage: weekly-slot.mjs plan --event <name> [--now <iso>] | wait --until <iso>');
+/** The store's weekly.json, or null when the branch cannot be read (logged). */
+async function readWeekly(branch) {
+  try {
+    const { readStore, storeGit } = await import('./state-store.mjs');
+    const { sha, files } = readStore(storeGit({ branch }));
+    if (!sha || !files['weekly.json']) return { lease: null, runs: [] };
+    return JSON.parse(String(files['weekly.json']).replace(/^﻿/, ''));
+  } catch (e) {
+    console.log(`weekly-slot: store ${branch} not read (${String(e.message).split('\n')[0]})`);
+    return null;
+  }
+}
+
+async function cli(argv) {
+  if (argv[0] !== 'plan') {
+    console.error('usage: weekly-slot.mjs plan --event <name> [--now <iso>] [--state-branch <name>] [--force]');
     process.exit(2);
   }
+  const now = arg(argv, '--now') ? Date.parse(arg(argv, '--now')) : Date.now();
+  const branch = arg(argv, '--state-branch');
+  const weekly = branch ? await readWeekly(branch) : null;
+  const p = planStart({ event: arg(argv, '--event') || 'workflow_dispatch', now, weekly, force: argv.includes('--force') });
+  const lines = planLines(p);
+  for (const l of lines) console.log(l);
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, lines.join('\n') + '\n');
+}
+
+// Not a top-level await: state-store.mjs imports this module, so it must finish evaluating before readWeekly's dynamic
+// import of state-store can (a top-level await here deadlocks that cycle: Node exits 13, "unsettled top-level await").
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  cli(process.argv.slice(2)).catch((e) => { console.error(e); process.exit(1); });
 }

@@ -48,6 +48,10 @@ const NAMES = [
   { id: 9, full_name: "Hakeem Olajuwon", aliases: [] },
   { id: 10, full_name: "Eddie Johnson", aliases: [] },
   { id: 11, full_name: "Eddie Johnson", aliases: [] },
+  // A father and son (A-15): "Gary Payton" must stay the father even on a square only the son fits.
+  { id: 12, full_name: "Gary Payton", aliases: [] },
+  { id: 13, full_name: "Gary Payton II", aliases: [] },
+  { id: 14, full_name: "Bobby Portis Jr.", aliases: [] },
 ];
 
 // 3x3 board, row-major. cell4 also accepts id 3 (Shaquille O'Neal) besides
@@ -186,6 +190,7 @@ async function simTicTacToe() {
     5: "Larry Bird",      // TTT_VALID[5] = [2,8]
   };
   const plan = { Alice: [0, 1, 2], Bob: [3, 5] };
+  settled = null;
   let guard = 0;
   while (!st.winnerUid && !st.draw && guard++ < 12) {
     const uid = st.turnUid;
@@ -201,8 +206,25 @@ async function simTicTacToe() {
   line(`\nBoard owners: [${room.turn.state.board.map((c) => (c ? c.ownerUid[0] : "·")).join(" ")}]`);
   line(`winnerUid: ${room.turn.state.winnerUid}   draw: ${room.turn.state.draw}`);
   line(`final scores: ${JSON.stringify(room.scores)}`);
+
+  // A-12: the loser must see the final board before the results replace it. Both players got the
+  // final turnState (winner set), and the match is NOT settled in the same tick: it waits the
+  // client's own end hold (TicTacToe.tsx, 1800 ms), then settles once.
+  const hold = turnGames._test.TTT_END_HOLD_MS;
+  const finalSeen = room.members.every((m) => room._last[m]?.winnerUid === "Alice");
+  const notYet = settled === null && room.phase !== "results";
+  line(`final board sent to both before the results: ${finalSeen ? "PASS" : "FAIL"}`);
+  line(`results held after the final board (hold ${hold} ms): ${notYet ? "PASS" : "FAIL"}`);
+  await new Promise((r) => setTimeout(r, hold - 300));
+  const stillHeld = settled === null;
+  line(`still held ${hold - 300} ms later: ${stillHeld ? "PASS" : "FAIL"}`);
+  await new Promise((r) => setTimeout(r, 400));
+  const settledOnce = settled != null && settled.find((x) => x.uid === "Alice")?.outcome === "win";
+  line(`settled (Alice wins) once the hold is over: ${settledOnce ? "PASS" : "FAIL"}`);
+  holdOk = finalSeen && notYet && stillHeld && settledOnce && hold === 1800;
   return !!room.turn.state.winnerUid;
 }
+let holdOk = false;
 
 // ===================================================== ID-LOOKUP VALIDATION
 // A fresh room, exercising handleTTT's answer validation directly:
@@ -247,6 +269,78 @@ async function simTTTValidation() {
   line(`both Eddie Johnsons on the board: ${namesakes ? "PASS" : "FAIL"}`);
 
   return canonicalised && usedRejected && unknownRejected && namesakes;
+}
+
+// ========================================================= NAME PRECEDENCE
+// A-15: an exact full name wins outright, as the site's resolveIds does. "Gary Payton" on a square
+// only Gary Payton II fits is wrong (it used to be accepted as the son); "Gary Payton II" is right,
+// and a name typed without its suffix still finds the only player it can mean ("Bobby Portis").
+async function simTTTNames() {
+  line("\n================ TIC-TAC-TOE (exact names first) ================");
+  const room = makeRoom(555555, ["Lou", "Max"], "tictactoe");
+  const helpers = makeHelpers(room);
+  await turnGames.init(room, helpers);
+  const st = room.turn.state;
+  room.turn.valid = room.turn.valid.map((v, cell) => (cell === 0 ? [13] : cell === 2 ? [14] : v));
+  line(`${st.turnUid} claims cell 0 (only Gary Payton II fits) with "Gary Payton"`);
+  turnGames.handleAction(room, st.turnUid, { type: "claim", cell: 0, playerName: "Gary Payton" }, helpers);
+  const fatherRefused = st.board[0] === null;
+  line(`"Gary Payton" refused: ${fatherRefused ? "PASS" : "FAIL"}`);
+  turnGames.handleAction(room, st.turnUid, { type: "claim", cell: 0, playerName: "Gary Payton II" }, helpers);
+  const sonTaken = st.board[0]?.playerId === 13;
+  line(`"Gary Payton II" accepted: ${sonTaken ? "PASS" : "FAIL"}`);
+  turnGames.handleAction(room, st.turnUid, { type: "claim", cell: 2, playerName: "Bobby Portis" }, helpers);
+  const suffixless = st.board[2]?.playerId === 14;
+  line(`"Bobby Portis" still finds Bobby Portis Jr.: ${suffixless ? "PASS" : "FAIL"}`);
+  turnGames.clearTimers(room);
+  return fatherRefused && sonTaken && suffixless;
+}
+
+// ================================================================ STALEMATE
+// A-16: a duel nobody can or will finish ends as a draw instead of passing turns forever.
+//   1. four timeouts in a row (each player ran out the clock twice) -> draw; three, then a move, is not;
+//   2. a board where no square has a valid player left to place (and no steal can land) -> draw.
+async function simTTTStalemate() {
+  line("\n================ TIC-TAC-TOE (stalemates end) ================");
+  const hold = turnGames._test.TTT_END_HOLD_MS;
+
+  const idle = makeRoom(666666, ["Ned", "Ola"], "tictactoe");
+  const h1 = makeHelpers(idle);
+  await turnGames.init(idle, h1);
+  for (let i = 0; i < 3; i++) turnGames._test.onTimeout(idle, h1);
+  const notAfterThree = !idle.turn.state.draw;
+  turnGames.handleAction(idle, idle.turn.state.turnUid, { type: "claim", cell: 0, playerName: "Kobe Bryant" }, h1);
+  for (let i = 0; i < 3; i++) turnGames._test.onTimeout(idle, h1);
+  const moveResets = !idle.turn.state.draw;
+  settled = null;
+  turnGames._test.onTimeout(idle, h1);
+  const idleDraw = idle.turn.state.draw === true && idle.turn.state.winnerUid === null;
+  await new Promise((r) => setTimeout(r, hold + 100));
+  const idleScored = settled != null && settled.every((x) => x.score === 180 && x.outcome === "tie");
+  line(`no draw after 3 timeouts: ${notAfterThree ? "PASS" : "FAIL"}   a move resets the count: ${moveResets ? "PASS" : "FAIL"}`);
+  line(`4 timeouts in a row -> draw, settled 180/180 tie: ${idleDraw && idleScored ? "PASS" : "FAIL"}`);
+
+  // Every square accepts one player; square 8 only the one already on square 0. Once squares 0-7 are
+  // filled without a line, nobody can claim 8 and no steal can land (each square's only player is
+  // its occupant): the duel is over.
+  const dead = makeRoom(777777, ["Pam", "Quin"], "tictactoe");
+  const h2 = makeHelpers(dead);
+  await turnGames.init(dead, h2);
+  dead.turn.valid = [[1], [2], [3], [4], [5], [6], [7], [8], [1]];
+  const names = { 0: "Kobe Bryant", 1: "LeBron James", 2: "Shaq", 3: "Tim Duncan", 4: "Dirk Nowitzki", 5: "Kevin Garnett", 6: "Magic Johnson", 7: "Larry Bird" };
+  // Pam: 0 2 3 7, Quin: 1 4 5 6 -> no three in a row.
+  settled = null;
+  let beforeLast = null;
+  for (const cell of [0, 1, 2, 4, 3, 5, 7, 6]) {
+    if (cell === 6) beforeLast = dead.turn.state.draw;
+    turnGames.handleAction(dead, dead.turn.state.turnUid, { type: "claim", cell, playerName: names[cell] }, h2);
+  }
+  const s = dead.turn.state;
+  const deadDraw = beforeLast === false && s.draw === true && s.winnerUid === null && s.board[8] === null;
+  await new Promise((r) => setTimeout(r, hold + 100));
+  const deadScored = settled != null && settled.every((x) => x.score === 180);
+  line(`board with no legal move left -> draw (square 8 empty): ${deadDraw && deadScored ? "PASS" : "FAIL"}`);
+  return notAfterThree && moveResets && idleDraw && idleScored && deadDraw && deadScored;
 }
 
 // ================================================================= IMPOSTER
@@ -307,10 +401,15 @@ async function simImposter() {
 (async () => {
   const tttWin = await simTicTacToe();
   const validationOk = await simTTTValidation();
+  const namesOk = await simTTTNames();
+  const stalemateOk = await simTTTStalemate();
   const impDone = await simImposter();
   line("\n================ RESULT ================");
   line(`Tic-Tac-Toe reached a win        : ${tttWin ? "PASS" : "FAIL"}`);
+  line(`Final board held before results  : ${holdOk ? "PASS" : "FAIL"}`);
   line(`Id-lookup validation (all 3)     : ${validationOk ? "PASS" : "FAIL"}`);
+  line(`Exact names first                : ${namesOk ? "PASS" : "FAIL"}`);
+  line(`Stalemates end in a draw         : ${stalemateOk ? "PASS" : "FAIL"}`);
   line(`Imposter reached reveal          : ${impDone ? "PASS" : "FAIL"}`);
-  process.exit(tttWin && validationOk && impDone ? 0 : 1);
+  process.exit(tttWin && holdOk && validationOk && namesOk && stalemateOk && impDone ? 0 : 1);
 })();

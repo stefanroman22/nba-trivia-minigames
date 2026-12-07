@@ -1,7 +1,7 @@
 // node --test scripts/security/state.test.mjs — new / still open / resolved by fingerprint (lib/state.mjs).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { emptyState, markTicketed, parseState, reconcile, recordPr, seal, slotDone, unseal, addRun } from './lib/state.mjs';
+import { emptyState, mapTickets, markTicketed, parseState, reconcile, recordPr, seal, slotDone, unseal, addRun } from './lib/state.mjs';
 
 const KEY = 'test-key';
 const f = (fp, extra = {}) => ({ fingerprint: fp, tool: 'claude', rule: 'idor', category: 'idor', severity: 'high', confidence: 9, file: 'backend/x.py', snippet: 'Room.objects.get(pk=pk)', title: 't', ...extra });
@@ -88,4 +88,30 @@ test('slotDone, runs kept, parseState tolerates garbage', () => {
   assert.equal(slotDone(s, '2026-10-30T11:00:00.000Z'), true);
   assert.equal(slotDone(addRun(emptyState(), { id: 'r1', mode: 'weekly', slot: 'x', status: 'partial' }), 'x'), false);
   assert.deepEqual(parseState('not json'), emptyState());
+});
+
+test('mapTickets: board tickets by status; a Notion id takes the board ticket carrying its fingerprint, or counts as Done', () => {
+  const e = (fp, ticket, status = 'open') => ({ fp, tool: 'claude', status, ticket });
+  const prev = { ...emptyState(), entries: {
+    a: e('a', 't-20261201-open'), b: e('b', 't-20261201-done'),
+    c: e('c', '3be2cfb1c595816e9ff8fa0909d3641f'), d: e('d', '3be2cfb1c595816e9ff8fa0909d3641f'),
+    x: e('x', '11111111111111111111111111111111'), y: e('y', '22222222222222222222222222222222'),
+    z: e('z', 't-20261201-gone'), r: e('r', 'old', 'resolved'),
+  } };
+  const status = { 't-20261201-open': 'To Do', 't-20261201-done': 'Done' };
+  const board = {
+    isTicket: (id) => id.startsWith('t-'),
+    getCard: (id) => { if (!(id in status)) throw new Error('no such ticket'); return { status: status[id] }; },
+    findCards: (fps) => (fps.includes('d') ? [{ id: 't-20261207-moved', status: 'In Progress' }] : fps.includes('y') ? [{ id: 't-20261207-y', status: 'Done' }] : []),
+  };
+  const { state, doneTickets } = mapTickets(prev, board);
+  assert.deepEqual([...doneTickets].sort(), ['11111111111111111111111111111111', '22222222222222222222222222222222', 't-20261201-done']);
+  assert.equal(state.entries.c.ticket, 't-20261207-moved');
+  assert.equal(state.entries.d.ticket, 't-20261207-moved');
+  assert.equal(state.entries.z.ticket, 't-20261201-gone'); // unreadable: left as it is (still open)
+  assert.equal(state.entries.r.ticket, 'old');
+  assert.equal(prev.entries.c.ticket, '3be2cfb1c595816e9ff8fa0909d3641f'); // pure
+  // a re-reported finding whose Notion card has no board ticket is re-ticketed
+  const rec = reconcile(state, [{ fingerprint: 'x', tool: 'claude', title: 't' }], { doneTickets });
+  assert.deepEqual(rec.fresh.map((f) => f.fingerprint), ['x']);
 });

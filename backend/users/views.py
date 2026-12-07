@@ -13,7 +13,14 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.parsers import JSONParser, MultiPartParser, FormParser
-from backend.throttles import AccountDataRateThrottle, LoginRateThrottle, NameCheckRateThrottle, SignupRateThrottle
+from backend.throttles import (
+    AccountDataRateThrottle,
+    LeaderboardRateThrottle,
+    LoginRateThrottle,
+    NameCheckRateThrottle,
+    SignupRateThrottle,
+    UsernameChangeRateThrottle,
+)
 
 from trivia import awarding
 from users import ladder, leaderboard, photo_moderation, ranks, strikes
@@ -373,7 +380,8 @@ def get_current_user(request):
         return Response({"user": user_payload(request, request.user)})
     except Exception:
         logger.exception("could not build the /me/ payload")
-        return JsonResponse({"error": "Could not load your account."}, status=400)
+        # 503: a failure on our side, not a bad request (S-16); the client may retry.
+        return JsonResponse({"error": "Could not load your account."}, status=503)
 
 
 @api_view(["GET"])
@@ -418,6 +426,7 @@ def delete_my_account(request):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 @parser_classes([JSONParser, MultiPartParser, FormParser])
+@throttle_classes([UsernameChangeRateThrottle])  # counts only requests that ask for a new username
 def update_profile(request):
     """Update the username (JSON) or the profile photo (multipart/form-data).
 
@@ -592,6 +601,7 @@ def check_name(request):
 
 
 @api_view(['GET'])
+@throttle_classes([LeaderboardRateThrottle])
 def get_users(request):
     try:
         scope = request.query_params.get("scope", "global")
@@ -610,22 +620,21 @@ def get_users(request):
                 status=200,
             )
 
-        user_rank = (
-            leaderboard.rank_of(request.user)
-            if request.user.is_authenticated
-            else None
-        )
+        if not request.user.is_authenticated:
+            # Every landing-page visit reads this: served from a short cache (leaderboard.guest_top).
+            board, number_users = leaderboard.guest_top()
+            return Response({"top_100_users": board, "user_rank": None, "number_users": number_users}, status=200)
         return Response(
             {
                 "top_100_users": leaderboard.top(100),
-                "user_rank": user_rank,
+                "user_rank": leaderboard.rank_of(request.user),
                 "number_users": leaderboard.total(),
             },
             status=200,
         )
     except Exception:
         logger.exception("could not build the leaderboard response")
-        return JsonResponse({"error": "Could not load the leaderboard."}, status=400)
+        return JsonResponse({"error": "Could not load the leaderboard."}, status=503)
 
 
 @api_view(["GET"])
@@ -638,4 +647,4 @@ def get_ladder(request):
         return Response({**dist, "rules": ladder.rules(), "you": you}, status=200)
     except Exception:
         logger.exception("could not build the ladder")
-        return JsonResponse({"error": "Could not load the ladder."}, status=400)
+        return JsonResponse({"error": "Could not load the ladder."}, status=503)

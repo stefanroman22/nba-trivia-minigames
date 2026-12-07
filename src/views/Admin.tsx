@@ -13,6 +13,7 @@ import { BACKEND_URL } from "../configurations/backend";
 import { games as gameCatalog } from "../utils/GameUtils";
 import FeedbackTab from "../components/admin/FeedbackTab";
 import UsersTab from "../components/admin/UsersTab";
+import DivisionsTab from "../components/admin/DivisionsTab";
 import QuestionLabeler from "../components/admin/QuestionLabeler";
 import type { QuestionCounts } from "../components/admin/questionsApi";
 import type { RootState } from "../store";
@@ -461,12 +462,12 @@ function GamesTab() {
 /* ------------------------------------------------------------------ */
 /*  Page                                                               */
 /* ------------------------------------------------------------------ */
-const ADMIN_TABS = ["games", "feedback", "users"] as const;
+const ADMIN_TABS = ["games", "feedback", "users", "divisions"] as const;
 
 function Admin() {
   const navigate = useNavigate();
   const { user, authChecked } = useSelector((state: RootState) => state.user);
-  const [tab, setTab] = useState<"games" | "feedback" | "users">("games");
+  const [tab, setTab] = useState<(typeof ADMIN_TABS)[number]>("games");
   const tabs = useRovingTabs(ADMIN_TABS, tab, setTab);
   // Standing count of feedback still to be triaged. Fetched here rather than in
   // the tab so the badge is visible before the tab is ever opened.
@@ -541,10 +542,21 @@ function Admin() {
           >
             Users
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "divisions"}
+            tabIndex={tabs.tabIndexFor("divisions")}
+            className={`admin-tab${tab === "divisions" ? " is-active" : ""}`}
+            onClick={() => setTab("divisions")}
+          >
+            Divisions
+          </button>
         </div>
         {tab === "games" && <GamesTab />}
         {tab === "feedback" && <FeedbackTab onNewCount={setNewFeedback} />}
         {tab === "users" && <UsersTab />}
+        {tab === "divisions" && <DivisionsTab />}
       </>
     );
   }
@@ -555,7 +567,7 @@ function Admin() {
       <main className="page admin-page">
         <header className="admin-head">
           <h1 className="font-display admin-title">Admin</h1>
-          <p className="admin-sub">Games, data sources, player feedback, players and how they use the site.</p>
+          <p className="admin-sub">Games, data sources, player feedback, players, how they use the site and what the automated teams did.</p>
         </header>
         {content}
       </main>

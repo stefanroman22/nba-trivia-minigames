@@ -23,6 +23,33 @@ const KEY_ROWS = [
   ["ENTER", "Z", "X", "C", "V", "B", "N", "M", "DEL"],
 ];
 
+/**
+ * A key press the board must leave alone: typed into a field, pressed while a dialog (Log in,
+ * Feedback, the mobile menu) is open, a shortcut, or Enter on a focused link or button that is not
+ * one of this game's own keys (it activates that control).
+ */
+function keyBelongsElsewhere(e: KeyboardEvent): boolean {
+  if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return true;
+  if (document.querySelector('[aria-modal="true"]')) return true;
+  const target = e.target instanceof Element ? e.target : null;
+  if (!target) return false;
+  if (target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"], [role="alertdialog"]')) return true;
+  return e.key === "Enter" && !!target.closest('a[href], button, [role="button"]') && !target.closest(".wk-key");
+}
+
+// What a graded tile or key means, in words: the colour alone says nothing to a screen reader.
+const GRADE_TEXT: Record<string, string> = {
+  correct: "correct spot",
+  present: "in the word, wrong spot",
+  absent: "not in the word",
+};
+
+/** A graded guess read out letter by letter, e.g. "JAMES: J not in the word, A correct spot, …". */
+function describeGuess(guess: string, solution: string): string {
+  const grade = gradeGuess(guess, solution);
+  return `${guess}: ${[...guess].map((ch, i) => `${ch} ${GRADE_TEXT[grade[i]]}`).join(", ")}`;
+}
+
 interface WordleProps {
   gameInfo: string[];
   onGameEnd: OnGameEnd;
@@ -133,6 +160,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer }: WordleProps) {
     const onKeyDown = (e: KeyboardEvent) => {
       // Game over: leave keys alone so Enter can activate the ScorePanel's buttons.
       if (lockedRef.current) return;
+      if (keyBelongsElsewhere(e)) return;
       if (e.key === "Enter") { e.preventDefault(); handleKey("ENTER"); }
       else if (e.key === "Backspace") { e.preventDefault(); handleKey("DEL"); }
       else if (/^[a-zA-Z]$/.test(e.key)) handleKey(e.key.toUpperCase());
@@ -145,6 +173,13 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer }: WordleProps) {
   const letterStatuses = computeLetterStatuses(guesses, submitted, solution);
   const activeRow = guesses.findIndex((g) => g === null);
   const ended = bottomPhase !== "input";
+  // Screen readers: the latest graded row, then the outcome (the popup's slot is aria-hidden).
+  const lastRow = submitted.lastIndexOf(true);
+  const liveText = endState
+    ? endState.won ? "Solved!" : `The word was ${solution}.`
+    : lastRow >= 0 && guesses[lastRow]
+      ? `Guess ${lastRow + 1} of ${MAX_GUESSES}. ${describeGuess(guesses[lastRow] as string, solution)}`
+      : "";
 
   return (
     <GameFrame>
@@ -170,6 +205,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer }: WordleProps) {
             />
           );
         })}
+        <span className="sr-only" role="status" aria-live="polite">{liveText}</span>
       </div>
 
       {/* End sequence (Rule 7.3) shares the keyboard's grid cell: the keyboard stays
@@ -188,7 +224,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer }: WordleProps) {
                   className={`wk-key${wide ? " wk-key--wide" : ""}${status ? ` ${status}` : ""}`}
                   onClick={() => handleKey(key)}
                   type="button"
-                  aria-label={key === "DEL" ? "Delete" : key === "ENTER" ? "Enter" : key}
+                  aria-label={key === "DEL" ? "Delete" : key === "ENTER" ? "Enter" : status ? `${key}, ${GRADE_TEXT[status]}` : key}
                 >
                   {key === "DEL" ? (
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z" /><path d="M18 9l-6 6M12 9l6 6" /></svg>
@@ -275,6 +311,8 @@ function computeLetterStatuses(
 export function Line({ guess, solution, isSubmitted }: { guess: string; solution: string; isSubmitted: boolean }) {
   const status = isSubmitted && guess.length === WORD_LENGTH ? gradeGuess(guess, solution) : Array(WORD_LENGTH).fill('');
 
+  const graded = !!status[0];
+
   const tiles = [];
   for (let i = 0; i < WORD_LENGTH; i++) {
     const char = guess[i] || '';
@@ -284,13 +322,21 @@ export function Line({ guess, solution, isSubmitted }: { guess: string; solution
         key={i}
         className={className}
         style={{ '--i': i } as CSSProperties}
+        aria-hidden={graded || undefined}
       >
         {char}
       </div>
     );
   }
 
-  return <div className="line">{tiles}</div>;
+  // A graded row is read as words (its colours mean nothing to a screen reader); the text is
+  // visually hidden and out of the row's flex flow, so the tiles do not move.
+  return (
+    <div className="line">
+      {tiles}
+      {graded && <span className="sr-only">{describeGuess(guess, solution)}</span>}
+    </div>
+  );
 }
 
 export default Wordle;

@@ -71,7 +71,8 @@ export function StartingFiveReview({ review }: { review: Of<"starting-five"> }) 
           <div className="s5-score">
             <span className="s5-score-num tnum font-display">{m.score}</span>
             <span className="s5-score-date">
-              {new Date(m.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+              {/* date-only ("2011-03-30") parses as UTC midnight: format in UTC, or it shows a day early west of UTC */}
+              {new Date(m.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}
             </span>
           </div>
           {team(m.teamB)}

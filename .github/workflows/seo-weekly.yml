@@ -1,8 +1,9 @@
 name: SEO weekly
 # The weekly SEO run (scripts/seo/run.mjs), Mondays 06:00 Europe/Paris, on GitHub's runner: the owner's PC can be off.
 # Full audit of https://swishquest.com, the Search Console pull, the per-URL ledger, the seo agent (claude -p,
-# CLAUDE_CODE_OAUTH_TOKEN as checks-weekly.yml), Notion cards (Source `seo-check …`, Target dev), IndexNow and one
-# Slack line to #agent-frontend. Docs: docs/seo/README.md. Spec: docs/superpowers/specs/2026-10-25-seo-agent-design.md.
+# CLAUDE_CODE_OAUTH_TOKEN as checks-weekly.yml), board tickets on team-state (docs/team/BOARD.md; Source `seo-check …`,
+# Target dev), IndexNow, an inbox item when the owner's to-do list changed, and one run record (division seo, name
+# seo-weekly; the last step writes a `failed` one when the run never got that far). Docs: docs/seo/README.md. Spec: docs/superpowers/specs/2026-10-25-seo-agent-design.md.
 #
 # Start time. GitHub's cron is UTC: 04:00 UTC is 06:00 CEST (summer) and 05:00 CET (winter); 05:00 UTC is the backup.
 # The gate (scripts/seo/ledger.mjs weekly-status, read-only) skips a scheduled trigger when the store already holds an
@@ -10,11 +11,12 @@ name: SEO weekly
 # the first was dropped or failed. GitHub runs scheduled workflows only from main: this file is inert until dev is promoted.
 #
 # What it touches. Tooling: a checkout of dev. Writes: seo/ledger.json and seo/lease.json on the branch checks-state
-# (fast-forward pushes, never force), Notion cards, IndexNow pings, one Slack line, and one commit of
+# (fast-forward pushes, never force), tickets, the inbox item and the run record on team-state, IndexNow pings, and one commit of
 # docs/seo/owner-actions.md pushed to dev when the agent changed it (a plain push with this job's token; a rejection,
 # e.g. dev branch protection, is logged and the file stays in the run artifact). The repo is public: logs and the
-# artifact are world-readable, so no Search Analytics number and no secret reaches the console, the log or the
-# artifact (gsc.json and gsc-analytics-pq.json are never uploaded).
+# artifact are world-readable, and so is team-state: no Search Analytics number, no query and no secret reaches the
+# console, the log, the artifact, a ticket or the record (gsc.json and gsc-analytics-pq.json are never uploaded; a ticket
+# holding a query of the run is refused).
 #
 # Phase 2 (on-page) is opt-in: the `areas` input `indexing,onpage` adds the OP checks (scripts/seo/onpage.mjs) and the
 # Search Analytics page × query pull. The schedule passes no --areas (phase 1 only) until the owner changes it.
@@ -31,11 +33,13 @@ on:
         type: choice
         options: ["on", "off"]
         default: "on"
-      notion:
+      board:
+        description: "board tickets and the inbox item (live) or only print them (dry)"
         type: choice
         options: [live, dry]
         default: live
-      slack:
+      record:
+        description: "one run record on team-state (the admin page)"
         type: choice
         options: ["on", "off"]
         default: "on"
@@ -45,7 +49,7 @@ on:
         options: ["on", "off"]
         default: "on"
       dry_run:
-        description: "measure and write the run dir only: no store push, card, ping, commit or Slack"
+        description: "measure and write the run dir only: no store push, ticket, inbox item, ping, commit or record"
         type: boolean
         default: false
       agent_model:
@@ -84,7 +88,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
-      contents: write # the state store branch and the owner-actions commit to dev
+      contents: write # the state store branch, team-state (tickets, inbox, record) and the owner-actions commit to dev
     concurrency:
       group: seo-weekly
       cancel-in-progress: false
@@ -93,16 +97,17 @@ jobs:
         id: knobs
         env:
           GSC: ${{ inputs.gsc || 'on' }}
-          NOTION: ${{ inputs.notion || 'live' }}
-          SLACK: ${{ inputs.slack || 'on' }}
+          BOARD: ${{ inputs.board || 'live' }}
+          RECORD: ${{ inputs.record || 'on' }}
           AGENTS: ${{ inputs.agents || 'on' }}
           DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
           MODEL: ${{ inputs.agent_model || 'fable' }}
           AREAS: ${{ inputs.areas && format('--areas {0}', inputs.areas) || '' }}
         run: |
           set -euo pipefail
-          { echo "args=--gsc $GSC --notion $NOTION --slack $SLACK $DRY $AREAS"; echo "agents=$AGENTS"; echo "model=$MODEL"; } >> "$GITHUB_OUTPUT"
-          echo "event ${{ github.event_name }} · gsc $GSC · notion $NOTION · slack $SLACK · agents $AGENTS ($MODEL) $DRY $AREAS"
+          { echo "args=--gsc $GSC --board $BOARD --record $RECORD $DRY $AREAS"; echo "agents=$AGENTS"; echo "model=$MODEL"; } >> "$GITHUB_OUTPUT"
+          { if [ -z "$DRY" ] && [ "$RECORD" = on ]; then echo "record=on"; else echo "record=off"; fi; } >> "$GITHUB_OUTPUT"
+          echo "event ${{ github.event_name }} · gsc $GSC · board $BOARD · record $RECORD · agents $AGENTS ($MODEL) $DRY $AREAS"
       - uses: actions/checkout@v5
         with:
           ref: dev # run.mjs commits docs/seo/owner-actions.md only from a checkout at origin/dev
@@ -124,19 +129,18 @@ jobs:
         run: |
           set -euo pipefail
           npm install -g --no-audit --no-fund @anthropic-ai/claude-code@2.1.285
-          OUT="$(echo 'Reply with the single word OK and nothing else.' | claude -p --model "$MODEL" 2>&1 || true)"
+          OUT="$(echo 'Reply with the single word OK and nothing else.' | claude -p --model haiku 2>&1 || true)"
           echo "preflight: $(echo "$OUT" | head -c 200)"
           echo "$OUT" | grep -q OK
           echo "agents=on" >> "$GITHUB_OUTPUT"
       - name: Weekly SEO run (scripts/seo/run.mjs)
+        id: run
         env:
           GOOGLE_SEO_CLIENT_ID: ${{ secrets.GOOGLE_SEO_CLIENT_ID }}
           GOOGLE_SEO_CLIENT_SECRET: ${{ secrets.GOOGLE_SEO_CLIENT_SECRET }}
           GOOGLE_SEO_REFRESH_TOKEN: ${{ secrets.GOOGLE_SEO_REFRESH_TOKEN }}
-          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
-          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          CHECKS_STATE_TOKEN: ${{ github.token }}
+          CHECKS_STATE_TOKEN: ${{ github.token }} # the store, team-state and the owner-actions push (run.mjs keeps it from every agent)
           PSI_API_KEY: ${{ secrets.PSI_API_KEY }} # optional: OP-10 PageSpeed data with --areas indexing,onpage
           AGENTS: ${{ steps.claude.outputs.agents || 'off' }}
           MODEL: ${{ steps.knobs.outputs.model }}
@@ -156,3 +160,12 @@ jobs:
             .ui-check/seo/runs/*/ledger-summary.md
             .ui-check/seo/runs/*/owner-actions.md
             .ui-check/seo/runs/*/onpage-summary.md
+      # run.mjs writes the week's record itself (also on a failed step); this covers a job that stopped before it did
+      # (install, a cancel, the time limit).
+      - name: Run record when the run did not finish
+        if: always() && steps.knobs.outputs.record == 'on' && steps.run.outcome != 'success' && steps.run.outcome != 'failure'
+        env:
+          TEAM_STATE_TOKEN: ${{ github.token }}
+        run: >-
+          node scripts/check-core/lib/team-state.mjs run --division seo --name seo-weekly --status failed
+          --summary "The weekly SEO check did not finish because the job stopped early (a setup failure, a cancel or the time limit); the backup trigger or next Monday's run tries again."

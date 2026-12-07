@@ -8,6 +8,8 @@ are Europe/Paris, like the daily Wordle. Design: docs/superpowers/specs/2026-10-
 import datetime
 
 from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
 
 from trivia.models import GameSession
 from trivia.wordle_daily import CET, DAILY_GAMES, cet_today
@@ -33,6 +35,19 @@ STREAK_MILESTONES = {10: 500, 25: 1_500, 50: 4_000, 100: 10_000, 200: 25_000, 50
 # A held freeze covers one missed day; refilled whenever the streak reaches a multiple of FREEZE_EVERY_DAYS.
 MAX_FREEZES = 1
 FREEZE_EVERY_DAYS = 7
+
+# Online rounds credited per account in any rolling hour (S-01). Solo play is bounded by the score-submit
+# throttle (60/hour, backend/throttles.py); online rounds had no bound at all, so two accounts paired with each
+# other could farm the board through the relay. 60 matches the solo bound: an honest online round costs at
+# least about a minute end to end (matchmaking, the 2.6 s intro, a whole game, waiting for the opponent, the
+# play-again handshake the opponent must accept), so a real player does not reach 60 credited rounds in an hour.
+# Rounds past the bound are still recorded (GameSession, awarded=0); they only stop paying until the hour rolls.
+MATCH_CREDITS_PER_HOUR = 60
+MATCH_CREDIT_WINDOW = datetime.timedelta(hours=1)
+# How long after Paris midnight a solo daily play (Wordle, Contexto) may still be credited to the day it was
+# claimed for (the `day` the daily-play endpoint returned): a puzzle started before midnight and finished after
+# it counts for the day it was dealt, not the next one (C-02).
+DAILY_CLAIM_GRACE = datetime.timedelta(hours=2)
 
 ACTIVITY_FIELDS = ["points", "rank", "active_days", "last_active_day", "streak_days", "streak_best", "streak_freezes"]
 
@@ -96,16 +111,60 @@ def _promoted(before, after):
     return (names.index(after) if after in names else 0) > (names.index(before) if before in names else 0)
 
 
-def _repeat_blocked(user, game, mode, todays):
-    """Solo Wordle and Contexto are once a day (trivia.wordle_daily): only the day's first scoring play
-    counts. Repeated claims were the easiest route onto the weekly board."""
-    return game in DAILY_GAMES and mode == "single" and todays.filter(game=game, mode="single", score__gt=0).exists()
+def is_daily_play(game, mode):
+    """A solo play of a once-a-day puzzle (trivia.wordle_daily.DAILY_GAMES)."""
+    return game in DAILY_GAMES and mode == "single"
 
 
-def award(user, game, mode, score, duration_ms):
+def claimed_play_day(raw, today=None):
+    """The Paris day a solo daily play is credited to, from the `day` the client got back from daily-play.
+
+    `today`, or yesterday while it is less than DAILY_CLAIM_GRACE past Paris midnight (a puzzle started before
+    midnight and finished after it). Anything else (missing, malformed, older, in the future, yesterday after the
+    grace) is today: a claimed day can move a play back at most one day and never scores one day twice
+    (`_repeat_blocked` checks the claimed day)."""
+    today = today or cet_today()
+    try:
+        day = datetime.date.fromisoformat(str(raw)) if raw else None
+    except ValueError:
+        day = None
+    yesterday = today - datetime.timedelta(days=1)
+    if day == yesterday and timezone.now() < day_start_utc(today) + DAILY_CLAIM_GRACE:
+        return yesterday
+    return today
+
+
+def _repeat_blocked(user, game, mode, day):
+    """Solo Wordle and Contexto are once a day (trivia.wordle_daily): only the first scoring play credited to
+    `day` (its claimed day) counts. Repeated claims were the easiest route onto the weekly board. Rows written
+    before play_day existed (or by the previous backend while both are live) count for the Paris day they
+    finished on."""
+    if not is_daily_play(game, mode):
+        return False
+    unstamped = Q(play_day__isnull=True, finished_at__gte=day_start_utc(day),
+                  finished_at__lt=day_start_utc(day + datetime.timedelta(days=1)))
+    return GameSession.objects.filter(user=user, game=game, mode="single", score__gt=0).filter(
+        Q(play_day=day) | unstamped).exists()
+
+
+def _match_capped(user, mode):
+    """True once the account has MATCH_CREDITS_PER_HOUR paying online rounds in the last hour."""
+    if mode != "match":
+        return False
+    since = timezone.now() - MATCH_CREDIT_WINDOW
+    paid = GameSession.objects.filter(user=user, mode="match", awarded__gt=0, finished_at__gte=since)
+    return paid.count() >= MATCH_CREDITS_PER_HOUR
+
+
+def award(user, game, mode, score, duration_ms, play_day=None):
     """Log the play and credit the account. `score` is already clamped (clamp_score). Returns the receipt
-    the client applies: awarded, base, first_game_bonus, streak_bonus, points, rank, rank_up, progress, streak."""
+    the client applies: awarded, base, first_game_bonus, streak_bonus, points, rank, rank_up, progress, streak.
+
+    `play_day` (solo daily games only, already validated by `claimed_play_day`) is the Paris day the play was
+    claimed for; the once-a-day rule is checked against it. Bonuses and the streak still follow today.
+    An online round past MATCH_CREDITS_PER_HOUR is logged and awards nothing."""
     today = cet_today()
+    daily_day = (play_day or today) if is_daily_play(game, mode) else None
     since = day_start_utc(today)
     until = day_start_utc(today + datetime.timedelta(days=1))
     with transaction.atomic():
@@ -114,12 +173,16 @@ def award(user, game, mode, score, duration_ms):
         todays = GameSession.objects.filter(
             user=user, finished_at__gte=since, finished_at__lt=until, mode__in=("single", "match")
         )
-        scoring = score > 0 and not _repeat_blocked(user, game, mode, todays)
+        scoring = score > 0 and not _repeat_blocked(user, game, mode, daily_day) and not _match_capped(user, mode)
         base = score if scoring else 0
-        first_bonus = FIRST_GAME_BONUS if scoring and not todays.filter(score__gt=0).exists() else 0
+        # "First scoring game" = the first one that paid: a round logged with its score but nothing awarded
+        # (a repeat daily play, an online round past the hourly bound) must not use up the day's bonus.
+        first_bonus = FIRST_GAME_BONUS if scoring and not todays.filter(awarded__gt=0).exists() else 0
         streak_bonus = _touch_activity(user, today) if scoring else 0
         awarded = base + first_bonus + streak_bonus
-        GameSession.objects.create(user=user, game=game, mode=mode, score=score, duration_ms=duration_ms, awarded=awarded)
+        GameSession.objects.create(
+            user=user, game=game, mode=mode, score=score, duration_ms=duration_ms, awarded=awarded, play_day=daily_day
+        )
         user.points += awarded
         user.update_rank()
         user.save(update_fields=ACTIVITY_FIELDS)

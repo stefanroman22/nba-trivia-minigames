@@ -12,6 +12,7 @@ import UserProfile from "../components/UserProfile";
 import Leaderboard from "../components/Leaderboard";
 import GuestPanel from "../components/GuestPanel";
 import Reveal from "../components/motion/Reveal";
+import AdSlot from "../components/ads/AdSlot";
 import SwapText from "../components/motion/SwapText";
 import { reducedFade, swap } from "../motion/variants";
 import { useReducedMotionSafe } from "../hooks/useReducedMotionSafe";
@@ -202,6 +203,9 @@ const Landpage = () => {
           )}
           </AnimatePresence>
         </section>
+
+        {/* Ad slot between the games and the leaderboard (renders nothing while ads are off). */}
+        <AdSlot placement="landing" />
 
         {/* ===== ENGAGE STRIP: leaderboard + guest panel / profile ===== */}
         <section id="leaderboard" className="engage-section">

@@ -181,3 +181,15 @@
   .cp-card { width: clamp(138px, 40vw, 156px); }
   .cp-rail { padding-bottom: 6px; }
 }
+
+/* Unplayable-round state, inside GameFrame.Board (same as Who Are Ya's .waya-state) */
+.cp-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 24px 16px;
+  text-align: center;
+}
+.cp-state-title { font-weight: 700; color: var(--text); }
+.cp-state-msg { font-size: 0.85rem; color: var(--muted); }

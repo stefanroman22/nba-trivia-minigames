@@ -81,7 +81,12 @@ export default function Contexto({ gameInfo, onGameEnd, onClose }: ContextoProps
   const startRef = useRef(Date.now());
   const guessLogRef = useRef<GuessEntry[]>([]);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const popTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [popKey, setPopKey] = useState(0);
   const endedRef = useRef(false); // hard guard: onGameEnd fires at most once
+  // The decided result while the 1.5 s loader beat runs: leaving in that window
+  // (Close game) still hands the points to the shell (flushPendingEnd, on unmount).
+  const pendingEndRef = useRef<(() => void) | null>(null);
 
   // All delayed work goes through these so an exit/unmount can never fire a
   // stale onGameEnd (or setState) for an abandoned game.
@@ -91,6 +96,14 @@ export default function Contexto({ gameInfo, onGameEnd, onClose }: ContextoProps
   const clearTimers = () => {
     timersRef.current.forEach(clearTimeout);
     timersRef.current = [];
+    if (popTimerRef.current) clearTimeout(popTimerRef.current);
+    popTimerRef.current = null;
+  };
+  // A game already decided is not abandoned: its end-call runs now instead of being dropped.
+  const flushPendingEnd = () => {
+    const end = pendingEndRef.current;
+    pendingEndRef.current = null;
+    end?.();
   };
 
   // The ranking is already computed server-side; wrap the [personId, rank]
@@ -102,7 +115,8 @@ export default function Contexto({ gameInfo, onGameEnd, onClose }: ContextoProps
   const lookup = useMemo(() => (names ? buildNameLookup(names) : null), [names]);
 
   const secret = question?.secret ?? null;
-  const ready = !!(lookup && rankById.size);
+  // A failed names list arrives as [] (useNames): no name could resolve, so the round is not playable.
+  const ready = !!(names?.length && lookup && rankById.size);
   const suggestions = useMemo(() => lookup?.suggestions ?? [], [lookup]);
 
   // Resolve a typed guess to { pid, name, rank }. Returns null for a name this
@@ -132,6 +146,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose }: ContextoProps
   // Fresh state whenever a new question arrives.
   useEffect(() => {
     clearTimers();
+    pendingEndRef.current = null;
     setRows([]);
     setGuessedIds(new Set());
     setGuess("");
@@ -145,19 +160,24 @@ export default function Contexto({ gameInfo, onGameEnd, onClose }: ContextoProps
     guessLogRef.current = [];
   }, [gameInfo]);
 
-  // Unmount: cancel pending end-calls and flush any un-sent guesses
-  // (abandoned sessions still feed the flywheel; no-op when already flushed).
+  // Unmount: cancel pending work, deliver a result already decided (Close game
+  // during the loader beat) and flush any un-sent guesses (abandoned sessions
+  // still feed the flywheel; no-op when already flushed).
   useEffect(() => {
     return () => {
       clearTimers();
+      flushPendingEnd();
       sendGuessLog();
     };
   }, []);
 
   const flash = (text: string, color: string) => {
     setPopup({ Text: text, Color: color });
+    setPopKey((k) => k + 1); // every answer enters again (Rule 6.1)
     setShowPopup(true);
-    later(() => setShowPopup(false), 1500);
+    // One hide timer: a newer answer restarts the window instead of being hidden by the older timer.
+    if (popTimerRef.current) clearTimeout(popTimerRef.current);
+    popTimerRef.current = setTimeout(() => setShowPopup(false), 1500);
   };
 
   // Ends in place (Rule 7.3): the guess list and the revealed secret stay on
@@ -165,8 +185,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose }: ContextoProps
   const endOnce = (finalScore: number, didWin: boolean, finalRows: GuessRow[]) => {
     if (endedRef.current) return;
     endedRef.current = true;
-    setBottomPhase("loader");
-    later(() => {
+    const end = () =>
       onGameEnd?.(finalScore, {
         inPlace: true,
         review: secret
@@ -179,6 +198,13 @@ export default function Contexto({ gameInfo, onGameEnd, onClose }: ContextoProps
             }
           : undefined,
       });
+    // Solo only (the shell passes onClose; an online match does not): online, leaving
+    // the match or the host's restart must not submit a round that is gone.
+    pendingEndRef.current = onClose ? end : null;
+    setBottomPhase("loader");
+    later(() => {
+      pendingEndRef.current = null;
+      end();
       setEndState({ score: finalScore, won: didWin });
       setBottomPhase("score");
     }, 1500);
@@ -189,12 +215,12 @@ export default function Contexto({ gameInfo, onGameEnd, onClose }: ContextoProps
     if (!normalizeAnswer(raw)) return;
     const resolved = resolveGuess(raw);
     if (!resolved) {
-      flash("Not a player in the index", "var(--bad)");
+      flash("Not in our player pool", "var(--muted)"); // costs nothing: neutral (Rule 6.0)
       return;
     }
     const { pid, name, rank } = resolved;
     if (guessedIds.has(pid)) {
-      flash("Already guessed", "var(--muted)");
+      flash("Already tried", "var(--muted)");
       setGuess("");
       return;
     }
@@ -228,18 +254,20 @@ export default function Contexto({ gameInfo, onGameEnd, onClose }: ContextoProps
     endOnce(0, false, rows);
   };
 
-  // Loading / unplayable-round state. Once the shared names list has resolved
-  // and there is still no secret or no ranking, the round can't be played —
-  // the question is missing or empty.
-  const attempted = names !== null;
+  // Loading, then the unplayable-round state. Once the shared names list has
+  // resolved (or failed) and there is still no secret, ranking or name, the
+  // round can't be played: an error in the frame (Rule 0), no spinner.
+  if (names === null) return <Spinner label="Calibrating the radar…" />;
   if (!secret || !ready) {
     return (
-      <div className="cx-center">
-        <Spinner label="Calibrating the radar…" />
-        {attempted && (
-          <p className="cx-note">No player data available. Please try again later.</p>
-        )}
-      </div>
+      <GameFrame>
+        <GameFrame.Board>
+          <div className="cx-state" role="alert">
+            <p className="cx-state-title">No player data available</p>
+            <p className="cx-state-msg">Please try again later.</p>
+          </div>
+        </GameFrame.Board>
+      </GameFrame>
     );
   }
 
@@ -328,6 +356,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose }: ContextoProps
                   setValue={setGuess}
                   suggestions={suggestions}
                   onSubmit={(v) => handleGuess(v)}
+                  maxResults={8}
                   customStyleInput={{ width: "100%", height: "44px", padding: "0 12px", fontSize: "0.9rem" }}
                   customStyleSuggestion={{ fontSize: "0.82rem", maxHeight: "180px", minWidth: "100%" }}
                 />
@@ -363,7 +392,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose }: ContextoProps
         />
       </GameFrame.Action>
 
-      <SubmitGuessPopup show={showPopup} text={popup.Text} color={popup.Color} />
+      <SubmitGuessPopup show={showPopup} text={popup.Text} color={popup.Color} popKey={popKey} />
     </GameFrame>
   );
 }

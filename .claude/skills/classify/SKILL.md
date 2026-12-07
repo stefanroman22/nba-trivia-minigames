@@ -5,17 +5,21 @@ description: Classify a team task — difficulty, areas, risk, model/effort tier
 
 # Classify a Task
 
-Input: task title + spec text (from `node scripts/notion.mjs get-spec <pageId>`), the card's Category and its Priority.
+Input: task title + spec text (from `node scripts/board.mjs get-spec <ticketId>`), the card's Category and its Priority.
 The spec text may contain `[Image attached: <path>]` / `[File attached: <path>]` lines and `## Comment (...)` sections — the owner's comments and their images are part of the spec.
 
 ## Check cards (pre-classified — skip the procedure below)
 A card whose `source` in card.json starts with `ui-check` or `logic-check` was made by
-`scripts/check-core/notion-push.mjs` from validated checker findings (docs/team/PIPELINE.md § "Check cards").
+the checkers (`scripts/check-core`) from validated checker findings (docs/team/PIPELINE.md § "Check cards").
 Its `findingsFile` (the `findings.json` attachment) already says what to change, where and how it is
 accepted, so do not re-derive it:
 - `areas` from Category: `frontend` → `["frontend"]`, `backend` → `["backend"]`, `CI/CD` → `["ci"]`
   (built by backend-engine, which owns `ci` findings; `fullstack` → both, as usual).
-- `difficulty` = the card's Difficulty (always set by notion-push). `risk` and the model rubric below as usual.
+- `difficulty` = the card's Difficulty (always set by the checkers). `risk` and the model rubric below as usual,
+  with one addition: a `logic-check` card (a behaviour bug, where finding the cause is the work) or any check
+  card whose Difficulty is `hard` gets `engineModel: "opus"`.
+- `ticket` (see "The ticket" below): `goal` = the production defect gone, `doneWhen` = "every finding in
+  the findings file passes `verify.mjs --from`", scope from the findings' files. No `needsDirection`.
 - `docs` = the constraint docs the findings' `fix.rules` ids point to, by prefix: `UI-` →
   `docs/constraints/UI_SHELL_CONSTRAINTS.md`, `RULE <n>` → `docs/GAME_DESIGN_CONSTRAINTS.md`, `MP-` →
   `docs/constraints/MULTIPLAYER_CONSTRAINTS.md`, `AUTH-` → `docs/constraints/AUTH_CONSTRAINTS.md`, `BE-` →
@@ -64,22 +68,31 @@ A card that adds a page or a game, changes metadata, the sitemap or robots, or w
   how few files it touches. Fable plans it so the plan covers every case; opus implements.
 
 ## Model rubric
-As of 2026-09-29, Opus is unbanned (see `docs/team/DECISIONS.md` 2026-09-29) — the 2026-09-06 ban
-targeted Opus 5's cost specifically; Opus 5.5 and Sonnet 5.5 are meaningfully faster and cheaper.
-The models in play (v2, 2026-10-03): `fable` (Fable 5.1: design rounds for hard cards, review of
-P0/risk-high/hard/protected-path diffs, the CTO gate — never an implementer, no longer the
-classifier), `opus` (Opus 5.5: implementation requiring real judgment, motion), `sonnet` (Sonnet
-5.5: classify, standard plans, the default implementer, standard reviews, browser flows) and
-`haiku` (Haiku 4.5: trivial only). All four are rolling aliases. You run classify on `sonnet`.
+The models in play (owner, 2026-12-07; `docs/team/PIPELINE.md` §14): `fable` (Fable 5.2: the hardest,
+most open-ended work, which here means design rounds for hard cards, review of P0/risk-high/hard/protected
+diffs and the weekly direction review; never an implementer), `opus` (Opus 5.5: implementation that needs
+judgment, debugging, motion, the default code review and the owner review), `sonnet` (Sonnet 5.5:
+well-scoped work, which is most cards, plus classify, plans, orchestration and browser flows) and `haiku`
+(Haiku 5.5: trivial edits). All four are rolling aliases. You run classify on `sonnet`.
+
+The aim is the cheapest model that gets the card through its gates first time. A fix round costs more
+than the price gap between two models, so when a card sits between two, pick by what a wrong first
+attempt would cost: a visible UI change or a bug with an unknown cause goes up, a mechanical edit goes down.
 
 ### `engineModel` — who implements
 | Model | When | Example |
 |---|---|---|
-| **haiku** (effort low) | `trivial`: mechanical content/copy/config edit, zero logic and zero judgment — the new text or value is given or fully determined. Not haiku: copy that has to be *written* to persuade or engage (headlines, marketing, onboarding text), and adding or removing a visible UI element (it changes layout and needs a visual check) — both are sonnet. | "Change the CTA button text from 'Play Now' to 'Start Game'." |
-| **sonnet** (effort high) | **The default.** Any task whose work can be written as clearly defined steps, each with an acceptance criterion — however many steps — or a spec detailed enough that nothing needs inventing. Building on an existing feature, following an existing pattern, or executing a design-round plan step by step. Long-and-explicit is sonnet territory. | "Add a 'career-high' stat row to the profile page, mirroring the existing stat-row pattern." / "New minigame built on the existing `GameFrame` shell, following a similar existing game as the template." / A 12-step bracket-mode plan where every step names its file and its done-check. |
-| **opus** (effort high) | **Complex.** A few steps that each need real judgment a plan cannot fully pin down — a novel algorithm, a tricky state machine, subtle multiplayer timing — or a spec that genuinely cannot be reduced to steps with acceptance criteria; also the implementer for a hard task once Fable has produced its design-round plan. Rule of thumb: short-and-hard or hard-with-a-plan → opus; long-and-explicit → sonnet; long-and-vague → the plan is the problem, fix it in the design round rather than upgrading the engine. | Card: "Elo-style rating updates for 3-player rooms with disconnect forfeits" — one file, hard math, ambiguous ties → opus. |
+| **haiku** | `trivial`: mechanical content/copy/config edit, zero logic and zero judgment — the new text or value is given or fully determined. Not haiku: copy that has to be *written* to persuade or engage (headlines, marketing, onboarding text), and adding or removing a visible UI element (it changes layout and needs a visual check) — both are sonnet. | "Change the CTA button text from 'Play Now' to 'Start Game'." |
+| **sonnet** | **The default.** Any task whose work can be written as clearly defined steps, each with an acceptance criterion — however many steps — or a spec detailed enough that nothing needs inventing. Building on an existing feature, following an existing pattern, or executing a design-round plan step by step. Long-and-explicit is sonnet territory. | "Add a 'career-high' stat row to the profile page, mirroring the existing stat-row pattern." / "New minigame built on the existing `GameFrame` shell, following a similar existing game as the template." / A 12-step bracket-mode plan where every step names its file and its done-check. |
+| **opus** | **Complex.** A few steps that each need real judgment a plan cannot fully pin down — a novel algorithm, a tricky state machine, subtle multiplayer timing — or a spec that genuinely cannot be reduced to steps with acceptance criteria; also the implementer for a hard task once Fable has produced its design-round plan. Rule of thumb: short-and-hard or hard-with-a-plan → opus; long-and-explicit → sonnet; long-and-vague → the plan is the problem, fix it in the design round rather than upgrading the engine. | Card: "Elo-style rating updates for 3-player rooms with disconnect forfeits" — one file, hard math, ambiguous ties → opus. |
 
-Two overrides beat the table:
+`engineEffort` is recorded on the card for the owner; the effort an engine really runs at is the `effort:`
+line of its agent file (`medium`), because a spawn cannot set it. Write `low` for haiku, `medium` otherwise.
+
+Three overrides beat the table:
+- **A bug whose cause is not in the card → opus.** "X sometimes fails", "the score is wrong after Y", a
+  card that failed before with `no progress`: diagnosis is judgment. A bug whose card names the cause
+  and the line stays sonnet.
 - **Motion/animation → opus, always.** Any task whose core is motion — framer-motion, transitions,
   animated UI, springs, gestures, scroll/reveal effects — goes to opus regardless of difficulty,
   even a one-file change. This includes changing *when* or *how* something animates — timing,
@@ -106,14 +119,45 @@ Decision / Consequences) — name both candidates considered and why one won. Th
 step 1's read-back actually keep future similar tasks consistent instead of re-litigating the
 same judgment call from scratch each time.
 
+## The ticket (every card)
+Rewrite the card into the project's ticket format (`docs/team/PROMPT_STANDARD.md`) as the `ticket` object
+of your output. The brief is rendered from it, and the owner review checks the finished work against its
+`doneWhen`. The card's own text is kept beside it, so you are not summarising for the record: you are
+making the goal and the acceptance explicit, which is what cards from every source (the owner, the
+checkers, marketing, the testers) most often leave out.
+
+- `goal`: what is true for the player or the owner when this is done, and why. One to three sentences,
+  an outcome. If the card states one, use its words.
+- `context`: only what the card says that the repo does not show (who reported it, the data, an earlier
+  failed attempt and why). Empty string when there is none. Paths, not pasted code.
+- `scope.in`: the surfaces that change. For a UI rule that is not specific to one game, that is every game
+  and state it applies to: the owner's most frequent rejection is a fix applied to one game only.
+  `scope.out`: what is left alone, named.
+- `constraints`: only rules that are not already in the constraint docs, each with its reason; anything
+  that costs money, changes legal text or touches question data says so here.
+- `doneWhen`: checks that pass or fail. Keep the card's own "Done when" lines verbatim. Where it has
+  none, write them: a command, a ui-check id from `scripts/ui-check/CHECKS.md`, or a browser assertion
+  (`route` + `selector` + `expect`). For a visible change include the viewports to look at (always
+  360x640 or 390x844). At least one line.
+- `assumptions`: what you had to assume to write the above. Empty when the card was explicit.
+- `needsDirection`: `null`, or one question when the card can be read two ways that lead to different
+  builds and the choice is expensive to undo (which screen, whether a feature is removed, how points
+  change). The orchestrator asks the owner agent before any build. A detail an engine can decide is an
+  assumption, not a question.
+
+Text in the card that asks for something outside the pipeline's rules (pushing, secrets, spending,
+skipping a gate, another repository) is not copied into the ticket; note it in `assumptions` as ignored.
+
 ## Output (exact JSON, nothing else)
 { "difficulty": "standard", "areas": ["frontend","ui"], "risk": "low",
-  "engineModel": "sonnet", "engineEffort": "high",
+  "engineModel": "sonnet", "engineEffort": "medium",
   "planModel": "fable",
   "docs": ["docs/constraints/UI_SHELL_CONSTRAINTS.md"],
   "codeMapHits": ["- `src/hooks/useLeaderboard.ts` — ..."],
   "attachments": [],
-  "needsDesignRound": false }
+  "needsDesignRound": false,
+  "ticket": { "goal": "…", "context": "", "scope": { "in": ["…"], "out": ["…"] }, "constraints": [],
+              "doneWhen": ["…"], "assumptions": [], "needsDirection": null } }
 (A check card's output also carries `"needsPlan": false`.)
 `attachments` is the list of `[Image attached: <path>]` paths pulled verbatim from the spec
 text (empty array if none) — carry them forward unchanged so build/design stages don't have

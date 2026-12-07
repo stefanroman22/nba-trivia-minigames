@@ -1,5 +1,6 @@
-// One SEO finding → an ordinary Notion team card (spec §8): properties for scripts/notion.mjs create-card and a
-// markdown-lite body (scripts/lib/notion-blocks.mjs: ##/### headings, "- " bullets, paragraphs). Not a check card: Source
+// One SEO finding → an ordinary board ticket (spec §8, docs/team/BOARD.md): the fields for scripts/board.mjs create-card
+// and a markdown body (##/### headings, "- " bullets, paragraphs). The board is public: no Search Console query data
+// (board-push.mjs refuses a ticket that holds one). Not a check card: Source
 // `seo-check …` (never `ui-check`/`logic-check`), Target always dev, no attachment; the finding itself is the last
 // fenced JSON block of the body. Pure apart from the default catalogue (CHECKS.md) and config (expectedNoindex) reads.
 import { fpKey } from '../../check-core/lib/card-body.mjs';
@@ -36,7 +37,7 @@ export const categoryFor = (f) => (!isOp(f) && (f.files || []).length && f.files
 /**
  * { title, category, priority, difficulty, source, target, keys, body } for one finding. `regressionOf`: [{ id, url,
  * commit }] of the Done cards it came back after (a regression: P0 for an IX check; an OP check keeps its priority);
- * `priority` overrides the computed one (notion-push --priority).
+ * `priority` overrides the computed one (board-push --priority).
  */
 export function renderCard(f, { runId, site, regressionOf = [], priority = null, catalogue = readCatalogue(), expectedNoindex } = {}) {
   const what = f.check === GSC_CHECK ? 'Search Console' : isOp(f) ? OP_AREAS[f.check] : (catalogue.get(f.check)?.what ?? '');

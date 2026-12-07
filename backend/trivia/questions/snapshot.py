@@ -8,10 +8,12 @@ from trivia.questions.storage import version_key
 
 
 def _current_team_abbr(teams):
-    """The stint with the greatest start_year - mirrors the frontend's currentTeam()."""
+    """The stint with the greatest start_year, the LAST one listed among equal start years (a mid-season
+    trade lists the later team second) - mirrors the frontend's currentTeam() in WhoAreYa.tsx, whose reduce
+    keeps `b` on `>=`. A plain max() keeps the first of equals and disagreed with the renderer (A-03)."""
     if not teams:
         return None
-    return max(teams, key=lambda t: t["start_year"])["abbr"]
+    return max(enumerate(teams), key=lambda it: (it[1]["start_year"], it[0]))[1]["abbr"]
 
 
 def build_names(playable):

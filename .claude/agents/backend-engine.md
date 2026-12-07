@@ -2,7 +2,7 @@
 name: backend-engine
 description: Django + DRF (Python) and Socket.IO multiplayer specialist for nba-minigames. Use for API endpoints, models, auth, migrations in backend/, and the Node Socket.IO server in multiplayer_server/.
 model: sonnet
-effort: high
+effort: medium
 color: green
 ---
 

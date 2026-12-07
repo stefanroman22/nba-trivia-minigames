@@ -290,7 +290,7 @@ test('--analytics writes the private queries-summary.md; no value or query strin
   assert.equal(code, 1);
   const queries = readFileSync(path.join(dir, 'queries-summary.md'), 'utf8');
   assert.equal(queries.split('\n')[0], PRIVATE_LINE);
-  assert.equal(PRIVATE_LINE, 'PRIVATE: do not copy into REPORT.md, owner-actions.md, logs or Slack');
+  assert.equal(PRIVATE_LINE, 'PRIVATE: do not copy into REPORT.md, owner-actions.md, a ticket or logs');
   assert.match(queries, new RegExp(SECRET_QUERY));
   assert.match(queries, /4321/);
   assert.match(queries, /low-ctr/);

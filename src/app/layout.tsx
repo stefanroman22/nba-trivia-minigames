@@ -13,8 +13,7 @@ import "../styles/LandPage.css";
 import "../styles/GlobalStyles.css";
 import Providers from "./providers";
 import SiteFooter from "../components/SiteFooter";
-import AdsLoader from "../components/AdsLoader";
-import { ADS_ENABLED, ADSENSE_PUB_ID } from "../configurations/ads";
+import { ADSENSE_PUB_ID } from "../configurations/ads";
 import { GOOGLE_SITE_VERIFICATION, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "../configurations/site";
 
 // No canonical here: every child would inherit "/" (each page sets its own). Icons, the manifest and the
@@ -54,7 +53,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <div id="root">
           <Providers>{children}</Providers>
           <SiteFooter />
-          {ADS_ENABLED && ADSENSE_PUB_ID ? <AdsLoader pubId={ADSENSE_PUB_ID} /> : null}
+          {/* The AdSense tag (AdsLoader) mounts only on the pages that carry ad slots: app/page.tsx and
+              app/[game]/page.tsx (configurations/ads.ts AD_PLACEMENTS). */}
         </div>
       </body>
     </html>

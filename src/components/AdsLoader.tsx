@@ -3,10 +3,11 @@ import { useEffect } from "react";
 
 const SCRIPT_ID = "sq-adsbygoogle";
 
-/** Loads Google's AdSense tag (which carries Google's privacy message) once per page load. The root layout
- *  mounts it only when NEXT_PUBLIC_ADS_ENABLED is "true" and a publisher id is set, so with the flag off
- *  (the production default) neither this chunk nor any Google request exists. Renders nothing: ad slots are
- *  the AdSense set-up ticket's, and the non-personalised flag below is already set whenever slots are added. */
+/** Loads Google's AdSense tag (which carries Google's privacy message) once per page load. The home page and
+ *  the game pages (the routes with ad slots) mount it only when NEXT_PUBLIC_ADS_ENABLED is "true" and a
+ *  publisher id is set, so with the flag off (the production default) neither this chunk nor any Google
+ *  request exists. Renders nothing: the slots are components/ads/AdSlot.tsx, and the non-personalised flag
+ *  below is set before any of them asks for an ad. */
 export default function AdsLoader({ pubId }: { pubId: string }) {
   useEffect(() => {
     // Non-personalised ads for everyone, every country, guests and accounts (owner decision Q1, 2026-10-27:

@@ -1,31 +1,58 @@
 {
-  "notionDbId": "3be2cfb1-c595-816e-9ff8-fa0909d3641f",
-  "notionUserId": "2fcd872b-594c-81a1-a343-00022e136a11",
   "maxTasksPerRun": 50,
   "maxRunMinutes": 90,
   "maxAttempts": 2,
+  "ownerGate": {
+    "maxRounds": 3,
+    "autoPromote": "approved"
+  },
+  "board": {
+    "branch": "team-state",
+    "repoUrl": "https://github.com/stefanroman22/nba-trivia-minigames"
+  },
+  "notify": {
+    "mute": [
+      {
+        "match": "^nba-checks ",
+        "unless": "push error|exit [2-9]|not run|UNVERIFIED"
+      },
+      {
+        "match": "^seo: run ",
+        "unless": "judgement needed|failed:|owner actions [1-9]"
+      },
+      {
+        "match": "^🚀 relay deployed"
+      },
+      {
+        "match": "Game data weekly usage",
+        "unless": "unavailable|could not be measured"
+      }
+    ]
+  },
+  "report": {
+    "timeZone": "Europe/Amsterdam",
+    "at": {
+      "morning": "07:30",
+      "evening": "17:30"
+    }
+  },
   "worktreeRoot": "C:\\Users\\stefa\\.team-worktrees",
   "qaPorts": {
     "django": 8100,
     "socket": 4100,
     "vite": 5273,
     "lanes": [
-      { "django": 8100, "socket": 4100, "vite": 5273 },
-      { "django": 8101, "socket": 4101, "vite": 5274 }
+      {
+        "django": 8100,
+        "socket": 4100,
+        "vite": 5273
+      },
+      {
+        "django": 8101,
+        "socket": 4101,
+        "vite": 5274
+      }
     ]
-  },
-  "slack": {
-    "generalChannel": "C0BS1F0PVSA",
-    "agentChannels": {
-      "frontend": "C0BS3CM7E4A",
-      "backend": "C0BSXQ4SVQ8"
-    },
-    "slackUserId": "U0B421ZJDU4",
-    "categoryChannels": {
-      "frontend": "frontend", "docs": "frontend",
-      "backend": "backend", "CI/CD": "backend", "AI": "backend", "pipeline": "backend",
-      "fullstack": "both"
-    }
   },
   "devSiteUrl": "https://nba-minigames-git-dev-stefanromanpers-5412s-projects.vercel.app"
 }

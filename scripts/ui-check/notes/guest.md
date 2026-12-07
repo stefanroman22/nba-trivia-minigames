@@ -25,7 +25,7 @@ appends what a later run can reuse (a false positive and why, a selector that wo
 - A modal opened from the mobile drawer has no surviving trigger (the drawer unmounts), so focus-return is tested
   with triggers that stay mounted: nav Log in (desktop) or the guest panel CTA (<=900px), `.feedback-fab`,
   `.lb-viewall`, the game page `(i)` buttons. The `/` page is the only one with the guest panel.
-- `/coming-soon` renders the 404 view (`NoPageFound`) with HTTP 200; `/definitely-not-a-route` and hidden slugs
+- `/coming-soon` renders the "Soon" variant of `NoPageFound` (title "Nothing here yet") with HTTP 200; `/definitely-not-a-route` and hidden slugs
   return a real 404. Legal pages (`/privacy`, `/terms`) use a plain `<main>` (no `.page`), so `audit.goto` waits on
   `main article h1` for them.
 - `/admin` for a guest: `.admin-placeholder` ("Admins only"); `Checking access...` shows first.

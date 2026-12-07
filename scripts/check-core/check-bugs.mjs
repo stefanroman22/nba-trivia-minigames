@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Check bugs → Notion cards. A judge or the Logic triage drops a failure that is the check's fault, not the app's: the
+// Check bugs → board tickets (docs/team/BOARD.md). A judge or the Logic triage drops a failure that is the check's fault, not the app's: the
 // check is out of date with intended behaviour (`spec`), or its environment broke it (`env`: the check stack, a seed,
 // the runner's network). Dropped silently, that check fails every run and nobody sees what it no longer guards, so each
 // entry of <runDir>/check-bugs/<writer>.json (one file per judge / the triage: they run in parallel) becomes one
 // `[check-bug]` card (Category pipeline, Target dev: the checker tooling lives on dev), deduped by the card's Source
-// fingerprint like notion-push; entries with the same key (two judges, one cause) make one card.
+// fingerprint like board-push; entries with the same key (two judges, one cause) make one card.
 //   node scripts/check-core/check-bugs.mjs --run <id> [--dry-run]
 // Entry: { kind: 'spec'|'env', checks: ['AC-LOGIN-01', …], key?: '<stable slug>', title, current, expected, lost,
 //          files: [{ path, line?, why }], fix: ['…'] }  (key defaults to the sorted checks; one cause = one entry)
@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { uicHome } from './lib/home.mjs';
 import { runPath, readJson } from './lib/findings.mjs';
 import { recordLedger, ledgerPath } from './lib/cards-ledger.mjs';
-import { cliClient, seenText, seenRe, sourceHasRun, notionUrl } from './notion-push.mjs';
+import { cliClient, seenText, seenRe, sourceHasRun } from './board-push.mjs';
 
 export const KINDS = ['spec', 'env'];
 const ID_RE = /^(LC|G|AC|GM|MP|ST)-[A-Za-z0-9-]+$/;
@@ -144,7 +144,7 @@ export function pushBugs({ bugs, runId, checker, client, dryRun = false, log = c
         else if (dryRun) log(`  (dry: would comment on ${c.id}: ${text})`);
         else client.comment(c.id, text);
         log(`seen ${bugKey(e)} open card ${c.id}`);
-        if (!dryRun) recordLedger({ [`check-bug|${bugKey(e)}`]: { key: m.fp, card: c.id, url: c.url || notionUrl(c.id), title: c.title, status: c.status, decision: 'skip:open', run: runId, at } }, ledgerFile);
+        if (!dryRun) recordLedger({ [`check-bug|${bugKey(e)}`]: { key: m.fp, card: c.id, url: c.url || null, title: c.title, status: c.status, decision: 'skip:open', run: runId, at } }, ledgerFile);
         results.push({ action: 'seen', card: c.id, key: bugKey(e) });
         return;
       }
@@ -162,7 +162,7 @@ export function pushBugs({ bugs, runId, checker, client, dryRun = false, log = c
         writeFileSync(bodyFile, body);
         id = client.createCard(m, bodyFile, []);
         log(`card ${id} ${m.title}`);
-        recordLedger({ [`check-bug|${bugKey(e)}`]: { key: m.fp, card: id, url: notionUrl(id), title: m.title, status: 'To Do', decision: 'create', run: runId, at } }, ledgerFile);
+        recordLedger({ [`check-bug|${bugKey(e)}`]: { key: m.fp, card: id, url: null, title: m.title, status: 'To Do', decision: 'create', run: runId, at } }, ledgerFile);
       }
       results.push({ action: 'create', card: id, key: bugKey(e), title: m.title });
     } catch (err) {

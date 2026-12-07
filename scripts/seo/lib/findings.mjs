@@ -1,5 +1,5 @@
 // The findings contract of an SEO run (spec §3, §8): `<runDir>/findings.json`, written by the seo agent (weekly run) or
-// by audit.mjs --findings (post-deploy regressions, lib/digest.mjs writeRegressionFindings), read by notion-push.mjs.
+// by audit.mjs --findings (post-deploy regressions, lib/digest.mjs writeRegressionFindings), read by board-push.mjs.
 //   { runId, findings: [ { id: 'SEO-<runId>-NNN', check: 'IX-04', severity, urls, current, expected, files, howToFix,
 //     acceptance: { audit, qa: [{ route, selector, expect }] }, fingerprint: 'IX-04|<sorted urls>' (OP: 'OP-05|onpage'), regression?: true,
 //     decision: 'card'|'owner'|'wait'|'none', owner?: { action, clickPath }, recheckAfter?: iso } ] }

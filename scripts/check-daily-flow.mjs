@@ -29,7 +29,7 @@ function fakes({ status = { locked: false, day: "2026-10-18" }, questions = { "2
 
 test("the play is recorded only after the day's question loaded", async () => {
   const f = fakes();
-  assert.deepEqual(await startDailyQuestion(f.deps), { kind: "ok", question: "Q18" });
+  assert.deepEqual(await startDailyQuestion(f.deps), { kind: "ok", question: "Q18", day: "2026-10-18" });
   assert.deepEqual(f.calls, ["status", "load 2026-10-18", "record"]);
 });
 
@@ -66,6 +66,7 @@ test("the record fails: no play", async () => {
 
 test("Paris midnight between status and record: the new day's question is dealt", async () => {
   const f = fakes({ record: { kind: "ok", day: "2026-10-19" } });
-  assert.deepEqual(await startDailyQuestion(f.deps), { kind: "ok", question: "Q19" });
+  // The run carries the recorded day (sent back with its score, C-02), not the status's.
+  assert.deepEqual(await startDailyQuestion(f.deps), { kind: "ok", question: "Q19", day: "2026-10-19" });
   assert.deepEqual(f.calls, ["status", "load 2026-10-18", "record", "load 2026-10-19"]);
 });

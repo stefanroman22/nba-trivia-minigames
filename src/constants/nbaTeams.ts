@@ -33,6 +33,12 @@ export const nbaTeams = [
   "Washington Wizards",
 ];
 
+/** Former franchise names a Fan Favorites team board accepts ("Name a team Chris Paul played for"), for its
+ *  autocomplete only: never part of nbaTeams, which is the 30 current franchises (Name the Logo). */
+export const formerNbaTeams = [
+  "New Orleans Hornets",
+];
+
 // Short forms fans type for a current franchise, by nickname (unique among the 30 current teams). Never a
 // former name ("SuperSonics", "Bobcats", "New Jersey Nets"): Name the Logo shows the current logo.
 const TEAM_SHORT_FORMS: Record<string, string[]> = {

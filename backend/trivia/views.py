@@ -29,6 +29,7 @@ from backend.throttles import (
     ReportRateThrottle,
     ScoreSubmitRateThrottle,
     SeenRateThrottle,
+    WhoWouldWinGuestVoteRateThrottle,
     WordlePlayRateThrottle,
     ContextoPlayRateThrottle,
 )
@@ -235,7 +236,9 @@ def wordle_daily_status(request):
 @throttle_classes([WordlePlayRateThrottle])
 def wordle_daily_play(request):
     """Start today's single-player Wordle: locked (423) if already played
-    today, otherwise records the play and returns the word of the day."""
+    today, otherwise records the play and returns the word of the day and the Paris
+    `day` it counts for (like Contexto's). The client sends that `day` back with
+    log-session, so a game finished after midnight is still credited to this day."""
     day, device_id, user = _daily_identity(request)
     next_reset = _iso(wordle_daily.next_reset_utc(day))
 
@@ -248,7 +251,7 @@ def wordle_daily_play(request):
         return JsonResponse({'error': str(e)}, status=500)
 
     wordle_daily.record_play(user, device_id, day, 'wordle')
-    return JsonResponse({'series': [daily_word.word], 'next_reset_at': next_reset})
+    return JsonResponse({'series': [daily_word.word], 'day': day.isoformat(), 'next_reset_at': next_reset})
 
 
 @api_view(["GET"])
@@ -307,18 +310,41 @@ def get_fan_favorites(request):
 _MAX_DURATION_MS = 86_400_000
 
 
+# Who Would Win's community split is the sum of its GuessLog votes (trivia.games.who_would_win.tally),
+# and it decides whether other players score 10 or 5: a vote row is a ballot, not just a statistic.
+_WWW_GAME = 'who-would-win'
+_WWW_SIDES = frozenset(('a', 'b'))
+
+
+def _www_already_voted(user, qids):
+    """The qids this account already has a raw vote row for (raw rows are kept GUESS_LOG_DAYS)."""
+    if user is None or not qids:
+        return set()
+    return set(GuessLog.objects.filter(user=user, game=_WWW_GAME, question_id__in=qids)
+               .values_list('question_id', flat=True))
+
+
 @api_view(["POST"])
 @permission_classes([AllowAny])
-@throttle_classes([GuessLogRateThrottle])
+@throttle_classes([GuessLogRateThrottle, WhoWouldWinGuestVoteRateThrottle])
 def log_guesses(request):
     """Batch-log the answers of a finished round (the data flywheel: survey
-    standings, rarity scores, difficulty tuning). Guests log anonymously."""
+    standings, rarity scores, difficulty tuning). Guests log anonymously.
+
+    Who Would Win entries are votes (B-08): only "a"/"b" with a question id, at most one per
+    question in a request, and a signed-in account's vote on a question it already voted on is
+    dropped. Guests carry no identifier, so their votes are bounded per IP by
+    WhoWouldWinGuestVoteRateThrottle instead. `logged` counts the rows actually stored."""
     body = request.data or {}
     game = str(body.get('game', ''))[:40]
     entries = body.get('entries')
     if not game or not isinstance(entries, list):
         return JsonResponse({'error': 'game and entries are required'}, status=400)
     user = request.user if request.user.is_authenticated else None
+    is_vote = game == _WWW_GAME
+    voted = _www_already_voted(user, [
+        str(e.get('question_id', ''))[:60] for e in entries[:100] if isinstance(e, dict)
+    ]) if is_vote else set()
     rows = []
     for e in entries[:100]:
         if not isinstance(e, dict):
@@ -326,6 +352,11 @@ def log_guesses(request):
         answer = str(e.get('answer', '')).strip()[:120]
         if not answer:
             continue
+        if is_vote:
+            qid = str(e.get('question_id', ''))[:60]
+            if answer not in _WWW_SIDES or not qid or qid in voted:
+                continue
+            voted.add(qid)  # one vote per question in this request
         elapsed = e.get('elapsed_ms')
         ok_elapsed = isinstance(elapsed, (int, float)) and 0 <= elapsed < _MAX_DURATION_MS
         rows.append(GuessLog(
@@ -357,6 +388,10 @@ def log_session(request):
     any signed-in player POST an arbitrary total. Awarding here instead means every
     award has a GameSession row behind it, and the score passes the same per-game
     clamping as the relay's results (trivia.awarding). Only `_CREDITED_GAMES` ids are credited.
+
+    Solo Wordle and Contexto may send `day` (YYYY-MM-DD), the Paris day their daily-play
+    response named: the once-a-day rule is checked against it (awarding.claimed_play_day
+    accepts today, or yesterday shortly after midnight; anything else counts as today).
     """
     body = request.data or {}
     game = str(body.get('game', ''))[:40]
@@ -389,7 +424,8 @@ def log_session(request):
             'rank_up': None,
         })
 
-    return JsonResponse({'ok': True, **awarding.award(user, game, mode, score, duration)})
+    play_day = awarding.claimed_play_day(body.get('day')) if awarding.is_daily_play(game, mode) else None
+    return JsonResponse({'ok': True, **awarding.award(user, game, mode, score, duration, play_day=play_day)})
 
 
 # One game's seen set is a few KB at this size; a batch is one game's worth of questions.
@@ -476,7 +512,10 @@ def multiplayer_result(request):
     Called ONLY by the multiplayer relay (multiplayer_server/src/index.js creditRoom), authenticated
     by MULTIPLAYER_SHARED_SECRET in X-Relay-Key. Browsers can't reach it: they never have the key,
     and a match's scores come from the relay's own room state (clamped there and again here),
-    the same per-game caps as a solo game. Banned or unknown players are skipped.
+    the same per-game caps as a solo game. Banned or unknown players are skipped. A game players
+    can't reach (hidden, unknown) is logged with score 0 and credited nothing, as in log_session.
+    Each account is paid for at most awarding.MATCH_CREDITS_PER_HOUR rounds an hour; a round past
+    that is logged with awarded 0 (trivia.awarding.award).
     """
     secret = settings.MULTIPLAYER_SHARED_SECRET
     given = request.headers.get('X-Relay-Key', '')
@@ -488,6 +527,8 @@ def multiplayer_result(request):
     results = body.get('results')
     if not game or mode not in ('match', 'friend') or not isinstance(results, list) or len(results) > _MAX_MATCH_PLAYERS:
         return JsonResponse({'error': 'game, mode and results are required'}, status=400)
+    # A 1v1 round of a game players can't reach (hidden or unknown) is logged with score 0, like log_session.
+    credited = game in _CREDITED_GAMES
     out = []
     for r in results:
         if not isinstance(r, dict):
@@ -495,13 +536,14 @@ def multiplayer_result(request):
         user = User.objects.filter(public_id=str(r.get('public_id', ''))[:20], banned_at__isnull=True).first()
         if user is None:
             continue
-        score = awarding.clamp_score(game, mode, r.get('score', 0))
+        score = awarding.clamp_score(game, mode, r.get('score', 0)) if credited or mode == 'friend' else 0
         try:
             duration = max(0, min(int(r.get('duration_ms') or 0), _MAX_DURATION_MS))
         except (TypeError, ValueError):
             duration = 0
-        if mode == 'friend':
+        if mode == 'friend' or not credited:
             # Friend rooms are logged, never credited (AUTH-7): no points, no active day, no streak.
+            # Neither is a round of a hidden or unknown game (C-19).
             GameSession.objects.create(user=user, game=game, mode=mode, score=score, duration_ms=duration, awarded=0)
             out.append({'public_id': user.public_id, 'awarded': 0, 'points': user.points, 'rank': user.rank, 'rank_up': None})
             continue

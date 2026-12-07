@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { acquireLease, baseDir, readStore, releaseLease, releaseNotes, storeGit, sync } from './lib/state-store.mjs';
+import { acquireLease, baseDir, readStore, releaseLease, releaseNotes, storeGit, sync, update } from './lib/state-store.mjs';
 import { block, defer, readChannel, resolve } from './lib/channel.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -175,5 +175,44 @@ test('the ledger reaches the store without card titles', () => {
     const text = String(readStore(m.git).files['notion-cards.json']);
     assert.equal(text.includes('private'), false);
     assert.equal(JSON.parse(readFileSync(path.join(m.home, 'notion-cards.json'), 'utf8')).fp1.title, '[ui-check] private defect');
+  } finally { w.cleanup(); }
+});
+
+test('a lock another process holds on the local ref fails neither the fetch nor a push that landed', () => {
+  const w = world(1);
+  try {
+    const [m] = w.machines;
+    sync({ git: m.git, home: m.home }); // the branch exists
+    // another process of this checkout (or a worktree: they share .git) is writing the store's local ref right now
+    const lock = path.join(m.dir, '.git', 'refs', 'nba-checks', 'checks-state.lock');
+    mkdirSync(path.dirname(lock), { recursive: true });
+    writeFileSync(lock, '');
+    const r = update(m.git, (files) => ({ files: { ...files, 'x.json': '{"n":1}\n' }, message: 'x' }));
+    assert.equal(r.pushed, true);
+    assert.equal(String(readStore(m.git).files['x.json']), '{"n":1}\n');
+    rmSync(lock);
+  } finally { w.cleanup(); }
+});
+
+test('a push that landed but reported an error counts as done: the change is not applied twice', () => {
+  const w = world(1);
+  try {
+    const [m] = w.machines;
+    sync({ git: m.git, home: m.home });
+    // the remote takes the push, then the connection reports a failure (exit 1), once
+    const mark = path.join(w.root, 'failed-once');
+    const wrapper = path.join(w.root, 'receive-pack.sh');
+    writeFileSync(wrapper, `#!/bin/sh\ngit receive-pack "$@"\ns=$?\nif [ ! -e '${mark.replace(/\\/g, '/')}' ]; then : > '${mark.replace(/\\/g, '/')}'; exit 1; fi\nexit $s\n`, { mode: 0o755 });
+    git(m.dir, 'config', 'remote.origin.receivepack', wrapper.replace(/\\/g, '/'));
+    let calls = 0;
+    const r = update(m.git, (files) => {
+      calls += 1;
+      return { files: { ...files, 'log.txt': `${String(files['log.txt'] ?? '')}line\n` }, message: 'append' };
+    });
+    assert.ok(existsSync(mark), 'the push did report a failure');
+    assert.equal(calls, 1, 'the mutation ran once');
+    assert.equal(r.pushed, true);
+    assert.equal(String(readStore(m.git).files['log.txt']), 'line\n');
+    assert.deepEqual(git(w.bare, 'log', '--format=%s', 'checks-state').split('\n').filter((s) => s === 'append'), ['append'], 'one commit on the remote');
   } finally { w.cleanup(); }
 });

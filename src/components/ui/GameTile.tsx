@@ -1,6 +1,6 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import { motion } from "framer-motion";
-import { useReducedMotionSafe } from "../../hooks/useReducedMotionSafe";
+import { useClientMount, useReducedMotionSafe } from "../../hooks/useReducedMotionSafe";
 import { backgroundUrl } from "../../utils/GameUtils";
 import SwapText from "../motion/SwapText";
 import Chip from "./Chip";
@@ -47,6 +47,9 @@ export default function GameTile({
   ctaSwapKey,
 }: GameTileProps) {
   const reduce = useReducedMotionSafe();
+  // Server HTML (and its hydration) renders the tile at its final state: visible without JS. Only a
+  // tile mounted later on the client (client navigation, a search result) plays the rise-in.
+  const enter = useClientMount();
 
   // The photo mounts only client-side, post-hydration. In the server-rendered
   // markup even loading="lazy" images fetch immediately (Chrome's lazy
@@ -74,7 +77,7 @@ export default function GameTile({
     <Tag
       {...tagProps}
       className={`gtile${disabled ? " is-disabled" : ""}${dimmed ? " is-dimmed" : ""}`}
-      initial={reduce ? false : { opacity: 0, y: 16 }}
+      initial={reduce || !enter ? false : { opacity: 0, y: 16 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.25 }}
       transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1], delay: Math.min(index * 0.04, 0.24) }}

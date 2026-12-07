@@ -611,7 +611,8 @@ Deliberate and reviewed — do not "fix" these. A game may break a rule only wit
 2. A `Game` entry in `src/utils/GameUtils.tsx` — `id`, `name`, `tag`, `description`, `intro`, `rules`,
    `instruction`, `loadingMessage`, `backgroundImage`, `urlPath`, `pointsPerCorrect`, `maxPoints`,
    `fetchData`, `handleError` (and `roundsLabel` if not 5 rounds).
-3. A `case` in `src/Game Renderers/RenderGame.tsx` — the renderer receives
+3. In `src/Game Renderers/RenderGame.tsx`: a `preloadable(...)` line for the renderer (each game is its own
+   chunk, never a static import), its id in the `RENDERERS` map, and a `case` — the renderer receives
    `{ gameInfo, onGameEnd, onPlayAgain, onClose }` and calls `onGameEnd` exactly once.
 4. A server endpoint in `multiplayer_server/src/gameEndpoints.js` (only once multiplayer is wired).
 

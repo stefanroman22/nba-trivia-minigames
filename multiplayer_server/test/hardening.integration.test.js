@@ -8,7 +8,7 @@ const path = require("node:path");
 const { spawn } = require("node:child_process");
 const { io } = require(path.join(__dirname, "..", "..", "node_modules", "socket.io-client"));
 
-const NAMES = ["Ann", "Bob", "Cat", "Dan", "Eve", "Fay", "Gus", "Hank", "Ivy", "Jay", "Tina", "Kim", "Lee", "Mo", "Ned"];
+const NAMES = ["Ann", "Bob", "Cat", "Dan", "Eve", "Fay", "Gus", "Hank", "Ivy", "Jay", "Tina", "Kim", "Lee", "Mo", "Ned", "Uma", "Vic", "Wes"];
 const tok = (name) => `tok-${name}-`.padEnd(40, "x");
 const USERS = Object.fromEntries(NAMES.map((n, i) => [tok(n), {
   id: n.toUpperCase().padEnd(6, "0"), username: n, email: `${n}@example.com`, points: 10 + i, is_teen: n === "Tina",
@@ -53,7 +53,8 @@ test.before(async () => {
   backendPort = backend.address().port;
   serverPort = await freePort();
   server = spawn(process.execPath, [path.join(__dirname, "..", "src", "index.js")], {
-    env: { ...process.env, PORT: String(serverPort), API_BASE_URL: `http://127.0.0.1:${backendPort}`, CORS_ORIGINS: "http://localhost:5173", DATA_PUBLIC_BASE: "", QUESTIONS_PUBLIC_BASE: "", MULTIPLAYER_SHARED_SECRET: "relay-key" },
+    env: { ...process.env, PORT: String(serverPort), API_BASE_URL: `http://127.0.0.1:${backendPort}`, CORS_ORIGINS: "http://localhost:5173", DATA_PUBLIC_BASE: "", QUESTIONS_PUBLIC_BASE: "", MULTIPLAYER_SHARED_SECRET: "relay-key",
+      MIN_FINISH_SCALE: "0" }, // scores at machine speed here; the time floors are tested in defaults.integration.test.js
     stdio: ["ignore", "pipe", "inherit"],
   });
   await new Promise((resolve, reject) => {
@@ -304,4 +305,39 @@ test("players far apart in rank are matched at once when nobody closer is waitin
   const m = await found;
   assert.equal(m.opponent.username, "Mo");
   assert.ok(Date.now() - t0 < 1000, `took ${Date.now() - t0} ms`);
+});
+
+test("games the site hides are refused like unknown ones, in every entry point", async () => {
+  const wes = await player("Wes");
+  for (const id of ["bingo", "superdraft", "imposter", "connections"]) {
+    const err = next(wes, "matchError");
+    wes.emit("findMatch", { game: { id } });
+    assert.match((await err).message, /can't be played online/, id);
+  }
+  const ferr = next(wes, "friendError");
+  wes.emit("createFriendRoom", { game: { id: "pack-five" }, size: 2 });
+  assert.match((await ferr).message, /can't be played online/);
+  // A visible game still opens a room, and a hidden one can't be switched in.
+  const created = next(wes, "friendRoomCreated");
+  wes.emit("createFriendRoom", { game: { id: "name-logo" }, size: 2 });
+  const snap = await created;
+  const updates = record(wes, "friendLobbyUpdate");
+  wes.emit("changeFriendGame", { code: snap.code, game: { id: "nba-grid" } });
+  await wait(300);
+  assert.equal(updates.length, 0, "a hidden game was switched into the lobby");
+  wes.emit("leaveMatch", { code: snap.code });
+});
+
+test("a 0-0 is a tie, whoever gave up first", async () => {
+  const uma = await player("Uma");
+  const vic = await player("Vic");
+  const { code } = await matchUp(uma, vic, "wordle");
+  const results = [next(uma, "matchResult"), next(vic, "matchResult")];
+  uma.emit("submitScore", { code, score: 0, elapsedMs: 20000 });
+  vic.emit("submitScore", { code, score: 0, elapsedMs: 60000 });
+  const [ru, rv] = await Promise.all(results);
+  assert.equal(ru.outcome, "tie");
+  assert.equal(rv.outcome, "tie");
+  assert.ok(ru.standings.every((s) => s.outcome === "tie"), JSON.stringify(ru.standings.map((s) => s.outcome)));
+  uma.emit("leaveMatch", { code });
 });

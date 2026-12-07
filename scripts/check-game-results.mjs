@@ -30,9 +30,11 @@ idMatches.forEach((m, i) => {
 
 // (b) Game id -> renderer file, through RenderGame's case blocks and import lines.
 const renderGame = read("src/Game Renderers/RenderGame.tsx");
-const imports = new Map(
-  [...renderGame.matchAll(/^import\s+(\w+)\s+from\s+"\.\.\/Game Renderers\/([^"]+)"/gm)].map((m) => [m[1], m[2]]),
-);
+// A renderer is a chunk of its own: `const X = preloadable(() => import("./X"), ...)`. A static import still counts.
+const imports = new Map([
+  ...[...renderGame.matchAll(/^import\s+(\w+)\s+from\s+"\.\.\/Game Renderers\/([^"]+)"/gm)].map((m) => [m[1], m[2]]),
+  ...[...renderGame.matchAll(/^const\s+(\w+)\s*=\s*preloadable\(\s*\(\)\s*=>\s*import\("\.\/([^"]+)"\)/gm)].map((m) => [m[1], m[2]]),
+]);
 const caseMatches = [...renderGame.matchAll(/^\s*case "([^"]+)":/gm)];
 const rendererOf = (id) => {
   const i = caseMatches.findIndex((m) => m[1] === id);

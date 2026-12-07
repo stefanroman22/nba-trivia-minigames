@@ -10,9 +10,11 @@ import { useModal } from '../../context/ModalContext';
 import { useMultiplayer } from '../../context/MultiplayerContext';
 import { useRoomGuard } from '../../hooks/useRoomGuard';
 import GameResult from '../../components/GameResult';
-import OnlineMatch from '../../components/MultiPlayer/OnlineMatch';
+// OnlineMatch's stylesheet stays here, in its old place in the import order: the CSS cascade is unchanged
+// and FriendPlay's lobby uses its .om-dots before any match has loaded the chunk below.
+import '../../styles/Multiplayer.css';
 import MultiplayerPanel from '../../components/MultiPlayer/MultiplayerPanel';
-import { renderGame } from '../../Game Renderers/RenderGame';
+import { renderGame, preloadGameRenderer } from '../../Game Renderers/RenderGame';
 import type { AppDispatch } from '../../store';
 import { applyAward, type AwardReceipt } from '../../store/userSlice';
 import { showErrorAlert } from '../../utils/Alerts';
@@ -29,13 +31,22 @@ import SegmentedTabs from '../../components/motion/SegmentedTabs';
 import { GAME_IN_PROGRESS } from '../../constants/messages';
 import { useDailyCardState } from '../../hooks/useDailyCardState';
 import { useHoldHeightAfterRoom } from '../../hooks/useHoldHeightAfterRoom';
-import { DAILY_COPY, fetchDailyStatus, formatDailyCountdown, isDailyLockGame, type DailyStatus } from '../../utils/wordleDaily';
+import { DAILY_COPY, confirmLeaveDailyRun, fetchDailyStatus, formatDailyCountdown, isDailyLockGame, setDailyRunInProgress, type DailyStatus } from '../../utils/wordleDaily';
+import { dailyRecheckDelay } from '../../utils/dailyCountdown';
+import ErrorBoundary from '../../components/ErrorBoundary';
 import { Stage, CourtLoader, Button, Chip } from '../../components/ui';
 import { FeedbackSlotContext } from '../../context/FeedbackSlotContext';
 import { FOCUSABLE } from '../../hooks/useFocusTrap';
 import { fadeIn, reducedFade, swap } from "../../motion/variants";
 import { useReducedMotionSafe } from "../../hooks/useReducedMotionSafe";
+import { preloadable, whenIdle } from "../../utils/preloadable";
+import AdSlot from "../../components/ads/AdSlot";
 import "../../styles/MiniGame.css";
+
+// The online match screen is needed only once a search, room or match starts: its own chunk, fetched when
+// the page goes idle, when the player reaches for the Multiplayer card, or as soon as a match exists.
+const OnlineMatch = preloadable(() => import("../../components/MultiPlayer/OnlineMatch"));
+const preloadOnline = () => { OnlineMatch.preload().catch(() => undefined); };
 
 // NOTE: there is deliberately no hand-maintained list of content-stage game ids here any more.
 // Whether a game hugs its content or fills the stage is declared by the game
@@ -52,6 +63,11 @@ const LOADING_HOLD_MS = 800;
 // remembered per game under this key + the game id.
 const DEFAULT_DIFFICULTY: Difficulty = "medium";
 const DIFFICULTY_KEY = "sq:difficulty:";
+// Where the player is typing: focus there is theirs, the board's input never takes it away.
+const TEXT_FIELD = "input, textarea, select, [contenteditable]";
+// How long Play waits for a daily game's played-today check before it shows anyway (the server still
+// enforces the lock on the start request).
+const DAILY_STATUS_WAIT_MS = 4000;
 
 function MiniGame() {
   // Opacity-only idle swap under reduced motion; null (pre-hydration) counts as not reduced (UI-20).
@@ -84,12 +100,35 @@ function MiniGame() {
   // Epoch ms the current single-player play started (set when the stage
   // enters "playing") — feeds the session timer + duration logging.
   const playStartRef = useRef(0);
-  // Pressing Play unmounts the focused button; hand focus to the first control of the playing board
-  // (callback ref: runs once when .playing-wrap mounts, never on first page load, which renders idle).
+  // Pressing Play unmounts the focused button; hand focus to the playing board's first input (else its
+  // first control). Callback ref: runs when .playing-wrap mounts, never on first page load (idle). A game
+  // that waits for its names list first shows a Spinner, so the board (.gf) mounts later: watch for it,
+  // rather than land on the only control already there, the shell's Close game.
+  const focusWatchRef = useRef<MutationObserver | null>(null);
   const focusFirstIn = useCallback((el: HTMLDivElement | null) => {
+    focusWatchRef.current?.disconnect();
+    focusWatchRef.current = null;
     // Skip on touch devices: focusing an <input> there opens the soft keyboard and shrinks the 100dvh stage.
-    if (window.matchMedia("(pointer: coarse)").matches) return;
-    el?.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true });
+    if (!el || window.matchMedia("(pointer: coarse)").matches) return;
+    // True once settled: focus handed to the board, or the player already put it in the board or a text
+    // field themselves. Focus left on a button (the How to play (i) it returned to, say) is taken over.
+    const settle = () => {
+      const board = el.querySelector<HTMLElement>(".gf");
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && active !== document.body && (board?.contains(active) || active.matches(TEXT_FIELD))) return true;
+      const target = board?.querySelector<HTMLElement>("input:not([disabled])") ?? board?.querySelector<HTMLElement>(FOCUSABLE);
+      if (!target) return false;
+      target.focus({ preventScroll: true });
+      return true;
+    };
+    if (settle()) return;
+    const watch = new MutationObserver(() => {
+      if (!settle()) return;
+      watch.disconnect();
+      if (focusWatchRef.current === watch) focusWatchRef.current = null;
+    });
+    watch.observe(el, { childList: true, subtree: true });
+    focusWatchRef.current = watch;
   }, []);
   const prevStageRef = useRef("idle");
   // Guarantees a finished game awards profile points exactly once — shared by
@@ -99,6 +138,14 @@ function MiniGame() {
   // background log-session call lands, so a slow response from a previous run
   // can't surface an error alert over a run that's already been restarted.
   const runIdRef = useRef(0);
+  // The run the playing board belongs to (state, so the renderer's onGameEnd carries its own run), and
+  // the last run whose board left the stage. An onGameEnd from a run that is not the current one, or
+  // whose board has left, is a late timer of an abandoned game: it must neither credit nor end anything.
+  const [runKey, setRunKey] = useState(0);
+  const retiredRunRef = useRef(0);
+  const playingRunRef = useRef(0);
+  // Daily games: the Paris day daily-play claimed this run for, sent back unchanged with its score.
+  const runDayRef = useRef<string | undefined>(undefined);
   const mountedRef = useRef(false);
   // Desktop rail: matched to the stage's actual rendered height (which varies
   // by game and by phase) so the "all games" list is as tall as the game
@@ -136,14 +183,23 @@ function MiniGame() {
   };
   // Daily games only (Wordle, Contexto): whether this account/browser already played today's puzzle.
   // Re-checked every time we land on idle for one, so it's fresh both on
-  // first load and after finishing a run (Close game).
-  const [dailyStatus, setDailyStatus] = useState<DailyStatus | null>(null);
+  // first load and after finishing a run (Close game). undefined = not known yet (Play waits for it,
+  // so it never shows and then turns into the lock line); null = the check failed (Play shows, the
+  // server still gates it).
+  const [dailyStatus, setDailyStatus] = useState<DailyStatus | null | undefined>(undefined);
   const [, forceCountdownTick] = useState(0);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => { mountedRef.current = false; };
   }, []);
+
+  // Code-split screens, fetched once the page is idle (after first paint): this game's board, so Play
+  // never waits on it, and the online match screen.
+  useEffect(() => whenIdle(() => {
+    void preloadGameRenderer(gameId);
+    preloadOnline();
+  }), [gameId]);
 
   // The remembered difficulty, read after hydration (the server renders the default, so the first
   // client render matches it); an unknown or missing value keeps the default.
@@ -182,12 +238,26 @@ function MiniGame() {
   // NOT — the stage stays idle (with Play disabled) while the room card waits.
   const inLobby = mp.phase === "lobby";
   const online = mp.phase !== "idle" && !inLobby;
+  // A search, room or match exists (or was resumed): the match screen is next, fetch it now.
+  const mpActive = mp.phase !== "idle";
+  // ...and so is the match's board (the room's game, which the host can switch): a reload into a live match
+  // fetches both at once instead of the board only after the match screen mounts.
+  const mpGameId = mp.game?.id;
+  useEffect(() => {
+    if (!mpActive) return;
+    preloadOnline();
+    void preloadGameRenderer(mpGameId);
+  }, [mpActive, mpGameId]);
   // The stacked page keeps its height after a room/match ends (the footer would jump up otherwise).
   const gridRef = useRef<HTMLDivElement | null>(null);
   useHoldHeightAfterRoom(gridRef, inLobby || online);
 
+  // The run whose Play is still loading (0 = none): a second press of Play (a double click, or a press on
+  // the idle screen while it fades out) is ignored instead of starting a second run, which for a daily
+  // game hit the 423 lock and dropped the board of the run that had already claimed the day.
+  const startingRef = useRef(0);
   const handleStart = async () => {
-    if (!game) return;
+    if (!game || startingRef.current) return;
     setLoading(true);
     setGameStarted(true);
     setScore(0);
@@ -196,18 +266,40 @@ function MiniGame() {
     setReview(undefined);
     awardedRef.current = false;
     runIdRef.current += 1;
+    const runId = runIdRef.current;
+    startingRef.current = runId;
+    setRunKey(runId);
+    runDayRef.current = undefined;
     // The data loads during the hold: the account's seen set first (signed in, waited on for at most
     // 1.5 s), then the game's data.
     const hold = new Promise((resolve) => setTimeout(resolve, LOADING_HOLD_MS));
-    const data = syncSeenFromServer(game.id).then(() => (game.difficulties ? game.fetchData({ difficulty }) : game.fetchData()));
-    const [result] = await Promise.all([data, hold]);
-    if (result.success) {
-      setGameData(result.data ?? []);
-    } else {
-      game.handleError(result.error ?? { title: "Something went wrong", message: "Please try again." });
-      setGameStarted(false);
+    const seen = syncSeenFromServer(game.id);
+    try {
+      // The board's code chunk comes first, for every game (usually already in from the idle preload):
+      // the data request can spend something (a daily game's play is recorded by it), so it is sent only
+      // once the board can be shown. A chunk that will not load ends the press with the usual error
+      // notice and claims nothing; pressing Play again tries the chunk again.
+      const chunkIn = await preloadGameRenderer(game.id);
+      const [result] = await Promise.all([
+        chunkIn ? seen.then(() => (game.difficulties ? game.fetchData({ difficulty }) : game.fetchData())) : null,
+        hold,
+      ]);
+      // The player switched games (or left) meanwhile: this run is gone, so is its answer.
+      if (runIdRef.current !== runId || !mountedRef.current) return;
+      if (!result) {
+        game.handleError({ title: "Couldn't load the game", message: "Check your connection and try again." });
+        setGameStarted(false);
+      } else if (result.success) {
+        setGameData(result.data ?? []);
+        runDayRef.current = result.day;
+      } else {
+        game.handleError(result.error ?? { title: "Something went wrong", message: "Please try again." });
+        setGameStarted(false);
+      }
+      setLoading(false);
+    } finally {
+      if (startingRef.current === runId) startingRef.current = 0;
     }
-    setLoading(false);
   };
 
   const handleRestart = async () => {
@@ -247,6 +339,7 @@ function MiniGame() {
     setReview(undefined);
     awardedRef.current = false;
     runIdRef.current += 1;
+    startingRef.current = 0;
   }, [gameId]);
 
   // Log a finished single-player game exactly once (guarded by awardedRef).
@@ -262,8 +355,10 @@ function MiniGame() {
     awardedRef.current = true;
     if (!game) return;
     const runId = runIdRef.current;
+    const day = runDayRef.current;
     // Guests have no account to credit: keep a display-only total for this tab (GuestPanel).
-    if (!getAccessToken()) addGuestPoints(finalScore);
+    const signedIn = !!getAccessToken();
+    if (!signedIn) addGuestPoints(finalScore);
     try {
       // apiFetch only attaches the JWT when one exists, so guests log anonymously
       // and are simply awarded nothing.
@@ -274,12 +369,22 @@ function MiniGame() {
           mode: "single",
           score: finalScore,
           duration_ms: playStartRef.current ? Date.now() - playStartRef.current : 0,
+          // Solo Wordle / Contexto: the day daily-play claimed, unchanged (never computed here).
+          ...(day ? { day } : {}),
         }),
       });
       const data = await response.json().catch(() => ({}));
+      // Only complain about the run the player is still looking at.
+      const current = mountedRef.current && runIdRef.current === runId;
       if (data.error) {
-        // Only complain about the run the player is still looking at.
-        if (mountedRef.current && runIdRef.current === runId) showErrorAlert(data.error, "Saving your score failed!");
+        if (current) showErrorAlert(data.error, "Saving your score failed!");
+      } else if (!response.ok) {
+        // Refused without our own `error` body: a throttle (429) or a server failure. Say so, rather
+        // than let the score vanish; a guest has nothing saved either way.
+        const why = response.status === 429
+          ? "You've played a lot in a short time, so this score wasn't saved. Take a short break, then play on."
+          : typeof data.detail === "string" ? data.detail : "Please try again later.";
+        if (current && signedIn) showErrorAlert(why, "Saving your score failed!");
       } else if (typeof data.awarded === "number") {
         // The server has already credited the account; the receipt carries its totals, the new rank
         // and progress, so applying it late (even after Play again) can't drift from the backend.
@@ -293,7 +398,9 @@ function MiniGame() {
   // A game is "locked in" while actively playing single-player, in an online
   // match, or waiting in a friend room. Locked rail/strip items stay pressable:
   // a press explains (solo) or asks before leaving (room or match).
-  const inProgress = (gameStarted && !showResult) || online || inLobby;
+  // A run that ended in place is over too (its ScorePanel shows), though the board stays on screen.
+  const soloInProgress = gameStarted && !showResult && !endedInPlace;
+  const inProgress = soloInProgress || online || inLobby;
   // Picking another game while in a room or match asks first (useRoomGuard), then goes;
   // searching and the "Match ended" screen just leave. The current game's own item does nothing.
   const goToGame = (g: Game) => {
@@ -312,20 +419,68 @@ function MiniGame() {
 
   // Stamp the play start whenever the stage transitions into "playing".
   useEffect(() => {
-    if (stage === "playing" && prevStageRef.current !== "playing") playStartRef.current = Date.now();
+    if (stage === "playing" && prevStageRef.current !== "playing") {
+      playStartRef.current = Date.now();
+      playingRunRef.current = runKey;
+    }
+    // The board just left the stage (Close game, Play again, the result screen). Its own unmount cleanup
+    // already ran in this commit (a child's cleanup runs before this effect), so a pending end flushed by
+    // Close game (Who Are Ya, Contexto) was still accepted; anything later is retired. (Play again has
+    // already moved runKey on, hence the run recorded when the board came on.)
+    if (prevStageRef.current === "playing" && stage !== "playing") retiredRunRef.current = playingRunRef.current;
     prevStageRef.current = stage;
-  }, [stage]);
+  }, [stage, runKey]);
 
   // Daily games only: check the once-per-day gate whenever we land on idle for one.
   useEffect(() => {
-    if (!isDailyLockGame(gameId) || stage !== "idle") { setDailyStatus(null); return; }
+    if (!isDailyLockGame(gameId) || stage !== "idle") { setDailyStatus(undefined); return; }
     let cancelled = false;
     fetchDailyStatus(gameId).then((status) => { if (!cancelled) setDailyStatus(status); });
-    return () => { cancelled = true; };
+    // A slow check (a cold backend) must not hold Play back: past the cap it counts as unknown (null), and
+    // a late answer still lands and swaps to the lock line.
+    const giveUp = window.setTimeout(() => { if (!cancelled) setDailyStatus((prev) => (prev === undefined ? null : prev)); }, DAILY_STATUS_WAIT_MS);
+    return () => { cancelled = true; window.clearTimeout(giveUp); };
   }, [gameId, stage]);
+
+  // While locked, ask again just after the reset, so an idle tab left open past Paris midnight offers
+  // Play instead of a countdown stuck at zero. A check that fails, or still says locked (a device clock
+  // ahead of the server's), tries again 30 s later.
+  useEffect(() => {
+    if (!isDailyLockGame(gameId) || stage !== "idle" || !dailyStatus?.locked) return;
+    let cancelled = false;
+    const id = window.setTimeout(() => {
+      fetchDailyStatus(gameId).then((status) => {
+        if (!cancelled) setDailyStatus((prev) => status ?? (prev ? { ...prev } : prev));
+      });
+    }, dailyRecheckDelay(dailyStatus.nextResetAt));
+    return () => { cancelled = true; window.clearTimeout(id); };
+  }, [gameId, stage, dailyStatus]);
 
   const dailyCards = useDailyCardState();
   const dailyLocked = isDailyLockGame(gameId) && !!dailyStatus?.locked;
+  const dailyPending = isDailyLockGame(gameId) && dailyStatus === undefined;
+
+  // A daily run in progress (its play is already recorded, and the board lives only in this page):
+  // leaving it uses up the day, so every way out asks first (Close game below, and useRoomGuard's
+  // confirmLeave behind the Back arrow, the logo and the Games link) and the browser warns before a
+  // reload or closing the tab. Interim protection until a run can be resumed.
+  const dailyRunGame = isDailyLockGame(gameId) && (stage === "loading" || stage === "playing") && !endedInPlace ? gameId : null;
+  useEffect(() => {
+    if (!dailyRunGame) return;
+    setDailyRunInProgress(dailyRunGame);
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = ""; // older Chrome/Edge show the prompt only with returnValue set
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      setDailyRunInProgress(null);
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [dailyRunGame]);
+  const requestExit = async () => {
+    if (await confirmLeaveDailyRun()) handleExit();
+  };
 
   // Tick the countdown copy once a minute while it's actually shown — the
   // deadline itself lives on the server response, this just forces a re-render.
@@ -379,7 +534,7 @@ function MiniGame() {
             <div className="idle-action">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
-                  key={inLobby ? "lobby" : dailyLocked && dailyStatus ? "locked" : "play"}
+                  key={inLobby ? "lobby" : dailyPending ? "pending" : dailyLocked && dailyStatus ? "locked" : "play"}
                   variants={swapVariants}
                   initial="hidden"
                   animate="visible"
@@ -389,7 +544,7 @@ function MiniGame() {
                     <p className="idle-room-note">
                       You're in a private room.
                     </p>
-                  ) : dailyLocked && dailyStatus && isDailyLockGame(gameId) ? (
+                  ) : dailyPending ? null : dailyLocked && dailyStatus && isDailyLockGame(gameId) ? (
                     <p className="idle-room-note">
                       Next {DAILY_COPY[gameId].puzzle} available in {formatDailyCountdown(dailyStatus.nextResetAt)}.
                     </p>
@@ -409,11 +564,15 @@ function MiniGame() {
         return (
           <div className="playing-wrap" ref={focusFirstIn}>
             <FeedbackSlotContext.Provider value={feedbackSlot}>
+              <ErrorBoundary inline>
               {renderGame({
                 gameId: game?.id,
                 gameData,
                 pointsPerCorrect: game?.pointsPerCorrect,
                 onGameEnd: (finalScore: number, opts?: { inPlace?: boolean; review?: AnswerReview }) => {
+                  // A late end from an abandoned run (switched game, Play again, or a timer that outlived
+                  // Close game) is dropped; Close game's own flush lands before the run is retired.
+                  if (runKey !== runIdRef.current || retiredRunRef.current === runKey) return;
                   setScore(finalScore);
                   setReview(opts?.review);
                   // Fire-and-forget: the reveal doesn't wait for the award.
@@ -425,7 +584,10 @@ function MiniGame() {
                 },
                 onPlayAgain: handleStart,
                 onClose: handleRestart,
+                // Normally unused: Play preloads the board's chunk under the loading phase.
+                fallback: <CourtLoader label="Warming up the court…" />,
               })}
+              </ErrorBoundary>
             </FeedbackSlotContext.Provider>
             {/* Shell-owned feedback slot: game popups portal here so "Correct! +10"
                 shows in one consistent spot in the gap above the leave link for every game.
@@ -436,7 +598,7 @@ function MiniGame() {
                 "Report a problem"; a game with no reportable question hides and collapses it. */}
             <button
               className={`exit-link${endedInPlace ? (reportable ? " is-report" : " is-ended") : ""}`}
-              onClick={endedInPlace && reportable ? openReport : handleExit}
+              onClick={endedInPlace && reportable ? openReport : requestExit}
             >
               <SwapText>{endedInPlace && reportable ? "Report a problem" : "Close game"}</SwapText>
             </button>
@@ -500,7 +662,7 @@ function MiniGame() {
           <section className="stage-col" ref={stageColRef}>
             <div className="stage-title">
               <h1 className="font-display" style={{ fontSize: "clamp(19px,2.6vw,26px)" }}>{game?.name}</h1>
-              <button className="info-btn" aria-label="How to play" onClick={() => game && open("instructions", { game, onPlay: stage === "idle" && !dailyLocked ? handleStart : undefined })}>
+              <button className="info-btn" aria-label="How to play" onClick={() => game && open("instructions", { game, onPlay: stage === "idle" && !dailyLocked && !dailyPending ? handleStart : undefined })}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg>
               </button>
               {/* One chip whose label swaps (SwapText): three conditional <Chip>s reused one element and
@@ -515,15 +677,24 @@ function MiniGame() {
             </div>
 
             <Stage phaseKey={online ? "online" : stage}>
-              {online ? <OnlineMatch /> : renderStage()}
+              {online ? (
+                // A match screen whose chunk failed to load shows the stage's notice, not the full-page error;
+                // Try again fetches the chunk first.
+                <ErrorBoundary inline onRetry={OnlineMatch.preload}>
+                  <OnlineMatch fallback={<CourtLoader label="Loading the game..." scale={0.8} />} />
+                </ErrorBoundary>
+              ) : renderStage()}
             </Stage>
           </section>
 
           {/* Aside: one merged Multiplayer card, same on mobile and desktop. */}
-          <aside className="game-aside" aria-label="Multiplayer">
-            <MultiplayerPanel game={game} gameStarted={gameStarted} showResult={showResult} />
+          {/* Reaching for the card (hover, press, keyboard focus) fetches the match screen if idle hasn't yet. */}
+          <aside className="game-aside" aria-label="Multiplayer" onPointerEnter={preloadOnline} onPointerDown={preloadOnline} onFocus={preloadOnline}>
+            <MultiplayerPanel game={game} soloInProgress={soloInProgress} />
           </aside>
         </div>
+        {/* Ad slot (renders nothing while ads are off): below the game, never inside the stage. */}
+        <AdSlot placement="game" />
       </main>
     </div>
   );

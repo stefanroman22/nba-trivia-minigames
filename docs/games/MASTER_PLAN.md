@@ -130,7 +130,7 @@ contribution at ≈300 per session.
   Reference sites use purple/lime/cyan accents — always swap to the orange slot.
 - Type: Russo One for display, Chakra Petch for body, `.tnum` for all numbers/timers.
 - Reuse shared components: `Stage`, `Button`, `Chip`, `ProgressBar`, `CourtLoader`,
-  `AutoCompleteInput`, `Modal`, `GameResult`, `CorrectAnswer`, `motion/*`. Game boards themselves may
+  `AutoCompleteInput`, `Modal`, `GameResult`, `SubmitGuessPopUp`, `motion/*`. Game boards themselves may
   use light/neutral cells for legibility (the pattern every reference site uses inside dark shells).
 - Celebration: the app has `react-confetti` — use it for perfect boards/completions.
 

@@ -12,8 +12,8 @@
 //       <runDir>/findings/logic.json → `report.mjs --run <id>` (schema, merge, ids; the non-validate path: --validate
 //       needs a local stack, which CI has not) → findings whose live-only lc checks FAILED in this run's results.json get
 //       validatedAt/validatedHash/validatedMode 'prod' (the run itself reproduced them — the same verdict report.mjs's
-//       reuse path reads from results.json) so `notion-push.mjs --run <id> --checker logic --target main` takes them.
-//       Cards are deduped by notion-push on the fingerprint `lc-live|/|<id>` (Source), so later failures comment; the TTFB
+//       reuse path reads from results.json) so `board-push.mjs --run <id> --checker logic --target main` takes them.
+//       Cards are deduped by board-push on the fingerprint `lc-live|/|<id>` (Source), so later failures comment; the TTFB
 //       check (LC-LIVE-07) uses `perf|/|document`, the fingerprint of UI check's live G-PERF-01 finding (spec §8).
 //       Live-only criteria are guards in a local `verify --mode dev` ("confirmed by the live cron after promotion");
 //       `verify --live` evaluates them.

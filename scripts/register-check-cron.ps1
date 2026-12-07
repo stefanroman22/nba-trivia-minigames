@@ -7,8 +7,9 @@
 # the same instant, so the converted time holds all year; re-run this script if the PC moves to another time zone.
 # StartWhenAvailable catches up a missed run (PC off or asleep) at the next start; the task is stopped after 6 h (a
 # hard stop leaves the stack up: the next run's check-run stops it first). A laptop on battery still starts and
-# keeps the run (the scheduler's defaults would refuse to start, and kill a run the moment the charger is unplugged). check-run.ps1 loads .env.team
-# (NOTION_TOKEN, SLACK_BOT_TOKEN) itself, like team-run.ps1. Remove the task with scripts/unregister-check-cron.ps1.
+# keeps the run (the scheduler's defaults would refuse to start, and kill a run the moment the charger is unplugged). The run needs no
+# token file: tickets, the run record and the checkers' state are pushed with git's own credentials (team-state and
+# checks-state branches, docs/team/BOARD.md). Remove the task with scripts/unregister-check-cron.ps1.
 param(
   [ValidateSet("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")]
   [string]$Day = "Sunday",

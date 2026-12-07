@@ -43,7 +43,7 @@ against the live site); nothing here is paid.
                 → verify --mark (the finding's validated mode) → commit
                 → a `--ref main` run: PR to main, merge, back-merge PR main → dev, verify production
                   (any other run: PR to dev, merge, stop at dev)
- notion-push ── one Notion card per cluster (Target main for a `--ref main` run) for the team pipeline, deduped by fingerprint
+ board-push ── one board ticket per cluster (Target main for a `--ref main` run) for the team pipeline, deduped by fingerprint
 ```
 
 Scripts measure, agents judge: agents never explore the app from scratch, so a run costs tens of
@@ -56,7 +56,7 @@ thousands of tokens, not millions.
 | full audit + findings + report | the `ui-check` skill (`.claude/skills/ui-check/SKILL.md`) |
 | fix open findings and ship them (production for a `--ref main` run) | the `ui-fix` skill (`.claude/skills/ui-fix/SKILL.md`) |
 | plan the fix clusters of a run | `node scripts/check-core/lib/clusters.mjs <runId> [severities] [owners] [suites] [ids]` |
-| Notion cards from a validated run | `node scripts/check-core/notion-push.mjs --run <runId> --checker ui --target main [--dry-run]` |
+| Board tickets from a validated run | `node scripts/check-core/board-push.mjs --run <runId> --checker ui --target main [--dry-run]` |
 | read-only checks on the live site | `node scripts/ui-check/run.mjs --live` (default https://swishquest.com) |
 | suites only (no judges) | `npm run ui:check -- --suite all --mode prod` (= `node scripts/ui-check/run.mjs …`) |
 | one finding's acceptance | `npm run ui:verify -- <findingId> --keep-stack` |
@@ -73,7 +73,7 @@ thousands of tokens, not millions.
 `--keep-stack`, `--headed`, `--skip-slow` (leaves out `@slow` real-time waits such as
 MP-TIMEOUT-01), `--live [url]` (see Prod code and the live site), `--stop`, `--where`. It exits 1 when any check failed, which is the normal input for the judges.
 `verify.mjs`, `probe.mjs` and `report.mjs` print their usage with `--help`; `verify.mjs --from <findings.json>`
-verifies finding objects from a file (a Notion card's attachment) with no run, output in `<uicHome>/adhoc/<ts>/`. In any loop pass
+verifies finding objects from a file (a ticket's attachment) with no run, output in `<uicHome>/adhoc/<ts>/`. In any loop pass
 `--keep-stack` and stop once at the end with `run.mjs --stop`.
 
 From Windows PowerShell 5.1 pass assertions with `--assert-file`: it splits JSON arguments that
@@ -230,36 +230,39 @@ Design: `docs/superpowers/specs/2026-10-15-checks-prod-logic-design.md` §2-3.
   M > 0. Findings carry `where.env: ["live"]`. No checker ever signs up, logs in, plays or opens a
   room on the live site: the live leaderboard has no test-user exclusion and the relay is billed.
 
-## Notion cards
+## Board tickets
 
-`node scripts/check-core/notion-push.mjs --run <runId> --checker ui --target main [--dry-run] [--severities blocker,major,minor|all]`
-turns a validated run into one card per cluster (`scripts/check-core/lib/clusters.mjs`, the same
-clustering `ui-fix` dispatches) in the team pipeline's Notion database, Status To Do. Only findings
-with `validatedAt` are pushed; `--dry-run` reads Notion and prints the cards but writes nothing.
+`node scripts/check-core/board-push.mjs --run <runId> --checker ui --target main [--dry-run] [--severities blocker,major,minor|all]`
+(the name is historical) turns a validated run into one ticket per cluster (`scripts/check-core/lib/clusters.mjs`, the
+same clustering `ui-fix` dispatches) on the team board (`scripts/board.mjs`, branch `team-state`, docs/team/BOARD.md),
+status To Do. Only findings with `validatedAt` are pushed; `--dry-run` reads the board and prints the tickets but
+writes nothing. The board is public: a ticket names screenshot paths but never attaches or embeds one, and a security
+finding's ticket says what to fix and where, never how it is abused.
 
-- **Card.** Name `[ui-check] <lead finding title> (+N)`; Category from the owner; Priority P0
-  blocker, P1 major, P2 minor/polish; Difficulty hard for a blocker or backend security, else
-  standard; `Target` main (dev for a run of other code); `Source`
+- **Ticket.** Title `[ui-check] <lead finding title> (+N)`; category from the owner; priority P0
+  blocker, P1 major, P2 minor/polish; difficulty hard for a blocker or backend security, else
+  standard; `target` main (dev for a run of other code); `source`
   `ui-check fp:<keys> ids:<ids> run:<runId>`, where a key is the first 12 hex of the sha1 of a
-  fingerprint (each finding's fingerprint and its `mergedFingerprints`). Notion keeps 1900 chars of
-  `Source`; a longer one is warned about.
-- **Body.** One line of context, `## Findings` (the top 8 findings in full: current, expected,
-  evidence with one contact-sheet image, files, how to fix, acceptance with the verify command;
-  the rest listed by id) and `## Pipeline` (engine protocol, QA line, the ship target). Bodies over
-  100 blocks are appended in batches of 100.
+  fingerprint (each finding's fingerprint and its `mergedFingerprints`).
+- **Body** (`board.mjs create-card --body-file`). One line of context, `## Findings` (the top 8 findings in full:
+  current, expected, evidence, files, how to fix, acceptance with the verify command; the rest listed by id) and
+  `## Pipeline` (engine protocol, QA line, the ship target).
 - **Attachment.** `findings.json` with the cluster's full finding objects
-  (`{checker, runId, mode, ref, head, source, generatedAt, findings}`); the pipeline downloads it to
-  `.team/attachments/<pageId>/findings.json` and `verify.mjs --from` reads it.
-- **Dedupe**, per cluster, through `notion.mjs find-cards --source-fp <key>` over non-archived
-  cards: a card not Done → no new card and at most one "seen again in run <id>" comment per run
-  (new sibling findings are named in that comment and wait for the next run); Done with an empty
-  `Commit` (closed by hand) → skipped; Done with a `Commit` not on `origin/main` yet → skipped;
-  Done and shipped → one `[ui-check] Regression: …` card linking the old ones.
-  `<uicHome>/notion-cards.json` mirrors fingerprint → card; Notion is the truth.
+  (`{checker, runId, mode, ref, head, source, generatedAt, findings}`), added with `board.mjs attach <ticket> <file>`
+  after `create-card` (`tickets/<id>.files/` on `team-state`); `get-spec` copies it next to the brief and
+  `verify.mjs --from` reads it.
+- **Dedupe**, per cluster, through `board.mjs find-cards --source-fp <key>`: a ticket not Done → no new ticket and at
+  most one "seen again in run <id>" comment per run (new sibling findings are named in that comment and wait for the
+  next run); Done with an empty `commit` (closed by hand) → skipped; Done with a `commit` not on `origin/main` yet →
+  skipped; Done and shipped → one `[ui-check] Regression: …` ticket linking the old ones.
+  `<uicHome>/board-cards.json` mirrors fingerprint → ticket (the board is the truth; a home that still holds the old
+  `notion-cards.json` is read until the new file exists).
 
 The `ui-check` skill pushes after validation (step 3b). The weekly run (`scripts/check-run.mjs` on GitHub Actions or
-the PC's Task Scheduler task `nba-checks`, Sundays 02:00 Europe/Paris) runs Logic Check first, then the audit, the judges and the push on its own, and skips the checks
+the PC's Task Scheduler task `nba-checks`, once a week from Sunday 02:00 Europe/Paris, whenever GitHub's late trigger arrives) runs Logic Check first, then the audit, the judges and the push on its own, and skips the checks
 whose services Logic Check blocked (`docs/logic-check/README.md`, "The channel and the catch-up loop").
+The daily smoke (`docs/testers/README.md`) runs a few of these checks every day in its own home, `<uicHome>/smoke`,
+and pushes its failures through the same `board-push`.
 
 ## Shipping fixes to production
 
@@ -275,7 +278,7 @@ projects (frontend and backend); the skill then runs the `ship` skill's read-onl
 Needs human, it never rolls back or fixes forward) and may re-run the fixed findings' `@live` checks
 with `run.mjs --live --only …` (account, game and multiplayer findings cannot be checked live; their
 proof is the prod-mode `verify --mark`). Before the merge it moves the
-findings' cards to QA with the commit (`notion.mjs ship-card`), so `main-sync.yml` marks them Done.
+findings' tickets to QA with the commit (`board.mjs ship-card`), so `main-sync.yml` marks them Done.
 At the end it removes the worktree (`checkout.mjs remove-fix <runId>`). Pipeline cards with
 `Target = main` take the same route through the `ship` skill. Runs of other code ship to dev as
 before, from a worktree cut from `origin/dev`.

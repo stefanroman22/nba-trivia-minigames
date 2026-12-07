@@ -1,6 +1,6 @@
 // node --test scripts/seo/run.test.mjs — the weekly orchestrator: parseArgs, runWeekly's step order with a fake for every
 // dep (no network, no git, no claude), the Search Console owner action, the lease, the agent's failure and env, the
-// owner-actions commit and the Slack line.
+// owner-actions commit and its inbox item, the technical line and the run record.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -10,8 +10,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { emptyLedger } from './lib/ledger.mjs';
 import { validateFindings } from './lib/findings.mjs';
-import { seoLine } from './lib/slack.mjs';
-import { SECRET_ENV, agentPrompt, commitOwnerActions, onpageStep, parseArgs, runWeekly, searchConsoleStep } from './run.mjs';
+import { auditRecord, seoLine, seoRecord } from './lib/run-line.mjs';
+import { SECRET_ENV, agentPrompt, commitOwnerActions, onpageStep, ownerActionsItem, parseArgs, runWeekly, searchConsoleStep } from './run.mjs';
 
 const SITE = 'https://swishquest.com';
 const NOW = Date.parse('2026-10-26T05:00:00Z');
@@ -19,9 +19,9 @@ const tmp = () => mkdtempSync(path.join(os.tmpdir(), 'seo-run-'));
 const ENV = {
   PATH: '/usr/bin', CLAUDE_CODE_OAUTH_TOKEN: 'keep-me',
   GOOGLE_SEO_CLIENT_ID: 'cid', GOOGLE_SEO_CLIENT_SECRET: 'csecret', GOOGLE_SEO_REFRESH_TOKEN: 'rtoken',
-  NOTION_TOKEN: 'ntoken', SLACK_BOT_TOKEN: 'stoken', CHECKS_STATE_TOKEN: 'ctoken',
+  TEAM_STATE_TOKEN: 'ttoken', CHECKS_STATE_TOKEN: 'ctoken',
 };
-const CONFIG = { site: SITE, property: 'sc-domain:swishquest.com', expectedNoindex: ['/admin'], slackChannel: 'frontend', inspectBudget: 200 };
+const CONFIG = { site: SITE, property: 'sc-domain:swishquest.com', expectedNoindex: ['/admin'], inspectBudget: 200 };
 
 /** An AuditResult: the home page and /wordle clean, /trivia failing IX-03, /admin the expected-noindex page. */
 const auditResult = (runId) => ({
@@ -85,9 +85,10 @@ function fakes(over = {}) {
       writeFileSync(path.join(runDir, 'REPORT.md'), '# Report\n\n## Summary\n\nok\n');
       return { status: 'done', code: 0 };
     }),
-    notionPush: rec('notion', () => ({ results: [{ action: 'card', id: 'x', cardId: 'c1' }, { action: 'skip', id: 'y', cardId: 'c2', why: 'open' }] })),
+    boardPush: rec('board', () => ({ results: [{ action: 'card', id: 'x', cardId: 't-20261026-c1', title: '[seo] IX-03 title on 1 page(s)' }, { action: 'skip', id: 'y', cardId: 't-20261020-c2', why: 'open' }] })),
+    ownerItem: rec('ownerItem'),
     indexnow: rec('indexnow', () => ({ code: 0, record: { at: '2026-10-26T05:01:00.000Z', status: 202, count: 1, urls: [`${SITE}/trivia`], dryRun: false } })),
-    postLine: rec('slack', () => ({ ok: true })),
+    record: rec('record', () => ({ ok: true })),
     ...over,
     ledgerStore: {
       acquire: rec('lease', () => 'free'),
@@ -108,8 +109,8 @@ test('parseArgs: defaults, --gsc off and the bad values', () => {
   assert.equal(o.dryRun, false);
   assert.equal(o.site, null);
   assert.equal(o.gsc, true);
-  assert.equal(o.notion, 'live');
-  assert.equal(o.slack, true);
+  assert.equal(o.board, 'live');
+  assert.equal(o.record, true);
   assert.equal(o.agents, true);
   assert.equal(o.agentModel, 'fable');
   assert.equal(o.agentTimeoutSec, 1800);
@@ -118,12 +119,12 @@ test('parseArgs: defaults, --gsc off and the bad values', () => {
   assert.equal(o.stateBranch, process.env.CHECKS_STATE_BRANCH || 'checks-state');
   assert.ok(o.holder);
   assert.equal(parseArgs(['--gsc', 'off']).gsc, false);
-  const all = parseArgs(['--dry-run', '--site', 'http://localhost:5173/', '--notion', 'dry', '--slack', 'off', '--agents', 'off',
+  const all = parseArgs(['--dry-run', '--site', 'http://localhost:5173/', '--board', 'dry', '--record', 'off', '--agents', 'off',
     '--agent-model', 'sonnet', '--agent-timeout-sec', '600', '--holder', 'me', '--state-branch', 'seo-test', '--no-state', '--home', 'h']);
   assert.equal(all.dryRun, true);
   assert.equal(all.site, 'http://localhost:5173');
-  assert.equal(all.notion, 'dry');
-  assert.equal(all.slack, false);
+  assert.equal(all.board, 'dry');
+  assert.equal(all.record, false);
   assert.equal(all.agents, false);
   assert.equal(all.agentModel, 'sonnet');
   assert.equal(all.agentTimeoutSec, 600);
@@ -131,7 +132,7 @@ test('parseArgs: defaults, --gsc off and the bad values', () => {
   assert.equal(all.stateBranch, 'seo-test');
   assert.equal(all.state, false);
   assert.equal(all.home, path.resolve('h'));
-  for (const bad of [['--gsc', 'maybe'], ['--notion', 'live2'], ['--agent-timeout-sec', '5'], ['--state-branch', 'dev'], ['--site', 'ftp://x'],
+  for (const bad of [['--gsc', 'maybe'], ['--board', 'live2'], ['--notion', 'live'], ['--slack', 'on'], ['--record', 'maybe'], ['--agent-timeout-sec', '5'], ['--state-branch', 'dev'], ['--site', 'ftp://x'],
     ['--agent-model', 'fable && calc'], ['--wat'], ['--holder']]) {
     assert.throws(() => parseArgs(bad), Error, bad.join(' '));
   }
@@ -142,7 +143,7 @@ test('runWeekly runs the steps in order, merges the ledger and appends the histo
   const o = opts();
   const r = await runWeekly(o, deps);
   assert.equal(r.code, 0);
-  assert.deepEqual(calls, ['lease', 'pull', 'audit', 'gsc', 'agent', 'notion', 'indexnow', 'push', 'slack', 'release']);
+  assert.deepEqual(calls, ['lease', 'pull', 'audit', 'gsc', 'agent', 'board', 'indexnow', 'push', 'record', 'release']);
   const runDir = path.join(o.home, 'seo', 'runs', r.state.runId);
   assert.ok(existsSync(path.join(runDir, 'ledger-previous.json')));
   assert.match(readFileSync(path.join(runDir, 'ledger-summary.md'), 'utf8'), /# Ledger summary/);
@@ -157,7 +158,11 @@ test('runWeekly runs the steps in order, merges the ledger and appends the histo
   assert.equal(ledger.history.length, 1);
   assert.deepEqual(ledger.history[0], { runId: r.state.runId, at: new Date(NOW).toISOString(), status: 'ok', indexed: 2, notIndexed: 1, failedChecks: 1, cards: 1 });
   assert.equal(r.line, `seo: run ${r.state.runId} · 4 urls · indexed 2 · not indexed 1 · audit fails 1 · cards 1 new/1 seen · owner actions 0 · 0 s`);
-  assert.deepEqual(seen.slack, r.line);
+  assert.equal(seen.record.status, 'ok');
+  assert.equal(seen.record.summary, 'The weekly SEO check looked at 4 pages (2 indexed by Google, 1 not) and found 1 problem and filed 1 new ticket for the pipeline.');
+  assert.deepEqual(seen.record.record.items, [{ title: '[seo] IX-03 title on 1 page(s)', result: 'filed', ref: 't-20261026-c1' }]);
+  assert.equal(seen.record.record.startedAt, new Date(NOW).toISOString());
+  assert.deepEqual(seen.record.record.counts, { pages: 4, indexed: 2, notIndexed: 1, problems: 1, filed: 1, ownerActions: 0 });
 });
 
 test('runWeekly hands the previous ledger to the audit as its baseline and caps the history at 52', async () => {
@@ -188,7 +193,7 @@ test('--gsc off without credentials: no gsc step, the Search Console owner actio
   assert.equal(f.decision, 'owner');
   assert.deepEqual(f.owner, { action: 'Set up Search Console access', clickPath: 'docs/seo/README.md → Owner setup' });
   assert.deepEqual(f.urls, [`${SITE}/`]);
-  assert.ok(calls.includes('notion'), 'findings.json exists, so the push runs');
+  assert.ok(calls.includes('board'), 'findings.json exists, so the push runs');
   assert.match(r.line, /owner actions 1/);
   assert.match(r.line, / · judgement needed$/);
 });
@@ -209,7 +214,7 @@ test('--gsc off with credentials: no gsc step and no owner action', async () => 
   const r = await runWeekly(o, deps);
   assert.ok(!calls.includes('gsc'));
   assert.ok(!existsSync(path.join(o.home, 'seo', 'runs', r.state.runId, 'findings.json')));
-  assert.ok(!calls.includes('notion'), 'no findings.json, no push');
+  assert.ok(!calls.includes('board'), 'no findings.json, no push');
 });
 
 test('the lease is busy: exit 0 and no step runs', async () => {
@@ -226,7 +231,7 @@ test('the agent throws: the run goes on, REPORT.md is the placeholder and the li
   const o = opts();
   const r = await runWeekly(o, deps);
   assert.equal(r.code, 0);
-  assert.deepEqual(calls, ['lease', 'pull', 'audit', 'gsc', 'agent', 'indexnow', 'push', 'slack', 'release']);
+  assert.deepEqual(calls, ['lease', 'pull', 'audit', 'gsc', 'agent', 'indexnow', 'push', 'record', 'release']);
   assert.match(r.line, / · judgement needed$/);
   const report = readFileSync(path.join(o.home, 'seo', 'runs', r.state.runId, 'REPORT.md'), 'utf8');
   assert.match(report, /## Summary\n+judgement needed/);
@@ -242,7 +247,7 @@ test('the agent gets the binding prompt, the model, the watchdog and an env with
   assert.equal(a.prompt, agentPrompt(runDir, SITE));
   assert.equal(a.model, 'opus');
   assert.equal(a.timeoutSec, 900);
-  for (const k of ['GOOGLE_SEO_CLIENT_ID', 'GOOGLE_SEO_CLIENT_SECRET', 'GOOGLE_SEO_REFRESH_TOKEN', 'NOTION_TOKEN', 'SLACK_BOT_TOKEN', 'CHECKS_STATE_TOKEN']) {
+  for (const k of ['GOOGLE_SEO_CLIENT_ID', 'GOOGLE_SEO_CLIENT_SECRET', 'GOOGLE_SEO_REFRESH_TOKEN', 'TEAM_STATE_TOKEN', 'CHECKS_STATE_TOKEN']) {
     assert.ok(SECRET_ENV.includes(k), k);
     assert.ok(!(k in a.env), `${k} reached the agent`);
   }
@@ -257,17 +262,24 @@ test('commitOwnerActions: only when the file changed and not on --dry-run; a rej
   assert.ok(f.calls.includes('commitOwnerActions'));
   assert.deepEqual(f.seen.commitOwnerActions, { runId: r.state.runId });
   assert.equal(f.calls.indexOf('commitOwnerActions'), f.calls.indexOf('agent') + 1);
+  assert.deepEqual(f.seen.ownerItem, { runId: r.state.runId, pushed: true }, 'the changed to-do list reaches the owner\'s inbox');
 
   f = fakes({ ownerActionsChanged: () => false });
   await runWeekly(opts(), f.deps);
   assert.ok(!f.calls.includes('commitOwnerActions'));
+  assert.ok(!f.calls.includes('ownerItem'), 'unchanged: no inbox item');
+
+  f = fakes({ ownerActionsChanged: () => true });
+  await runWeekly(opts(['--board', 'dry']), f.deps);
+  assert.ok(f.calls.includes('commitOwnerActions') && !f.calls.includes('ownerItem'), '--board dry: no inbox item');
 
   f = fakes({ ownerActionsChanged: () => true });
   r = await runWeekly(opts(['--dry-run']), f.deps);
   assert.ok(!f.calls.includes('commitOwnerActions'));
   assert.ok(!f.calls.includes('push'), 'a dry run pushes nothing');
-  assert.ok(!f.calls.includes('slack'), 'a dry run posts nothing');
-  assert.equal(f.lines.at(-1), `dry: ${r.line}`);
+  assert.ok(!f.calls.includes('record') && !f.calls.includes('ownerItem'), 'a dry run writes no record and no inbox item');
+  assert.ok(f.lines.includes(r.line));
+  assert.match(f.lines.at(-1), /^dry: run record ok: The weekly SEO check looked at/);
 
   for (const reject of [async () => { f.calls.push('commitOwnerActions'); return { status: 'rejected' }; },
     async () => { f.calls.push('commitOwnerActions'); throw new Error('push rejected'); }]) {
@@ -279,7 +291,36 @@ test('commitOwnerActions: only when the file changed and not on --dry-run; a rej
     assert.ok(f.lines.includes('owner actions: push rejected, file left in the run artifact'), f.lines.join('\n'));
     assert.ok(existsSync(path.join(o.home, 'seo', 'runs', r.state.runId, 'owner-actions.md')));
     assert.ok(f.calls.includes('push'));
+    assert.deepEqual(f.seen.ownerItem, { runId: r.state.runId, pushed: false });
   }
+});
+
+test('ownerActionsItem: one question for the owner, linking the file on dev when it was pushed', () => {
+  const pushed = ownerActionsItem({ runId: 'r1', pushed: true });
+  assert.deepEqual([pushed.kind, pushed.division, pushed.ticket], ['question', 'seo', null]);
+  assert.match(pushed.look, /\/blob\/dev\/docs\/seo\/owner-actions\.md$/);
+  assert.match(pushed.why, /^The weekly SEO run r1 changed docs\/seo\/owner-actions\.md/);
+  const kept = ownerActionsItem({ runId: 'r1', pushed: false });
+  assert.equal(kept.look, null);
+  assert.match(kept.why, /run's artifact/);
+});
+
+test('seoRecord / auditRecord: one plain sentence, counts only; partial or failed when a step did not do its job', () => {
+  const s = { runId: 'r', urls: 17, indexed: 14, notIndexed: 1, auditFails: 0, cards: { new: 0, seen: 2 }, ownerActions: 0, failures: [] };
+  assert.deepEqual(seoRecord(s), { status: 'ok', summary: 'The weekly SEO check looked at 17 pages (14 indexed by Google, 1 not) and found no problem.',
+    counts: { pages: 17, indexed: 14, notIndexed: 1, problems: 0, filed: 0, ownerActions: 0 } });
+  const busy = seoRecord({ ...s, auditFails: 2, onpageFails: 1, cards: { new: 2, seen: 0 }, ownerActions: 1 });
+  assert.equal(busy.summary, 'The weekly SEO check looked at 17 pages (14 indexed by Google, 1 not) and found 3 problems, filed 2 new tickets for the pipeline and 1 thing needs you (docs/seo/owner-actions.md).');
+  const noJudge = seoRecord({ ...s, indexed: 0, notIndexed: 0, judgementNeeded: true, failures: ['gsc: 403'] });
+  assert.equal(noJudge.status, 'partial');
+  assert.equal(noJudge.summary, 'The weekly SEO check looked at 17 pages and found no problem; the judgement step did not run, so nothing new was filed; the Search Console check failed.');
+  const down = seoRecord({ ...s, urls: 0, indexed: 0, notIndexed: 0, failures: ['audit: every page request failed (ECONNREFUSED)'] });
+  assert.equal(down.status, 'failed');
+  assert.equal(down.summary, 'The weekly SEO check did not finish (the site check failed); next Monday\'s run tries again.');
+  assert.ok(!/ECONNREFUSED/.test(down.summary));
+  assert.deepEqual(auditRecord(), { status: 'ok', summary: 'The SEO check after the production deploy found nothing that broke.' });
+  assert.equal(auditRecord({ regressions: ['IX-04', 'IX-05'], filed: 1 }).summary, 'The SEO check after the production deploy found 2 checks that broke (IX-04, IX-05) and filed 1 ticket for the pipeline.');
+  assert.equal(auditRecord({ error: 'x' }).status, 'failed');
 });
 
 /** A fake git for commitOwnerActions: HEAD `head`, FETCH_HEAD bbb; the checkout resets `file` to HEAD's content. */
@@ -353,7 +394,7 @@ test('a --site of another host than the configured site: the store is not pushed
   const r = await runWeekly(opts(['--site', 'http://localhost:5173']), deps);
   assert.equal(r.code, 0);
   assert.ok(!calls.includes('push'), calls.join(' '));
-  assert.ok(calls.includes('slack') && calls.includes('release'));
+  assert.ok(calls.includes('record') && calls.includes('release'));
   assert.ok(lines.includes('ledger: not recorded (site localhost:5173 is not the configured swishquest.com)'), lines.join('\n'));
 });
 
@@ -361,17 +402,17 @@ test('an audit infra failure: exit 1, the store still gets a failed history entr
   const { deps, calls, seen } = fakes({ audit: async () => { calls.push('audit'); throw new Error('every page request failed (ECONNREFUSED)'); } });
   const r = await runWeekly(opts(), deps);
   assert.equal(r.code, 1);
-  assert.deepEqual(calls, ['lease', 'pull', 'audit', 'push', 'slack', 'release']);
+  assert.deepEqual(calls, ['lease', 'pull', 'audit', 'push', 'record', 'release']);
   assert.equal(seen.push.history.at(-1).status, 'failed');
   assert.match(r.line, /failed: audit: every page request failed/);
 });
 
-test('the Slack post throws: exit 1 and the lease is still released', async () => {
-  const { deps, calls } = fakes({ postLine: async () => { calls.push('slack'); throw new Error('slack.mjs crashed'); } });
+test('the run record write throws: exit 1 and the lease is still released', async () => {
+  const { deps, calls } = fakes({ record: async () => { calls.push('record'); throw new Error('notify.mjs crashed'); } });
   const r = await runWeekly(opts(), deps);
   assert.equal(r.code, 1);
-  assert.deepEqual(calls.slice(-2), ['slack', 'release']);
-  assert.deepEqual(r.state.failures, ['slack: slack.mjs crashed']);
+  assert.deepEqual(calls.slice(-2), ['record', 'release']);
+  assert.deepEqual(r.state.failures, ['record: notify.mjs crashed']);
 });
 
 test('searchConsoleStep writes gsc.json and a short summary; no Search Analytics pull without pageQuery', async () => {
@@ -394,7 +435,7 @@ test('searchConsoleStep writes gsc.json and a short summary; no Search Analytics
   assert.ok(!md.includes('analytics'), 'no analytics line');
 });
 
-test('seoLine: the one Slack line', () => {
+test('seoLine: the technical line (log and step summary)', () => {
   const s = { runId: '20261026-0600-seo', urls: 17, indexed: 14, notIndexed: 1, auditFails: 0, cards: { new: 1, seen: 2 }, ownerActions: 1,
     durationMs: 7 * 60_000 + 10_000, judgementNeeded: false, failures: [] };
   assert.equal(seoLine(s), 'seo: run 20261026-0600-seo · 17 urls · indexed 14 · not indexed 1 · audit fails 0 · cards 1 new/2 seen · owner actions 1 · 7 min');
@@ -463,7 +504,7 @@ test('--areas indexing,onpage: audit, gsc with the page × query pull, then the 
   const r = await runWeekly(o, deps);
   const runDir = path.join(o.home, 'seo', 'runs', r.state.runId);
   assert.equal(r.code, 0, r.state.failures.join('\n'));
-  assert.deepEqual(calls, ['lease', 'pull', 'audit', 'gsc', 'onpage', 'agent', 'notion', 'indexnow', 'push', 'slack', 'release']);
+  assert.deepEqual(calls, ['lease', 'pull', 'audit', 'gsc', 'onpage', 'agent', 'board', 'indexnow', 'push', 'record', 'release']);
   assert.equal(seen.gsc.pageQuery, true);
   assert.deepEqual(seen.onpage, { site: SITE, runId: r.state.runId, runDir, analyticsFile: path.join(runDir, 'gsc-analytics-pq.json') });
   assert.equal(seen.agent.prompt, agentPrompt(runDir, SITE, { onpage: true }));

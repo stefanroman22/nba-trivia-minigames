@@ -44,18 +44,18 @@ export function sameName(typed: string, answer: string, knownKeys?: ReadonlySet<
 }
 
 /**
- * Return the index of the answer whose normalized canonical text or any
- * normalized alias equals the normalized guess, else -1.
+ * Return the index of the answer whose canonical text or any alias has the guess's nameKey, else -1: a space
+ * typed for a hyphen, apostrophe or dot still hits ("Shai Gilgeous Alexander", "Shaquille O Neal", "K C Jones").
  */
 export function matchAnswer(
   guess: string,
   answers: { answer: string; aliases?: string[] }[],
 ): number {
-  const normalized = normalizeAnswer(guess);
-  if (!normalized) return -1;
+  const key = nameKey(guess);
+  if (!key) return -1;
   return answers.findIndex(
     (a) =>
-      normalizeAnswer(a.answer) === normalized ||
-      (a.aliases ?? []).some((alias) => normalizeAnswer(alias) === normalized),
+      nameKey(a.answer) === key ||
+      (a.aliases ?? []).some((alias) => nameKey(alias) === key),
   );
 }

@@ -4,10 +4,10 @@ One agent, two modes, one workflow: `.github/workflows/security.yml` → `script
 
 | | Weekly (mode A) | PR to `main` (mode B) |
 |---|---|---|
-| When | Fridays 12:00 Europe/Amsterdam (crons 09:30/10:30/11:30 UTC + `lib/slot.mjs` gate, DST-safe), or "Run workflow" | every PR to `main`; the promote job (`dev-ci.yml`, via `workflow_call`); the pipeline's `security-gate/<slug>` push before a `Target = main` ship |
+| When | once a week, the week starting Fridays 12:00 Europe/Amsterdam: crons Fri 11:05 and 15:35 UTC; GitHub fires them hours late, so a trigger runs whenever it arrives unless `findings.json` already holds an ok weekly run of that slot (`lib/slot.mjs plan`, DST-safe; a `partial` run is retried by the next trigger). Or "Run workflow" (always runs, no slot) | every PR to `main`; the promote job (`dev-ci.yml`, via `workflow_call`); the pipeline's `security-gate/<slug>` push before a `Target = main` ship |
 | Scope | whole repo; gitleaks over the **full git history** of every branch | the diff against `main` only (gitleaks: the lines the PR adds, plus the PR's commits; osv: what the PR's lockfile changes introduce) |
 | Config | the checkout's | `.security/*` and `.gitleaks.toml` **from the merge base**: a PR cannot mute or re-scope its own findings (its config change counts after merge) |
-| Output | ONE parent Notion card (To Do) for the team pipeline, only when something is new | commit status `security/pr-scan` (required on `main`), one PR comment edited in place — never Notion |
+| Output | ONE board ticket (To Do) for the team pipeline, only when something is new; one inbox item for the owner when a credential leaked; one run record (division `security`, name `security-weekly`) every run | commit status `security/pr-scan` (required on `main`), one PR comment edited in place — never a ticket; on a pipeline `security-gate/<slug>` push, one comment on its ticket |
 | High/critical, confidence ≥ 8 | in the ticket | status fails → the team pipeline's direct mode fixes the branch → re-scan; max 2 auto-fix rounds, then a human |
 | Medium/low, confidence ≥ 8 | in the ticket | PR comment + recorded in the state; the next weekly ticket carries them |
 
@@ -26,11 +26,11 @@ moving. Context: the sink line (Claude; located in the file from the snippet the
 
 ## Where state lives
 Branch **`security-state`** (orphan, never merge it), file `findings.json`: one entry per fingerprint with
-`status` open/resolved, first/last seen, `source` weekly/pr, the Notion `ticket`, and `details` (the full finding)
+`status` open/resolved, first/last seen, `source` weekly/pr, the board `ticket` id, and `details` (the full finding)
 **AES-256-GCM encrypted with the repo secret `SECURITY_STATE_KEY`** — the repo is public, so nothing readable about a
 vulnerability sits in a branch. Written through check-core's store (`scripts/check-core/lib/state-store.mjs`:
 fetch → apply → fast-forward push, never force), so the weekly run and PR runs never clobber each other.
-- new = not in the state (or resolved before) → ticketed; open with a ticket → not re-ticketed (unless that card is
+- new = not in the state (or resolved before) → ticketed; open with a ticket → not re-ticketed (unless that ticket is
   **Done** and the finding is re-reported: re-ticketed as reopened); open but not re-reported → stays open while its sink
   line is still in the file (the model is not deterministic), at most 3 runs in a row, never re-ticketed from there; gone →
   resolved. A leaked secret still in old history whose ticket is Done becomes `closed` (rotated, not purged: the owner's
@@ -42,13 +42,22 @@ fetch → apply → fast-forward push, never force), so the weekly run and PR ru
 - Logs show counts only; raw output stays in `$RUNNER_TEMP` (no artifacts). PR comments omit exploit paths.
 
 ## The ticket and the fix
-The weekly card (`[security] Weekly scan <date>: …`, Source `security-check fp:… run:…`, Target `dev`, Priority P0 when
-anything is high+, `findings.json` attached) has one section per root-cause group, most severe first: affected files,
-why it is exploitable, numbered fix steps that name files (the pipeline's brief takes them as the plan), acceptance
-criteria and the test to add. Leaked secrets come with **owner actions first**: revoke/rotate at the provider, then purge
-from history (a force-push the pipeline never does) — deleting the literal from the code is not a fix.
+The weekly ticket (`[security] Weekly scan <date>: …`, Source `security-check fp:… run:…`, Target `dev`, Priority P0 when
+anything is high+) is filed with `board.mjs create-card --body-file`. The board is public, so the ticket says what to
+fix and where, never how it is abused: one section per root-cause group, most severe first, with affected files,
+numbered fix steps that name files (the pipeline's brief takes them as the plan), acceptance criteria and the test to
+add; no exploit path, no attachment, and a leaked secret is named by file only (no line, no commit). The full details
+stay encrypted in `security-state`. A leaked secret also opens **one inbox item for the owner** (`notify.mjs needs-you`):
+revoke/rotate at the provider, then purge from history (a force-push the pipeline never does); deleting the literal from
+the code is not a fix. Ticket ids recorded before the board (Notion page ids) are mapped to the board ticket that carries
+their fingerprint, or count as Done when none does (`lib/state.mjs mapTickets`).
 
-On a PR the fix runs through the pipeline's **direct mode** (no Notion): `scripts/team/direct.mjs` writes the card/
+**Run record.** Every weekly run ends with one record (the admin page): `ok` and, in a normal week, "The weekly security
+scan found nothing new, 2 earlier findings are still open and 1 was fixed since the last scan."; `partial` when a detector
+failed or the ticket could not be filed; `failed` when the run crashed or the job stopped early (a workflow fallback step).
+A trigger whose slot already ran ok writes nothing.
+
+On a PR the fix runs through the pipeline's **direct mode** (no board): `scripts/team/direct.mjs` writes the card/
 classify/brief files the pipeline always uses, and the `team-direct` skill runs build (opus engine) → `verify.mjs` →
 fable code review on the PR branch. Only for same-repo PRs by OWNER/MEMBER/COLLABORATOR; a fork PR gets no secrets
 (deterministic scan only, no status) and needs the owner. The PR job is split so agents never share a process tree with
@@ -83,8 +92,8 @@ the promote job opens a dev → main PR, runs this gate and pushes exactly the s
 4. The bar itself is `MIN_CONFIDENCE` in `scripts/security/lib/finding.mjs` (8).
 
 ## Running it by hand
-- Weekly: Actions → Security → Run workflow (`notion`: live / backlog / dry, `state_branch`, `llm`, `force`).
+- Weekly: Actions → Security → Run workflow (`board`: live / backlog / dry, `state_branch`, `llm`, `force`).
 - Locally (needs `gitleaks`, `osv-scanner`, `claude` on PATH, or `GITLEAKS_BIN` / `OSV_SCANNER_BIN`):
-  `node scripts/security/run.mjs weekly --notion dry --llm off` (nothing written) ·
+  `node scripts/security/run.mjs weekly --board dry --llm off` (nothing written) ·
   `node scripts/security/run.mjs pr --base origin/main --branch <b> --status off --fix off`.
 - Tests: `node --test "scripts/security/*.test.mjs"`.

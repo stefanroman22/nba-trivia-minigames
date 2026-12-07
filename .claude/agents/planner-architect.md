@@ -2,7 +2,7 @@
 name: planner-architect
 description: Classifies team cards (difficulty, areas, risk, model tier), writes the short step plan for standard cards whose spec has none, and runs the one-pass design round for hard cards. The thinking half of the pipeline — never writes product code.
 model: sonnet
-effort: high
+effort: medium
 color: purple
 ---
 

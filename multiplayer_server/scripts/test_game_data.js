@@ -180,15 +180,54 @@ const noSwap = () => 0.1; // rand() < 0.5 keeps the published side (and makes sh
   check("contexto: an unscheduled day falls back to a stable pick",
     gameData.pickDaily(index, "2027-01-01") === gameData.pickDaily(index, "2027-01-01") &&
       EXPECTED.contexto.some((r) => r.qid === gameData.pickDaily(index, "2027-01-01")));
+  // An online room never gets a live or coming daily (A-01: dealing today's daily let anyone who
+  // solved it win every 1v1 on the first guess, and an online Give up revealed it). Protected: every
+  // scheduled day from two days back on, and the fallback daily of any unscheduled day around today.
   const RealDate = Date;
-  global.Date = class extends RealDate {
-    constructor(...a) { super(...(a.length ? a : ["2026-10-03T12:00:00Z"])); }
-    static now() { return new RealDate("2026-10-03T12:00:00Z").getTime(); }
+  const pinDate = (iso) => {
+    global.Date = class extends RealDate {
+      constructor(...a) { super(...(a.length ? a : [iso])); }
+      static now() { return new RealDate(iso).getTime(); }
+    };
   };
-  const dealt = new Set();
-  for (let i = 0; i < 5; i++) dealt.add((await questions.deal("contexto")).qid);
+  const day = (base, n) => { const d = new RealDate(`${base}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  // 2026-10-03: every fixture day (10-01 .. 10-05) is today, a recent or a coming daily -> nothing may be dealt.
+  pinDate("2026-10-03T12:00:00Z");
+  let refused = null;
+  try { await questions.deal("contexto"); } catch (err) { refused = err.message; }
   global.Date = RealDate;
-  check("contexto: every relay deal on 2026-10-03 is ctx-2026-10-03", dealt.size === 1 && dealt.has("ctx-2026-10-03"), [...dealt].join(","));
+  let pickerRefused = null;
+  try { gameData.pickContextoOnline(index, Math.random, "2026-10-03"); } catch (err) { pickerRefused = err.message; }
+  check("contexto: with only live/recent/coming dailies published, the relay deals none (the round fails instead)",
+    refused != null && /without showing a live or coming daily/.test(String(pickerRefused)), `${refused} / ${pickerRefused}`);
+  // 2026-10-06: dealt from the older days only, never a daily from 10-04 to 10-08 (scheduled or fallback).
+  pinDate("2026-10-06T12:00:00Z");
+  const dealt = new Set();
+  for (let i = 0; i < 20; i++) dealt.add((await questions.deal("contexto")).qid);
+  global.Date = RealDate;
+  const window = new Set([-2, -1, 0, 1, 2].map((n) => gameData.pickDaily(index, day("2026-10-06", n))));
+  check("contexto: on 2026-10-06 the relay deals an older day, never today's or a near daily",
+    dealt.size > 0 && [...dealt].every((q) => q < "ctx-2026-10-04" && !window.has(q)), [...dealt].join(","));
+  // Synthetic index: 40 past days, today, 30 days ahead; and one with the schedule run dry (FNV fallback days).
+  const today = "2026-12-07";
+  const full = { items: [] };
+  for (let n = -40; n <= 30; n++) full.items.push([`d${n}`, day(today, n)]);
+  const picks = new Set();
+  for (let i = 0; i < 400; i++) picks.add(gameData.pickContextoOnline(full, Math.random, today));
+  check("contexto online: only days at least three days old are dealt", [...picks].every((q) => Number(q.slice(1)) <= -3), [...picks].sort().slice(0, 5).join(","));
+  check("contexto online: the online pool spans the older days", picks.size > 25, `${picks.size} distinct`);
+  const dry = { items: full.items.filter(([, d]) => d < day(today, -2)) }; // nothing scheduled from two days back on
+  const fallback = new Set([-2, -1, 0, 1, 2].map((n) => gameData.pickDaily(dry, day(today, n))));
+  const dryPicks = new Set();
+  for (let i = 0; i < 400; i++) dryPicks.add(gameData.pickContextoOnline(dry, Math.random, today));
+  check("contexto online: with the schedule run dry, the fallback dailies around today are never dealt",
+    [...dryPicks].every((q) => !fallback.has(q)) && dryPicks.size > 0, [...fallback].join(","));
+  const futureOnly = { items: [] };
+  for (let n = 0; n <= 60; n++) futureOnly.items.push([`f${n}`, day(today, n)]);
+  const farPicks = new Set();
+  for (let i = 0; i < 200; i++) farPicks.add(gameData.pickContextoOnline(futureOnly, Math.random, today));
+  check("contexto online: with no older day, only a day more than 30 days out is dealt",
+    [...farPicks].every((q) => Number(q.slice(1)) > 30), [...farPicks].sort().slice(0, 5).join(","));
 
   // names: the relay's lookup reads the published question_names (ids + aliases).
   const names = await questions.loadNames();

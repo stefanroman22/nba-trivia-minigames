@@ -2,7 +2,7 @@
 // respects prefers-reduced-motion, and supports staggering child <Reveal>s.
 import { motion, type Variants, type HTMLMotionProps } from "framer-motion";
 import { fadeInUp } from "../../motion/variants";
-import { useReducedMotionSafe } from "../../hooks/useReducedMotionSafe";
+import { useClientMount, useReducedMotionSafe } from "../../hooks/useReducedMotionSafe";
 
 interface RevealProps extends HTMLMotionProps<"div"> {
   variants?: Variants;
@@ -19,11 +19,14 @@ export default function Reveal({
   ...rest
 }: RevealProps) {
   const reduce = useReducedMotionSafe();
+  // Server-rendered (and hydrating) content starts visible, so the page reads without JS; the reveal
+  // plays only for content mounted on the client later (a client-side navigation).
+  const enter = useClientMount();
 
   return (
     <motion.div
       variants={variants}
-      initial={reduce ? "visible" : "hidden"}
+      initial={reduce || !enter ? "visible" : "hidden"}
       whileInView="visible"
       viewport={{ once, amount }}
       {...rest}

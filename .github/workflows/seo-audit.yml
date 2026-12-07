@@ -1,11 +1,12 @@
 name: SEO post-deploy audit
 # After every push to main (a dev → main promotion or a hotfix): wait until Vercel reports both production deploys
 # green, then audit https://swishquest.com (scripts/seo/audit.mjs, the IX checks, GET/HEAD only) against the last
-# audit on the store. A regression (exit 3: a check that passed on a URL now fails) → a P0 card, Target dev
-# (scripts/seo/notion-push.mjs --priority P0 --regressions-only) and one Slack line to #agent-frontend
-# (`seo: production regression · <ids> · <urls>`, scripts/seo/lib/slack.mjs). The new results always become the
-# store's baseline (ledger.mjs record-audit: seo/ledger.json on the branch checks-state, fast-forward, never main or dev).
-# A dispatch with another `site` than https://swishquest.com only audits: no card, no Slack line, no record.
+# audit on the store. A regression (exit 3: a check that passed on a URL now fails) → a P0 board ticket, Target dev
+# (team-state, docs/team/BOARD.md; scripts/seo/board-push.mjs --priority P0 --regressions-only). The new results always
+# become the store's baseline (ledger.mjs record-audit: seo/ledger.json on the branch checks-state, fast-forward, never
+# main or dev). Every push to main ends with one run record (division seo, name seo-audit, scripts/seo/lib/run-line.mjs
+# auditRecord): ok with the check ids that broke, skipped when Vercel never reported both deploys live, failed on an
+# infra failure. A dispatch with another `site` than https://swishquest.com only audits: no ticket, no record.
 # No agent, no Google API, ~2 min. Docs: docs/seo/README.md. Spec: docs/superpowers/specs/2026-10-25-seo-agent-design.md.
 # GitHub runs `push: main` workflows from main's copy of this file: it is inert until dev is promoted.
 # The repo is public: the log and the artifact are world-readable (digest.md and results.json hold only the IX
@@ -18,11 +19,13 @@ on:
       site:
         description: "origin to audit"
         default: https://swishquest.com
-      slack:
+      record:
+        description: "one run record on team-state (the admin page)"
         type: choice
         options: ["on", "off"]
         default: "on"
-      notion:
+      board:
+        description: "board ticket for a regression (live) or only print it (dry)"
         type: choice
         options: [live, dry]
         default: live
@@ -32,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
-      contents: write # the state store branch only
+      contents: write # the state store branch and team-state (the ticket, the run record) only
     concurrency:
       group: seo-audit
       cancel-in-progress: false
@@ -89,27 +92,40 @@ jobs:
           echo "audit exit $CODE · run ${RUN_ID:-none}"
           if [ -n "$RUN_ID" ] && [ -f ".ui-check/seo/runs/$RUN_ID/digest.md" ]; then cat ".ui-check/seo/runs/$RUN_ID/digest.md" >> "$GITHUB_STEP_SUMMARY"; fi
           exit 0
-      - name: P0 card for the regression (Target dev)
+      - name: P0 ticket for the regression (Target dev)
+        id: cards
         if: steps.audit.outputs.code == '3' && (inputs.site == '' || inputs.site == 'https://swishquest.com')
         env:
-          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          TEAM_STATE_TOKEN: ${{ github.token }}
           RUN_ID: ${{ steps.audit.outputs.run_id }}
-          DRY: ${{ inputs.notion == 'dry' && '--dry-run' || '' }}
-        run: node scripts/seo/notion-push.mjs --run "$RUN_ID" --priority P0 --regressions-only $DRY
-      - name: Slack line for the regression
-        if: always() && steps.audit.outputs.code == '3' && (inputs.site == '' || inputs.site == 'https://swishquest.com')
+          DRY: ${{ inputs.board == 'dry' && '--dry-run' || '' }}
+        run: |
+          node scripts/seo/board-push.mjs --run "$RUN_ID" --priority P0 --regressions-only $DRY | tee "$RUNNER_TEMP/cards.log" || CODE=$?
+          echo "filed=$(grep -c '^card t-' "$RUNNER_TEMP/cards.log" || true)" >> "$GITHUB_OUTPUT"
+          exit "${CODE:-0}"
+      # One record per push to main: what broke (check ids only: the log and the board are public), or why it did not run.
+      - name: Run record
+        if: always() && (inputs.site == '' || inputs.site == 'https://swishquest.com') && (inputs.record || 'on') == 'on'
         env:
-          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          TEAM_STATE_TOKEN: ${{ github.token }}
+          READY: ${{ steps.vercel.outputs.ready }}
+          CODE: ${{ steps.audit.outputs.code }}
           RESULTS: ${{ steps.audit.outputs.run_dir }}/results.json
-          SLACK: ${{ inputs.slack || 'on' }}
+          FILED: ${{ steps.cards.outputs.filed }}
         run: |
           node --input-type=module -e '
-            import { readFileSync } from "node:fs";
-            import { postSeoLine } from "./scripts/seo/lib/slack.mjs";
-            const regressions = JSON.parse(readFileSync(process.env.RESULTS, "utf8")).regressions ?? [];
-            const ids = [...new Set(regressions.map((f) => f.id))].join(", ");
-            const urls = [...new Set(regressions.map((f) => f.url))].join(" ");
-            postSeoLine(`seo: production regression · ${ids} · ${urls}`, { dryRun: process.env.SLACK === "off" });
+            import { existsSync, readFileSync } from "node:fs";
+            import { auditRecord } from "./scripts/seo/lib/run-line.mjs";
+            import { runRecord } from "./scripts/check-core/lib/team-state.mjs";
+            const e = process.env;
+            let r;
+            if (e.READY === "false") r = { status: "skipped", summary: "The SEO check after the production deploy was skipped: Vercel did not report both deploys live within 15 minutes, or one failed." };
+            else {
+              const regs = existsSync(e.RESULTS) ? JSON.parse(readFileSync(e.RESULTS, "utf8")).regressions ?? [] : [];
+              const broken = e.READY !== "true" || !["0", "1", "3"].includes(e.CODE); // 1: a known check still fails (the weekly run files it)
+              r = auditRecord({ regressions: [...new Set(regs.map((f) => f.id))], filed: Number(e.FILED) || 0, error: broken ? "infra" : null });
+            }
+            runRecord({ division: "seo", name: "seo-audit", status: r.status, summary: r.summary, log: console.log });
           '
       - name: Record the audit in the store (the next baseline)
         if: always() && steps.audit.outputs.run_id != '' && (inputs.site == '' || inputs.site == 'https://swishquest.com')

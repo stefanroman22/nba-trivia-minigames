@@ -25,8 +25,7 @@ built wrong, and motion that should exist but does not.
 
 ## Required reading (before any review)
 - `src/motion/tokens.ts` and `src/motion/variants.ts` (durations, easings, springs, shared variants).
-- `src/components/motion/` (`SwapText`, `Reveal`, `SegmentedTabs`, `MotionButton`, `AnimatedNumber`,
-  `Spinner`): the reusable pieces. A new ad-hoc animation that duplicates one of these is a finding.
+- `src/components/motion/` (`SwapText`, `Reveal`, `SegmentedTabs`, `AnimatedNumber`): the reusable pieces. A new ad-hoc animation that duplicates one of these is a finding.
 - The motion rules in `docs/constraints/UI_SHELL_CONSTRAINTS.md` and `docs/GAME_DESIGN_CONSTRAINTS.md`.
 - `docs/team/CODE_MAP.md` entries for motion components.
 

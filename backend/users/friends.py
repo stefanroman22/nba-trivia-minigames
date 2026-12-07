@@ -46,11 +46,16 @@ def _brief(request, user):
     }
 
 
-def _get_target(public_id):
-    """Resolve a public_id to a user, or None."""
+def _get_target(public_id, include_banned=True):
+    """Resolve a public_id to a user, or None. `include_banned=False` treats a banned account as missing
+    (hidden, as in search): a new request must not reach it. Remove/unblock keep finding banned accounts,
+    so a player can still tidy up a relationship with someone who was banned later."""
     if not public_id:
         return None
-    return User.objects.filter(public_id__iexact=public_id).first()
+    qs = User.objects.filter(public_id__iexact=public_id)
+    if not include_banned:
+        qs = qs.filter(banned_at__isnull=True)
+    return qs.first()
 
 
 def _friend_ids(me):
@@ -148,7 +153,8 @@ def send_friend_request(request):
     """Send a friend request. If the target already sent one to us, accept it
     instead of creating a redundant duplicate the other way."""
     me = request.user
-    target = _get_target(_clean_public_id(request.data.get("public_id")))
+    # A banned account answers exactly like an unknown id (S-14): the same 404, so this is no ban oracle.
+    target = _get_target(_clean_public_id(request.data.get("public_id")), include_banned=False)
     if target is None:
         return Response({"error": "No player with that ID."}, status=404)
     if target.pk == me.pk:

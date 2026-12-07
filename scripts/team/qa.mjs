@@ -205,7 +205,7 @@ try {
         const lines = ((r.stdout || "") + (r.stderr || "")).split(/\r?\n/).filter((l) => /✖|×|FAIL|assert|Error/i.test(l)).slice(0, 40);
         failures.push(`ui-audit ${label} (${games.join(",")}) ${r.status === null ? "timed out after 240s" : `exit ${r.status}`}: ${lines.join(" | ").slice(0, 1500) || "see output"}`);
       }
-      // ui-audit writes under <repo>/docs/ui-audit/<label> (a tracked folder) — move the evidence to the
+      // ui-audit writes under <repo>/docs/ui-audit/<label> (git-ignored) — move the evidence to the
       // card's QA dir so the worktree stays clean for ship's "only intended files" pre-flight.
       const from = resolve(repo, "docs/ui-audit", auditLabel);
       const to = resolve(qaDir, `audit-${label}`);

@@ -124,7 +124,7 @@ test('[LC-ST-TRIAGE] live triage: failing LC-LIVE results become valid ci findin
   expect(fs.map((f) => f.where.selector)).toEqual(['LC-LIVE-03', 'LC-LIVE-06']);
   for (const f of fs) expect(validateFinding(f), f.title).toEqual([]);
   expect(fs[0]).toMatchObject({ checker: 'logic', owner: 'ci', suite: 'live', persona: 'guest', severity: 'major', where: { env: ['live'], viewports: ['api'] }, acceptance: { checks: [{ lc: 'LC-LIVE-03', projects: ['live'] }] } });
-  expect(fingerprint(fs[0])).toBe('lc-live|/|LC-LIVE-03'); // stable across runs: notion-push dedupes on it
+  expect(fingerprint(fs[0])).toBe('lc-live|/|LC-LIVE-03'); // stable across runs: board-push dedupes on it
   expect(fs[0].current).toContain('HTTP 500');
   expect(fs[1].current).toContain('Test timeout');
   expect(findingOf({ checkId: 'LC-LIVE-02', status: 'failed', violations: [] }).severity).toBe('blocker');

@@ -198,16 +198,17 @@
 
 /* Input row now comes from GameFrame.InputRow (ui.css .gf-inputrow) */
 
-/* Pool fetch error state */
-.ttt-fetchfail {
+/* Unplayable-board state, inside GameFrame.Board (same as Who Are Ya's .waya-state) */
+.ttt-state {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 20px;
-  color: var(--muted);
+  gap: 4px;
+  padding: 24px 16px;
   text-align: center;
 }
+.ttt-state-title { font-weight: 700; color: var(--text); }
+.ttt-state-msg { font-size: 0.85rem; color: var(--muted); }
 
 /* Phones: every whole word must fit its label without a mid-word break, at
    320px wide and any height. The label column is sized from the label font
