@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:36:08.070Z",
+  "updatedAt": "2026-12-07T08:36:10.143Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -303,6 +303,25 @@
       "model": "",
       "createdAt": "2026-12-07T08:36:08.070Z",
       "updatedAt": "2026-12-07T08:36:08.070Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261207-owner-game-data-connections-four-boards",
+      "title": "[owner · game data] Connections: four boards have a second valid solution",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "backend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "site-review 2026-12-07 B-09",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-07T08:36:10.143Z",
+      "updatedAt": "2026-12-07T08:36:10.143Z",
       "doneAt": ""
     }
   ]
