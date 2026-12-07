@@ -1,0 +1,13 @@
+{
+  "id": "i-20261207-marketing-d9-approve-the-ad-placement",
+  "kind": "decision",
+  "ticket": null,
+  "division": "marketing",
+  "title": "Marketing D9: Approve the ad placement map in mkt-ads-placement-map.md: home between sections, game pages only below the end-of-game panel and the how-to-play text, at least 150 px from any game",
+  "why": "AdSense rejects or limits sites whose ads sit near game controls, and the layout must be fixed before any slot is mounted. Cost: none. Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
+  "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
+  "askedAt": "2026-12-07T08:37:29.974Z",
+  "updatedAt": "2026-12-07T08:37:29.974Z",
+  "state": "open",
+  "answer": null
+}
