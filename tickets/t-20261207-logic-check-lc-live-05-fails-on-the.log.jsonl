@@ -1,1 +1,2 @@
 {"at":"2026-12-07T09:15:37.388Z","by":"pipeline","kind":"comment","text":"False alarm: the site was fine. The probe looked for on-demand chunks under static/chunks/, the deployed build serves them under static/immutable/chunks/, so it never followed the sign-in chunk. Fixed in the probe (PR 165); LC-LIVE-05 passes on the live site in the run after promotion."}
+{"at":"2026-12-07T09:15:41.836Z","by":"pipeline","kind":"comment","text":"🚀 in production"}

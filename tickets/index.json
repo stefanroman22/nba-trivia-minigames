@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T09:15:39.616Z",
+  "updatedAt": "2026-12-07T09:15:41.836Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -536,7 +536,7 @@
     {
       "id": "t-20261207-logic-check-lc-live-05-fails-on-the",
       "title": "[logic-check] LC-LIVE-05 fails on the live site: google landing JS (21 chunks, 0 loaded on demand) on /: client id 504454176332-ut7po2glf32fv3dajltgnb5ah…",
-      "status": "To Do",
+      "status": "Done",
       "priority": "P1",
       "category": "CI/CD",
       "difficulty": "standard",
@@ -549,8 +549,8 @@
       "commit": "26faebe7a7db7fc8c4fd89075684674f1258f1a6",
       "model": "",
       "createdAt": "2026-12-07T09:00:03.119Z",
-      "updatedAt": "2026-12-07T09:15:39.616Z",
-      "doneAt": ""
+      "updatedAt": "2026-12-07T09:15:41.836Z",
+      "doneAt": "2026-12-07T09:15:41.836Z"
     },
     {
       "id": "t-20261207-owner-dependencies-next-js-16-4-3-has",
