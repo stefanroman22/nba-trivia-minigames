@@ -1,5 +1,14 @@
 {
-  "blocks": [],
+  "blocks": [
+    {
+      "service": "auth",
+      "by": "LC-LIVE-05",
+      "finding": "UIC-20261207-0859-logic-001",
+      "card": "t-20261207-logic-check-lc-live-05-fails-on-the",
+      "runId": "20261207-0859-logic",
+      "since": "2026-12-07T09:00:04.753Z"
+    }
+  ],
   "deferred": [],
   "resolved": []
 }

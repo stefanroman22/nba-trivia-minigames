@@ -430,5 +430,14 @@
     "decision": "create",
     "run": "20261122-0322",
     "at": "2026-11-22T04:40:31.433Z"
+  },
+  "lc-live|/|LC-LIVE-05": {
+    "key": "3850f44ffe0b",
+    "card": "t-20261207-logic-check-lc-live-05-fails-on-the",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261207-0859-logic",
+    "at": "2026-12-07T09:00:02.680Z",
+    "id": "UIC-20261207-0859-logic-001"
   }
 }

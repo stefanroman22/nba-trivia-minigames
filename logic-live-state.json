@@ -1,11 +1,13 @@
 {
   "lastOutcome": "fail",
-  "consecutiveFailures": 1,
+  "consecutiveFailures": 2,
   "failing": [
     "LC-LIVE-05"
   ],
-  "cards": [],
-  "action": "slack",
-  "runId": "20261207-0846-logic",
-  "at": "2026-12-07T08:46:05.234Z"
+  "cards": [
+    "LC-LIVE-05"
+  ],
+  "action": "cards",
+  "runId": "20261207-0859-logic",
+  "at": "2026-12-07T09:00:02.565Z"
 }
