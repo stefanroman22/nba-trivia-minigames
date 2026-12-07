@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T08:36:24.385Z",
+  "updatedAt": "2026-12-07T08:36:26.342Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -455,6 +455,25 @@
       "model": "",
       "createdAt": "2026-12-07T08:36:24.385Z",
       "updatedAt": "2026-12-07T08:36:24.385Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261207-difficulty-t10a-admin-readout-of-plays",
+      "title": "Difficulty T10a: admin readout of plays and scores per level",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "fullstack",
+      "difficulty": "",
+      "target": "dev",
+      "source": "difficulty-plan 2026-12-07",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-07T08:36:26.342Z",
+      "updatedAt": "2026-12-07T08:36:26.342Z",
       "doneAt": ""
     }
   ]
