@@ -208,15 +208,23 @@ test('[LC-LIVE-05] Google sign-in: the GIS script loads, the shipped client id i
   const clientId = googleClientId();
   if (!clientId) lc.violation('google', { route, selector: 'src/components/LogInSignUp.tsx GoogleOAuthProvider clientId', measured: 'no client id found', expected: 'a <digits>-<id>.apps.googleusercontent.com client id' });
   else {
-    // Shipped: the landing page's own JS chunks carry the id (GoogleOAuthProvider is in the landing bundle).
+    // Shipped: the id is in the landing page's JS, either in a chunk the page loads or in one of the chunks those
+    // name (the sign-in modal is loaded on demand: ModalHost imports LogInSignUp lazily, so its chunk is one step away).
     const home = await api.get(abs(baseURL, '/'), { headers: { accept: 'text/html' } }).catch(() => null);
     const chunks = home ? [...new Set([...home.text.matchAll(/<script[^>]+src="([^"]*\/_next\/static\/[^"]+\.js)"/g)].map((m) => m[1]))].slice(0, 40) : [];
     let shipped = false;
+    const lazy = new Set();
     for (const c of chunks) {
       const r = await api.get(abs(baseURL, c)).catch(() => null);
+      if (!r) continue;
+      if (r.text.includes(clientId)) { shipped = true; break; }
+      for (const m of r.text.matchAll(/static\/chunks\/[\w.~-]+\.js/g)) if (!chunks.some((x) => x.includes(m[0]))) lazy.add(m[0]);
+    }
+    for (const c of shipped ? [] : [...lazy].slice(0, 60)) {
+      const r = await api.get(abs(baseURL, `/_next/${c}`)).catch(() => null);
       if (r && r.text.includes(clientId)) { shipped = true; break; }
     }
-    if (!shipped) lc.violation('google', { route, selector: `landing JS (${chunks.length} chunks)`, measured: `client id ${clientId} not found`, expected: 'the client id from the source shipped in the landing bundle' });
+    if (!shipped) lc.violation('google', { route, selector: `landing JS (${chunks.length} chunks, ${lazy.size} loaded on demand)`, measured: `client id ${clientId} not found`, expected: 'the client id from the source shipped in the landing page\'s JS' });
     // Google knows the client and the site origin: a valid one redirects to sign-in, an unknown one to /signin/oauth/error.
     const q = new URLSearchParams({ client_id: clientId, response_type: 'code', scope: 'openid email', redirect_uri: 'postmessage', origin: new URL(baseURL).origin, prompt: 'select_account' });
     const auth = await api.get(`https://accounts.google.com/o/oauth2/v2/auth?${q}`, { redirect: 'manual', headers: { ...BROWSER_UA, accept: 'text/html' } }).catch((e) => ({ error: e }));
