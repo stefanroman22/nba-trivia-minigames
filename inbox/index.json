@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T08:05:02.321Z",
+  "updatedAt": "2026-12-08T08:05:33.657Z",
   "items": [
     {
       "id": "i-20261207-ads-need-the-paid-vercel-plan-accept",
@@ -50,19 +50,6 @@
       "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
       "askedAt": "2026-12-07T08:37:27.824Z",
       "updatedAt": "2026-12-07T08:37:27.824Z",
-      "state": "open",
-      "answer": null
-    },
-    {
-      "id": "i-20261207-marketing-d9-approve-the-ad-placement",
-      "kind": "decision",
-      "ticket": null,
-      "division": "marketing",
-      "title": "Marketing D9: Approve the ad placement map in mkt-ads-placement-map.md: home between sections, game pages only below the end-of-game panel and the how-to-play text, at least 150 px from any game",
-      "why": "AdSense rejects or limits sites whose ads sit near game controls, and the layout must be fixed before any slot is mounted. Cost: none. Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
-      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
-      "askedAt": "2026-12-07T08:37:29.974Z",
-      "updatedAt": "2026-12-07T08:37:29.974Z",
       "state": "open",
       "answer": null
     },
@@ -234,6 +221,24 @@
       "updatedAt": "2026-12-07T20:14:16.201Z",
       "state": "open",
       "answer": null
+    },
+    {
+      "id": "i-20261207-marketing-d9-approve-the-ad-placement",
+      "kind": "decision",
+      "ticket": null,
+      "division": "marketing",
+      "title": "Marketing D9: Approve the ad placement map in mkt-ads-placement-map.md: home between sections, game pages only below the end-of-game panel and the how-to-play text, at least 150 px from any game",
+      "why": "AdSense rejects or limits sites whose ads sit near game controls, and the layout must be fixed before any slot is mounted. Cost: none. Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
+      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
+      "askedAt": "2026-12-07T08:37:29.974Z",
+      "updatedAt": "2026-12-08T08:05:33.657Z",
+      "state": "answered",
+      "answer": {
+        "decision": "approved",
+        "note": "Yes but don't build it until ads are switched on",
+        "at": "2026-12-08T08:05:33.657Z",
+        "by": "owner"
+      }
     },
     {
       "id": "i-20261207-marketing-d5-approve-the-share-format-a",

@@ -7,7 +7,12 @@
   "why": "AdSense rejects or limits sites whose ads sit near game controls, and the layout must be fixed before any slot is mounted. Cost: none. Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
   "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
   "askedAt": "2026-12-07T08:37:29.974Z",
-  "updatedAt": "2026-12-07T08:37:29.974Z",
-  "state": "open",
-  "answer": null
+  "updatedAt": "2026-12-08T08:05:33.657Z",
+  "state": "answered",
+  "answer": {
+    "decision": "approved",
+    "note": "Yes but don't build it until ads are switched on",
+    "at": "2026-12-08T08:05:33.657Z",
+    "by": "owner"
+  }
 }
