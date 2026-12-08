@@ -253,7 +253,12 @@ export default function OnlineMatch() {
 
   return (
     <div className="om">
-      <NoticeBar notice={mp.notice?.kind === "points" ? null : mp.notice} onClose={clearNotice} />
+      <NoticeBar
+        notice={mp.notice?.kind === "points" ? null : mp.notice}
+        onClose={clearNotice}
+        // Errors never clear by themselves (only their X does), so they stay off the exit line, at the top.
+        placement={mp.phase === "playing" && mp.notice?.kind !== "error" ? "play" : "top"}
+      />
       <AnimatePresence mode="wait">{body}</AnimatePresence>
     </div>
   );
@@ -487,15 +492,31 @@ function OpponentChip({ name, photo, state }: { name: string; photo?: string | n
   );
 }
 
-function NoticeBar({ notice, onClose }: { notice: { kind: string; text: string } | null; onClose: () => void }) {
+/** The match's passing notices. Over the top of the card on every screen but live play; while a game is
+ *  played (a refused move, a player who dropped) it covers the exit line under the game, clear of the
+ *  game's status row (turn label, clock, score) and of the presence row (session timer, opponent chips).
+ *  A notice keeps the spot it appeared in for its whole life, so a phase change under it (play -> waiting)
+ *  never moves it; a new notice takes the spot of the phase it arrives in. */
+function NoticeBar({ notice, onClose, placement }: {
+  notice: { kind: string; text: string } | null;
+  onClose: () => void;
+  placement: "top" | "play";
+}) {
+  // The placement is taken when a notice appears and held only for that same notice.
+  const [shown, setShown] = useState({ notice, placement });
+  const where = notice && shown.notice === notice ? shown.placement : placement;
+  if (shown.notice !== notice) setShown({ notice, placement: where });
+  const play = where === "play";
   return (
     <AnimatePresence>
       {notice && (
         <motion.div
-          className={`om-notice is-${notice.kind}`}
-          initial={{ opacity: 0, y: -10 }}
+          key={where}
+          role={notice.kind === "error" ? "alert" : "status"}
+          className={`om-notice is-${notice.kind}${play ? " om-notice--play" : ""}`}
+          initial={{ opacity: 0, y: play ? 10 : -10 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
+          exit={{ opacity: 0, y: play ? 10 : -10 }}
           transition={{ duration: 0.3, ease: EASE }}
         >
           <span>{notice.text}</span>

@@ -190,7 +190,7 @@ export async function playDuel(pair, adapter, { script = 'win' } = {}) {
       moves.push({ who, ...m });
       if (step !== 'miss') {
         // The claim lands on both boards (the relay broadcasts one turnState). The deciding claim may be followed at once
-        // by the results (the relay settles in the same tick), so the results screen also counts as "landed".
+        // by the results (the relay settles after its TTT_END_HOLD_MS board hold), so the results screen also counts as "landed".
         for (const q of [pair.host, pair.joiner]) {
           await q.page.waitForFunction(({ was, cell }) => {
             if (document.querySelector('.stage-inner .om-stage--results')) return true;
@@ -206,7 +206,7 @@ export async function playDuel(pair, adapter, { script = 'win' } = {}) {
         const rejected = await p.page.waitForFunction((name) => [...document.querySelectorAll('.stage-inner .om .om-notice')].some((n) => n.textContent.includes(`${name} doesn't fit`)), m.name, { timeout: 8000 }).then(() => true, () => false);
         if (!rejected) p.audit.violation('turn-reject', { selector: '.om-notice', measured: `no "${m.name} doesn't fit that square." notice after the miss`, expected: 'the refused move is explained (turnReject → warn notice)' });
         else {
-          // The notice bar sits over the top of the stage: it must not hide the turn label or the clock while it shows.
+          // In play the notice bar sits in the stage's bottom band (OnlineMatch NoticeBar, .om-notice--play): it must not hide the turn label or the clock while it shows.
           const cover = await p.page.evaluate(() => {
             const n = [...document.querySelectorAll('.stage-inner .om .om-notice')].pop();
             const r = (el) => (el ? el.getBoundingClientRect() : null);
@@ -225,7 +225,7 @@ export async function playDuel(pair, adapter, { script = 'win' } = {}) {
         if (!passed) p.audit.violation('turn-pass', { selector: '.ttt-turn', measured: `the ${other.label} still waits ${Math.round(ms / 1000)} s after the ${who}'s turn began`, expected: `a turn passes when its ${TTT_TURN_MS / 1000} s clock runs out` });
       }
     }
-    // The results follow the deciding move (the relay settles in the same tick); the banner was recorded per frame.
+    // The results follow the deciding move once the relay's TTT_END_HOLD_MS (1.8 s) board hold is over; the banner was recorded per frame.
     await Promise.all([pair.host, pair.joiner].map((p) => waitState(p, 'results', 15_000).catch(() => null)));
     await Promise.all([pair.host, pair.joiner].map((p) => p.audit.shot('final-board')));
   };
@@ -243,8 +243,8 @@ export async function playDuel(pair, adapter, { script = 'win' } = {}) {
     p.audit.metrics.push({ kind: 'timing', label: 'decided board (banner) on screen', value: seen[i].ms, unit: 'ms', budget: BANNER_HOLD_MS, route: p.audit.route });
     if (!seen[i].texts.length) p.audit.violation('duel-banner', { selector: '.ttt-banner', measured: `"${plan.banners[i]}" was never on screen: the results replaced the board in the frame the duel was decided`, expected: `the decided board held about ${TTT_BANNER_MS / 1000} s (TicTacToe.tsx), at least ${BANNER_HOLD_MS} ms` });
     else if (!seen[i].texts.includes(plan.banners[i])) p.audit.violation('duel', { selector: '.ttt-banner', measured: `${p.label} banner ${JSON.stringify(seen[i].texts)}`, expected: `"${plan.banners[i]}" (${script})` });
-    // TicTacToe.tsx holds the banner and hands its score back after 1.8 s ("Terminal state: hold the banner"), but the
-    // relay settles the duel in the same tick and MultiplayerContext switches to the results at once.
+    // TicTacToe.tsx holds the banner and hands its score back after 1.8 s ("Terminal state: hold the banner"), and the
+    // relay settles the duel after the same TTT_END_HOLD_MS board hold; a shorter banner means that hold was cut.
     else if (seen[i].ms < BANNER_HOLD_MS) p.audit.violation('duel-banner', { selector: '.ttt-banner', measured: `"${plan.banners[i]}" and the decided board were on screen ${seen[i].ms} ms before the results replaced them`, expected: `the decided board held about ${TTT_BANNER_MS / 1000} s (TicTacToe.tsx), at least ${BANNER_HOLD_MS} ms` });
   });
   for (const s of Object.values(sides)) if (s.ctx.state.sources) s.ctx.audit.metrics.push({ kind: 'note', label: 'answer source', value: JSON.stringify(s.ctx.state.sources), unit: '', route: s.ctx.audit.route });

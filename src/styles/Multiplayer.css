@@ -23,7 +23,7 @@
 /* Playing view sizes to its content (no min-height dead space) and keeps the
    game → opponent-chip → exit spacing tight (~10px) for every game. */
 .om-stage--play { justify-content: flex-start; gap: 10px; min-height: auto; }
-.om-stage--play .om-exit { margin-top: 0; }
+.om-stage--play .om-exit { margin-top: calc(-1 * var(--om-exit-pad)); }
 
 /* Searching screen: pull the loader animation closer to the caption/Cancel button below it. */
 .om-stage--compact { gap: 8px; }
@@ -227,8 +227,18 @@
 .om-btn--ghost { background: transparent; color: var(--muted); border-color: var(--line2); }
 .om-btn--ghost:hover { color: var(--text); border-color: var(--line); }
 
+/* WCAG 2.5.8: a 24px-tall box (the 18px text line plus 3px above and below, 4px each side). The
+   negative margins give that padding back, so the link's text, its spacing and every stage's height
+   stay exactly as with the bare 18px line. */
 .om-exit {
-  margin-top: 10px;
+  --om-exit-pad: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(18px + 2 * var(--om-exit-pad));
+  padding: var(--om-exit-pad) 4px;
+  margin: calc(10px - var(--om-exit-pad)) -4px calc(-1 * var(--om-exit-pad));
+  line-height: 18px;
   font-size: 12px;
   color: var(--muted);
   background: none;
@@ -238,9 +248,13 @@
   text-underline-offset: 3px;
 }
 .om-exit:hover { color: var(--text); }
+/* Touch: a 44px-tall box (13px above and below the line), the margins still giving it all back. */
+@media (pointer: coarse) {
+  .om-exit { --om-exit-pad: 13px; }
+}
 /* The host's in-match links (Change game · Stop match): one line, same spot and spacing as a lone link. */
 .om-exitrow { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 10px; }
-.om-exitrow > .om-exit { margin-top: 0; }
+.om-exitrow > .om-exit { margin-top: calc(-1 * var(--om-exit-pad)); }
 .om-stage--play .om-exitrow { margin-top: 0; }
 
 /* ---- Proposal prompt (incoming / outgoing) ---- */
@@ -339,6 +353,22 @@
     font-size: 12px;
     line-height: 1.3;
   }
+}
+/* Live play: the notice covers the exit line at the bottom of .om, so it hides neither the game's status
+   row (turn label, clock, score) nor the presence row (session timer, opponent chips). It is anchored to
+   .om's bottom edge (the exit line's bottom), not to the stage padding, so it sits the same at every
+   --stage-pad: from 12px below that edge (inside the padding band, which is at least 14px) up to +18px
+   for one line (the 30px floor) or +26px for two (14px lines: 28 + 8 padding + 2 border = 38px). Both
+   cover the whole 18px exit line and stay under the presence row, which ends 28px above the edge (18px
+   exit line + the stage's 10px gap). After the phone rule so its `top` no longer applies. */
+.om-notice.om-notice--play {
+  top: auto;
+  bottom: -12px;
+  min-height: 30px;
+  max-width: calc(100% + 2 * var(--stage-pad, 30px) - 12px);
+  padding: 4px 12px;
+  font-size: 12px;
+  line-height: 14px;
 }
 
 /* ---- Ended ---- */

@@ -25,6 +25,18 @@
   color: var(--bad);
   border-color: var(--bad);
 }
+/* The status label (solo "FILL THE BOARD", the duel's turn). The status row's height is the clock pill's:
+   font clamp(13px, 2dvh, 15px) x the inherited 1.5 line height + 8px padding + 2px border, 31.6px at
+   360x720. At 360px the row is at its width limit, so once the score has three digits and the clock's
+   digits change width the label wraps to two lines: 2 x 11px x 1.5 = 33px, 1.4px over the pill, and the
+   stage grew 1.4px and shrank back (UIC-20261101-0226-003). A flex box (no inline strut around SwapText's
+   inline-block) at a 1.15 line height keeps two lines at 25.3px, under the smallest pill (29.5px at a
+   13px clock), so a wrap never changes the row's height (Rule 6.2). */
+.ttt-label {
+  display: flex;
+  align-items: center;
+  line-height: 1.15;
+}
 /* Score group now comes from <GameFrame.Score>. The duel's turn state is the
    status label itself; only the "it's on you" emphasis is game-specific. */
 .ttt-turn.is-you {
