@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T08:00:09.134Z",
+  "updatedAt": "2026-12-08T08:00:32.209Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -607,6 +607,25 @@
       "model": "",
       "createdAt": "2026-12-08T07:59:31.315Z",
       "updatedAt": "2026-12-08T07:59:31.315Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261208-run-the-game-data-freshness-check",
+      "title": "Run the game-data freshness check weekly and the live logic probes twice a day",
+      "status": "To Do",
+      "priority": "P2",
+      "category": "devops",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-08",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-08T08:00:32.209Z",
+      "updatedAt": "2026-12-08T08:00:32.209Z",
       "doneAt": ""
     },
     {
