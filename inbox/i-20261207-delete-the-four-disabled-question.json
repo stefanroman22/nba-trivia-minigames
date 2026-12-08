@@ -7,7 +7,12 @@
   "why": "doctor-research, editorial-author, maintain-questions and rename-email-derived-names are disabled and contradict your rule that questions are written only in a session you start. Yes = they are removed from .github/workflows; no = they stay disabled.",
   "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/.github/workflows",
   "askedAt": "2026-12-07T08:37:15.894Z",
-  "updatedAt": "2026-12-07T08:37:15.894Z",
-  "state": "open",
-  "answer": null
+  "updatedAt": "2026-12-08T07:59:13.639Z",
+  "state": "answered",
+  "answer": {
+    "decision": "approved",
+    "note": "Yes delete them",
+    "at": "2026-12-08T07:59:13.639Z",
+    "by": "owner"
+  }
 }
