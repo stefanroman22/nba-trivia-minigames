@@ -5,11 +5,14 @@ import { useEffect } from "react";
 interface AnimatedNumberProps {
   value: number;
   duration?: number;
+  /** Where the count starts on mount (default 0). A value already earned before mount (a resumed board)
+   *  passes it here, so it shows at once instead of counting up again (Rule 5.1). */
+  from?: number;
 }
 
-const AnimatedNumber = ({ value, duration = 0.9 }: AnimatedNumberProps) => {
+const AnimatedNumber = ({ value, duration = 0.9, from = 0 }: AnimatedNumberProps) => {
   const reduce = useReducedMotion();
-  const mv = useMotionValue(0);
+  const mv = useMotionValue(from);
   const rounded = useTransform(mv, (v) => Math.round(v).toLocaleString());
 
   useEffect(() => {

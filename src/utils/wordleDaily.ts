@@ -1,10 +1,11 @@
-import type { FetchResult, GameData } from "../types/types";
+import type { ContextoQuestion, FetchResult, GameData } from "../types/types";
 import { apiFetch } from "./Api";
 import { BACKEND_ORIGIN } from "../configurations/backend";
 import { fetchQuestion } from "./questions";
 import { startDailyQuestion } from "./dailyFlow";
 import { dailyCountdownDuration } from "./dailyCountdown";
 import { showConfirm } from "./Alerts";
+import { resumeDailyQuestion, type DailyBoard } from "./dailyResume";
 
 /** The solo games played once per Europe/Paris day, gated server-side (backend/trivia/wordle_daily.py).
  *  Online rounds of these games have no lock. */
@@ -162,6 +163,36 @@ export async function playContextoDaily(): Promise<FetchResult> {
   }
 }
 
+/** The id a saved board is checked against: Wordle's word (upper-cased), Contexto's `String(secret.person_id)`.
+ *  `data0` is the first element of the game's data (the word, or the ContextoQuestion). */
+export function dailyQid(game: DailyLockGame, data0: unknown): string {
+  return game === "wordle" ? String(data0 ?? "").toUpperCase() : String((data0 as ContextoQuestion | undefined)?.secret?.person_id ?? "");
+}
+
+/** Resumes the saved unfinished board of today's run, WITHOUT claiming a play (the server already recorded
+ *  it when the run started, so `startDailyPlay` is never called here). Wordle: the saved qid is the word
+ *  (daily-status never returns it), no network call. Contexto: the day's question is reloaded
+ *  (utils/dailyResume.ts resumeDailyQuestion): a failed load shows its error and KEEPS the board, so the
+ *  next Play resumes it; only a loaded question that is not the board's drops it (the day reads as played). */
+export async function resumeDailyPlay(board: DailyBoard): Promise<FetchResult> {
+  if (board.game === "wordle") return { success: true, data: [board.qid], day: board.day };
+  let loadFailure: FetchResult = startError("contexto");
+  const resumed = await resumeDailyQuestion<GameData>(board, {
+    load: async (day) => {
+      const res = await fetchQuestion("contexto", day);
+      if (res.success && res.data?.length) return res.data[0];
+      loadFailure = res.success ? startError("contexto") : res;
+      return null;
+    },
+    qidOf: (question) => dailyQid("contexto", question),
+  });
+  switch (resumed.kind) {
+    case "ok": return { success: true, data: [resumed.question], day: board.day };
+    case "mismatch": return lockedError("contexto");
+    default: return loadFailure;
+  }
+}
+
 /** "5h 12m" / "45m" until `nextResetAt`, the home card's format (dailyCountdown.ts) — a plain
  * duration, so it's the same figure for every viewer regardless of their own timezone. Once the
  * moment has passed (the page re-checks the lock then), "a moment". */
@@ -170,10 +201,9 @@ export function formatDailyCountdown(nextResetAt: string): string {
 }
 
 // ---- Leaving a daily run ----
-// A daily play is recorded when it starts and the board lives only in the page, so leaving mid-run
-// (Close game, the Back arrow, a reload) uses up the day. Until a run can be resumed, the game page
-// marks the run here and every way out asks first (useRoomGuard's confirmLeave, the shell's Close
-// game) or lets the browser warn (beforeunload, on the page).
+// A daily play is recorded when it starts; the board is saved after each guess (utils/dailyResume.ts) and
+// can be finished today. The game page marks the run here and every way out asks first (useRoomGuard's
+// confirmLeave, the shell's Close game) or lets the browser warn (beforeunload, on the page).
 let dailyRunInProgress: DailyLockGame | null = null;
 
 /** The game page reports whether a daily run is in progress (null when none is). */
@@ -187,7 +217,7 @@ export function confirmLeaveDailyRun(): Promise<boolean> {
   if (!game) return Promise.resolve(true);
   const copy = DAILY_COPY[game];
   return showConfirm(
-    `You get one ${copy.full} a day. Leave now and today's ${copy.puzzle} counts as played.`,
+    `You get one ${copy.full} a day. Your board is saved: you can finish today's ${copy.puzzle} later today.`,
     `Leave today's ${copy.short}?`,
     "Close game",
     "Keep playing",

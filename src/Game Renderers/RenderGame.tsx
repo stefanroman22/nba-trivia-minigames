@@ -95,6 +95,10 @@ interface RenderGameArgs {
   turn?: unknown;
   onTurnAction?: (a: unknown) => void;
   multiplayer?: boolean;
+  /** Solo daily Wordle / Contexto only (MiniGame; OnlineMatch passes neither): the server day of the run,
+   *  which the board saves its guesses under (utils/dailyResume.ts), and the saved guesses it resumes from. */
+  dailyDay?: string;
+  dailyGuesses?: string[];
   /** Shown only if the board mounts before its code chunk is in: the caller's own loader (the shell's
    *  loading-phase loader solo, OnlineMatch's online), so the wait looks like the loading it follows. */
   fallback?: ReactNode;
@@ -110,6 +114,8 @@ export const renderGame = ({
   turn,
   onTurnAction,
   multiplayer,
+  dailyDay,
+  dailyGuesses,
   fallback,
 }: RenderGameArgs) => {
   switch (gameId) {
@@ -167,6 +173,8 @@ export const renderGame = ({
           onGameEnd={onGameEnd}
           onClose={onClose}
           multiplayer={multiplayer}
+          day={dailyDay}
+          resumeGuesses={dailyGuesses}
         />
       );
 
@@ -271,6 +279,8 @@ export const renderGame = ({
           gameInfo={gameData as ContextoQuestion[]}
           onGameEnd={onGameEnd}
           onClose={onClose}
+          day={dailyDay}
+          resumeGuesses={dailyGuesses}
         />
       );
 

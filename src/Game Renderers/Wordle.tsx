@@ -8,6 +8,7 @@ import { GameFrame } from '../components/ui';
 import { createGuessLogger } from '../utils/guessLog';
 import type { OnGameEnd } from '../types/types';
 import { WORDLE_MAX_GUESSES as MAX_GUESSES, wordlePoints } from '../utils/gameScoring';
+import { clearDailyBoard, updateDailyGuesses } from '../utils/dailyResume';
 
 const WORD_LENGTH = 5;
 // Row reveal timing — keep in sync with Wordle.css `--reveal-step` / `--flip-dur`.
@@ -59,13 +60,35 @@ interface WordleProps {
   /** Online round: 200-point scale (no daily lock online). The word is a random surname, not the
    *  daily word, so nothing is logged. */
   multiplayer?: boolean;
+  /** Solo daily run: the server day its board is saved under (utils/dailyResume.ts). Passed only for a
+   *  solo daily run (MiniGame via renderGame; never online), so it alone gates the save. */
+  day?: string;
+  /** Solo daily run resumed after a reload: the guesses already played, shown graded at once. */
+  resumeGuesses?: string[];
 }
 
-function Wordle({ gameInfo, onGameEnd, onClose, multiplayer }: WordleProps) {
-  const [solution, setSolution] = useState('');
-  const [guesses, setGuesses] = useState<Array<string | null>>(Array(MAX_GUESSES).fill(null));
+/** The playable part of a saved board: well-formed words in order, stopping before the answer and before
+ *  the last row (a finished board clears its save, so either would mean a damaged record). */
+function restorableGuesses(saved: string[] | undefined, solution: string): string[] {
+  const out: string[] = [];
+  for (const raw of saved ?? []) {
+    const word = String(raw).toUpperCase();
+    if (!/^[A-Z]{5}$/.test(word) || word === solution || out.length >= MAX_GUESSES - 1) break;
+    out.push(word);
+  }
+  return out;
+}
+
+function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses }: WordleProps) {
+  // Set from the first render (not an effect), so a restored row never paints ungraded first.
+  const [solution, setSolution] = useState(() => String(gameInfo?.[0] ?? '').toUpperCase());
+  // Rows restored from a saved board: drawn settled (graded, no flip); only later guesses flip.
+  const [restored] = useState(() => (day ? restorableGuesses(resumeGuesses, solution) : []));
+  const [guesses, setGuesses] = useState<Array<string | null>>(() =>
+    Array.from({ length: MAX_GUESSES }, (_, i) => restored[i] ?? null));
   const [currentGuess, setCurrentGuess] = useState('');
-  const [submitted, setSubmitted] = useState<boolean[]>(Array(MAX_GUESSES).fill(false));
+  const [submitted, setSubmitted] = useState<boolean[]>(() =>
+    Array.from({ length: MAX_GUESSES }, (_, i) => i < restored.length));
   const [feedback, setFeedback] = useState<{ text: string; color: string } | null>(null);
   const lockedRef = useRef(false);
   const [bottomPhase, setBottomPhase] = useState<EndSequencePhase>("input");
@@ -87,6 +110,8 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer }: WordleProps) {
   // ScorePanel, and the status label reveals the answer.
   const endGame = useCallback((points: number, won: boolean, played: string[]) => {
     lockedRef.current = true;
+    // A finished daily board is never resumable: its save goes now, before the reveal timers.
+    if (day) clearDailyBoard("wordle");
     guessLog.flush();
     endTimerRef.current = setTimeout(() => {
       setBottomPhase("loader");
@@ -97,7 +122,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer }: WordleProps) {
         setBottomPhase("score");
       }, LOADER_MS);
     }, ROW_LANDED_MS);
-  }, [onGameEnd, solution, guessLog]);
+  }, [onGameEnd, solution, guessLog, day]);
 
   // Initialize solution (guarded against empty payloads)
   useEffect(() => {
@@ -132,6 +157,8 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer }: WordleProps) {
       elapsed_ms: Date.now() - startRef.current,
     });
     const played = nextGuesses.filter((g): g is string => g !== null);
+    // Solo daily run: the board is saved after every guess, so a reload picks it up (endGame clears it).
+    if (day) updateDailyGuesses("wordle", day, played);
     if (solved) {
       const points = wordlePoints(firstNullIndex, !!multiplayer);
       setFeedback({ text: `Correct! +${points}`, color: "var(--good)" });
@@ -142,7 +169,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer }: WordleProps) {
     }
 
     setCurrentGuess('');
-  }, [currentGuess, guesses, solution, endGame, guessLog, multiplayer]);
+  }, [currentGuess, guesses, solution, endGame, guessLog, multiplayer, day]);
 
   // Central key handler — drives both the on-screen keyboard and physical keys.
   const handleKey = useCallback((key: string) => {
@@ -202,6 +229,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer }: WordleProps) {
               guess={displayWord}
               solution={solution}
               isSubmitted={submitted[index]}
+              settled={index < restored.length}
             />
           );
         })}
@@ -307,8 +335,9 @@ function computeLetterStatuses(
   return out;
 }
 
-/** One tile row; also the answer review's board (components/review). */
-export function Line({ guess, solution, isSubmitted }: { guess: string; solution: string; isSubmitted: boolean }) {
+/** One tile row; also the answer review's board (components/review). `settled`: a row restored already
+ *  graded (a resumed daily board), drawn in its final colours with no flip (Rule 5.1). */
+export function Line({ guess, solution, isSubmitted, settled = false }: { guess: string; solution: string; isSubmitted: boolean; settled?: boolean }) {
   const status = isSubmitted && guess.length === WORD_LENGTH ? gradeGuess(guess, solution) : Array(WORD_LENGTH).fill('');
 
   const graded = !!status[0];
@@ -332,7 +361,7 @@ export function Line({ guess, solution, isSubmitted }: { guess: string; solution
   // A graded row is read as words (its colours mean nothing to a screen reader); the text is
   // visually hidden and out of the row's flex flow, so the tiles do not move.
   return (
-    <div className="line">
+    <div className={`line${settled ? " is-settled" : ""}`}>
       {tiles}
       {graded && <span className="sr-only">{describeGuess(guess, solution)}</span>}
     </div>

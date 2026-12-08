@@ -3,6 +3,7 @@ import {
   DAILY_COPY, DAILY_LOCK_GAMES, fetchDailyStatus, isDailyLockGame, type DailyLockGame, type DailyStatus,
 } from "../utils/wordleDaily";
 import { dailyCountdownText } from "../utils/dailyCountdown";
+import { loadDailyBoard } from "../utils/dailyResume";
 
 export interface DailyCardState {
   locked: boolean;
@@ -12,7 +13,7 @@ export interface DailyCardState {
 const UNLOCKED: DailyCardState = { locked: false, label: null };
 
 /** Home-card state for the daily games (Wordle, Contexto): whether today's play
- *  is used up and the "Next Wordle in 5h 12m" label, per game. Client-only — the
+ *  is used up (an unfinished board saved for today still counts as playable) and the "Next Wordle in 5h 12m" label, per game. Client-only — the
  *  first render (and the server render) is always unlocked with no label, i.e.
  *  "Play now"; a failed status call stays there too. `card(id)` is unlocked for
  *  every game without a daily lock. */
@@ -25,7 +26,11 @@ export function useDailyCardState(): { card: (id: string) => DailyCardState; any
     Promise.all(DAILY_LOCK_GAMES.map((g) => fetchDailyStatus(g).then((s) => [g, s] as const))).then((pairs) => {
       if (!alive) return;
       setNow(Date.now());
-      setStatuses(Object.fromEntries(pairs));
+      // A locked day with an unfinished board saved on this device (for the server's day) is still
+      // playable: the card stays "Play now" and the game page resumes the board (utils/dailyResume.ts).
+      // Read here, in the effect: the page is server-rendered.
+      setStatuses(Object.fromEntries(pairs.map(([g, s]) =>
+        [g, s?.locked && s.day && loadDailyBoard(g, s.day) ? { ...s, locked: false } : s] as const)));
     });
     return () => {
       alive = false;

@@ -83,11 +83,11 @@ function Status({ left, right }: { left?: ReactNode; right?: ReactNode }) {
 /** The standard `SCORE 120` group — same type, colour and spacing in every game.
  *  The value counts to each new score on `durations.slow` so a live score change never
  *  snaps and never lags the player (AnimatedNumber's 0.9s default is the end-of-game reveal). */
-function Score({ value, label = "SCORE" }: { value: number; label?: string }) {
+function Score({ value, label = "SCORE", from }: { value: number; label?: string; /** Start of the count on mount (AnimatedNumber), default 0. */ from?: number }) {
   return (
     <span className="gf-score">
       <span className="gf-score-label">{label}</span>
-      <span className="gf-score-value tnum"><AnimatedNumber value={value} duration={durations.slow} /></span>
+      <span className="gf-score-value tnum"><AnimatedNumber value={value} duration={durations.slow} from={from} /></span>
     </span>
   );
 }
