@@ -7,7 +7,12 @@
   "why": "The end reveal runs at 500/380 ms; the design rule says 300/260 ms. Timing is your feel decision, so nothing was changed. Answer 'keep' (the rule gets an exception) or 'match the rule'.",
   "look": null,
   "askedAt": "2026-12-07T08:37:42.299Z",
-  "updatedAt": "2026-12-07T08:37:42.299Z",
-  "state": "open",
-  "answer": null
+  "updatedAt": "2026-12-08T08:19:24.474Z",
+  "state": "answered",
+  "answer": {
+    "decision": "answer",
+    "note": "Match the rule",
+    "at": "2026-12-08T08:19:24.474Z",
+    "by": "owner"
+  }
 }
