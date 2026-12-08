@@ -439,5 +439,13 @@
     "run": "20261207-0859-logic",
     "at": "2026-12-07T09:00:02.680Z",
     "id": "UIC-20261207-0859-logic-001"
+  },
+  "check-bug|spec|waya-silhouette-none-list": {
+    "key": "97688a29bf3c",
+    "card": "t-20261208-check-bug-gm-who-are-ya-perfect-who-are",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261208-0052",
+    "at": "2026-12-08T00:57:52.335Z"
   }
 }
