@@ -1,19 +1,6 @@
 {
-  "updatedAt": "2026-12-08T08:08:32.635Z",
+  "updatedAt": "2026-12-08T08:09:29.264Z",
   "items": [
-    {
-      "id": "i-20261207-ads-need-the-paid-vercel-plan-accept",
-      "kind": "decision",
-      "ticket": null,
-      "division": "marketing",
-      "title": "Ads need the paid Vercel plan: accept that cost when ads go on?",
-      "why": "The free Vercel plan is for non-commercial sites, so showing ads on it breaks its terms. Vercel Pro is a monthly fee per seat (check the current price on vercel.com/pricing). Nothing is switched on or bought until you say so; a no means ads wait or the frontend moves to another host first.",
-      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/docs/marketing/ads-readiness.md",
-      "askedAt": "2026-12-07T08:37:09.631Z",
-      "updatedAt": "2026-12-07T08:37:09.631Z",
-      "state": "open",
-      "answer": null
-    },
     {
       "id": "i-20261207-let-the-marketing-scout-open-competitor",
       "kind": "decision",
@@ -195,6 +182,24 @@
       "updatedAt": "2026-12-07T20:14:16.201Z",
       "state": "open",
       "answer": null
+    },
+    {
+      "id": "i-20261207-ads-need-the-paid-vercel-plan-accept",
+      "kind": "decision",
+      "ticket": null,
+      "division": "marketing",
+      "title": "Ads need the paid Vercel plan: accept that cost when ads go on?",
+      "why": "The free Vercel plan is for non-commercial sites, so showing ads on it breaks its terms. Vercel Pro is a monthly fee per seat (check the current price on vercel.com/pricing). Nothing is switched on or bought until you say so; a no means ads wait or the frontend moves to another host first.",
+      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/docs/marketing/ads-readiness.md",
+      "askedAt": "2026-12-07T08:37:09.631Z",
+      "updatedAt": "2026-12-08T08:09:29.264Z",
+      "state": "answered",
+      "answer": {
+        "decision": "approved",
+        "note": "Yes, accept Pro when ads go on",
+        "at": "2026-12-08T08:09:29.264Z",
+        "by": "owner"
+      }
     },
     {
       "id": "i-20261207-marketing-d7-ads-confirm-that-no-launch",
