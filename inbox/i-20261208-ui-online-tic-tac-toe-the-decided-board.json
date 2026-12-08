@@ -1,0 +1,15 @@
+{
+  "id": "i-20261208-ui-online-tic-tac-toe-the-decided-board",
+  "kind": "held",
+  "ticket": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
+  "division": "team",
+  "title": "UI: Online Tic-Tac-Toe: the decided board and You win! / Draw! banner is replaced by the results at once (+3)",
+  "why": "The online Tic-Tac-Toe card (banner hold, refused-move notice, 360 px stage, Exit game tap size) is built but can only be proven where a match can start, and the cloud cannot start one. Should it (a) wait for the next pipeline run on your PC (npm run team), which runs the four ui-check checks and comes back to me with the shots, or (b) be played by you on localhost or the dev preview: a duel to a win and a draw, one refused move, at phone size?",
+  "look": "branch review/ui-online-tic-tac-toe-the",
+  "askedAt": "2026-12-08T09:47:02.003Z",
+  "updatedAt": "2026-12-08T09:47:02.003Z",
+  "state": "open",
+  "answer": null,
+  "priority": "P1",
+  "category": "frontend"
+}
