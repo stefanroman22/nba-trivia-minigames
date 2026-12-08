@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T08:14:23.349Z",
+  "updatedAt": "2026-12-08T08:17:04.918Z",
   "items": [
     {
       "id": "i-20261207-let-the-marketing-scout-open-competitor",
@@ -24,19 +24,6 @@
       "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
       "askedAt": "2026-12-07T08:37:38.044Z",
       "updatedAt": "2026-12-07T08:37:38.044Z",
-      "state": "open",
-      "answer": null
-    },
-    {
-      "id": "i-20261207-marketing-d6-instagram-create-or",
-      "kind": "decision",
-      "ticket": null,
-      "division": "marketing",
-      "title": "Marketing D6: Instagram: create or convert a professional account for Swish Quest, and start a manual four-week Reels test before anything is automated.",
-      "why": "Reels are the surface that reaches non-followers; automation (a Meta developer app and its credentials) only pays off once a manual test shows interest. Cost: free (an account; app credentials as secrets only if automation follows). Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
-      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
-      "askedAt": "2026-12-07T08:37:40.220Z",
-      "updatedAt": "2026-12-07T08:37:40.220Z",
       "state": "open",
       "answer": null
     },
@@ -143,6 +130,24 @@
       "updatedAt": "2026-12-07T20:14:16.201Z",
       "state": "open",
       "answer": null
+    },
+    {
+      "id": "i-20261207-marketing-d6-instagram-create-or",
+      "kind": "decision",
+      "ticket": null,
+      "division": "marketing",
+      "title": "Marketing D6: Instagram: create or convert a professional account for Swish Quest, and start a manual four-week Reels test before anything is automated.",
+      "why": "Reels are the surface that reaches non-followers; automation (a Meta developer app and its credentials) only pays off once a manual test shows interest. Cost: free (an account; app credentials as secrets only if automation follows). Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
+      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
+      "askedAt": "2026-12-07T08:37:40.220Z",
+      "updatedAt": "2026-12-08T08:17:04.918Z",
+      "state": "answered",
+      "answer": {
+        "decision": "approved",
+        "note": "I already have Instagram account I want agent to fully generate the reels and me human Stefan review before post within a dajsbord or something and make from dashboard to post . The agents should also research best time to put a post given our target is also usa. I approve reel and then is agents job to schedule post, do it, then analyze comments, reach, then every week scans statistics , enagament, new user etc , analzyse all data, propose imporvment, brianstomr research continuă loop of self imporvment",
+        "at": "2026-12-08T08:17:04.918Z",
+        "by": "owner"
+      }
     },
     {
       "id": "i-20261207-marketing-d4-run-the-seo-agent-s-phase",
