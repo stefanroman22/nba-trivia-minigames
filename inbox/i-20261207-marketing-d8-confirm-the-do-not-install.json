@@ -7,7 +7,12 @@
   "why": "So no agent proposes them again: each needs consent, a new processor or a paid server for what the event table answers at this size. Cost: none. Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
   "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
   "askedAt": "2026-12-07T08:37:38.044Z",
-  "updatedAt": "2026-12-07T08:37:38.044Z",
-  "state": "open",
-  "answer": null
+  "updatedAt": "2026-12-08T08:19:00.958Z",
+  "state": "answered",
+  "answer": {
+    "decision": "approved",
+    "note": "",
+    "at": "2026-12-08T08:19:00.958Z",
+    "by": "owner"
+  }
 }

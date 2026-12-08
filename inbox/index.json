@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T08:18:22.559Z",
+  "updatedAt": "2026-12-08T08:19:00.958Z",
   "items": [
     {
       "id": "i-20261207-let-the-marketing-scout-open-competitor",
@@ -11,19 +11,6 @@
       "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/docs/marketing/competitors.md",
       "askedAt": "2026-12-07T08:37:19.692Z",
       "updatedAt": "2026-12-07T08:37:19.692Z",
-      "state": "open",
-      "answer": null
-    },
-    {
-      "id": "i-20261207-marketing-d8-confirm-the-do-not-install",
-      "kind": "decision",
-      "ticket": null,
-      "division": "marketing",
-      "title": "Marketing D8: Confirm the do-not-install list: GA4, Microsoft Clarity, Hotjar-style session replay, PostHog, self-hosted Plausible or Umami.",
-      "why": "So no agent proposes them again: each needs consent, a new processor or a paid server for what the event table answers at this size. Cost: none. Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
-      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
-      "askedAt": "2026-12-07T08:37:38.044Z",
-      "updatedAt": "2026-12-07T08:37:38.044Z",
       "state": "open",
       "answer": null
     },
@@ -130,6 +117,24 @@
       "updatedAt": "2026-12-07T20:14:16.201Z",
       "state": "open",
       "answer": null
+    },
+    {
+      "id": "i-20261207-marketing-d8-confirm-the-do-not-install",
+      "kind": "decision",
+      "ticket": null,
+      "division": "marketing",
+      "title": "Marketing D8: Confirm the do-not-install list: GA4, Microsoft Clarity, Hotjar-style session replay, PostHog, self-hosted Plausible or Umami.",
+      "why": "So no agent proposes them again: each needs consent, a new processor or a paid server for what the event table answers at this size. Cost: none. Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
+      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
+      "askedAt": "2026-12-07T08:37:38.044Z",
+      "updatedAt": "2026-12-08T08:19:00.958Z",
+      "state": "answered",
+      "answer": {
+        "decision": "approved",
+        "note": "",
+        "at": "2026-12-08T08:19:00.958Z",
+        "by": "owner"
+      }
     },
     {
       "id": "i-20261207-marketing-d6-instagram-create-or",
