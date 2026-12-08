@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-daily-games-a-reload-must-not-cost-the"
 title: "Daily games: a reload must not cost the player the day (Wordle, Contexto)"
-status: "To Do"
+status: "In progress"
 priority: "P1"
 category: "frontend"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "sonnet · medium"
 createdAt: "2026-12-07T08:35:59.661Z"
-updatedAt: "2026-12-07T08:35:59.661Z"
+updatedAt: "2026-12-08T09:06:12.231Z"
 doneAt: ""
 ---
 ## Goal
