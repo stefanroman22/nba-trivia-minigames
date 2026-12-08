@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T08:19:24.474Z",
+  "updatedAt": "2026-12-08T08:20:18.636Z",
   "items": [
     {
       "id": "i-20261207-let-the-marketing-scout-open-competitor",
@@ -11,19 +11,6 @@
       "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/docs/marketing/competitors.md",
       "askedAt": "2026-12-07T08:37:19.692Z",
       "updatedAt": "2026-12-07T08:37:19.692Z",
-      "state": "open",
-      "answer": null
-    },
-    {
-      "id": "i-20261207-owner-legal-privacy-page-says-photo",
-      "kind": "question",
-      "ticket": "t-20261207-owner-legal-privacy-page-says-photo",
-      "division": "team",
-      "title": "Privacy page says photo upload is off, the profile offers it: which side changes?",
-      "why": "The privacy page states that photo upload is switched off, and the profile settings show the upload control. Answer 'fix the text' (legal text, may need the 14-day notice) or 'hide the upload'.",
-      "look": null,
-      "askedAt": "2026-12-07T08:37:44.536Z",
-      "updatedAt": "2026-12-07T08:37:44.536Z",
       "state": "open",
       "answer": null
     },
@@ -104,6 +91,24 @@
       "updatedAt": "2026-12-07T20:14:16.201Z",
       "state": "open",
       "answer": null
+    },
+    {
+      "id": "i-20261207-owner-legal-privacy-page-says-photo",
+      "kind": "question",
+      "ticket": "t-20261207-owner-legal-privacy-page-says-photo",
+      "division": "team",
+      "title": "Privacy page says photo upload is off, the profile offers it: which side changes?",
+      "why": "The privacy page states that photo upload is switched off, and the profile settings show the upload control. Answer 'fix the text' (legal text, may need the 14-day notice) or 'hide the upload'.",
+      "look": null,
+      "askedAt": "2026-12-07T08:37:44.536Z",
+      "updatedAt": "2026-12-08T08:20:18.636Z",
+      "state": "answered",
+      "answer": {
+        "decision": "answer",
+        "note": "Fix the text",
+        "at": "2026-12-08T08:20:18.636Z",
+        "by": "owner"
+      }
     },
     {
       "id": "i-20261207-owner-feel-tic-tac-toe-reveal-timing",

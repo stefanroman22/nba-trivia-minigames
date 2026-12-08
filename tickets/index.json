@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T08:19:24.474Z",
+  "updatedAt": "2026-12-08T08:20:18.636Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -137,20 +137,20 @@
     {
       "id": "t-20261207-owner-legal-privacy-page-says-photo",
       "title": "[owner · legal] Privacy page says photo upload is off, the profile offers it",
-      "status": "Backlog",
+      "status": "To Do",
       "priority": "P1",
       "category": "frontend",
       "difficulty": "",
       "target": "dev",
       "source": "site-review 2026-12-07 S-11",
-      "needsOwner": true,
+      "needsOwner": false,
       "paused": false,
       "attempts": 0,
       "branch": "",
       "commit": "",
       "model": "",
       "createdAt": "2026-12-07T08:36:05.491Z",
-      "updatedAt": "2026-12-07T08:36:05.491Z",
+      "updatedAt": "2026-12-08T08:20:18.636Z",
       "doneAt": ""
     },
     {

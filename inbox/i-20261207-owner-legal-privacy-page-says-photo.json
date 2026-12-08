@@ -7,7 +7,12 @@
   "why": "The privacy page states that photo upload is switched off, and the profile settings show the upload control. Answer 'fix the text' (legal text, may need the 14-day notice) or 'hide the upload'.",
   "look": null,
   "askedAt": "2026-12-07T08:37:44.536Z",
-  "updatedAt": "2026-12-07T08:37:44.536Z",
-  "state": "open",
-  "answer": null
+  "updatedAt": "2026-12-08T08:20:18.636Z",
+  "state": "answered",
+  "answer": {
+    "decision": "answer",
+    "note": "Fix the text",
+    "at": "2026-12-08T08:20:18.636Z",
+    "by": "owner"
+  }
 }
