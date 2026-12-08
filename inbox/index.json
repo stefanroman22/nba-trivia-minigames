@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T09:55:23.018Z",
+  "updatedAt": "2026-12-08T09:55:25.608Z",
   "items": [
     {
       "id": "i-20261207-let-the-marketing-scout-open-competitor",
@@ -142,13 +142,17 @@
       "division": "team",
       "title": "[owner · legal] Privacy page says photo upload is off, the profile offers it",
       "why": "The privacy page now says photo upload is available and photos are checked automatically (4 small wording edits, nothing else changed). Is the wording fine to ship, and how should it go out? (a) Ship as a correction: no version bump and no notice, because the page now describes what the site already does. (b) Ship it, and at promotion bump the version and the 'Last updated' date in src/configurations/legal.ts, with the 14-day notice the Terms describe. (c) Change the wording first (say what).",
-      "look": "branch review/owner-legal-privacy-page-says",
+      "look": "branch review/owner-legal-privacy-page-says · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/owner-legal-privacy-page-says",
       "askedAt": "2026-12-08T09:55:23.018Z",
-      "updatedAt": "2026-12-08T09:55:23.018Z",
+      "updatedAt": "2026-12-08T09:55:25.608Z",
       "state": "open",
       "answer": null,
       "priority": "P1",
-      "category": "frontend"
+      "category": "frontend",
+      "did": "Edited src/app/privacy/page.tsx only, four copy changes so the page no longer says photo upload is off or the photo check is not live: (1) line 23 'friends, and later a photo' -> 'friends, and a photo'; (2) line 52 Profile photo row: removed 'Photo upload is switched off until our automatic photo check is live; this row applies from then', leaving 'Profile photo (optional), resized to 256x256'; (3) line 98 Vercel row '(and will host our automatic photo check)' -> '(and our automatic photo check)'; (4) section 9 (lines 216-218) 'Photos will be checked by an automatic image classifier ... ; until that check is live, photo upload is switched off.' -> 'Photos are checked by an automatic image classifier on our own service before they are shown, and the classifier does not keep the picture.' (checking wording otherwise unchanged, matching Terms section 7 'Display names and photos are checked automatically'). Grep of the file for 'switched off', 'will host', 'will be checked', 'later' returns no photo-upload match; remaining 'live' hits are only the ads/cookies 'not live yet' lines. Lint/typecheck/build and the 390x844 render check were not run (left to gate 1/2), so those Done-when lines are not verified.",
+      "open": [],
+      "branch": "review/owner-legal-privacy-page-says",
+      "rounds": 2
     },
     {
       "id": "i-20261207-owner-legal-privacy-page-says-photo",
