@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-owner-legal-privacy-page-says-photo"
 title: "[owner · legal] Privacy page says photo upload is off, the profile offers it"
-status: "To Do"
+status: "In progress"
 priority: "P1"
 category: "frontend"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "sonnet · medium"
 createdAt: "2026-12-07T08:36:05.491Z"
-updatedAt: "2026-12-08T08:20:18.636Z"
+updatedAt: "2026-12-08T09:48:17.793Z"
 doneAt: ""
 ---
 ## Goal
