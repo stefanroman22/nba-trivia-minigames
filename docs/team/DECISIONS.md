@@ -1478,3 +1478,8 @@ security ticket says what to fix, not how to abuse it. Every scheduled run is no
 `team-state`; Vercel is told not to build that branch. A question waits until the next report session
 instead of pinging him at once. The agent decides more by itself, bounded by the owner-only list, the
 daily caps and the switch `ownerGate.autoPromote`.
+
+## 2026-12-08 — Classify: Difficulty T1 record the level of every finished game
+Context: card difficulty-t1-record-the (fullstack): one new `GameSession.difficulty` CharField (default ""), its additive migration, two view reads (`log_session`, `multiplayer_result`) and one extra field in the `awardPoints` body in `src/views/MiniGame.tsx`. The spec names files, accepted values, edge cases and tests.
+Decision: `standard`, `needsDesignRound: false`, `engineModel: sonnet`, `risk: low`. Weighed `hard` (migration + frontend/backend rule, which would send it to Fable) and rejected it: the migration is additive with a default, no data is rewritten, points do not change, and the spec already is the plan. The owner review holds it anyway (migration), as the card says.
+Consequences: if the engine trips on the migration number (0021 vs. whatever is on `dev`) or on the shared DB, the fix loop escalates. Risk is `low` because GameSession logging is none of the high-risk surfaces; the owner-only hold covers the migration.
