@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T08:18:20.196Z",
+  "updatedAt": "2026-12-08T08:18:22.559Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -797,6 +797,25 @@
       "model": "",
       "createdAt": "2026-12-08T08:18:20.196Z",
       "updatedAt": "2026-12-08T08:18:20.196Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261208-weekly-social-analysis-instagram",
+      "title": "Weekly social analysis: Instagram results, comments and site visits feed the next Reels",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "devops",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-08 (Marketing D6, after the publisher)",
+      "needsOwner": false,
+      "paused": true,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-08T08:18:22.559Z",
+      "updatedAt": "2026-12-08T08:18:22.559Z",
       "doneAt": ""
     },
     {
