@@ -1,20 +1,20 @@
 ---
 id: "t-20261208-seo-weekly-call-the-seo-agent-only-when"
 title: "SEO weekly: call the seo agent only when the run has something to judge"
-status: "To Do"
+status: "Backlog"
 priority: "P2"
 category: "devops"
 difficulty: ""
 target: "dev"
 source: "owner chat 2026-12-08"
 needsOwner: false
-paused: false
+paused: true
 attempts: 0
 branch: ""
 commit: ""
 model: ""
 createdAt: "2026-12-08T08:00:34.313Z"
-updatedAt: "2026-12-08T08:00:34.313Z"
+updatedAt: "2026-12-08T08:14:18.728Z"
 doneAt: ""
 ---
 ## Goal
