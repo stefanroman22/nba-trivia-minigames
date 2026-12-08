@@ -1,16 +1,47 @@
 {
-  "lease": {
-    "holder": "smoke-cloud-47957240327-1",
-    "since": "2026-12-08T00:50:59.779Z",
-    "until": "2026-12-08T03:50:59.779Z"
-  },
+  "lease": null,
   "runs": [
     {
       "holder": "smoke-cloud-47957240327-1",
       "where": "github-actions",
       "scheduled": true,
       "startedAt": "2026-12-08T00:50:59.779Z",
-      "status": "running"
+      "status": "ok",
+      "endedAt": "2026-12-08T00:57:56.648Z",
+      "summary": {
+        "checkers": {
+          "logic": {
+            "id": "20261208-0051-logic",
+            "code": 0,
+            "failing": []
+          },
+          "ui": {
+            "id": "20261208-0052",
+            "code": 1,
+            "failing": [
+              "GM-who-are-ya-perfect"
+            ]
+          }
+        },
+        "known": 0,
+        "cards": {
+          "ui": {
+            "new": 0,
+            "regression": 0,
+            "skipped": 0,
+            "errors": 0
+          }
+        },
+        "cleared": 0
+      }
     }
-  ]
+  ],
+  "open": {
+    "GM-who-are-ya-perfect": {
+      "card": "t-20261208-check-bug-gm-who-are-ya-perfect-who-are",
+      "since": "2026-12-08T00:57:54.582Z",
+      "lastSeen": "2026-12-08T00:57:54.582Z",
+      "run": "20261208-0052"
+    }
+  }
 }
