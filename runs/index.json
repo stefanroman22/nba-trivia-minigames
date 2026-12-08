@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T10:33:54.185Z",
+  "updatedAt": "2026-12-08T10:34:03.030Z",
   "divisions": {
     "checks": [
       {
@@ -161,6 +161,41 @@
       }
     ],
     "team": [
+      {
+        "id": "team-20261208T0904Z",
+        "division": "team",
+        "name": "team-run",
+        "startedAt": "2026-12-08T09:04:21.000Z",
+        "finishedAt": "2026-12-08T10:35:00.000Z",
+        "status": "partial",
+        "summary": "3 held for the owner (online Tic-Tac-Toe, daily-games resume, privacy text), 2 released to To Do (hard security card; difficulty T1 ran out of run time), 0 shipped.",
+        "counts": {
+          "shipped": 0,
+          "held": 3,
+          "failed": 0,
+          "leftTodo": 17
+        },
+        "items": [
+          {
+            "title": "UI: Online Tic-Tac-Toe: the decided board and banner (+3)",
+            "result": "held",
+            "ref": "t-20261207-ui-online-tic-tac-toe-the-decided-board"
+          },
+          {
+            "title": "Daily games: a reload must not cost the player the day (Wordle, Contexto)",
+            "result": "held",
+            "ref": "t-20261207-daily-games-a-reload-must-not-cost-the"
+          },
+          {
+            "title": "[owner · legal] Privacy page says photo upload is off, the profile offers it",
+            "result": "held",
+            "ref": "t-20261207-owner-legal-privacy-page-says-photo"
+          }
+        ],
+        "needsOwner": 7,
+        "url": null,
+        "notes": []
+      },
       {
         "id": "team-20261207T0851Z",
         "division": "team",
