@@ -1,0 +1,25 @@
+{
+  "id": "testers-20261208T0050Z",
+  "division": "testers",
+  "name": "smoke-daily",
+  "startedAt": "2026-12-08T00:50:59.767Z",
+  "finishedAt": "2026-12-08T00:57:58.157Z",
+  "status": "ok",
+  "summary": "The daily smoke test found 1 failing check.",
+  "counts": {
+    "failing": 1,
+    "filed": 0,
+    "known": 0,
+    "passingAgain": 0
+  },
+  "items": [
+    {
+      "title": "GM-who-are-ya-perfect",
+      "result": "failed",
+      "ref": ""
+    }
+  ],
+  "needsOwner": 0,
+  "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/47957240327",
+  "notes": []
+}
