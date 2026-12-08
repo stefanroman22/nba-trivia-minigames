@@ -1,0 +1,25 @@
+{
+  "id": "testers-20261208T1432Z",
+  "division": "testers",
+  "name": "smoke-daily",
+  "startedAt": "2026-12-08T14:32:27.452Z",
+  "finishedAt": "2026-12-08T14:37:43.801Z",
+  "status": "ok",
+  "summary": "The daily smoke test passed every basic check on the live code (games, login and profile, a two-player match, the API); 1 check that failed before passes again.",
+  "counts": {
+    "failing": 0,
+    "filed": 0,
+    "known": 0,
+    "passingAgain": 1
+  },
+  "items": [
+    {
+      "title": "GM-who-are-ya-perfect",
+      "result": "passed",
+      "ref": "t-20261208-check-bug-gm-who-are-ya-perfect-who-are"
+    }
+  ],
+  "needsOwner": 0,
+  "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/48082432659",
+  "notes": []
+}
