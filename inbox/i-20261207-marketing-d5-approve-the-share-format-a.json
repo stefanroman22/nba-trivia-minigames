@@ -7,7 +7,12 @@
   "why": "Share cards are the growth lever with the best evidence for daily games (the Wordle story); the exact text is what people paste into group chats. Cost: none. Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
   "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
   "askedAt": "2026-12-07T08:37:23.780Z",
-  "updatedAt": "2026-12-07T08:37:23.780Z",
-  "state": "open",
-  "answer": null
+  "updatedAt": "2026-12-08T08:05:02.321Z",
+  "state": "answered",
+  "answer": {
+    "decision": "approved",
+    "note": "Yes but design with with specifi design skills platform with fable to match nicely out theme and fit any social and size",
+    "at": "2026-12-08T08:05:02.321Z",
+    "by": "owner"
+  }
 }
