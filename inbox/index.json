@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T08:09:29.264Z",
+  "updatedAt": "2026-12-08T08:10:48.183Z",
   "items": [
     {
       "id": "i-20261207-let-the-marketing-scout-open-competitor",
@@ -37,19 +37,6 @@
       "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
       "askedAt": "2026-12-07T08:37:31.873Z",
       "updatedAt": "2026-12-07T08:37:31.873Z",
-      "state": "open",
-      "answer": null
-    },
-    {
-      "id": "i-20261207-marketing-d3-enable-vercel-web",
-      "kind": "decision",
-      "ticket": null,
-      "division": "marketing",
-      "title": "Marketing D3: Enable Vercel Web Analytics on the Hobby plan for the frontend project (dashboard: project, Analytics, Enable), after the Privacy Policy line in mkt-vercel-analytics.md is live.",
-      "why": "Page views, referrers, countries and devices with no cookie. Hobby pauses collection at its monthly cap instead of charging; moving to Pro would be a money decision and is not asked here. Cost: free on Hobby; the dashboard click is the owner's. Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
-      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
-      "askedAt": "2026-12-07T08:37:34.051Z",
-      "updatedAt": "2026-12-07T08:37:34.051Z",
       "state": "open",
       "answer": null
     },
@@ -182,6 +169,24 @@
       "updatedAt": "2026-12-07T20:14:16.201Z",
       "state": "open",
       "answer": null
+    },
+    {
+      "id": "i-20261207-marketing-d3-enable-vercel-web",
+      "kind": "decision",
+      "ticket": null,
+      "division": "marketing",
+      "title": "Marketing D3: Enable Vercel Web Analytics on the Hobby plan for the frontend project (dashboard: project, Analytics, Enable), after the Privacy Policy line in mkt-vercel-analytics.md is live.",
+      "why": "Page views, referrers, countries and devices with no cookie. Hobby pauses collection at its monthly cap instead of charging; moving to Pro would be a money decision and is not asked here. Cost: free on Hobby; the dashboard click is the owner's. Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
+      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
+      "askedAt": "2026-12-07T08:37:34.051Z",
+      "updatedAt": "2026-12-08T08:10:48.183Z",
+      "state": "answered",
+      "answer": {
+        "decision": "approved",
+        "note": "Yes",
+        "at": "2026-12-08T08:10:48.183Z",
+        "by": "owner"
+      }
     },
     {
       "id": "i-20261207-ads-need-the-paid-vercel-plan-accept",

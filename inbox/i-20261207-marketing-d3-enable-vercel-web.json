@@ -7,7 +7,12 @@
   "why": "Page views, referrers, countries and devices with no cookie. Hobby pauses collection at its monthly cap instead of charging; moving to Pro would be a money decision and is not asked here. Cost: free on Hobby; the dashboard click is the owner's. Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
   "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
   "askedAt": "2026-12-07T08:37:34.051Z",
-  "updatedAt": "2026-12-07T08:37:34.051Z",
-  "state": "open",
-  "answer": null
+  "updatedAt": "2026-12-08T08:10:48.183Z",
+  "state": "answered",
+  "answer": {
+    "decision": "approved",
+    "note": "Yes",
+    "at": "2026-12-08T08:10:48.183Z",
+    "by": "owner"
+  }
 }
