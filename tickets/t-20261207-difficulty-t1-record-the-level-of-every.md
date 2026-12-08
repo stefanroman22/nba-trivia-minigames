@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-difficulty-t1-record-the-level-of-every"
 title: "Difficulty T1: record the level of every finished game"
-status: "To Do"
+status: "In progress"
 priority: "P1"
 category: "fullstack"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "sonnet · medium"
 createdAt: "2026-12-07T08:36:34.512Z"
-updatedAt: "2026-12-07T08:36:34.512Z"
+updatedAt: "2026-12-08T09:56:19.328Z"
 doneAt: ""
 ---
 ## Goal
