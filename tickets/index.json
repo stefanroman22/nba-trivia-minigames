@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T08:08:30.554Z",
+  "updatedAt": "2026-12-08T08:08:32.635Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -702,6 +702,25 @@
       "model": "",
       "createdAt": "2026-12-08T08:08:30.554Z",
       "updatedAt": "2026-12-08T08:08:30.554Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261208-a-ui-check-that-proves-ad-slots-cause",
+      "title": "A ui-check that proves ad slots cause no layout shift and keep their distance from game controls",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "frontend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-08 (marketing mkt-ads-cls-check, after the placement map)",
+      "needsOwner": false,
+      "paused": true,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-08T08:08:32.635Z",
+      "updatedAt": "2026-12-08T08:08:32.635Z",
       "doneAt": ""
     },
     {
