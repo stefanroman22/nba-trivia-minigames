@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T08:01:39.515Z",
+  "updatedAt": "2026-12-08T08:03:20.547Z",
   "items": [
     {
       "id": "i-20261207-ads-need-the-paid-vercel-plan-accept",
@@ -24,19 +24,6 @@
       "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/docs/marketing/competitors.md",
       "askedAt": "2026-12-07T08:37:19.692Z",
       "updatedAt": "2026-12-07T08:37:19.692Z",
-      "state": "open",
-      "answer": null
-    },
-    {
-      "id": "i-20261207-old-notion-and-slack-leftovers-only-you",
-      "kind": "question",
-      "ticket": null,
-      "division": "team",
-      "title": "Old Notion and Slack leftovers only you can remove",
-      "why": "Safe to delete now: the GitHub secrets NOTION_TOKEN and SLACK_BOT_TOKEN, the Cloudflare Worker nba-report-cron with its access token, and the Notion task database (its 72 finished cards were not copied to the board). Nothing breaks if they stay. Answer 'seen' when done or if you keep them.",
-      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/docs/CREDENTIALS.md",
-      "askedAt": "2026-12-07T08:37:21.692Z",
-      "updatedAt": "2026-12-07T08:37:21.692Z",
       "state": "open",
       "answer": null
     },
@@ -260,6 +247,24 @@
       "updatedAt": "2026-12-07T20:14:16.201Z",
       "state": "open",
       "answer": null
+    },
+    {
+      "id": "i-20261207-old-notion-and-slack-leftovers-only-you",
+      "kind": "question",
+      "ticket": null,
+      "division": "team",
+      "title": "Old Notion and Slack leftovers only you can remove",
+      "why": "Safe to delete now: the GitHub secrets NOTION_TOKEN and SLACK_BOT_TOKEN, the Cloudflare Worker nba-report-cron with its access token, and the Notion task database (its 72 finished cards were not copied to the board). Nothing breaks if they stay. Answer 'seen' when done or if you keep them.",
+      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/docs/CREDENTIALS.md",
+      "askedAt": "2026-12-07T08:37:21.692Z",
+      "updatedAt": "2026-12-08T08:03:20.547Z",
+      "state": "answered",
+      "answer": {
+        "decision": "answer",
+        "note": "Delete all that are unsure then\nYes",
+        "at": "2026-12-08T08:03:20.547Z",
+        "by": "owner"
+      }
     },
     {
       "id": "i-20261207-move-the-board-to-a-private-repository",
