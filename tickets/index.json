@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T08:18:17.875Z",
+  "updatedAt": "2026-12-08T08:18:20.196Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -778,6 +778,25 @@
       "model": "",
       "createdAt": "2026-12-08T08:18:17.875Z",
       "updatedAt": "2026-12-08T08:18:17.875Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261208-instagram-publisher-post-approved-reels",
+      "title": "Instagram publisher: post approved Reels at their time",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "devops",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-08 (Marketing D6, after the admin Social tab)",
+      "needsOwner": true,
+      "paused": true,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-08T08:18:20.196Z",
+      "updatedAt": "2026-12-08T08:18:20.196Z",
       "doneAt": ""
     },
     {
