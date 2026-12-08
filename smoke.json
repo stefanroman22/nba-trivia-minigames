@@ -1,9 +1,5 @@
 {
-  "lease": {
-    "holder": "smoke-cloud-48082432659-1",
-    "since": "2026-12-08T14:32:27.460Z",
-    "until": "2026-12-08T17:32:27.460Z"
-  },
+  "lease": null,
   "runs": [
     {
       "holder": "smoke-cloud-47957240327-1",
@@ -44,15 +40,26 @@
       "where": "github-actions",
       "scheduled": true,
       "startedAt": "2026-12-08T14:32:27.460Z",
-      "status": "running"
+      "status": "ok",
+      "endedAt": "2026-12-08T14:37:41.671Z",
+      "summary": {
+        "checkers": {
+          "logic": {
+            "id": "20261208-1432-logic",
+            "code": 0,
+            "failing": []
+          },
+          "ui": {
+            "id": "20261208-1433",
+            "code": 0,
+            "failing": []
+          }
+        },
+        "known": 0,
+        "cards": null,
+        "cleared": 1
+      }
     }
   ],
-  "open": {
-    "GM-who-are-ya-perfect": {
-      "card": "t-20261208-check-bug-gm-who-are-ya-perfect-who-are",
-      "since": "2026-12-08T00:57:54.582Z",
-      "lastSeen": "2026-12-08T00:57:54.582Z",
-      "run": "20261208-0052"
-    }
-  }
+  "open": {}
 }
