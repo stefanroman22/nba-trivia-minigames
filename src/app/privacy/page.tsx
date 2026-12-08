@@ -20,7 +20,7 @@ export default function PrivacyPage() {
         <strong>The short version.</strong>
         <LegalList>
           <li>You can play without an account, and then we do not keep your name or email.</li>
-          <li>An account stores your email, a display name, your scores and the things you choose to add (friends, and later a photo). Your display name, player ID, rank and points are visible to other players, on the public leaderboard too, whatever your age. Your email is never shown.</li>
+          <li>An account stores your email, a display name, your scores and the things you choose to add (friends and a photo). Your display name, player ID, rank and points are visible to other players, on the public leaderboard too, whatever your age. Your email is never shown.</li>
           <li>Ads (not live yet): when we switch ads on, Google will show non-personalised ads, which keep {LEGAL.service} free; until then no ad code loads. In the EEA, the UK and Switzerland we will ask first, and you will be able to change your choice at any time with <strong>Privacy and cookie settings</strong> at the bottom of every page. There are no third-party analytics. We never sell your data. For signed-in players we count how long you use the site each day and note the country you connect from, only for our own statistics.</li>
           <li>Ads never get your email, display name, player ID, scores or anything else from your account.</li>
           <li>You can download everything we hold and delete your account yourself, from your profile.</li>
@@ -49,7 +49,7 @@ export default function PrivacyPage() {
           ["Account details: email, display name, public player ID, a hash of your password (never the password), or your Google account ID", "Sign you in and run your account", "Contract", "Until you delete the account"],
           ["Points and rank", "Leaderboards and matchmaking", "Contract", "Until you delete the account"],
           ["Consent record: the Terms version you accepted, when, and how (creating an account by email, or continuing with Google). Accounts opened under an earlier version of this policy may also hold that sign-up's 13+ confirmation and, if a birth month and year was given, that month and year and whether the player was under or over 16; we no longer use any of it. We never keep the day of birth", "Prove the account was opened properly", "Legitimate interests and legal obligation", "Until you delete the account"],
-          [`Profile photo (optional), resized to 256x256. Photo upload is switched off until our automatic photo check is live; this row applies from then`, "Show your photo to other players", "Consent: you choose to add it and can remove it any time", "Until you remove it or delete the account"],
+          [`Profile photo (optional), resized to 256x256`, "Show your photo to other players", "Consent: you choose to add it and can remove it any time", "Until you remove it or delete the account"],
           ["Friends, friend requests and blocked players", "Friends features", "Contract", "Until you remove them or delete the account"],
           ["Game history (game, score, time) and your own answers", "Your record, and fair play", "Contract", "Game history: 24 months. Answers: 30 days."],
           ["Time on the site (signed-in players only): how many seconds a day you had the site open and in use (counting stops when the tab is hidden or you have been idle for 3 minutes), and the country your connection comes from, which our hosting provider works out from your network address. We do not store the address itself", "Understand how much and from where the service is used, so we can improve it and plan capacity", "Legitimate interests", "12 months"],
@@ -95,7 +95,7 @@ export default function PrivacyPage() {
       <LegalTable
         head={["Provider", "What it does", "Where"]}
         rows={[
-          ["Vercel", "Hosts the website and the account server (and will host our automatic photo check)", "Global network; the account server runs in Frankfurt, Germany"],
+          ["Vercel", "Hosts the website and the account server (and our automatic photo check)", "Global network; the account server runs in Frankfurt, Germany"],
           ["Supabase", "Hosts the database that holds your account and game data", "Frankfurt, Germany (EU)"],
           ["GitHub", "Stores our code and runs scheduled maintenance jobs (such as the weekly clean-up) that connect to the database", "United States and global"],
           ["Anthropic", "Its AI model Claude, run from a GitHub job with no access to the database, checks questions players reported; it receives the question and the report notes, never who sent them", "United States"],
@@ -213,9 +213,8 @@ export default function PrivacyPage() {
 
       <LegalHeading id="automated">9. Automated checks</LegalHeading>
       <p>
-        Display names are checked automatically against a word list. Photos will be checked by an automatic image classifier
-        on our own service before they are shown, and the classifier does not keep the picture; until that check is live,
-        photo upload is switched off. A name or photo that is clearly not allowed is refused and counts as a
+        Display names are checked automatically against a word list. Photos are checked by an automatic image classifier
+        on our own service before they are shown, and the classifier does not keep the picture. A name or photo that is clearly not allowed is refused and counts as a
         strike (strikes do not expire); the third strike bans the account. We do not profile you or score you ourselves.
         Ads (not live yet): when we switch ads on, they will be non-personalised, not based on your browsing, and showing
         them has no legal or similarly significant effect on you. You can ask a person to
