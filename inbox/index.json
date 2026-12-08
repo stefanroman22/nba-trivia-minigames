@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T09:48:17.793Z",
+  "updatedAt": "2026-12-08T09:55:23.018Z",
   "items": [
     {
       "id": "i-20261207-let-the-marketing-scout-open-competitor",
@@ -134,6 +134,21 @@
       ],
       "branch": "review/ui-online-tic-tac-toe-the",
       "rounds": 2
+    },
+    {
+      "id": "i-20261208-owner-legal-privacy-page-says-photo",
+      "kind": "held",
+      "ticket": "t-20261207-owner-legal-privacy-page-says-photo",
+      "division": "team",
+      "title": "[owner · legal] Privacy page says photo upload is off, the profile offers it",
+      "why": "The privacy page now says photo upload is available and photos are checked automatically (4 small wording edits, nothing else changed). Is the wording fine to ship, and how should it go out? (a) Ship as a correction: no version bump and no notice, because the page now describes what the site already does. (b) Ship it, and at promotion bump the version and the 'Last updated' date in src/configurations/legal.ts, with the 14-day notice the Terms describe. (c) Change the wording first (say what).",
+      "look": "branch review/owner-legal-privacy-page-says",
+      "askedAt": "2026-12-08T09:55:23.018Z",
+      "updatedAt": "2026-12-08T09:55:23.018Z",
+      "state": "open",
+      "answer": null,
+      "priority": "P1",
+      "category": "frontend"
     },
     {
       "id": "i-20261207-owner-legal-privacy-page-says-photo",
