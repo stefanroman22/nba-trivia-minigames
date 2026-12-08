@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T08:06:22.967Z",
+  "updatedAt": "2026-12-08T08:08:26.346Z",
   "items": [
     {
       "id": "i-20261207-ads-need-the-paid-vercel-plan-accept",
@@ -63,19 +63,6 @@
       "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
       "askedAt": "2026-12-07T08:37:34.051Z",
       "updatedAt": "2026-12-07T08:37:34.051Z",
-      "state": "open",
-      "answer": null
-    },
-    {
-      "id": "i-20261207-marketing-d7-ads-confirm-that-no-launch",
-      "kind": "decision",
-      "ticket": null,
-      "division": "marketing",
-      "title": "Marketing D7: Ads: confirm that no launch date is set until the switch-on conditions in docs/marketing/README.md (Ads) are met, and that the open pre-launch items stay with the owner (AdSense ac",
-      "why": "Ads earn very little at this traffic and add a consent message for every EEA visitor; the legal items are prerequisites, and two of them cost money. Cost: lawyer review and operator registration cost money; the AdSense account is free. Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
-      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
-      "askedAt": "2026-12-07T08:37:36.119Z",
-      "updatedAt": "2026-12-07T08:37:36.119Z",
       "state": "open",
       "answer": null
     },
@@ -208,6 +195,24 @@
       "updatedAt": "2026-12-07T20:14:16.201Z",
       "state": "open",
       "answer": null
+    },
+    {
+      "id": "i-20261207-marketing-d7-ads-confirm-that-no-launch",
+      "kind": "decision",
+      "ticket": null,
+      "division": "marketing",
+      "title": "Marketing D7: Ads: confirm that no launch date is set until the switch-on conditions in docs/marketing/README.md (Ads) are met, and that the open pre-launch items stay with the owner (AdSense ac",
+      "why": "Ads earn very little at this traffic and add a consent message for every EEA visitor; the legal items are prerequisites, and two of them cost money. Cost: lawyer review and operator registration cost money; the AdSense account is free. Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
+      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
+      "askedAt": "2026-12-07T08:37:36.119Z",
+      "updatedAt": "2026-12-08T08:08:26.346Z",
+      "state": "answered",
+      "answer": {
+        "decision": "answer",
+        "note": "I do not agree . We should start ads as soon as our website is working as expexted and we have all legal stuff done and website ready for it. Number of visitors should not be a criterion, we shall start working on preparing for ads since now so you can add tickets for it already",
+        "at": "2026-12-08T08:08:26.346Z",
+        "by": "owner"
+      }
     },
     {
       "id": "i-20261207-marketing-d1-which-country-s-law",

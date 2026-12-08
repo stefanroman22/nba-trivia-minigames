@@ -7,7 +7,12 @@
   "why": "Ads earn very little at this traffic and add a consent message for every EEA visitor; the legal items are prerequisites, and two of them cost money. Cost: lawyer review and operator registration cost money; the AdSense account is free. Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
   "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
   "askedAt": "2026-12-07T08:37:36.119Z",
-  "updatedAt": "2026-12-07T08:37:36.119Z",
-  "state": "open",
-  "answer": null
+  "updatedAt": "2026-12-08T08:08:26.346Z",
+  "state": "answered",
+  "answer": {
+    "decision": "answer",
+    "note": "I do not agree . We should start ads as soon as our website is working as expexted and we have all legal stuff done and website ready for it. Number of visitors should not be a criterion, we shall start working on preparing for ads since now so you can add tickets for it already",
+    "at": "2026-12-08T08:08:26.346Z",
+    "by": "owner"
+  }
 }
