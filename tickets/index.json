@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T08:08:26.346Z",
+  "updatedAt": "2026-12-08T08:08:28.484Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -664,6 +664,25 @@
       "model": "",
       "createdAt": "2026-12-08T08:01:39.515Z",
       "updatedAt": "2026-12-08T08:01:39.515Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261208-ad-placement-map-as-a-design-rule-with",
+      "title": "Ad placement map as a design rule, with slots mounted behind the flag",
+      "status": "To Do",
+      "priority": "P2",
+      "category": "frontend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-08 (marketing mkt-ads-placement-map)",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-08T08:08:28.484Z",
+      "updatedAt": "2026-12-08T08:08:28.484Z",
       "doneAt": ""
     },
     {
