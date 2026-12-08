@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T07:59:13.639Z",
+  "updatedAt": "2026-12-08T07:59:31.315Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -588,6 +588,25 @@
       "model": "",
       "createdAt": "2026-12-08T07:58:41.770Z",
       "updatedAt": "2026-12-08T07:58:41.770Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261208-delete-the-four-retired-question",
+      "title": "Delete the four retired question-factory workflows",
+      "status": "To Do",
+      "priority": "P2",
+      "category": "devops",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-08",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-08T07:59:31.315Z",
+      "updatedAt": "2026-12-08T07:59:31.315Z",
       "doneAt": ""
     },
     {
