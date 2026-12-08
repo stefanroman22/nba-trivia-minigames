@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T07:58:39.767Z",
+  "updatedAt": "2026-12-08T07:58:41.770Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -569,6 +569,25 @@
       "model": "",
       "createdAt": "2026-12-08T07:58:39.767Z",
       "updatedAt": "2026-12-08T07:58:39.767Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261208-restart-the-nightly-answer-roll-up-so",
+      "title": "Restart the nightly answer roll-up so the 30-day answer retention holds again",
+      "status": "Backlog",
+      "priority": "P1",
+      "category": "backend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-08",
+      "needsOwner": false,
+      "paused": true,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-08T07:58:41.770Z",
+      "updatedAt": "2026-12-08T07:58:41.770Z",
       "doneAt": ""
     },
     {
