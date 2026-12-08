@@ -7,7 +7,12 @@
   "why": "The job that removes answers older than 30 days last ran before 2026-10-30 (it lived in the disabled factory-nightly workflow), so answers are kept longer than the retention rule says. Restarting it deletes the older rows for good. Yes = I add it to a running schedule; no = keep everything and change the rule's text.",
   "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/docs/reviews/2026-12-07-usage-audit.md",
   "askedAt": "2026-12-07T08:37:07.579Z",
-  "updatedAt": "2026-12-07T08:37:07.579Z",
-  "state": "open",
-  "answer": null
+  "updatedAt": "2026-12-08T07:57:57.055Z",
+  "state": "answered",
+  "answer": {
+    "decision": "answer",
+    "note": "Yes but fix Fan Favorites first",
+    "at": "2026-12-08T07:57:57.055Z",
+    "by": "owner"
+  }
 }
