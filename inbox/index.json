@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T08:00:34.313Z",
+  "updatedAt": "2026-12-08T08:01:17.011Z",
   "items": [
     {
       "id": "i-20261207-ads-need-the-paid-vercel-plan-accept",
@@ -11,19 +11,6 @@
       "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/docs/marketing/ads-readiness.md",
       "askedAt": "2026-12-07T08:37:09.631Z",
       "updatedAt": "2026-12-07T08:37:09.631Z",
-      "state": "open",
-      "answer": null
-    },
-    {
-      "id": "i-20261207-move-the-board-to-a-private-repository",
-      "kind": "decision",
-      "ticket": null,
-      "division": "team",
-      "title": "Move the board to a private repository?",
-      "why": "Tickets, the backlog, marketing proposals and security findings (file and fix steps) are files on a public branch, so anyone can read the roadmap and any hole before it is fixed. A private GitHub repository is free but needs one access token you create and store as a secret. I would do it; until then security tickets stay public for the hours before the pipeline fixes them.",
-      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/docs/team/BOARD.md",
-      "askedAt": "2026-12-07T08:37:13.939Z",
-      "updatedAt": "2026-12-07T08:37:13.939Z",
       "state": "open",
       "answer": null
     },
@@ -273,6 +260,24 @@
       "updatedAt": "2026-12-07T20:14:16.201Z",
       "state": "open",
       "answer": null
+    },
+    {
+      "id": "i-20261207-move-the-board-to-a-private-repository",
+      "kind": "decision",
+      "ticket": null,
+      "division": "team",
+      "title": "Move the board to a private repository?",
+      "why": "Tickets, the backlog, marketing proposals and security findings (file and fix steps) are files on a public branch, so anyone can read the roadmap and any hole before it is fixed. A private GitHub repository is free but needs one access token you create and store as a secret. I would do it; until then security tickets stay public for the hours before the pipeline fixes them.",
+      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/docs/team/BOARD.md",
+      "askedAt": "2026-12-07T08:37:13.939Z",
+      "updatedAt": "2026-12-08T08:01:17.011Z",
+      "state": "answered",
+      "answer": {
+        "decision": "answer",
+        "note": "No, but move security findings to private advisories",
+        "at": "2026-12-08T08:01:17.011Z",
+        "by": "owner"
+      }
     },
     {
       "id": "i-20261207-apply-the-remaining-free-usage-savings",
