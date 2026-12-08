@@ -7,7 +7,12 @@
   "why": "The scheduled routine 'NBA team pipeline' (02:00 and 10:00) has been disabled since 2026-11-24 and an agent may not re-enable a routine you created. Open claude.ai/code/routines, choose 'NBA team pipeline', switch it on, set its model to Sonnet 5.5, and press 'Run now' once to see it claim a ticket. Its environment 'nba-pipeline' can drop the Notion and Slack hosts and tokens; it needs only TEAM_CLOUD=1. Seven tickets are waiting in To Do. Answer 'done' when it is on.",
   "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/docs/team/PIPELINE.md",
   "askedAt": "2026-12-07T09:20:52.853Z",
-  "updatedAt": "2026-12-07T09:20:52.853Z",
-  "state": "open",
-  "answer": null
+  "updatedAt": "2026-12-08T07:44:27.968Z",
+  "state": "answered",
+  "answer": {
+    "decision": "answer",
+    "note": "Done",
+    "at": "2026-12-08T07:44:27.968Z",
+    "by": "owner"
+  }
 }
