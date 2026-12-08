@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T08:01:17.011Z",
+  "updatedAt": "2026-12-08T08:01:39.515Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -645,6 +645,25 @@
       "model": "",
       "createdAt": "2026-12-08T08:00:34.313Z",
       "updatedAt": "2026-12-08T08:00:34.313Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261208-security-findings-details-in-private",
+      "title": "Security findings: details in private repository advisories, not on the public board",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "devops",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-08",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-08T08:01:39.515Z",
+      "updatedAt": "2026-12-08T08:01:39.515Z",
       "doneAt": ""
     },
     {
