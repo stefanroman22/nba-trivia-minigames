@@ -1,0 +1,15 @@
+{
+  "id": "i-20261208-daily-games-a-reload-must-not-cost-the",
+  "kind": "held",
+  "ticket": "t-20261207-daily-games-a-reload-must-not-cost-the",
+  "division": "team",
+  "title": "Daily games: a reload must not cost the player the day (Wordle, Contexto)",
+  "why": "Resuming a daily Wordle or LeContexto keeps today's board in the browser: the day, the answer word or secret player id, and the guesses. It is deleted when the game ends or the day changes. The privacy page's storage table does not list it yet. Options: (a) hold this card; the pipeline adds one row to the table in this card ('Your unfinished daily Wordle or LeContexto board (nba-mg:daily-board:…)', 'Finish today's game after a reload or a lost connection', 'Until the game ends or the day changes'), and you approve both together (recommended); (b) ship the resume now and add the privacy row you",
+  "look": "branch review/daily-games-a-reload-must-not",
+  "askedAt": "2026-12-08T09:45:21.336Z",
+  "updatedAt": "2026-12-08T09:45:21.336Z",
+  "state": "open",
+  "answer": null,
+  "priority": "P1",
+  "category": "frontend"
+}
