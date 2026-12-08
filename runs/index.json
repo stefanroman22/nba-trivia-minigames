@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T19:04:02.635Z",
+  "updatedAt": "2026-12-08T19:04:04.938Z",
   "divisions": {
     "checks": [
       {
@@ -100,6 +100,22 @@
       }
     ],
     "data": [
+      {
+        "id": "data-20261208T1904Z",
+        "division": "data",
+        "name": "game-data-freshness",
+        "startedAt": "2026-12-08T19:04:04.626Z",
+        "finishedAt": "2026-12-08T19:04:04.626Z",
+        "status": "ok",
+        "summary": "The daily game-data check found 1 game(s) whose data changed but is not published yet (question-names); publishing waits for you.",
+        "counts": {
+          "stale": 1
+        },
+        "items": [],
+        "needsOwner": 1,
+        "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/48136329270",
+        "notes": []
+      },
       {
         "id": "data-20261207T2029Z",
         "division": "data",
