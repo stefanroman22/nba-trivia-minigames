@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09T01:55:41.217Z",
+  "updatedAt": "2026-12-09T01:58:10.101Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -534,25 +534,6 @@
       "doneAt": ""
     },
     {
-      "id": "t-20261208-check-bug-gm-who-are-ya-perfect-who-are",
-      "title": "[check-bug] GM-who-are-ya-perfect: Who Are Ya end check flags the documented silhouette of a player with no f…",
-      "status": "QA",
-      "priority": "P1",
-      "category": "pipeline",
-      "difficulty": "standard",
-      "target": "dev",
-      "source": "check-bug fp:97688a29bf3c cb:GM-who-are-ya-perfect; checker:ui run:20261208-0052",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/check-bug-gm-who-are-ya",
-      "commit": "a9d7e5f92eaae401f682e0c7d856d4c878c61105",
-      "model": "sonnet · medium",
-      "createdAt": "2026-12-08T00:57:53.092Z",
-      "updatedAt": "2026-12-09T01:55:41.217Z",
-      "doneAt": ""
-    },
-    {
       "id": "t-20261208-fan-favorites-standings-count-from-the",
       "title": "Fan Favorites standings: count from the anonymous roll-ups, not raw answers",
       "status": "To Do",
@@ -950,6 +931,25 @@
       "createdAt": "2026-12-09T01:09:39.817Z",
       "updatedAt": "2026-12-09T01:09:39.817Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261208-check-bug-gm-who-are-ya-perfect-who-are",
+      "title": "[check-bug] GM-who-are-ya-perfect: Who Are Ya end check flags the documented silhouette of a player with no f…",
+      "status": "Done",
+      "priority": "P1",
+      "category": "pipeline",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "check-bug fp:97688a29bf3c cb:GM-who-are-ya-perfect; checker:ui run:20261208-0052",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/check-bug-gm-who-are-ya",
+      "commit": "a9d7e5f92eaae401f682e0c7d856d4c878c61105",
+      "model": "sonnet · medium",
+      "createdAt": "2026-12-08T00:57:53.092Z",
+      "updatedAt": "2026-12-09T01:58:10.101Z",
+      "doneAt": "2026-12-09T01:58:10.101Z"
     },
     {
       "id": "t-20261207-logic-check-lc-live-05-fails-on-the",
