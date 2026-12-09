@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-difficulty-t2-one-difficulty-switch-in"
 title: "Difficulty T2: one difficulty switch in the game shell (pilot on Tic-Tac-Toe)"
-status: "To Do"
+status: "In progress"
 priority: "P1"
 category: "frontend"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "opus · medium"
 createdAt: "2026-12-07T08:36:36.545Z"
-updatedAt: "2026-12-07T08:36:36.545Z"
+updatedAt: "2026-12-09T01:50:57.334Z"
 doneAt: ""
 ---
 ## Goal
