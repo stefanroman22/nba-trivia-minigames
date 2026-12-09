@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09T01:09:35.531Z",
+  "updatedAt": "2026-12-09T01:09:37.730Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -911,6 +911,25 @@
       "model": "",
       "createdAt": "2026-12-09T01:09:35.531Z",
       "updatedAt": "2026-12-09T01:09:35.531Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261209-declined-one-life-daily-run-of-ten",
+      "title": "[declined] One-life daily run of ten timed questions",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "fullstack",
+      "difficulty": "",
+      "target": "dev",
+      "source": "marketing proposal P-09",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-09T01:09:37.730Z",
+      "updatedAt": "2026-12-09T01:09:37.730Z",
       "doneAt": ""
     },
     {
