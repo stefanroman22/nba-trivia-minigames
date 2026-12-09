@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09T21:40:12.488Z",
+  "updatedAt": "2026-12-09T23:33:26.634Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -892,6 +892,25 @@
       "model": "",
       "createdAt": "2026-12-09T01:09:39.817Z",
       "updatedAt": "2026-12-09T01:09:39.817Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261209-marketing-spoiler-free-share-result-on",
+      "title": "[marketing] Spoiler-free \"Share result\" on the daily Wordle and Contexto",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "frontend",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "marketing fp:[mkt-share-daily] run:20261209-2330-mkt",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-09T23:33:26.634Z",
+      "updatedAt": "2026-12-09T23:33:26.634Z",
       "doneAt": ""
     },
     {
