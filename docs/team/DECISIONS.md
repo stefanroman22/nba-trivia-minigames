@@ -1478,3 +1478,21 @@ security ticket says what to fix, not how to abuse it. Every scheduled run is no
 `team-state`; Vercel is told not to build that branch. A question waits until the next report session
 instead of pinging him at once. The agent decides more by itself, bounded by the owner-only list, the
 daily caps and the switch `ownerGate.autoPromote`.
+
+## 2026-12-09 — Design: security finding details in private advisories (card security-findings-details-in)
+Context: the owner kept the board public and asked for security findings to move to private repository advisories.
+The weekly ticket and the security gate's ticket comment both put files, lines, titles and fix steps on `team-state`.
+Decision: one draft advisory per run holds what the ticket held; the ticket keeps counts, the advisory id and the work
+order. The scan needs a personal access token (`SECURITY_ADVISORY_TOKEN`, "Repository security advisories: Read and
+write"), because a workflow cannot grant its `GITHUB_TOKEN` that permission (from GitHub's documented permission list;
+not re-checked live, docs.github.com was unreachable from the design session). Without the token the run files no
+ticket and stays `partial`; `brief.mjs` holds a card whose advisory it cannot read.
+Weighed: (1) one advisory per run vs one per group: per run won (one id, one fetch, no half-created set; an advisory
+cannot be deleted through the API). (2) Build now with a fail-closed path vs park the whole card until the token
+exists: build now, since the card is held for the owner anyway and he gets one question for the token. (3) Gate comment
+in scope, PR comment out: the goal names the board; the PR comment describes the PR's own public diff and a human needs
+it. (4) No `repository-advisories` key under `permissions:`: an unknown key invalidates the workflow, and its status is
+required on `main`.
+Consequences: until the secret exists no security ticket is filed and each week's scan runs twice. Medium/low findings
+of a merged PR stay readable in its PR comment (follow-up for the owner). Draft advisories are never closed by the
+pipeline. Design: `docs/team/designs/2026-12-09-security-findings-details-in.md`.
