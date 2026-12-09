@@ -169,6 +169,22 @@ shell border, and never shrink media to fit. Record the overflow in Accepted dev
 room note. A game whose format differs changes its `Game` entry (e.g. `roundsLabel: "10 matchups"`),
 never the idle markup.
 
+**Difficulty.** A game that declares `difficulties` in its `Game` entry also gets the shell's one
+Easy / Medium / Hard switch (`src/components/DifficultySwitch.tsx`, state in
+`src/hooks/useDifficulty.ts`) between the chips and Play:
+- always the same three levels with these labels, never two and never a game-specific label; default
+  Medium; the pick reaches `fetchData({ difficulty })`;
+- hidden in a friend room and while a daily game is locked (or its lock check is still pending);
+  omitted for a game without `difficulties`, never an empty slot (Rule 4.2a);
+- remembered per game in `localStorage` (`sq:difficulty:<gameId>`), no URL parameter or server
+  preference;
+- painted at the saved level in the first frame: the server renders the track without a thumb, and
+  the hook reads the level in a layout effect, so the thumb is created at that level before the first
+  client paint and never slides from Medium;
+- picking a level moves nothing else on the idle screen.
+
+A new game only adds `difficulties` to its entry; it never adds idle markup or its own switch.
+
 **Why:** the idle screen is the same promise for every game; a fork drifts.
 **Check:** the renderer has no idle state of its own; `git diff src/views/Trivia/MiniGame.tsx` is empty
 for a new game.

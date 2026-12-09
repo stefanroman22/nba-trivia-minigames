@@ -18,7 +18,7 @@ import { renderGame, preloadGameRenderer } from '../../Game Renderers/RenderGame
 import type { AppDispatch } from '../../store';
 import { applyAward, type AwardReceipt } from '../../store/userSlice';
 import { showErrorAlert } from '../../utils/Alerts';
-import type { Difficulty, Game, GameData } from '../../types/types';
+import type { Game, GameData } from '../../types/types';
 import type { AnswerReview } from '../../types/review';
 import { reviewRounds } from '../../utils/reviewRounds';
 import { apiFetch, getAccessToken } from '../../utils/Api';
@@ -27,10 +27,11 @@ import { flushSeenToServer, syncSeenFromServer } from '../../utils/seen';
 import { BACKEND_ORIGIN } from '../../configurations/backend';
 import SwapText from '../../components/motion/SwapText';
 import { AutoSize } from '../../components/motion/AutoHeight';
-import SegmentedTabs from '../../components/motion/SegmentedTabs';
+import DifficultySwitch from '../../components/DifficultySwitch';
 import { GAME_IN_PROGRESS } from '../../constants/messages';
 import { useDailyCardState } from '../../hooks/useDailyCardState';
 import { useHoldHeightAfterRoom } from '../../hooks/useHoldHeightAfterRoom';
+import { useDifficulty } from '../../hooks/useDifficulty';
 import { DAILY_COPY, confirmLeaveDailyRun, fetchDailyStatus, formatDailyCountdown, isDailyLockGame, setDailyRunInProgress, type DailyStatus } from '../../utils/wordleDaily';
 import { dailyRecheckDelay } from '../../utils/dailyCountdown';
 import ErrorBoundary from '../../components/ErrorBoundary';
@@ -59,10 +60,6 @@ const RAIL_STRIP_KEY = "sq:rail-strip-x";
 // loads: the idle fade-out plus the loader's fade-in take 500 ms (Stage), so it is fully on screen
 // for ~300 ms and never flashes.
 const LOADING_HOLD_MS = 800;
-// A game that offers difficulties (Game.difficulties) starts on Medium; the player's last pick is
-// remembered per game under this key + the game id.
-const DEFAULT_DIFFICULTY: Difficulty = "medium";
-const DIFFICULTY_KEY = "sq:difficulty:";
 // Where the player is typing: focus there is theirs, the board's input never takes it away.
 const TEXT_FIELD = "input, textarea, select, [contenteditable]";
 // How long Play waits for a daily game's played-today check before it shows anyway (the server still
@@ -86,8 +83,9 @@ function MiniGame() {
   const [gameStarted, setGameStarted] = useState(false);
   const [gameData, setGameData] = useState<GameData[]>([]);
   const [score, setScore] = useState(0);
-  // The idle switch's pick, for games with difficulties; Play, Play again and the instructions' Play deal it.
-  const [difficulty, setDifficulty] = useState<Difficulty>(DEFAULT_DIFFICULTY);
+  // The idle switch's pick (games with difficulties: saved per game, Medium by default); Play, Play again
+  // and the instructions' Play deal it.
+  const { difficulty, setDifficulty, ready: difficultyReady } = useDifficulty(game);
   const [showResult, setShowResult] = useState(false);
   // An in-place game (answers stay on screen) has ended: its ScorePanel now owns
   // the only "Close game", so the shell's leave link becomes "Report a problem" or is hidden (one per screen).
@@ -200,29 +198,6 @@ function MiniGame() {
     void preloadGameRenderer(gameId);
     preloadOnline();
   }), [gameId]);
-
-  // The remembered difficulty, read after hydration (the server renders the default, so the first
-  // client render matches it); an unknown or missing value keeps the default.
-  useEffect(() => {
-    if (!game?.difficulties) return;
-    let saved: string | null = null;
-    try {
-      saved = localStorage.getItem(DIFFICULTY_KEY + game.id);
-    } catch {
-      // storage blocked: the default
-    }
-    setDifficulty(game.difficulties.find((d) => d.key === saved)?.key ?? DEFAULT_DIFFICULTY);
-  }, [game]);
-
-  const pickDifficulty = (d: Difficulty) => {
-    setDifficulty(d);
-    if (!game) return;
-    try {
-      localStorage.setItem(DIFFICULTY_KEY + game.id, d);
-    } catch {
-      // storage blocked: the pick holds for this visit only
-    }
-  };
 
   useEffect(() => {
     const el = stageColRef.current;
@@ -511,21 +486,14 @@ function MiniGame() {
                 <Chip>up to <span className="tnum" style={{ color: "var(--brand)", fontWeight: 700, marginLeft: 4 }}>{game?.maxPoints.toLocaleString("en-US")}</span> pts</Chip>
               )}
             </div>
-            {/* Only a game that declares difficulties gets the switch; a friend room has no Play to
-                pick for, so it fades out there and the stage's AutoHeight glides the gap away. */}
+            {/* The shell's difficulty switch (Rule 2.1): only a game that declares difficulties gets it
+                (omitted otherwise, Rule 4.2a). A friend room, a locked daily game, or one whose lock
+                check is still pending has no Play to pick for, so it fades out there and the stage's
+                AutoHeight glides the gap away. */}
             <AnimatePresence initial={false}>
-              {game?.difficulties && !inLobby && (
+              {game?.difficulties && !inLobby && !dailyLocked && !dailyPending && (
                 <motion.div key="difficulty" className="idle-diff-wrap" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
-                  <SegmentedTabs
-                    kind="radio"
-                    className="idle-diff"
-                    itemClassName="idle-diff-item"
-                    thumbRadius={8}
-                    options={game.difficulties}
-                    value={difficulty}
-                    onChange={pickDifficulty}
-                    aria-label="Difficulty"
-                  />
+                  <DifficultySwitch value={difficulty} onChange={setDifficulty} ready={difficultyReady} />
                 </motion.div>
               )}
             </AnimatePresence>
