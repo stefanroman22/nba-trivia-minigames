@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-account-deleting-an-account-on-a-phone"
 title: "Account: deleting an account on a phone lands on the home page (AC-BLOCK-01), and re-check AC-LOGIN-01"
-status: "To Do"
+status: "In progress"
 priority: "P1"
 category: "frontend"
 difficulty: "standard"
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "opus · medium"
 createdAt: "2026-12-07T08:36:47.067Z"
-updatedAt: "2026-12-07T08:36:47.067Z"
+updatedAt: "2026-12-09T09:08:57.095Z"
 doneAt: ""
 ---
 ## Goal
