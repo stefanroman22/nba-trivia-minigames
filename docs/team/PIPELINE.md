@@ -450,12 +450,16 @@ the usual classify, plan writer and design round when warranted, the usual QA, a
 
 **Weekly security ticket.** `.github/workflows/security.yml` (Fridays 12:00 Europe/Amsterdam) files at
 most ONE ticket per week: `[security] Weekly scan <date>: …`, `source` = `security-check fp:<keys>
-run:<id>`, `target` = `dev`, priority P0 when anything is high or critical, an attached `findings.json`.
+run:<id>`, `target` = `dev`, priority P0 when anything is high or critical, no attachment.
 Like SEO tickets it is an ordinary ticket (`isCheckCard` does not match `security-check`): classify
-treats it as security work (risk high, design round), and the text's numbered, file-naming fix steps
-become the plan. Leaked-secret groups start with owner-only actions (revoke/rotate, history purge); the
-pipeline does the code part and never force-pushes. Dedupe lives on the branch `security-state`. The
-board is public: a security ticket says what to fix and where, not how to abuse it (BOARD.md).
+treats it as security work (risk high, design round). The board is public, so the ticket holds only the
+date, the counts by severity, the work order and a line `Security advisory (private): <GHSA id>`: the
+details (files, fix steps, acceptance, verify) are in a private draft repository security advisory.
+`brief.mjs` fetches it into `.team/run/<slug>/advisory.md` (git-ignored) and takes its numbered,
+file-naming fix steps as the plan; unreadable → exit 4 and the card is held with an owner question,
+never built blind (docs/security/README.md). Leaked-secret groups start with owner-only actions
+(revoke/rotate, history purge); the pipeline does the code part and never force-pushes. Dedupe lives on
+the branch `security-state`.
 
 **Direct mode (no board).** The security gate on a PR to `main` calls the pipeline directly on the PR
 branch: `scripts/team/direct.mjs <slug> --spec-file … --base <sha> --branch <b>` writes

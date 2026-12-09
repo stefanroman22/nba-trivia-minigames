@@ -10,7 +10,8 @@ uses up the plan's deployment allowance.
 
 The repository is public, so this branch is too. Nothing private goes on it: no Search Console queries,
 no personal data, no secret, and no step-by-step description of an unfixed security hole (a ticket for
-one says what to fix and where, not how to abuse it).
+one says what to fix and where, not how to abuse it; the weekly security scan's ticket carries only counts and
+the id of the private draft advisory that holds the details, docs/security/README.md).
 
 ## Files on `team-state`
 

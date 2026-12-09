@@ -99,6 +99,11 @@ time is then under 45 minutes, release it: `board.mjs set-status <id> "To Do"` +
 run dir, no attempt counted.
 
 **brief** → `node scripts/team/brief.mjs <slug> --repo <wt>` → `{hasPlan, needsPlan, planFiles, checkCard?}`.
+- `brief.mjs` exit 4 (`advisory-unreadable`, a security card whose private advisory could not be read): no build.
+  Write the printed `ownerQuestion` to `<repo>/.team/run/<slug>/why.txt`, then
+  `node scripts/team/hold.mjs <slug> --repo <wt> --kind direction --why-file <that file>`, remove the worktree, next
+  card. Never ask for the details on the board. (Exit 0 with `advisories` → the brief names `advisory.md` in the run
+  dir: a local file whose text never goes into the board, a comment, an inbox item, a note, a PR or build-report.json.)
 - `checkCard: true` → no plan writer and no design round, whatever the tier: go straight to build (one
   engine per area, the brief's `## Check findings` are the plan).
 - tier `hard` / `needsDesignRound` (this wins over `needsPlan`): `Agent(model: fable, planner-architect)` with the

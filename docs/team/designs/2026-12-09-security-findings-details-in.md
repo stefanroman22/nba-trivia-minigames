@@ -93,7 +93,9 @@ Work order: read the advisory first (the pipeline's brief fetches it). Fix its g
 ```
 No file, line, finding title, group title, category, root cause, fix step, acceptance or verify line, and no mention of a
 leaked credential. Kept on purpose: the board field `category` (backend / frontend / CI/CD / fullstack: the pipeline routes
-engines by it) and the `Source` fingerprints (opaque hashes, already in clear on `security-state`; `mapTickets` needs them).
+engines by it) and the `Source` fingerprints (already in clear on `security-state`; `mapTickets` needs them). **Correction (review round 1):
+they are not opaque**: `sha256(rule, file, sha256(sink line))`, unsalted, so a guess of rule × file × line can be
+confirmed against them. Kept as they are (finding.mjs is out of scope); follow-up: key them with `SECURITY_STATE_KEY`.
 
 ### `scripts/security/run.mjs`
 - `weekly --findings <file>`: only with `--board dry` (anything else → exit 2). Reads `{ findings: [...] }` instead of
@@ -112,6 +114,8 @@ engines by it) and the `Source` fingerprints (opaque hashes, already in clear on
 - When it returns `error` and no `advisory.md` from an earlier run of the same card exists: prints
   `{ "error": "advisory-unreadable", "advisories": [...], "ownerQuestion": "…" }` and **exits 4**. No brief is written.
 - Token for the read: `SECURITY_ADVISORY_TOKEN` from the environment or `.env.team` (`loadEnvTeam()`), else none (ambient `gh`).
+  **Superseded (review round 1):** the read uses a separate read-only token, `SECURITY_ADVISORY_READ_TOKEN`, and nothing
+  else (no ambient `gh`); the read/write `SECURITY_ADVISORY_TOKEN` is the Actions secret only.
 
 ### Workflow and secret
 - Secret / env var: `SECURITY_ADVISORY_TOKEN` (fine-grained PAT, this repository only, "Repository security advisories: Read and write").

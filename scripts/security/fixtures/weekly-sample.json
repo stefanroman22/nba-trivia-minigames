@@ -1,0 +1,33 @@
+{
+  "_note": "Invented findings for the dry run (node scripts/security/run.mjs weekly --board dry --findings scripts/security/fixtures/weekly-sample.json). No real code, no real secret.",
+  "findings": [
+    {
+      "fingerprint": "0a1b2c3d4e5f6071", "tool": "claude", "rule": "idor", "category": "idor", "priority": 1, "severity": "high", "confidence": 9,
+      "title": "Sample: room detail returns any user's room", "file": "backend/users/views.py", "line": 10, "snippet": "sample",
+      "exploitPath": "sample source to sample sink", "fix": ["Sample: scope the room query to the caller in `backend/users/views.py`"],
+      "acceptance": "Sample: user B gets 404 for user A's room", "verify": "Sample: backend/users/tests/test_sample.py asserts 404",
+      "rootCause": "sample-unscoped-rooms", "area": "backend"
+    },
+    {
+      "fingerprint": "1b2c3d4e5f607182", "tool": "claude", "rule": "idor", "category": "idor", "priority": 1, "severity": "high", "confidence": 8,
+      "title": "Sample: room members readable without membership", "file": "backend/users/rooms.py", "line": 22, "snippet": "sample",
+      "exploitPath": "sample source to sample sink", "fix": ["Sample: check membership in `backend/users/rooms.py`"],
+      "acceptance": "Sample: a non-member gets 403", "verify": "Sample: backend/users/tests/test_sample.py asserts 403",
+      "rootCause": "sample-unscoped-rooms", "area": "backend"
+    },
+    {
+      "fingerprint": "2c3d4e5f60718293", "tool": "gitleaks", "rule": "generic-api-key", "category": "secret", "priority": 4, "severity": "critical", "confidence": 10,
+      "title": "Sample: an API key committed in .env", "file": ".env", "line": 3, "snippet": "",
+      "exploitPath": "sample: anyone who clones the repository reads it", "fix": ["Sample: revoke / rotate it at the provider first.", "Sample: read it from the environment instead of `.env` in the repository."],
+      "acceptance": "Sample: the key is revoked and no longer in the tree", "verify": "Sample: gitleaks on the tree reports nothing",
+      "rootCause": "leaked-secrets", "area": "other"
+    },
+    {
+      "fingerprint": "3d4e5f6071829304", "tool": "claude", "rule": "data-leak", "category": "data-leak", "priority": 3, "severity": "low", "confidence": 8,
+      "title": "Sample: email address written to the log", "file": "backend/trivia/views.py", "line": 40, "snippet": "sample",
+      "exploitPath": "sample source to sample sink", "fix": ["Sample: log the user id instead of the email in `backend/trivia/views.py`"],
+      "acceptance": "Sample: the log line has no email", "verify": "Sample: backend/trivia/tests/test_sample.py checks the log record",
+      "rootCause": "sample-log-email", "area": "backend"
+    }
+  ]
+}

@@ -2,10 +2,12 @@ name: Security
 # The security agent (docs/security/README.md, scripts/security/run.mjs). Two modes:
 #
 # weekly  Once a week (the week starts Fridays 12:00 Europe/Amsterdam): full-repo scan (gitleaks over the full
-#         history, osv-scanner, Claude security review) → findings by fingerprint on the branch security-state → ONE
-#         parent board ticket (team-state, docs/team/BOARD.md; public: what to fix and where, never how to exploit it)
-#         for the team pipeline with what is new (none when nothing is); a leaked credential also becomes an inbox item
-#         for the owner. Every live run that starts ends with one run record (division security, name security-weekly);
+#         history, osv-scanner, Claude security review) → findings by fingerprint on the branch security-state → the
+#         details of what is new in a private draft repository security advisory (secret SECURITY_ADVISORY_TOKEN: the
+#         workflow's GITHUB_TOKEN cannot create advisories) → ONE parent board ticket (team-state, docs/team/BOARD.md;
+#         public: counts and the advisory id; the details are in a private draft advisory) for the team pipeline (none
+#         when nothing is new; no advisory → no ticket, the run is partial); a leaked credential also becomes an inbox
+#         item for the owner. Every live run that starts ends with one run record (division security, name security-weekly);
 #         a trigger whose slot already ran ok writes none (the week has its record). GitHub fires this repo's
 #         crons hours late, so there is no start-time window: a trigger runs whenever it arrives unless the state holds
 #         an ok weekly run of the latest slot (scripts/security/lib/slot.mjs plan; summer slot 10:00 UTC, winter 11:00
@@ -19,7 +21,8 @@ name: Security
 #         security-gate/* pushes before a Target = main ship): diff-only scan, commit status `security/pr-scan`
 #         (required on main by a ruleset). High/critical at confidence ≥ 8 fail it; for a trusted, same-repo PR the team
 #         pipeline's direct mode (team-direct skill) fixes the branch, the fix is pushed and re-scanned, at most 2 rounds.
-#         Medium/low: PR comment + the state. Never the board (a gate branch comments its ticket). A fork PR gets no secrets:
+#         Medium/low: PR comment + the state. Never the board (a gate branch puts its findings in a private draft
+#         advisory and comments the advisory id on its ticket). A fork PR gets no secrets:
 #         deterministic scan only, no status, no fix — the owner reviews it.
 #
 # The repo is public: logs show counts only; findings stay in $RUNNER_TEMP (no artifact upload).
@@ -107,6 +110,7 @@ jobs:
           TEAM_STATE_TOKEN: ${{ github.token }}
           SECURITY_STATE_KEY: ${{ secrets.SECURITY_STATE_KEY }}
           SECURITY_STATE_TOKEN: ${{ github.token }}
+          SECURITY_ADVISORY_TOKEN: ${{ secrets.SECURITY_ADVISORY_TOKEN }}
           TEST_RUN: ${{ github.event_name == 'push' }}
         run: |
           set -euo pipefail
@@ -209,6 +213,7 @@ jobs:
           SECURITY_STATE_TOKEN: ${{ env.TRUSTED == 'true' && github.token || '' }}
           SECURITY_STATE_KEY: ${{ secrets.SECURITY_STATE_KEY }}
           TEAM_STATE_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
+          SECURITY_ADVISORY_TOKEN: ${{ github.event_name == 'push' && secrets.SECURITY_ADVISORY_TOKEN || '' }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
