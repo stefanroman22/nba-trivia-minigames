@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09T01:09:28.968Z",
+  "updatedAt": "2026-12-09T01:09:31.173Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -854,6 +854,25 @@
       "model": "",
       "createdAt": "2026-12-09T01:09:28.968Z",
       "updatedAt": "2026-12-09T01:09:28.968Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261209-bring-nba-grid-back-with-a-rarity-score",
+      "title": "Bring NBA Grid back with a rarity score",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "frontend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "marketing proposal P-06",
+      "needsOwner": true,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-09T01:09:31.173Z",
+      "updatedAt": "2026-12-09T01:09:31.173Z",
       "doneAt": ""
     },
     {
