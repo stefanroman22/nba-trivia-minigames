@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09T09:59:34.219Z",
+  "updatedAt": "2026-12-09T10:24:59.096Z",
   "items": [
     {
       "id": "i-20261207-let-the-marketing-scout-open-competitor",
@@ -211,6 +211,21 @@
       "open": [],
       "branch": "review/difficulty-t1-record-the",
       "rounds": 1
+    },
+    {
+      "id": "i-20261209-security-findings-details-in-private",
+      "kind": "held",
+      "ticket": "t-20261208-security-findings-details-in-private",
+      "division": "team",
+      "title": "Security findings: details in private repository advisories, not on the public board",
+      "why": "Security advisories card (held on review/security-findings-details-in): do you approve it as built? GitHub's built-in workflow token cannot create or read advisories, so it needs two free fine-grained tokens on nba-trivia-minigames. (1) SECURITY_ADVISORY_TOKEN, 'Repository security advisories: Read and write', saved as an Actions secret only. (2) SECURITY_ADVISORY_READ_TOKEN, 'Read-only', saved in the pipeline env / .env.team. Options: (a) approve as built and create both tokens; (b) approve, but first move advisory creation to a step that runs only main's scripts, so pushed branches never ge…",
+      "look": "branch review/security-findings-details-in",
+      "askedAt": "2026-12-09T10:24:59.096Z",
+      "updatedAt": "2026-12-09T10:24:59.096Z",
+      "state": "open",
+      "answer": null,
+      "priority": "P1",
+      "category": "devops"
     },
     {
       "id": "i-20261207-owner-legal-privacy-page-says-photo",
