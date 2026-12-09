@@ -1,8 +1,0 @@
-{
-  "notes": [
-    {
-      "at": "2026-12-09T10:25:08.478Z",
-      "text": "setup script missing in the cloud routine: deps installed in-run (infra/routine/setup.sh not applied)"
-    }
-  ]
-}

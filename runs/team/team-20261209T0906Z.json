@@ -1,0 +1,35 @@
+{
+  "id": "team-20261209T0906Z",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-09T09:06:23.000Z",
+  "finishedAt": "2026-12-09T10:30:00.000Z",
+  "status": "ok",
+  "summary": "1 shipped to dev, 1 held for the owner, 10 left in To Do.",
+  "counts": {
+    "shipped": 1,
+    "held": 1,
+    "failed": 0,
+    "leftTodo": 10
+  },
+  "items": [
+    {
+      "title": "Account: deleting an account on a phone lands on the home page (AC-BLOCK-01), and re-check AC-LOGIN-01",
+      "result": "shipped",
+      "ref": "t-20261207-account-deleting-an-account-on-a-phone"
+    },
+    {
+      "title": "Security findings: details in private repository advisories, not on the public board",
+      "result": "held",
+      "ref": "t-20261208-security-findings-details-in-private"
+    }
+  ],
+  "needsOwner": 12,
+  "url": null,
+  "notes": [
+    {
+      "at": "2026-12-09T10:25:08.478Z",
+      "text": "setup script missing in the cloud routine: deps installed in-run (infra/routine/setup.sh not applied)"
+    }
+  ]
+}
