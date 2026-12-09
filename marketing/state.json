@@ -1,0 +1,16 @@
+{
+  "lease": {
+    "holder": "cloud-48430899889",
+    "since": "2026-12-09T23:30:14.701Z",
+    "until": "2026-12-10T02:00:14.701Z"
+  },
+  "runs": [
+    {
+      "holder": "cloud-48430899889",
+      "where": "cloud",
+      "scheduled": true,
+      "startedAt": "2026-12-09T23:30:14.701Z",
+      "status": "running"
+    }
+  ]
+}
