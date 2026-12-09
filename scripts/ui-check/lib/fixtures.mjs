@@ -237,19 +237,35 @@ export async function createAudit(page, testInfo, { project = testInfo.project.n
     page, checkId, project, vp, label, violations, warnings, metrics, shots, routes,
     get route() { return route(); },
 
-    /** Navigate (baseURL-relative or absolute), wait for content, fonts, ≤5s network idle, settle 400ms, reset probe windows. */
-    async goto(target, { waitFor } = {}) {
-      await page.goto(target, { waitUntil: 'domcontentloaded' });
-      await page.waitForSelector(waitFor || 'main.page, #root *', { timeout: 20_000 });
-      // Wait for React to attach to the page (event props on an interactive element): a click or a synthetic
-      // input before hydration is silently ignored, which a loaded machine turns into false failures.
-      if (/^https?:/.test(page.url())) await page.waitForFunction(() => {
+    /**
+     * Wait for React to attach to the page (event props on an interactive element): a click or a synthetic input
+     * before hydration is silently ignored, which a loaded machine turns into false failures. Then, briefly, for every
+     * input to be hydrated too: Playwright's screenshot hides the caret by setting an inline `caret-color:
+     * transparent` on every input, and on an input React has not hydrated yet that reads as a server/client
+     * attribute mismatch (a console error). Call it after a page.reload() as well, before a shot (AC-LOGIN-01's
+     * logged-out reload, 2026-12-09).
+     */
+    async hydrated() {
+      if (!/^https?:/.test(page.url())) return;
+      await page.waitForFunction(() => {
         const els = document.querySelectorAll('button, input, a[href]');
         for (let i = 0; i < els.length && i < 60; i++) if (Object.keys(els[i]).some((k) => k.startsWith('__reactProps$'))) return true;
         return false;
       }, null, { timeout: 10_000 }).catch(() => {
         record({ rule: 'not-hydrated', route: route(), selector: 'document', measured: 'no React event props on any button/input/link after 10s', expected: 'hydrated page', note: 'clicks on this page may be ignored' });
       });
+      await page.waitForFunction(() => [...document.querySelectorAll('input, textarea')]
+        .every((el) => Object.keys(el).some((k) => k.startsWith('__reactProps$'))), null, { timeout: 3000 }).catch(() => {
+        metrics.push({ kind: 'note', label: 'input hydration cap hit', value: 3000, unit: 'ms', route: route(),
+          note: 'an input/textarea still had no React props after 3000ms; continued anyway (a shot now may log a hydration mismatch)' });
+      });
+    },
+
+    /** Navigate (baseURL-relative or absolute), wait for content, fonts, ≤5s network idle, settle 400ms, reset probe windows. */
+    async goto(target, { waitFor } = {}) {
+      await page.goto(target, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector(waitFor || 'main.page, #root *', { timeout: 20_000 });
+      await audit.hydrated();
       await page.evaluate(() => (document.fonts ? document.fonts.ready.then(() => true) : true)).catch(() => {});
       await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
       await page.waitForTimeout(400);

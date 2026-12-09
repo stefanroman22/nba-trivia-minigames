@@ -96,6 +96,23 @@ export function navState(page) {
   });
 }
 
+/**
+ * Watch for the log-in / sign-up success pane (pagemap account.successTitle) inside the page, on every animation
+ * frame; start it BEFORE the submit. On a phone sheet the pane is visible for only ~280 ms (LogInSignUp closes the
+ * modal 420 ms after phase "success"), while expect().toBeVisible() and locator.waitFor() poll from Node at
+ * 100 ms then every 500 ms and can step right past it (AC-LOGIN-01 phone-390, 2026-12-09). Resolves with the pane's
+ * text on the first frame it has a box; rejects after 15 s. A rejection-silencing catch is attached at once, so a
+ * submit that throws first does not leave an unhandled rejection; await the returned promise to get the result.
+ */
+export function watchLoginSuccess(page) {
+  const seen = page.waitForFunction(() => {
+    const t = document.querySelector('.modal-panel .auth-success-title');
+    return t && t.getClientRects().length > 0 ? t.textContent : false;
+  }, null, { polling: 'raf', timeout: 15_000 }).then((h) => h.jsonValue());
+  seen.catch(() => {});
+  return seen;
+}
+
 /** Wait for the signed-in chip (aria-label `<name> #<id>`), optionally for one name. */
 export async function expectSignedIn(page, name) {
   const chip = L(page, 'common.navUserChip');

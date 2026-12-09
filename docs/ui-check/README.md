@@ -292,7 +292,8 @@ its card waits in QA with Needs human, and the owner merges the PR with a merge 
 ## Adding a check
 
 1. Put the test in `scripts/ui-check/specs/<suite>/…spec.mjs`, built on `test` / `expect` / `L`
-   from `lib/fixtures.mjs` and the `audit` fixture (`audit.goto`, `layout`, `motion`, `timing`,
+   from `lib/fixtures.mjs` and the `audit` fixture (`audit.goto`, `hydrated` (call it after a
+   `page.reload()`, before reading the page or a `shot`), `layout`, `motion`, `timing`,
    `a11y`, `console`, `shot`, `violation`; end with `await audit.done()`).
 2. Title it `[<ID>] what it proves`. Prefixes: `G-` guest, `AC-` account, `GM-` games,
    `MP-` multiplayer, `ST-` selftest. Each id exists once across all specs. Tags after the id:

@@ -13,6 +13,27 @@ const HELD = [/^slow POST \S+\/api\/(update-profile|send-friend-request|account\
 const BUSY_MS = 100;
 
 /**
+ * A forced click (the busy button may be disabled) skips Playwright's hit-target check, so it lands on whatever is
+ * at the button's centre. When the first click lands while the delete panel is still expanding, Playwright's own
+ * scroll for it runs as a smooth scroll (`html { scroll-behavior: smooth }`, LandPage.css) and keeps moving the page
+ * after that click: the busy button slides to the top, under the sticky nav, and on phones (button at x≈119) the forced click hit the nav brand, a link home
+ * (AC-BLOCK-01 phone-390 landed on /, 2026-12-07). So: settle the button in the middle of the viewport, then require
+ * that it is what the pointer will hit, and fail the check (not the app) when it is covered. A detached button
+ * (the request finished and the form is gone) is not clicked.
+ */
+async function forceClickOnButton(button) {
+  const hit = await button.evaluate((el) => {
+    el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+    const r = el.getBoundingClientRect();
+    const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!h && el.contains(h) ? '' : (h ? `${h.tagName.toLowerCase()}.${(h.getAttribute('class') || '').split(' ')[0]}` : 'nothing');
+  }, null, { timeout: 2000 }).catch(() => null);
+  if (hit === null) return;
+  if (hit) throw new Error(`submitGuard: the repeat click would land on ${hit}, not the button (check-side problem, fix the check)`);
+  await button.click({ force: true, timeout: 2000 }).catch(() => {});
+}
+
+/**
  * Click `button` with the answer to `urlRe` held back; `busy` (a JS expression run in the page on every frame)
  * must turn true within BUSY_MS of the click; then click again and count the requests that went out.
  */
@@ -28,9 +49,9 @@ async function submitGuard(audit, { label, button, busy, urlRe, method = 'POST' 
   });
   try {
     await routeLatency(audit, `${label}: busy after click`, () => button.click(), busy, BUSY_MS);
-    await button.click({ force: true, timeout: 2000 }).catch(() => {});
+    await forceClickOnButton(button);
     await page.waitForTimeout(250);
-    await button.click({ force: true, timeout: 2000 }).catch(() => {});
+    await forceClickOnButton(button);
     await page.waitForTimeout(HOLD_MS + 900);
   } finally {
     page.off('request', onRequest);
@@ -104,6 +125,9 @@ test('[AC-BLOCK-01] @perf every submit disables or shows its busy label within 1
             busy: `(() => { const b = [...document.querySelectorAll('.ps-delete button')].find((x) => /Delet/.test(x.textContent)); return !b || b.disabled || /Deleting/.test(b.textContent); })()`,
           });
           await expect(g.page.locator('section.ps-empty')).toBeVisible({ timeout: 10_000 });
+          // The signed-out card on the same page: deleting never sends the player elsewhere (the phone-390 run that
+          // landed on / was the repeat click hitting the nav brand; this catches any navigation away).
+          await expect(g.page).toHaveURL(/\/profile$/);
         });
         await g.audit.console({ allow: [...LOCAL_LOAD, ...HASHING, ...HELD, /status of 403/, /^403 POST /] });
         await g.audit.done();

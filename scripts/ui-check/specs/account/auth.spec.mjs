@@ -6,7 +6,7 @@ import { credentials, soloUsername } from '../../lib/accounts.mjs';
 import { openLogin, recordFrames, fadeSummary, routeLatency, LOCAL_LOAD } from '../../lib/guest.mjs';
 import {
   THROTTLED, HASHING, motionStep, throwawayName, throwawayEmail, deleteAccountApi, countRequests, navState, expectSignedIn,
-  typeLatency, ruleStates, openSignupTab, fillSignup, drawerMode, openDrawer, NAV_SAMPLER, navFlash,
+  typeLatency, ruleStates, openSignupTab, fillSignup, drawerMode, openDrawer, NAV_SAMPLER, navFlash, watchLoginSuccess,
 } from '../../lib/account.mjs';
 
 const TERMS_NOTE = 'By creating an account or continuing with Google you agree to our Terms of Service and Privacy Policy.';
@@ -211,13 +211,14 @@ test.describe('logged out', () => {
 
     await test.step('log in by username', async () => {
       await L(page, 'account.password').fill(who.password);
+      const success = watchLoginSuccess(page);
       await routeLatency(
         audit, 'login submit -> avatar chip',
         () => L(page, 'account.submit').click(),
         `[...document.querySelectorAll('nav.nav3 button.nav3-user')].some((b) => b.getClientRects().length > 0)`,
         1500,
       );
-      await expect(L(page, 'account.successTitle')).toContainText(`Welcome back, ${who.username}`, { timeout: 15_000 });
+      expect(await success, 'the success pane greets the player').toContain(`Welcome back, ${who.username}`);
       await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0, { timeout: 10_000 });
       await expectSignedIn(page, who.username);
     });
@@ -252,6 +253,9 @@ test.describe('logged out', () => {
       expect(await page.evaluate(() => [localStorage.getItem('accessToken'), localStorage.getItem('refreshToken')])).toEqual([null, null]);
       if (!drawerMode(vp)) await expect(L(page, 'common.navLogin')).toBeVisible();
       await page.reload();
+      // Read the nav and shoot once React has hydrated: before that "no chip" is only the server HTML, and the
+      // screenshot's caret hiding would set a style on inputs React has not reached yet (a hydration mismatch).
+      await audit.hydrated();
       expect(await navState(page)).toMatchObject({ chip: null });
       await audit.shot('logged-out');
     });
@@ -267,8 +271,9 @@ test.describe('logged out', () => {
           await openLogin(p2, vp);
           await L(p2, 'account.loginId').fill(who.email);
           await L(p2, 'account.password').fill(who.password);
+          const success = watchLoginSuccess(p2);
           await L(p2, 'account.submit').click();
-          await expect(L(p2, 'account.successTitle')).toBeVisible({ timeout: 15_000 });
+          expect(await success, 'the success pane greets the player').toContain(`Welcome back, ${who.username}`);
           await expect(L(p2, 'guest.modalBackdrop')).toHaveCount(0, { timeout: 10_000 });
           await expectSignedIn(p2, who.username);
           await a2.shot('logged-in-by-email');
