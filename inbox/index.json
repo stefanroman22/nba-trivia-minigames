@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09T01:09:53.198Z",
+  "updatedAt": "2026-12-09T01:10:02.285Z",
   "items": [
     {
       "id": "i-20261207-let-the-marketing-scout-open-competitor",
@@ -153,6 +153,19 @@
       "open": [],
       "branch": "review/owner-legal-privacy-page-says",
       "rounds": 2
+    },
+    {
+      "id": "i-20261209-daily-streak-for-guests-too-with-a",
+      "kind": "question",
+      "ticket": "t-20261209-daily-streak-for-guests-too-with-a",
+      "division": "team",
+      "title": "Give guests a daily streak too, with a 'today's daily is still open' line on the home page?",
+      "why": "I would build it: every daily product marketing looked at keeps players with a streak, and a guest sees none today. I am unsure because the streak is a sign-up perk on the guest panel now, and it needs one new line in the privacy page's browser-storage table.",
+      "look": "docs/marketing/proposals.md",
+      "askedAt": "2026-12-09T01:10:02.285Z",
+      "updatedAt": "2026-12-09T01:10:02.285Z",
+      "state": "open",
+      "answer": null
     },
     {
       "id": "i-20261207-owner-legal-privacy-page-says-photo",
