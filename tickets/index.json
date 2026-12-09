@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09T01:09:33.445Z",
+  "updatedAt": "2026-12-09T01:09:35.531Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -892,6 +892,25 @@
       "model": "",
       "createdAt": "2026-12-09T01:09:33.445Z",
       "updatedAt": "2026-12-09T01:09:33.445Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261209-declined-add-to-home-screen-nudge-after",
+      "title": "[declined] Add-to-home-screen nudge after a finished daily",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "frontend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "marketing proposal P-08",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-09T01:09:35.531Z",
+      "updatedAt": "2026-12-09T01:09:35.531Z",
       "doneAt": ""
     },
     {
