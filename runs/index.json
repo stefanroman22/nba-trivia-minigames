@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09T23:33:31.369Z",
+  "updatedAt": "2026-12-09T23:33:34.433Z",
   "divisions": {
     "checks": [
       {
@@ -461,6 +461,37 @@
         ],
         "needsOwner": 0,
         "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/47957240327",
+        "notes": []
+      }
+    ],
+    "marketing": [
+      {
+        "id": "marketing-20261209T2330Z",
+        "division": "marketing",
+        "name": "marketing-weekly",
+        "startedAt": "2026-12-09T23:30:14.701Z",
+        "finishedAt": "2026-12-09T23:33:34.433Z",
+        "status": "ok",
+        "summary": "In the weekly marketing run the growth lead and the ads planner reviewed the week, 2 new tickets went to the pipeline and 1 new question is in your inbox; 2 decisions in docs/marketing/owner-decisions.md still wait for you.",
+        "counts": {
+          "filed": 2,
+          "newDecisions": 1,
+          "openDecisions": 2
+        },
+        "items": [
+          {
+            "title": "[marketing] Spoiler-free \"Share result\" on the daily Wordle and Contexto",
+            "result": "filed",
+            "ref": "t-20261209-marketing-spoiler-free-share-result-on"
+          },
+          {
+            "title": "[marketing] Search titles that say \"NBA quiz\" for Guess the MVP and Career Path",
+            "result": "filed",
+            "ref": "t-20261209-marketing-search-titles-that-say-nba"
+          }
+        ],
+        "needsOwner": 2,
+        "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/48430899889",
         "notes": []
       }
     ]
