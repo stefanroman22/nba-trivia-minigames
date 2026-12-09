@@ -1478,3 +1478,8 @@ security ticket says what to fix, not how to abuse it. Every scheduled run is no
 `team-state`; Vercel is told not to build that branch. A question waits until the next report session
 instead of pinging him at once. The agent decides more by itself, bounded by the owner-only list, the
 daily caps and the switch `ownerGate.autoPromote`.
+
+## 2026-12-09 — Classify: Difficulty T1 (record the level of every finished game) as standard, not hard
+Context: the card adds one additive `GameSession.difficulty` column (migration), reads it in `log_session` and `multiplayer_result`, and sends it from `MiniGame.tsx`. The rubric lists migrations and multi-area work under hard.
+Decision: standard / sonnet / no design round. Hard (opus, design round) was the other candidate. The spec already names every file, the accepted values and the done checks, the column is a defaulted CharField with no data backfill, and points do not change; the owner review holds migrations for Stefan anyway, so the extra machinery buys no safety. `risk: low` (not in the high-risk list); the fix loop escalates if wrong.
+Consequences: a plan writer (sonnet) fills the brief steps; if the migration number collides with `dev`, the engine renumbers.
