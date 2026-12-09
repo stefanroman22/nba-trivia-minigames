@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09T02:26:04.426Z",
+  "updatedAt": "2026-12-09T02:26:06.849Z",
   "divisions": {
     "checks": [
       {
@@ -209,6 +209,41 @@
       }
     ],
     "team": [
+      {
+        "id": "team-20261209T0106Z",
+        "division": "team",
+        "name": "team-run",
+        "startedAt": "2026-12-09T01:06:00.000Z",
+        "finishedAt": "2026-12-09T02:28:00.000Z",
+        "status": "ok",
+        "summary": "2 shipped to dev, 1 held for the owner (migration), 13 left in To Do.",
+        "counts": {
+          "shipped": 2,
+          "held": 1,
+          "failed": 0,
+          "leftTodo": 13
+        },
+        "items": [
+          {
+            "title": "[check-bug] GM-who-are-ya-perfect: accept silhouette of a player with no free photo",
+            "result": "shipped",
+            "ref": "t-20261208-check-bug-gm-who-are-ya-perfect-who-are"
+          },
+          {
+            "title": "Difficulty T2: one difficulty switch in the game shell",
+            "result": "shipped",
+            "ref": "t-20261207-difficulty-t2-one-difficulty-switch-in"
+          },
+          {
+            "title": "Difficulty T1: record the level of every finished game",
+            "result": "held",
+            "ref": "t-20261207-difficulty-t1-record-the-level-of-every"
+          }
+        ],
+        "needsOwner": 11,
+        "url": null,
+        "notes": []
+      },
       {
         "id": "team-20261208T0904Z",
         "division": "team",
