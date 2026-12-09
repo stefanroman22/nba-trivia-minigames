@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09T23:33:26.634Z",
+  "updatedAt": "2026-12-09T23:33:28.473Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -911,6 +911,25 @@
       "model": "",
       "createdAt": "2026-12-09T23:33:26.634Z",
       "updatedAt": "2026-12-09T23:33:26.634Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261209-marketing-search-titles-that-say-nba",
+      "title": "[marketing] Search titles that say \"NBA quiz\" for Guess the MVP and Career Path",
+      "status": "To Do",
+      "priority": "P2",
+      "category": "frontend",
+      "difficulty": "trivial",
+      "target": "dev",
+      "source": "marketing fp:[mkt-search-titles] run:20261209-2330-mkt",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-09T23:33:28.473Z",
+      "updatedAt": "2026-12-09T23:33:28.473Z",
       "doneAt": ""
     },
     {
