@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09T01:09:31.173Z",
+  "updatedAt": "2026-12-09T01:09:33.445Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -873,6 +873,25 @@
       "model": "",
       "createdAt": "2026-12-09T01:09:31.173Z",
       "updatedAt": "2026-12-09T01:09:31.173Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261209-declined-archive-of-recent-wordle-and",
+      "title": "[declined] Archive of recent Wordle and Contexto days",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "fullstack",
+      "difficulty": "",
+      "target": "dev",
+      "source": "marketing proposal P-07",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-09T01:09:33.445Z",
+      "updatedAt": "2026-12-09T01:09:33.445Z",
       "doneAt": ""
     },
     {
