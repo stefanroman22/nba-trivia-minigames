@@ -11,9 +11,11 @@
 // (utils/questions.ts buildNameLookup over the captured autocomplete list, first claim wins, canonical names and
 // aliases): the adapter rebuilds it, types the mystery's full name only when it resolves to the mystery, and a wrong
 // guess is a player whose name resolves to HIMSELF and not to the mystery, never repeated.
-// End reveal: the revealed name is always checked; the sharp photo too, unless the mystery's own headshot request
-// failed at the connection level on the runner (cdn.nba.com / Commons, ctx.failedRequests): then the silhouette
-// fallback is accepted, the blur is not checkable and a note metric says so (photoEndProblem).
+// End reveal: the revealed name is always checked; the sharp photo too, unless (a) the mystery has no free photo
+// (person_id in public/photos/player-photos.json `none`, or in neither `nba` nor `commons`: PlayerPhoto shows the
+// documented .waya-silhouette--none from the first frame and makes no request, noPhotoFor), or (b) the mystery's own
+// headshot request failed at the connection level on the runner (cdn.nba.com / Commons, ctx.failedRequests): then
+// the silhouette is accepted, the blur is not checkable and a note metric says so (photoEndProblem).
 import { isRunnerNetworkFailure } from '../lib/fixtures.mjs';
 import { L } from '../lib/pagemap.mjs';
 import { answerFrom, capNames, capQuestions, fiberRound, nextTurn, normAnswer, shellIsOver, typeAndConfirm } from './helpers.mjs';
@@ -40,12 +42,27 @@ export function isBlockedHeadshot(failed, personId) {
   });
 }
 
+/** True when the mystery has no free photo, so PlayerPhoto shows the silhouette by design (mirrors
+ *  src/utils/playerPhotos.ts photoSource: `nba` wins, then `none`, then a `commons` entry; an id in none of them has
+ *  no photo either). `map` is the parsed /photos/player-photos.json `{ nba: number[], commons: {id: …}, none: number[] }`.
+ *  A missing or malformed map or id is false: a failed read must never excuse a silhouette. */
+export function noPhotoFor(map, personId) {
+  const id = Number(personId);
+  if (!map || typeof map !== 'object' || personId == null || !Number.isFinite(id)) return false;
+  if (!Array.isArray(map.nba) || !map.commons || typeof map.commons !== 'object') return false; // not the photo map
+  const has = (list) => Array.isArray(list) && list.includes(id);
+  if (has(map.nba)) return false;
+  if (has(map.none)) return true;
+  return !Object.prototype.hasOwnProperty.call(map.commons, String(id));
+}
+
 /** The photo half of endReveal (pure). `filter`: computed filter of .waya-photo, null when the frame is gone;
- *  `silhouette`: the "no photo" silhouette (not the pending placeholder) is shown. null = fine, else the problem. */
-export function photoEndProblem({ filter, silhouette, failed, personId }) {
+ *  `silhouette`: the "no photo" silhouette (not the pending placeholder) is shown; `noPhoto`: the mystery has no free
+ *  photo (noPhotoFor), so the silhouette is the documented picture. null = fine, else the problem. */
+export function photoEndProblem({ filter, silhouette, failed, personId, noPhoto = false }) {
   if (filter != null) return /^(none|blur\(0(px)?\))$/.test(filter) ? null : `the photo is still blurred at the end (${filter})`;
   const blocked = isBlockedHeadshot(failed, personId);
-  if (silhouette && blocked) return null; // the runner's network blocked the headshot: blur not checkable, name checked
+  if (silhouette && (noPhoto || blocked)) return null; // no free photo, or the runner's network blocked the headshot: blur not checkable, name checked
   return blocked
     ? 'no .waya-photo and no silhouette at the end, although the headshot request failed: the photo frame is gone'
     : 'no .waya-photo at the end and no failed headshot request: the headshot is missing from the photo map or the silhouette replaced it, so the blur could not be checked';
@@ -143,8 +160,8 @@ export default {
 
   isOver: shellIsOver,
 
-  /** In place: the reveal card names the mystery, the photo is sharp (or the silhouette, when the runner's network
-   *  blocked the mystery's headshot), one feedback row per guess (the right one marked). */
+  /** In place: the reveal card names the mystery, the photo is sharp (or the silhouette, when the mystery has no free
+   *  photo or the runner's network blocked its headshot), one feedback row per guess (the right one marked). */
   async endReveal(page, ctx, turns) {
     const problems = [];
     const m = ctx.state.mystery;
@@ -163,9 +180,15 @@ export default {
     if (!card.reveal || !card.reveal.visible) problems.push('no reveal card with the mystery player at the end');
     else if (normAnswer(card.reveal.name) !== normAnswer(m.full_name)) problems.push(`the reveal card names "${card.reveal.name}", the mystery was ${m.full_name}`);
     else if (card.reveal.won !== won) problems.push(`reveal card is-won=${card.reveal.won} after a ${won ? 'win' : 'loss'}`);
-    const photoProblem = photoEndProblem({ filter: card.filter, silhouette: card.silhouette, failed: ctx.failedRequests || [], personId: m.person_id });
+    // The app's own photo map, read once per play through the page (same origin, no runner-network host); a failed
+    // read stays null and means noPhoto false.
+    if (ctx.state.photoMap === undefined) {
+      ctx.state.photoMap = await page.evaluate(() => fetch('/photos/player-photos.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)).catch(() => null);
+    }
+    const noPhoto = noPhotoFor(ctx.state.photoMap, m.person_id);
+    const photoProblem = photoEndProblem({ filter: card.filter, silhouette: card.silhouette, failed: ctx.failedRequests || [], personId: m.person_id, noPhoto });
     if (photoProblem) problems.push(photoProblem);
-    else if (card.filter == null) ctx.audit.metrics.push({ kind: 'note', label: 'who-are-ya headshot blocked by the runner network (silhouette accepted, blur not checked)', value: m.person_id, unit: '', route: '/who-are-ya' });
+    else if (card.filter == null) ctx.audit.metrics.push({ kind: 'note', label: noPhoto ? 'who-are-ya mystery has no free photo (silhouette accepted, blur not checked)' : 'who-are-ya headshot blocked by the runner network (silhouette accepted, blur not checked)', value: m.person_id, unit: '', route: '/who-are-ya' });
     if (card.rows !== turns.length) problems.push(`${card.rows} feedback rows for ${turns.length} guesses`);
     if (card.correctRows !== (won ? 1 : 0)) problems.push(`${card.correctRows} rows marked correct after a ${won ? 'win' : 'loss'}`);
     return problems;
