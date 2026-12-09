@@ -1,33 +1,51 @@
 # Ads readiness
 
-First written by hand on 2026-12-07 from the research (`docs/marketing/research/2026-12-07-analytics-growth-ads.md`,
-section 5). From the first weekly run on, the ads planner (`.claude/agents/marketing-ads-planner.md`) rewrites this
-file when its inputs change. No traffic figures here: the repo is public.
+Rewritten by the ads planner (`.claude/agents/marketing-ads-planner.md`) on 2026-12-09, first review. It is rewritten
+whole when its inputs change. No traffic figures here: the repo is public.
 
 ## Verdict
 Not ready, and not worth it yet. Ads stay off (`NEXT_PUBLIC_ADS_ENABLED` unset) until every condition below is met.
 
 ## Switch-on conditions (docs/marketing/README.md, Ads)
-- Traffic at the threshold for two months in a row: not met.
-- Games per session at the target, measured by the first-party events: unknown (the event table is not live).
-- Legal pre-launch items of `docs/legal/OPEN_ITEMS.md` A2 done: not met (all open; the lawyer review L1-L7 and the
-  operator registration cost money and are the owner's).
-- Groundwork shipped (slot component, placement map, layout-shift check): not met.
-- AdSense account approved for swishquest.com: not started (the owner's; free, needs payee and tax details).
-- Owner decision D7 approved with a date: open.
+1. Traffic at the threshold two months in a row: not met. Traffic is growing but is not yet at the threshold, and at
+   this level ads would earn very little while adding a consent message for every EEA visitor.
+   Games per session at the target: unknown (the first-party event table is not live; its tickets are queued).
+2. Legal items of `docs/legal/OPEN_ITEMS.md` A2 done: not met, none of the rows is done (list below).
+3. Groundwork shipped: not met. The slot component is built; the placement map ticket and the layout-shift check have
+   not shipped; the two ad unit ids do not exist; the footer button gap is open (below).
+4. AdSense account approved for swishquest.com: not met, not started (the owner's; free, needs payee and tax details).
+5. Decision D7 approved with a date: not met, D7 is still open (it only confirms no date until 1-4 hold).
+
+Met: none. Not met: 4 (1 partly unknown). Unknown: the games-per-session half of condition 1.
 
 ## Already in the code
 The build-time flag and publisher id (`src/configurations/ads.ts`), `src/components/AdsLoader.tsx` (non-personalised
-ads only), the Google CMP revocation button, the conditional `/ads.txt` route, the Privacy Policy's "not live yet"
-ads text, `docs/legal/DPIA-ADS.md`.
+ads only), `src/components/ads/AdSlot.tsx` (renders nothing while ads are off; home and game placements mounted, the
+reserved height is a placeholder), the Google privacy-message revocation button, the conditional `/ads.txt` route, the
+Privacy Policy's "not live yet" ads text, `docs/legal/DPIA-ADS.md` (draft, unsigned).
+
+## Open legal items (docs/legal/OPEN_ITEMS.md A2, all open, all the owner's)
+- Ads launch date (at least 14 days after the Terms and Privacy text is live).
+- AdSense: block sensitive categories, record the list in DPIA-ADS.md.
+- Lawyer review L1-L7 (costs money).
+- Terms lawyer review (a)-(f) (costs money).
+- Operator registration before ad income (accountant).
+- DPIA owner sign-off.
+- Google CMP configuration (free).
+- Cookie table check against the live stack (consent tests T2-T6).
+- CSP allowing Google's ad domains (engineering).
+- Flags on, policy wording reworded the same day; ui-check G-NAV-02 update; quarterly consent re-test (after launch).
+- A dedicated privacy mailbox is recommended once ads are on.
 
 ## Groundwork tickets
-- Slot component: built (`src/components/ads/AdSlot.tsx`, 2026-12-07 site review). Renders nothing while ads are
-  off; two placements mounted (home page between the games grid and the leaderboard; game page below the game area).
-  The reserved 280 px height is a placeholder until the ad units exist.
-- `mkt-ads-placement-map`: waits for owner decision D9 (it confirms or moves the two mounted placements).
-- `mkt-ads-cls-check`: pipeline can build once the placement map has shipped.
+- `mkt-ads-placement-map`: owner decision D9 is approved, so it is released; it waits only for the weekly cap.
+- `mkt-ads-cls-check`: pipeline can build it once the placement map is Done.
+- `mkt-ads-consent-button` (new, this review): the footer button needs Google's tag on the page it is clicked on, and
+  the tag loads only on the home and game pages. Gate owner, decision D10 proposed (hide the button elsewhere, or
+  load the privacy message everywhere with a policy wording change).
+- Ad unit ids (`NEXT_PUBLIC_ADSENSE_SLOT_LANDING`, `NEXT_PUBLIC_ADSENSE_SLOT_GAME`): need the AdSense account; owner.
+- Measuring: Vercel Web Analytics (D3 approved) and the event tickets feed condition 1; they are queued behind the cap.
 
 ## Next step
-Nothing until D9. Before any switch-on: the footer's privacy-settings button must work on pages where the Google tag
-is not loaded (the tag now loads only on `/` and game pages).
+Let `mkt-ads-placement-map` ship, then `mkt-ads-cls-check`, and answer D10. Nothing else on ads until traffic is
+near the threshold: the lawyer, registration and AdSense account (the paid and account items) should not start before then.
