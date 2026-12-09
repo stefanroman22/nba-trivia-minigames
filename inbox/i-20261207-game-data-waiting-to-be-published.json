@@ -7,7 +7,7 @@
   "why": "The database has changes that question-names do not show yet (live data version 2026-11-10.1). Run Publish game data with games question-names (or empty for all) and dry_run unticked.",
   "look": "https://github.com/stefanroman22/nba-trivia-minigames/actions/workflows/publish-game-data.yml",
   "askedAt": "2026-12-07T20:14:16.201Z",
-  "updatedAt": "2026-12-08T19:04:02.635Z",
+  "updatedAt": "2026-12-09T21:40:10.369Z",
   "state": "open",
   "answer": null
 }
