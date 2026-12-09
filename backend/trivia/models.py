@@ -159,6 +159,10 @@ class GameSession(models.Model):
     # once-a-day rule checks (trivia.awarding). A puzzle started before midnight and finished after it
     # counts for the day it was dealt. Null for every other play and for rows written before 2026-12.
     play_day = models.DateField(null=True, blank=True)
+    # The level the game was played on: easy | medium | hard. Empty for a game without levels and for a value
+    # the server did not accept (trivia.awarding.normalise_difficulty). T1 of docs/games/DIFFICULTY_PLAN.md.
+    # db_default: the previous backend still inserts rows without this column while both are live on the shared DB.
+    difficulty = models.CharField(max_length=8, blank=True, default="", db_default="")
 
     class Meta:
         indexes = [

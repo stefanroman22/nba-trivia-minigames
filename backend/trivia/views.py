@@ -392,6 +392,9 @@ def log_session(request):
     Solo Wordle and Contexto may send `day` (YYYY-MM-DD), the Paris day their daily-play
     response named: the once-a-day rule is checked against it (awarding.claimed_play_day
     accepts today, or yesterday shortly after midnight; anything else counts as today).
+
+    A game with levels may send `difficulty` (easy | medium | hard); it is stored on the GameSession
+    (awarding.normalise_difficulty), anything else as "", and it never changes the points.
     """
     body = request.data or {}
     game = str(body.get('game', ''))[:40]
@@ -399,6 +402,7 @@ def log_session(request):
         return JsonResponse({'error': 'game is required'}, status=400)
     mode = str(body.get('mode', 'single'))
     mode = mode if mode in ('single', 'match', 'friend') else 'single'
+    difficulty = awarding.normalise_difficulty(body.get('difficulty'))
     credited = game in _CREDITED_GAMES
     # Clamped to the game's own ceiling (awarding.GAME_MAX_POINTS), so a forged submission is worth at
     # most one honest perfect game.
@@ -415,7 +419,7 @@ def log_session(request):
     # An unknown or hidden game id is not a play a browser can have finished, so it is logged with
     # score 0 and credited nothing.
     if user is None or mode != 'single' or not credited:
-        GameSession.objects.create(user=user, game=game, mode=mode, score=score, duration_ms=duration)
+        GameSession.objects.create(user=user, game=game, mode=mode, score=score, duration_ms=duration, difficulty=difficulty)
         return JsonResponse({
             'ok': True,
             'awarded': 0,
@@ -425,7 +429,7 @@ def log_session(request):
         })
 
     play_day = awarding.claimed_play_day(body.get('day')) if awarding.is_daily_play(game, mode) else None
-    return JsonResponse({'ok': True, **awarding.award(user, game, mode, score, duration, play_day=play_day)})
+    return JsonResponse({'ok': True, **awarding.award(user, game, mode, score, duration, play_day=play_day, difficulty=difficulty)})
 
 
 # One game's seen set is a few KB at this size; a batch is one game's worth of questions.
@@ -516,6 +520,9 @@ def multiplayer_result(request):
     can't reach (hidden, unknown) is logged with score 0 and credited nothing, as in log_session.
     Each account is paid for at most awarding.MATCH_CREDITS_PER_HOUR rounds an hour; a round past
     that is logged with awarded 0 (trivia.awarding.award).
+
+    The payload may carry a top-level `difficulty` (easy | medium | hard) for the board's level; it is
+    normalised like log_session's and stored on each row, "" when absent (the relay sends none yet).
     """
     secret = settings.MULTIPLAYER_SHARED_SECRET
     given = request.headers.get('X-Relay-Key', '')
@@ -529,6 +536,7 @@ def multiplayer_result(request):
         return JsonResponse({'error': 'game, mode and results are required'}, status=400)
     # A 1v1 round of a game players can't reach (hidden or unknown) is logged with score 0, like log_session.
     credited = game in _CREDITED_GAMES
+    difficulty = awarding.normalise_difficulty(body.get('difficulty'))
     out = []
     for r in results:
         if not isinstance(r, dict):
@@ -544,10 +552,10 @@ def multiplayer_result(request):
         if mode == 'friend' or not credited:
             # Friend rooms are logged, never credited (AUTH-7): no points, no active day, no streak.
             # Neither is a round of a hidden or unknown game (C-19).
-            GameSession.objects.create(user=user, game=game, mode=mode, score=score, duration_ms=duration, awarded=0)
+            GameSession.objects.create(user=user, game=game, mode=mode, score=score, duration_ms=duration, awarded=0, difficulty=difficulty)
             out.append({'public_id': user.public_id, 'awarded': 0, 'points': user.points, 'rank': user.rank, 'rank_up': None})
             continue
-        out.append({'public_id': user.public_id, **awarding.award(user, game, mode, score, duration)})
+        out.append({'public_id': user.public_id, **awarding.award(user, game, mode, score, duration, difficulty=difficulty)})
     return JsonResponse({'ok': True, 'results': out})
 
 

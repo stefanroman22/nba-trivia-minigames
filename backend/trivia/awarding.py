@@ -116,6 +116,19 @@ def is_daily_play(game, mode):
     return game in DAILY_GAMES and mode == "single"
 
 
+DIFFICULTIES = ("easy", "medium", "hard")
+
+
+def normalise_difficulty(raw):
+    """The level a client says a game was played on: easy, medium or hard (any case, padded), else "".
+    A missing or bad value (None, a number, a list, "extreme") is stored as "" and never an error, so a bad
+    client cannot break score logging."""
+    if not isinstance(raw, str):
+        return ""
+    level = raw.strip().lower()
+    return level if level in DIFFICULTIES else ""
+
+
 def claimed_play_day(raw, today=None):
     """The Paris day a solo daily play is credited to, from the `day` the client got back from daily-play.
 
@@ -156,12 +169,13 @@ def _match_capped(user, mode):
     return paid.count() >= MATCH_CREDITS_PER_HOUR
 
 
-def award(user, game, mode, score, duration_ms, play_day=None):
+def award(user, game, mode, score, duration_ms, play_day=None, difficulty=""):
     """Log the play and credit the account. `score` is already clamped (clamp_score). Returns the receipt
     the client applies: awarded, base, first_game_bonus, streak_bonus, points, rank, rank_up, progress, streak.
 
     `play_day` (solo daily games only, already validated by `claimed_play_day`) is the Paris day the play was
     claimed for; the once-a-day rule is checked against it. Bonuses and the streak still follow today.
+    `difficulty` (already normalised by `normalise_difficulty`) is only recorded on the row; points do not use it.
     An online round past MATCH_CREDITS_PER_HOUR is logged and awards nothing."""
     today = cet_today()
     daily_day = (play_day or today) if is_daily_play(game, mode) else None
@@ -181,7 +195,8 @@ def award(user, game, mode, score, duration_ms, play_day=None):
         streak_bonus = _touch_activity(user, today) if scoring else 0
         awarded = base + first_bonus + streak_bonus
         GameSession.objects.create(
-            user=user, game=game, mode=mode, score=score, duration_ms=duration_ms, awarded=awarded, play_day=daily_day
+            user=user, game=game, mode=mode, score=score, duration_ms=duration_ms, awarded=awarded,
+            play_day=daily_day, difficulty=difficulty,
         )
         user.points += awarded
         user.update_rank()

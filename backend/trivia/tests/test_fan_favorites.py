@@ -141,6 +141,34 @@ class LogSessionEndpointTests(TestCase):
         self.assertEqual(s.score, 0)
         self.assertEqual(s.duration_ms, 0)
 
+    def test_difficulty_is_stored(self):
+        res = self._post({"game": "tictactoe", "score": 100, "difficulty": "hard"})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(GameSession.objects.get().difficulty, "hard")
+
+    def test_unknown_difficulty_is_stored_empty(self):
+        res = self._post({"game": "tictactoe", "score": 100, "difficulty": "extreme"})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(GameSession.objects.get().difficulty, "")
+
+    def test_missing_difficulty_is_stored_empty(self):
+        res = self._post({"game": "tictactoe", "score": 100})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(GameSession.objects.get().difficulty, "")
+
+    def test_difficulty_is_normalised_for_case_and_padding(self):
+        self._post({"game": "tictactoe", "score": 1, "difficulty": "HARD"})
+        self._post({"game": "tictactoe", "score": 2, "difficulty": " medium "})
+        stored = dict(GameSession.objects.values_list("score", "difficulty"))
+        self.assertEqual(stored, {1: "hard", 2: "medium"})
+
+    def test_non_string_difficulty_is_stored_empty_and_never_an_error(self):
+        for bad in (5, ["hard"], None, {"level": "hard"}, "x" * 500):
+            GameSession.objects.all().delete()
+            res = self._post({"game": "tictactoe", "score": 100, "difficulty": bad})
+            self.assertEqual(res.status_code, 200, bad)
+            self.assertEqual(GameSession.objects.get().difficulty, "", bad)
+
     def test_missing_game_is_400(self):
         res = self._post({"score": 100})
         self.assertEqual(res.status_code, 400)

@@ -71,6 +71,23 @@ class ScoreAwardTests(TestCase):
         # The award is backed by an audit row.
         self.assertEqual(GameSession.objects.filter(user=self.user, score=250, awarded=350).count(), 1)
 
+    def test_difficulty_is_stored_on_the_credited_row_and_changes_no_points(self):
+        res = self._finish(game="tictactoe", score=100, difficulty="hard")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(GameSession.objects.get(user=self.user).difficulty, "hard")
+        # The same play by a second account, without the field, is paid the same.
+        other = User.objects.create_user(username="Other", email="other@example.com", password="Str0ng!Passw0rd")
+        tokens = self.client.post(
+            "/api/login/", {"id": "other@example.com", "password": "Str0ng!Passw0rd"}, content_type="application/json"
+        ).json()
+        plain = self.client.post(
+            "/trivia/log-session/", {"game": "tictactoe", "mode": "single", "score": 100, "duration_ms": 5000},
+            content_type="application/json", HTTP_AUTHORIZATION=f"Bearer {tokens['access']}",
+        )
+        self.assertEqual(res.json()["awarded"], plain.json()["awarded"])
+        self.assertGreater(plain.json()["awarded"], 0)
+        self.assertEqual(GameSession.objects.get(user=other).difficulty, "")
+
     def test_response_carries_the_receipt(self):
         res = self._finish(score=250).json()
         self.assertEqual(res["rank_up"], {"from": "Rookie", "to": "Role Player"})
@@ -259,6 +276,21 @@ class MultiplayerResultTests(TestCase):
         row = res.json()["results"][0]
         self.assertEqual(row, {"public_id": self.a.public_id, "awarded": 0, "points": 0, "rank": "Rookie", "rank_up": None})
         self.assertEqual(User.objects.get(pk=self.a.pk).active_days, 0)
+
+    def test_match_rows_store_the_level_when_the_payload_carries_one(self):
+        self.assertEqual(self._post(self._body(difficulty="easy")).status_code, 200)
+        self.assertEqual(list(GameSession.objects.filter(mode="match").values_list("difficulty", flat=True)), ["easy", "easy"])
+
+    def test_friend_rows_store_the_level_when_the_payload_carries_one(self):
+        self.assertEqual(self._post(self._body(mode="friend", difficulty="easy")).status_code, 200)
+        self.assertEqual(list(GameSession.objects.filter(mode="friend").values_list("difficulty", flat=True)), ["easy", "easy"])
+
+    def test_a_bad_or_missing_level_is_stored_empty(self):
+        for mode in ("match", "friend"):
+            GameSession.objects.all().delete()
+            for extra in ({"difficulty": "extreme"}, {"difficulty": 3}, {}):
+                self.assertEqual(self._post(self._body(mode=mode, **extra)).status_code, 200)
+            self.assertEqual(set(GameSession.objects.values_list("difficulty", flat=True)), {""})
 
     def test_bad_mode_and_oversized_results_are_400(self):
         self.assertEqual(self._post(self._body(mode="single")).status_code, 400)
