@@ -1,2 +1,3 @@
 {"at":"2026-12-08T14:37:39.530Z","by":"pipeline","kind":"comment","text":"re-checked: GM-who-are-ya-perfect passes again in smoke run 20261208-1433"}
 {"at":"2026-12-09T01:50:45.477Z","by":"pipeline","kind":"claim","text":"started · sonnet · medium"}
+{"at":"2026-12-09T01:55:41.217Z","by":"pipeline","kind":"ship","text":"✅ on dev (a9d7e5f) — check https://nba-minigames-git-dev-stefanromanpers-5412s-projects.vercel.app","commit":"a9d7e5f92eaae401f682e0c7d856d4c878c61105","target":"dev"}

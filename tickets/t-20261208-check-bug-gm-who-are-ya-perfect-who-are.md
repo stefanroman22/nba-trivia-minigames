@@ -1,7 +1,7 @@
 ---
 id: "t-20261208-check-bug-gm-who-are-ya-perfect-who-are"
 title: "[check-bug] GM-who-are-ya-perfect: Who Are Ya end check flags the documented silhouette of a player with no f…"
-status: "In progress"
+status: "QA"
 priority: "P1"
 category: "pipeline"
 difficulty: "standard"
@@ -10,11 +10,11 @@ source: "check-bug fp:97688a29bf3c cb:GM-who-are-ya-perfect; checker:ui run:2026
 needsOwner: false
 paused: false
 attempts: 0
-branch: ""
-commit: ""
+branch: "team/check-bug-gm-who-are-ya"
+commit: "a9d7e5f92eaae401f682e0c7d856d4c878c61105"
 model: "sonnet · medium"
 createdAt: "2026-12-08T00:57:53.092Z"
-updatedAt: "2026-12-09T01:50:45.477Z"
+updatedAt: "2026-12-09T01:55:41.217Z"
 doneAt: ""
 ---
 The UI check GM-who-are-ya-perfect is out of date with how the app now works (on purpose). Run 20261208-0052 dropped its failure as not an app defect, so until this is fixed the check fails every week and its failures are thrown away: a real regression in this area would not be reported.
