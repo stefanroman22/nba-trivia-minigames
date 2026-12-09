@@ -1,2 +1,3 @@
 {"at":"2026-12-08T09:56:19.328Z","by":"pipeline","kind":"claim","text":"started · sonnet · medium"}
 {"at":"2026-12-08T10:33:54.185Z","by":"pipeline","kind":"comment","text":"Released by team-run 2026-12-08: the run budget ran out after the build (a build engine took 28 min). Nothing was shipped; the worktree is gone, so the next run rebuilds. Plan facts from this run: the migration is 0021_gamesession_difficulty (DIFFICULTY_PLAN.md T1 names 0020, stale); the new NOT NULL column needs db_default='' (users/test_progression_schema.py); the cloud venv needs backend/requirements-pipeline.txt for the full django suite. No attempt counted."}
+{"at":"2026-12-09T01:11:05.365Z","by":"pipeline","kind":"claim","text":"started · sonnet · medium"}
