@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09T02:26:06.849Z",
+  "updatedAt": "2026-12-09T02:28:41.481Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -417,25 +417,6 @@
       "model": "sonnet · medium",
       "createdAt": "2026-12-07T08:36:34.512Z",
       "updatedAt": "2026-12-09T01:49:09.348Z",
-      "doneAt": ""
-    },
-    {
-      "id": "t-20261207-difficulty-t2-one-difficulty-switch-in",
-      "title": "Difficulty T2: one difficulty switch in the game shell (pilot on Tic-Tac-Toe)",
-      "status": "QA",
-      "priority": "P1",
-      "category": "frontend",
-      "difficulty": "",
-      "target": "dev",
-      "source": "difficulty-plan 2026-12-07",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/difficulty-t2-one-difficulty",
-      "commit": "d3933ed74adc3879b75ceca7e27fc80179adfcba",
-      "model": "opus · medium · plan sonnet",
-      "createdAt": "2026-12-07T08:36:36.545Z",
-      "updatedAt": "2026-12-09T02:25:50.336Z",
       "doneAt": ""
     },
     {
@@ -931,6 +912,25 @@
       "createdAt": "2026-12-09T01:09:39.817Z",
       "updatedAt": "2026-12-09T01:09:39.817Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261207-difficulty-t2-one-difficulty-switch-in",
+      "title": "Difficulty T2: one difficulty switch in the game shell (pilot on Tic-Tac-Toe)",
+      "status": "Done",
+      "priority": "P1",
+      "category": "frontend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "difficulty-plan 2026-12-07",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/difficulty-t2-one-difficulty",
+      "commit": "d3933ed74adc3879b75ceca7e27fc80179adfcba",
+      "model": "opus · medium · plan sonnet",
+      "createdAt": "2026-12-07T08:36:36.545Z",
+      "updatedAt": "2026-12-09T02:28:41.481Z",
+      "doneAt": "2026-12-09T02:28:41.481Z"
     },
     {
       "id": "t-20261208-check-bug-gm-who-are-ya-perfect-who-are",

@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-difficulty-t2-one-difficulty-switch-in"
 title: "Difficulty T2: one difficulty switch in the game shell (pilot on Tic-Tac-Toe)"
-status: "QA"
+status: "Done"
 priority: "P1"
 category: "frontend"
 difficulty: ""
@@ -14,8 +14,8 @@ branch: "team/difficulty-t2-one-difficulty"
 commit: "d3933ed74adc3879b75ceca7e27fc80179adfcba"
 model: "opus · medium · plan sonnet"
 createdAt: "2026-12-07T08:36:36.545Z"
-updatedAt: "2026-12-09T02:25:50.336Z"
-doneAt: ""
+updatedAt: "2026-12-09T02:28:41.481Z"
+doneAt: "2026-12-09T02:28:41.481Z"
 ---
 ## Goal
 Move the Easy / Medium / Hard switch out of Tic-Tac-Toe into the shared game shell, so every later game gets the same control. Tic-Tac-Toe must look and behave exactly as it does today.
