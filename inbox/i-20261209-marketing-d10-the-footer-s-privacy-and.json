@@ -1,0 +1,13 @@
+{
+  "id": "i-20261209-marketing-d10-the-footer-s-privacy-and",
+  "kind": "decision",
+  "ticket": null,
+  "division": "marketing",
+  "title": "Marketing D10: The footer's Privacy and cookie settings button needs Google's tag on the page it is clicked on. Choose: (a) show the button only on the home page and game pages where the tag load",
+  "why": "Without one of them, the button does nothing on the legal pages once ads are on, which fails the consent-withdrawal promise; ticket mkt-ads-consent-button waits for the choice. Cost: No cost; option (b) needs a policy wording change and possibly the 14-day notice.. Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
+  "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
+  "askedAt": "2026-12-09T23:33:31.369Z",
+  "updatedAt": "2026-12-09T23:33:31.369Z",
+  "state": "open",
+  "answer": null
+}
