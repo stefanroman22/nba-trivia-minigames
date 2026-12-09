@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09T01:49:25.267Z",
+  "updatedAt": "2026-12-09T01:50:45.477Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -536,7 +536,7 @@
     {
       "id": "t-20261208-check-bug-gm-who-are-ya-perfect-who-are",
       "title": "[check-bug] GM-who-are-ya-perfect: Who Are Ya end check flags the documented silhouette of a player with no f…",
-      "status": "To Do",
+      "status": "In progress",
       "priority": "P1",
       "category": "pipeline",
       "difficulty": "standard",
@@ -547,9 +547,9 @@
       "attempts": 0,
       "branch": "",
       "commit": "",
-      "model": "",
+      "model": "sonnet · medium",
       "createdAt": "2026-12-08T00:57:53.092Z",
-      "updatedAt": "2026-12-08T00:57:53.092Z",
+      "updatedAt": "2026-12-09T01:50:45.477Z",
       "doneAt": ""
     },
     {
