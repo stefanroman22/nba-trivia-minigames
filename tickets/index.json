@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09T01:09:37.730Z",
+  "updatedAt": "2026-12-09T01:09:39.817Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -930,6 +930,25 @@
       "model": "",
       "createdAt": "2026-12-09T01:09:37.730Z",
       "updatedAt": "2026-12-09T01:09:37.730Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261209-declined-evening-reminder-when-the",
+      "title": "[declined] Evening reminder when the streak is about to break",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "fullstack",
+      "difficulty": "",
+      "target": "dev",
+      "source": "marketing proposal P-10",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-09T01:09:39.817Z",
+      "updatedAt": "2026-12-09T01:09:39.817Z",
       "doneAt": ""
     },
     {
