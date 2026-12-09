@@ -1,16 +1,55 @@
 {
-  "lease": {
-    "holder": "cloud-48430899889",
-    "since": "2026-12-09T23:30:14.701Z",
-    "until": "2026-12-10T02:00:14.701Z"
-  },
+  "lease": null,
   "runs": [
     {
       "holder": "cloud-48430899889",
       "where": "cloud",
       "scheduled": true,
       "startedAt": "2026-12-09T23:30:14.701Z",
-      "status": "running"
+      "status": "ok",
+      "endedAt": "2026-12-09T23:33:32.489Z",
+      "summary": "sources gsc, seo, product, events missing, board · agents lead ran, ads ran · 2 card(s) filed · 2 open decision(s)"
     }
-  ]
+  ],
+  "memory": {
+    "lastLead": "2026-12-09T23:30:14.701Z",
+    "lastAnalyst": null,
+    "lastAds": "2026-12-09T23:30:14.701Z",
+    "lastStrategy": null,
+    "flagKeys": [
+      "4666fae74c7d0173"
+    ],
+    "moveKeys": [
+      "0ee3fb23c7955c53",
+      "163a0be278db45ca",
+      "59d646a8b1b32917",
+      "72455b45c09ff2c9",
+      "c18177101f58ee1e",
+      "d0092c1df5bb960a"
+    ],
+    "sources": {
+      "gsc": true,
+      "seo": true,
+      "product": true,
+      "events": false,
+      "board": true
+    },
+    "decisions": {
+      "D1": "approved",
+      "D2": "approved",
+      "D3": "approved",
+      "D4": "approved",
+      "D5": "approved",
+      "D6": "approved",
+      "D7": "open",
+      "D8": "approved",
+      "D9": "approved"
+    },
+    "doneSeen": {},
+    "measured": [],
+    "verified": [],
+    "trafficBand": "144b8b1e282a1585",
+    "readinessFp": "eba62168a991b6e8",
+    "backlogEmptySince": null
+  }
 }
