@@ -23,7 +23,7 @@
 /* Playing view sizes to its content (no min-height dead space) and keeps the
    game → opponent-chip → exit spacing tight (~10px) for every game. */
 .om-stage--play { justify-content: flex-start; gap: 10px; min-height: auto; }
-.om-stage--play .om-exit { margin-top: 0; }
+.om-stage--play .om-exit { margin-top: calc(0px - var(--om-exit-up)); }
 
 /* Searching screen: pull the loader animation closer to the caption/Cancel button below it. */
 .om-stage--compact { gap: 8px; }
@@ -227,8 +227,23 @@
 .om-btn--ghost { background: transparent; color: var(--muted); border-color: var(--line2); }
 .om-btn--ghost:hover { color: var(--text); border-color: var(--line); }
 
+/* Hit area: the box is --om-exit-h tall (24px; 44px on touch) around a text line of --om-exit-line. The extra
+   height goes mostly below the text: at most 10px (the gap above the link, play stage included) reaches up, so
+   the box never covers the element above. Negative margins cancel the extra height, so nothing moves. */
 .om-exit {
-  margin-top: 10px;
+  --om-exit-h: 24px;
+  --om-exit-line: 18px; /* the link's height before this change (measured in the browser) */
+  --om-exit-extra: calc(var(--om-exit-h) - var(--om-exit-line));
+  --om-exit-up: min(10px, calc(var(--om-exit-extra) / 2));
+  display: inline-flex;
+  align-items: flex-start;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: var(--om-exit-h);
+  min-width: 24px;
+  line-height: var(--om-exit-line);
+  padding: var(--om-exit-up) 0 0;
+  margin: calc(10px - var(--om-exit-up)) 0 calc(var(--om-exit-up) - var(--om-exit-extra));
   font-size: 12px;
   color: var(--muted);
   background: none;
@@ -238,9 +253,10 @@
   text-underline-offset: 3px;
 }
 .om-exit:hover { color: var(--text); }
+@media (pointer: coarse) { .om-exit { --om-exit-h: 44px; } }
 /* The host's in-match links (Change game · Stop match): one line, same spot and spacing as a lone link. */
 .om-exitrow { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 10px; }
-.om-exitrow > .om-exit { margin-top: 0; }
+.om-exitrow > .om-exit { margin-top: calc(0px - var(--om-exit-up)); }
 .om-stage--play .om-exitrow { margin-top: 0; }
 
 /* ---- Proposal prompt (incoming / outgoing) ---- */
