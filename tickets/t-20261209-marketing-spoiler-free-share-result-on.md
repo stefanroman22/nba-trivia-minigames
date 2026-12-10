@@ -1,7 +1,7 @@
 ---
 id: "t-20261209-marketing-spoiler-free-share-result-on"
 title: "[marketing] Spoiler-free \"Share result\" on the daily Wordle and Contexto"
-status: "In progress"
+status: "QA"
 priority: "P1"
 category: "frontend"
 difficulty: "standard"
@@ -10,11 +10,11 @@ source: "marketing fp:[mkt-share-daily] run:20261209-2330-mkt"
 needsOwner: false
 paused: false
 attempts: 0
-branch: ""
-commit: ""
+branch: "team/marketing-spoiler-free-share"
+commit: "6d78cc836d7f579f488189c3b61bfb0da3a95555"
 model: "sonnet · medium"
 createdAt: "2026-12-09T23:33:26.634Z"
-updatedAt: "2026-12-10T09:07:08.238Z"
+updatedAt: "2026-12-10T09:53:26.770Z"
 doneAt: ""
 ---
 ## Goal
