@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-10T01:58:13.131Z",
+  "updatedAt": "2026-12-10T02:03:58.771Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -517,20 +517,20 @@
     {
       "id": "t-20261208-delete-the-four-retired-question",
       "title": "Delete the four retired question-factory workflows",
-      "status": "In progress",
+      "status": "QA",
       "priority": "P2",
       "category": "devops",
       "difficulty": "",
       "target": "dev",
       "source": "owner chat 2026-12-08",
-      "needsOwner": false,
+      "needsOwner": true,
       "paused": false,
       "attempts": 0,
-      "branch": "",
+      "branch": "review/delete-the-four-retired",
       "commit": "",
       "model": "sonnet · medium",
       "createdAt": "2026-12-08T07:59:31.315Z",
-      "updatedAt": "2026-12-10T01:07:26.186Z",
+      "updatedAt": "2026-12-10T02:03:58.771Z",
       "doneAt": ""
     },
     {

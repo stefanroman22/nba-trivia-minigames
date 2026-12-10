@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-10T01:58:13.131Z",
+  "updatedAt": "2026-12-10T02:03:58.771Z",
   "items": [
     {
       "id": "i-20261207-let-the-marketing-scout-open-competitor",
@@ -243,6 +243,21 @@
       "updatedAt": "2026-12-09T23:33:31.369Z",
       "state": "open",
       "answer": null
+    },
+    {
+      "id": "i-20261210-delete-the-four-retired-question",
+      "kind": "held",
+      "ticket": "t-20261208-delete-the-four-retired-question",
+      "division": "team",
+      "title": "Delete the four retired question-factory workflows",
+      "why": "rename-email-derived-names.yml was live, not disabled. It is the button for legal audit finding C1 (rename accounts named after their email), not a question workflow. Delete it with the other three? (a) Yes, delete all four. The rename command stays in the code and can still be run from a shell that has the production database URL. (b) Keep it: drop it from this card and ship only doctor-research, editorial-author and maintain-questions. Separately, not needed for this card: the Anthropic row in docs/legal/RECORD_OF_PROCESSING.md line 43 is out of date once doctor-research.yml is gone, and on…",
+      "look": "branch review/delete-the-four-retired",
+      "askedAt": "2026-12-10T02:03:58.771Z",
+      "updatedAt": "2026-12-10T02:03:58.771Z",
+      "state": "open",
+      "answer": null,
+      "priority": "P2",
+      "category": "devops"
     },
     {
       "id": "i-20261207-owner-legal-privacy-page-says-photo",
