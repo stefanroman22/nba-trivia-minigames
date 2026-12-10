@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-10T02:03:58.771Z",
+  "updatedAt": "2026-12-10T02:04:00.935Z",
   "items": [
     {
       "id": "i-20261207-let-the-marketing-scout-open-competitor",
@@ -251,13 +251,17 @@
       "division": "team",
       "title": "Delete the four retired question-factory workflows",
       "why": "rename-email-derived-names.yml was live, not disabled. It is the button for legal audit finding C1 (rename accounts named after their email), not a question workflow. Delete it with the other three? (a) Yes, delete all four. The rename command stays in the code and can still be run from a shell that has the production database URL. (b) Keep it: drop it from this card and ship only doctor-research, editorial-author and maintain-questions. Separately, not needed for this card: the Anthropic row in docs/legal/RECORD_OF_PROCESSING.md line 43 is out of date once doctor-research.yml is gone, and on…",
-      "look": "branch review/delete-the-four-retired",
+      "look": "branch review/delete-the-four-retired · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/delete-the-four-retired",
       "askedAt": "2026-12-10T02:03:58.771Z",
-      "updatedAt": "2026-12-10T02:03:58.771Z",
+      "updatedAt": "2026-12-10T02:04:00.935Z",
       "state": "open",
       "answer": null,
       "priority": "P2",
-      "category": "devops"
+      "category": "devops",
+      "did": "Deleted the four retired question-factory workflows with git rm (.github/workflows/doctor-research.yml, editorial-author.yml, maintain-questions.yml, rename-email-derived-names.yml). Reworded the publish-game-data.yml line-6 comment so it no longer names maintain-questions.yml. In docs/DEPLOYMENT.md: dropped the 'formerly maintain-questions.yml' clause and re-wrapped that paragraph (lines 239-241, all at most 91 chars). Rewrote the table row 'Question maintenance (hidden games only)' at line 256, now 'Questions (hidden games only)', still 3 cells. Its Where cell says no workflow writes the hidden games' questions: the Supabase snapshot of superdraft/imposter, which is also the site/relay fallback read, was last written by `manage.py maintain_questions`, which no workflow or script runs any more. Questions are written only through the question writer (.claude/skills/nba-question-writer) in an owner-started session, and the writer has no superdraft/imposter guide (references/games/ has 12 games, neither of these), so bringing them back is an owner decision. Its When cell says 'never while the games are hidden (nothing runs the old command)'. Removed WorkflowTests (its only test was test_ai_job_holds_no_database_secret) and the WORKFLOW constant from backend/trivia/tests/test_editorial_author.py, because they opened the deleted editorial-author.yml; `import os` is still used and kept. No other test under backend/ references a deleted workflow file. Everything is staged. Checks: `ls .github/workflows | grep -cE 'doctor-research|editorial-author|maintain-questions|rename-email-derived-names'` -> 0; `grep -rnE '<same pattern>' .github docs/DEPLOYMENT.md` -> no output (exit 1); `git status --short` -> exactly the 7 touched paths, all staged, nothing unstaged. Tests: gate 1 ran 1285 tests, exit 0, after installing requirements-pipeline.txt (nba_api, pandas) in the venv. Gate 2 QA failed only on sandbox network errors on the landing page (backend host blocked), which is unrelated to this diff (docs, workflows and one test file). No lint/typecheck/build run.",
+      "open": [],
+      "branch": "review/delete-the-four-retired",
+      "rounds": 1
     },
     {
       "id": "i-20261207-owner-legal-privacy-page-says-photo",
