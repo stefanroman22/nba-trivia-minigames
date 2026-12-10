@@ -1,0 +1,8 @@
+{
+  "notes": [
+    {
+      "at": "2026-12-10T02:04:28.155Z",
+      "text": "setup script missing: deps installed in-run; cloud QA node_modules must be a hardlinked copy (cp -al), a symlink breaks the Turbopack build; backend venv needs requirements-pipeline.txt for the full test suite; gate 2 QA fails on landing page here because backend-kappa-one-42.vercel.app is blocked by the sandbox"
+    }
+  ]
+}
