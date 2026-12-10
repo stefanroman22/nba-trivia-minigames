@@ -1,0 +1,35 @@
+{
+  "id": "team-20261210T0106Z",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-10T01:06:21.000Z",
+  "finishedAt": "2026-12-10T02:08:00.000Z",
+  "status": "ok",
+  "summary": "1 shipped to dev, 1 held for the owner, 10 left in To Do.",
+  "counts": {
+    "shipped": 1,
+    "held": 1,
+    "failed": 0,
+    "leftTodo": 11
+  },
+  "items": [
+    {
+      "title": "Online match: the exit and stop buttons are too small to tap (18 px tall)",
+      "result": "shipped",
+      "ref": "t-20261207-online-match-the-exit-and-stop-buttons"
+    },
+    {
+      "title": "Delete the four retired question-factory workflows",
+      "result": "held",
+      "ref": "t-20261208-delete-the-four-retired-question"
+    }
+  ],
+  "needsOwner": 13,
+  "url": null,
+  "notes": [
+    {
+      "at": "2026-12-10T02:04:28.155Z",
+      "text": "setup script missing: deps installed in-run; cloud QA node_modules must be a hardlinked copy (cp -al), a symlink breaks the Turbopack build; backend venv needs requirements-pipeline.txt for the full test suite; gate 2 QA fails on landing page here because backend-kappa-one-42.vercel.app is blocked by the sandbox"
+    }
+  ]
+}
