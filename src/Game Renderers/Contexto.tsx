@@ -26,6 +26,7 @@ import { useNames } from "../hooks/useNames";
 import { apiFetch } from "../utils/Api";
 import { normalizeAnswer } from "../utils/answerMatch";
 import { buildNameLookup, pickGuessId } from "../utils/questions";
+import { contextoShareText, shareResult } from "../utils/shareResult";
 import { CONTEXTO_MAX, contextoScore } from "../utils/gameScoring";
 import type { OnGameEnd, ContextoQuestion } from "../types/types";
 import { fadeIn } from "../motion/variants";
@@ -38,6 +39,8 @@ export interface ContextoProps {
   /** Closes the game and returns to idle — the in-place ScorePanel's "Close game".
    *  No "Play again": solo Contexto is once per day. */
   onClose?: () => void;
+  /** Solo daily run: the Paris day the server claimed. Its presence turns on the end panel's Share result. */
+  day?: string;
   turn?: unknown;
   onTurnAction?: (a: unknown) => void;
 }
@@ -63,7 +66,7 @@ interface GuessEntry {
   elapsed_ms: number;
 }
 
-export default function Contexto({ gameInfo, onGameEnd, onClose }: ContextoProps) {
+export default function Contexto({ gameInfo, onGameEnd, onClose, day }: ContextoProps) {
   // The round IS the question, however it arrived (fetched solo, dealt online).
   const question = gameInfo[0] as ContextoQuestion | undefined;
 
@@ -76,7 +79,9 @@ export default function Contexto({ gameInfo, onGameEnd, onClose }: ContextoProps
   const [showPopup, setShowPopup] = useState(false);
   const [popup, setPopup] = useState({ Text: "", Color: "" });
   const [bottomPhase, setBottomPhase] = useState<EndSequencePhase>("input");
-  const [endState, setEndState] = useState<{ score: number; won: boolean } | null>(null);
+  const [endState, setEndState] = useState<{ score: number; won: boolean; rows: GuessRow[] } | null>(null);
+  const [shareLabel, setShareLabel] = useState("Share result");
+  const shareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const startRef = useRef(Date.now());
   const guessLogRef = useRef<GuessEntry[]>([]);
@@ -98,6 +103,8 @@ export default function Contexto({ gameInfo, onGameEnd, onClose }: ContextoProps
     timersRef.current = [];
     if (popTimerRef.current) clearTimeout(popTimerRef.current);
     popTimerRef.current = null;
+    if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
+    shareTimerRef.current = null;
   };
   // A game already decided is not abandoned: its end-call runs now instead of being dropped.
   const flushPendingEnd = () => {
@@ -155,6 +162,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose }: ContextoProps
     setShowPopup(false);
     setBottomPhase("input");
     setEndState(null);
+    setShareLabel("Share result");
     endedRef.current = false;
     startRef.current = Date.now();
     guessLogRef.current = [];
@@ -205,10 +213,26 @@ export default function Contexto({ gameInfo, onGameEnd, onClose }: ContextoProps
     later(() => {
       pendingEndRef.current = null;
       end();
-      setEndState({ score: finalScore, won: didWin });
+      setEndState({ score: finalScore, won: didWin, rows: finalRows });
       setBottomPhase("score");
     }, 1500);
   };
+
+  // Spoiler-free share (solo daily only: `day` is passed only for a solo daily run, never online): the
+  // share sheet on phones, else the clipboard, and the button reads "Copied!" for a moment. A closed
+  // sheet changes nothing.
+  const onShare = endState && day
+    ? () => {
+        void shareResult(
+          contextoShareText({ rows: endState.rows, won: endState.won, poolSize: rankById.size, day }),
+        ).then((outcome) => {
+          if (outcome !== "copied") return;
+          setShareLabel("Copied!");
+          if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
+          shareTimerRef.current = setTimeout(() => setShareLabel("Share result"), 1800);
+        });
+      }
+    : undefined;
 
   const handleGuess = (raw: string) => {
     if (!secret || !ready || won || gaveUp) return;
@@ -387,6 +411,8 @@ export default function Contexto({ gameInfo, onGameEnd, onClose }: ContextoProps
               label={endState?.won ? "Found it!" : undefined}
               won={endState?.won}
               onClose={onClose}
+              onShare={onShare}
+              shareLabel={shareLabel}
             />
           }
         />

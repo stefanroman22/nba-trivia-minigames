@@ -144,6 +144,9 @@ function MiniGame() {
   const playingRunRef = useRef(0);
   // Daily games: the Paris day daily-play claimed this run for, sent back unchanged with its score.
   const runDayRef = useRef<string | undefined>(undefined);
+  // The same day as state, set in the same batch as the run's data, so the board (the daily games' share
+  // text) gets it as a prop without reading the ref during render.
+  const [runDay, setRunDay] = useState<string | undefined>(undefined);
   const mountedRef = useRef(false);
   // Desktop rail: matched to the stage's actual rendered height (which varies
   // by game and by phase) so the "all games" list is as tall as the game
@@ -190,6 +193,27 @@ function MiniGame() {
   useEffect(() => {
     mountedRef.current = true;
     return () => { mountedRef.current = false; };
+  }, []);
+
+  // Arrival from a shared result (`?s=<game>`, src/utils/shareResult.ts): drop the marker from the address
+  // bar without a reload, so a URL copied from here stays clean. Only `s` goes; other params and the hash
+  // stay. No storage, cookie or request. Next's native-History integration does the rest: `null` data lets
+  // its patched replaceState copy the router's own history state and sync usePathname/useSearchParams
+  // (passing history.state, which carries `__NA`, would skip that sync and leave the router on `?s=`). The
+  // patch is installed by the app router's effect, which runs after this child's on mount: hence the tick.
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (!params.has("s")) return;
+        params.delete("s");
+        const rest = params.toString();
+        window.history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}${window.location.hash}`);
+      } catch {
+        // History API refused (sandboxed frame): the marker just stays in the address bar.
+      }
+    }, 0);
+    return () => window.clearTimeout(id);
   }, []);
 
   // Code-split screens, fetched once the page is idle (after first paint): this game's board, so Play
@@ -245,6 +269,7 @@ function MiniGame() {
     startingRef.current = runId;
     setRunKey(runId);
     runDayRef.current = undefined;
+    setRunDay(undefined);
     // The data loads during the hold: the account's seen set first (signed in, waited on for at most
     // 1.5 s), then the game's data.
     const hold = new Promise((resolve) => setTimeout(resolve, LOADING_HOLD_MS));
@@ -267,6 +292,7 @@ function MiniGame() {
       } else if (result.success) {
         setGameData(result.data ?? []);
         runDayRef.current = result.day;
+        setRunDay(result.day);
       } else {
         game.handleError(result.error ?? { title: "Something went wrong", message: "Please try again." });
         setGameStarted(false);
@@ -552,6 +578,8 @@ function MiniGame() {
                 },
                 onPlayAgain: handleStart,
                 onClose: handleRestart,
+                // The Paris day the server claimed for this run: the daily games' share text carries it.
+                day: runDay,
                 // Normally unused: Play preloads the board's chunk under the loading phase.
                 fallback: <CourtLoader label="Warming up the court…" />,
               })}

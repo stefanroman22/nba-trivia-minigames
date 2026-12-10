@@ -1,5 +1,6 @@
 import { Button } from "./ui";
 import AnimatedNumber from "./motion/AnimatedNumber";
+import SwapText from "./motion/SwapText";
 
 export interface ScoreLineProps {
   /** Final score (the big number). */
@@ -17,7 +18,15 @@ export interface ScoreActionsProps {
   onPlayAgain?: () => void;
   /** Closes the game and returns to the idle screen. */
   onClose?: () => void;
+  /** Shares the spoiler-free result (daily Wordle / Contexto only); no button when absent. */
+  onShare?: () => void;
+  /** The Share button's current label; the game swaps it to "Copied!" for ~1.8 s after a copy. */
+  shareLabel?: string;
 }
+
+const SHARE_LABEL = "Share result";
+/** Every label the Share button shows; SwapText reserves the widest. */
+const SHARE_STATES: readonly string[] = [SHARE_LABEL, "Copied!"];
 
 /** The score line alone: optional label + the points, counted up via AnimatedNumber. */
 export function ScoreLine({ score, label, outOf, won }: ScoreLineProps) {
@@ -38,12 +47,20 @@ export function ScoreLine({ score, label, outOf, won }: ScoreLineProps) {
   );
 }
 
-/** Play again + Close game; renders nothing when neither handler is given. */
-export function ScoreActions({ onPlayAgain, onClose }: ScoreActionsProps) {
-  if (!onPlayAgain && !onClose) return null;
+/** Play again / Share result + Close game; renders nothing when no handler is given. */
+export function ScoreActions({ onPlayAgain, onClose, onShare, shareLabel = SHARE_LABEL }: ScoreActionsProps) {
+  if (!onPlayAgain && !onClose && !onShare) return null;
   return (
     <div className="scorepanel-actions">
       {onPlayAgain && <Button size="sm" onClick={onPlayAgain}>Play again</Button>}
+      {onShare && (
+        <Button size="sm" onClick={onShare}>
+          {/* reserveWidth holds the button at its widest label, so the swap never moves Close game. */}
+          <SwapText reserveWidth={SHARE_STATES.includes(shareLabel) ? SHARE_STATES : [...SHARE_STATES, shareLabel]}>
+            {shareLabel}
+          </SwapText>
+        </Button>
+      )}
       {onClose && <Button size="sm" variant="secondary" onClick={onClose}>Close game</Button>}
     </div>
   );
@@ -55,11 +72,11 @@ export function ScoreActions({ onPlayAgain, onClose }: ScoreActionsProps) {
  * a game that puts its result at the top of the frame renders the two halves in
  * different slots (Career Path).
  */
-export default function ScorePanel({ score, label, outOf, won, onPlayAgain, onClose }: ScoreLineProps & ScoreActionsProps) {
+export default function ScorePanel({ score, label, outOf, won, onPlayAgain, onClose, onShare, shareLabel }: ScoreLineProps & ScoreActionsProps) {
   return (
     <div className="scorepanel">
       <ScoreLine score={score} label={label} outOf={outOf} won={won} />
-      <ScoreActions onPlayAgain={onPlayAgain} onClose={onClose} />
+      <ScoreActions onPlayAgain={onPlayAgain} onClose={onClose} onShare={onShare} shareLabel={shareLabel} />
     </div>
   );
 }

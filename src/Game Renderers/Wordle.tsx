@@ -6,6 +6,7 @@ import SubmitGuessPopup from '../components/SubmitGuessPopUp';
 import SwapText from '../components/motion/SwapText';
 import { GameFrame } from '../components/ui';
 import { createGuessLogger } from '../utils/guessLog';
+import { gradeGuess, shareResult, wordleShareText } from '../utils/shareResult';
 import type { OnGameEnd } from '../types/types';
 import { WORDLE_MAX_GUESSES as MAX_GUESSES, wordlePoints } from '../utils/gameScoring';
 
@@ -59,9 +60,11 @@ interface WordleProps {
   /** Online round: 200-point scale (no daily lock online). The word is a random surname, not the
    *  daily word, so nothing is logged. */
   multiplayer?: boolean;
+  /** Solo daily run: the Paris day the server claimed. Its presence turns on the end panel's Share result. */
+  day?: string;
 }
 
-function Wordle({ gameInfo, onGameEnd, onClose, multiplayer }: WordleProps) {
+function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day }: WordleProps) {
   const [solution, setSolution] = useState('');
   const [guesses, setGuesses] = useState<Array<string | null>>(Array(MAX_GUESSES).fill(null));
   const [currentGuess, setCurrentGuess] = useState('');
@@ -69,7 +72,9 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer }: WordleProps) {
   const [feedback, setFeedback] = useState<{ text: string; color: string } | null>(null);
   const lockedRef = useRef(false);
   const [bottomPhase, setBottomPhase] = useState<EndSequencePhase>("input");
-  const [endState, setEndState] = useState<{ score: number; won: boolean } | null>(null);
+  const [endState, setEndState] = useState<{ score: number; won: boolean; played: string[] } | null>(null);
+  const [shareLabel, setShareLabel] = useState('Share result');
+  const shareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const endTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Every guess, sent to the guess log on game end / unmount; timed from when the puzzle is shown.
   const [guessLog] = useState(() => createGuessLogger("wordle"));
@@ -79,6 +84,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer }: WordleProps) {
   // abandoned game. endTimerRef always holds whichever end step is still pending.
   useEffect(() => () => {
     if (endTimerRef.current) clearTimeout(endTimerRef.current);
+    if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
     guessLog.flush();
   }, [guessLog]);
 
@@ -92,7 +98,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer }: WordleProps) {
       setBottomPhase("loader");
       endTimerRef.current = setTimeout(() => {
         onGameEnd(points, { inPlace: true, review: { game: "wordle", solution, guesses: played, won } });
-        setEndState({ score: points, won });
+        setEndState({ score: points, won, played });
         setFeedback(null);
         setBottomPhase("score");
       }, LOADER_MS);
@@ -105,6 +111,10 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer }: WordleProps) {
     if (!word) return;
     setSolution(String(word).toUpperCase());
     startRef.current = Date.now();
+    // A new word starts with the Share label at rest (as Contexto's new question does).
+    if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
+    shareTimerRef.current = null;
+    setShareLabel('Share result');
   }, [gameInfo]);
 
   const submitGuess = useCallback(() => {
@@ -168,6 +178,20 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer }: WordleProps) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleKey]);
+
+  // Spoiler-free share (solo daily only: `day` is passed only for a solo daily run, never online): the
+  // share sheet on phones, else the clipboard, and the button reads "Copied!" for a moment. A closed
+  // sheet changes nothing.
+  const onShare = endState && day
+    ? () => {
+        void shareResult(wordleShareText({ guesses: endState.played, solution, won: endState.won, day })).then((outcome) => {
+          if (outcome !== 'copied') return;
+          setShareLabel('Copied!');
+          if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
+          shareTimerRef.current = setTimeout(() => setShareLabel('Share result'), 1800);
+        });
+      }
+    : undefined;
 
   // Best-known status for each letter, for keyboard coloring.
   const letterStatuses = computeLetterStatuses(guesses, submitted, solution);
@@ -246,6 +270,8 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer }: WordleProps) {
               label={endState?.won ? "Solved!" : undefined}
               won={endState?.won}
               onClose={onClose}
+              onShare={onShare}
+              shareLabel={shareLabel}
             />
           }
         />
@@ -260,31 +286,6 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer }: WordleProps) {
       <SubmitGuessPopup show={!!feedback} text={feedback?.text ?? ""} color={feedback?.color ?? "var(--bad)"} />
     </GameFrame>
   );
-}
-
-function gradeGuess(guess: string, solution: string): string[] {
-  const status: string[] = Array(WORD_LENGTH).fill('');
-  if (guess.length !== WORD_LENGTH) return status;
-  const remaining: Record<string, number> = {};
-  for (const ch of solution) remaining[ch] = (remaining[ch] || 0) + 1;
-
-  for (let i = 0; i < WORD_LENGTH; i++) {
-    if (guess[i] === solution[i]) {
-      status[i] = 'correct';
-      remaining[guess[i]]--;
-    }
-  }
-  for (let i = 0; i < WORD_LENGTH; i++) {
-    if (status[i]) continue;
-    const ch = guess[i];
-    if (remaining[ch] > 0) {
-      status[i] = 'present';
-      remaining[ch]--;
-    } else {
-      status[i] = 'absent';
-    }
-  }
-  return status;
 }
 
 const RANK: Record<string, number> = { correct: 3, present: 2, absent: 1 };

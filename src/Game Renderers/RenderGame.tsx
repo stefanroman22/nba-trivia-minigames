@@ -95,6 +95,8 @@ interface RenderGameArgs {
   turn?: unknown;
   onTurnAction?: (a: unknown) => void;
   multiplayer?: boolean;
+  /** Solo daily runs only: the Paris day the server claimed ("YYYY-MM-DD"), for the share text. */
+  day?: string;
   /** Shown only if the board mounts before its code chunk is in: the caller's own loader (the shell's
    *  loading-phase loader solo, OnlineMatch's online), so the wait looks like the loading it follows. */
   fallback?: ReactNode;
@@ -110,6 +112,7 @@ export const renderGame = ({
   turn,
   onTurnAction,
   multiplayer,
+  day,
   fallback,
 }: RenderGameArgs) => {
   switch (gameId) {
@@ -167,6 +170,7 @@ export const renderGame = ({
           onGameEnd={onGameEnd}
           onClose={onClose}
           multiplayer={multiplayer}
+          day={day}
         />
       );
 
@@ -271,6 +275,7 @@ export const renderGame = ({
           gameInfo={gameData as ContextoQuestion[]}
           onGameEnd={onGameEnd}
           onClose={onClose}
+          day={day}
         />
       );
 

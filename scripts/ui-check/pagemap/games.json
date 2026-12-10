@@ -20,6 +20,8 @@
   "scoreActions": { "css": ".playing-wrap .scorepanel-actions" },
   "endPlayAgain": { "css": ".stage-inner button:not(.exit-link):has-text('Play again')" },
   "endCloseGame": { "css": ".stage-inner button:not(.exit-link):has-text('Close game')" },
+  "_endShare": "The daily games' Share result button in the ScorePanel row (ScorePanel.tsx). Its SwapText keeps every label in hidden width ghosts, so has-text matches it while it reads Copied! too.",
+  "endShare": { "css": ".playing-wrap .scorepanel-actions button:has-text('Share result')" },
   "comboInput": { "css": ".playing-wrap .gf-inputrow input[role='combobox']" },
   "confirmBtn": { "css": ".playing-wrap .gf-inputrow button:has-text('Confirm')" },
   "seriesPicks": { "css": ".playing-wrap .gf-board button" },

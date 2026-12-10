@@ -27,6 +27,7 @@
     "test:daily-game": "node --experimental-strip-types scripts/test-daily-game.mjs",
     "test:in-app-browser": "node --experimental-strip-types scripts/test-in-app-browser.mjs",
     "test:daily-countdown": "node --experimental-strip-types scripts/test-daily-countdown.mjs",
+    "test:share-text": "node --experimental-strip-types scripts/test-share-text.mjs",
     "test:session-refresh": "node scripts/test-session-refresh.mjs",
     "test:www-points": "node --experimental-strip-types scripts/test-www-points.mjs",
     "test:game-scoring": "node --experimental-strip-types scripts/test-game-scoring.mjs",
