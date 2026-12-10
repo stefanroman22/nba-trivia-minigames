@@ -5,11 +5,15 @@
   "division": "team",
   "title": "Fan Favorites standings: count from the anonymous roll-ups, not raw answers",
   "why": "Fan Favorites standings fix (keeps each board's per-answer counts in a new anonymous table so the 30-day clean-up can restart): promote it? (a) Yes, as is, with follow-up tickets for the record-of-processing line and for counting only answers that are on the board, so faked answers cannot move a board. This is my recommendation. (b) Yes, but only after this card also counts only on-board answers. (c) No, keep it held. In every case, turning the nightly roll-up and clean-up back on waits until this is on main.",
-  "look": "branch review/fan-favorites-standings-count",
+  "look": "branch review/fan-favorites-standings-count · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/fan-favorites-standings-count",
   "askedAt": "2026-12-10T09:57:57.990Z",
-  "updatedAt": "2026-12-10T09:57:57.990Z",
+  "updatedAt": "2026-12-10T09:58:00.422Z",
   "state": "open",
   "answer": null,
   "priority": "P1",
-  "category": "backend"
+  "category": "backend",
+  "did": "New anonymous model CorrectAnswerStats(game, question_id, answer, count; UniqueConstraint uniq_correct_game_qid_answer; no user id; kept indefinitely) after WrongAnswerStats. Migration trivia/0021_correctanswerstats: auto-generated CreateModel plus a RunPython backfill (BE-6 named exception, noop reverse, apps.get_model only) that folds existing fan-favorites correct=True GuessLog rows with id <= the guess_log RollupWatermark into CorrectAnswerStats per (game, question_id, answer); a no-op without a watermark or such rows. Production's watermark is not 0 (rollup_answers ran there through 2026-10-25), and without the backfill those rows would count nowhere and the next prune would delete them. rollup.run folds fan-favorites correct GuessLog rows into the table in _fold_correct_answers, called from _roll_batch in the same transaction as the guess_log watermark advance (the journal `counted` event carries correct_answers). live_standings() counts via _correct_counts(qid) on the who_would_win.tally() pattern: CorrectAnswerStats rows plus raw correct GuessLog rows with id > guess_log watermark, grouped in the DB. The watermark is re-read after the reads and the reads are redone (3 tries) if a batch landed in between. If it is still moving after that, one final read runs inside transaction.atomic() holding select_for_update on the watermark row (the lock _roll_batch takes), so unverified counts are never returned. Threshold, sort and /100 rescale are unchanged. Docstrings updated (rollup module, fan_favorites module, GuessLog, rollup_answers command). Fix round 1 also added a backfill test and a mid-read retry test, changed the models docstring to say 'kept indefinitely' and moved the timezone import in test_fan_favorites.py up with the other django imports. Checks run after fix round 1: makemigrations --check --dry-run -> No changes detected; manage.py check -> no issues; test trivia.tests.test_rollup + trivia.tests.test_fan_favorites -> 49 OK; bare manage.py test (DATABASE_URL=\"\") -> 1299 tests OK. Some existing tests try outbound connections to the Supabase host and the data CDN, and the proxy refuses them; DATABASE_URL was empty, so every run used the sqlite test DB and production was never reached.",
+  "open": [],
+  "branch": "review/fan-favorites-standings-count",
+  "rounds": 1
 }
