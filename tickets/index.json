@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-10T01:50:00.334Z",
+  "updatedAt": "2026-12-10T01:52:38.097Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -477,25 +477,6 @@
       "doneAt": ""
     },
     {
-      "id": "t-20261207-online-match-the-exit-and-stop-buttons",
-      "title": "Online match: the exit and stop buttons are too small to tap (18 px tall)",
-      "status": "QA",
-      "priority": "P1",
-      "category": "frontend",
-      "difficulty": "trivial",
-      "target": "dev",
-      "source": "browser check 2026-12-07",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/online-match-the-exit-and",
-      "commit": "ab90d19873bdd41dfe2bb3a417f06ebf4c95154f",
-      "model": "sonnet · medium",
-      "createdAt": "2026-12-07T08:36:49.064Z",
-      "updatedAt": "2026-12-10T01:50:00.334Z",
-      "doneAt": ""
-    },
-    {
       "id": "t-20261208-fan-favorites-standings-count-from-the",
       "title": "Fan Favorites standings: count from the anonymous roll-ups, not raw answers",
       "status": "To Do",
@@ -931,6 +912,25 @@
       "createdAt": "2026-12-09T23:33:28.473Z",
       "updatedAt": "2026-12-09T23:33:28.473Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261207-online-match-the-exit-and-stop-buttons",
+      "title": "Online match: the exit and stop buttons are too small to tap (18 px tall)",
+      "status": "Done",
+      "priority": "P1",
+      "category": "frontend",
+      "difficulty": "trivial",
+      "target": "dev",
+      "source": "browser check 2026-12-07",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/online-match-the-exit-and",
+      "commit": "ab90d19873bdd41dfe2bb3a417f06ebf4c95154f",
+      "model": "sonnet · medium",
+      "createdAt": "2026-12-07T08:36:49.064Z",
+      "updatedAt": "2026-12-10T01:52:38.097Z",
+      "doneAt": "2026-12-10T01:52:38.097Z"
     },
     {
       "id": "t-20261207-account-deleting-an-account-on-a-phone",
