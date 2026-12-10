@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-10T10:02:13.182Z",
+  "updatedAt": "2026-12-10T10:04:05.671Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -118,7 +118,7 @@
     {
       "id": "t-20261207-owner-feel-tic-tac-toe-reveal-timing",
       "title": "[owner · feel] Tic-Tac-Toe reveal timing differs from Rule 7.2",
-      "status": "In progress",
+      "status": "QA",
       "priority": "P2",
       "category": "frontend",
       "difficulty": "",
@@ -127,11 +127,11 @@
       "needsOwner": false,
       "paused": false,
       "attempts": 0,
-      "branch": "",
-      "commit": "",
+      "branch": "team/owner-feel-tic-tac-toe-reveal",
+      "commit": "342381eb721f31a38e3c0593d82fb2e0b41f93ee",
       "model": "opus · medium",
       "createdAt": "2026-12-07T08:36:03.544Z",
-      "updatedAt": "2026-12-10T09:58:44.314Z",
+      "updatedAt": "2026-12-10T10:04:05.671Z",
       "doneAt": ""
     },
     {
