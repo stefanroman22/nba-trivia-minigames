@@ -236,9 +236,9 @@ Design: `docs/team/designs/2026-10-02-independent-game-data-publishing.md`.
 One button publishes all nine file-based games: playoff, name-logo, mvps, starting-five,
 fan-favorites (+ the all-players `names` list) and career-path, who-are-ya, tictactoe,
 contexto (+ their `question_names` list). For the question games the run first does the
-question maintenance (re-materialize, retire, top up, minimum gate; formerly
-`maintain-questions.yml`) against the committed `players_curated.json`, in the same DB
-transaction as the build, so a failed gate publishes nothing and rolls the maintenance back.
+question maintenance (re-materialize, retire, top up, minimum gate) against the committed
+`players_curated.json`, in the same DB transaction as the build, so a failed gate publishes
+nothing and rolls the maintenance back.
 Each question is its own content-addressed file (`<game>/<qid>.<sha12>.json`), listed by a
 content-addressed index, so an unchanged question is never re-uploaded or re-downloaded.
 A dry run rolls every DB write back (`--no-commit`). `manage.py publish_game_data_v3
@@ -253,7 +253,7 @@ is retired 30 days after the switch (steps in the design doc, phase 6).
 | What | Where | When |
 |---|---|---|
 | **Publish button** | Actions → **Publish game data** (`publish-game-data.yml`): `games` empty = all (or e.g. `career-path,contexto`), `target` vercel, untick `dry_run` | manually, or triggered by the monthly data refresh |
-| **Question maintenance (hidden games only)** | `maintain-questions.yml`, manual only: refreshes the Supabase snapshot superdraft/imposter and the fallback read | only when the hidden games need new questions |
+| **Questions (hidden games only)** | No workflow: the Supabase snapshot of superdraft/imposter, which is also the site/relay fallback read (above), was last written by `manage.py maintain_questions`, which no workflow or script runs any more. Questions are written only through the question writer (`.claude/skills/nba-question-writer`) in a session the owner starts (CLAUDE.md "Game data"), and it has no superdraft/imposter guide yet, so bringing these games back is an owner decision | never while the games are hidden (nothing runs the old command) |
 | **Freshness alert** | `game-data-freshness.yml` runs `manage.py publish_game_data_v3 --check-only` (no DB writes; question games are materialized from their current rows, no maintenance) and posts one message to Slack `#agent-backend` naming games whose DB data isn't published yet, with a link to the button | daily 06:30 UTC + manual; silent when everything is fresh |
 | **Usage report** | `game-data-usage.yml` runs `backend/scripts/vercel_usage_report.py` and posts to `#agent-backend`: live data version, size of the published set (raw and gzip'd), data deployments this week, link to the Vercel usage dashboard | Mondays 07:00 UTC + manual |
 | **Data refresh** | `data-refresh.yml` (sync → curated → validate → land → supply; see `docs/DATA_PIPELINE.md` "Cloud refresh"), dispatches `publish-game-data.yml` itself | 1st of the month 01:00 UTC + manual |
