@@ -1,7 +1,7 @@
 ---
 id: "t-20261208-delete-the-four-retired-question"
 title: "Delete the four retired question-factory workflows"
-status: "To Do"
+status: "In progress"
 priority: "P2"
 category: "devops"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "sonnet · medium"
 createdAt: "2026-12-08T07:59:31.315Z"
-updatedAt: "2026-12-08T07:59:31.315Z"
+updatedAt: "2026-12-10T01:07:26.186Z"
 doneAt: ""
 ---
 ## Goal
