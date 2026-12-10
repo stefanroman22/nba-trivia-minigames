@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-owner-feel-tic-tac-toe-reveal-timing"
 title: "[owner · feel] Tic-Tac-Toe reveal timing differs from Rule 7.2"
-status: "To Do"
+status: "In progress"
 priority: "P2"
 category: "frontend"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "opus · medium"
 createdAt: "2026-12-07T08:36:03.544Z"
-updatedAt: "2026-12-08T08:19:24.474Z"
+updatedAt: "2026-12-10T09:58:44.314Z"
 doneAt: ""
 ---
 ## Goal
