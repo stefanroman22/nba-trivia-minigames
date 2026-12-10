@@ -14,7 +14,7 @@ branch: ""
 commit: ""
 model: ""
 createdAt: "2026-12-07T08:35:49.748Z"
-updatedAt: "2026-12-07T08:35:49.748Z"
+updatedAt: "2026-12-10T09:58:54.554Z"
 doneAt: ""
 ---
 > Moved from the Notion board on 2026-12-07. Its `findings.json` attachment did not move with it, so verify with the ui-check ids named under Acceptance (`node scripts/ui-check/run.mjs --only "<ids>" --vp all --mode dev`), not with `verify.mjs --from`. It ships to `dev` like any ticket. Two earlier pipeline attempts failed; the reason was not recorded.
