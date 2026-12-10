@@ -69,8 +69,8 @@ interface GuessEntry {
 
 // Opacity-only swap for the end-of-game answer reveal ("?" fades out, the name fades in).
 const REVEAL_FADE = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } };
-const REVEAL_START_MS = 500; // beat after the final board lands
-const REVEAL_STEP_MS = 380; // one cell at a time, row by row
+const REVEAL_START_MS = 300; // beat after the final board lands
+const REVEAL_STEP_MS = 260; // one cell at a time, row by row
 
 /** What one board cell shows and how it behaves (derived per mode by the caller). */
 interface TttBoardCell {
