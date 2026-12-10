@@ -1,0 +1,35 @@
+{
+  "id": "team-20261210T0906Z",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-10T09:06:00.000Z",
+  "finishedAt": "2026-12-10T10:05:00.000Z",
+  "status": "ok",
+  "summary": "2 shipped to dev, 1 held for the owner (Fan Favorites roll-up migration), 1 released (Giannis slot fix needs a network run), 9 left in To Do.",
+  "counts": {
+    "shipped": 2,
+    "held": 1,
+    "failed": 0,
+    "leftTodo": 9
+  },
+  "items": [
+    {
+      "title": "[marketing] Spoiler-free Share result on the daily Wordle and Contexto",
+      "result": "shipped",
+      "ref": "t-20261209-marketing-spoiler-free-share-result-on"
+    },
+    {
+      "title": "[owner · feel] Tic-Tac-Toe reveal timing differs from Rule 7.2",
+      "result": "shipped",
+      "ref": "t-20261207-owner-feel-tic-tac-toe-reveal-timing"
+    },
+    {
+      "title": "Fan Favorites standings: count from the anonymous roll-ups, not raw answers",
+      "result": "held",
+      "ref": "t-20261208-fan-favorites-standings-count-from-the"
+    }
+  ],
+  "needsOwner": 14,
+  "url": null,
+  "notes": []
+}
