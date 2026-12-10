@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-owner-feel-tic-tac-toe-reveal-timing"
 title: "[owner · feel] Tic-Tac-Toe reveal timing differs from Rule 7.2"
-status: "QA"
+status: "Done"
 priority: "P2"
 category: "frontend"
 difficulty: ""
@@ -14,8 +14,8 @@ branch: "team/owner-feel-tic-tac-toe-reveal"
 commit: "342381eb721f31a38e3c0593d82fb2e0b41f93ee"
 model: "opus · medium"
 createdAt: "2026-12-07T08:36:03.544Z"
-updatedAt: "2026-12-10T10:04:05.671Z"
-doneAt: ""
+updatedAt: "2026-12-10T10:07:14.646Z"
+doneAt: "2026-12-10T10:07:14.646Z"
 ---
 ## Goal
 Decide whether the Tic-Tac-Toe end reveal keeps its own pace or follows the pace every other game uses.
