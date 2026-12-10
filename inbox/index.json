@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-10T09:56:30.070Z",
+  "updatedAt": "2026-12-10T09:57:57.990Z",
   "items": [
     {
       "id": "i-20261207-let-the-marketing-scout-open-competitor",
@@ -262,6 +262,21 @@
       "open": [],
       "branch": "review/delete-the-four-retired",
       "rounds": 1
+    },
+    {
+      "id": "i-20261210-fan-favorites-standings-count-from-the",
+      "kind": "held",
+      "ticket": "t-20261208-fan-favorites-standings-count-from-the",
+      "division": "team",
+      "title": "Fan Favorites standings: count from the anonymous roll-ups, not raw answers",
+      "why": "Fan Favorites standings fix (keeps each board's per-answer counts in a new anonymous table so the 30-day clean-up can restart): promote it? (a) Yes, as is, with follow-up tickets for the record-of-processing line and for counting only answers that are on the board, so faked answers cannot move a board. This is my recommendation. (b) Yes, but only after this card also counts only on-board answers. (c) No, keep it held. In every case, turning the nightly roll-up and clean-up back on waits until this is on main.",
+      "look": "branch review/fan-favorites-standings-count",
+      "askedAt": "2026-12-10T09:57:57.990Z",
+      "updatedAt": "2026-12-10T09:57:57.990Z",
+      "state": "open",
+      "answer": null,
+      "priority": "P1",
+      "category": "backend"
     },
     {
       "id": "i-20261207-owner-legal-privacy-page-says-photo",
