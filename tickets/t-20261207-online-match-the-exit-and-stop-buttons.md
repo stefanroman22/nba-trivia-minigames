@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-online-match-the-exit-and-stop-buttons"
 title: "Online match: the exit and stop buttons are too small to tap (18 px tall)"
-status: "To Do"
+status: "In progress"
 priority: "P1"
 category: "frontend"
 difficulty: "trivial"
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "sonnet · medium"
 createdAt: "2026-12-07T08:36:49.064Z"
-updatedAt: "2026-12-07T08:36:49.064Z"
+updatedAt: "2026-12-10T01:07:23.625Z"
 doneAt: ""
 ---
 ## Goal
