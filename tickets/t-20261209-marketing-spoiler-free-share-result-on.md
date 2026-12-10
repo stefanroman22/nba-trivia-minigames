@@ -1,7 +1,7 @@
 ---
 id: "t-20261209-marketing-spoiler-free-share-result-on"
 title: "[marketing] Spoiler-free \"Share result\" on the daily Wordle and Contexto"
-status: "QA"
+status: "Done"
 priority: "P1"
 category: "frontend"
 difficulty: "standard"
@@ -14,8 +14,8 @@ branch: "team/marketing-spoiler-free-share"
 commit: "6d78cc836d7f579f488189c3b61bfb0da3a95555"
 model: "sonnet · medium"
 createdAt: "2026-12-09T23:33:26.634Z"
-updatedAt: "2026-12-10T09:53:26.770Z"
-doneAt: ""
+updatedAt: "2026-12-10T09:56:30.070Z"
+doneAt: "2026-12-10T09:56:30.070Z"
 ---
 ## Goal
 A player who finishes today's Wordle or Contexto can share a spoiler-free result with one tap, and the link in it brings a friend to the same daily game. Daily games grow through group chats, where the shared grid is the advert; today no visible game can share anything, so every finished daily game ends without a way to tell anyone.
