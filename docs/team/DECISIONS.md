@@ -1478,3 +1478,8 @@ security ticket says what to fix, not how to abuse it. Every scheduled run is no
 `team-state`; Vercel is told not to build that branch. A question waits until the next report session
 instead of pinging him at once. The agent decides more by itself, bounded by the owner-only list, the
 daily caps and the switch `ownerGate.autoPromote`.
+
+## 2026-12-09 — Classify: fan-favorites-standings-count (standard/opus vs hard/design round)
+Context: card adds a roll-up table (migration) so Fan Favorites standings survive the 30-day answer prune. The rubric lists migrations under hard, but the card names the exact pattern (`who_would_win.py` `tally()`: roll-up counts plus raw rows above the `guess_log` watermark), the files, and testable done-checks; it touches one area (backend).
+Decision: standard, risk high (retention / migration / owner-only surface), engineModel opus (risk high), planModel sonnet, no design round. Close call: hard with a fable design round; rejected because the pattern already exists and the design questions (table shape, watermark rule) are answered in the card. The migration is held for the owner at review either way.
+Consequences: if the engine fails on watermark double-counting, the fix loop escalates to a design round.
