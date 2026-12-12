@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-12T01:10:34.265Z",
+  "updatedAt": "2026-12-12T01:10:36.126Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -911,6 +911,25 @@
       "model": "",
       "createdAt": "2026-12-12T01:10:34.265Z",
       "updatedAt": "2026-12-12T01:10:34.265Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261212-declined-a-second-streak-freeze-or-a",
+      "title": "[declined] A second streak freeze or a repair after a missed day",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "backend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "marketing proposal P-05",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-12T01:10:36.126Z",
+      "updatedAt": "2026-12-12T01:10:36.126Z",
       "doneAt": ""
     },
     {
