@@ -1,6 +1,6 @@
 ---
 id: "t-20261207-hidden-games-must-end-in-place-before"
-title: "Hidden games must end in place before they are un-hidden (Bingo, PackFive, Imposter)"
+title: "[declined] Hidden games must end in place before they are un-hidden (Bingo, PackFive, Imposter)"
 status: "Backlog"
 priority: "P2"
 category: "frontend"
@@ -14,7 +14,7 @@ branch: ""
 commit: ""
 model: ""
 createdAt: "2026-12-07T08:36:12.073Z"
-updatedAt: "2026-12-07T08:36:12.073Z"
+updatedAt: "2026-12-12T01:10:51.488Z"
 doneAt: ""
 ---
 ## Goal

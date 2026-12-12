@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-12T01:10:49.673Z",
+  "updatedAt": "2026-12-12T01:10:51.488Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -174,7 +174,7 @@
     },
     {
       "id": "t-20261207-hidden-games-must-end-in-place-before",
-      "title": "Hidden games must end in place before they are un-hidden (Bingo, PackFive, Imposter)",
+      "title": "[declined] Hidden games must end in place before they are un-hidden (Bingo, PackFive, Imposter)",
       "status": "Backlog",
       "priority": "P2",
       "category": "frontend",
@@ -188,7 +188,7 @@
       "commit": "",
       "model": "",
       "createdAt": "2026-12-07T08:36:12.073Z",
-      "updatedAt": "2026-12-07T08:36:12.073Z",
+      "updatedAt": "2026-12-12T01:10:51.488Z",
       "doneAt": ""
     },
     {
