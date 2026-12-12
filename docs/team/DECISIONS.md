@@ -1486,3 +1486,10 @@ vs standard/sonnet. Sonnet won because the edit is not only two cron lines: the 
 ("daily", "tomorrow's run tries again") and the testers/logic-check docs must be reworded to stay true, and the
 grep-based done-checks need judgment about which "daily" lines (the daily smoke) are out of scope.
 Consequences: held for the owner at review (workflow files); no motion or unknown-cause bug, so no opus.
+
+## 2026-12-12 — Classify: search titles for Guess the MVP and Career Path (t-20261209-marketing-search-titles-that-say-nba)
+Context: an optional `seoTitle` on the game entry type, read by `generateMetadata`, set for two games; two title strings to write.
+Decision: trivial / sonnet / risk low, no design round. Close call: trivial/haiku vs trivial/sonnet. Sonnet won because the
+two titles are copy that has to be written (keyword-map phrase first, 30 to 60 characters with the suffix, accurate to a game
+that covers several awards) and the change adds a fallback branch across three files; no motion, no unknown-cause bug, so no opus.
+Consequences: OP-01/OP-02 and `npm run check:seo` are the gate; the visible names stay untouched.
