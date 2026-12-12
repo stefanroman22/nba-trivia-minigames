@@ -1,0 +1,15 @@
+{
+  "id": "i-20261212-run-the-game-data-freshness-check",
+  "kind": "held",
+  "ticket": "t-20261208-run-the-game-data-freshness-check",
+  "division": "team",
+  "title": "Run the game-data freshness check weekly and the live logic probes twice a day",
+  "why": "Ship the schedule change to dev as it is: the freshness check on Mondays 06:30 UTC with one cron, and the live probes at 06:00 and 18:00 UTC? Or first add a backup Monday cron to the freshness check (for example 30 12 * * 1), so a dropped trigger does not cost two weeks?",
+  "look": "branch review/run-the-game-data-freshness",
+  "askedAt": "2026-12-12T01:39:02.422Z",
+  "updatedAt": "2026-12-12T01:39:02.422Z",
+  "state": "open",
+  "answer": null,
+  "priority": "P2",
+  "category": "devops"
+}

@@ -1,1 +1,2 @@
 {"at":"2026-12-12T01:15:57.573Z","by":"pipeline","kind":"claim","text":"started · sonnet · medium"}
+{"at":"2026-12-12T01:39:02.422Z","by":"pipeline","kind":"hold","text":"🟡 held for the owner on review/run-the-game-data-freshness: Ship the schedule change to dev as it is: the freshness check on Mondays 06:30 UTC with one cron, and the live probes at 06:00 and 18:00 UTC? Or first add a backup Monday cron to the freshness check (for example 30 12 * * 1), so a dropped trigger does not cost two weeks?","branch":"review/run-the-game-data-freshness"}
