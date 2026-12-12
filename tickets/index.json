@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-12T01:06:20.093Z",
+  "updatedAt": "2026-12-12T01:10:32.386Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -873,6 +873,25 @@
       "model": "",
       "createdAt": "2026-12-09T23:33:28.473Z",
       "updatedAt": "2026-12-09T23:33:28.473Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261212-a-random-no-points-round-after-today-s",
+      "title": "A random no-points round after today's Wordle or Contexto is finished",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "fullstack",
+      "difficulty": "",
+      "target": "dev",
+      "source": "marketing proposal P-04",
+      "needsOwner": true,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-12T01:10:32.386Z",
+      "updatedAt": "2026-12-12T01:10:32.386Z",
       "doneAt": ""
     },
     {
