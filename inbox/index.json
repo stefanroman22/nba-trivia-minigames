@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-12T04:13:05.196Z",
+  "updatedAt": "2026-12-12T04:13:08.147Z",
   "items": [
     {
       "id": "i-20261207-let-the-marketing-scout-open-competitor",
@@ -339,6 +339,19 @@
       "open": [],
       "branch": "review/run-the-game-data-freshness",
       "rounds": 1
+    },
+    {
+      "id": "i-20261212-revoke-2-leaked-credentials-at-the",
+      "kind": "question",
+      "ticket": null,
+      "division": "security",
+      "title": "Revoke 2 leaked credentials at the provider",
+      "why": "The weekly security scan found 2 credentials in the public repository; only you can revoke and replace them (the provider and file are in the private security state, and the files are named in ticket t-20261212-security-weekly-scan-2026-12-12-38-new). Answer here once done.",
+      "look": null,
+      "askedAt": "2026-12-12T04:13:08.147Z",
+      "updatedAt": "2026-12-12T04:13:08.147Z",
+      "state": "open",
+      "answer": null
     },
     {
       "id": "i-20261207-owner-legal-privacy-page-says-photo",
