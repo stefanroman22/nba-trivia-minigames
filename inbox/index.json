@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-12T01:11:21.106Z",
+  "updatedAt": "2026-12-12T01:11:23.028Z",
   "items": [
     {
       "id": "i-20261207-let-the-marketing-scout-open-competitor",
@@ -292,6 +292,19 @@
       "look": "docs/marketing/proposals.md",
       "askedAt": "2026-12-12T01:11:21.106Z",
       "updatedAt": "2026-12-12T01:11:21.106Z",
+      "state": "open",
+      "answer": null
+    },
+    {
+      "id": "i-20261212-small-follow-ups-from-the-2026-12-07",
+      "kind": "question",
+      "ticket": "t-20261207-small-follow-ups-from-the-2026-12-07",
+      "division": "team",
+      "title": "Small fixes batch: make Starting Five ignore a name already tried, like Fan Favorites, and keep the daily lock as is?",
+      "why": "I would build the batch with Starting Five matching Fan Favorites (no life lost on a repeat) and keep one daily play per account or device, so nobody farms points with a second account. Your yes settles both; the guest throttle change in Django settings will still wait for your merge.",
+      "look": null,
+      "askedAt": "2026-12-12T01:11:23.028Z",
+      "updatedAt": "2026-12-12T01:11:23.028Z",
       "state": "open",
       "answer": null
     },
