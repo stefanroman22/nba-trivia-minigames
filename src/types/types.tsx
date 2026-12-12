@@ -237,6 +237,8 @@ export interface Game {
   description: string;
   /** 120-160 character search description (meta description, llms.txt); falls back to `description`. */
   seoDescription?: string;
+  /** Search-result title (page title, Open Graph, Twitter), starting with the game's keyword-map primary phrase; falls back to `name`. The root template appends ` | Swish Quest`. */
+  seoTitle?: string;
   /** Short uppercase category label shown on the card pill and game chip. */
   tag: string;
   instruction: string;

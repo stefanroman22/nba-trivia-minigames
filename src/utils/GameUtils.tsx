@@ -144,6 +144,7 @@ export const games: Game[] = [
   {
     id: "guess-mvps",
     name: "Guess the MVP",
+    seoTitle: "NBA MVP Quiz: Guess the Award Winners",
     tag: "LEGENDS",
     description: "Every season had a king. Name him.",
     seoDescription: "Name the NBA MVP, Finals MVP or other award winner for each season shown. Five seasons, 20 points per correct answer. A free NBA awards trivia quiz.",
@@ -339,6 +340,7 @@ export const games: Game[] = [
   {
     id: "career-path",
     name: "Career Path Challenge",
+    seoTitle: "NBA Career Path Quiz: Guess the Player",
     tag: "JOURNEY",
     description: "Whose career path is this?",
     seoDescription: "Name the NBA player from his career path, revealed team by team with years, games and points per game. Fewer misses, more points.",

@@ -25,10 +25,11 @@ export async function generateMetadata({ params }: { params: Promise<{ game: str
   const entry = games.find((g) => g.urlPath === `/${game}`);
   if (!entry) return {};
   const description = entry.seoDescription ?? entry.description;
-  const title = `${entry.name} | ${SITE_NAME}`;
+  const pageTitle = entry.seoTitle ?? entry.name;
+  const title = `${pageTitle} | ${SITE_NAME}`;
   // Share images come from ./opengraph-image.tsx and ./twitter-image.tsx (generated per game).
   return {
-    title: entry.name,
+    title: pageTitle,
     description,
     alternates: { canonical: entry.urlPath },
     openGraph: { type: "website", siteName: SITE_NAME, locale: "en_US", url: entry.urlPath, title, description },
