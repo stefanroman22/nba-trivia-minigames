@@ -1,0 +1,8 @@
+{
+  "notes": [
+    {
+      "at": "2026-12-12T02:17:10.585Z",
+      "text": "Cloud routine sandbox blocks nba-minigames-data.vercel.app: game-page QA (e.g. Fan Favorites card) fails with an empty board whatever the diff; run such cards locally or allow the host"
+    }
+  ]
+}
