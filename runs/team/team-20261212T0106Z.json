@@ -1,0 +1,40 @@
+{
+  "id": "team-20261212T0106Z",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-12T01:06:00.000Z",
+  "finishedAt": "2026-12-12T02:18:00.000Z",
+  "status": "partial",
+  "summary": "1 shipped to dev, 1 held for the owner, 1 failed at QA (cloud sandbox cannot reach the game-data host), 8 left in To Do.",
+  "counts": {
+    "shipped": 1,
+    "held": 1,
+    "failed": 1,
+    "leftTodo": 8
+  },
+  "items": [
+    {
+      "title": "SEO agent: weekly research of SEO and GEO, competitors and new ways to grow traffic",
+      "result": "shipped",
+      "ref": "t-20261208-seo-agent-weekly-research-of-seo-and"
+    },
+    {
+      "title": "Run the game-data freshness check weekly and the live logic probes twice a day",
+      "result": "held",
+      "ref": "t-20261208-run-the-game-data-freshness-check"
+    },
+    {
+      "title": "UI: Fan Favorites: 'Giannis Antetokounmpo' is cut with an ellipsis in its revealed slot at phone-414",
+      "result": "failed",
+      "ref": "t-20261207-ui-fan-favorites-giannis-antetokounmpo"
+    }
+  ],
+  "needsOwner": 18,
+  "url": null,
+  "notes": [
+    {
+      "at": "2026-12-12T02:17:10.585Z",
+      "text": "Cloud routine sandbox blocks nba-minigames-data.vercel.app: game-page QA (e.g. Fan Favorites card) fails with an empty board whatever the diff; run such cards locally or allow the host"
+    }
+  ]
+}
