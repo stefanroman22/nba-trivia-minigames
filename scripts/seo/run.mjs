@@ -13,8 +13,10 @@
 //      gsc-analytics-pq.json when step 3 wrote it → onpage.json, onpage-summary.md, queries-summary.md (private)
 //   4. ledger merge (audit + inspections) → ledger-summary.md
 //   5. the seo agent: claude -p --model <--agent-model> (prompt on stdin, the process tree killed after
-//      --agent-timeout-sec) writes findings.json, REPORT.md and docs/seo/owner-actions.md; that file, when it changed and
-//      this is not --dry-run, is committed and pushed to dev. A failed / skipped agent → placeholder REPORT.md and the
+//      --agent-timeout-sec) judges the run, then does the weekly research (skill seo-research: RS ideas, every run, never
+//      gated), and writes findings.json, REPORT.md, docs/seo/owner-actions.md and docs/seo/research.md; those two files,
+//      when they changed and this is not --dry-run, are committed and pushed to dev (research.md only when researchGuard
+//      finds no Search Analytics figure or run query in it). A failed / skipped agent → placeholder REPORT.md and the
 //      run record says the judgement did not run; the run goes on. The agent's env holds no secret (SECRET_ENV). When
 //      owner-actions.md changed, one inbox item tells the owner to look at it (docs/team/BOARD.md, needs-you)
 //   6. board tickets (board-push.mjs, only with a findings.json; a ticket holding Search Console query data is refused:
@@ -44,12 +46,12 @@ import { ROOT, uicHome } from '../check-core/lib/home.mjs';
 import { DEFAULT_BRANCH } from '../check-core/lib/state-store.mjs';
 import { newRunId, runAudit } from './audit.mjs';
 import { cli as indexnowCli } from './indexnow.mjs';
-import { cliClient, privateQueries, pushFindings } from './board-push.mjs';
+import { cliClient, leakedQuery, privateQueries, publicPaths, pushFindings } from './board-push.mjs';
 import { allFailures as onpageFailures, cli as onpageCli } from './onpage.mjs';
 import { loadConfig } from './lib/config.mjs';
 import { allFailures, writeDigest } from './lib/digest.mjs';
 import { DEFAULT_UA, fetcher as makeFetcher } from './lib/fetcher.mjs';
-import { GSC_CHECK, OP_NO_CARD, findingsPath, fingerprintOf, readFindings, validateFindings } from './lib/findings.mjs';
+import { GSC_CHECK, OP_NO_CARD, RS_CHECK, findingsPath, fingerprintOf, readFindings, validateFindings } from './lib/findings.mjs';
 import { credentialsFromEnv, tokenSource } from './lib/google-auth.mjs';
 import { gscClient } from './lib/gsc-client.mjs';
 import { applyAudit, applyDecisions, applyInspections, baselineFrom, summary } from './lib/ledger.mjs';
@@ -62,6 +64,11 @@ const CI = process.env.GITHUB_ACTIONS === 'true';
 const MODEL_RE = /^[\w.[\]-]+$/; // it reaches a shell command line on Windows
 const HISTORY_MAX = 52;
 const OWNER_ACTIONS_REL = 'docs/seo/owner-actions.md';
+/** The research notes the agent keeps (skill seo-research): committed like owner-actions.md, never with private data. */
+export const RESEARCH_REL = 'docs/seo/research.md';
+/** The repo files a weekly run may commit to dev, in commit order. */
+const SEO_DOC_RELS = [OWNER_ACTIONS_REL, RESEARCH_REL];
+const repoFile = (rel) => path.join(ROOT, ...rel.split('/'));
 const REJECTED = 'owner actions: push rejected, file left in the run artifact';
 export const SECRET_ENV = ['GOOGLE_SEO_CLIENT_ID', 'GOOGLE_SEO_CLIENT_SECRET', 'GOOGLE_SEO_REFRESH_TOKEN', 'TEAM_STATE_TOKEN', 'CHECKS_STATE_TOKEN', 'PSI_API_KEY'];
 export const SETUP_ACTION = { action: 'Set up Search Console access', clickPath: 'docs/seo/README.md → Owner setup' };
@@ -114,10 +121,31 @@ export function parseArgs(argv) {
   return o;
 }
 
-/** The agent's prompt; `onpage` (--areas indexing,onpage) adds the seo-onpage skill. */
+/** The agent's prompt; `onpage` (--areas indexing,onpage) adds the seo-onpage skill; seo-research (the weekly research) always comes last. */
 export const agentPrompt = (runDir, site, { onpage = false } = {}) => (onpage
-  ? `Load the seo skill, then the seo-indexing skill, then the seo-onpage skill. Run dir: ${runDir}. Site: ${site}. Write ${runDir}/findings.json and docs/seo/owner-actions.md per the skills. Return ≤ 10 lines.`
-  : `Load the seo skill, then the seo-indexing skill. Run dir: ${runDir}. Site: ${site}. Write ${runDir}/findings.json and docs/seo/owner-actions.md per the skill. Return ≤ 10 lines.`);
+  ? `Load the seo skill, then the seo-indexing skill, then the seo-onpage skill, then the seo-research skill. Run dir: ${runDir}. Site: ${site}. Write ${runDir}/findings.json, ${OWNER_ACTIONS_REL} and ${RESEARCH_REL} per the skills. Return ≤ 10 lines.`
+  : `Load the seo skill, then the seo-indexing skill, then the seo-research skill. Run dir: ${runDir}. Site: ${site}. Write ${runDir}/findings.json, ${OWNER_ACTIONS_REL} and ${RESEARCH_REL} per the skills. Return ≤ 10 lines.`);
+
+/** RS findings the run proposes: research ideas decided `card` (a ticket) or `owner` (an owner action). */
+export const ideasProposed = (findings) => (findings ?? []).filter((f) => f.check === RS_CHECK && ['card', 'owner'].includes(f.decision)).length;
+
+/** A Search Analytics figure ("12 impressions", "1 click", "1,204 clicks", "CTR 2.1 %", "position: 8"): never in the public research notes. */
+const FIGURE_RE = /\b[0-9][0-9,.]*\s*(impressions?|clicks?)\b|\b(ctr|position)\b\W{0,3}[0-9]/i;
+/**
+ * Why `file` (docs/seo/research.md) must not be committed, or null: it holds a Search Analytics figure or one of the
+ * run's private Search Console queries (board-push.mjs privateQueries/leakedQuery, the board's own guard). The reason
+ * never repeats the matched text. A missing file → null.
+ */
+export function researchGuard(file, runDir) {
+  if (!file || !existsSync(file)) return null;
+  const t = readFileSync(file, 'utf8');
+  if (FIGURE_RE.test(t)) return 'it holds a Search Analytics figure';
+  if (leakedQuery(t, privateQueries(runDir), { publicPaths: publicPaths(runDir) })) return 'it holds a Search Console query of this run';
+  return null;
+}
+
+/** ownerActionsChanged()'s answer → the changed repo paths (true: owner-actions.md alone, as before research.md). */
+const changedRels = (v) => (v === true ? [OWNER_ACTIONS_REL] : Array.isArray(v) ? SEO_DOC_RELS.filter((r) => v.includes(r)) : []);
 
 /** The agent's env: `env` without any secret (SECRET_ENV and every GOOGLE_SEO_*), plus claude -p's background-task ceiling. */
 export function agentEnv(env) {
@@ -196,7 +224,8 @@ function placeholderReport({ runId, site, why, runDir }) {
 /**
  * One weekly run (the order in the header). `o`: parseArgs() plus `home`. `deps` (all injectable): { now, log, toLog?,
  * env, config, credentials, ledgerStore: { acquire, pull, push, release }, audit, gsc, onpage, runAgent, ownerActionsFile,
- * ownerActionsChanged, commitOwnerActions, boardPush, ownerItem, indexnow, record }.
+ * researchFile?, ownerActionsChanged (→ the changed repo docs, or true for owner-actions.md alone), resetResearch?,
+ * commitOwnerActions({ runId, rels }), boardPush, ownerItem, indexnow, record }.
  * → { code, skipped, state, line } (code: 1 when any step could not do its job, else 0).
  */
 export async function runWeekly(o, deps) {
@@ -214,7 +243,7 @@ export async function runWeekly(o, deps) {
   const previousFile = path.join(runDir, 'ledger-previous.json');
   const reportFile = path.join(runDir, 'REPORT.md');
   const s = {
-    runId, site, urls: 0, indexed: 0, notIndexed: 0, auditFails: 0, cards: { new: 0, seen: 0 }, ownerActions: 0,
+    runId, site, urls: 0, indexed: 0, notIndexed: 0, auditFails: 0, cards: { new: 0, seen: 0 }, ownerActions: 0, ideas: 0,
     durationMs: 0, judgementNeeded: false, failures: [], filed: [],
   };
   const fail = (step, e) => { const m = `${step}: ${firstLine(e)}`; log(m); s.failures.push(m); };
@@ -289,6 +318,7 @@ export async function runWeekly(o, deps) {
       if (!why && !existsSync(findingsPath(runDir))) why = 'the agent wrote no findings.json';
       if (!why && !existsSync(reportFile)) why = 'the agent wrote no REPORT.md';
       if (why) { s.judgementNeeded = true; log(`judgement needed: ${why}`); }
+      else if (!/^## Research\b/m.test(readFileSync(reportFile, 'utf8'))) log('research: REPORT.md has no "## Research" section');
       if (!existsSync(reportFile)) writeFileSync(reportFile, placeholderReport({ runId, site, why, runDir }));
       await ownerActionsStep();
 
@@ -297,8 +327,11 @@ export async function runWeekly(o, deps) {
       try { doc = readFindings(runDir); } catch { readable = false; fail('findings', 'findings.json is not JSON'); }
       if (!creds && readable) { doc = withSetupAction(doc, { runId, site }); writeJson(findingsPath(runDir), doc); }
       if (doc && !validateFindings(doc).length) {
-        ledger = applyDecisions(ledger, doc.findings, runId);
+        // An RS idea is no verdict on its URLs: the per-URL ledger decisions come from the audit and Search Console only.
+        ledger = applyDecisions(ledger, doc.findings.filter((f) => f.check !== RS_CHECK), runId);
         s.ownerActions = doc.findings.filter((f) => f.decision === 'owner').length;
+        // counted from findings.json whatever the agent's exit, as ownerActions: the same findings become the tickets
+        s.ideas = ideasProposed(doc.findings);
       }
 
       // 6. Board tickets.
@@ -363,7 +396,11 @@ export async function runWeekly(o, deps) {
   }
   return { code: s.failures.length ? 1 : 0, skipped: false, state: s, line };
 
-  /** The agent → null when it ran and exited 0, else why it did not judge. Never throws. */
+  /**
+   * The agent → null when it ran and exited 0, else why it did not judge. Never throws.
+   * The weekly research runs on every run: any "nothing to judge" gate must leave this call alone (ticket: SEO weekly
+   * gate); a clean run (no audit failure, no Search Console verdict to judge) still calls the agent, for seo-research.
+   */
   async function agentStep() {
     if (!o.agents) return 'the agent did not run (--agents off)';
     try {
@@ -377,26 +414,43 @@ export async function runWeekly(o, deps) {
     }
   }
 
-  /** docs/seo/owner-actions.md → the run dir; committed and pushed to dev when it changed (never on --dry-run). */
+  /**
+   * docs/seo/owner-actions.md and docs/seo/research.md → the run dir; the changed ones committed and pushed to dev in one
+   * commit (never on --dry-run). research.md is left out, and reset to HEAD's, when researchGuard finds private data in it.
+   */
   async function ownerActionsStep() {
     if (existsSync(d.ownerActionsFile)) copyFileSync(d.ownerActionsFile, path.join(runDir, 'owner-actions.md'));
+    if (d.researchFile && existsSync(d.researchFile)) copyFileSync(d.researchFile, path.join(runDir, 'research.md'));
     if (dry) return;
-    let changed = false;
-    try { changed = await d.ownerActionsChanged(); } catch (e) { log(`owner actions: ${firstLine(e)}`); }
-    if (!changed) return;
+    let changed = [];
+    try { changed = changedRels(await d.ownerActionsChanged()); } catch (e) { log(`owner actions: ${firstLine(e)}`); }
+    if (changed.includes(RESEARCH_REL)) {
+      let why = null;
+      try { why = researchGuard(d.researchFile, runDir); } catch (e) { why = `the check failed (${firstLine(e)})`; }
+      if (why) {
+        changed = changed.filter((r) => r !== RESEARCH_REL);
+        try { await d.resetResearch?.(); } catch (e) { toLog(`  research notes: reset failed: ${firstLine(e)}`); }
+        log(`research notes: not committed (${why})`);
+      }
+    }
+    if (!changed.length) return;
+    const owner = changed.includes(OWNER_ACTIONS_REL);
+    const what = owner ? (changed.length > 1 ? 'owner actions and research notes' : 'owner actions') : 'research notes';
+    const rejected = owner ? REJECTED.replace('owner actions', what) : `${what}: push rejected, not committed (copy in the run dir)`;
     let pushed = false;
     try {
-      const r = await d.commitOwnerActions({ runId });
+      const r = await d.commitOwnerActions({ runId, rels: changed });
       pushed = r?.status === 'pushed';
-      if (pushed) log('owner actions: committed and pushed to dev');
-      else if (r?.status === 'skipped') log(`owner actions: ${r.why}, file left in the run artifact`);
-      else log(REJECTED);
+      if (pushed) log(`${what}: committed and pushed to dev`);
+      else if (r?.status === 'skipped') log(`${what}: ${r.why}, ${owner ? 'file left in the run artifact' : 'copy in the run dir'}`);
+      else log(rejected);
     } catch (e) {
-      log(REJECTED);
+      log(rejected);
       toLog(`  ${firstLine(e)}`);
     }
-    // the one thing the owner must look at: what changed in his to-do list (on dev, or in this run's artifact)
-    if (o.board === 'live') {
+    // the one thing the owner must look at: what changed in his to-do list (on dev, or in this run's artifact);
+    // research notes alone are no to-do: no inbox item
+    if (owner && o.board === 'live') {
       try { await d.ownerItem({ runId, pushed }); } catch (e) { log(`owner actions: inbox item not written (${firstLine(e)})`); }
     }
   }
@@ -509,24 +563,30 @@ function toolingGit(token) {
 }
 
 /**
- * Commits docs/seo/owner-actions.md and pushes HEAD to dev (plain push, never force). When dev moved during the run
- * (the team pipeline ships to it unattended), HEAD is fast-forwarded to origin/dev first: the file's new content is
- * kept in memory, the file reset to HEAD's, `git merge --ff-only FETCH_HEAD`, the content written back (no stash in
- * this repo's worktrees). Only from a checkout whose HEAD is then origin/dev (the workflow's fresh dev checkout):
- * pushing another branch's HEAD to dev would ship its commits. `git` and `file` are injectable (tests).
+ * Commits the run's repo docs (`rels`: default docs/seo/owner-actions.md and docs/seo/research.md; a bare `file`, as
+ * before research.md, means owner-actions.md alone at that path) in one commit and pushes HEAD to dev (plain push,
+ * never force). Message `seo: owner actions <runId>`, `seo: research <runId>` or `seo: owner actions and research
+ * <runId>`. When dev moved during the run (the team pipeline ships to it unattended), HEAD is fast-forwarded to
+ * origin/dev first: each file's new content is kept in memory, the file reset to HEAD's, `git merge --ff-only
+ * FETCH_HEAD`, the contents written back (no stash in this repo's worktrees). Only from a checkout whose HEAD is then
+ * origin/dev (the workflow's fresh dev checkout): pushing another branch's HEAD to dev would ship its commits. `git`,
+ * `file` and `paths` ({ rel: absolute path }) are injectable (tests).
  */
-export function commitOwnerActions({ runId, token, toLog, git = toolingGit(token), file = path.join(ROOT, ...OWNER_ACTIONS_REL.split('/')) }) {
+export function commitOwnerActions({ runId, token, toLog, git = toolingGit(token), file = null, rels = file ? [OWNER_ACTIONS_REL] : SEO_DOC_RELS, paths = {} }) {
+  const abs = (rel) => paths[rel] ?? (rel === OWNER_ACTIONS_REL && file ? file : repoFile(rel));
   const fetched = git(['fetch', '--quiet', 'origin', 'dev']);
   if (fetched.status !== 0) return { status: 'skipped', why: 'git fetch origin dev failed' };
   const rev = (ref) => String(git(['rev-parse', ref]).stdout || '').trim();
   const head = rev('HEAD');
   if (!head) return { status: 'skipped', why: 'the tooling checkout is not at origin/dev, not committed' };
   if (head !== rev('FETCH_HEAD')) {
-    const content = existsSync(file) ? readFileSync(file) : null;
-    rmSync(file, { force: true });
-    git(['checkout', '--quiet', 'HEAD', '--', OWNER_ACTIONS_REL]); // fails harmlessly when HEAD has no such file
+    const kept = rels.map((rel) => [rel, existsSync(abs(rel)) ? readFileSync(abs(rel)) : null]);
+    for (const [rel] of kept) {
+      rmSync(abs(rel), { force: true });
+      git(['checkout', '--quiet', 'HEAD', '--', rel]); // one path per call: fails harmlessly when HEAD has no such file
+    }
     const ff = git(['merge', '--ff-only', '--quiet', 'FETCH_HEAD']);
-    if (content === null) rmSync(file, { force: true }); else writeFileSync(file, content);
+    for (const [rel, content] of kept) { if (content === null) rmSync(abs(rel), { force: true }); else writeFileSync(abs(rel), content); }
     if (ff.status !== 0) {
       toLog(`${ff.stdout || ''}${ff.stderr || ''}`.trim());
       return { status: 'skipped', why: 'the fast-forward to origin/dev failed, not committed' };
@@ -535,7 +595,10 @@ export function commitOwnerActions({ runId, token, toLog, git = toolingGit(token
   if (git(['merge-base', '--is-ancestor', 'HEAD', 'FETCH_HEAD']).status !== 0) {
     return { status: 'skipped', why: 'the tooling checkout is not at origin/dev, not committed' };
   }
-  for (const args of [['add', '--', OWNER_ACTIONS_REL], ['commit', '--quiet', '-m', `seo: owner actions ${runId}`, '--', OWNER_ACTIONS_REL]]) {
+  const owner = rels.includes(OWNER_ACTIONS_REL);
+  const research = rels.includes(RESEARCH_REL);
+  const message = `seo: ${owner && research ? 'owner actions and research' : research ? 'research' : 'owner actions'} ${runId}`;
+  for (const args of [['add', '--', ...rels], ['commit', '--quiet', '-m', message, '--', ...rels]]) {
     const r = git(args);
     if (r.status !== 0) throw new Error(`git ${args[0]} failed: ${String(r.stderr || r.stdout).trim().split('\n').pop()}`);
   }
@@ -553,7 +616,7 @@ function boardStep({ runDir, dryRun, log }) {
   try { doc = readFindings(runDir); } catch { return { errors: ['findings.json is not JSON'] }; }
   const errors = validateFindings(doc);
   if (errors.length) { for (const e of errors) log(`board-push: invalid findings.json: ${e}`); return { errors }; }
-  return { results: pushFindings(doc, cliClient(), { dryRun, log, privateQueries: privateQueries(runDir) }) };
+  return { results: pushFindings(doc, cliClient(), { dryRun, log, privateQueries: privateQueries(runDir), publicPaths: publicPaths(runDir) }) };
 }
 
 const REPO = process.env.GITHUB_REPOSITORY || 'stefanroman22/nba-trivia-minigames';
@@ -583,9 +646,15 @@ export function defaultDeps(o, { home, log, toLog, token }) {
     gsc: (a) => searchConsoleStep({ ...a, config }),
     onpage: (a) => onpageStep({ ...a, env: process.env, toLog }),
     runAgent: (a) => runClaude({ ...a, claude, log, toLog }),
-    ownerActionsFile: path.join(ROOT, ...OWNER_ACTIONS_REL.split('/')),
-    ownerActionsChanged: () => String(spawnSync('git', ['status', '--porcelain', '--', OWNER_ACTIONS_REL], { cwd: ROOT, encoding: 'utf8', windowsHide: true }).stdout || '').trim() !== '',
-    commitOwnerActions: ({ runId }) => commitOwnerActions({ runId, token, toLog }),
+    ownerActionsFile: repoFile(OWNER_ACTIONS_REL),
+    researchFile: repoFile(RESEARCH_REL),
+    // → the changed repo docs (owner-actions.md, research.md), from `git status --porcelain`
+    ownerActionsChanged: () => SEO_DOC_RELS.filter((rel) => String(spawnSync('git', ['status', '--porcelain', '--', rel], { cwd: ROOT, encoding: 'utf8', windowsHide: true }).stdout || '').trim() !== ''),
+    // research.md back to HEAD's (or gone, when HEAD has none) after researchGuard refused it
+    resetResearch: () => {
+      if (spawnSync('git', ['checkout', '--quiet', 'HEAD', '--', RESEARCH_REL], { cwd: ROOT, windowsHide: true }).status !== 0) rmSync(repoFile(RESEARCH_REL), { force: true });
+    },
+    commitOwnerActions: ({ runId, rels }) => commitOwnerActions({ runId, token, toLog, rels }),
     boardPush: (a) => boardStep({ ...a, log }),
     ownerItem: (a) => needsYou(ownerActionsItem(a), { log: toLog }),
     indexnow: (a) => indexnowStep({ ...a, home, log }),

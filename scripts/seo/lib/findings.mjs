@@ -4,15 +4,22 @@
 //     acceptance: { audit, qa: [{ route, selector, expect }] }, fingerprint: 'IX-04|<sorted urls>' (OP: 'OP-05|onpage'), regression?: true,
 //     decision: 'card'|'owner'|'wait'|'none', owner?: { action, clickPath }, recheckAfter?: iso } ] }
 // `files` are free-form strings (a path, or a path with a note such as `src/app/layout.tsx (footer)`).
-// `check` is an IX id, an OP id (phase 2, on-page), or GSC for a Search Console verdict with no IX failure behind it
-// (never a card: no code change). OP-07 (URL, informational) and OP-11 (measurement) are never a card either.
+// `check` is an IX id, an OP id (phase 2, on-page), GSC for a Search Console verdict with no IX failure behind it
+// (never a card: no code change), or RS for an idea of the weekly research (skill seo-research; not an audit check).
+// OP-07 (URL, informational) and OP-11 (measurement) are never a card either.
+// An RS finding also carries `topic` (a kebab-case slug: its fingerprint is `RS|<topic>`, so one ticket per idea
+// whatever pages it names) and `sources: [{ url, date }]` (absolute http(s) URL, ISO date) or `evidence` (the site
+// evidence it rests on), or both: an idea with neither is invalid, so it is never filed. Card rules as for IX.
+// Its decision is card or owner only (wait and none are invalid for RS).
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { IX_IDS } from '../audit.mjs';
 import { OP_IDS } from './onpage-checks.mjs';
 
 export const GSC_CHECK = 'GSC';
-export const CHECK_IDS = [...IX_IDS, ...OP_IDS, GSC_CHECK];
+/** A research idea of the weekly run (skill seo-research): findings only, never an audit result. */
+export const RS_CHECK = 'RS';
+export const CHECK_IDS = [...IX_IDS, ...OP_IDS, GSC_CHECK, RS_CHECK];
 /** OP checks that never become a card: OP-07 (existing URLs are never renamed), OP-11 (its flags feed other cards). */
 export const OP_NO_CARD = { 'OP-07': 'URL is informational: existing URLs are never renamed', 'OP-11': 'measurement flags feed other cards, never a card itself' };
 export const SEVERITIES = ['blocker', 'major', 'minor'];
@@ -21,9 +28,11 @@ export const DECISIONS = ['card', 'owner', 'wait', 'none'];
 export const findingsPath = (runDir) => path.join(runDir, 'findings.json');
 /**
  * The fingerprint a finding must carry: an IX or GSC finding its check and its URLs, sorted, comma-joined; an OP finding
- * `OP-nn|onpage` (one card per OP check whatever pages fail it: the URLs are in the body, never in the fingerprint).
+ * `OP-nn|onpage` (one card per OP check whatever pages fail it: the URLs are in the body, never in the fingerprint);
+ * an RS finding `RS|<topic>` (one card per idea).
  */
-export const fingerprintOf = (f) => (OP_IDS.includes(f.check) ? `${f.check}|onpage` : `${f.check}|${[...(f.urls || [])].sort().join(',')}`);
+export const fingerprintOf = (f) => (f.check === RS_CHECK ? `${RS_CHECK}|${f.topic}`
+  : OP_IDS.includes(f.check) ? `${f.check}|onpage` : `${f.check}|${[...(f.urls || [])].sort().join(',')}`);
 
 /** The parsed `<runDir>/findings.json`, or null when there is none (throws on a file that is not JSON). */
 export function readFindings(runDir) {
@@ -36,13 +45,34 @@ const text = (v) => typeof v === 'string' && v.trim() !== '';
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const absUrl = (u) => { try { return /^https?:$/.test(new URL(u).protocol); } catch { return false; } };
 const isoDate = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\d(T|$)/.test(v) && !Number.isNaN(Date.parse(v));
+const TOPIC_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** The RS-only rules: a topic slug, and sources (each { url, date }) or evidence. */
+function researchErrors(f) {
+  const e = [];
+  if (!text(f.topic) || !TOPIC_RE.test(f.topic) || f.topic.length > 60) e.push('topic must be a kebab-case slug of at most 60 characters (RS fingerprint RS|<topic>)');
+  if (f.sources !== undefined) {
+    if (!Array.isArray(f.sources) || !f.sources.length) e.push('sources, when present, must be a non-empty list of { url, date }');
+    else {
+      f.sources.forEach((src, i) => {
+        if (!isObj(src) || !absUrl(src.url)) e.push(`sources[${i}].url must be an absolute http(s) URL`);
+        if (!isObj(src) || !isoDate(src.date)) e.push(`sources[${i}].date must be an ISO date (YYYY-MM-DD)`);
+      });
+    }
+  }
+  if (f.evidence !== undefined && typeof f.evidence !== 'string') e.push('evidence must be a string');
+  if (!(Array.isArray(f.sources) && f.sources.length) && !text(f.evidence)) e.push('an RS idea needs sources [{ url, date }] or evidence (no source, not filed)');
+  if (f.decision === 'wait' || f.decision === 'none') e.push(`decision ${f.decision} is never allowed for RS (an idea is filed as card or owner; the rest goes to "Considered, not now")`);
+  return e;
+}
 
 /** Errors of one finding, without the finding prefix. */
 function findingErrors(f, runId) {
   const e = [];
   const idRe = new RegExp(`^SEO-${String(runId).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-\\d{3}$`);
   if (!text(f.id) || !idRe.test(f.id)) e.push(`id must be SEO-${runId}-NNN`);
-  if (!CHECK_IDS.includes(f.check)) e.push(`unknown check ${JSON.stringify(f.check)} (want IX-01..IX-12, OP-01..OP-11 or ${GSC_CHECK})`);
+  if (!CHECK_IDS.includes(f.check)) e.push(`unknown check ${JSON.stringify(f.check)} (want IX-01..IX-12, OP-01..OP-11, ${GSC_CHECK} or ${RS_CHECK})`);
+  if (f.check === RS_CHECK) e.push(...researchErrors(f));
   if (!SEVERITIES.includes(f.severity)) e.push(`severity must be ${SEVERITIES.join('|')}`);
   if (!Array.isArray(f.urls) || !f.urls.length) e.push('urls must be a non-empty list');
   else if (!f.urls.every(absUrl)) e.push('urls must be absolute http(s) URLs');

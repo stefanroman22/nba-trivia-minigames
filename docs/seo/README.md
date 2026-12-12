@@ -16,8 +16,9 @@ the playbook follows: `docs/seo/indexing-guide.md`. Config: `scripts/seo/config.
 | `seo` agent | `.claude/agents/seo.md` (model `fable`, effort high) | judges the audit digest and the Search Console data, decides, plans, writes cards and the owner list. Never edits `src/`. |
 | `seo` skill | `.claude/skills/seo/SKILL.md` | hub: the areas (indexing now; queries, performance later), the state rules, token rules, which area skill to load. |
 | `seo-indexing` skill | `.claude/skills/seo-indexing/SKILL.md` + `references/` | the 11-step playbook (one section per step: what, how, verify, Google likes / dislikes), the IX check catalogue, the card template, the owner-actions template. References are read per step, not whole. |
+| `seo-research` skill | `.claude/skills/seo-research/SKILL.md` | the weekly SEO and GEO research, every run after the area skills: opportunities in the run's data, 3-5 comparable sites from `docs/marketing/competitors.md`, current guidance (Google Search Central first, with dates), brainstorm then check, survivors filed as `RS` findings. |
 | scripts | `scripts/seo/` | measure and move data: audit, Search Console pull, ledger, IndexNow, board tickets (`board-push.mjs`), the run orchestrator, the one-time auth. Node 22, `node --test`, no new npm dependencies (fetch + OAuth token refresh by hand). |
-| knowledge base | `docs/seo/` | `indexing-guide.md` (the owner's study, markdown), `owner-actions.md` (what only the owner can click, kept current by the run), `README.md` (how the system runs, like `docs/logic-check/README.md`). |
+| knowledge base | `docs/seo/` | `indexing-guide.md` (the owner's study, markdown), `owner-actions.md` (what only the owner can click, kept current by the run), `research.md` (what the research step already checked, with dates and verdicts; no query or number; committed by the run), `README.md` (how the system runs, like `docs/logic-check/README.md`). |
 | state | branch `checks-state`, `seo/ledger.json` | the per-URL ledger, written through `check-core/lib/state-store.mjs`. |
 | workflows | `.github/workflows/seo-audit.yml`, `seo-weekly.yml` | post-deploy audit on every push to `main`; the weekly run. |
 
@@ -26,7 +27,7 @@ the playbook follows: `docs/seo/indexing-guide.md`. Config: `scripts/seo/config.
 | trigger | what | why |
 |---|---|---|
 | push to `main` (`seo-audit.yml`) | wait until the two Vercel commit statuses (`Vercel – nba-minigames`, `Vercel – backend`) are `success` (poll `gh api …/commits/<sha>/statuses`, 15 min, as the `ship` skill); `audit.mjs --baseline <store's last results>`; on exit 3 (regression) a **P0 ticket, Target `dev`** through `board-push.mjs --priority P0` (the pipeline lets only check tickets ship to `main`; an indexing regression is never a minutes-matter emergency because Google re-crawls over days, so the owner promotes dev as usual); the new results become the baseline on the store; one run record (division `seo`, name `seo-audit`): "The SEO check after the production deploy found nothing that broke.", or names the broken IX ids and the tickets filed. No agent, ~2 min, no tokens. | the only thing worth checking after every deploy is "did we break something that was fine"; Search Console moves on a scale of days. |
-| Monday 06:00 Europe/Paris (`seo-weekly.yml`, crons `0 4 * * 1` and `0 5 * * 1`, the second skipped when the store says this week ran) | `scripts/seo/run.mjs`: full audit, Search Console pull, ledger, agent, tickets, IndexNow, the run record. ubuntu-latest, ~10 min, `claude` through `CLAUDE_CODE_OAUTH_TOKEN` as `checks-weekly.yml` (preflight; without it, no judgement and the run record is `partial`). | Google's Search Console data is final with a 2–3 day lag; Monday morning gives the owner the week's list. |
+| Monday 06:00 Europe/Paris (`seo-weekly.yml`, crons `0 4 * * 1` and `0 5 * * 1`, the second skipped when the store says this week ran) | `scripts/seo/run.mjs`: full audit, Search Console pull, ledger, agent (the judgement, then the SEO and GEO research), tickets, IndexNow, the commit of `owner-actions.md` and `research.md`, the run record. ubuntu-latest, ~25 min (the agent's web research is most of it), `claude` through `CLAUDE_CODE_OAUTH_TOKEN` as `checks-weekly.yml` (preflight; without it, no judgement and the run record is `partial`). | Google's Search Console data is final with a 2–3 day lag; Monday morning gives the owner the week's list. |
 | on demand | `/seo` (hub) or `/seo indexing` locally: the same `run.mjs` steps with `--board dry` unless asked, the agent in this session instead of `claude -p`; `node scripts/seo/audit.mjs --site http://localhost:5173` for a dev build. | look now. |
 
 Both workflows are `workflow_dispatch`-able; their knobs are under "The two workflows" below. GitHub runs schedules
@@ -85,7 +86,7 @@ not a promotion prerequisite.
 | 3 | Search Console: inspections of the audited URLs, the sitemaps | `gsc.json`, `gsc-summary.md` (counts only); with `--areas indexing,onpage` also `gsc-analytics-pq.json` (page × query, private) | `--gsc off`, or no Google credentials (then the owner action "Set up Search Console access" is filed) |
 | 3b | on-page checks (`onpage.mjs`) in the run dir; with `--areas indexing,onpage` step 3 also pulls Search Analytics page × query | `onpage.json`, `onpage-summary.md`; `gsc-analytics-pq.json` and `queries-summary.md` (private) | without `--areas indexing,onpage` (the default) |
 | 4 | ledger merge (audit + inspections) | `ledger-summary.md` | never |
-| 5 | the `seo` agent (`claude -p --model <agent-model>`, killed after `--agent-timeout-sec`) | `findings.json`, `REPORT.md`, `docs/seo/owner-actions.md` (copied into the run dir; committed and pushed to `dev` when it changed) | `--agents off` or a failed preflight: a placeholder `REPORT.md`, the run record is `partial` (judgement needed) |
+| 5 | the `seo` agent (`claude -p --model <agent-model>`, killed after `--agent-timeout-sec`): the judgement, then the weekly research (`seo-research`, on every run, never skipped by a "nothing to judge" gate) | `findings.json` (with `RS` research ideas), `REPORT.md` (with `## Research`), `docs/seo/owner-actions.md` and `docs/seo/research.md` (both copied into the run dir; the changed ones committed and pushed to `dev` in one commit; `research.md` not when it holds a run query or a `<n> impressions\|clicks` figure) | `--agents off` or a failed preflight: a placeholder `REPORT.md`, the run record is `partial` (judgement needed) |
 | 6 | board tickets from `findings.json` (deduped by Source; a ticket that would hold Search Console query data is refused) → decisions into the ledger | tickets, comments | no `findings.json`; `--board dry` reads the board and writes nothing |
 | 7 | IndexNow for the URLs whose audit result changed | `indexnow.json` | no `indexNowKey`, or its key file not live |
 | 8 | the history entry (`ok` or `failed`), push the store | `seo/ledger.json` on `checks-state` | `--dry-run` |
@@ -94,7 +95,17 @@ not a promotion prerequisite.
 `--dry-run` measures everything and keeps it on the machine: no lease or ledger push, no ticket, no ping, no commit,
 no run record. A step that fails is named in the run record (status `partial`, `failed` when nothing was measured) and
 the run goes on. In a normal week the record reads "The weekly SEO check looked at 40 pages (38 indexed by Google, 2
-not) and found no problem …", with counts of pages, indexed, problems, tickets filed and owner actions.
+not) and found no problem …", with counts of pages, indexed, problems, tickets filed, owner actions and research ideas
+proposed (`counts.ideas`; the technical line's `· ideas <n>`).
+
+**The research step.** After the judgement, the agent loads `seo-research` and looks for ways to grow traffic from
+search and from AI answers (GEO): opportunities in the run's data, what 3-5 sites of `docs/marketing/competitors.md`
+do, and current guidance (Google Search Central first, every source with its date). Each idea that survives checking
+is a finding with check `RS` (not an audit check: `scripts/seo/CHECKS.md` "RS: research ideas"), a `topic` slug and
+`sources` (URL and date) or site `evidence`; its fingerprint family is `RS|<topic>`, one ticket per idea. `card` ideas
+become P2 tickets, `owner` ideas (anything paid, or a sign-in only the owner has) go to `owner-actions.md`; "ideas
+proposed" counts both. The rest are listed under `### Considered, not now` in `REPORT.md`, and every topic checked
+lands in `docs/seo/research.md`, so the next week builds on it.
 
 ## Exit codes
 
@@ -113,7 +124,8 @@ The run dir is `<home>/seo/runs/<runId>/` (`<home>` = `%LOCALAPPDATA%\nba-ui-che
 a checkout elsewhere, so `.ui-check/seo/runs/` on GitHub's runner); the log is `<home>/seo/logs/run-<ts>.log`. The
 console's second line names both: `seo-run: run <runId> · site <site> · <runDir>`.
 
-1. `REPORT.md`: start here. The agent's summary, what it decided for every non-pass and why.
+1. `REPORT.md`: start here. The agent's summary, what it decided for every non-pass and why, and `## Research`: the
+   ideas filed this week with their sources, and what was considered but not filed.
 2. `owner-actions.md` (or `docs/seo/owner-actions.md` in the repo): what only you can click.
 3. `digest.md`: the audit's failing IX checks with evidence, `## Regressions`, `## Coverage gaps`.
 4. `gsc-summary.md` and `ledger-summary.md`: counts by verdict and coverage state, the data ages, what changed since

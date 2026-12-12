@@ -28,7 +28,7 @@ import { ROOT, uicHome } from '../check-core/lib/home.mjs';
 import { decide, seenText, sourceHasRun, ticketRef } from '../check-core/board-push.mjs';
 import { boardClient } from '../check-core/lib/team-state.mjs';
 import { KEYWORD_MAP_PATH } from './onpage.mjs';
-import { readFindings, validateFindings } from './lib/findings.mjs';
+import { RS_CHECK, readFindings, validateFindings } from './lib/findings.mjs';
 import { renderCard } from './lib/card-body.mjs';
 import { loadConfig } from './lib/config.mjs';
 import { RUNS_ROOT } from './audit.mjs';
@@ -77,18 +77,61 @@ export function privateQueries(runDir, { keywordMap = null } = {}) {
   return [...out];
 }
 
-/** The first private query `text` holds as a whole phrase (case-insensitive), or null. */
-export function leakedQuery(text, queries) {
-  const t = String(text).toLowerCase();
-  return queries.find((q) => t.includes(q) && new RegExp(`(^|[^\\p{L}\\p{N}])${esc(q)}($|[^\\p{L}\\p{N}])`, 'u').test(t)) ?? null;
+/**
+ * The paths of the pages the site already has, lowercased, never `/`: the keys of scripts/seo/keyword-map.json, the
+ * audited URLs of the run (`<runDir>/results.json`) and the pages of its Search Console export. A page slug of the site
+ * is public (the sitemap lists it), so it is no leak even when it spells a query. `keywordMap` is injectable for tests.
+ */
+export function publicPaths(runDir, { keywordMap = null } = {}) {
+  const out = new Set();
+  const add = (u) => {
+    let p = String(u ?? '');
+    try { p = new URL(p, 'https://x.invalid').pathname; } catch { return; }
+    p = p.replace(/\/+$/, '').toLowerCase();
+    if (p) out.add(p);
+  };
+  const json = (file) => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return null; } };
+  let map = keywordMap;
+  if (!map) map = json(KEYWORD_MAP_PATH) ?? {};
+  Object.keys(map).forEach(add);
+  Object.keys(json(path.join(runDir, 'results.json'))?.urls ?? {}).forEach(add);
+  const rows = json(path.join(runDir, 'gsc-analytics-pq.json'));
+  for (const r of Array.isArray(rows) ? rows : []) add(r?.keys?.[0]);
+  return [...out];
+}
+
+/** `+` as a space and every %XX run decoded (a search-URL source such as `?q=a+b%20c`); an invalid run stays as it is. */
+const urlDecoded = (t) => t.replace(/\+/g, ' ').replace(/(?:%[0-9a-f]{2})+/gi, (m) => { try { return decodeURIComponent(m); } catch { return m; } });
+/** A relative file path (`src/views/nba_quiz/Page.tsx`: a `/` and an extension): never read as a slug. */
+const FILE_PATH_RE = /(?:[\w.@[\]()-]+\/)+[\w.@[\]()-]+\.[a-z0-9]{1,5}(?![\p{L}\p{N}])/gu;
+
+/**
+ * The first private query `text` holds as a whole phrase (case-insensitive), or null. Three readings: the text as it
+ * is; URL-decoded (`+` and %XX: a search-URL source); and, of the decoded text, a slug reading with every run of
+ * `-` / `_` as a space (an RS topic `lebron-rookie-stats`, its fingerprint, a proposed new page `/nba-quiz`). The slug
+ * reading leaves out `publicPaths` (pages the site already has: public in the sitemap) and relative file paths, and
+ * reads everything else, URLs included.
+ */
+export function leakedQuery(text, queries, { publicPaths: known = [] } = {}) {
+  const raw = String(text).toLowerCase();
+  const decoded = urlDecoded(raw);
+  let slug = decoded;
+  for (const p of [...known].sort((a, b) => b.length - a.length)) {
+    if (p && p !== '/') slug = slug.replace(new RegExp(`${esc(p)}(?![\\p{L}\\p{N}_-])`, 'gu'), ' ');
+  }
+  slug = slug.replace(FILE_PATH_RE, ' ').replace(/[-_]+/g, ' ');
+  const texts = [raw, decoded, slug];
+  return queries.find((q) => texts.some((t) => t.includes(q) && new RegExp(`(^|[^\\p{L}\\p{N}])${esc(q)}($|[^\\p{L}\\p{N}])`, 'u').test(t))) ?? null;
 }
 
 /**
  * Pushes a validated findings document. → [{ action: 'card'|'skip'|'regression'|'error', id, cardId|null, why }]
- * (`why`: 'new', 'regression of <old ids>', 'open'|'byHand'|'pending', 'decision <owner|wait|none>', or the error; a filed
- * ticket also has its `title`). `privateQueries`: privateQueries(runDir): a ticket whose text holds one is an error.
+ * (`why`: 'new', 'regression of <old ids>', 'open'|'byHand'|'pending', 'done' (an RS idea whose ticket is Done on main:
+ * never a regression), 'decision <owner|wait|none>', or the error; a filed
+ * ticket also has its `title`). `privateQueries`: privateQueries(runDir): a ticket whose text holds one is an error;
+ * `publicPaths`: publicPaths(runDir), the site's own page paths, exempt from leakedQuery's slug reading.
  */
-export function pushFindings(doc, client, { dryRun = false, printBody = false, priorityOverride = null, regressionsOnly = false, site = loadConfig().site, privateQueries: secretQueries = [],
+export function pushFindings(doc, client, { dryRun = false, printBody = false, priorityOverride = null, regressionsOnly = false, site = loadConfig().site, privateQueries: secretQueries = [], publicPaths: knownPaths = [],
   log = console.log, workDir = path.join(uicHome(), 'seo', 'board-push', String(doc.runId)) } = {}) {
   const runId = doc.runId;
   const findings = (doc.findings || []).filter((f) => !regressionsOnly || f.regression === true);
@@ -107,6 +150,12 @@ export function pushFindings(doc, client, { dryRun = false, printBody = false, p
         return;
       }
       const d = decide(probe.keys, client);
+      // A research idea whose ticket is Done and shipped is done: proposing it again is no regression to file.
+      if (d.action === 'regression' && f.check === RS_CHECK) {
+        for (const c of d.done) log(`skip ${key} research idea already done card ${c.id}`);
+        results.push({ action: 'skip', id: f.id, cardId: d.done[0].id, why: 'done' });
+        return;
+      }
       if (d.action === 'skip') {
         const cards = d.open.length ? d.open : d.done;
         for (const c of cards) {
@@ -126,7 +175,7 @@ export function pushFindings(doc, client, { dryRun = false, printBody = false, p
       }
       const regressionOf = d.done.map((h) => ({ id: h.id, url: ticketRef(h), commit: h.commit }));
       const m = renderCard(f, { runId, site, regressionOf, priority: priorityOverride });
-      if (leakedQuery(`${m.title}\n${m.body}`, secretQueries)) throw new Error('the ticket text holds Search Console query data (the board is public): not filed; rewrite current/howToFix without it');
+      if (leakedQuery(`${m.title}\n${m.body}`, secretQueries, { publicPaths: knownPaths })) throw new Error('the ticket text holds Search Console query data (the board is public): not filed; rewrite current/howToFix without it');
       let id = 'DRY';
       if (dryRun) {
         log(`card DRY ${m.title}`);
@@ -186,7 +235,7 @@ export function cli(argv, { log = console.log, err = console.error, client = cli
   const errors = validateFindings(doc);
   if (errors.length) { for (const e of errors) err(`board-push: invalid findings.json: ${e}`); return 2; }
   if (o.validateOnly) { log(`findings: valid (${doc.findings.length})`); return 0; }
-  const results = pushFindings(doc, client(), { dryRun: o.dryRun, printBody: o.printBody, priorityOverride: o.priority, regressionsOnly: o.regressionsOnly, log, privateQueries: privateQueries(runDir) });
+  const results = pushFindings(doc, client(), { dryRun: o.dryRun, printBody: o.printBody, priorityOverride: o.priority, regressionsOnly: o.regressionsOnly, log, privateQueries: privateQueries(runDir), publicPaths: publicPaths(runDir) });
   return results.some((r) => r.action === 'error') ? 1 : 0;
 }
 

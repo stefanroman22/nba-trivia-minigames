@@ -42,3 +42,14 @@ menu, the header and footer); a link is its target plus its anchor text. Run:
 | OP-09 | structured data | game pages: a BreadcrumbList with ≥ 2 ListItems and a VideoGame node; no `aggregateRating`/`review` |
 | OP-10 | page experience | HTML ≤ 250 KB; with PageSpeed data (`--psi`, env `PSI_API_KEY`): mobile lab LCP ≤ 2500 ms, TBT ≤ 200 ms, CLS ≤ 0.1, field p75 LCP/INP/CLS when present (INP ≤ 200 ms). No PSI data → a Coverage gaps line, not a failure |
 | OP-11 | measurement | from `gsc-analytics-pq.json` (page × query, 28 days) when present: per page, flags `low-ctr` (≥ 100 impressions, CTR < 2 %), `striking` (position 8–20, ≥ 50 impressions), `mismatch` (top query by impressions shares no non-stopword with the primary query). Never a card itself; the flags and numbers go to the private `queries-summary.md` only |
+
+## RS: research ideas
+
+Not an audit check: no script measures it and no audit result carries it. `RS` is the check id of the ideas the
+weekly research files (skill `.claude/skills/seo-research/SKILL.md`), in `findings.json` only. Required fields
+(`scripts/seo/lib/findings.mjs` validates them): `topic` (kebab-case slug, at most 60 characters), `fingerprint`
+`RS|<topic>` (one ticket per idea), and `sources` (a non-empty list of `{ url, date }`: absolute http(s) URL, ISO date)
+or `evidence` (the run file and what it shows), or both; an idea with neither is invalid and never filed. Decisions
+`card` (P2 ticket, the card fields of an IX finding) or `owner` (an owner action: anything paid or behind the owner's
+sign-in) only: `wait` and `none` are invalid for RS. An RS idea whose ticket is Done and on `main` is skipped (`done`),
+never a Regression ticket. Ideas are not per-URL verdicts: the run keeps them out of the ledger's decisions.

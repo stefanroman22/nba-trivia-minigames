@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { emptyLedger } from './lib/ledger.mjs';
 import { validateFindings } from './lib/findings.mjs';
 import { auditRecord, seoLine, seoRecord } from './lib/run-line.mjs';
-import { SECRET_ENV, agentPrompt, commitOwnerActions, onpageStep, ownerActionsItem, parseArgs, runWeekly, searchConsoleStep } from './run.mjs';
+import { RESEARCH_REL, SECRET_ENV, agentPrompt, commitOwnerActions, onpageStep, ownerActionsItem, parseArgs, researchGuard, runWeekly, searchConsoleStep } from './run.mjs';
 
 const SITE = 'https://swishquest.com';
 const NOW = Date.parse('2026-10-26T05:00:00Z');
@@ -57,6 +57,7 @@ function fakes(over = {}) {
   const seen = {};
   const rec = (name, fn = () => undefined) => async (arg, ...rest) => { calls.push(name); seen[name] = arg; return fn(arg, ...rest); };
   const ownerFile = path.join(tmp(), 'owner-actions.md');
+  const researchFile = path.join(tmp(), 'research.md');
   const deps = {
     now: () => NOW,
     log: (m) => lines.push(m),
@@ -64,6 +65,8 @@ function fakes(over = {}) {
     config: CONFIG,
     credentials: () => ({ clientId: 'a', clientSecret: 'b', refreshToken: 'c' }),
     ownerActionsFile: ownerFile,
+    researchFile,
+    resetResearch: rec('resetResearch'),
     ownerActionsChanged: () => false,
     commitOwnerActions: rec('commitOwnerActions', () => ({ status: 'pushed' })),
     audit: rec('audit', ({ runId }) => auditResult(runId)),
@@ -82,7 +85,7 @@ function fakes(over = {}) {
         id: `SEO-${id}-001`, check: 'IX-03', severity: 'major', urls: [`${SITE}/trivia`], current: 'no title', expected: 'a title',
         files: ['src/app/trivia/page.tsx'], howToFix: 'add metadata', acceptance: { audit: 'IX-03 passes', qa: [] },
         fingerprint: `IX-03|${SITE}/trivia`, decision: 'card' }] }));
-      writeFileSync(path.join(runDir, 'REPORT.md'), '# Report\n\n## Summary\n\nok\n');
+      writeFileSync(path.join(runDir, 'REPORT.md'), '# Report\n\n## Summary\n\nok\n\n## Research\n\n- none\n');
       return { status: 'done', code: 0 };
     }),
     boardPush: rec('board', () => ({ results: [{ action: 'card', id: 'x', cardId: 't-20261026-c1', title: '[seo] IX-03 title on 1 page(s)' }, { action: 'skip', id: 'y', cardId: 't-20261020-c2', why: 'open' }] })),
@@ -157,12 +160,12 @@ test('runWeekly runs the steps in order, merges the ledger and appends the histo
   assert.equal(ledger.dataAsOf.indexnow, '2026-10-26T05:01:00.000Z');
   assert.equal(ledger.history.length, 1);
   assert.deepEqual(ledger.history[0], { runId: r.state.runId, at: new Date(NOW).toISOString(), status: 'ok', indexed: 2, notIndexed: 1, failedChecks: 1, cards: 1 });
-  assert.equal(r.line, `seo: run ${r.state.runId} · 4 urls · indexed 2 · not indexed 1 · audit fails 1 · cards 1 new/1 seen · owner actions 0 · 0 s`);
+  assert.equal(r.line, `seo: run ${r.state.runId} · 4 urls · indexed 2 · not indexed 1 · audit fails 1 · cards 1 new/1 seen · owner actions 0 · ideas 0 · 0 s`);
   assert.equal(seen.record.status, 'ok');
   assert.equal(seen.record.summary, 'The weekly SEO check looked at 4 pages (2 indexed by Google, 1 not) and found 1 problem and filed 1 new ticket for the pipeline.');
   assert.deepEqual(seen.record.record.items, [{ title: '[seo] IX-03 title on 1 page(s)', result: 'filed', ref: 't-20261026-c1' }]);
   assert.equal(seen.record.record.startedAt, new Date(NOW).toISOString());
-  assert.deepEqual(seen.record.record.counts, { pages: 4, indexed: 2, notIndexed: 1, problems: 1, filed: 1, ownerActions: 0 });
+  assert.deepEqual(seen.record.record.counts, { pages: 4, indexed: 2, notIndexed: 1, problems: 1, filed: 1, ownerActions: 0, ideas: 0 });
 });
 
 test('runWeekly hands the previous ledger to the audit as its baseline and caps the history at 52', async () => {
@@ -243,7 +246,7 @@ test('the agent gets the binding prompt, the model, the watchdog and an env with
   const r = await runWeekly(o, deps);
   const runDir = path.join(o.home, 'seo', 'runs', r.state.runId);
   const a = seen.agent;
-  assert.equal(a.prompt, `Load the seo skill, then the seo-indexing skill. Run dir: ${runDir}. Site: ${SITE}. Write ${runDir}/findings.json and docs/seo/owner-actions.md per the skill. Return ≤ 10 lines.`);
+  assert.equal(a.prompt, `Load the seo skill, then the seo-indexing skill, then the seo-research skill. Run dir: ${runDir}. Site: ${SITE}. Write ${runDir}/findings.json, docs/seo/owner-actions.md and docs/seo/research.md per the skills. Return ≤ 10 lines.`);
   assert.equal(a.prompt, agentPrompt(runDir, SITE));
   assert.equal(a.model, 'opus');
   assert.equal(a.timeoutSec, 900);
@@ -260,7 +263,7 @@ test('commitOwnerActions: only when the file changed and not on --dry-run; a rej
   writeFileSync(f.deps.ownerActionsFile, '- [ ] something\n');
   let r = await runWeekly(opts(), f.deps);
   assert.ok(f.calls.includes('commitOwnerActions'));
-  assert.deepEqual(f.seen.commitOwnerActions, { runId: r.state.runId });
+  assert.deepEqual(f.seen.commitOwnerActions, { runId: r.state.runId, rels: ['docs/seo/owner-actions.md'] });
   assert.equal(f.calls.indexOf('commitOwnerActions'), f.calls.indexOf('agent') + 1);
   assert.deepEqual(f.seen.ownerItem, { runId: r.state.runId, pushed: true }, 'the changed to-do list reaches the owner\'s inbox');
 
@@ -308,7 +311,7 @@ test('ownerActionsItem: one question for the owner, linking the file on dev when
 test('seoRecord / auditRecord: one plain sentence, counts only; partial or failed when a step did not do its job', () => {
   const s = { runId: 'r', urls: 17, indexed: 14, notIndexed: 1, auditFails: 0, cards: { new: 0, seen: 2 }, ownerActions: 0, failures: [] };
   assert.deepEqual(seoRecord(s), { status: 'ok', summary: 'The weekly SEO check looked at 17 pages (14 indexed by Google, 1 not) and found no problem.',
-    counts: { pages: 17, indexed: 14, notIndexed: 1, problems: 0, filed: 0, ownerActions: 0 } });
+    counts: { pages: 17, indexed: 14, notIndexed: 1, problems: 0, filed: 0, ownerActions: 0, ideas: 0 } });
   const busy = seoRecord({ ...s, auditFails: 2, onpageFails: 1, cards: { new: 2, seen: 0 }, ownerActions: 1 });
   assert.equal(busy.summary, 'The weekly SEO check looked at 17 pages (14 indexed by Google, 1 not) and found 3 problems, filed 2 new tickets for the pipeline and 1 thing needs you (docs/seo/owner-actions.md).');
   const noJudge = seoRecord({ ...s, indexed: 0, notIndexed: 0, judgementNeeded: true, failures: ['gsc: 403'] });
@@ -449,7 +452,7 @@ test('seoLine: the technical line (log and step summary)', () => {
 
 // ---- Phase 2 (on-page): opt-in through --areas
 
-const OLD_PROMPT = (runDir, site) => `Load the seo skill, then the seo-indexing skill. Run dir: ${runDir}. Site: ${site}. Write ${runDir}/findings.json and docs/seo/owner-actions.md per the skill. Return ≤ 10 lines.`;
+const OLD_PROMPT = (runDir, site) => `Load the seo skill, then the seo-indexing skill, then the seo-research skill. Run dir: ${runDir}. Site: ${site}. Write ${runDir}/findings.json, docs/seo/owner-actions.md and docs/seo/research.md per the skills. Return ≤ 10 lines.`;
 
 test('parseArgs --areas: default indexing; indexing,onpage in any order, deduped; onpage alone or an unknown area is an error', () => {
   assert.deepEqual(parseArgs([]).areas, ['indexing']);
@@ -472,15 +475,21 @@ test('run.mjs --areas onpage exits 2 with a clear message before any step', () =
   assert.ok(!existsSync(path.join(home, 'seo')), 'nothing written');
 });
 
-test('agentPrompt: the default is byte-for-byte the phase 1 prompt; with onpage the three-skill prompt', () => {
+test('agentPrompt: the default and onpage prompts load seo-research and name docs/seo/research.md', () => {
   const runDir = path.join('C:', 'h', 'seo', 'runs', '20261026-0600-seo');
   assert.equal(agentPrompt(runDir, SITE), OLD_PROMPT(runDir, SITE));
   assert.equal(agentPrompt(runDir, SITE, { onpage: false }), OLD_PROMPT(runDir, SITE));
   assert.equal(agentPrompt(runDir, SITE, { onpage: true }),
-    `Load the seo skill, then the seo-indexing skill, then the seo-onpage skill. Run dir: ${runDir}. Site: ${SITE}. Write ${runDir}/findings.json and docs/seo/owner-actions.md per the skills. Return ≤ 10 lines.`);
+    `Load the seo skill, then the seo-indexing skill, then the seo-onpage skill, then the seo-research skill. Run dir: ${runDir}. Site: ${SITE}. Write ${runDir}/findings.json, docs/seo/owner-actions.md and docs/seo/research.md per the skills. Return ≤ 10 lines.`);
+  for (const p of [agentPrompt(runDir, SITE), agentPrompt(runDir, SITE, { onpage: true })]) {
+    assert.match(p, /seo-research/);
+    assert.match(p, /docs\/seo\/research\.md/);
+    assert.match(p, /then the seo-research skill\. Run dir:/, 'seo-research is loaded last');
+  }
+  assert.equal(RESEARCH_REL, 'docs/seo/research.md');
 });
 
-test('the default run (no --areas) is phase 1 exactly: no on-page step, no page × query pull, the old prompt and line', async () => {
+test('the default run (no --areas) is phase 1: no on-page step, no page × query pull, the phase 1 prompt (with seo-research) and line', async () => {
   const { deps, calls, seen } = fakes();
   const o = opts();
   const r = await runWeekly(o, deps);
@@ -637,4 +646,230 @@ test('onpageStep runs onpage.mjs in the run dir: onpage.json back, queries-summa
 
 test('the agent never gets PSI_API_KEY', () => {
   assert.ok(SECRET_ENV.includes('PSI_API_KEY'));
+});
+
+// ---- The weekly research (skill seo-research): research.md commit and guard, ideas in the record, never gated
+
+const OWNER_REL = 'docs/seo/owner-actions.md';
+
+test('research.md: only it changed → committed alone, copied into the run dir, no inbox item', async () => {
+  const f = fakes({ ownerActionsChanged: () => [RESEARCH_REL] });
+  writeFileSync(f.deps.researchFile, '# SEO research notes\n\n## Checked\n| date | topic | source | verdict |\n|---|---|---|---|\n');
+  const o = opts();
+  const r = await runWeekly(o, f.deps);
+  assert.equal(r.code, 0);
+  assert.deepEqual(f.seen.commitOwnerActions, { runId: r.state.runId, rels: [RESEARCH_REL] });
+  assert.ok(f.lines.includes('research notes: committed and pushed to dev'), f.lines.join('\n'));
+  assert.ok(!f.calls.includes('ownerItem'), 'research notes are no to-do for the owner');
+  assert.ok(existsSync(path.join(o.home, 'seo', 'runs', r.state.runId, 'research.md')));
+  assert.ok(!f.calls.includes('resetResearch'));
+});
+
+test('research.md and owner-actions.md both changed → one commit of both, one inbox item', async () => {
+  const f = fakes({ ownerActionsChanged: () => [RESEARCH_REL, OWNER_REL] });
+  writeFileSync(f.deps.researchFile, '# SEO research notes\n');
+  const r = await runWeekly(opts(), f.deps);
+  assert.equal(f.calls.filter((c) => c === 'commitOwnerActions').length, 1);
+  assert.deepEqual(f.seen.commitOwnerActions, { runId: r.state.runId, rels: [OWNER_REL, RESEARCH_REL] });
+  assert.ok(f.lines.includes('owner actions and research notes: committed and pushed to dev'), f.lines.join('\n'));
+  assert.deepEqual(f.seen.ownerItem, { runId: r.state.runId, pushed: true });
+  assert.equal(f.calls.filter((c) => c === 'ownerItem').length, 1);
+});
+
+test('research.md holding "12 impressions" or a run query → not committed, reset, logged without the text', async () => {
+  const query = 'lebron rookie stats';
+  for (const [text, reason] of [['- 2026-12-14 faq-pages: 12 impressions last week\n', 'it holds a Search Analytics figure'],
+    [`- 2026-12-14 people search "${query}"\n`, 'it holds a Search Console query of this run']]) {
+    // research.md alone: nothing to commit at all
+    let f = fakes({
+      ownerActionsChanged: () => [RESEARCH_REL],
+      gsc: async (a) => { f.calls.push('gsc'); writeFileSync(path.join(a.runDir, 'gsc-analytics-pq.json'), JSON.stringify([{ keys: [`${SITE}/`, query], clicks: 2 }])); return { inspections: {} }; },
+    });
+    writeFileSync(f.deps.researchFile, text);
+    let r = await runWeekly(opts(), f.deps);
+    assert.equal(r.code, 0);
+    assert.ok(!f.calls.includes('commitOwnerActions'), reason);
+    assert.ok(f.calls.includes('resetResearch'), reason);
+    assert.ok(f.lines.includes(`research notes: not committed (${reason})`), f.lines.join('\n'));
+    for (const l of f.lines) assert.ok(!l.includes('12 impressions') && !l.includes(query), l);
+    // with owner-actions.md changed too: owner-actions.md alone is committed
+    f = fakes({
+      ownerActionsChanged: () => [OWNER_REL, RESEARCH_REL],
+      gsc: async (a) => { f.calls.push('gsc'); writeFileSync(path.join(a.runDir, 'gsc-analytics-pq.json'), JSON.stringify([{ keys: [`${SITE}/`, query], clicks: 2 }])); return { inspections: {} }; },
+    });
+    writeFileSync(f.deps.researchFile, text);
+    r = await runWeekly(opts(), f.deps);
+    assert.deepEqual(f.seen.commitOwnerActions, { runId: r.state.runId, rels: [OWNER_REL] });
+    assert.ok(f.lines.includes('owner actions: committed and pushed to dev'), f.lines.join('\n'));
+  }
+});
+
+test('researchGuard: figures and run queries are refused (whole phrases), clean notes and a missing file pass', () => {
+  const dir = tmp();
+  const file = path.join(dir, 'research.md');
+  assert.equal(researchGuard(file, dir), null, 'no file');
+  writeFileSync(file, '| 2026-12-14 | faq-on-game-pages | https://developers.google.com/search/docs (2026-12-01) | filed |\n');
+  assert.equal(researchGuard(file, dir), null);
+  for (const t of ['3 clicks', '12 Impressions', '40\timpressions']) {
+    writeFileSync(file, `note: ${t}\n`);
+    assert.equal(researchGuard(file, dir), 'it holds a Search Analytics figure', t);
+  }
+  for (const t of ['1 click', '1,204 clicks', '1 impression', '12impressions', 'CTR 2.1 %', 'ctr: 3', 'position 8', 'average position: 12.4']) {
+    writeFileSync(file, `note: ${t}\n`);
+    assert.equal(researchGuard(file, dir), 'it holds a Search Analytics figure', t);
+  }
+  // Documented: a digit before click(s)/impression(s) is refused even as general guidance ("2 clicks" deep); the skill
+  // says to write "two clicks" instead.
+  writeFileSync(file, 'keep every game within 2 clicks of the home page\n');
+  assert.equal(researchGuard(file, dir), 'it holds a Search Analytics figure');
+  for (const t of ['clicks on the share button', 'position the H2 first', '2026-12-14 | ctr-copy |', 'within two clicks of the home page', 'position zero']) {
+    writeFileSync(file, `note: ${t}\n`);
+    assert.equal(researchGuard(file, dir), null, t);
+  }
+  writeFileSync(path.join(dir, 'gsc-analytics-pq.json'), JSON.stringify([{ keys: [`${SITE}/`, 'lebron rookie stats'] }]));
+  writeFileSync(file, 'Lebron Rookie Stats pages rank\n');
+  assert.equal(researchGuard(file, dir), 'it holds a Search Console query of this run');
+  // A topic slug spelling the query is the query; so are a proposed new path and a search-URL source.
+  writeFileSync(file, '| 2026-12-14 | lebron-rookie-stats | https://developers.google.com/search/docs (2026-12-01) | filed | SEO-x-007 |\n');
+  assert.equal(researchGuard(file, dir), 'it holds a Search Console query of this run');
+  for (const t of ['a new page /lebron-rookie-stats', 'https://www.google.com/search?q=lebron+rookie+stats', 'lebron%20rookie%20stats']) {
+    writeFileSync(file, `${t}\n`);
+    assert.equal(researchGuard(file, dir), 'it holds a Search Console query of this run', t);
+  }
+  // A page the site already has (an audited URL of the run) is public; a file path is code.
+  writeFileSync(path.join(dir, 'results.json'), JSON.stringify({ urls: { [`${SITE}/lebron-rookie-stats`]: {} } }));
+  writeFileSync(file, `| 2026-12-14 | rookie-pages | ${SITE}/lebron-rookie-stats | not now | page exists |\nfiles: src/views/lebron_rookie_stats/Page.tsx\n`);
+  assert.equal(researchGuard(file, dir), null);
+  writeFileSync(file, 'lebron rookie statsheet\n');
+  assert.equal(researchGuard(file, dir), null);
+});
+
+test('research.md on --dry-run: copied into the run dir, nothing committed, no guard or reset', async () => {
+  const f = fakes({ ownerActionsChanged: () => [RESEARCH_REL, OWNER_REL] });
+  writeFileSync(f.deps.researchFile, '12 impressions\n');
+  const o = opts(['--dry-run']);
+  const r = await runWeekly(o, f.deps);
+  assert.ok(!f.calls.includes('commitOwnerActions') && !f.calls.includes('resetResearch') && !f.calls.includes('ownerItem'));
+  assert.ok(existsSync(path.join(o.home, 'seo', 'runs', r.state.runId, 'research.md')));
+});
+
+test('commitOwnerActions with both docs: dev moved → both files kept across the fast-forward, one commit "owner actions and research"', () => {
+  const dir = tmp();
+  const owner = path.join(dir, 'owner-actions.md');
+  const research = path.join(dir, 'research.md');
+  writeFileSync(owner, 'new owner\n');
+  writeFileSync(research, 'new research\n');
+  const calls = [];
+  let head = 'aaa';
+  const atMerge = {};
+  const git = (args) => {
+    calls.push(args.join(' '));
+    if (args[0] === 'rev-parse') return { status: 0, stdout: `${args[1] === 'HEAD' ? head : 'bbb'}\n`, stderr: '' };
+    if (args[0] === 'checkout') { writeFileSync(args.at(-1) === RESEARCH_REL ? research : owner, 'old\n'); return { status: 0, stdout: '', stderr: '' }; }
+    if (args[0] === 'merge') { atMerge.owner = readFileSync(owner, 'utf8'); atMerge.research = readFileSync(research, 'utf8'); head = 'bbb'; return { status: 0, stdout: '', stderr: '' }; }
+    if (args[0] === 'merge-base') return { status: head === 'bbb' ? 0 : 1, stdout: '', stderr: '' };
+    return { status: 0, stdout: '', stderr: '' };
+  };
+  const paths = { [OWNER_REL]: owner, [RESEARCH_REL]: research };
+  assert.deepEqual(commitOwnerActions({ runId: 'r1', toLog: () => {}, git, paths }), { status: 'pushed' });
+  assert.deepEqual(calls, [
+    'fetch --quiet origin dev', 'rev-parse HEAD', 'rev-parse FETCH_HEAD',
+    `checkout --quiet HEAD -- ${OWNER_REL}`, `checkout --quiet HEAD -- ${RESEARCH_REL}`, 'merge --ff-only --quiet FETCH_HEAD',
+    'merge-base --is-ancestor HEAD FETCH_HEAD', `add -- ${OWNER_REL} ${RESEARCH_REL}`,
+    `commit --quiet -m seo: owner actions and research r1 -- ${OWNER_REL} ${RESEARCH_REL}`, 'push --porcelain origin HEAD:dev',
+  ]);
+  assert.deepEqual(atMerge, { owner: 'old\n', research: 'old\n' });
+  assert.equal(readFileSync(owner, 'utf8'), 'new owner\n');
+  assert.equal(readFileSync(research, 'utf8'), 'new research\n');
+  // research.md alone: its own message and pathspec
+  calls.length = 0;
+  assert.deepEqual(commitOwnerActions({ runId: 'r2', toLog: () => {}, git, paths, rels: [RESEARCH_REL] }), { status: 'pushed' });
+  assert.ok(calls.includes(`commit --quiet -m seo: research r2 -- ${RESEARCH_REL}`), calls.join('\n'));
+  assert.ok(!calls.some((c) => c.includes(OWNER_REL)), calls.join('\n'));
+});
+
+/** An agent that writes `findings` (built from the run id) and a REPORT.md with or without its research section. */
+const agentWriting = (calls, makeFindings, { research = true } = {}) => async ({ runDir, prompt }) => {
+  calls.push('agent');
+  const id = path.basename(runDir);
+  writeFileSync(path.join(runDir, 'findings.json'), JSON.stringify({ runId: id, findings: makeFindings(id) }));
+  writeFileSync(path.join(runDir, 'REPORT.md'), `# Report\n\n## Summary\n\nok\n${research ? '\n## Research\n\n- idea\n\n### Considered, not now\n\n- x\n' : ''}`);
+  return { status: 'done', code: 0, prompt };
+};
+const rsIdea = (id, n, decision = 'card') => ({
+  id: `SEO-${id}-${String(n).padStart(3, '0')}`, check: 'RS', severity: 'minor', topic: `idea-${n}`, urls: [`${SITE}/`],
+  current: 'the home page has no section an AI answer could cite', expected: 'a short answer-first section',
+  sources: [{ url: 'https://developers.google.com/search/docs/appearance/ai-features', date: '2026-12-01' }],
+  fingerprint: `RS|idea-${n}`, decision,
+  ...(decision === 'card' && { files: ['src/app/page.tsx'], howToFix: 'Add the section.', acceptance: { audit: `node scripts/seo/onpage.mjs --site ${SITE}`, qa: [] } }),
+  ...(decision === 'owner' && { owner: { action: 'Decide on a paid tool', clickPath: 'docs/seo/owner-actions.md' } }),
+});
+
+test('ideas proposed: 3 RS ideas (card, card, owner) → counts.ideas 3, "ideas 3" on the line, the summary says so; other findings do not count', async () => {
+  const calls = [];
+  const ixNone = (id) => ({ id: `SEO-${id}-004`, check: 'IX-06', severity: 'minor', urls: [`${SITE}/wordle`], current: 'c', expected: 'e', fingerprint: `IX-06|${SITE}/wordle`, decision: 'none' });
+  const { deps, seen, lines } = fakes({ runAgent: agentWriting(calls, (id) => [rsIdea(id, 1), rsIdea(id, 2), rsIdea(id, 3, 'owner'), ixNone(id)]) });
+  const r = await runWeekly(opts(), deps);
+  assert.equal(r.code, 0, r.state.failures.join('\n'));
+  assert.equal(r.state.ideas, 3);
+  assert.equal(seen.record.record.counts.ideas, 3);
+  assert.match(r.line, / · owner actions 1 · ideas 3 · /);
+  assert.match(seen.record.summary, /and proposed 3 research ideas\.$/);
+  assert.ok(!/[0-9]+ (impressions|clicks)/.test(seen.record.summary));
+  assert.ok(!lines.some((l) => l.startsWith('research: REPORT.md has no')), 'the report has its section');
+  // The ideas never become per-URL ledger decisions (the home page's indexing state stays the audit's).
+  assert.equal(seen.push.urls[`${SITE}/`].decision?.kind ?? null, null);
+});
+
+test('the agent ran but REPORT.md has no "## Research" section: one log line, never a failure', async () => {
+  const calls = [];
+  const { deps, lines } = fakes({ runAgent: agentWriting(calls, () => [], { research: false }) });
+  const r = await runWeekly(opts(), deps);
+  assert.equal(r.code, 0);
+  assert.ok(lines.includes('research: REPORT.md has no "## Research" section'), lines.join('\n'));
+  assert.equal(r.state.judgementNeeded, false);
+});
+
+test('seoRecord / seoLine with ideas: the count and one clause; nothing new when the agent did not run', () => {
+  const s = { runId: 'r', urls: 17, indexed: 14, notIndexed: 1, auditFails: 0, cards: { new: 0, seen: 0 }, ownerActions: 0, ideas: 1, durationMs: 42_000, failures: [] };
+  assert.equal(seoRecord(s).summary, 'The weekly SEO check looked at 17 pages (14 indexed by Google, 1 not) and found no problem and proposed 1 research idea.');
+  assert.equal(seoRecord(s).counts.ideas, 1);
+  assert.equal(seoRecord({ ...s, ideas: 0 }).summary, 'The weekly SEO check looked at 17 pages (14 indexed by Google, 1 not) and found no problem.');
+  assert.equal(seoRecord({ ...s, ideas: 0, judgementNeeded: true }).summary, 'The weekly SEO check looked at 17 pages (14 indexed by Google, 1 not) and found no problem; the judgement step did not run, so nothing new was filed.');
+  assert.equal(seoLine(s), 'seo: run r · 17 urls · indexed 14 · not indexed 1 · audit fails 0 · cards 0 new/0 seen · owner actions 0 · ideas 1 · 42 s');
+});
+
+test('the weekly research is never gated: a fully clean run (no audit failure, every verdict PASS) still calls the agent once with seo-research', async () => {
+  const clean = (runId) => ({ ...auditResult(runId), urls: Object.fromEntries(Object.keys(auditResult(runId).urls).map((u) => [u, { status: 200, failures: [] }])), counts: { urls: 4, pass: 4, fail: 0 } });
+  const { deps, calls, seen } = fakes({
+    audit: async ({ runId }) => { calls.push('audit'); return clean(runId); },
+    gsc: async ({ urls }) => { calls.push('gsc'); return { inspections: Object.fromEntries(urls.map((u) => [u, { verdict: 'PASS', coverageState: 'Submitted and indexed', inspectedAt: '2026-10-26T05:00:00.000Z' }])) }; },
+  });
+  const r = await runWeekly(opts(), deps);
+  assert.equal(r.state.auditFails, 0);
+  assert.equal(r.state.notIndexed, 0);
+  assert.equal(calls.filter((c) => c === 'agent').length, 1);
+  assert.match(seen.agent.prompt, /seo-research/);
+  for (const areas of [['--areas', 'indexing,onpage']]) {
+    const f = fakes({ audit: async ({ runId }) => clean(runId), onpage: async ({ runId }) => ({ ...onpageResult(runId), urls: {} }) });
+    await runWeekly(opts(areas), f.deps);
+    assert.equal(f.calls.filter((c) => c === 'agent').length, 1, areas.join(' '));
+  }
+});
+
+test('ideas are counted from findings.json whatever the agent\'s exit: an agent that wrote 2 RS ideas and then exited 1 → ideas 2, as the tickets filed', async () => {
+  const calls = [];
+  const write = agentWriting(calls, (id) => [rsIdea(id, 1), rsIdea(id, 2)]);
+  const { deps, seen } = fakes({ runAgent: async (a) => { await write(a); return { status: 'done', code: 1 }; } });
+  const r = await runWeekly(opts(), deps);
+  assert.equal(r.state.judgementNeeded, true);
+  assert.equal(r.state.ideas, 2);
+  assert.equal(seen.record.record.counts.ideas, 2);
+  assert.match(r.line, / · ideas 2 · .* · judgement needed$/);
+  assert.match(seen.record.summary, /proposed 2 research ideas; the judgement step did not run/);
+  // No agent at all: ideas 0 (nothing was proposed), on the line as always.
+  const off = fakes();
+  const r0 = await runWeekly(opts(['--agents', 'off']), off.deps);
+  assert.equal(r0.state.ideas, 0);
+  assert.match(r0.line, / · ideas 0 · /);
 });

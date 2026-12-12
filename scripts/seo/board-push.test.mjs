@@ -10,7 +10,7 @@ import { fpKey } from '../check-core/lib/card-body.mjs';
 import { seenText } from '../check-core/board-push.mjs';
 import { fingerprintOf, validateFindings, readFindings } from './lib/findings.mjs';
 import { renderCard } from './lib/card-body.mjs';
-import { pushFindings, cliClient, cli, leakedQuery, privateQueries } from './board-push.mjs';
+import { pushFindings, cliClient, cli, leakedQuery, privateQueries, publicPaths } from './board-push.mjs';
 import { writeRegressionFindings } from './lib/digest.mjs';
 
 const RUN = '20261027-0600-seo';
@@ -357,4 +357,163 @@ test('pushFindings: a ticket holding a private query is an error, never filed; t
   assert.equal(client.calls.create.length, 1);
   assert.ok(!client.calls.create[0].body.includes('lebron'));
   assert.equal(results[1].title, client.calls.create[0].m.title);
+});
+
+// ---- the weekly research: RS ideas (skill seo-research)
+
+/** A valid RS `card` idea: topic, one dated source, card fields as an IX card. */
+const rsFinding = (over = {}) => {
+  const f = {
+    id: `SEO-${RUN}-010`, check: 'RS', severity: 'minor', topic: 'faq-on-game-pages', urls: [`${SITE}/wordle`],
+    current: 'the game pages answer no question a searcher or an AI answer could quote',
+    expected: 'each game page answers the three questions people ask about the game, in visible text',
+    sources: [{ url: 'https://developers.google.com/search/docs/appearance/ai-features', date: '2026-12-01' }],
+    files: ['src/views/Trivia/MiniGame.tsx'], howToFix: 'Add a short FAQ section under How to play.',
+    acceptance: { audit: `node scripts/seo/onpage.mjs --site ${SITE}`, qa: [] }, decision: 'card', ...over,
+  };
+  if (!('fingerprint' in over)) f.fingerprint = `RS|${f.topic}`;
+  return f;
+};
+
+test('validateFindings: an RS idea with sources (or site evidence) is valid; with neither it is not filed', () => {
+  assert.deepEqual(validateFindings(docOf(rsFinding())), []);
+  assert.deepEqual(validateFindings(docOf(rsFinding({ sources: undefined, evidence: 'onpage-summary.md: OP-05 fails on 6 game pages' }))), []);
+  // An RS idea is filed as card or owner only: wait and none are refused (the rest goes to "Considered, not now").
+  for (const decision of ['none', 'wait']) {
+    const errors = validateFindings(docOf(rsFinding({ decision, recheckAfter: '2026-12-21', files: undefined, howToFix: undefined, acceptance: undefined })));
+    assert.ok(errors.some((e) => e.includes(`decision ${decision} is never allowed for RS`)), `${decision}: ${errors.join('\n')}`);
+  }
+  // An IX finding keeps none and wait.
+  assert.deepEqual(validateFindings(docOf(finding({ decision: 'none', files: [] }))), []);
+  const neither = validateFindings(docOf(rsFinding({ sources: undefined })));
+  assert.ok(neither.some((e) => /needs sources \[\{ url, date \}\] or evidence \(no source, not filed\)/.test(e)), neither.join('\n'));
+  assert.ok(validateFindings(docOf(rsFinding({ sources: [], evidence: '  ' }))).some((e) => /no source, not filed/.test(e)));
+  // A card idea keeps the card rules.
+  assert.ok(validateFindings(docOf(rsFinding({ files: [] }))).some((e) => /decision card needs files/.test(e)));
+  // A paid tool is an owner action, which needs its action and click path.
+  assert.deepEqual(validateFindings(docOf(rsFinding({ decision: 'owner', owner: { action: 'Decide on a paid rank tracker', clickPath: 'docs/seo/owner-actions.md' } }))), []);
+});
+
+test('validateFindings: a bad RS source URL or date, or a bad topic, is invalid', () => {
+  const badUrl = validateFindings(docOf(rsFinding({ sources: [{ url: 'developers.google.com/search', date: '2026-12-01' }] })));
+  assert.ok(badUrl.some((e) => /sources\[0\]\.url must be an absolute http\(s\) URL/.test(e)), badUrl.join('\n'));
+  const badDate = validateFindings(docOf(rsFinding({ sources: [{ url: 'https://developers.google.com/search', date: 'Dec 2026' }] })));
+  assert.ok(badDate.some((e) => /sources\[0\]\.date must be an ISO date/.test(e)), badDate.join('\n'));
+  // Evidence does not excuse a broken source.
+  assert.ok(validateFindings(docOf(rsFinding({ evidence: 'x', sources: [{ url: 'ftp://x.test/a', date: '2026-12-01' }] }))).some((e) => /sources\[0\]\.url/.test(e)));
+  for (const topic of [undefined, '', 'FAQ pages', 'faq_pages', '-faq', 'x'.repeat(61)]) {
+    const errors = validateFindings(docOf(rsFinding({ topic, fingerprint: `RS|${topic}` })));
+    assert.ok(errors.some((e) => /topic must be a kebab-case slug/.test(e)), `${topic}: ${errors.join('\n')}`);
+  }
+  // RS is a known check now; the message names it.
+  const unknown = validateFindings(docOf(finding({ check: 'RS-01' })));
+  assert.ok(unknown.some((e) => /unknown check "RS-01"/.test(e) && /GSC or RS/.test(e)), unknown.join('\n'));
+});
+
+test('RS fingerprints are RS|<topic>: a URL fingerprint is rejected; two ideas on the same URL with different topics are two tickets', () => {
+  const a = rsFinding();
+  assert.equal(fingerprintOf(a), 'RS|faq-on-game-pages');
+  const listed = validateFindings(docOf({ ...a, fingerprint: `RS|${SITE}/wordle` }));
+  assert.ok(listed.some((e) => e.endsWith('fingerprint must be "RS|faq-on-game-pages"')), listed.join('\n'));
+  const b = rsFinding({ id: `SEO-${RUN}-011`, topic: 'llms-txt' });
+  assert.deepEqual(validateFindings(docOf(a, b)), []);
+  const client = fakeClient();
+  const { results } = push(client, docOf(a, b));
+  assert.deepEqual(results.map((r) => r.action), ['card', 'card']);
+  assert.equal(client.calls.create.length, 2);
+  assert.notEqual(client.calls.create[0].m.source, client.calls.create[1].m.source);
+  // The same topic on other pages in a later run → the same Source key, so the open card dedupes.
+  const later = renderCard(rsFinding({ urls: [`${SITE}/contexto`, `${SITE}/wordle`] }), { runId: '20261103-0600-seo', site: SITE });
+  assert.equal(later.keys[0], fpKey('RS|faq-on-game-pages'));
+  assert.equal(push(client, docOf(rsFinding({ urls: [`${SITE}/contexto`] }))).results[0].why, 'open');
+});
+
+test('renderCard: an RS idea reads "SEO/GEO research idea", is P2 (never P0) and shows its sources in the body', () => {
+  const f = rsFinding();
+  const card = renderCard(f, { runId: RUN, site: SITE });
+  assert.equal(card.title, '[seo] RS SEO/GEO research idea: faq-on-game-pages on 1 page(s)');
+  assert.deepEqual([card.category, card.priority, card.target], ['frontend', 'P2', 'dev']);
+  assert.equal(renderCard(f, { runId: RUN, site: SITE, regressionOf: [{ id: 'old-1', url: 'https://board.test/old-1', commit: 'abc1234' }] }).priority, 'P2');
+  const body = card.body.replace(/\r/g, '');
+  assert.match(body, /^SEO run 20261027-0600-seo \(site https:\/\/swishquest\.com\) proposes an SEO\/GEO research idea: faq-on-game-pages for 1 page\(s\)/);
+  assert.ok(body.includes('\n## Sources\n- https://developers.google.com/search/docs/appearance/ai-features (2026-12-01)\n'), body);
+  const withEvidence = renderCard(rsFinding({ sources: undefined, evidence: 'onpage-summary.md: OP-05 fails on 6 game pages' }), { runId: RUN, site: SITE }).body;
+  assert.ok(withEvidence.includes('\n## Sources\n- Site evidence: onpage-summary.md: OP-05 fails on 6 game pages\n'), withEvidence);
+  // The finding is still the last fenced JSON block.
+  const fences = [...body.matchAll(/```json\n([\s\S]*?)\n```/g)].map((m) => JSON.parse(m[1]));
+  assert.deepEqual(fences.at(-1), f);
+});
+
+test('--validate-only accepts a hand-written RS idea fixture in a run dir', () => {
+  const dir = tmp();
+  writeFileSync(path.join(dir, 'findings.json'), JSON.stringify(docOf(finding(), rsFinding()), null, 2));
+  const out = [];
+  const code = cli(['--run-dir', dir, '--validate-only'], { log: (m) => out.push(m), err: (m) => out.push(m), client: () => { throw new Error('no board'); } });
+  assert.equal(code, 0, out.join('\n'));
+  assert.deepEqual(out, ['findings: valid (2)']);
+});
+
+test('pushFindings: an RS idea whose ticket is Done on main is skipped (why done), never a "Regression: RS" ticket', () => {
+  const f = rsFinding();
+  const k = fpKey(f.fingerprint);
+  const client = fakeClient({ cards: [{ id: 'old-rs', title: 'old', source: `seo-check fp:${k} run:r0`, status: 'Done', commit: 'abc1234', url: 'https://board.test/old-rs' }] });
+  const { results, out } = push(client, docOf(f));
+  assert.deepEqual(results, [{ action: 'skip', id: f.id, cardId: 'old-rs', why: 'done' }]);
+  assert.equal(client.calls.create.length, 0);
+  assert.ok(out.includes(`skip ${k} research idea already done card old-rs`), out.join('\n'));
+  assert.ok(!out.some((l) => l.startsWith('regression ')), out.join('\n'));
+  // An IX finding in the same state is still a regression.
+  const ix = finding();
+  const kx = fpKey(ix.fingerprint);
+  const back = fakeClient({ cards: [{ id: 'old-ix', title: 'old', source: `seo-check fp:${kx} run:r0`, status: 'Done', commit: 'abc1234', url: 'https://board.test/old-ix' }] });
+  assert.equal(push(back, docOf(ix)).results[0].action, 'regression');
+});
+
+test('leakedQuery reads slugs: a hyphenated RS topic spelling a private query is refused; the site\'s own pages and file paths are not', () => {
+  const q = ['lebron rookie stats', 'who would win', 'nba quiz'];
+  const known = { publicPaths: ['/who-would-win', '/wordle'] };
+  assert.equal(leakedQuery('topic lebron-rookie-stats', q, known), 'lebron rookie stats');
+  assert.equal(leakedQuery('RS|lebron_rookie_stats', q, known), 'lebron rookie stats');
+  assert.equal(leakedQuery(`${SITE}/who-would-win`, q, known), null, 'a page the site has is public');
+  assert.equal(leakedQuery(`on \`/who-would-win\` and "/who-would-win/", "${SITE}/who-would-win?ref=x"`, q, known), null, 'its path too');
+  assert.equal(leakedQuery(`${SITE}/who-would-win`, q), 'who would win', 'without the public paths it is read as a slug');
+  assert.equal(leakedQuery('lebron-rookie-statsheet', q, known), null, 'still whole phrases only');
+  // Relative file paths are code, not slugs: src/views/nba_quiz/Page.tsx is no leak of "nba quiz".
+  assert.equal(leakedQuery('files: src/views/nba_quiz/Page.tsx, src/app/[game]/nba-quiz.tsx', q, known), null);
+  // Through the push: the RS ticket whose topic spells the query is an error, never filed.
+  const client = fakeClient();
+  const leak = rsFinding({ topic: 'lebron-rookie-stats' });
+  const { results } = push(client, docOf(leak), { privateQueries: ['lebron rookie stats'] });
+  assert.equal(results[0].action, 'error');
+  assert.match(results[0].why, /Search Console query data/);
+  assert.equal(client.calls.create.length, 0);
+});
+
+test('leakedQuery: a proposed new page, a search-URL source and an encoded query spelling a private query are refused', () => {
+  const q = ['lebron rookie stats', 'nba quiz'];
+  const known = { publicPaths: ['/wordle', '/career-path'] };
+  // a page the site does not have yet: its path is the query's slug
+  assert.equal(leakedQuery('add a page at /nba-quiz', q, known), 'nba quiz');
+  assert.equal(leakedQuery(`expected: ${SITE}/nba-quiz answers it`, q, known), 'nba quiz');
+  // a search-URL source: + and %XX
+  assert.equal(leakedQuery('source https://www.google.com/search?q=lebron+rookie+stats (2026-12-10)', q, known), 'lebron rookie stats');
+  assert.equal(leakedQuery('https://www.bing.com/search?q=lebron%20rookie%20stats', q, known), 'lebron rookie stats');
+  assert.equal(leakedQuery('lebron%2Drookie%2Dstats', q, known), 'lebron rookie stats');
+  assert.equal(leakedQuery('broken %E0%A4 escape, nothing else', q, known), null);
+  // existing pages stay public
+  assert.equal(leakedQuery(`${SITE}/career-path and /wordle`, ['career path'], known), null);
+  // Through the push: an RS ticket proposing /nba-quiz is an error, never filed.
+  const client = fakeClient();
+  const f = rsFinding({ topic: 'quiz-landing-page', expected: 'a new page at /nba-quiz lists the quiz games' });
+  const { results } = push(client, docOf(f), { privateQueries: q, publicPaths: known.publicPaths });
+  assert.equal(results[0].action, 'error');
+  assert.equal(client.calls.create.length, 0);
+});
+
+test('publicPaths: the keyword map\'s pages, the run\'s audited URLs and its Search Console pages, never /', () => {
+  const dir = tmp();
+  assert.deepEqual(publicPaths(dir, { keywordMap: { '/': {}, '/wordle': {} } }), ['/wordle']);
+  writeFileSync(path.join(dir, 'results.json'), JSON.stringify({ urls: { [`${SITE}/`]: {}, [`${SITE}/Who-Would-Win/`]: {} } }));
+  writeFileSync(path.join(dir, 'gsc-analytics-pq.json'), JSON.stringify([{ keys: [`${SITE}/contexto`, 'q'] }]));
+  assert.deepEqual(publicPaths(dir, { keywordMap: { '/wordle': {} } }).sort(), ['/contexto', '/who-would-win', '/wordle']);
 });

@@ -1,6 +1,9 @@
 // What an SEO run says about itself: the technical line (the run log and the Actions step summary) and the run record
 // on the board (docs/team/BOARD.md, division seo: one plain sentence for the owner's admin page). Both are public:
-// counts only, never a Search Analytics number (click, impression, CTR, position), a query or a secret.
+// counts only, never a Search Analytics number (click, impression, CTR, position), a query or a secret. `ideas` is the
+// number of research ideas the run proposed: RS findings decided card or owner in a valid findings.json (run.mjs
+// ideasProposed), counted whatever the agent's exit, like owner actions, so it matches the tickets filed from them;
+// 0 when the agent did not run or wrote no findings.
 
 /** "42 s" under a minute, else whole minutes ("7 min"). */
 export const duration = (ms) => (ms < 60_000 ? `${Math.max(0, Math.round(ms / 1000))} s` : `${Math.round(ms / 60_000)} min`);
@@ -8,17 +11,20 @@ export const duration = (ms) => (ms < 60_000 ? `${Math.max(0, Math.round(ms / 10
 /**
  * The run's state → one technical line:
  * `seo: run <id> · <n> urls · indexed <i> · not indexed <k> · audit fails <f> · cards <c> new/<s> seen · owner actions <o>
- *  · <duration>`, then ` · judgement needed` when the agent did not run and ` · failed: <why>` per
- * infra failure. ` · onpage fails <n>` follows `audit fails` only when the on-page step ran (`onpageFails` a number).
+ *  · ideas <r> · <duration>`, then ` · judgement needed` when the agent did not run and ` · failed: <why>` per
+ * infra failure. ` · onpage fails <n>` follows `audit fails` only when the on-page step ran (`onpageFails` a number);
+ * ` · ideas <r>` follows `owner actions` when `ideas` is a number (runWeekly always sets it, 0 when the agent did not
+ * run: no idea was proposed).
  * @param {{ runId: string, urls: number, indexed: number, notIndexed: number, auditFails: number, onpageFails?: number|null,
- *   cards: { new: number, seen: number }, ownerActions: number, durationMs: number, judgementNeeded?: boolean,
- *   failures?: string[] }} s
+ *   cards: { new: number, seen: number }, ownerActions: number, ideas?: number|null, durationMs: number,
+ *   judgementNeeded?: boolean, failures?: string[] }} s
  */
 export function seoLine(s) {
   const parts = [
     `seo: run ${s.runId}`, `${s.urls} urls`, `indexed ${s.indexed}`, `not indexed ${s.notIndexed}`, `audit fails ${s.auditFails}`,
     ...(typeof s.onpageFails === 'number' ? [`onpage fails ${s.onpageFails}`] : []),
-    `cards ${s.cards.new} new/${s.cards.seen} seen`, `owner actions ${s.ownerActions}`, duration(s.durationMs),
+    `cards ${s.cards.new} new/${s.cards.seen} seen`, `owner actions ${s.ownerActions}`,
+    ...(typeof s.ideas === 'number' ? [`ideas ${s.ideas}`] : []), duration(s.durationMs),
   ];
   if (s.judgementNeeded) parts.push('judgement needed');
   for (const f of s.failures ?? []) parts.push(`failed: ${f}`);
@@ -51,13 +57,14 @@ export function seoRecord(s) {
     const parts = [problems ? `found ${plural(problems, 'problem')}` : 'found no problem'];
     if (s.cards?.new) parts.push(`filed ${plural(s.cards.new, 'new ticket')} for the pipeline`);
     if (s.ownerActions) parts.push(`${plural(s.ownerActions, 'thing needs', 'things need')} you (docs/seo/owner-actions.md)`);
+    if (s.ideas) parts.push(`proposed ${plural(s.ideas, 'research idea')}`);
     summary = `The weekly SEO check looked at ${plural(s.urls, 'page')}${google} and ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]}`;
     if (s.judgementNeeded) summary += '; the judgement step did not run, so nothing new was filed';
     if (failures.length) summary += `; ${[...new Set(failures.map(stepOf))].join(', ')} failed`;
   }
   return {
     status, summary: `${summary}.`,
-    counts: { pages: s.urls || 0, indexed: s.indexed || 0, notIndexed: s.notIndexed || 0, problems, filed: s.cards?.new || 0, ownerActions: s.ownerActions || 0 },
+    counts: { pages: s.urls || 0, indexed: s.indexed || 0, notIndexed: s.notIndexed || 0, problems, filed: s.cards?.new || 0, ownerActions: s.ownerActions || 0, ideas: s.ideas || 0 },
   };
 }
 
