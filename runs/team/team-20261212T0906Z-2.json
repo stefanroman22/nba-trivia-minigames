@@ -1,0 +1,35 @@
+{
+  "id": "team-20261212T0906Z-2",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-12T09:06:31.000Z",
+  "finishedAt": "2026-12-12T10:08:30.000Z",
+  "status": "ok",
+  "summary": "2 shipped to dev, 1 held for the owner (weekly security fix incl. relay change), 7 left in To Do.",
+  "counts": {
+    "shipped": 2,
+    "held": 1,
+    "failed": 0,
+    "leftTodo": 7
+  },
+  "items": [
+    {
+      "title": "[marketing] Search titles that say NBA quiz for Guess the MVP and Career Path",
+      "result": "shipped",
+      "ref": "t-20261209-marketing-search-titles-that-say-nba"
+    },
+    {
+      "title": "UI: Fan Favorites: Giannis Antetokounmpo cut with an ellipsis at phone-414",
+      "result": "shipped",
+      "ref": "t-20261207-ui-fan-favorites-giannis-antetokounmpo"
+    },
+    {
+      "title": "[security] Weekly scan 2026-12-12: 38 new",
+      "result": "held",
+      "ref": "t-20261212-security-weekly-scan-2026-12-12-38-new"
+    }
+  ],
+  "needsOwner": 19,
+  "url": null,
+  "notes": []
+}
