@@ -1,0 +1,25 @@
+{
+  "id": "team-20261212T0906Z",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-12T09:06:31.000Z",
+  "finishedAt": "2026-12-12T09:46:45.000Z",
+  "status": "ok",
+  "summary": "1 held for the owner (weekly security fix: dependency upgrades, trivia error bodies, relay room-code oracle; relay change needs his approval), 9 left in To Do.",
+  "counts": {
+    "shipped": 0,
+    "held": 1,
+    "failed": 0,
+    "leftTodo": 9
+  },
+  "items": [
+    {
+      "title": "[security] Weekly scan 2026-12-12: 38 new",
+      "result": "held",
+      "ref": "t-20261212-security-weekly-scan-2026-12-12-38-new"
+    }
+  ],
+  "needsOwner": 19,
+  "url": null,
+  "notes": []
+}
