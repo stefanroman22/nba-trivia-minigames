@@ -1,7 +1,7 @@
 ---
 id: "t-20261212-security-weekly-scan-2026-12-12-38-new"
 title: "[security] Weekly scan 2026-12-12: 38 new (4 critical, 22 high, 7 medium, 5 low)"
-status: "To Do"
+status: "In progress"
 priority: "P0"
 category: "fullstack"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "opus · medium"
 createdAt: "2026-12-12T04:13:05.196Z"
-updatedAt: "2026-12-12T04:13:05.196Z"
+updatedAt: "2026-12-12T09:07:18.447Z"
 doneAt: ""
 ---
 ## Security scan 2026-12-12: 38 new finding(s) — 4 critical, 22 high, 7 medium, 5 low
