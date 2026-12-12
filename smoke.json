@@ -1,5 +1,9 @@
 {
-  "lease": null,
+  "lease": {
+    "holder": "smoke-cloud-48931391717-1",
+    "since": "2026-12-12T04:34:57.779Z",
+    "until": "2026-12-12T07:34:57.779Z"
+  },
   "runs": [
     {
       "holder": "smoke-cloud-47957240327-1",
@@ -134,6 +138,13 @@
         "cards": null,
         "cleared": 0
       }
+    },
+    {
+      "holder": "smoke-cloud-48931391717-1",
+      "where": "github-actions",
+      "scheduled": true,
+      "startedAt": "2026-12-12T04:34:57.779Z",
+      "status": "running"
     }
   ],
   "open": {}
