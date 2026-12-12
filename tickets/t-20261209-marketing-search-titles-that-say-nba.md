@@ -1,7 +1,7 @@
 ---
 id: "t-20261209-marketing-search-titles-that-say-nba"
 title: "[marketing] Search titles that say \"NBA quiz\" for Guess the MVP and Career Path"
-status: "QA"
+status: "Done"
 priority: "P2"
 category: "frontend"
 difficulty: "trivial"
@@ -14,8 +14,8 @@ branch: "team/marketing-search-titles-that"
 commit: "a03aee9c5807744015290801c477d9ff9cb17239"
 model: "sonnet · medium"
 createdAt: "2026-12-09T23:33:28.473Z"
-updatedAt: "2026-12-12T09:56:02.497Z"
-doneAt: ""
+updatedAt: "2026-12-12T09:58:37.452Z"
+doneAt: "2026-12-12T09:58:37.452Z"
 ---
 ## Goal
 People who search for a quiz about NBA MVPs or about player career paths see Guess the MVP and Career Path on the first page of Google, but almost none of them click: the result's title names the game the way the site does, not the way they search. A search title that starts with the phrase they typed turns impressions the site already earns into players, with no new content and no change to the game itself.

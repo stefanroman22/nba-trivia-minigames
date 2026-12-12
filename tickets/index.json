@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-12T09:56:02.497Z",
+  "updatedAt": "2026-12-12T09:58:37.452Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -838,25 +838,6 @@
       "doneAt": ""
     },
     {
-      "id": "t-20261209-marketing-search-titles-that-say-nba",
-      "title": "[marketing] Search titles that say \"NBA quiz\" for Guess the MVP and Career Path",
-      "status": "QA",
-      "priority": "P2",
-      "category": "frontend",
-      "difficulty": "trivial",
-      "target": "dev",
-      "source": "marketing fp:[mkt-search-titles] run:20261209-2330-mkt",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/marketing-search-titles-that",
-      "commit": "a03aee9c5807744015290801c477d9ff9cb17239",
-      "model": "sonnet · medium",
-      "createdAt": "2026-12-09T23:33:28.473Z",
-      "updatedAt": "2026-12-12T09:56:02.497Z",
-      "doneAt": ""
-    },
-    {
       "id": "t-20261212-a-random-no-points-round-after-today-s",
       "title": "A random no-points round after today's Wordle or Contexto is finished",
       "status": "Backlog",
@@ -931,6 +912,25 @@
       "createdAt": "2026-12-12T04:13:05.196Z",
       "updatedAt": "2026-12-12T09:46:27.206Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261209-marketing-search-titles-that-say-nba",
+      "title": "[marketing] Search titles that say \"NBA quiz\" for Guess the MVP and Career Path",
+      "status": "Done",
+      "priority": "P2",
+      "category": "frontend",
+      "difficulty": "trivial",
+      "target": "dev",
+      "source": "marketing fp:[mkt-search-titles] run:20261209-2330-mkt",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/marketing-search-titles-that",
+      "commit": "a03aee9c5807744015290801c477d9ff9cb17239",
+      "model": "sonnet · medium",
+      "createdAt": "2026-12-09T23:33:28.473Z",
+      "updatedAt": "2026-12-12T09:58:37.452Z",
+      "doneAt": "2026-12-12T09:58:37.452Z"
     },
     {
       "id": "t-20261208-seo-agent-weekly-research-of-seo-and",
