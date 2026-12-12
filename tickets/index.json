@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-12T01:14:56.076Z",
+  "updatedAt": "2026-12-12T01:15:55.556Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -23,7 +23,7 @@
     {
       "id": "t-20261207-ui-fan-favorites-giannis-antetokounmpo",
       "title": "UI: Fan Favorites: 'Giannis Antetokounmpo' is cut with an ellipsis in its revealed slot at phone-414",
-      "status": "To Do",
+      "status": "In progress",
       "priority": "P2",
       "category": "frontend",
       "difficulty": "standard",
@@ -34,9 +34,9 @@
       "attempts": 0,
       "branch": "",
       "commit": "",
-      "model": "",
+      "model": "sonnet · medium",
       "createdAt": "2026-12-07T08:35:49.748Z",
-      "updatedAt": "2026-12-10T09:58:54.554Z",
+      "updatedAt": "2026-12-12T01:15:55.556Z",
       "doneAt": ""
     },
     {
