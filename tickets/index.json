@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-12T01:10:32.386Z",
+  "updatedAt": "2026-12-12T01:10:34.265Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -892,6 +892,25 @@
       "model": "",
       "createdAt": "2026-12-12T01:10:32.386Z",
       "updatedAt": "2026-12-12T01:10:32.386Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261212-declined-daily-friends-board-who-played",
+      "title": "[declined] Daily friends board: who played today and a shared streak",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "fullstack",
+      "difficulty": "",
+      "target": "dev",
+      "source": "marketing proposal P-03",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-12T01:10:34.265Z",
+      "updatedAt": "2026-12-12T01:10:34.265Z",
       "doneAt": ""
     },
     {
