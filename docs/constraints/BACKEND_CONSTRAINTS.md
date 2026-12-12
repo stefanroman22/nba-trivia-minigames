@@ -284,26 +284,32 @@ if qs:
 data = load_dataset(PLAYOFF_DATA_PATH)     # bundled fallback
 ```
 
-## Rule BE-12: Risky view logic is wrapped in `try/except Exception` returning `{"error": str(e)}`; newer write endpoints validate input and return explicit 4xx
+## Rule BE-12: Risky view logic is wrapped in `try/except Exception` returning a constant `{"error": ...}` and `logger.exception` for the detail; newer write endpoints validate input and return explicit 4xx
 
 `trivia/views.py` (`get_random_nba_teams`, `get_mvps`, `get_wordle`, `get_fan_favorites`) and
 `users/views.py` (`signup_view`, `get_current_user`, `google_login`, `get_users`) catch broadly and
-return `{"error": ...}` (sometimes plus `"message"`). The newer body-parsing endpoints
+return a constant `{"error": ...}` (sometimes plus `"message"`) and log the detail with
+`logger.exception`: an unauthenticated response never carries exception text (driver and connection errors
+name hosts). The newer body-parsing endpoints
 (`log_guesses`, `log_session`, `submit_feedback`) instead clamp/validate inputs and return `400`s
 without a blanket `except`. Never let a raw exception page escape; never echo Pillow's or another
 library's internal error text for user-controlled input (`users/photos.py` returns a fixed message).
 
 ```python
-❌ WRONG — unhandled exception, stack trace to the client
+❌ WRONG — unhandled exception, or exception text echoed to the client
 def get_new_thing(request):
     return JsonResponse({"series": list(NewThing.objects.all()[:5].values())})
+...
+except Exception as e:
+    return JsonResponse({'error': str(e)}, status=500)
 
 ✅ RIGHT — trivia/views.py, get_mvps
 try:
     qs = list(Mvp.objects.order_by('?')[:5])
     ...
-except Exception as e:
-    return JsonResponse({'error': str(e), 'message': "Error fetching MVP data"}, status=500)
+except Exception:
+    logger.exception("get_mvps failed")
+    return JsonResponse({'error': 'Error fetching MVP data', 'message': "Error fetching MVP data"}, status=500)
 ```
 
 ## Rule BE-13: Every `path()` ends in `/`; mount prefixes are `api/`, `api/admin/`, `trivia/`

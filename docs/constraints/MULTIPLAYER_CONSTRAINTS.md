@@ -466,6 +466,7 @@ and `roomLeft`, sent to a player the relay removed while they were away) plus `t
 `turnGames.js` = 34 server events. The client `on` map in `MultiplayerContext.tsx` registers 34
 handlers, including `turnReject` and `roomLeft`. Any diff adding a server emit must add the matching
 key in that `on` map.
+The answer to a non-member never depends on whether the code it names is a live room; it is computed from the caller's own seat history (`seatHistory`).
 
 **4. `turnReject` has a client listener (MP-2).**
 ```bash

@@ -1,7 +1,11 @@
+import logging
+
 from django.http import JsonResponse
 
 from trivia.data_pipeline.live_pool import load_dataset as load_curated_dataset
 from trivia.models import Player
+
+logger = logging.getLogger(__name__)
 
 
 def get_all_players(request):
@@ -12,5 +16,6 @@ def get_all_players(request):
         if not names:
             names = [row["full_name"] for row in load_curated_dataset()]
         return JsonResponse({"players": names})
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+    except Exception:
+        logger.exception("get_all_players failed")
+        return JsonResponse({"error": "Could not load players."}, status=500)

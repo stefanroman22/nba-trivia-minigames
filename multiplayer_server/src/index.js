@@ -158,11 +158,26 @@ const queues = new Map();
 // uid -> when a grace timeout removed them from their room (their player record is gone by then), so
 // the next identify can tell the client it left instead of leaving it on a dead screen.
 const awayRemoved = new Map();
-// room code -> when this process closed it. Its members were told (opponentLeft, friendRoomCancelled…),
-// so a late event naming it is stale and gets no answer; a code this process never held (the relay
-// restarted under a live room) does get one (see roomGone in the connection handler).
-const closedRooms = new Map();
+// uid -> Map(room code -> { at, away }): the rooms this player sat in and left (by leaving, the room
+// closing, or the grace window running out: away) within AWAY_NOTICE_MS. roomGone and submitScore
+// answer a non-member from this record only, never from whether the code is a live room, so the
+// answer can't tell a stranger which friend-room codes exist (see roomGone in the connection handler).
+const seatHistory = new Map();
 const GONE_MESSAGE = "This room is no longer running.";
+/** Record that `uid` no longer sits in room `code`; an `away` note is never downgraded to a plain leave. */
+function noteLeft(uid, code, away) {
+  if (!uid || !code) return;
+  let notes = seatHistory.get(uid);
+  if (!notes) seatHistory.set(uid, (notes = new Map()));
+  const prev = notes.get(code);
+  notes.set(code, { at: Date.now(), away: Boolean(away || prev?.away) });
+}
+/** "away" | "left" | null: what this player's own seat history says about room `code`. */
+function seatNote(uid, code) {
+  const note = seatHistory.get(uid)?.get(code);
+  if (!note || Date.now() - note.at > AWAY_NOTICE_MS) return null;
+  return note.away ? "away" : "left";
+}
 
 // =========================
 //  Helpers
@@ -492,9 +507,9 @@ function destroyRoom(room, reason) {
     if (p && p.roomCode === room.code) p.roomCode = null;
     const sid = socketIdOf(uid);
     if (sid) io.sockets.sockets.get(sid)?.leave(room.code);
+    noteLeft(uid, room.code, false);
   });
   rooms.delete(room.code);
-  closedRooms.set(room.code, Date.now());
   console.log(`Room ${room.code} destroyed (${reason})`);
 }
 
@@ -558,6 +573,7 @@ function removeMember(room, uid, why) {
     delete room.graceTimers[uid];
   }
   room.members =room.members.filter((m) => m !== uid);
+  noteLeft(uid, room.code, false);
   delete room.scores[uid];
   delete room.times[uid];
   const p = players.get(uid);
@@ -779,7 +795,10 @@ setInterval(() => {
   const now = Date.now();
   for (const [uid, w] of joinWindows) if (now - w.start > JOIN_WINDOW_MS) joinWindows.delete(uid);
   for (const [uid, at] of awayRemoved) if (now - at > AWAY_NOTICE_MS) awayRemoved.delete(uid);
-  for (const [code, at] of closedRooms) if (now - at > AWAY_NOTICE_MS) closedRooms.delete(code);
+  for (const [uid, notes] of seatHistory) {
+    for (const [code, note] of notes) if (now - note.at > AWAY_NOTICE_MS) notes.delete(code);
+    if (notes.size === 0) seatHistory.delete(uid);
+  }
 }, 60000).unref();
 
 /** A friend lobby that never fills evaporates, freeing its code for reuse. */
@@ -900,18 +919,17 @@ io.on("connection", (socket) => {
   // relay restart every live screen names a room this process never held; a player removed while
   // away names one that no longer seats them. Answer roomLeft, which the client already turns into
   // "back to idle" (lobby) or the ended screen (match), instead of a bare return that left them on a
-  // dead screen. Silent for a junk code, a room this process closed itself (its members were told),
-  // and a player seated in another live room (a stale event from an old screen).
+  // dead screen. The answer comes from the caller's own state only (seatHistory), never from
+  // whether the code is a live room: otherwise a stranger could probe codes here, past joinFriendRoom's
+  // rate limit, and learn which friend rooms exist. Silent for a junk code, a player seated in a live
+  // room (a stale event from an old screen) and a room the player left (they were told already).
   function roomGone(uid, code) {
     const n = Number(code);
     if (!uid || !Number.isInteger(n) || n <= 0) return;
     if (rooms.get(players.get(uid)?.roomCode)?.members.includes(uid)) return;
-    const room = rooms.get(n);
-    if (room) {
-      if (!room.members.includes(uid)) socket.emit("roomLeft", { message: AWAY_MESSAGE });
-      return;
-    }
-    if (!closedRooms.has(n)) socket.emit("roomLeft", { message: GONE_MESSAGE });
+    const note = seatNote(uid, n);
+    if (note === "away") socket.emit("roomLeft", { message: AWAY_MESSAGE });
+    else if (note !== "left") socket.emit("roomLeft", { message: GONE_MESSAGE });
   }
 
   // Verified: key the player by the server's payload (minus the email, which
@@ -1230,9 +1248,10 @@ io.on("connection", (socket) => {
     if (!room || !room.members.includes(uid)) {
       // The match is gone (the server restarted, or it was closed), or it no longer seats this
       // player (removed after the grace window): end the client's "Waiting for…" screen instead of
-      // leaving it there forever. Not while they sit in another live room (a stale score).
+      // leaving it there forever. Not while they sit in another live room (a stale score). As in
+      // roomGone, the answer reads the caller's own seat history, never whether the code is live.
       if (!rooms.get(players.get(uid)?.roomCode)?.members.includes(uid)) {
-        if (room) socket.emit("roomLeft", { message: AWAY_MESSAGE });
+        if (seatNote(uid, Number(code)) === "away") socket.emit("roomLeft", { message: AWAY_MESSAGE });
         else socket.emit("opponentLeft", { message: "This match is no longer running." });
       }
       return;
@@ -1373,7 +1392,10 @@ io.on("connection", (socket) => {
     const uid = uidOf(socket);
     // The search-cancel path funnels through here too — kill any queue timer.
     if (socket._findTimeout) clearTimeout(socket._findTimeout);
-    const room = rooms.get(code) || (players.get(uid)?.roomCode && rooms.get(players.get(uid).roomCode));
+    // The named room only when it seats this player, else their own seat: a live code they don't sit
+    // in must act exactly like an unknown one (roomGone's rule), or leaving would reveal it.
+    const named = rooms.get(code);
+    const room = named?.members.includes(uid) ? named : rooms.get(players.get(uid)?.roomCode);
     if (!room || !room.members.includes(uid)) {
       if (uid) dropFromQueues(uid);
       return;
@@ -1414,6 +1436,7 @@ io.on("connection", (socket) => {
         removeMember(room, uid, "lobby grace timeout");
         players.delete(uid);
         awayRemoved.set(uid, Date.now());
+        noteLeft(uid, room.code, true);
       }, LOBBY_GRACE_MS);
       return;
     }
@@ -1425,6 +1448,7 @@ io.on("connection", (socket) => {
       removeMember(room, uid, "grace timeout");
       players.delete(uid);
       awayRemoved.set(uid, Date.now());
+      noteLeft(uid, room.code, true);
     }, GRACE_MS);
   });
 });

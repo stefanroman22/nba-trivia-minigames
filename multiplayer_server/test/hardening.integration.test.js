@@ -8,7 +8,7 @@ const path = require("node:path");
 const { spawn } = require("node:child_process");
 const { io } = require(path.join(__dirname, "..", "..", "node_modules", "socket.io-client"));
 
-const NAMES = ["Ann", "Bob", "Cat", "Dan", "Eve", "Fay", "Gus", "Hank", "Ivy", "Jay", "Tina", "Kim", "Lee", "Mo", "Ned", "Uma", "Vic", "Wes"];
+const NAMES = ["Ann", "Bob", "Cat", "Dan", "Eve", "Fay", "Gus", "Hank", "Ivy", "Jay", "Tina", "Kim", "Lee", "Mo", "Ned", "Uma", "Vic", "Wes", "Quin", "Rae"];
 const tok = (name) => `tok-${name}-`.padEnd(40, "x");
 const USERS = Object.fromEntries(NAMES.map((n, i) => [tok(n), {
   id: n.toUpperCase().padEnd(6, "0"), username: n, email: `${n}@example.com`, points: 10 + i, is_teen: n === "Tina",
@@ -340,4 +340,37 @@ test("a 0-0 is a tie, whoever gave up first", async () => {
   assert.equal(rv.outcome, "tie");
   assert.ok(ru.standings.every((s) => s.outcome === "tie"), JSON.stringify(ru.standings.map((s) => s.outcome)));
   uma.emit("leaveMatch", { code });
+});
+
+test("a non-member gets the same answer for a live room code and an unused one", async () => {
+  const quin = await player("Quin");
+  const rae = await player("Rae");
+  const created = next(quin, "friendRoomCreated");
+  quin.emit("createFriendRoom", { game: { id: "name-logo" } });
+  const { code } = await created;
+  assert.notEqual(code, 999998);
+  await wait(100);
+  const hostGot = [];
+  quin.onAny((event, payload) => hostGot.push([event, payload]));
+  let got = [];
+  rae.onAny((event, payload) => got.push([event, payload]));
+  const events = [
+    ["startRoomNow", {}], ["setRoomSize", { size: 3 }], ["changeFriendGame", { game: { id: "name-logo" } }],
+    ["stopMatch", {}], ["restartRoom", {}], ["turnAction", { action: { type: "claim", cell: 0, playerName: "Kobe Bryant" } }],
+    ["reportProgress", { round: 1, total: 5 }], ["proposeAgain", {}], ["proposeSwitch", { game: { id: "name-logo" } }],
+    ["respondProposal", { accept: true }], ["cancelProposal", {}], ["submitScore", { score: 1, elapsedMs: 5000 }],
+  ];
+  for (const [event, payload] of events) {
+    rae.emit(event, { ...payload, code });
+    await wait(300);
+    const live = got;
+    got = [];
+    rae.emit(event, { ...payload, code: 999998 });
+    await wait(300);
+    const unused = got;
+    got = [];
+    assert.deepEqual(live, unused, `${event}: a live room code was answered differently from an unused one`);
+  }
+  assert.deepEqual(hostGot, [], "the host heard a stranger's events");
+  quin.emit("leaveMatch", { code });
 });
