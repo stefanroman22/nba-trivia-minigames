@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-12T09:07:18.447Z",
+  "updatedAt": "2026-12-12T09:46:27.206Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -916,20 +916,20 @@
     {
       "id": "t-20261212-security-weekly-scan-2026-12-12-38-new",
       "title": "[security] Weekly scan 2026-12-12: 38 new (4 critical, 22 high, 7 medium, 5 low)",
-      "status": "In progress",
+      "status": "QA",
       "priority": "P0",
       "category": "fullstack",
       "difficulty": "",
       "target": "dev",
       "source": "security-check fp:fa812a6572e2713b,27795bd17d5909c5,cb5657517abb56e0,b4361d0ee45c3f51,ab714639382b2015,26e6c29533aaeea4,f5cfdbd3d198b702,8c389b105ae7219c,8cd9c7970e4c00de,c18d06ce4ae6a21d,bbb708e83dde96ee,81481de831763bc6,081bcc8d4999f981,77d9f340230ebbc4,baa1e98ee81db6d8,556fa7837f9f918e,94ee5ceb922a2255,28be675c98a378b6,2dd8bbf12d5d8b68,156b57707c75b5bb,f88cbc5fd6700ef3,171a6d7908476947,bf3974916637a159,ab903f9d05a16ecd,28f1f25b99323036,2b40798e16e3ec5f,35f8d267f2434028,658ea9c0171ed096,8efd531fea13e567,a12d9466c9d43af0,ad98c8c64a1e0bf3,6c02484d6c9b9e99,1bfd19ae5c529e14,a7fb6b8ef67061b1,10a374fc1afc9fe0,daabdc9a601d7e08,05befd676b9d3cc8,15ab58ba988e0ffb run:gh-48928884109",
-      "needsOwner": false,
+      "needsOwner": true,
       "paused": false,
       "attempts": 0,
-      "branch": "",
+      "branch": "review/security-weekly-scan-2026-12",
       "commit": "",
       "model": "opus · medium",
       "createdAt": "2026-12-12T04:13:05.196Z",
-      "updatedAt": "2026-12-12T09:07:18.447Z",
+      "updatedAt": "2026-12-12T09:46:27.206Z",
       "doneAt": ""
     },
     {

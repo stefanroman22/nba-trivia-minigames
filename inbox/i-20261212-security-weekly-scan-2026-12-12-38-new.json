@@ -1,0 +1,15 @@
+{
+  "id": "i-20261212-security-weekly-scan-2026-12-12-38-new",
+  "kind": "held",
+  "ticket": "t-20261212-security-weekly-scan-2026-12-12-38-new",
+  "division": "team",
+  "title": "[security] Weekly scan 2026-12-12: 38 new (4 critical, 22 high, 7 medium, 5 low)",
+  "why": "The weekly security fix is ready on review/security-weekly-scan-2026-12: dependency upgrades, fixed error messages on four trivia endpoints, and a relay change so a player outside a friend room can no longer tell which room codes are live. The relay part is yours to approve and deploy. Options: (a) approve all of it: it ships to dev, and you deploy the relay with railway up when you promote; (b) approve everything except the relay change, which goes back as its own card; (c) hold it. Separately, the two leaked keys (backend settings.py, scripts/seo/onpage.test.mjs) still need you to rotate th…",
+  "look": "branch review/security-weekly-scan-2026-12",
+  "askedAt": "2026-12-12T09:46:27.206Z",
+  "updatedAt": "2026-12-12T09:46:27.206Z",
+  "state": "open",
+  "answer": null,
+  "priority": "P0",
+  "category": "fullstack"
+}
