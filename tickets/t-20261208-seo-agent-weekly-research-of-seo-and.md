@@ -1,7 +1,7 @@
 ---
 id: "t-20261208-seo-agent-weekly-research-of-seo-and"
 title: "SEO agent: weekly research of SEO and GEO, competitors and new ways to grow traffic"
-status: "In progress"
+status: "QA"
 priority: "P2"
 category: "devops"
 difficulty: ""
@@ -10,11 +10,11 @@ source: "owner chat 2026-12-08"
 needsOwner: false
 paused: false
 attempts: 0
-branch: ""
-commit: ""
-model: "sonnet · medium"
+branch: "team/seo-agent-weekly-research-of"
+commit: "b7c286afc21f6cf207d1a8a5f909507efd7ac67d"
+model: "opus · medium · plan sonnet"
 createdAt: "2026-12-08T08:13:37.127Z"
-updatedAt: "2026-12-12T01:39:55.347Z"
+updatedAt: "2026-12-12T02:16:51.740Z"
 doneAt: ""
 ---
 ## Goal
