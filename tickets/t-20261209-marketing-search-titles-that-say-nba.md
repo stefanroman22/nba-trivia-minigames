@@ -1,7 +1,7 @@
 ---
 id: "t-20261209-marketing-search-titles-that-say-nba"
 title: "[marketing] Search titles that say \"NBA quiz\" for Guess the MVP and Career Path"
-status: "In progress"
+status: "QA"
 priority: "P2"
 category: "frontend"
 difficulty: "trivial"
@@ -10,11 +10,11 @@ source: "marketing fp:[mkt-search-titles] run:20261209-2330-mkt"
 needsOwner: false
 paused: false
 attempts: 0
-branch: ""
-commit: ""
+branch: "team/marketing-search-titles-that"
+commit: "a03aee9c5807744015290801c477d9ff9cb17239"
 model: "sonnet · medium"
 createdAt: "2026-12-09T23:33:28.473Z"
-updatedAt: "2026-12-12T09:47:41.808Z"
+updatedAt: "2026-12-12T09:56:02.497Z"
 doneAt: ""
 ---
 ## Goal
