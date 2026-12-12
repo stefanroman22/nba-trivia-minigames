@@ -1486,3 +1486,23 @@ vs standard/sonnet. Sonnet won because the edit is not only two cron lines: the 
 ("daily", "tomorrow's run tries again") and the testers/logic-check docs must be reworded to stay true, and the
 grep-based done-checks need judgment about which "daily" lines (the daily smoke) are out of scope.
 Consequences: held for the owner at review (workflow files); no motion or unknown-cause bug, so no opus.
+
+## 2026-12-12 — Design: weekly security scan, 38 findings (t-20261212-security-weekly-scan-2026-12-12-38-new)
+Context: 27 npm findings are almost all transitive dev dependencies whose named fix is a major the dependent does not
+accept (ajv 8 under eslint 9, minimatch 10, glob 14, uuid 13, zod 4); the relay's roomGone() answers differently for a
+live room code and an unknown one; the two leaked credentials are not in the tree at dev@b30b8bb (shallow checkout,
+the scan reads every branch's history).
+Decision 1, dependencies: a ladder — in-range update, newer dev parent inside its major, same-major `overrides`, then a
+`.security/ignore.json` mute per fingerprint with `until: 2027-03-12` for what is dev-only and has no compatible fix.
+A production lock entry is never muted. Alternatives: force every named version with `overrides` (breaks lint and the
+lighthouse tooling); remove `@lhci/cli` and `lighthouse` (cleanest, but the 2026-10-27 call was that they stay, so it is
+reported as a follow-up for the owner).
+Decision 2, relay: the answer to a non-member is computed from the caller's own seat history (`seatHistory`), never
+from whether the code is live; no throttle. Alternative: the card's second option, one uniform `roomLeft` counted in
+the join window. It lost because it drops the "away too long" wording two tests rely on, and a stale screen's events
+would use up the player's join attempts.
+Decision 3, secrets: no code change and no mute for the two gitleaks fingerprints; they stay open until the owner
+rotates and purges. Also fixed beyond the four flagged lines: the two other `str(e)` responses in `trivia/views.py`,
+because the card's acceptance says no unauthenticated trivia endpoint.
+Consequences: the re-scan still reports the two secret fingerprints; mutes report again after 2027-03-12; Rule BE-12 is
+reworded in the same card so the next engine does not reintroduce `str(e)`.
