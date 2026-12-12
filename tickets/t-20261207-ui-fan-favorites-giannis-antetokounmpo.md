@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-ui-fan-favorites-giannis-antetokounmpo"
 title: "UI: Fan Favorites: 'Giannis Antetokounmpo' is cut with an ellipsis in its revealed slot at phone-414"
-status: "QA"
+status: "Done"
 priority: "P2"
 category: "frontend"
 difficulty: "standard"
@@ -14,8 +14,8 @@ branch: "team/ui-fan-favorites-giannis"
 commit: "4d357252395ef0b6f651190a7aa2e48ff4aebaa7"
 model: "sonnet · medium"
 createdAt: "2026-12-07T08:35:49.748Z"
-updatedAt: "2026-12-12T10:07:57.999Z"
-doneAt: ""
+updatedAt: "2026-12-12T10:10:30.333Z"
+doneAt: "2026-12-12T10:10:30.333Z"
 ---
 > Moved from the Notion board on 2026-12-07. Its `findings.json` attachment did not move with it, so verify with the ui-check ids named under Acceptance (`node scripts/ui-check/run.mjs --only "<ids>" --vp all --mode dev`), not with `verify.mjs --from`. It ships to `dev` like any ticket. Two earlier pipeline attempts failed; the reason was not recorded.
 

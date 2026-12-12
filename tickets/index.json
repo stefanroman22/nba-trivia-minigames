@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-12T10:08:30.688Z",
+  "updatedAt": "2026-12-12T10:10:30.333Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -18,25 +18,6 @@
       "model": "opus · medium",
       "createdAt": "2026-12-07T08:35:37.585Z",
       "updatedAt": "2026-12-08T09:47:02.003Z",
-      "doneAt": ""
-    },
-    {
-      "id": "t-20261207-ui-fan-favorites-giannis-antetokounmpo",
-      "title": "UI: Fan Favorites: 'Giannis Antetokounmpo' is cut with an ellipsis in its revealed slot at phone-414",
-      "status": "QA",
-      "priority": "P2",
-      "category": "frontend",
-      "difficulty": "standard",
-      "target": "dev",
-      "source": "migrated 2026-12-07, was ui-check fp:2968b642e02e ids:UIC-20261122-0322-003 run:20261122-0322",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 1,
-      "branch": "team/ui-fan-favorites-giannis",
-      "commit": "4d357252395ef0b6f651190a7aa2e48ff4aebaa7",
-      "model": "sonnet · medium",
-      "createdAt": "2026-12-07T08:35:49.748Z",
-      "updatedAt": "2026-12-12T10:07:57.999Z",
       "doneAt": ""
     },
     {
@@ -912,6 +893,25 @@
       "createdAt": "2026-12-12T04:13:05.196Z",
       "updatedAt": "2026-12-12T09:46:27.206Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261207-ui-fan-favorites-giannis-antetokounmpo",
+      "title": "UI: Fan Favorites: 'Giannis Antetokounmpo' is cut with an ellipsis in its revealed slot at phone-414",
+      "status": "Done",
+      "priority": "P2",
+      "category": "frontend",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "migrated 2026-12-07, was ui-check fp:2968b642e02e ids:UIC-20261122-0322-003 run:20261122-0322",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 1,
+      "branch": "team/ui-fan-favorites-giannis",
+      "commit": "4d357252395ef0b6f651190a7aa2e48ff4aebaa7",
+      "model": "sonnet · medium",
+      "createdAt": "2026-12-07T08:35:49.748Z",
+      "updatedAt": "2026-12-12T10:10:30.333Z",
+      "doneAt": "2026-12-12T10:10:30.333Z"
     },
     {
       "id": "t-20261209-marketing-search-titles-that-say-nba",
