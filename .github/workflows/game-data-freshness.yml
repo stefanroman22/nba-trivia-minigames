@@ -1,15 +1,15 @@
 name: Game data freshness
-# Daily read-only check: builds every game's rows from the DB without writing to it
+# Weekly read-only check: builds every game's rows from the DB without writing to it
 # (manage.py publish_game_data_v3 --check-only), diffs them against the live manifest
 # on the data host. Every run leaves one run record (division data, name game-data-freshness,
 # docs/team/BOARD.md): ok when every game is published, ok plus one inbox item for the owner
 # when a game's data changed but was not published (publishing is the owner's call: the
 # Publish game data workflow), partial when the check could not tell, failed when it did not
-# finish. The inbox item keeps one title, so a daily repeat refreshes it instead of adding one.
+# finish. The inbox item keeps one title, so a weekly repeat refreshes it instead of adding one.
 # Design: docs/team/designs/2026-10-02-independent-game-data-publishing.md (phase 5).
 on:
   schedule:
-    - cron: "30 6 * * *"   # 06:30 UTC, after the PC's overnight NBA sync
+    - cron: "30 6 * * 1"   # Mondays 06:30 UTC, after the PC's overnight NBA sync
   workflow_dispatch:
 concurrency:
   group: game-data-freshness
@@ -78,16 +78,16 @@ jobs:
           version="${LIVE_VERSION:-unknown}"
           if [ -n "$STALE" ]; then
             status=ok
-            summary="The daily game-data check found ${n} game(s) whose data changed but is not published yet (${games}); publishing waits for you."
+            summary="The weekly game-data check found ${n} game(s) whose data changed but is not published yet (${games}); publishing waits for you."
           elif [ "$RESULT" = fresh ]; then
             status=ok
-            summary="The daily game-data check found every game's published data up to date (live data version ${version})."
+            summary="The weekly game-data check found every game's published data up to date (live data version ${version})."
           elif [ "$RESULT" = unknown ]; then
             status=partial
-            summary="The daily game-data check could not tell whether the published game data is current, because the live manifest was unreachable or a game failed to build."
+            summary="The weekly game-data check could not tell whether the published game data is current, because the live manifest was unreachable or a game failed to build."
           else
             status=failed
-            summary="The daily game-data check did not finish because the job stopped early (a setup failure, a cancel or the time limit); tomorrow's run tries again."
+            summary="The weekly game-data check did not finish because the job stopped early (a setup failure, a cancel or the time limit); next week's run tries again."
           fi
           node scripts/check-core/lib/team-state.mjs run --division data --name game-data-freshness \
             --status "$status" --summary "$summary" --count "stale=${n}"

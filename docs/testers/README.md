@@ -11,7 +11,7 @@ and how the fix is re-checked. The checks themselves are Logic Check (`docs/logi
 | **Daily smoke** | `smoke-daily.yml` → `scripts/smoke/run.mjs` | every day 03:00 UTC | 03:17, backup 11:47 | a few basic checks on main (below) |
 | Weekly checks | `checks-weekly.yml` → `scripts/check-run.mjs` | Sunday 02:00 Europe/Paris | Sun 01:05, backup Sun 07:35 | every Logic and UI check on main |
 | Security scan | `security.yml` (weekly job) → `scripts/security/run.mjs` | Friday 12:00 Europe/Amsterdam | Fri 11:05, backup Fri 15:35 | `docs/security/README.md` |
-| Live probes | `logic-live.yml` | none (no period) | every 6 h | the read-only `LC-LIVE-` checks against production |
+| Live probes | `logic-live.yml` | none (no period) | 06:00 and 18:00 (twice a day) | the read-only `LC-LIVE-` checks against production |
 
 **Once per period, whenever the trigger arrives.** GitHub fires this repo's crons 3-23 h late and sometimes not at
 all, so no job has a start-time window any more (the old one skipped every late trigger). Each scheduled job has a
@@ -40,11 +40,11 @@ the job also opens an inbox item (named below).
 |---|---|---|---|
 | `testers` / `smoke-daily` | `smoke-daily.yml` | "The daily smoke test passed every basic check on the live code (…)." | never |
 | `checks` / `checks-weekly` | `checks-weekly.yml` (or the PC task) | "The weekly checks ran on the live code and found no new problem." | never |
-| `checks` / `logic-live` | `logic-live.yml` (4 a day) | the live probes passed, or which checks failed and whether a ticket was filed | never |
+| `checks` / `logic-live` | `logic-live.yml` (twice a day) | the live probes passed, or which checks failed and whether a ticket was filed | never |
 | `security` / `security-weekly` | `security.yml` | "The weekly security scan found nothing new, …" | a leaked credential (only the owner can revoke it) |
 | `seo` / `seo-weekly`, `seo` / `seo-audit` | `seo-weekly.yml`, `seo-audit.yml` (each push to main) | the pages checked and indexed; after a deploy, whether anything broke | an owner-actions change |
 | `marketing` / `marketing-weekly` | `marketing-weekly.yml` | the tickets filed and the decisions waiting | each new owner decision |
-| `data` / `game-data-freshness` | `game-data-freshness.yml` (daily) | "The daily game-data check found every game's published data up to date (…)." | stale games to publish (one item, refreshed daily) |
+| `data` / `game-data-freshness` | `game-data-freshness.yml` (weekly) | "The weekly game-data check found every game's published data up to date (…)." | stale games to publish (one item, refreshed weekly) |
 | `data` / `game-data-usage` | `game-data-usage.yml` (Mondays) | the live data version, the published files and the week's data deployments | never |
 | `data` / `data-refresh`, `data` / `factory-nightly` | `data-refresh.yml`, `factory-nightly.yml` | both disabled since October 2026; the record is wired for when the owner turns one back on | a failed dataset build or validation, an unmerged dataset PR |
 

@@ -1,7 +1,7 @@
 name: Logic live probes
-# Logic Check's live suite (scripts/logic-check, LC-LIVE-01..07) against https://swishquest.com every 6 hours:
-# read-only, guest, GET/HEAD only (the suite's request guard refuses anything else before it leaves the runner and
-# run.mjs fails on any refused write), no browser, no stack, no accounts. Spec: docs/superpowers/specs/
+# Logic Check's live suite (scripts/logic-check, LC-LIVE-01..07) against https://swishquest.com twice a day
+# (06:00 and 18:00 UTC): read-only, guest, GET/HEAD only (the suite's request guard refuses anything else before it
+# leaves the runner and run.mjs fails on any refused write), no browser, no stack, no accounts. Spec: docs/superpowers/specs/
 # 2026-10-15-checks-prod-logic-design.md §7. Runs on main (the default branch), so the catalogue and origins the probes
 # read are what the live site runs.
 #   pass                         → state cleared
@@ -18,7 +18,7 @@ name: Logic live probes
 # only), shared with the weekly run (checks-weekly.yml, or the PC's task), so a live block reaches the next UI check.
 on:
   schedule:
-    - cron: "0 */6 * * *"
+    - cron: "0 6,18 * * *"
   workflow_dispatch:
 concurrency:
   group: logic-live
@@ -100,9 +100,9 @@ jobs:
             pass) status=ok; text="The live site passed every read-only check.";;
             fail) status=ok
               if [ "$ACTION" = cards ] && [ "$CARDS" = success ]; then text="$n live check(s) failed twice in a row, so a ticket was filed for the pipeline."
-              elif [ "$ACTION" = cards ]; then status=partial; text="$n live check(s) failed twice in a row, but the ticket could not be filed; the next run in six hours tries again."
-              else text="$n live check(s) failed for the first time; a ticket is filed if they fail again in six hours."; fi;;
-            *) status=failed; text="The live checks could not run against the site; the next run in six hours tries again.";;
+              elif [ "$ACTION" = cards ]; then status=partial; text="$n live check(s) failed twice in a row, but the ticket could not be filed; the next scheduled run tries again."
+              else text="$n live check(s) failed for the first time; a ticket is filed if they fail again in the next run."; fi;;
+            *) status=failed; text="The live checks could not run against the site; the next scheduled run tries again.";;
           esac
           node scripts/check-core/lib/team-state.mjs run --division checks --name logic-live --status "$status" --summary "$text" --count failing="$n"
 

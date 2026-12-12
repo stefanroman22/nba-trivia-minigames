@@ -37,7 +37,7 @@ Notes the triage agent reads: `scripts/logic-check/notes/logic.md`. Shared code:
 
 | suite | ids | runs | proves |
 |---|---|---|---|
-| live | `LC-LIVE-` | live site, GET/HEAD only, also every 6 h on GitHub Actions | public routes 200 + shell, API health, each game's data source, public leaderboard consistency, Google sign-in config, relay handshake, TTFB |
+| live | `LC-LIVE-` | live site, GET/HEAD only, also twice a day (06:00 and 18:00 UTC) on GitHub Actions | public routes 200 + shell, API health, each game's data source, public leaderboard consistency, Google sign-in config, relay handshake, TTFB |
 | pages | `LC-PAGES-` | local, 1 browser | the same routes on the checkout, plus hydration (a click works) |
 | auth | `LC-AUTH-` | local, API (+1 browser case) | login by username / email / Name#ID, `/me/`, refresh rotation + blacklist, logout, throttle config, Google login's bad input, a deleted account's tokens |
 | signup | `LC-SIGNUP-` | local, API (+1 browser case) | the validation matrix (`lib/matrix.mjs`), frontend/backend rule agreement, the happy path, the form showing the backend's error |
@@ -222,7 +222,7 @@ the run to another port set; `--logic-suite`, `--ui-suite`, `--ui-vp`, `--ui-liv
 `--agents off`, `--state-branch <test branch>` narrow a test run (the workflow's `smoke` scope and its push trigger on
 `ci-test/checks-weekly**` use them with the store `checks-state-test`).
 
-The live suite also runs every 6 h on GitHub Actions (`.github/workflows/logic-live.yml`): a run record each run
+The live suite also runs twice a day on GitHub Actions (`.github/workflows/logic-live.yml`): a run record each run
 (division `checks`, name `logic-live`), a ticket (owner `ci`, scripted triage `lib/live-triage.mjs`, no agent) only when
 the same check failed in two consecutive runs, deduped by Source, and then the card's blocks through the store (`channel.mjs block-run`), so the next weekly UI
 check defers those services. Its failure state lives in the store too. Active once the workflow file reaches `main`.
@@ -240,7 +240,7 @@ switching it on is a small change, not a design.
    `.github/workflows/logic-live.yml` (guarded by `if: github.event.deployment_status.state == 'success' &&
    github.event.deployment.environment == 'Production'`) and run the same LC-LIVE suite, plus `node
    scripts/ui-check/run.mjs --live` (guest, GET-only) for the visual smoke. A failure right after a deploy is a
-   regression of that deploy: file the ticket on the FIRST failure (the 6-hourly schedule keeps its
+   regression of that deploy: file the ticket on the FIRST failure (the twice-a-day schedule keeps its
    two-in-a-row rule), naming the deployed commit. Cost: GitHub Actions minutes, ~5 min per production deploy; on a
    private repo that counts against the free monthly minutes, so the owner decides before it is switched on.
 2. *Full local re-check, on the PC.* A second scheduled task (`nba-checks-postdeploy`, every 30 min, StartWhenAvailable)
