@@ -89,10 +89,14 @@
 .ff-input:focus { border-color: var(--brand); }
 .ff-input:disabled { opacity: 0.55; }
 
-/* Small phones (390x844): tighter rows so the whole board fits without scroll */
+/* Phones (up to 480px, so 414 too): tighter rows so the whole board fits without scroll, and more of
+   the ~150px column for the answer so 'Chamberlain' and 'Antetokounmpo' fit in two lines */
 @media (max-width: 480px) {
   .ff-board { gap: 6px; }
-  .ff-slot { min-height: 42px; padding: 4px 8px; gap: 6px; }
+  .ff-slot { min-height: 42px; padding: 4px 6px; gap: 6px; }
+  .ff-rank { width: 18px; height: 18px; font-size: 9.5px; }
+  .ff-count { padding: 3px 6px; font-size: 10.5px; }
+  .ff-answer { font-size: 11px; }
   /* Live board only (.gf-board): fixed height (not min-height) so a revealed long answer never
      grows the row (Rule 6.2). The 2-line clamp is a cap that fits the 32px content box, not a
      guarantee the whole name shows. The answer-review modal reuses .ff-slot/.ff-answer outside
@@ -105,12 +109,12 @@
     line-clamp: 2;
     overflow-wrap: anywhere;
   }
+  /* A very long single word (tsx adds .is-long) gets a smaller font so it fits on one line */
+  .ff-answer.is-long { font-size: 10px; }
 }
 
-/* Narrow phones: give the answer more of the ~150px column so 'Chamberlain' fits in two lines */
-@media (max-width: 400px) {
-  .ff-slot { padding: 4px 6px; }
-  .ff-rank { width: 18px; height: 18px; font-size: 9.5px; }
-  .ff-count { padding: 3px 6px; font-size: 10.5px; }
-  .ff-answer { font-size: 11px; }
+/* 360px phones: the answer box is only ~73px, narrower than 'Antetokounmpo' at 10px (~76px); claw back
+   4px from the slot padding and gap so it fits on one line without growing the 42px slot */
+@media (max-width: 380px) {
+  .ff-slot { padding: 4px 5px; gap: 4px; }
 }

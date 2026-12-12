@@ -34,6 +34,9 @@ interface GuessEntry {
 /** Team boards may name a former franchise (ff-024 "New Orleans Hornets"), so their list carries those too. */
 const TEAM_SUGGESTIONS = [...nbaTeams, ...formerNbaTeams];
 
+// A single word this long ('Antetokounmpo') cannot wrap inside the narrow answer box: .is-long shrinks its font (FanFavorites.css).
+const LONG_WORD = 13;
+
 /** "2025-03-14" read as a calendar day: the date-only string parses as UTC midnight, so it is formatted in UTC
  *  too, or every timezone west of UTC shows the day before. */
 const surveyDateLabel = (date: string) =>
@@ -283,7 +286,7 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
               <span className="ff-rank tnum">{i + 1}</span>
               {shown ? (
                 <>
-                  <span className="ff-answer">{a.answer}</span>
+                  <span className={`ff-answer${a.answer.split(/[\s-]+/).some((w) => w.length >= LONG_WORD) ? " is-long" : ""}`}>{a.answer}</span>
                   <span className="ff-count tnum">{a.count}</span>
                 </>
               ) : (
