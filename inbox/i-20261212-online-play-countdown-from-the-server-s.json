@@ -1,0 +1,13 @@
+{
+  "id": "i-20261212-online-play-countdown-from-the-server-s",
+  "kind": "question",
+  "ticket": "t-20261207-online-play-countdown-from-the-server-s",
+  "division": "team",
+  "title": "Online play: count the turn clock from the server and stop sending photos inside room messages?",
+  "why": "A phone whose clock is off shows the wrong time left, and every room message carries both players' photos as raw image data. I would build it, but it changes the relay, so it reaches production only when you merge it.",
+  "look": null,
+  "askedAt": "2026-12-12T01:11:24.805Z",
+  "updatedAt": "2026-12-12T01:11:24.805Z",
+  "state": "open",
+  "answer": null
+}
