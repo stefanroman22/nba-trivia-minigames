@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-screen-readers-announce-guess-feedback"
 title: "Screen readers: announce guess feedback once, from the shell"
-status: "Backlog"
+status: "To Do"
 priority: "P2"
 category: "frontend"
 difficulty: ""
@@ -14,7 +14,7 @@ branch: ""
 commit: ""
 model: ""
 createdAt: "2026-12-07T08:36:08.070Z"
-updatedAt: "2026-12-07T08:36:08.070Z"
+updatedAt: "2026-12-12T01:11:07.347Z"
 doneAt: ""
 ---
 ## Goal
