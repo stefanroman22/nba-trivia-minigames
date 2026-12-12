@@ -5,11 +5,15 @@
   "division": "team",
   "title": "Run the game-data freshness check weekly and the live logic probes twice a day",
   "why": "Ship the schedule change to dev as it is: the freshness check on Mondays 06:30 UTC with one cron, and the live probes at 06:00 and 18:00 UTC? Or first add a backup Monday cron to the freshness check (for example 30 12 * * 1), so a dropped trigger does not cost two weeks?",
-  "look": "branch review/run-the-game-data-freshness",
+  "look": "branch review/run-the-game-data-freshness · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/run-the-game-data-freshness",
   "askedAt": "2026-12-12T01:39:02.422Z",
-  "updatedAt": "2026-12-12T01:39:02.422Z",
+  "updatedAt": "2026-12-12T01:39:04.460Z",
   "state": "open",
   "answer": null,
   "priority": "P2",
-  "category": "devops"
+  "category": "devops",
+  "did": "Plan steps 1-8. game-data-freshness.yml: header and comment 'Daily' -> 'Weekly', 'a daily repeat' -> 'a weekly repeat', cron now \"30 6 * * 1\" (comment 'Mondays 06:30 UTC, after the PC's overnight NBA sync'), the four run summaries now say 'The weekly game-data check' and the failed one says 'next week's run tries again'. logic-live.yml: header 'every 6 hours' -> 'twice a day (06:00 and 18:00 UTC)', schedule cron now \"0 6,18 * * *\"; other triggers untouched. docs/testers/README.md: Live probes row '06:00 and 18:00 (twice a day)', logic-live row '(twice a day)', game-data-freshness row '(weekly)', its quoted summary 'The weekly game-data check ...' and 'refreshed weekly'; the daily smoke lines are unchanged. docs/logic-check/README.md: lines 40, 225 and 243 reworded to twice a day / twice-a-day schedule; the '6 h limit' line and the weekly-run text untouched. Checks run: grep cron shows one line each (30 6 * * 1 and 0 6,18 * * *): PASS. grep -rnE 'every 6 h|four times|4 a day|6-hourly|6 hours' on the four files: nothing: PASS. grep -niE 'daily|tomorrow' on game-data-freshness.yml: nothing: PASS. Remaining 'daily' hits in docs/testers and docs/logic-check are the daily smoke (smoke-daily.yml) and the Wordle daily gate: PASS. Both workflow files parse with yaml.safe_load: PASS. git diff --stat lists only the two workflows and the two READMEs: PASS. Lint, typecheck and the Django tests were not run (diff touches only .github/workflows and docs). Review round 1 fixes: logic-live.yml three run-record summaries reworded without a number ('the next scheduled run tries again', 'a ticket is filed if they fail again in the next run'), interpolations intact; grep -niE 'six hours|6 hours|every 6' on logic-live.yml now empty; header comment rewrapped to <=120 cols; docs/DEPLOYMENT.md:257 freshness alert now 'Mondays 06:30 UTC + manual'; scripts/logic-check/CHECKS.md:39 now 'also twice a day (06:00 and 18:00 UTC) on GitHub Actions'. Both workflow YAML files still parse; git diff --stat lists only the expected six files. Lint/typecheck/build not run.",
+  "open": [],
+  "branch": "review/run-the-game-data-freshness",
+  "rounds": 1
 }
