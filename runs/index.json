@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-12T04:13:09.606Z",
+  "updatedAt": "2026-12-12T04:40:14.522Z",
   "divisions": {
     "checks": [
       {
@@ -440,6 +440,33 @@
         "notes": []
       }
     ],
+    "security": [
+      {
+        "id": "security-20261212T0406Z",
+        "division": "security",
+        "name": "security-weekly",
+        "startedAt": "2026-12-12T04:06:59.842Z",
+        "finishedAt": "2026-12-12T04:13:09.606Z",
+        "status": "ok",
+        "summary": "The weekly security scan found 38 new issues (4 critical, 22 high, 7 medium, 5 low) and filed one ticket for the pipeline to fix them and 1 earlier finding is still open; 2 leaked credentials need you to revoke them.",
+        "counts": {
+          "new": 38,
+          "stillOpen": 1,
+          "resolved": 0,
+          "secrets": 2
+        },
+        "items": [
+          {
+            "title": "Security scan: 38 new (4 critical, 22 high, 7 medium, 5 low)",
+            "result": "filed",
+            "ref": "t-20261212-security-weekly-scan-2026-12-12-38-new"
+          }
+        ],
+        "needsOwner": 1,
+        "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/48928884109",
+        "notes": []
+      }
+    ],
     "seo": [
       {
         "id": "seo-20261207T1442Z",
@@ -696,6 +723,25 @@
     ],
     "testers": [
       {
+        "id": "testers-20261212T0434Z",
+        "division": "testers",
+        "name": "smoke-daily",
+        "startedAt": "2026-12-12T04:34:57.770Z",
+        "finishedAt": "2026-12-12T04:40:14.331Z",
+        "status": "ok",
+        "summary": "The daily smoke test passed every basic check on the live code (games, login and profile, a two-player match, the API).",
+        "counts": {
+          "failing": 0,
+          "filed": 0,
+          "known": 0,
+          "passingAgain": 0
+        },
+        "items": [],
+        "needsOwner": 0,
+        "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/48931391717",
+        "notes": []
+      },
+      {
         "id": "testers-20261211T0449Z",
         "division": "testers",
         "name": "smoke-daily",
@@ -800,33 +846,6 @@
         ],
         "needsOwner": 0,
         "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/47957240327",
-        "notes": []
-      }
-    ],
-    "security": [
-      {
-        "id": "security-20261212T0406Z",
-        "division": "security",
-        "name": "security-weekly",
-        "startedAt": "2026-12-12T04:06:59.842Z",
-        "finishedAt": "2026-12-12T04:13:09.606Z",
-        "status": "ok",
-        "summary": "The weekly security scan found 38 new issues (4 critical, 22 high, 7 medium, 5 low) and filed one ticket for the pipeline to fix them and 1 earlier finding is still open; 2 leaked credentials need you to revoke them.",
-        "counts": {
-          "new": 38,
-          "stillOpen": 1,
-          "resolved": 0,
-          "secrets": 2
-        },
-        "items": [
-          {
-            "title": "Security scan: 38 new (4 critical, 22 high, 7 medium, 5 low)",
-            "result": "filed",
-            "ref": "t-20261212-security-weekly-scan-2026-12-12-38-new"
-          }
-        ],
-        "needsOwner": 1,
-        "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/48928884109",
         "notes": []
       }
     ]
