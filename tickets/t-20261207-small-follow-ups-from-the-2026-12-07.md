@@ -7,14 +7,14 @@ category: "fullstack"
 difficulty: ""
 target: "dev"
 source: "site-review 2026-12-07 minor"
-needsOwner: false
+needsOwner: true
 paused: false
 attempts: 0
 branch: ""
 commit: ""
 model: ""
 createdAt: "2026-12-07T08:36:01.612Z"
-updatedAt: "2026-12-07T08:36:01.612Z"
+updatedAt: "2026-12-12T01:11:26.599Z"
 doneAt: ""
 ---
 ## Goal
