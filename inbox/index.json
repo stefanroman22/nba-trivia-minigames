@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-12T01:11:11.180Z",
+  "updatedAt": "2026-12-12T01:11:21.106Z",
   "items": [
     {
       "id": "i-20261207-let-the-marketing-scout-open-competitor",
@@ -281,6 +281,19 @@
       "open": [],
       "branch": "review/fan-favorites-standings-count",
       "rounds": 1
+    },
+    {
+      "id": "i-20261212-a-random-no-points-round-after-today-s",
+      "kind": "question",
+      "ticket": "t-20261212-a-random-no-points-round-after-today-s",
+      "division": "team",
+      "title": "After today's Wordle or Contexto, offer a random extra round that earns no points?",
+      "why": "I would add one neutral button in the finished daily that opens a random round with no points, while the landing card stays locked. Unsure because it is a new mode and pulls against one-a-day scarcity and your rule that a played daily is not clickable.",
+      "look": "docs/marketing/proposals.md",
+      "askedAt": "2026-12-12T01:11:21.106Z",
+      "updatedAt": "2026-12-12T01:11:21.106Z",
+      "state": "open",
+      "answer": null
     },
     {
       "id": "i-20261207-owner-legal-privacy-page-says-photo",
