@@ -1,6 +1,6 @@
 ---
 id: "t-20261207-performance-cache-public-api-responses"
-title: "Performance: cache public API responses at the CDN"
+title: "[declined] Performance: cache public API responses at the CDN"
 status: "Backlog"
 priority: "P2"
 category: "backend"
@@ -14,7 +14,7 @@ branch: ""
 commit: ""
 model: ""
 createdAt: "2026-12-07T08:35:55.822Z"
-updatedAt: "2026-12-07T08:35:55.822Z"
+updatedAt: "2026-12-12T01:10:47.649Z"
 doneAt: ""
 ---
 ## Goal
