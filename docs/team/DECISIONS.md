@@ -1478,3 +1478,11 @@ security ticket says what to fix, not how to abuse it. Every scheduled run is no
 `team-state`; Vercel is told not to build that branch. A question waits until the next report session
 instead of pinging him at once. The agent decides more by itself, bounded by the owner-only list, the
 daily caps and the switch `ownerGate.autoPromote`.
+
+## 2026-12-12 — Classify: game-data freshness weekly, live probes twice a day (t-20261208-run-the-game-data-freshness-check)
+Context: two cron lines and the docs/summary strings that state their frequency; CI is an owner-only surface.
+Decision: standard / sonnet / risk high, no design round, no plan paragraph beyond the brief. Close call: trivial/haiku
+vs standard/sonnet. Sonnet won because the edit is not only two cron lines: the freshness workflow's summary strings
+("daily", "tomorrow's run tries again") and the testers/logic-check docs must be reworded to stay true, and the
+grep-based done-checks need judgment about which "daily" lines (the daily smoke) are out of scope.
+Consequences: held for the owner at review (workflow files); no motion or unknown-cause bug, so no opus.
