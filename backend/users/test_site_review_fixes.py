@@ -124,6 +124,21 @@ class BoardCacheTests(TestCase):
             self.assertEqual(leaderboard.guest_top()[1], 1)
 
 
+class WeeklyBoardTieTests(TestCase):
+    """Review follow-up 2026-12-07: players with equal weekly totals share a rank (guard: already strict)."""
+
+    def setUp(self):
+        cache.clear()
+
+    def test_tied_weekly_totals_share_a_rank(self):
+        ann, bob, cy = _user("Ann"), _user("Bob"), _user("Cy")
+        for user, awarded in ((ann, 300), (bob, 300), (cy, 100)):
+            GameSession.objects.create(user=user, game="career-path", score=awarded, awarded=awarded)
+        self.assertEqual(leaderboard.weekly_board(ann)[1], 1)
+        self.assertEqual(leaderboard.weekly_board(bob)[1], 1)
+        self.assertEqual(leaderboard.weekly_board(cy)[1], 3)
+
+
 class LeaderboardThrottleTests(TestCase):
     """S-08: the leaderboard list is throttled (lightly)."""
 
@@ -187,6 +202,38 @@ class BannedFriendTargetTests(TestCase):
     def test_an_active_account_still_gets_the_request(self):
         res = self.c.post(reverse("send-friend-request"), {"public_id": self.target.public_id}, format="json")
         self.assertEqual(res.status_code, 201)
+
+
+class FriendLookupCaseTests(TestCase):
+    """Review follow-up 2026-12-07: a friend lookup ignores case. Requests resolve by public id (usernames are
+    display names, not unique: users/identity.py), and search matches the display name."""
+
+    def setUp(self):
+        cache.clear()
+        self.me = _user("Me")
+        self.target = _user("Stefan")
+        # A fixed id with letters: a random one can be all digits, and then lower() changes nothing.
+        User.objects.filter(pk=self.target.pk).update(public_id="K7F3QD")
+        self.target.refresh_from_db()
+        self.c = APIClient()
+        self.c.force_authenticate(self.me)
+
+    def test_get_target_ignores_case(self):
+        from users import friends
+
+        lower = self.target.public_id.lower()
+        self.assertNotEqual(lower, self.target.public_id)
+        self.assertEqual(friends._get_target(lower), self.target)
+        self.assertEqual(friends._get_target(friends._clean_public_id("#" + lower)), self.target)
+
+    def test_a_request_to_a_lower_case_id_reaches_the_account(self):
+        res = self.c.post(reverse("send-friend-request"), {"public_id": self.target.public_id.lower()}, format="json")
+        self.assertEqual(res.status_code, 201)
+        self.assertTrue(FriendRequest.objects.filter(sender=self.me, receiver=self.target).exists())
+
+    def test_search_by_name_ignores_case(self):
+        res = self.c.get(reverse("search-users"), {"q": "stefan"})
+        self.assertEqual([r["id"] for r in res.json()["results"]], [self.target.public_id])
 
 
 class UsernameChangeThrottleTests(TestCase):

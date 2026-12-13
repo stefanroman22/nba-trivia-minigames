@@ -222,6 +222,14 @@ if not rows:
 Response class is inconsistent in `users/` (`Response` dominant, `JsonResponse` for some errors) and
 `trivia/views.py` `@api_view` endpoints return `JsonResponse`; follow the file you edit.
 
+The Who Would Win vote dedupe in `log_guesses` is best-effort: a signed-in vote runs the dedupe read and the
+write in one `transaction.atomic()` that takes the account's row lock (`select_for_update`, as `awarding.award`
+does), so two simultaneous requests of one account serialize. On Postgres the row lock does it; SQLite has no
+row lock, but `settings.py`'s `transaction_mode: IMMEDIATE` serializes the writing transactions there.
+Guests are bounded per IP by `WhoWouldWinGuestVoteRateThrottle`, not deduped; and a vote is forgotten once its raw `GuessLog` row is
+removed after `users/retention.py::GUESS_LOG_DAYS`. A hard guarantee needs a unique constraint, which is a
+migration (owner-only).
+
 ```python
 ❌ WRONG — DRF machinery on a public read-only round endpoint
 @api_view(["GET"])

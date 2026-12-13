@@ -87,8 +87,10 @@ def streak_alive(user, today):
 
 
 def _touch_activity(user, today):
-    """Count `today` once, move the streak. Returns the streak milestone bonus (0 when none)."""
-    if user.last_active_day == today:
+    """Count `today` once, move the streak. Returns the streak milestone bonus (0 when none). A day before the
+    last active one (a daily play credited to its claimed day after a later day was already counted) changes
+    nothing: the streak never moves backwards."""
+    if user.last_active_day is not None and user.last_active_day >= today:
         return 0
     if streak_alive(user, today):
         if user.last_active_day == today - datetime.timedelta(days=2):
@@ -134,6 +136,14 @@ def claimed_play_day(raw, today=None):
     return today
 
 
+def _sessions_of_day(user, day):
+    """The account's plays credited to the Paris `day`: stamped with it (solo daily plays, by their claimed day),
+    or without play_day (every other play, and daily rows written before play_day existed) finished on it."""
+    unstamped = Q(play_day__isnull=True, finished_at__gte=day_start_utc(day),
+                  finished_at__lt=day_start_utc(day + datetime.timedelta(days=1)))
+    return GameSession.objects.filter(user=user).filter(Q(play_day=day) | unstamped)
+
+
 def _repeat_blocked(user, game, mode, day):
     """Solo Wordle and Contexto are once a day (trivia.wordle_daily): only the first scoring play credited to
     `day` (its claimed day) counts. Repeated claims were the easiest route onto the weekly board. Rows written
@@ -141,10 +151,7 @@ def _repeat_blocked(user, game, mode, day):
     finished on."""
     if not is_daily_play(game, mode):
         return False
-    unstamped = Q(play_day__isnull=True, finished_at__gte=day_start_utc(day),
-                  finished_at__lt=day_start_utc(day + datetime.timedelta(days=1)))
-    return GameSession.objects.filter(user=user, game=game, mode="single", score__gt=0).filter(
-        Q(play_day=day) | unstamped).exists()
+    return _sessions_of_day(user, day).filter(game=game, mode="single", score__gt=0).exists()
 
 
 def _match_capped(user, mode):
@@ -161,24 +168,21 @@ def award(user, game, mode, score, duration_ms, play_day=None):
     the client applies: awarded, base, first_game_bonus, streak_bonus, points, rank, rank_up, progress, streak.
 
     `play_day` (solo daily games only, already validated by `claimed_play_day`) is the Paris day the play was
-    claimed for; the once-a-day rule is checked against it. Bonuses and the streak still follow today.
+    claimed for; the once-a-day rule, the first-game bonus and the streak follow it, like the session log.
     An online round past MATCH_CREDITS_PER_HOUR is logged and awards nothing."""
     today = cet_today()
     daily_day = (play_day or today) if is_daily_play(game, mode) else None
-    since = day_start_utc(today)
-    until = day_start_utc(today + datetime.timedelta(days=1))
+    activity_day = daily_day or today  # the claimed day of a solo daily play, today for everything else
     with transaction.atomic():
         user = type(user).objects.select_for_update().get(pk=user.pk)
         rank_before = user.rank
-        todays = GameSession.objects.filter(
-            user=user, finished_at__gte=since, finished_at__lt=until, mode__in=("single", "match")
-        )
+        todays = _sessions_of_day(user, activity_day).filter(mode__in=("single", "match"))
         scoring = score > 0 and not _repeat_blocked(user, game, mode, daily_day) and not _match_capped(user, mode)
         base = score if scoring else 0
         # "First scoring game" = the first one that paid: a round logged with its score but nothing awarded
         # (a repeat daily play, an online round past the hourly bound) must not use up the day's bonus.
         first_bonus = FIRST_GAME_BONUS if scoring and not todays.filter(awarded__gt=0).exists() else 0
-        streak_bonus = _touch_activity(user, today) if scoring else 0
+        streak_bonus = _touch_activity(user, activity_day) if scoring else 0
         awarded = base + first_bonus + streak_bonus
         GameSession.objects.create(
             user=user, game=game, mode=mode, score=score, duration_ms=duration_ms, awarded=awarded, play_day=daily_day

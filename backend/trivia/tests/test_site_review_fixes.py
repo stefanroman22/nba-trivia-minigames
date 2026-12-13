@@ -12,11 +12,12 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.db.models import QuerySet
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from trivia import awarding
-from trivia.models import GameSession, WordleDailyWord
+from trivia.models import GameSession, GuessLog, WordleDailyWord
 from trivia.wordle_daily import CET
 
 User = get_user_model()
@@ -215,6 +216,66 @@ class DailyPlayAcrossMidnightTests(TestCase):
         self.assertEqual(r["first_game_bonus"], awarding.FIRST_GAME_BONUS)
 
 
+class DailyPlayCreditsItsClaimedDayTests(TestCase):
+    """Review follow-up 2026-12-07: a daily play started before Paris midnight and finished after it credits the
+    first-game bonus and the streak to its claimed day, like the session log (not to the finish day)."""
+
+    setUp_session = DailyPlayAcrossMidnightTests.setUp
+    _finish = DailyPlayAcrossMidnightTests._finish
+
+    def setUp(self):
+        self.setUp_session()
+        self.tomorrow = DAY + datetime.timedelta(days=1)
+        self._set_activity(DAY - datetime.timedelta(days=1), streak=3)
+
+    def _set_activity(self, last, streak, freezes=0):
+        User.objects.filter(pk=self.user.pk).update(last_active_day=last, streak_days=streak, streak_best=streak,
+                                                    active_days=streak, streak_freezes=freezes)
+
+    def _account(self):
+        u = User.objects.get(pk=self.user.pk)
+        return u.last_active_day, u.streak_days, u.active_days
+
+    def test_a_play_finished_at_0001_credits_yesterdays_streak_day_once(self):
+        crossing = self._finish(_paris(self.tomorrow, 0, 1), day=DAY)
+        self.assertEqual(crossing["first_game_bonus"], awarding.FIRST_GAME_BONUS)
+        self.assertEqual(crossing["streak"]["days"], 4)
+        self.assertEqual(self._account(), (DAY, 4, 4))
+        # A second daily play claimed for the same day pays no second bonus and does not count the day again.
+        again = self._finish(_paris(self.tomorrow, 0, 5), game="contexto", score=350, day=DAY)
+        self.assertEqual((again["base"], again["first_game_bonus"], again["streak"]["days"]), (350, 0, 4))
+        self.assertEqual(self._account(), (DAY, 4, 4))
+
+    def test_the_finish_days_first_game_still_gets_its_bonus_and_streak(self):
+        self._finish(_paris(self.tomorrow, 0, 1), day=DAY)
+        own = self._finish(_paris(self.tomorrow, 12), game="series-winner", score=80)
+        self.assertEqual(own["first_game_bonus"], awarding.FIRST_GAME_BONUS)
+        self.assertEqual(own["streak"]["days"], 5)
+        self.assertEqual(self._account(), (self.tomorrow, 5, 5))
+
+    def test_a_crossing_play_after_a_paid_game_of_its_day_pays_no_second_bonus(self):
+        """The commonest honest path: a normal game on DAY (a row without play_day), then the daily Wordle
+        dealt on DAY and finished at 00:01: DAY's bonus and streak step are already taken."""
+        first = self._finish(_paris(DAY, 22), game="series-winner", score=80)
+        self.assertEqual((first["first_game_bonus"], first["streak"]["days"]), (awarding.FIRST_GAME_BONUS, 4))
+        crossing = self._finish(_paris(self.tomorrow, 0, 1), day=DAY)
+        self.assertEqual(crossing["base"], 300)
+        self.assertEqual(crossing["first_game_bonus"], 0)
+        self.assertEqual(crossing["streak"]["days"], 4)
+        self.assertEqual(self._account(), (DAY, 4, 4))
+
+    def test_a_held_freeze_covers_the_gap_to_the_claimed_day(self):
+        self._set_activity(DAY - datetime.timedelta(days=2), streak=3, freezes=1)
+        crossing = self._finish(_paris(self.tomorrow, 0, 1), day=DAY)
+        self.assertEqual(crossing["streak"], {"days": 4, "best": 4, "freezes": 0})
+        self.assertEqual(self._account(), (DAY, 4, 4))
+
+    def test_a_crossing_play_never_moves_the_streak_backwards(self):
+        self._set_activity(self.tomorrow, streak=7)
+        self._finish(_paris(self.tomorrow, 0, 1), day=DAY)
+        self.assertEqual(self._account(), (self.tomorrow, 7, 7))
+
+
 class WhoWouldWinVoteStuffingTests(TestCase):
     """B-08: one log-guesses request used to add up to 100 votes to one matchup's split."""
 
@@ -248,6 +309,28 @@ class WhoWouldWinVoteStuffingTests(TestCase):
         self.assertEqual(self._tally(), {"qid": "www-001", "a": 1, "b": 0, "total": 1})
         # Another matchup is a new vote.
         self.assertEqual(self._vote(c, [{"question_id": "www-002", "answer": "b"}]).json(), {"logged": 1})
+
+    def test_a_signed_in_vote_holds_the_account_lock(self):
+        """Two simultaneous requests of one account serialize on its row lock (Postgres; SQLite emits no FOR
+        UPDATE, so the call is what this proves), and the second sees the first's vote."""
+        c = APIClient()
+        c.force_authenticate(self.user)
+        original = QuerySet.select_for_update
+        with patch.object(QuerySet, "select_for_update", autospec=True, side_effect=original) as lock:
+            self.assertEqual(self._vote(c, [{"question_id": "www-001", "answer": "a"}]).json(), {"logged": 1})
+            self.assertEqual(self._vote(c, [{"question_id": "www-001", "answer": "a"}]).json(), {"logged": 0})
+        self.assertEqual(lock.call_count, 2)
+        self.assertTrue(all(call.args[0].model is User for call in lock.call_args_list))
+        self.assertEqual(GuessLog.objects.filter(game="who-would-win", question_id="www-001").count(), 1)
+
+    def test_guests_and_other_games_take_no_lock(self):
+        c = APIClient()
+        c.force_authenticate(self.user)
+        with patch.object(QuerySet, "select_for_update", autospec=True) as lock:
+            self.assertEqual(self._vote(APIClient(), [{"question_id": "www-001", "answer": "a"}]).json(), {"logged": 1})
+            c.post("/trivia/log-guesses/", {"game": "career-path", "entries": [{"question_id": "cp-1", "answer": "x"}]},
+                   format="json")
+        lock.assert_not_called()
 
     def test_guest_votes_are_capped_per_address(self):
         c = APIClient()

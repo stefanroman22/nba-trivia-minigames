@@ -39,6 +39,18 @@ class FakeRedis:
         order = [m for m, _ in self._sorted(key)]
         return order.index(member) if member in order else None
 
+    def zscore(self, key, member):
+        score = self.z.get(key, {}).get(member)
+        return None if score is None else float(score)
+
+    def zcount(self, key, low, high):
+        """Only the bounds rank_of sends: an exclusive "(<n>" or inclusive "<n>" low, "+inf" high."""
+        assert high == "+inf", high
+        low = str(low)
+        if low.startswith("("):
+            return sum(1 for v in self.z.get(key, {}).values() if v > float(low[1:]))
+        return sum(1 for v in self.z.get(key, {}).values() if v >= float(low))
+
 
 def _make_users():
     User.objects.create_user(username="alice", email="alice@example.com", password="x", points=300, age_group="adult")
@@ -68,6 +80,12 @@ class LeaderboardPostgresFallbackTests(TestCase):
 
     def test_total(self):
         self.assertEqual(leaderboard.total(), 3)
+
+    def test_tied_players_share_a_rank(self):
+        User.objects.filter(username="carol").update(points=300)
+        self.assertEqual(leaderboard.rank_of(User.objects.get(username="alice")), 1)
+        self.assertEqual(leaderboard.rank_of(User.objects.get(username="carol")), 1)
+        self.assertEqual(leaderboard.rank_of(User.objects.get(username="bob")), 3)
 
     def test_record_is_noop_without_redis(self):
         leaderboard.record_score(User.objects.get(username="bob"))  # must not raise
@@ -105,6 +123,16 @@ class LeaderboardRedisTests(TestCase):
 
     def test_total_from_zset(self):
         self.assertEqual(leaderboard.total(), 3)
+
+    def test_tied_players_share_a_rank_on_the_zset(self):
+        """zrevrank gave tied members distinct positions (1 and 2); the rank is the count strictly above + 1."""
+        carol = User.objects.get(username="carol")
+        carol.points = 300
+        carol.save(update_fields=["points"])
+        leaderboard.record_score(carol)
+        self.assertEqual(leaderboard.rank_of(User.objects.get(username="alice")), 1)
+        self.assertEqual(leaderboard.rank_of(carol), 1)
+        self.assertEqual(leaderboard.rank_of(User.objects.get(username="bob")), 3)
 
     def test_record_score_updates_rank(self):
         bob = User.objects.get(username="bob")

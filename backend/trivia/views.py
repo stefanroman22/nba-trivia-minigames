@@ -3,7 +3,9 @@ import hmac
 import os
 import json
 import random
+from contextlib import nullcontext
 from django.conf import settings
+from django.db import transaction
 from django.db.models.functions import Length
 from django.http import JsonResponse
 from rest_framework.decorators import api_view, authentication_classes, permission_classes, throttle_classes
@@ -342,33 +344,40 @@ def log_guesses(request):
         return JsonResponse({'error': 'game and entries are required'}, status=400)
     user = request.user if request.user.is_authenticated else None
     is_vote = game == _WWW_GAME
-    voted = _www_already_voted(user, [
-        str(e.get('question_id', ''))[:60] for e in entries[:100] if isinstance(e, dict)
-    ]) if is_vote else set()
-    rows = []
-    for e in entries[:100]:
-        if not isinstance(e, dict):
-            continue
-        answer = str(e.get('answer', '')).strip()[:120]
-        if not answer:
-            continue
-        if is_vote:
-            qid = str(e.get('question_id', ''))[:60]
-            if answer not in _WWW_SIDES or not qid or qid in voted:
+    # A signed-in vote holds the account's row lock (the one awarding.award takes) from the dedupe read to the
+    # write, so two simultaneous requests of one account serialize and the second sees the first's rows.
+    # Best-effort (forgotten after GUESS_LOG_DAYS): see BACKEND_CONSTRAINTS.md, Rule BE-9.
+    lock_account = is_vote and user is not None
+    with transaction.atomic() if lock_account else nullcontext():
+        if lock_account:
+            User.objects.select_for_update().get(pk=user.pk)
+        voted = _www_already_voted(user, [
+            str(e.get('question_id', ''))[:60] for e in entries[:100] if isinstance(e, dict)
+        ]) if is_vote else set()
+        rows = []
+        for e in entries[:100]:
+            if not isinstance(e, dict):
                 continue
-            voted.add(qid)  # one vote per question in this request
-        elapsed = e.get('elapsed_ms')
-        ok_elapsed = isinstance(elapsed, (int, float)) and 0 <= elapsed < _MAX_DURATION_MS
-        rows.append(GuessLog(
-            user=user,
-            game=game,
-            question_id=str(e.get('question_id', ''))[:60],
-            answer=answer,
-            correct=bool(e.get('correct')),
-            elapsed_ms=int(elapsed) if ok_elapsed else None,
-        ))
-    if rows:
-        GuessLog.objects.bulk_create(rows)
+            answer = str(e.get('answer', '')).strip()[:120]
+            if not answer:
+                continue
+            if is_vote:
+                qid = str(e.get('question_id', ''))[:60]
+                if answer not in _WWW_SIDES or not qid or qid in voted:
+                    continue
+                voted.add(qid)  # one vote per question in this request
+            elapsed = e.get('elapsed_ms')
+            ok_elapsed = isinstance(elapsed, (int, float)) and 0 <= elapsed < _MAX_DURATION_MS
+            rows.append(GuessLog(
+                user=user,
+                game=game,
+                question_id=str(e.get('question_id', ''))[:60],
+                answer=answer,
+                correct=bool(e.get('correct')),
+                elapsed_ms=int(elapsed) if ok_elapsed else None,
+            ))
+        if rows:
+            GuessLog.objects.bulk_create(rows)
     return JsonResponse({'logged': len(rows)})
 
 
@@ -390,8 +399,9 @@ def log_session(request):
     clamping as the relay's results (trivia.awarding). Only `_CREDITED_GAMES` ids are credited.
 
     Solo Wordle and Contexto may send `day` (YYYY-MM-DD), the Paris day their daily-play
-    response named: the once-a-day rule is checked against it (awarding.claimed_play_day
-    accepts today, or yesterday shortly after midnight; anything else counts as today).
+    response named: the once-a-day rule, the first-game bonus and the streak follow it
+    (awarding.claimed_play_day accepts today, or yesterday shortly after midnight; anything else
+    counts as today).
     """
     body = request.data or {}
     game = str(body.get('game', ''))[:40]

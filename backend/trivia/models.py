@@ -156,8 +156,8 @@ class GameSession(models.Model):
     duration_ms = models.BigIntegerField(default=0)
     finished_at = models.DateTimeField(auto_now_add=True)
     # Solo Wordle/Contexto only: the Paris day the play was claimed for at daily-play, which the
-    # once-a-day rule checks (trivia.awarding). A puzzle started before midnight and finished after it
-    # counts for the day it was dealt. Null for every other play and for rows written before 2026-12.
+    # once-a-day rule, the first-game bonus and the streak follow (trivia.awarding). A puzzle started
+    # before midnight and finished after it counts for the day it was dealt. Null for every other play and for rows written before 2026-12.
     play_day = models.DateField(null=True, blank=True)
 
     class Meta:

@@ -158,11 +158,12 @@ def rank_of(user):
     r = _redis()
     if r is None or not _in_sync(r):
         return _ranked().filter(points__gt=user.points).count() + 1
-    rank = r.zrevrank(ZKEY, user.public_id)
-    if rank is None:
+    score = r.zscore(ZKEY, user.public_id)
+    if score is None:
         # Not in the ZSET yet (e.g. before the first sync) — fall back to a count.
         return _ranked().filter(points__gt=user.points).count() + 1
-    return rank + 1
+    # Members with strictly more points, + 1: tied players share a rank (zrevrank would split them).
+    return r.zcount(ZKEY, f"({score}", "+inf") + 1
 
 
 def total():
