@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-screen-readers-announce-guess-feedback"
 title: "Screen readers: announce guess feedback once, from the shell"
-status: "To Do"
+status: "In progress"
 priority: "P2"
 category: "frontend"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "sonnet · medium"
 createdAt: "2026-12-07T08:36:08.070Z"
-updatedAt: "2026-12-13T01:59:59.043Z"
+updatedAt: "2026-12-13T09:07:26.471Z"
 doneAt: ""
 ---
 ## Goal
