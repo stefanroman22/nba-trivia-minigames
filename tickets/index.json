@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-13T09:06:29.616Z",
+  "updatedAt": "2026-12-13T09:07:14.026Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -403,7 +403,7 @@
     {
       "id": "t-20261207-backend-follow-ups-from-the-2026-12-07",
       "title": "Backend follow-ups from the 2026-12-07 code review (batch)",
-      "status": "To Do",
+      "status": "In progress",
       "priority": "P2",
       "category": "backend",
       "difficulty": "standard",
@@ -414,9 +414,9 @@
       "attempts": 0,
       "branch": "",
       "commit": "",
-      "model": "",
+      "model": "opus · medium",
       "createdAt": "2026-12-07T08:36:45.115Z",
-      "updatedAt": "2026-12-13T01:10:36.504Z",
+      "updatedAt": "2026-12-13T09:07:14.026Z",
       "doneAt": ""
     },
     {
