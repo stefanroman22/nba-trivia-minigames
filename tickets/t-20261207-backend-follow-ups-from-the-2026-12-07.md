@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-backend-follow-ups-from-the-2026-12-07"
 title: "Backend follow-ups from the 2026-12-07 code review (batch)"
-status: "Backlog"
+status: "To Do"
 priority: "P2"
 category: "backend"
 difficulty: "standard"
@@ -14,7 +14,7 @@ branch: ""
 commit: ""
 model: ""
 createdAt: "2026-12-07T08:36:45.115Z"
-updatedAt: "2026-12-07T08:36:45.115Z"
+updatedAt: "2026-12-13T01:10:36.504Z"
 doneAt: ""
 ---
 ## Goal
