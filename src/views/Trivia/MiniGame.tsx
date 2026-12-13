@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useNavigate } from '../../hooks/useNavigate';
 import { useDispatch } from 'react-redux';
-import { games, visibleGames } from '../../utils/GameUtils';
+import { games, visibleGames, railBackground } from '../../utils/GameUtils';
 import Navigation from '../../components/Navigation';
 import { useModal } from '../../context/ModalContext';
 import { useMultiplayer } from '../../context/MultiplayerContext';
@@ -640,7 +640,7 @@ function MiniGame() {
                   aria-current={g.id === game?.id ? "true" : undefined}
                   className={`rail-item${g.id === game?.id ? " is-active" : ""}${dailyCards.card(g.id).locked ? " is-played" : ""}${inProgress && g.id !== game?.id ? " is-locked" : ""}`}
                 >
-                  <span className="rail-thumb" style={{ backgroundImage: g.backgroundImage }} />
+                  <span className="rail-thumb" style={{ backgroundImage: railBackground(g) }} />
                   <span className="rail-meta">
                     <span className="rail-name">{g.name}</span>
                     <span className="rail-sub">

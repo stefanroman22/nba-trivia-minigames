@@ -25,6 +25,26 @@ import thumb_pack_five from "../assets/Games Backrounds/thumb_pack_five.jpg";
 import thumb_superdraft from "../assets/Games Backrounds/thumb_superdraft.jpg";
 import thumb_imposter from "../assets/Games Backrounds/thumb_imposter.jpg";
 import thumb_who_would_win from "../assets/Games Backrounds/thumb_who_would_win.jpg";
+// 160x160 copies of the same art for the 40x40 rail thumbnails (assets/Games Backrounds/rail).
+import playoffSeriesBgRail from "../assets/Games Backrounds/rail/playoff_series.jpg";
+import guessLogoBgRail from "../assets/Games Backrounds/rail/guess_the_logo.jpg";
+import mvpBgRail from "../assets/Games Backrounds/rail/mvp.jpg";
+import startingFiveBgRail from "../assets/Games Backrounds/rail/starting_five.jpg";
+import wordleBgRail from "../assets/Games Backrounds/rail/wordle.jpg";
+import comingSoonBgRail from "../assets/Games Backrounds/rail/coming_soon.jpg";
+import thumb_fan_favoritesRail from "../assets/Games Backrounds/rail/thumb_fan_favorites.jpg";
+import thumb_heatmapRail from "../assets/Games Backrounds/rail/thumb_heatmap.jpg";
+import thumb_connectionsRail from "../assets/Games Backrounds/rail/thumb_connections.jpg";
+import thumb_career_pathRail from "../assets/Games Backrounds/rail/thumb_career_path.jpg";
+import thumb_nba_gridRail from "../assets/Games Backrounds/rail/thumb_nba_grid.jpg";
+import thumb_who_are_yaRail from "../assets/Games Backrounds/rail/thumb_who_are_ya.jpg";
+import thumb_tictactoeRail from "../assets/Games Backrounds/rail/thumb_tictactoe.jpg";
+import thumb_bingoRail from "../assets/Games Backrounds/rail/thumb_bingo.jpg";
+import thumb_contextoRail from "../assets/Games Backrounds/rail/thumb_contexto.jpg";
+import thumb_pack_fiveRail from "../assets/Games Backrounds/rail/thumb_pack_five.jpg";
+import thumb_superdraftRail from "../assets/Games Backrounds/rail/thumb_superdraft.jpg";
+import thumb_imposterRail from "../assets/Games Backrounds/rail/thumb_imposter.jpg";
+import thumb_who_would_winRail from "../assets/Games Backrounds/rail/thumb_who_would_win.jpg";
 
 export const handleErrorDefault = async (error: { title: string; message: string }) => {
   const Swal = (await import("sweetalert2")).default; // out of the startup bundle
@@ -694,3 +714,31 @@ export const visibleGames: Game[] = games.filter((g) => !g.hidden);
 
 /** Strip the CSS `url('…')` wrapper a Game's backgroundImage carries → a plain path for <img>/preload/OG. */
 export const backgroundUrl = (css: string) => css.replace(/^url\(['"]?/, "").replace(/['"]?\)$/, "");
+
+const railSrcByBg = new Map<string, string>([
+  [playoffSeriesBg.src, playoffSeriesBgRail.src],
+  [guessLogoBg.src, guessLogoBgRail.src],
+  [mvpBg.src, mvpBgRail.src],
+  [startingFiveBg.src, startingFiveBgRail.src],
+  [wordleBg.src, wordleBgRail.src],
+  [comingSoonBg.src, comingSoonBgRail.src],
+  [thumb_fan_favorites.src, thumb_fan_favoritesRail.src],
+  [thumb_heatmap.src, thumb_heatmapRail.src],
+  [thumb_connections.src, thumb_connectionsRail.src],
+  [thumb_career_path.src, thumb_career_pathRail.src],
+  [thumb_nba_grid.src, thumb_nba_gridRail.src],
+  [thumb_who_are_ya.src, thumb_who_are_yaRail.src],
+  [thumb_tictactoe.src, thumb_tictactoeRail.src],
+  [thumb_bingo.src, thumb_bingoRail.src],
+  [thumb_contexto.src, thumb_contextoRail.src],
+  [thumb_pack_five.src, thumb_pack_fiveRail.src],
+  [thumb_superdraft.src, thumb_superdraftRail.src],
+  [thumb_imposter.src, thumb_imposterRail.src],
+  [thumb_who_would_win.src, thumb_who_would_winRail.src],
+]);
+
+/** CSS `background-image` for a game's 40x40 rail thumbnail: the small copy of its art, or the full image when none exists. */
+export const railBackground = (g: Pick<Game, "backgroundImage">) => {
+  const small = railSrcByBg.get(backgroundUrl(g.backgroundImage));
+  return small ? `url('${small}')` : g.backgroundImage;
+};
