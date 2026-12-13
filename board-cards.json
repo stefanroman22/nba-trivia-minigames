@@ -289,12 +289,12 @@
   },
   "notice-covers|/tictactoe|.om-notice": {
     "key": "0a9ca32af74c",
-    "card": "40b2cfb1-c595-8122-ba4c-e73d3772ad8d",
-    "status": "To Do",
+    "card": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
+    "status": "QA",
     "decision": "skip:open",
-    "run": "20261129-0354",
-    "at": "2026-11-29T05:10:51.402Z",
-    "id": "UIC-20261129-0354-002"
+    "run": "20261213-1419",
+    "at": "2026-12-13T15:41:18.176Z",
+    "id": "UIC-20261213-1419-001"
   },
   "tap-target|/series-winner|div.stage-inner > div > div.om > div.om-stage.om-stage--results > button.om-exit": {
     "key": "faa7eb801d7c",
@@ -447,5 +447,21 @@
     "decision": "create",
     "run": "20261208-0052",
     "at": "2026-12-08T00:57:52.335Z"
+  },
+  "check-bug|spec|daily-countdown-format": {
+    "key": "24c1c32f05df",
+    "card": "t-20261213-check-bug-gm-wordle-daily-lock-gm",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261213-1419",
+    "at": "2026-12-13T15:41:18.630Z"
+  },
+  "check-bug|spec|share-hover-lift": {
+    "key": "82c228158bbb",
+    "card": "t-20261213-check-bug-gm-wordle-share-gm-contexto",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261213-1419",
+    "at": "2026-12-13T15:41:18.630Z"
   }
 }
