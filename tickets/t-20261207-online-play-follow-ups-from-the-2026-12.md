@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-online-play-follow-ups-from-the-2026-12"
 title: "Online play follow-ups from the 2026-12-07 review (batch)"
-status: "Backlog"
+status: "To Do"
 priority: "P2"
 category: "multiplayer"
 difficulty: "standard"
@@ -14,7 +14,7 @@ branch: ""
 commit: ""
 model: ""
 createdAt: "2026-12-07T08:36:41.029Z"
-updatedAt: "2026-12-07T08:36:41.029Z"
+updatedAt: "2026-12-13T01:10:25.028Z"
 doneAt: ""
 ---
 ## Goal
