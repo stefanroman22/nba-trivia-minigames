@@ -212,13 +212,17 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day }: WordleProps)
   const letterStatuses = computeLetterStatuses(guesses, submitted, solution);
   const activeRow = guesses.findIndex((g) => g === null);
   const ended = bottomPhase !== "input";
-  // Screen readers: the latest graded row, then the outcome (the popup's slot is aria-hidden).
+  // Screen readers: what no popup says. A miss speaks its graded row and a loss reveals the word here;
+  // a win is spoken once, by the shell's feedback slot ("Correct! +N"), so this stays empty then.
   const lastRow = submitted.lastIndexOf(true);
-  const liveText = endState
-    ? endState.won ? "Solved!" : `The word was ${solution}.`
-    : lastRow >= 0 && guesses[lastRow]
-      ? `Guess ${lastRow + 1} of ${MAX_GUESSES}. ${describeGuess(guesses[lastRow] as string, solution)}`
-      : "";
+  const isWon = endState?.won || (lastRow >= 0 && guesses[lastRow] === solution);
+  const liveText = isWon
+    ? ""
+    : endState
+      ? `The word was ${solution}.`
+      : lastRow >= 0 && guesses[lastRow]
+        ? `Guess ${lastRow + 1} of ${MAX_GUESSES}. ${describeGuess(guesses[lastRow] as string, solution)}`
+        : "";
 
   return (
     <GameFrame>

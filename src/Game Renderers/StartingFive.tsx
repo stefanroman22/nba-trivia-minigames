@@ -286,7 +286,7 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
       </div>
 
       {/* Lives */}
-      <div className="s5-lives" aria-label={`${numberLifes} lives left`}>
+      <div className="s5-lives" role="img" aria-label={`${numberLifes} lives left`}>
         {[...Array(3)].map((_, i) => {
           const alive = i < numberLifes;
           return (
@@ -373,9 +373,6 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
           );
         })}
       </div>
-
-      {/* The verdict for screen readers (the popup's slot is aria-hidden); visually hidden, out of flow. */}
-      <span className="sr-only" role="status" aria-live="polite">{showPointsAnimation ? popUpInfo.Text : ""}</span>
 
       </GameFrame.Board>
 

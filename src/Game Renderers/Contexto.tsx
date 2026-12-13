@@ -313,7 +313,6 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day }: Contexto
           board never resizes (Rule 6.2); the answer then stays on screen. */}
       <div
         className={`cx-reveal${revealed ? (won ? " is-good" : " is-brand") : ""}`}
-        aria-live="polite"
       >
         <span className="cx-reveal-photo">
           {revealed ? (
@@ -332,7 +331,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day }: Contexto
         <span className="cx-row-rank tnum">#1</span>
       </div>
 
-      <div className="cx-list" role="log" aria-live="polite">
+      <div className="cx-list">
         {/* One presence for both states, so the empty prompt fades out as the first row enters.
             popLayout pops the exiting prompt out of flow (over the positioned .cx-list), so the first
             row mounts in its final place; rows have no exit, so popLayout doesn't change them.

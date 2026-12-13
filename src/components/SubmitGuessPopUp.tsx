@@ -46,6 +46,9 @@ const SubmitGuessPopup = ({ show, text, color, popKey }: SubmitGuessPopupProps) 
   return (
     <div style={{ position: "relative", width: "100%", height: 0 }}>
       <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
         style={{
           position: "absolute",
           bottom: 0,

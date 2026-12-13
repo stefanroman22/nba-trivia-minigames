@@ -200,8 +200,6 @@ function PlayOffSeries({
               </div>
             ))}
           </div>
-          {/* The verdict for screen readers (the popup's slot is aria-hidden); visually hidden, out of flow. */}
-          <span className="sr-only" role="status" aria-live="polite">{feedback?.text ?? ""}</span>
         </div>
       </GameFrame.Board>
 

@@ -276,13 +276,6 @@ function NameLogo({ seriesList, pointsPerCorrect, onGameEnd, allTeams, onClose }
               </>
             )}
           </div>
-          {/* The verdict and the revealed name for screen readers (the popup's slot is aria-hidden):
-              empty until the guess is in, so the answer never reaches assistive tech before it. */}
-          <span className="sr-only" role="status" aria-live="polite">
-            {revealed && answered
-              ? showAnswer ? `It was the ${answered.name}` : `Correct! +${pointsPerCorrect}. ${answered.name}`
-              : ""}
-          </span>
         </div>
       </GameFrame.Board>
 

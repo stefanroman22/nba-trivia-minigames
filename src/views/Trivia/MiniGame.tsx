@@ -602,7 +602,7 @@ function MiniGame() {
             {/* Shell-owned feedback slot: game popups portal here so "Correct! +10"
                 shows in one consistent spot in the gap above the leave link for every game.
                 Hidden once an in-place game ends: the ScorePanel buttons take this spot (Rule 6.4). */}
-            <div className={`feedback-slot${endedInPlace ? " is-ended" : ""}`} ref={setFeedbackSlot} aria-hidden="true" />
+            <div className={`feedback-slot${endedInPlace ? " is-ended" : ""}`} ref={setFeedbackSlot} role="status" aria-live="polite" aria-atomic="true" />
             {/* The one leave control while playing. Once an in-place game ends, its ScorePanel
                 shows Play again + Close game, so this same link (same box, no shift) becomes
                 "Report a problem"; a game with no reportable question hides and collapses it. */}
