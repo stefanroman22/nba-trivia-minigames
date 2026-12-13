@@ -1,0 +1,13 @@
+{
+  "id": "i-20261213-accounts-banned-players-out-of-friends",
+  "kind": "question",
+  "ticket": "t-20261213-accounts-banned-players-out-of-friends",
+  "division": "team",
+  "title": "Hide banned accounts from friends, throttle photo uploads, refresh the weekly board on unban: build it?",
+  "why": "A banned account still shows in friend search and its old requests can be accepted, and photo uploads (each one calls the moderation check) have no limit. I would build all of it; it touches bans and throttles, so it waits for your yes and is held for your review.",
+  "look": null,
+  "askedAt": "2026-12-13T01:10:46.466Z",
+  "updatedAt": "2026-12-13T01:10:46.466Z",
+  "state": "open",
+  "answer": null
+}
