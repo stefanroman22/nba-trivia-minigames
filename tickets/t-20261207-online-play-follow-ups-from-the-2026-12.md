@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-online-play-follow-ups-from-the-2026-12"
 title: "Online play follow-ups from the 2026-12-07 review (batch)"
-status: "To Do"
+status: "In progress"
 priority: "P2"
 category: "multiplayer"
 difficulty: "standard"
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "sonnet · medium"
 createdAt: "2026-12-07T08:36:41.029Z"
-updatedAt: "2026-12-13T01:10:25.028Z"
+updatedAt: "2026-12-13T01:11:49.818Z"
 doneAt: ""
 ---
 ## Goal
