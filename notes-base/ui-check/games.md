@@ -181,6 +181,14 @@ scripts/ui-check/run.mjs --stop` resets them. The log-session assertion stays on
   not performed (a `who-are-ya headshot blocked by the runner network` note metric says so) and the revealed name,
   is-won and feedback rows are still checked. No failed request, another id or host, an HTTP/DNS/certificate error,
   or a still-blurred photo stays `answer-hidden`.
+- **Who Are Ya mystery with no free photo** (`noPhotoFor` / `photoEndProblem` in `games/who-are-ya.mjs`, selftest
+  `ST-WAYA-PHOTO`): `PlayerPhoto` shows `.waya-silhouette--none` from the first frame and makes no request for a
+  `person_id` in `player-photos.json` `none` (or in neither `nba` nor `commons`), by design (`src/utils/playerPhotos.ts`
+  header, `/credits`, `npm run check:photos`). `endReveal` reads the map once per play through the page
+  (`fetch('/photos/player-photos.json')`), accepts the silhouette, skips the blur check and pushes the
+  `who-are-ya mystery has no free photo (silhouette accepted, blur not checked)` note metric; a failed read counts as
+  "has a photo". A mystery with an `nba` / `commons` entry still fails `answer-hidden` when the photo is gone and no
+  blocked request explains it (run 20261208-0052, phone-390, Howard Komives 77297: the check failed on a `none` id).
 
 ## Measurement notes
 
