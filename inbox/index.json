@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-13T01:58:45.384Z",
+  "updatedAt": "2026-12-13T01:58:47.327Z",
   "items": [
     {
       "id": "i-20261207-let-the-marketing-scout-open-competitor",
@@ -405,13 +405,17 @@
       "division": "team",
       "title": "Performance: player index out of localStorage, preconnect, socket only on game pages, small rail thumbnails",
       "why": "This performance card (player pools moved from localStorage to IndexedDB, socket only on game pages, small rail thumbnails) also updates the Privacy Policy storage table: one row now says player pools live in IndexedDB (nba-pool-cache), and a new row adds mp:resumeAt ('when you were last in an online room, to bring you back after a reload; 6 minutes at most, removed when you leave the room'). Options: (a) ship the two rows as written, with no version bump; (b) ship them and bump the policy version (LEGAL.updated), with no 14-day notice, as you did for the logo change on 2026-10-27; (c) leave …",
-      "look": "branch review/performance-player-index-out",
+      "look": "branch review/performance-player-index-out · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/performance-player-index-out",
       "askedAt": "2026-12-13T01:58:45.384Z",
-      "updatedAt": "2026-12-13T01:58:45.384Z",
+      "updatedAt": "2026-12-13T01:58:47.327Z",
       "state": "open",
       "answer": null,
       "priority": "P2",
-      "category": "frontend"
+      "category": "frontend",
+      "did": "P-5 (plan steps 1-3, src/utils/pool.ts): a module-local IndexedDB helper (DB nba-pool-cache, store pools, key <gameKey>:<version>, value the parsed pool array; openPoolDb/idbRequest/idbGet/idbPut/idbKeysWithPrefix/idbDelete, each resolving null/false/no-op when indexedDB is undefined, blocked or fails, never throwing). openPoolDb gives up after 1.5 s (IDB_OPEN_TIMEOUT_MS) and resolves null, so a stalled indexedDB.open falls through to the network fetch; a late success is closed (review F3). loadPool reads memCache, then IDB, then the network; after a fetch it sets memCache and runs persistPool without awaiting it. persistPool does the IDB put, then (once per page) removes every localStorage key starting with pool:, then runs pruneOldVersions, which deletes this game's IDB keys for other versions. cachedPool (the fallback when the manifest is unreachable) is now async and reads the one IDB key with prefix <gameKey>:. The signatures of getVersion, memCache, sampleN, fetchGamePool and fetchWholePool are unchanged, and the doc comments now say IndexedDB. P-8 (plan steps 4-6, src/context/MultiplayerContext.tsx): one module-local pure rule, socketWanted({signedIn, pathname, phase, pending, resumable}) = signed in AND (the pathname is a game page, i.e. a urlPath of visibleGames minus coming-soon (review F6), OR phase !== idle OR a friend-room create/join is pending OR a fresh resume marker). The resume marker is the localStorage key mp:resumeAt, with every access in try/catch. It is stamped when phase leaves idle and on pagehide / visibilitychange-to-hidden while non-idle. It is cleared only on a transition back to idle, so a reload mid-match (whose initial phase is idle) keeps it. It counts as fresh for 6 min. The connection effect depends on user?.id, pathname, mp.phase and mp.friendPending. It calls socket.connect() when wanted and not connected, and socket.disconnect() when not wanted and socket.active. While a marker is fresh it also sets a timer that re-runs the check when the marker expires, so a room the relay already closed no longer holds the socket open on a non-game page (review F4). The revive effect (visibility/focus/online) applies the same rule at event time. readyOnline is unchanged, so Play 1v1 from any page still connects on demand. The identify effect now emits right away only when socket.connected. The connect listener identifies on every connect, so this removes the buffered double identify. identifyNow, the token refresh, the identifyError/BAN_CODE handler and the relay are untouched. Fixed the 'type Phase =' spacing (review F7). Updated the out-of-date comment in src/socket.ts about when the provider connects. Privacy page (review F1, src/app/privacy/page.tsx section 11 storage table): the cache row now says player pools are kept in the browser's IndexedDB (database nba-pool-cache) instead of pool:…, and a new row lists mp:resumeAt (brings you back into a live online room after a reload; 6 minutes at most, removed when you leave the room). Nothing else on that page changed. P-9 rail thumbnails (plan steps 7-8): ImageMagick wrote 160x160 centre-cropped, quality-80, metadata-stripped JPG copies of all 19 source images to src/assets/Games Backrounds/rail/ (same file names; 1.9-5.4 KB each, every one far smaller than its 9-32 KB source). src/utils/GameUtils.tsx imports the rail copies and adds an exported railBackground(game) lookup (a Map keyed by the full image's src, falling back to game.backgroundImage when no small copy exists). In src/views/Trivia/MiniGame.tsx the .rail-thumb (line ~643) now uses railBackground(g); the idle thumb, GameTile, GamePickerModal, OG image and preload still use backgroundImage. No next/image and no CSS change. Not run: lint/typecheck/build (gate 1 runs them).",
+      "open": [],
+      "branch": "review/performance-player-index-out",
+      "rounds": 1
     },
     {
       "id": "i-20261207-owner-legal-privacy-page-says-photo",
