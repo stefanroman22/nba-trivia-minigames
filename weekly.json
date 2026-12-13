@@ -1,9 +1,5 @@
 {
-  "lease": {
-    "holder": "cloud-49120286229-1",
-    "since": "2026-12-13T14:17:06.714Z",
-    "until": "2026-12-13T21:17:06.714Z"
-  },
+  "lease": null,
   "runs": [
     {
       "holder": "windows-Stefan-14516",
@@ -145,7 +141,20 @@
       "where": "github-actions",
       "scheduled": true,
       "startedAt": "2026-12-13T14:17:06.714Z",
-      "status": "running"
+      "status": "ok",
+      "endedAt": "2026-12-13T15:41:27.042Z",
+      "summary": {
+        "runs": {
+          "logic": "20261213-1417-logic",
+          "ui": "20261213-1419",
+          "uiLive": "20261213-1537-live"
+        },
+        "exits": {
+          "logic": 0,
+          "ui": 1,
+          "uiLive": 0
+        }
+      }
     }
   ]
 }
