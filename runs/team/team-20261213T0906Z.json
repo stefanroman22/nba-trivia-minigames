@@ -1,0 +1,30 @@
+{
+  "id": "team-20261213T0906Z",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-13T09:06:00.000Z",
+  "finishedAt": "2026-12-13T10:02:00.000Z",
+  "status": "ok",
+  "summary": "2 shipped to dev, 4 left in To Do (one broad shared-UI card deferred for time).",
+  "counts": {
+    "shipped": 2,
+    "held": 0,
+    "failed": 0,
+    "leftTodo": 4
+  },
+  "items": [
+    {
+      "title": "Backend follow-ups from the 2026-12-07 code review (batch)",
+      "result": "shipped",
+      "ref": "t-20261207-backend-follow-ups-from-the-2026-12-07"
+    },
+    {
+      "title": "Screen readers: announce guess feedback once, from the shell",
+      "result": "shipped",
+      "ref": "t-20261207-screen-readers-announce-guess-feedback"
+    }
+  ],
+  "needsOwner": 22,
+  "url": null,
+  "notes": []
+}
