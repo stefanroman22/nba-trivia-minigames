@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-backend-follow-ups-from-the-2026-12-07"
 title: "Backend follow-ups from the 2026-12-07 code review (batch)"
-status: "In progress"
+status: "QA"
 priority: "P2"
 category: "backend"
 difficulty: "standard"
@@ -10,11 +10,11 @@ source: "site-review 2026-12-07 followups"
 needsOwner: false
 paused: false
 attempts: 0
-branch: ""
-commit: ""
+branch: "team/backend-follow-ups-from-the"
+commit: "9680e307bfe00e506d2c62149093feb44be805eb"
 model: "opus · medium"
 createdAt: "2026-12-07T08:36:45.115Z"
-updatedAt: "2026-12-13T09:07:14.026Z"
+updatedAt: "2026-12-13T09:46:05.548Z"
 doneAt: ""
 ---
 ## Goal
