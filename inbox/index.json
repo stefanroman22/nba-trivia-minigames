@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-13T01:11:59.262Z",
+  "updatedAt": "2026-12-13T01:58:45.384Z",
   "items": [
     {
       "id": "i-20261207-let-the-marketing-scout-open-competitor",
@@ -397,6 +397,21 @@
       "updatedAt": "2026-12-13T01:10:46.466Z",
       "state": "open",
       "answer": null
+    },
+    {
+      "id": "i-20261213-performance-player-index-out-of",
+      "kind": "held",
+      "ticket": "t-20261207-performance-player-index-out-of",
+      "division": "team",
+      "title": "Performance: player index out of localStorage, preconnect, socket only on game pages, small rail thumbnails",
+      "why": "This performance card (player pools moved from localStorage to IndexedDB, socket only on game pages, small rail thumbnails) also updates the Privacy Policy storage table: one row now says player pools live in IndexedDB (nba-pool-cache), and a new row adds mp:resumeAt ('when you were last in an online room, to bring you back after a reload; 6 minutes at most, removed when you leave the room'). Options: (a) ship the two rows as written, with no version bump; (b) ship them and bump the policy version (LEGAL.updated), with no 14-day notice, as you did for the logo change on 2026-10-27; (c) leave …",
+      "look": "branch review/performance-player-index-out",
+      "askedAt": "2026-12-13T01:58:45.384Z",
+      "updatedAt": "2026-12-13T01:58:45.384Z",
+      "state": "open",
+      "answer": null,
+      "priority": "P2",
+      "category": "frontend"
     },
     {
       "id": "i-20261207-owner-legal-privacy-page-says-photo",
