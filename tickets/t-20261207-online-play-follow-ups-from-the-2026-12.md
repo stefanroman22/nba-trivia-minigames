@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-online-play-follow-ups-from-the-2026-12"
 title: "Online play follow-ups from the 2026-12-07 review (batch)"
-status: "QA"
+status: "Done"
 priority: "P2"
 category: "multiplayer"
 difficulty: "standard"
@@ -14,8 +14,8 @@ branch: "team/online-play-follow-ups-from"
 commit: "875670c552f3db7508b0e387ec2f0a796a638d6d"
 model: "sonnet · medium (opus for shell/GuessMvps steps)"
 createdAt: "2026-12-07T08:36:41.029Z"
-updatedAt: "2026-12-13T03:07:39.350Z"
-doneAt: ""
+updatedAt: "2026-12-13T03:10:21.041Z"
+doneAt: "2026-12-13T03:10:21.041Z"
 ---
 ## Goal
 
