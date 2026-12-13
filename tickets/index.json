@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-13T01:10:13.465Z",
+  "updatedAt": "2026-12-13T01:10:15.388Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -911,6 +911,25 @@
       "model": "",
       "createdAt": "2026-12-13T01:10:13.465Z",
       "updatedAt": "2026-12-13T01:10:13.465Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261213-accounts-banned-players-out-of-friends",
+      "title": "Accounts: banned players out of friends, photo upload throttle, unban clears the weekly board",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "backend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner agent 2026-12-13 (split from t-20261207-backend-follow-ups-from-the-2026-12-07)",
+      "needsOwner": true,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-13T01:10:15.388Z",
+      "updatedAt": "2026-12-13T01:10:15.388Z",
       "doneAt": ""
     },
     {
