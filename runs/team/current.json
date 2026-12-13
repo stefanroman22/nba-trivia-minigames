@@ -1,8 +1,0 @@
-{
-  "notes": [
-    {
-      "at": "2026-12-13T03:07:57.333Z",
-      "text": "Follow-ups from online-play card: Wordle end-beat Close still asks 'Leave today's Wordle?' though decided; Connections/Bingo/PackFive/SuperDraft need flushPendingEnd when unhidden; Navigation Profile/Admin during matchmaking now cancels the search."
-    }
-  ]
-}
