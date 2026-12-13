@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-13T01:10:36.504Z",
+  "updatedAt": "2026-12-13T01:10:44.606Z",
   "items": [
     {
       "id": "i-20261207-let-the-marketing-scout-open-competitor",
@@ -371,6 +371,19 @@
       "open": [],
       "branch": "review/security-weekly-scan-2026-12",
       "rounds": 1
+    },
+    {
+      "id": "i-20261213-online-play-relay-dead-room-after",
+      "kind": "question",
+      "ticket": "t-20261213-online-play-relay-dead-room-after",
+      "division": "team",
+      "title": "Online Tic-Tac-Toe: should a draw that came only from idle turns pay nothing (today both get 180)?",
+      "why": "I would make an idle draw pay 0 so two players cannot idle their way to points, and fix two relay bugs in the same card (a dead room after a restart, an Imposter round counted twice). It changes how points work and touches the relay, so it is yours; a yes builds it and holds it for your review.",
+      "look": null,
+      "askedAt": "2026-12-13T01:10:44.606Z",
+      "updatedAt": "2026-12-13T01:10:44.606Z",
+      "state": "open",
+      "answer": null
     },
     {
       "id": "i-20261207-owner-legal-privacy-page-says-photo",
