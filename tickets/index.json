@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-13T10:02:55.681Z",
+  "updatedAt": "2026-12-13T15:41:19.421Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -873,6 +873,25 @@
       "model": "",
       "createdAt": "2026-12-13T01:10:15.388Z",
       "updatedAt": "2026-12-13T01:10:15.388Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261213-check-bug-gm-wordle-daily-lock-gm",
+      "title": "[check-bug] GM-wordle-daily-lock, GM-contexto-daily-lock: daily-lock check expects the old '<n> hours' idle n…",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "pipeline",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "check-bug fp:24c1c32f05df cb:GM-wordle-daily-lock; cb:GM-contexto-daily-lock; checker:ui run:20261213-1419",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-13T15:41:19.421Z",
+      "updatedAt": "2026-12-13T15:41:19.421Z",
       "doneAt": ""
     },
     {
