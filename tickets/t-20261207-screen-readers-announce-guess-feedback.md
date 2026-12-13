@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-screen-readers-announce-guess-feedback"
 title: "Screen readers: announce guess feedback once, from the shell"
-status: "QA"
+status: "Done"
 priority: "P2"
 category: "frontend"
 difficulty: ""
@@ -14,8 +14,8 @@ branch: "team/screen-readers-announce-guess"
 commit: "9c4c06e79669a75351fe196578ab0ec6f0f6b8c6"
 model: "opus · medium · plan sonnet"
 createdAt: "2026-12-07T08:36:08.070Z"
-updatedAt: "2026-12-13T09:54:15.655Z"
-doneAt: ""
+updatedAt: "2026-12-13T09:57:15.089Z"
+doneAt: "2026-12-13T09:57:15.089Z"
 ---
 ## Goal
 A blind player hears whether each guess was right, and what the answer was, in every game, exactly once.

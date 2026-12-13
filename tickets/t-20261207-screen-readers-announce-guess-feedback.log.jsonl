@@ -2,3 +2,4 @@
 {"at":"2026-12-13T02:00:01.012Z","by":"pipeline","kind":"comment","text":"Released by team-run 2026-12-13: touches shared game renderers also edited by an active lane (StartingFive.tsx) and needs an all-games QA pass; not enough run time left. No attempt counted. Classified standard / sonnet, ready for the next run."}
 {"at":"2026-12-13T09:07:26.471Z","by":"pipeline","kind":"claim","text":"started · sonnet · medium"}
 {"at":"2026-12-13T09:54:15.655Z","by":"pipeline","kind":"ship","text":"✅ on dev (9c4c06e) — check https://nba-minigames-git-dev-stefanromanpers-5412s-projects.vercel.app","commit":"9c4c06e79669a75351fe196578ab0ec6f0f6b8c6","target":"dev"}
+{"at":"2026-12-13T09:57:15.089Z","by":"pipeline","kind":"comment","text":"🚀 in production"}

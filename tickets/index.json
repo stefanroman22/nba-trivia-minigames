@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-13T09:55:09.262Z",
+  "updatedAt": "2026-12-13T09:57:15.089Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -113,25 +113,6 @@
       "model": "sonnet · medium",
       "createdAt": "2026-12-07T08:36:05.491Z",
       "updatedAt": "2026-12-08T09:55:23.018Z",
-      "doneAt": ""
-    },
-    {
-      "id": "t-20261207-screen-readers-announce-guess-feedback",
-      "title": "Screen readers: announce guess feedback once, from the shell",
-      "status": "QA",
-      "priority": "P2",
-      "category": "frontend",
-      "difficulty": "",
-      "target": "dev",
-      "source": "site-review 2026-12-07 B-05 A-11",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/screen-readers-announce-guess",
-      "commit": "9c4c06e79669a75351fe196578ab0ec6f0f6b8c6",
-      "model": "opus · medium · plan sonnet",
-      "createdAt": "2026-12-07T08:36:08.070Z",
-      "updatedAt": "2026-12-13T09:54:15.655Z",
       "doneAt": ""
     },
     {
@@ -893,6 +874,25 @@
       "createdAt": "2026-12-13T01:10:15.388Z",
       "updatedAt": "2026-12-13T01:10:15.388Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261207-screen-readers-announce-guess-feedback",
+      "title": "Screen readers: announce guess feedback once, from the shell",
+      "status": "Done",
+      "priority": "P2",
+      "category": "frontend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "site-review 2026-12-07 B-05 A-11",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/screen-readers-announce-guess",
+      "commit": "9c4c06e79669a75351fe196578ab0ec6f0f6b8c6",
+      "model": "opus · medium · plan sonnet",
+      "createdAt": "2026-12-07T08:36:08.070Z",
+      "updatedAt": "2026-12-13T09:57:15.089Z",
+      "doneAt": "2026-12-13T09:57:15.089Z"
     },
     {
       "id": "t-20261207-backend-follow-ups-from-the-2026-12-07",
