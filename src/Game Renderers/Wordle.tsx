@@ -79,12 +79,22 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day }: WordleProps)
   // Every guess, sent to the guess log on game end / unmount; timed from when the puzzle is shown.
   const [guessLog] = useState(() => createGuessLogger("wordle"));
   const startRef = useRef(Date.now());
+  // The decided result while the end beat runs (row flip, loader): leaving in that window
+  // (Close game) still hands the points to the shell (flushPendingEnd, on unmount).
+  const pendingEndRef = useRef<(() => void) | null>(null);
+  // A game already decided is not abandoned: its end-call runs now instead of being dropped.
+  const flushPendingEnd = () => {
+    const end = pendingEndRef.current;
+    pendingEndRef.current = null;
+    end?.();
+  };
 
-  // Unmount (Close game before the end lands): never fire a stale onGameEnd for an
-  // abandoned game. endTimerRef always holds whichever end step is still pending.
+  // Unmount (Close game before the end lands): no stale timer fires for an abandoned game, and a
+  // result already decided is handed over once. endTimerRef always holds whichever end step is still pending.
   useEffect(() => () => {
     if (endTimerRef.current) clearTimeout(endTimerRef.current);
     if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
+    flushPendingEnd();
     guessLog.flush();
   }, [guessLog]);
 
@@ -94,16 +104,21 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day }: WordleProps)
   const endGame = useCallback((points: number, won: boolean, played: string[]) => {
     lockedRef.current = true;
     guessLog.flush();
+    const end = () => onGameEnd(points, { inPlace: true, review: { game: "wordle", solution, guesses: played, won } });
+    // Solo only (the shell passes onClose; an online match does not): online, leaving
+    // the match or the host's restart must not submit a round that is gone.
+    pendingEndRef.current = onClose ? end : null;
     endTimerRef.current = setTimeout(() => {
       setBottomPhase("loader");
       endTimerRef.current = setTimeout(() => {
-        onGameEnd(points, { inPlace: true, review: { game: "wordle", solution, guesses: played, won } });
+        pendingEndRef.current = null;
+        end();
         setEndState({ score: points, won, played });
         setFeedback(null);
         setBottomPhase("score");
       }, LOADER_MS);
     }, ROW_LANDED_MS);
-  }, [onGameEnd, solution, guessLog]);
+  }, [onGameEnd, onClose, solution, guessLog]);
 
   // Initialize solution (guarded against empty payloads)
   useEffect(() => {

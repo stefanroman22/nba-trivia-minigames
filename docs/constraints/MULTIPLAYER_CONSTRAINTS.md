@@ -166,7 +166,9 @@ There is no `hostUid` field on a room. `lobbySnapshot()` derives `hostUid: room.
 `snapshotFor()` derives `role`, and `changeFriendGame`/`startRoomNow` guard inline with
 `room.members[0] !== uid`. `FriendPlay.tsx` compares `lobby.hostUid` to the user's public id
 (username fallback) instead of a stored flag. A leaving guest is removed; a leaving host closes
-the room; either way the host never changes mid-room.
+the room; either way the host never changes mid-room. Every control that leaves a room asks first
+through `useRoomGuard().confirmLeave` (`src/utils/roomLeave.ts`): the nav logo, Games link and
+page links (`goPage`: Profile, Admin, the profile menu) alike.
 
 A guest leaving (or dropping past the grace) is removed by `removeMember()`; the host never
 changes. A leaving host closes the room. Friend rooms are host-driven: `startRoomNow`,

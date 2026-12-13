@@ -16,12 +16,16 @@ interface PlayOffSeriesProps {
   buttonTeamStyle: CSSProperties;
   getContrastColor: (hex: string) => string;
   onGameEnd: OnGameEnd;
+  /** Passed by the solo shell only (online leaves it undefined): marks a solo run, whose decided result is
+   *  flushed on unmount (Close game during the last reveal). */
+  onClose?: () => void;
 }
 
 function PlayOffSeries({
   seriesList,
   pointsPerCorrect,
   onGameEnd,
+  onClose,
 }: PlayOffSeriesProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null);
@@ -38,10 +42,41 @@ function PlayOffSeries({
 
   useEffect(() => { roundStartRef.current = Date.now(); }, [currentIndex]);
 
+  // The decided result while the last round's reveal runs: leaving in that window (Close game) still hands
+  // the points to the shell (flushPendingEnd, on unmount). Solo only.
+  const pendingEndRef = useRef<(() => void) | null>(null);
+  // A game already decided is not abandoned: its end-call runs now instead of being dropped.
+  const flushPendingEnd = () => {
+    const end = pendingEndRef.current;
+    pendingEndRef.current = null;
+    end?.();
+  };
+
   useEffect(() => () => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    flushPendingEnd();
     guessLog.flush();
   }, [guessLog]);
+
+  // The one end-call, from the advance timer or from the unmount flush, with the score the last pick
+  // decided, so both hand over the same result.
+  const endNow = (finalScore: number) => {
+    if (onGameEnd) onGameEnd(finalScore, {
+      review: {
+        game: "series-winner",
+        rounds: seriesList.map((s, i) => ({
+          matchId: s.match_id,
+          label: `${s.round} · ${s.season}`,
+          teams: [
+            { name: s.team_a, abbr: s.team_a_abbreviation ?? null, wins: s.team_a_wins },
+            { name: s.team_b, abbr: s.team_b_abbreviation ?? null, wins: s.team_b_wins },
+          ],
+          winner: s.winner,
+          pick: picksRef.current[i] ?? null,
+        })),
+      },
+    });
+  };
 
   const handlePickWinner = (picked: string) => {
     if (showWinner) return;
@@ -60,28 +95,22 @@ function PlayOffSeries({
     if (isCorrect) {
       setScore((prev) => prev + pointsPerCorrect);
     }
+    const finalScore = score + (isCorrect ? pointsPerCorrect : 0);
+    // The last pick decides the run: hold its end-call so Close game during the reveal still delivers it.
+    // Solo only (the shell passes onClose; an online match does not): online, leaving must not submit a
+    // round that is gone.
+    if (currentIndex === seriesList.length - 1) {
+      pendingEndRef.current = onClose ? () => endNow(finalScore) : null;
+    }
 
     timeoutRef.current = setTimeout(() => {
       setShowWinner(false);
       setSelectedTeam(null);
       if (currentIndex < seriesList.length - 1) {
         setCurrentIndex((prev) => prev + 1);
-      } else if (onGameEnd) {
-        onGameEnd(score + (isCorrect ? pointsPerCorrect : 0), {
-          review: {
-            game: "series-winner",
-            rounds: seriesList.map((s, i) => ({
-              matchId: s.match_id,
-              label: `${s.round} · ${s.season}`,
-              teams: [
-                { name: s.team_a, abbr: s.team_a_abbreviation ?? null, wins: s.team_a_wins },
-                { name: s.team_b, abbr: s.team_b_abbreviation ?? null, wins: s.team_b_wins },
-              ],
-              winner: s.winner,
-              pick: picksRef.current[i] ?? null,
-            })),
-          },
-        });
+      } else {
+        pendingEndRef.current = null;
+        endNow(finalScore);
       }
     }, 1800);
   };

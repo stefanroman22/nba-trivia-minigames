@@ -17,6 +17,9 @@ interface GuessMvpsProps {
   seasonsList: MvpSeason[];
   pointsPerCorrect: number;
   onGameEnd: OnGameEnd;
+  /** Passed by the solo shell only (online leaves it undefined): marks a solo run, whose decided result is
+   *  flushed on unmount (Close game during the last reveal). */
+  onClose?: () => void;
 }
 
 // The reserved (hidden) twin carries the widest possible season: digits are proportional ("1971-72" is far
@@ -31,7 +34,7 @@ const noBreakSeason = (text: string): ReactNode =>
     i % 2 ? <span key={i} style={{ whiteSpace: "nowrap" }}>{part}</span> : <Fragment key={i}>{part}</Fragment>
   );
 
-function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd }: GuessMvpsProps) {
+function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd, onClose }: GuessMvpsProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [guess, setGuess] = useState("");
   const [showAnswer, setShowAnswer] = useState(false);
@@ -48,10 +51,20 @@ function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd }: GuessMvpsProps)
   const lockedRef = useRef(false);
   // The running total, so the last round's end call reads the score it was given exactly once.
   const scoreRef = useRef(0);
-  // The reveal → next-round timers, cleared on unmount so a closed game never reports a result.
+  // The reveal → next-round timers, cleared on unmount so a closed game never reports a result twice (an already
+  // decided solo run is handed over once by flushPendingEnd instead).
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const later = (fn: () => void, ms: number) => {
     timersRef.current.push(setTimeout(fn, ms));
+  };
+  // The decided result while the last round's reveal runs: leaving in that window (Close game) still hands
+  // the points to the shell (flushPendingEnd, on unmount). Solo only.
+  const pendingEndRef = useRef<(() => void) | null>(null);
+  // A game already decided is not abandoned: its end-call runs now instead of being dropped.
+  const flushPendingEnd = () => {
+    const end = pendingEndRef.current;
+    pendingEndRef.current = null;
+    end?.();
   };
 
   const currentSeason = seasonsList[currentIndex];
@@ -66,6 +79,7 @@ function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd }: GuessMvpsProps)
   useEffect(() => () => {
     timersRef.current.forEach(clearTimeout);
     timersRef.current = [];
+    flushPendingEnd();
     guessLog.flush();
   }, [guessLog]);
 
@@ -80,6 +94,23 @@ function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd }: GuessMvpsProps)
     return () => { cancelled = true; };
   }, []);
 
+
+  // The one end-call, from the timer (moveToNext) or from the unmount flush: the score and picks are final by
+  // the time either runs, so both hand over the same result.
+  const endNow = () => {
+    if (onGameEnd) onGameEnd(scoreRef.current, {
+      review: {
+        game: "guess-mvps",
+        rounds: seasonsList.map((s, i) => ({
+          season: s.season,
+          award: s.award,
+          mvp: winnersText(s),
+          pick: picksRef.current[i]?.pick ?? null,
+          correct: !!picksRef.current[i]?.correct,
+        })),
+      },
+    });
+  };
 
   const handleGuessSubmit = (playerName : string) => {
   if (!playerName || typeof playerName !== "string" || playerName.trim() === "") {
@@ -108,6 +139,13 @@ function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd }: GuessMvpsProps)
   if (isCorrect) {
     scoreRef.current += pointsPerCorrect;
     setScore(scoreRef.current);
+  }
+  // The last round decides the run: hold its end-call so Close game during the reveal still delivers it.
+  // Solo only (the shell passes onClose; an online match does not): online, leaving must not submit a round
+  // that is gone.
+  if (currentIndex === seasonsList.length - 1) pendingEndRef.current = onClose ? endNow : null;
+
+  if (isCorrect) {
     setShowPointsAnimation(true);
     later(() => {
       moveToNext();
@@ -130,18 +168,8 @@ function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd }: GuessMvpsProps)
     if (currentIndex < seasonsList.length - 1) {
       setCurrentIndex((prev) => prev + 1);
     } else {
-      if (onGameEnd) onGameEnd(scoreRef.current, {
-        review: {
-          game: "guess-mvps",
-          rounds: seasonsList.map((s, i) => ({
-            season: s.season,
-            award: s.award,
-            mvp: winnersText(s),
-            pick: picksRef.current[i]?.pick ?? null,
-            correct: !!picksRef.current[i]?.correct,
-          })),
-        },
-      });
+      pendingEndRef.current = null;
+      endNow();
     }
   };
 

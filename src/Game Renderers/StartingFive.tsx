@@ -82,13 +82,24 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
   // Set the moment the game starts ending (the last life or the fifth starter): every input after
   // that is ignored, so the game ends exactly once and the score shown is the score awarded.
   const endedRef = useRef(false);
-  // Every pending step (popup hide, reveal, end), cleared on unmount: Close game mid-reveal must
-  // never fire onGameEnd for the abandoned game.
+  // Every pending step (popup hide, reveal, end), cleared on unmount so a closed game never reports a
+  // result twice (an already decided solo run is handed over once by flushPendingEnd instead).
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const later = (fn: () => void, ms: number) => { timersRef.current.push(setTimeout(fn, ms)); };
 
+  // The decided result while the end beat runs (loader, reveal stagger): leaving in that window
+  // (Close game) still hands the points to the shell (flushPendingEnd, on unmount).
+  const pendingEndRef = useRef<(() => void) | null>(null);
+  // A game already decided is not abandoned: its end-call runs now instead of being dropped.
+  const flushPendingEnd = () => {
+    const end = pendingEndRef.current;
+    pendingEndRef.current = null;
+    end?.();
+  };
+
   useEffect(() => () => {
     timersRef.current.forEach(clearTimeout);
+    flushPendingEnd();
     guessLog.flush();
   }, [guessLog]);
 
@@ -109,6 +120,7 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
   useEffect(() => {
     timersRef.current.forEach(clearTimeout);
     timersRef.current = [];
+    pendingEndRef.current = null;
     endedRef.current = false;
     setGuesses({});
     setCorrectGuesses({});
@@ -176,8 +188,13 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
         // bottom slot runs loader → score.
         setBottomPhase("loader");
         const found = { ...correctGuesses, [match.slot]: match.name };
+        const end = () => onGameEnd?.(maxPoints, { inPlace: true, review: reviewOf(found, found) });
+        // Solo only (the shell passes onClose; an online match does not): online, leaving
+        // the match or the host's restart must not submit a round that is gone.
+        pendingEndRef.current = onClose ? end : null;
         later(() => {
-          onGameEnd?.(maxPoints, { inPlace: true, review: reviewOf(found, found) });
+          pendingEndRef.current = null;
+          end();
           setEndState({ score: maxPoints, won: true });
           setBottomPhase("score");
         }, 1500);
@@ -212,10 +229,14 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
           later(() => setLostReveal((prev) => ({ ...prev, [key]: revealAll[key] })), 300 + i * 260);
         });
         const finishedAt = 300 + toReveal.length * 260 + 300;
+        const end = () => onGameEnd?.(finalScore, { inPlace: true, review: reviewOf(correctGuesses, revealAll) });
+        // Solo only, as in the win path above.
+        pendingEndRef.current = onClose ? end : null;
         // …then the score settles in place (Rule 7.3), awarding what was earned
         // and logging the session — a loss used to award nothing at all.
         later(() => {
-          onGameEnd?.(finalScore, { inPlace: true, review: reviewOf(correctGuesses, revealAll) });
+          pendingEndRef.current = null;
+          end();
           setEndState({ score: finalScore, won: false });
           setBottomPhase("score");
         }, finishedAt);

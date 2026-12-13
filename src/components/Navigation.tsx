@@ -162,8 +162,10 @@ function Navigation({ type = "full" }: NavigationProps) {
   };
 
   // Route to a page (closes the mobile drawer if it's open).
-  const goPage = (path: string) => {
+  // Asks the same leave question as the logo and the Games link while in a room, match or locked daily.
+  const goPage = async (path: string) => {
     setDrawer(false);
+    if (!(await confirmLeave())) return;
     navigate(path);
   };
 

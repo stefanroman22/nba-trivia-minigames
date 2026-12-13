@@ -19,6 +19,9 @@ interface NameLogoProps {
   pointsPerCorrect: number;
   onGameEnd: OnGameEnd;
   allTeams: string[];
+  /** Passed by the solo shell only (online leaves it undefined): marks a solo run, whose decided result is
+   *  flushed on unmount (Close game during the last reveal). */
+  onClose?: () => void;
 }
 
 const LOGO_SIZE = "clamp(92px, 18dvh, 140px)";
@@ -40,7 +43,7 @@ function longestLineChars(name: string): number {
   return best;
 }
 
-function NameLogo({ seriesList, pointsPerCorrect, onGameEnd, allTeams }: NameLogoProps) {
+function NameLogo({ seriesList, pointsPerCorrect, onGameEnd, allTeams, onClose }: NameLogoProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [guess, setGuess] = useState("");
   const [, setSuggestions] = useState([]);
@@ -98,11 +101,37 @@ function NameLogo({ seriesList, pointsPerCorrect, onGameEnd, allTeams }: NameLog
   // Every answer, sent to the guess log on game end / unmount; the clock restarts each round.
   const [guessLog] = useState(() => createGuessLogger("name-logo"));
   const roundStartRef = useRef(Date.now());
+  // The decided result while the last round's reveal runs: leaving in that window (Close game) still hands
+  // the points to the shell (flushPendingEnd, on unmount). Solo only.
+  const pendingEndRef = useRef<(() => void) | null>(null);
+  // A game already decided is not abandoned: its end-call runs now instead of being dropped.
+  const flushPendingEnd = () => {
+    const end = pendingEndRef.current;
+    pendingEndRef.current = null;
+    end?.();
+  };
   useEffect(() => { roundStartRef.current = Date.now(); }, [currentIndex]);
   useEffect(() => () => {
     if (advanceTimer.current) clearTimeout(advanceTimer.current);
+    flushPendingEnd();
     guessLog.flush();
   }, [guessLog]);
+
+  // The one end-call, from the advance timer (moveToNext) or from the unmount flush, with the score the
+  // last answer decided, so both hand over the same result.
+  const endNow = (finalScore: number) => {
+    if (onGameEnd) onGameEnd(finalScore, {
+      review: {
+        game: "name-logo",
+        rounds: seriesList.map((t, i) => ({
+          team: t.full_name,
+          teamId: t.team_id,
+          pick: picksRef.current[i]?.pick ?? null,
+          correct: !!picksRef.current[i]?.correct,
+        })),
+      },
+    });
+  };
 
   const handleGuessSubmit = (teamName: string) => {
     if (!teamName || typeof teamName !== "string" || teamName.trim() === "") {
@@ -122,7 +151,14 @@ function NameLogo({ seriesList, pointsPerCorrect, onGameEnd, allTeams }: NameLog
       correct: isCorrect,
       elapsed_ms: Date.now() - roundStartRef.current,
     });
-    if (currentIndex === seriesList.length - 1) guessLog.flush();
+    if (currentIndex === seriesList.length - 1) {
+      guessLog.flush();
+      // The last answer decides the run: hold its end-call so Close game during the reveal still delivers
+      // it. Solo only (the shell passes onClose; an online match does not): online, leaving must not submit
+      // a round that is gone.
+      const finalScore = score + (isCorrect ? pointsPerCorrect : 0);
+      pendingEndRef.current = onClose ? () => endNow(finalScore) : null;
+    }
 
     if (isCorrect) {
       setScore((prev) => prev + pointsPerCorrect);
@@ -149,17 +185,8 @@ function NameLogo({ seriesList, pointsPerCorrect, onGameEnd, allTeams }: NameLog
       advanceTimer.current = null;
       setCurrentIndex((prev) => prev + 1);
     } else {
-      if (onGameEnd) onGameEnd(score + (wasCorrect ? pointsPerCorrect : 0), {
-        review: {
-          game: "name-logo",
-          rounds: seriesList.map((t, i) => ({
-            team: t.full_name,
-            teamId: t.team_id,
-            pick: picksRef.current[i]?.pick ?? null,
-            correct: !!picksRef.current[i]?.correct,
-          })),
-        },
-      });
+      pendingEndRef.current = null;
+      endNow(score + (wasCorrect ? pointsPerCorrect : 0));
     }
   };
 

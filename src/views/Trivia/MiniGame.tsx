@@ -137,8 +137,8 @@ function MiniGame() {
   // can't surface an error alert over a run that's already been restarted.
   const runIdRef = useRef(0);
   // The run the playing board belongs to (state, so the renderer's onGameEnd carries its own run), and
-  // the last run whose board left the stage. An onGameEnd from a run that is not the current one, or
-  // whose board has left, is a late timer of an abandoned game: it must neither credit nor end anything.
+  // the last run whose board left the stage. An onGameEnd from another run is dropped; one from the
+  // retired run (Close game) only awards its decided result, once, and ends nothing.
   const [runKey, setRunKey] = useState(0);
   const retiredRunRef = useRef(0);
   const playingRunRef = useRef(0);
@@ -326,6 +326,9 @@ function MiniGame() {
     setGameData([]);
     setGameStarted(false);
     setLoading(false);
+    // Close game while the board fades into a result screen lands on the idle card, not the result.
+    setShowResult(false);
+    setScore(0);
     setEndedInPlace(false);
     setReview(undefined);
   };
@@ -424,10 +427,10 @@ function MiniGame() {
       playStartRef.current = Date.now();
       playingRunRef.current = runKey;
     }
-    // The board just left the stage (Close game, Play again, the result screen). Its own unmount cleanup
-    // already ran in this commit (a child's cleanup runs before this effect), so a pending end flushed by
-    // Close game (Who Are Ya, Contexto) was still accepted; anything later is retired. (Play again has
-    // already moved runKey on, hence the run recorded when the board came on.)
+    // The board just left the stage (Close game, Play again, the result screen): its run is retired, so an
+    // end beat that outlives it only awards (see onGameEnd below). The Stage keeps the board mounted
+    // through its exit fade, so its own unmount cleanup (a pending end flushed by Close game) comes after
+    // this effect. (Play again has already moved runKey on, hence the run recorded when the board came on.)
     if (prevStageRef.current === "playing" && stage !== "playing") retiredRunRef.current = playingRunRef.current;
     prevStageRef.current = stage;
   }, [stage, runKey]);
@@ -564,9 +567,20 @@ function MiniGame() {
                 gameData,
                 pointsPerCorrect: game?.pointsPerCorrect,
                 onGameEnd: (finalScore: number, opts?: { inPlace?: boolean; review?: AnswerReview }) => {
-                  // A late end from an abandoned run (switched game, Play again, or a timer that outlived
-                  // Close game) is dropped; Close game's own flush lands before the run is retired.
-                  if (runKey !== runIdRef.current || retiredRunRef.current === runKey) return;
+                  // A late end from another run (switched game, Play again) is dropped; the run that Close
+                  // game just retired still gets its decided result awarded, below.
+                  if (runKey !== runIdRef.current) return;
+                  if (retiredRunRef.current === runKey) {
+                    // Close game on a decided run: the Stage keeps the board mounted through its exit fade,
+                    // so the renderer's end beat can still land in that window, or its unmount flush
+                    // after it. Either way the screen is already idle, so only the award runs (once,
+                    // awardedRef): no result screen, no end-in-place.
+                    if (!awardedRef.current) {
+                      void awardPoints(finalScore);
+                      if (game) flushSeenToServer(game.id);
+                    }
+                    return;
+                  }
                   setScore(finalScore);
                   setReview(opts?.review);
                   // Fire-and-forget: the reveal doesn't wait for the award.

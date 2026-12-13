@@ -224,7 +224,9 @@ Node host instead.
    scoreboard — this works for any room size.
 4. **Rematch / switch game** — one player proposes, everyone else must accept, then a fresh
    round starts without re-queuing.
-5. **Leaving/disconnecting** — if anyone quits, the others are told immediately.
+5. **Leaving/disconnecting** — in a random 1v1 match, if either player quits or stays offline
+   past the grace window, the other is told immediately and the match ends. Friend rooms are
+   more forgiving (below).
 
 ### "Play with a friend" (private rooms)
 Logged-in players can also skip matchmaking and play with a friend:
@@ -234,9 +236,17 @@ Logged-in players can also skip matchmaking and play with a friend:
   hold **exactly 2 players**, while Imposter takes **3–5** (`turnGames.roomConfigFor`). The
   match starts automatically the moment the room is full; in an Imposter lobby the host can
   also start early once 3 players are in.
-- While waiting, the host can **change the game** or **cancel the room**. If anyone
-  leaves or drops out, the room closes for everyone. On phones the room card can collapse to a
-  slim overview so the game stage stays in view.
+- While waiting, the host can **change the game** or **cancel the room**. A player who
+  drops (closes the tab, loses signal) keeps their seat for a **grace period**: 30 seconds in a
+  live match, **5 minutes in the lobby**, so a host who switches apps to share the code is not
+  thrown out. If they reconnect in time they resume the room; if not, they are treated as having
+  left. A **guest** who leaves or lapses is simply removed and the room goes on (the lobby stays
+  open for another friend; a round carries on while two or more remain, otherwise everyone goes
+  back to the lobby). The **host** leaving closes the room for everyone. A removed player (or
+  one whose room no longer exists, for example after a server restart) is told with a
+  `roomLeft` message: from a lobby the app returns them to the idle screen, from a match it shows
+  the ended screen. On phones the room card can
+  collapse to a slim overview so the game stage stays in view.
 - Housekeeping keeps the code space healthy at scale: every lookup is O(1) by code,
   unfilled lobbies **expire after 15 minutes** (freeing their code), join attempts are
   **rate-limited per connection** (max 8 tries / 10 s) so codes can't be brute-forced, and

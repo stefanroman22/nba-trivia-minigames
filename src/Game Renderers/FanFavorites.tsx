@@ -60,6 +60,9 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
   const guessLogRef = useRef<GuessEntry[]>([]);
   const startRef = useRef(Date.now());
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  // The decided result while the end beat runs (loader, reveal stagger): leaving in that window
+  // (Close game) still hands the points to the shell (flushPendingEnd, on unmount).
+  const pendingEndRef = useRef<(() => void) | null>(null);
   const reduce = useReducedMotion();
 
   const question = gameInfo && gameInfo.length > 0 ? gameInfo[0] : null;
@@ -73,10 +76,17 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
     timersRef.current.forEach(clearTimeout);
     timersRef.current = [];
   };
+  // A game already decided is not abandoned: its end-call runs now instead of being dropped.
+  const flushPendingEnd = () => {
+    const end = pendingEndRef.current;
+    pendingEndRef.current = null;
+    end?.();
+  };
 
   // Fresh state whenever a new survey loads (e.g. play-again).
   useEffect(() => {
     clearTimers();
+    pendingEndRef.current = null;
     setRevealed({});
     setLostReveal({});
     setNumberLifes(3);
@@ -103,11 +113,13 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
     return () => { cancelled = true; };
   }, [question?.category]);
 
-  // Unmount: cancel pending reveals/end-calls and flush any un-sent guesses
-  // (abandoned sessions still feed the flywheel; no-op when already flushed).
+  // Unmount: cancel pending reveals/end-calls, deliver a result already decided (Close game
+  // during the end beat) and flush any un-sent guesses (abandoned sessions still feed the
+  // flywheel; no-op when already flushed).
   useEffect(() => {
     return () => {
       clearTimers();
+      flushPendingEnd();
       sendGuessLog();
     };
   }, []);
@@ -186,8 +198,13 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
         // Win → in-place: submission fades out, a loader shows, then the score
         // + Play again fade in (same sequence as the loss).
         setBottomPhase("loader");
+        const end = () => onGameEnd?.(FAN_FAVORITES_MAX, { inPlace: true, review: reviewOf(nextRevealed) });
+        // Solo only (the shell passes onClose; an online match does not): online, leaving
+        // the match or the host's restart must not submit a round that is gone.
+        pendingEndRef.current = onClose ? end : null;
         later(() => {
-          onGameEnd?.(FAN_FAVORITES_MAX, { inPlace: true, review: reviewOf(nextRevealed) });
+          pendingEndRef.current = null;
+          end();
           setEndState({ score: FAN_FAVORITES_MAX, win: true });
           setBottomPhase("score");
         }, 700);
@@ -223,8 +240,12 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
         later(() => setLostReveal((prev) => ({ ...prev, [slot]: true })), 260 + i * 260);
       });
       // …then the score + Play again fade in once they've all shown.
+      const end = () => onGameEnd?.(finalScore, { inPlace: true, review: reviewOf(revealed) });
+      // Solo only, as in the win path above.
+      pendingEndRef.current = onClose ? end : null;
       later(() => {
-        onGameEnd?.(finalScore, { inPlace: true, review: reviewOf(revealed) });
+        pendingEndRef.current = null;
+        end();
         setEndState({ score: finalScore, win: false });
         setBottomPhase("score");
       }, 260 + toReveal.length * 260 + 380);
