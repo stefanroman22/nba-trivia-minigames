@@ -1,6 +1,6 @@
 ---
 id: "t-20261207-pipeline-owner-gate-follow-ups-from-the"
-title: "Pipeline owner gate: follow-ups from the independent review"
+title: "[declined] Pipeline owner gate: follow-ups from the independent review"
 status: "Backlog"
 priority: "P2"
 category: "pipeline"
@@ -14,7 +14,7 @@ branch: ""
 commit: ""
 model: ""
 createdAt: "2026-12-07T08:36:43.154Z"
-updatedAt: "2026-12-07T08:36:43.154Z"
+updatedAt: "2026-12-14T01:09:32.636Z"
 doneAt: ""
 ---
 ## Goal
