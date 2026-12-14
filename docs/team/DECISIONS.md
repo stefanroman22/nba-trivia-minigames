@@ -1486,3 +1486,8 @@ vs standard/sonnet. Sonnet won because the edit is not only two cron lines: the 
 ("daily", "tomorrow's run tries again") and the testers/logic-check docs must be reworded to stay true, and the
 grep-based done-checks need judgment about which "daily" lines (the daily smoke) are out of scope.
 Consequences: held for the owner at review (workflow files); no motion or unknown-cause bug, so no opus.
+
+## 2026-12-14 — Classify: keyboard focus kept when a button disables itself (t-20261207-keyboard-focus-is-lost-when-confirm-or)
+Context: one shared fix in Button / GameFrame.InputRow plus about ten renderers (Connections, Heatmap, Bingo, PackFive and the input-row games); `Button` already has a `blocked` prop (aria-disabled, still receives the press) that Series Winner uses.
+Decision: standard / frontend+ui / sonnet / risk low, no design round. Close call: sonnet vs opus. Sonnet won because the pattern exists (`blocked`), each step is mechanical with a keyboard done-check, and the styling rule (look exactly as today) is a selector change (`:disabled` to `[aria-disabled="true"]`) checked by ui-check; no motion, no unknown-cause bug.
+Consequences: if the games suite shows a visual diff on disabled buttons, the fix round escalates to opus.
