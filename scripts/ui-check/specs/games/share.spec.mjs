@@ -19,6 +19,9 @@
 // coarse-pointer viewport, a stub sheet is put back and a second press must hand it the same text with no Copied!.
 // The copied text is read from the real clipboard (permissions granted); where
 // the browser will not read it back, from the text the page handed to `navigator.clipboard.writeText` (a note says so).
+//
+// Every box is measured with the pointer parked at (0, 0) and the spring settled (300 ms), because Button lifts a
+// hovered button 2px by design (src/components/ui/Button.tsx, whileHover y:-2); the 0.5px comparisons are unchanged.
 import { test, expect } from '../../lib/fixtures.mjs';
 import { L } from '../../lib/pagemap.mjs';
 import { playableGames } from '../../lib/guest.mjs';
@@ -148,6 +151,8 @@ async function shareCheck({ page, audit, cap, fiber, vp }, id) {
       await audit.done();
       return;
     }
+    // Button.tsx whileHover y:-2 is intentional, so measure with the pointer away from both buttons.
+    const park = async () => { await page.mouse.move(0, 0); await page.waitForTimeout(300); };
     const geo = async () => page.evaluate(() => {
       const box = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { top: +b.top.toFixed(1), bottom: +b.bottom.toFixed(1), left: +b.left.toFixed(1), right: +b.right.toFixed(1) }; };
       const row = document.querySelector('.playing-wrap .scorepanel-actions');
@@ -161,6 +166,7 @@ async function shareCheck({ page, audit, cap, fiber, vp }, id) {
         stage: box(document.querySelector('.stage-inner')), vw: document.documentElement.clientWidth,
       };
     });
+    await park();
     const g0 = await geo();
     await audit.shot('end');
     if (!g0.close) audit.violation('end-buttons', { selector: '.scorepanel-actions', measured: 'no Close game beside Share result', expected: 'Share result and Close game in one row' });
@@ -177,11 +183,16 @@ async function shareCheck({ page, audit, cap, fiber, vp }, id) {
     // 4. Press it: Copied! and back, nothing in the row moves.
     const same = (a, b) => !!a && !!b && ['top', 'bottom', 'left', 'right'].every((k) => Math.abs(a[k] - b[k]) <= 0.5);
     await share.click();
+    await page.mouse.move(0, 0); // off the button while the Copied! wait runs, so the spring settles
     const copiedSeen = await page.waitForFunction((c) => [...document.querySelectorAll('.playing-wrap .scorepanel-actions button')].some((b) => (b.innerText || '').replace(/\s+/g, ' ').trim() === c), COPIED, { timeout: 3000 }).then(() => true, () => false);
+    await park();
     const g1 = await geo();
     if (copiedSeen) await audit.shot('copied');
+    // the Copied! window is 1.8 s: a box read after the swap back must not pass as the Copied! box
+    if (copiedSeen && g1.label !== COPIED) audit.violation('share-label', { selector: '.scorepanel-actions button', measured: `the box was read while the label reads "${g1.label}"`, expected: `"${COPIED}" when the Copied! box is measured` });
     const backSeen = await page.waitForFunction((s) => [...document.querySelectorAll('.playing-wrap .scorepanel-actions button')].some((b) => (b.innerText || '').replace(/\s+/g, ' ').trim() === s), SHARE, { timeout: 5000 }).then(() => true, () => false);
     await page.waitForTimeout(400); // the swap back settles
+    await park();
     const g2 = await geo();
     if (!copiedSeen) audit.violation('share-label', { selector: '.scorepanel-actions button', measured: `after the press the label reads "${g1.label}"${desktop ? ' (navigator.share present)' : ''}`, expected: `"${COPIED}" (the copy path${desktop ? ': a desktop copies even where navigator.share exists' : ''})` });
     else if (!backSeen) audit.violation('share-label', { selector: '.scorepanel-actions button', measured: `still "${g2.label}" 5 s after the copy`, expected: `back to "${SHARE}"` });
@@ -229,6 +240,7 @@ async function shareCheck({ page, audit, cap, fiber, vp }, id) {
         await share.click();
         const shared = await page.waitForFunction(() => window.__uicShared ?? false, null, { timeout: 3000 }).then((h) => h.jsonValue(), () => null);
         await page.waitForTimeout(500);
+        await park();
         const g3 = await geo();
         if (shared !== clip) audit.violation('share-text', { selector: 'navigator.share', measured: `the share sheet got ${JSON.stringify(shared)}`, expected: `the same text as the copy: ${JSON.stringify(clip)}` });
         if (g3.label !== SHARE) audit.violation('share-label', { selector: '.scorepanel-actions button', measured: `after the share sheet the label reads "${g3.label}"`, expected: `"${SHARE}" (Copied! only after a copy)` });
