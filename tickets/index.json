@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-14T01:14:45.816Z",
+  "updatedAt": "2026-12-14T01:15:20.078Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -897,7 +897,7 @@
     {
       "id": "t-20261213-check-bug-gm-wordle-share-gm-contexto",
       "title": "[check-bug] GM-wordle-share, GM-contexto-share: share spec measures end buttons while the pointer hovers one;…",
-      "status": "To Do",
+      "status": "In progress",
       "priority": "P1",
       "category": "pipeline",
       "difficulty": "standard",
@@ -908,9 +908,9 @@
       "attempts": 0,
       "branch": "",
       "commit": "",
-      "model": "",
+      "model": "sonnet · medium",
       "createdAt": "2026-12-13T15:41:21.643Z",
-      "updatedAt": "2026-12-13T15:41:21.643Z",
+      "updatedAt": "2026-12-14T01:15:20.078Z",
       "doneAt": ""
     },
     {
