@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-14T02:07:17.691Z",
+  "updatedAt": "2026-12-14T02:07:24.756Z",
   "divisions": {
     "checks": [
       {
@@ -705,6 +705,46 @@
       }
     ],
     "team": [
+      {
+        "id": "team-20261214T0106Z",
+        "division": "team",
+        "name": "team-run",
+        "startedAt": "2026-12-14T01:06:00.000Z",
+        "finishedAt": "2026-12-14T02:08:00.000Z",
+        "status": "partial",
+        "summary": "2 shipped to dev, 1 failed at QA (cloud sandbox cannot load game data), 4 left in To Do.",
+        "counts": {
+          "shipped": 2,
+          "held": 0,
+          "failed": 1,
+          "leftTodo": 4
+        },
+        "items": [
+          {
+            "title": "[check-bug] GM-wordle-daily-lock, GM-contexto-daily-lock: daily-lock check expects the old countdown",
+            "result": "shipped",
+            "ref": "t-20261213-check-bug-gm-wordle-daily-lock-gm"
+          },
+          {
+            "title": "[check-bug] GM-wordle-share, GM-contexto-share: share spec measures while the pointer hovers",
+            "result": "shipped",
+            "ref": "t-20261213-check-bug-gm-wordle-share-gm-contexto"
+          },
+          {
+            "title": "Keyboard: focus is lost when Confirm or a choice button disables itself",
+            "result": "failed",
+            "ref": "t-20261207-keyboard-focus-is-lost-when-confirm-or"
+          }
+        ],
+        "needsOwner": 25,
+        "url": null,
+        "notes": [
+          {
+            "at": "2026-12-13T09:55:09.262Z",
+            "text": "setup script missing again: deps installed in-run; Chromium download blocked by proxy yet a browser was available; node_modules must be hard-linked (cp -al) into worktrees, Turbopack rejects the symlink. Card keyboard-focus-is-lost-when deferred (broad shared-UI change, run time)."
+          }
+        ]
+      },
       {
         "id": "team-20261213T0906Z",
         "division": "team",

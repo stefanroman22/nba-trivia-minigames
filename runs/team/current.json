@@ -1,8 +1,0 @@
-{
-  "notes": [
-    {
-      "at": "2026-12-13T09:55:09.262Z",
-      "text": "setup script missing again: deps installed in-run; Chromium download blocked by proxy yet a browser was available; node_modules must be hard-linked (cp -al) into worktrees, Turbopack rejects the symlink. Card keyboard-focus-is-lost-when deferred (broad shared-UI change, run time)."
-    }
-  ]
-}
