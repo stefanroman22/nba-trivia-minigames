@@ -185,7 +185,7 @@ export default {
   async checkLocked(page) {
     const problems = [];
     const note = await L(page, 'games.idleNote').first().textContent({ timeout: 2000 }).catch(() => null);
-    if (!/^\s*Next secret player available in (\d+ (minutes?|hours?)|any moment now)\.\s*$/.test(note || '')) problems.push(`idle note reads "${(note || '').trim()}", expected "Next secret player available in <n> hours."`);
+    if (!/^\s*Next secret player available in (\d+h( \d+m)?|\d+m|a moment)\.\s*$/.test(note || '')) problems.push(`idle note reads "${(note || '').trim()}", expected "Next secret player available in <n>h <n>m."`);
     const railState = () => page.evaluate(() => {
       const vis = (el) => el.getBoundingClientRect().height > 0 && getComputedStyle(el).visibility !== 'hidden';
       const items = [...document.querySelectorAll('button.rail-item, button.rail-chip')].filter((b) => /Contexto/i.test(b.textContent || '') && vis(b));
