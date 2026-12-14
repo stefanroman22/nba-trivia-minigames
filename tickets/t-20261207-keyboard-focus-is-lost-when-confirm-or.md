@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-keyboard-focus-is-lost-when-confirm-or"
 title: "Keyboard: focus is lost when Confirm or a choice button disables itself"
-status: "In progress"
+status: "To Do"
 priority: "P2"
 category: "frontend"
 difficulty: ""
@@ -9,12 +9,12 @@ target: "dev"
 source: "site-review 2026-12-07 C-14 follow-up"
 needsOwner: false
 paused: false
-attempts: 0
+attempts: 1
 branch: ""
 commit: ""
 model: "sonnet · medium"
 createdAt: "2026-12-07T08:36:14.248Z"
-updatedAt: "2026-12-14T01:32:44.674Z"
+updatedAt: "2026-12-14T02:06:35.493Z"
 doneAt: ""
 ---
 ## Goal
