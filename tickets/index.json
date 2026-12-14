@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-14T01:09:28.994Z",
+  "updatedAt": "2026-12-14T01:09:30.802Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -257,14 +257,14 @@
       "difficulty": "",
       "target": "dev",
       "source": "site-review 2026-12-07 C-15",
-      "needsOwner": false,
+      "needsOwner": true,
       "paused": false,
       "attempts": 0,
       "branch": "",
       "commit": "",
       "model": "",
       "createdAt": "2026-12-07T08:36:24.385Z",
-      "updatedAt": "2026-12-07T08:36:24.385Z",
+      "updatedAt": "2026-12-14T01:09:30.802Z",
       "doneAt": ""
     },
     {
