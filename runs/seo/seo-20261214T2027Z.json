@@ -1,0 +1,28 @@
+{
+  "id": "seo-20261214T2027Z",
+  "division": "seo",
+  "name": "seo-weekly",
+  "startedAt": "2026-12-14T20:27:10.646Z",
+  "finishedAt": "2026-12-14T20:34:31.452Z",
+  "status": "ok",
+  "summary": "The weekly SEO check looked at 18 pages (13 indexed by Google, 1 not) and found no problem, filed 1 new ticket for the pipeline, 2 things need you (docs/seo/owner-actions.md) and proposed 2 research ideas.",
+  "counts": {
+    "pages": 18,
+    "indexed": 13,
+    "notIndexed": 1,
+    "problems": 0,
+    "filed": 1,
+    "ownerActions": 2,
+    "ideas": 2
+  },
+  "items": [
+    {
+      "title": "[seo] RS SEO/GEO research idea: how-to-play-section-on-game-pages on 11 page(s)",
+      "result": "filed",
+      "ref": "t-20261214-seo-rs-seo-geo-research-idea-how-to"
+    }
+  ],
+  "needsOwner": 1,
+  "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/49384799675",
+  "notes": []
+}
