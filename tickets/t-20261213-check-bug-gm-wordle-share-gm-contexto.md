@@ -1,7 +1,7 @@
 ---
 id: "t-20261213-check-bug-gm-wordle-share-gm-contexto"
 title: "[check-bug] GM-wordle-share, GM-contexto-share: share spec measures end buttons while the pointer hovers one;…"
-status: "In progress"
+status: "QA"
 priority: "P1"
 category: "pipeline"
 difficulty: "standard"
@@ -10,11 +10,11 @@ source: "check-bug fp:82c228158bbb cb:GM-wordle-share; cb:GM-contexto-share; che
 needsOwner: false
 paused: false
 attempts: 0
-branch: ""
-commit: ""
+branch: "team/check-bug-gm-wordle-share-gm"
+commit: "f13cf042ac81d4267829747ea33ae4cf81c929cd"
 model: "sonnet · medium"
 createdAt: "2026-12-13T15:41:21.643Z"
-updatedAt: "2026-12-14T01:15:20.078Z"
+updatedAt: "2026-12-14T01:31:51.683Z"
 doneAt: ""
 ---
 The UI check GM-wordle-share, GM-contexto-share is out of date with how the app now works (on purpose). Run 20261213-1419 dropped its failure as not an app defect, so until this is fixed the check fails every week and its failures are thrown away: a real regression in this area would not be reported.
