@@ -7,14 +7,14 @@ category: "backend"
 difficulty: ""
 target: "dev"
 source: "difficulty-plan 2026-12-07"
-needsOwner: false
+needsOwner: true
 paused: false
 attempts: 0
 branch: ""
 commit: ""
 model: ""
 createdAt: "2026-12-07T08:36:30.392Z"
-updatedAt: "2026-12-07T08:36:30.392Z"
+updatedAt: "2026-12-14T01:09:27.086Z"
 doneAt: ""
 ---
 ## Goal
