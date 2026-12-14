@@ -1,0 +1,13 @@
+{
+  "id": "i-20261214-difficulty-t4-code-part-question-levels",
+  "kind": "question",
+  "ticket": "t-20261207-difficulty-t4-code-part-question-levels",
+  "division": "team",
+  "title": "Difficulty T4: build the Easy/Medium/Hard map in the question index now?",
+  "why": "I would build it: any question game can then deal boards by level, a player who picks Easy never gets a Hard board, and no question or publish changes. I am asking because it touches the question publisher and the relay (read-only), so it waits for you on dev anyway, and the level points are still undecided: answer 'go ahead' or 'wait for the points decision'.",
+  "look": "docs/games/DIFFICULTY_PLAN.md",
+  "askedAt": "2026-12-14T01:09:15.504Z",
+  "updatedAt": "2026-12-14T01:09:15.504Z",
+  "state": "open",
+  "answer": null
+}
