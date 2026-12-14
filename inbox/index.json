@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-14T01:09:17.444Z",
+  "updatedAt": "2026-12-14T01:09:19.377Z",
   "items": [
     {
       "id": "i-20261207-let-the-marketing-scout-open-competitor",
@@ -440,6 +440,19 @@
       "look": "docs/games/DIFFICULTY_PLAN.md",
       "askedAt": "2026-12-14T01:09:17.444Z",
       "updatedAt": "2026-12-14T01:09:17.444Z",
+      "state": "open",
+      "answer": null
+    },
+    {
+      "id": "i-20261214-series-winner-four-round-robin-rows",
+      "kind": "question",
+      "ticket": "t-20261207-series-winner-four-round-robin-rows",
+      "division": "team",
+      "title": "Series Winner: 4 questions from 1953-54 ask who won a round-robin, not a series. Remove them in your next question session?",
+      "why": "They are 4 of 912 series, so players meet one rarely, but the answer they are asked for is not a real series winner. Game data changes only in a question-writer session you start, so the pipeline cannot do it: say 'fix the Series Winner round-robin rows' in a coding session, or answer 'seen' here.",
+      "look": null,
+      "askedAt": "2026-12-14T01:09:19.377Z",
+      "updatedAt": "2026-12-14T01:09:19.377Z",
       "state": "open",
       "answer": null
     },
