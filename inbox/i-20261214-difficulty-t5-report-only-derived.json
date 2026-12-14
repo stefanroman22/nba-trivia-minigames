@@ -1,0 +1,13 @@
+{
+  "id": "i-20261214-difficulty-t5-report-only-derived",
+  "kind": "question",
+  "ticket": "t-20261207-difficulty-t5-report-only-derived",
+  "division": "team",
+  "title": "Difficulty T5: build a read-only count of Easy/Medium/Hard for Who Are Ya and Career Path?",
+  "why": "It prints how many live questions would land in each level under the proposed cuts, so you can confirm or change the cuts in your question-writer session; it labels and publishes nothing. I am unsure because what each level means is your call, so it only helps if you plan that session soon: answer 'go ahead' or 'not now'.",
+  "look": "docs/games/DIFFICULTY_PLAN.md",
+  "askedAt": "2026-12-14T01:09:17.444Z",
+  "updatedAt": "2026-12-14T01:09:17.444Z",
+  "state": "open",
+  "answer": null
+}
