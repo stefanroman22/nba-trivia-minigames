@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-14T19:33:36.476Z",
+  "updatedAt": "2026-12-14T20:34:26.192Z",
   "items": [
     {
       "id": "i-20261207-let-the-marketing-scout-open-competitor",
@@ -72,10 +72,10 @@
       "ticket": null,
       "division": "seo",
       "title": "SEO: your to-do list changed",
-      "why": "The weekly SEO run 20261207-1442-seo changed docs/seo/owner-actions.md: steps only you can take (accounts, settings, submissions). Read it on dev and answer here once done or declined.",
+      "why": "The weekly SEO run 20261214-2027-seo changed docs/seo/owner-actions.md: steps only you can take (accounts, settings, submissions). Read it on dev and answer here once done or declined.",
       "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/seo/owner-actions.md",
       "askedAt": "2026-12-07T14:45:23.585Z",
-      "updatedAt": "2026-12-07T14:45:23.585Z",
+      "updatedAt": "2026-12-14T20:34:26.192Z",
       "state": "open",
       "answer": null
     },
