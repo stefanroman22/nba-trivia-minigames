@@ -1,7 +1,7 @@
 ---
 id: "t-20261213-check-bug-gm-wordle-daily-lock-gm"
 title: "[check-bug] GM-wordle-daily-lock, GM-contexto-daily-lock: daily-lock check expects the old '<n> hours' idle n…"
-status: "QA"
+status: "Done"
 priority: "P1"
 category: "pipeline"
 difficulty: "standard"
@@ -14,8 +14,8 @@ branch: "team/check-bug-gm-wordle-daily"
 commit: "c6aa97b6cbe2daf1a069a9a1b097844e2fac84ff"
 model: "sonnet · medium"
 createdAt: "2026-12-13T15:41:19.421Z"
-updatedAt: "2026-12-14T01:14:40.987Z"
-doneAt: ""
+updatedAt: "2026-12-14T01:17:13.773Z"
+doneAt: "2026-12-14T01:17:13.773Z"
 ---
 The UI check GM-wordle-daily-lock, GM-contexto-daily-lock is out of date with how the app now works (on purpose). Run 20261213-1419 dropped its failure as not an app defect, so until this is fixed the check fails every week and its failures are thrown away: a real regression in this area would not be reported.
 
