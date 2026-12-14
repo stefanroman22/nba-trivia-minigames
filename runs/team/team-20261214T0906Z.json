@@ -1,0 +1,19 @@
+{
+  "id": "team-20261214T0906Z",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-14T09:06:21.000Z",
+  "finishedAt": "2026-12-14T09:15:00.000Z",
+  "status": "skipped",
+  "summary": "Nothing built: the one pick (keyboard focus card) already failed QA today because this routine's proxy blocks the data hosts, still blocked; deferred without counting an attempt. 4 left in To Do.",
+  "counts": {
+    "shipped": 0,
+    "held": 0,
+    "failed": 0,
+    "leftTodo": 5
+  },
+  "items": [],
+  "needsOwner": 25,
+  "url": null,
+  "notes": []
+}
