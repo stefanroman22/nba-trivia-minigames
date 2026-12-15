@@ -1486,3 +1486,19 @@ vs standard/sonnet. Sonnet won because the edit is not only two cron lines: the 
 ("daily", "tomorrow's run tries again") and the testers/logic-check docs must be reworded to stay true, and the
 grep-based done-checks need judgment about which "daily" lines (the daily smoke) are out of scope.
 Consequences: held for the owner at review (workflow files); no motion or unknown-cause bug, so no opus.
+
+## 2026-12-15 — Design: Reel drafts are drawn by Pillow and ffmpeg, written by code templates (t-20261208-instagram-reels-weekly-drafts-rendered)
+Context: the card allows "Remotion or ffmpeg, whichever fits the repo" and speaks of an "agent step" that writes
+the script and caption; the cloud sandbox reaches neither Supabase nor the data host; nothing may cost money.
+Decision: frames are drawn in Python with Pillow (already a backend requirement; it loads the site's woff2 fonts)
+and encoded by ffmpeg; the script and caption are deterministic templates filled from data rows, with no model
+call. Model, code and command live in the `trivia` app (BE-1), storage is the existing public bucket under
+`social/`, with a size guard. Quiz rows come from the `Mvp` and `PlayoffSeries` tables, bundled pool as fallback.
+Alternatives: Remotion (React templates, but a Chromium download, a large dependency tree in the public site's
+package.json and a company licence to watch); Playwright screenshots of an HTML template (real CSS, but the
+browser is the part that keeps failing in the cloud run); a model writing captions (a paid key in a scheduled
+job, and a path for an invented fact). Close call: Playwright vs Pillow; Pillow won on running inside the Django
+tests with no browser.
+Consequences: layout and motion are hand-drawn, so richer templates cost more code than CSS would; captions
+vary only among fixed templates until the analysis ticket tunes them. Two quiz kinds ship first (MVP, series
+winner). Detail: `docs/team/designs/2026-12-15-instagram-reels-weekly-drafts.md`.
