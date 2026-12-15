@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-15T09:33:56.686Z",
+  "updatedAt": "2026-12-15T10:31:33.418Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -555,20 +555,20 @@
     {
       "id": "t-20261208-instagram-reels-weekly-drafts-rendered",
       "title": "Instagram Reels: weekly drafts rendered from code templates",
-      "status": "In progress",
+      "status": "QA",
       "priority": "P2",
       "category": "fullstack",
       "difficulty": "",
       "target": "dev",
       "source": "owner chat 2026-12-08 (Marketing D6)",
-      "needsOwner": false,
+      "needsOwner": true,
       "paused": false,
       "attempts": 0,
-      "branch": "",
+      "branch": "review/instagram-reels-weekly-drafts",
       "commit": "",
       "model": "opus · medium",
       "createdAt": "2026-12-08T08:18:15.369Z",
-      "updatedAt": "2026-12-15T09:07:46.112Z",
+      "updatedAt": "2026-12-15T10:31:33.418Z",
       "doneAt": ""
     },
     {

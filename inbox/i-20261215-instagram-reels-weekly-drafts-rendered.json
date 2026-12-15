@@ -1,0 +1,15 @@
+{
+  "id": "i-20261215-instagram-reels-weekly-drafts-rendered",
+  "kind": "held",
+  "ticket": "t-20261208-instagram-reels-weekly-drafts-rendered",
+  "division": "team",
+  "title": "Instagram Reels: weekly drafts rendered from code templates",
+  "why": "rejected 3 times by the owner review: A series with the 1963-73 Baltimore Bullets (the Wizards before they moved, 1971 Finals included) still shows a flat grey badge next to a team in full colour. The same franchise shows Wizards colours as CAP and WSB. That is 10 of the 15 Baltimore Bullets series in the pool. The code BAL is shared with the 1940s-50s Baltimore Bullets that folded, so the engine kept every BAL grey and said so in a comment. Round 2 asked to leave only defunct franchises grey, so this part of that fix is still open.",
+  "look": "branch review/instagram-reels-weekly-drafts",
+  "askedAt": "2026-12-15T10:31:33.418Z",
+  "updatedAt": "2026-12-15T10:31:33.418Z",
+  "state": "open",
+  "answer": null,
+  "priority": "P2",
+  "category": "fullstack"
+}
