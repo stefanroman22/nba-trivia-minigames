@@ -1,0 +1,35 @@
+{
+  "id": "team-20261215T0106Z",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-15T01:06:23.000Z",
+  "finishedAt": "2026-12-15T02:07:00.000Z",
+  "status": "partial",
+  "summary": "0 shipped, 2 held for the owner (ad placement map, privacy settings button), 1 failed at QA (keyboard focus: cloud proxy blocks the game data hosts), 3 left in To Do.",
+  "counts": {
+    "shipped": 0,
+    "held": 2,
+    "failed": 1,
+    "leftTodo": 3
+  },
+  "items": [
+    {
+      "title": "Keyboard: focus is lost when Confirm or a choice button disables itself",
+      "result": "failed",
+      "ref": "t-20261207-keyboard-focus-is-lost-when-confirm-or"
+    },
+    {
+      "title": "Ad placement map as a design rule, with slots mounted behind the flag",
+      "result": "held",
+      "ref": "t-20261208-ad-placement-map-as-a-design-rule-with"
+    },
+    {
+      "title": "Footer 'Privacy and cookie settings' works on every page when ads are on",
+      "result": "held",
+      "ref": "t-20261208-footer-privacy-and-cookie-settings"
+    }
+  ],
+  "needsOwner": 28,
+  "url": null,
+  "notes": []
+}
