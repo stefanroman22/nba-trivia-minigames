@@ -6,11 +6,21 @@
 export const ADS_ENABLED = process.env.NEXT_PUBLIC_ADS_ENABLED === "true";
 export const ADSENSE_PUB_ID = process.env.NEXT_PUBLIC_ADSENSE_PUB_ID ?? "";
 
+/** Minimum distance (px) between an ad slot's box and any control, link, input or drop-down above or below
+ *  it, measured in document flow (docs/GAME_DESIGN_CONSTRAINTS.md RULE 10.1, owner decision D9). AdSlot
+ *  applies it as its own top and bottom margin, so the space exists only while ads are on. */
+export const AD_MIN_CLEARANCE = 150;
+
 /** The only places an ad slot may appear (components/ads/AdSlot.tsx), and the routes AdsLoader mounts on:
- *  "/" and the game pages. Never above the game (.stage-col), inside the stage (.stage-shell), between
- *  rounds or over a result.
- *  - `landing`: the home page, between the games grid (#games-grid) and the leaderboard (#leaderboard).
- *  - `game`: a game page, below the whole game area (after the stage and the Multiplayer card).
+ *  "/" and the game pages. This is the approved placement map (RULE 10.1, owner decision D9): one slot per
+ *  page, at least AD_MIN_CLEARANCE from every control, link or drop-down, never inside the game shell
+ *  (.stage-col / .stage-shell), the result panel, a modal, the nav or the footer link rows, never between
+ *  rounds or over a result, and nothing before a game can be played (no pre-roll, no interstitial).
+ *  - `landing`: the home page, between two sections: after the games grid (#games-grid), before the
+ *    leaderboard (#leaderboard).
+ *  - `game`: a game page, below the whole game area (after .game-grid: the stage with its end-of-game
+ *    panel, the rail and the Multiplayer card), which also puts it below the how-to-play text (the
+ *    instructions modal, opened from the stage title's info button); still inside <main>, above the footer.
  *  `slotId` is the AdSense ad unit id, from env (inlined at build time), empty until the owner creates the
  *  units; `minHeight` (px) is the box reserved while the ad loads, so nothing below it moves when it fills. */
 export type AdPlacement = "landing" | "game";

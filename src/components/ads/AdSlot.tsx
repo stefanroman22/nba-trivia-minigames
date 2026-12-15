@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useRef, type CSSProperties } from "react";
-import { ADS_ENABLED, ADSENSE_PUB_ID, AD_PLACEMENTS, type AdPlacement } from "../../configurations/ads";
+import { ADS_ENABLED, ADSENSE_PUB_ID, AD_MIN_CLEARANCE, AD_PLACEMENTS, type AdPlacement } from "../../configurations/ads";
 
 const LABEL_SPACE = 24; // the "Advertisement" line + its gap, inside the reserved height
 
-// Space above the slot: the landing page's section rhythm (.games-section / .engage-section use 44px);
-// on a game page it sits under the game area.
-const MARGIN_TOP: Record<AdPlacement, number> = { landing: 44, game: 24 };
+// Space above and below the slot: AD_MIN_CLEARANCE (RULE 10.1) on both sides, larger than the landing page's
+// 44px section rhythm and the game page's 24px. It lives on the <aside>, which is not rendered while ads are
+// off, so the page is not one pixel taller then. Below it, a sibling's smaller top margin collapses into it.
+const CLEARANCE: CSSProperties = { marginTop: AD_MIN_CLEARANCE, marginBottom: AD_MIN_CLEARANCE };
 
 const labelStyle: CSSProperties = {
   fontSize: 11,
@@ -43,7 +44,7 @@ function AdUnit({ placement }: { placement: AdPlacement }) {
   return (
     <aside
       aria-label="Advertisement"
-      style={{ marginTop: MARGIN_TOP[placement], minHeight, display: "flex", flexDirection: "column", gap: 6, width: "100%" }}
+      style={{ ...CLEARANCE, minHeight, display: "flex", flexDirection: "column", gap: 6, width: "100%" }}
     >
       <span style={labelStyle}>Advertisement</span>
       {slotId ? (

@@ -45,6 +45,7 @@ without a rendered screenshot. History and rationale for these rules live in `do
 | 7.4 | A full-screen result MUST appear at once — no "Calculating" beat, no loader, no timeout | review |
 | 8.1 | Shared components MUST be reused, never re-implemented | review + `docs/team/CODE_MAP.md` |
 | 9.1 | `pointsPerCorrect × rounds` MUST equal `maxPoints`; time MUST NOT add points | review |
+| 10.1 | An ad MUST be the one `<AdSlot>` of its page, on the approved map (home: between sections; game: below the whole game area), at least 150 px from every control, link and drop-down; never in the shell, a modal, the nav or the footer; no pre-roll | manual DevTools check (snippet in the rule) |
 
 "Review" means the code reviewer checks it by reading; "manual" means a DevTools snippet given in the
 rule. Neither is automated — treat them as the rules most likely to regress.
@@ -589,6 +590,68 @@ redesign (in multiplayer, show both players' running scores).
 
 **Why:** the idle chip is a promise; the result must be able to reach it.
 **Check:** compare the `Game` entry's `pointsPerCorrect`, round count and `maxPoints`.
+
+## 10. Ads
+
+### RULE 10.1 — Ads live only on the approved map, 150 px from every control
+Ads are off until the owner switches them on (`NEXT_PUBLIC_ADS_ENABLED`); while off, `<AdSlot>` renders
+nothing and costs zero pixels. The map below is the owner's decision (D9) and holds before and after the
+switch. An ad is only ever `<AdSlot placement>` (`src/components/ads/AdSlot.tsx`), at one of the
+`AD_PLACEMENTS` in `src/configurations/ads.ts`, and there is at most one per page:
+
+| Page | Allowed | Mount |
+|---|---|---|
+| Home (`/`) | Between two sections | `landing`: after `#games-grid`, before `#leaderboard` (`Landpage.tsx`) |
+| Game (`/<game>`) | Below the end-of-game panel and below the how-to-play text | `game`: after `.game-grid`, still inside `<main>` (`MiniGame.tsx`) |
+
+- **150 px.** The slot's box sits at least 150 px (`AD_MIN_CLEARANCE`) from every game control, link,
+  navigation item, input and drop-down above and below it, measured in document flow at scroll 0. `AdSlot`
+  owns that space as its own top and bottom margin, so a page never adds or trims it. The sticky nav and
+  fixed buttons (`.feedback-fab`) follow the viewport and are judged by their flow position.
+- **Never inside the game.** Not in a renderer, `<GameFrame>`, `.stage-col` / `.stage-shell`, the
+  result panel (`EndSequence`, `ScorePanel`, `GameResult`), between rounds, a modal, the nav or the footer
+  link rows.
+- **Below the game.** The how-to-play text is the instructions modal (the stage title's info button), and
+  the end-of-game panel ends in place inside the stage (Rule 7.3), so "below both" means below the whole
+  `.game-grid`: the stage, the rail and the Multiplayer card. On a phone the slot comes after the game, never
+  before it.
+- **No pre-roll.** Nothing ad-related stands between opening a page and playing: no interstitial, no
+  overlay, no wait.
+
+A new placement is an owner decision: a row in the table above, an `AD_PLACEMENTS` entry, and this check
+passing at every viewport.
+
+```tsx
+❌ <GameFrame.Action><AdSlot placement="game" /></GameFrame.Action>   // inside the shell, next to the controls
+❌ <div style={{ marginTop: 24 }}><AdSlot placement="game" /></div>    // a page-set gap under the Multiplayer buttons
+✅ </div>{/* .game-grid */}
+   <AdSlot placement="game" />                                       // below the whole game; AdSlot owns the 150 px
+```
+
+**Why:** games are where accidental clicks happen; an ad near a game control, a link or a drop-down
+breaks the AdSense placement policy and gets the site rejected or limited
+(`docs/marketing/research/2026-12-07-analytics-growth-ads.md` section 5).
+**Check:** with the flag on in a local run (never committed), at 360×640, 390×844 and desktop, on `/` and
+on a game page (idle and after an in-place end), at scroll 0 both gaps are ≥ 150 and the last value is `true`:
+
+```js
+const ad = document.querySelector('aside[aria-label="Advertisement"]'), a = ad.getBoundingClientRect();
+const clip = (el) => { let { top, bottom } = el.getBoundingClientRect();       // a list's scrolled-out items don't count
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement)
+    if (getComputedStyle(p).overflowY !== 'visible') { const r = p.getBoundingClientRect(); top = Math.max(top, r.top); bottom = Math.min(bottom, r.bottom); }
+  return { top, bottom }; };
+let up = Infinity, down = Infinity;
+for (const el of document.querySelectorAll('button, a, select, input, [role=button]')) {
+  if (ad.contains(el) || getComputedStyle(el).position === 'fixed') continue;
+  const r = clip(el); if (r.bottom <= r.top || !el.getClientRects().length) continue;
+  if (r.bottom <= a.top) up = Math.min(up, a.top - r.bottom);
+  else if (r.top >= a.bottom) down = Math.min(down, r.top - a.bottom);
+  else up = down = -1;                                                          // beside or over the slot
+}
+[up, down, up >= 150 && down >= 150 && !ad.closest('.stage-col, .stage-shell, [role=dialog], nav, footer')]
+```
+
+With the flag off, `document.querySelectorAll('aside[aria-label="Advertisement"], ins.adsbygoogle').length === 0`.
 
 ---
 

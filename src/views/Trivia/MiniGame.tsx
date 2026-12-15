@@ -703,7 +703,8 @@ function MiniGame() {
             <MultiplayerPanel game={game} soloInProgress={soloInProgress} />
           </aside>
         </div>
-        {/* Ad slot (renders nothing while ads are off): below the game, never inside the stage. */}
+        {/* Ad slot (renders nothing while ads are off), RULE 10.1: below the whole game area (stage with its
+            end-of-game panel, rail, Multiplayer card), never inside the stage; AdSlot owns the 150 px clearance. */}
         <AdSlot placement="game" />
       </main>
     </div>
