@@ -1,0 +1,751 @@
+diff --git a/scripts/ui-check/games/who-would-win.mjs b/scripts/ui-check/games/who-would-win.mjs
+index 80b9d6c..ad22396 100644
+--- a/scripts/ui-check/games/who-would-win.mjs
++++ b/scripts/ui-check/games/who-would-win.mjs
+@@ -33,7 +33,7 @@ export function pointsFor(choice, tally) {
+ async function readMatchup(page) {
+   return page.evaluate(() => {
+     const cards = [...document.querySelectorAll('.playing-wrap .www-card')];
+-    if (cards.length !== 2 || cards.some((c) => c.disabled)) return null;
++    if (cards.length !== 2 || cards.some((c) => c.disabled || c.getAttribute('aria-disabled') === 'true')) return null;
+     const t = document.querySelector('.playing-wrap .gf-status-left');
+     const m = /(\d+)\s*\/\s*(\d+)/.exec(t ? t.textContent : '');
+     const labels = cards.map((c) => (c.querySelector('.www-card-label')?.textContent || '').trim());
+diff --git a/src/Game Renderers/BingoGame.tsx b/src/Game Renderers/BingoGame.tsx
+index 9b6ad65..1a3182f 100644
+--- a/src/Game Renderers/BingoGame.tsx	
++++ b/src/Game Renderers/BingoGame.tsx	
+@@ -310,8 +310,11 @@ function BingoGame({ gameInfo, onGameEnd }: BingoGameProps) {
+                   key={idx}
+                   type="button"
+                   className={`bng-cell${claim ? " is-claimed" : ""}`}
+-                  onClick={() => handleDab(idx)}
+-                  disabled={!!claim || !dealt || finished || penalty}
++                  onClick={() => {
++                    if (!!claim || !dealt || finished || penalty) return;
++                    handleDab(idx);
++                  }}
++                  aria-disabled={!!claim || !dealt || finished || penalty || undefined}
+                   aria-pressed={!!claim}
+                   aria-label={claim ? `${c.label}, claimed by ${claim.name}` : c.label}
+                   animate={reduce ? undefined : { scale: claim ? [1, 1.06, 1] : 1 }}
+@@ -330,8 +333,11 @@ function BingoGame({ gameInfo, onGameEnd }: BingoGameProps) {
+         <Button
+           size="md"
+           variant="secondary"
+-          onClick={handleSkip}
+-          disabled={!dealt || finished || penalty}
++          onClick={() => {
++            if (!dealt || finished || penalty) return;
++            handleSkip();
++          }}
++          blocked={!dealt || finished || penalty}
+           aria-label="Skip this player (costs one deal)"
+         >
+           Skip
+diff --git a/src/Game Renderers/CareerPath.tsx b/src/Game Renderers/CareerPath.tsx
+index 5d12d3c..eeeb21b 100644
+--- a/src/Game Renderers/CareerPath.tsx	
++++ b/src/Game Renderers/CareerPath.tsx	
+@@ -433,8 +433,11 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
+             <Button
+               size="md"
+               aria-label="Confirm guess"
+-              onClick={handleGuessSubmit}
+-              disabled={ended || guess.trim() === ""}
++              onClick={() => {
++                if (ended || guess.trim() === "") return;
++                handleGuessSubmit();
++              }}
++              blocked={ended || guess.trim() === ""}
+             >
+               Confirm
+             </Button>
+diff --git a/src/Game Renderers/ConnectionsGame.tsx b/src/Game Renderers/ConnectionsGame.tsx
+index 6dcfe78..73348ea 100644
+--- a/src/Game Renderers/ConnectionsGame.tsx	
++++ b/src/Game Renderers/ConnectionsGame.tsx	
+@@ -308,8 +308,11 @@ function ConnectionsGame({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplaye
+                   key={name}
+                   type="button"
+                   className={`cn-tile${isSel ? " is-selected" : ""}`}
+-                  onClick={() => toggleTile(name)}
+-                  disabled={finished}
++                  onClick={() => {
++                    if (finished) return;
++                    toggleTile(name);
++                  }}
++                  aria-disabled={finished || undefined}
+                   aria-pressed={isSel}
+                 >
+                   {name}
+@@ -329,20 +332,33 @@ function ConnectionsGame({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplaye
+               {!multiplayer && (
+                 <Button
+                   size="sm" variant="secondary"
+-                  onClick={() => setOrder((prev) => shuffle(prev))}
+-                  disabled={finished || order.length === 0}
++                  onClick={() => {
++                    if (finished || order.length === 0) return;
++                    setOrder((prev) => shuffle(prev));
++                  }}
++                  blocked={finished || order.length === 0}
+                 >
+                   Shuffle
+                 </Button>
+               )}
+               <Button
+                 size="sm" variant="secondary"
+-                onClick={() => setSelected([])}
+-                disabled={finished || selected.length === 0}
++                onClick={() => {
++                  if (finished || selected.length === 0) return;
++                  setSelected([]);
++                }}
++                blocked={finished || selected.length === 0}
+               >
+                 Deselect
+               </Button>
+-              <Button size="sm" onClick={handleSubmit} disabled={!canSubmit}>
++              <Button
++                size="sm"
++                onClick={() => {
++                  if (!canSubmit) return;
++                  handleSubmit();
++                }}
++                blocked={!canSubmit}
++              >
+                 Submit
+               </Button>
+             </div>
+diff --git a/src/Game Renderers/Contexto.tsx b/src/Game Renderers/Contexto.tsx
+index abb1ffb..05fcd6d 100644
+--- a/src/Game Renderers/Contexto.tsx	
++++ b/src/Game Renderers/Contexto.tsx	
+@@ -386,8 +386,11 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day }: Contexto
+                 <Button
+                   size="md"
+                   aria-label="Submit guess"
+-                  onClick={() => handleGuess(guess)}
+-                  disabled={won || gaveUp || guess.trim() === ""}
++                  onClick={() => {
++                    if (won || gaveUp || guess.trim() === "") return;
++                    handleGuess(guess);
++                  }}
++                  blocked={won || gaveUp || guess.trim() === ""}
+                 >
+                   Guess
+                 </Button>
+@@ -396,8 +399,11 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day }: Contexto
+               <button
+                 type="button"
+                 className="cx-giveup"
+-                onClick={handleGiveUp}
+-                disabled={won || gaveUp}
++                onClick={() => {
++                  if (won || gaveUp) return;
++                  handleGiveUp();
++                }}
++                aria-disabled={won || gaveUp || undefined}
+               >
+                 Give up
+               </button>
+diff --git a/src/Game Renderers/FanFavorites.tsx b/src/Game Renderers/FanFavorites.tsx
+index b9f046d..6ce642b 100644
+--- a/src/Game Renderers/FanFavorites.tsx	
++++ b/src/Game Renderers/FanFavorites.tsx	
+@@ -337,8 +337,11 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
+             <Button
+               size="sm"
+               aria-label="Confirm answer"
+-              onClick={handleGuessSubmit}
+-              disabled={finished || guess.trim() === ""}
++              onClick={() => {
++                if (finished || guess.trim() === "") return;
++                handleGuessSubmit();
++              }}
++              blocked={finished || guess.trim() === ""}
+             >
+               Confirm
+             </Button>
+diff --git a/src/Game Renderers/GuessMvps.tsx b/src/Game Renderers/GuessMvps.tsx
+index 8ed6443..3b9c6c7 100644
+--- a/src/Game Renderers/GuessMvps.tsx	
++++ b/src/Game Renderers/GuessMvps.tsx	
+@@ -212,7 +212,7 @@ function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd, onClose }: GuessM
+                 handleGuessSubmit(guess);
+               }
+             }}
+-            disabled={guess.trim() === ""}
++            blocked={guess.trim() === ""}
+           >
+             Confirm
+           </Button>
+diff --git a/src/Game Renderers/HeatmapGame.tsx b/src/Game Renderers/HeatmapGame.tsx
+index fbf71b6..5379ab0 100644
+--- a/src/Game Renderers/HeatmapGame.tsx	
++++ b/src/Game Renderers/HeatmapGame.tsx	
+@@ -248,8 +248,11 @@ export default function HeatmapGame({ gameInfo, onGameEnd, onPlayAgain, onClose
+                   key={h.id}
+                   type="button"
+                   className={`hm-hex${isClaimed ? " is-claimed" : ""}${isActive ? " is-active" : ""}`}
+-                  onClick={() => handleHexClick(h.id)}
+-                  disabled={finished || isClaimed}
++                  onClick={() => {
++                    if (finished || isClaimed) return;
++                    handleHexClick(h.id);
++                  }}
++                  aria-disabled={finished || isClaimed || undefined}
+                   aria-label={`${h.criterion.label}${isClaimed ? " (claimed)" : ""}`}
+                   animate={reduce ? undefined : { scale: isActive ? 1.06 : 1 }}
+                   transition={{ duration: 0.12 }}
+@@ -286,12 +289,27 @@ export default function HeatmapGame({ gameInfo, onGameEnd, onPlayAgain, onClose
+                 customStyleInput={{ width: "100%", height: "44px", padding: "0 12px", fontSize: "0.85rem" }}
+                 customStyleSuggestion={{ fontSize: "0.8rem", maxHeight: "150px", minWidth: "100%" }}
+               />
+-              <Button size="md" onClick={() => handleGuessSubmit()} disabled={finished || activeId == null || guess.trim() === ""}>
++              <Button
++                size="md"
++                onClick={() => {
++                  if (finished || activeId == null || guess.trim() === "") return;
++                  handleGuessSubmit();
++                }}
++                blocked={finished || activeId == null || guess.trim() === ""}
++              >
+                 Guess
+               </Button>
+             </GameFrame.InputRow>
+ 
+-            <button type="button" className="hm-giveup" onClick={endGame} disabled={finished}>
++            <button
++              type="button"
++              className="hm-giveup"
++              onClick={() => {
++                if (finished) return;
++                endGame();
++              }}
++              aria-disabled={finished || undefined}
++            >
+               Give up
+             </button>
+           </div>
+diff --git a/src/Game Renderers/ImposterGame.tsx b/src/Game Renderers/ImposterGame.tsx
+index c10faf8..d3df9d0 100644
+--- a/src/Game Renderers/ImposterGame.tsx	
++++ b/src/Game Renderers/ImposterGame.tsx	
+@@ -402,7 +402,10 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction,
+                 key={seat.uid}
+                 type="button"
+                 className={`imp-card${isTurn ? " is-turn" : ""}${picked ? " is-picked" : ""}${votable ? " is-votable" : ""}`}
+-                disabled={!votable}
++                // During the vote a card that just stopped being votable (the one picked, or yours) keeps
++                // focus as aria-disabled; outside the vote nothing is focusable, as before.
++                disabled={!votable && state.phase !== "vote"}
++                aria-disabled={!votable && state.phase === "vote" ? true : undefined}
+                 aria-label={
+                   state.phase === "vote"
+                     ? seat.isSelf
+@@ -461,7 +464,14 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction,
+                 }}
+                 autoFocus
+               />
+-              <Button size="sm" onClick={submitClue} disabled={clueText.trim() === ""}>
++              <Button
++                size="sm"
++                onClick={() => {
++                  if (clueText.trim() === "") return;
++                  submitClue();
++                }}
++                blocked={clueText.trim() === ""}
++              >
+                 Send
+               </Button>
+             </GameFrame.InputRow>
+@@ -488,7 +498,14 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction,
+                 customStyleInput={{ width: "100%", maxWidth: "none", height: "44px", padding: "0 12px", fontSize: "0.85rem" }}
+                 customStyleSuggestion={{ fontSize: "0.8rem", maxHeight: "150px", minWidth: "100%" }}
+               />
+-              <Button size="sm" onClick={() => submitGuess(guessText)} disabled={guessText.trim() === ""}>
++              <Button
++                size="sm"
++                onClick={() => {
++                  if (guessText.trim() === "") return;
++                  submitGuess(guessText);
++                }}
++                blocked={guessText.trim() === ""}
++              >
+                 Guess
+               </Button>
+             </GameFrame.InputRow>
+diff --git a/src/Game Renderers/NameLogo.tsx b/src/Game Renderers/NameLogo.tsx
+index fc16f4a..01b76e5 100644
+--- a/src/Game Renderers/NameLogo.tsx	
++++ b/src/Game Renderers/NameLogo.tsx	
+@@ -298,7 +298,7 @@ function NameLogo({ seriesList, pointsPerCorrect, onGameEnd, allTeams, onClose }
+                 handleGuessSubmit(guess);
+               }
+             }}
+-            disabled={guess.trim() === ""}
++            blocked={guess.trim() === ""}
+           >
+             Confirm
+           </Button>
+diff --git a/src/Game Renderers/NbaGrid.tsx b/src/Game Renderers/NbaGrid.tsx
+index 63936fb..51fe502 100644
+--- a/src/Game Renderers/NbaGrid.tsx	
++++ b/src/Game Renderers/NbaGrid.tsx	
+@@ -467,7 +467,14 @@ export default function NbaGrid({ gameInfo, onGameEnd, onPlayAgain, onClose }: N
+                   onSubmit={(v) => submitGuess(v)}
+                   customStyleInput={{ width: "100%", maxWidth: "100%", height: "44px", fontSize: "0.9rem" }}
+                 />
+-                <Button size="sm" onClick={() => submitGuess()} disabled={entry.trim() === ""}>
++                <Button
++                  size="sm"
++                  onClick={() => {
++                    if (entry.trim() === "") return;
++                    submitGuess();
++                  }}
++                  blocked={entry.trim() === ""}
++                >
+                   Place
+                 </Button>
+               </GameFrame.InputRow>
+diff --git a/src/Game Renderers/PackFive.tsx b/src/Game Renderers/PackFive.tsx
+index 60884fa..b5a87e7 100644
+--- a/src/Game Renderers/PackFive.tsx	
++++ b/src/Game Renderers/PackFive.tsx	
+@@ -318,8 +318,11 @@ export default function PackFive({ gameInfo, onGameEnd }: PackFiveProps) {
+                     key={s.key}
+                     type="button"
+                     className={`pf-stat${picked ? " is-picked" : ""}${revealTone}`}
+-                    onClick={() => handlePick(s.key)}
+-                    disabled={phase !== "bet" || finished}
++                    onClick={() => {
++                      if (phase !== "bet" || finished) return;
++                      handlePick(s.key);
++                    }}
++                    aria-disabled={phase !== "bet" || finished || undefined}
+                     aria-label={`Bet ${s.label}: ${s.fmt(s.get(cur))}`}
+                   >
+                     <span className="pf-stat-label">{s.label}</span>
+diff --git a/src/Game Renderers/StartingFive.tsx b/src/Game Renderers/StartingFive.tsx
+index 01b66b7..7dc80ff 100644
+--- a/src/Game Renderers/StartingFive.tsx	
++++ b/src/Game Renderers/StartingFive.tsx	
+@@ -360,8 +360,11 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
+                         block
+                         size="sm"
+                         aria-label={`Confirm ${slot.label}`}
+-                        onClick={() => handleGuessSubmit(slot.key)}
+-                        disabled={!guesses[slot.key] || guesses[slot.key].trim() === ""}
++                        onClick={() => {
++                          if (!guesses[slot.key] || guesses[slot.key].trim() === "") return;
++                          handleGuessSubmit(slot.key);
++                        }}
++                        blocked={!guesses[slot.key] || guesses[slot.key].trim() === ""}
+                       >
+                         Confirm
+                       </Button>
+diff --git a/src/Game Renderers/SuperDraft.tsx b/src/Game Renderers/SuperDraft.tsx
+index 8f29897..5c7f897 100644
+--- a/src/Game Renderers/SuperDraft.tsx	
++++ b/src/Game Renderers/SuperDraft.tsx	
+@@ -568,8 +568,11 @@ export default function SuperDraft({
+             size="sm"
+             variant="secondary"
+             className="sd-reroll"
+-            onClick={reroll}
+-            disabled={rerollUsed}
++            onClick={() => {
++              if (rerollUsed) return;
++              void reroll();
++            }}
++            blocked={rerollUsed}
+             aria-label={rerollUsed ? "Re-roll already used" : "Re-roll all pools (one per game)"}
+           >
+             <SwapText>{rerollUsed ? "Re-roll used" : "Re-roll ×1"}</SwapText>
+@@ -644,8 +647,11 @@ export default function SuperDraft({
+           <Button
+             size="md"
+             aria-label="Confirm pick"
+-            onClick={() => submitPick(draftValue)}
+-            disabled={!draftValue.trim()}
++            onClick={() => {
++              if (!draftValue.trim()) return;
++              submitPick(draftValue);
++            }}
++            blocked={!draftValue.trim()}
+           >
+             Draft
+           </Button>
+diff --git a/src/Game Renderers/TicTacToe.tsx b/src/Game Renderers/TicTacToe.tsx
+index 0ab8992..5d9512d 100644
+--- a/src/Game Renderers/TicTacToe.tsx	
++++ b/src/Game Renderers/TicTacToe.tsx	
+@@ -93,13 +93,16 @@ interface TttBoardProps {
+   onSelect: (cell: number | null) => void;
+   /** Solo only: the small pulse when a cell is claimed (off under reduced motion). */
+   animateClaim: boolean;
++  /** A board nobody plays on (the answer review): cells are natively `disabled`, never Tab stops. In play a
++   *  cell that turns off is only `aria-disabled`, so a focused cell keeps the focus. */
++  readOnly?: boolean;
+ }
+ 
+ /** The single 3x3 criteria grid shared by solo and duel, so the two modes cannot drift.
+  *  Empty cells show an orange "?" (aria-hidden; the button's aria-label carries the meaning).
+  *  A group of plain toggle buttons (no grid role: there is no arrow-key navigation); the picked
+  *  square is announced through aria-pressed. */
+-export function TttBoard({ ariaLabel, rows, cols, cell, selectedCell, onSelect, animateClaim }: TttBoardProps) {
++export function TttBoard({ ariaLabel, rows, cols, cell, selectedCell, onSelect, animateClaim, readOnly = false }: TttBoardProps) {
+   return (
+     <div className="ttt-grid" role="group" aria-label={ariaLabel}>
+       <span className="ttt-corner" aria-hidden="true" />
+@@ -125,11 +128,15 @@ export function TttBoard({ ariaLabel, rows, cols, cell, selectedCell, onSelect,
+                 className={`ttt-cell${mine ? " is-mine" : theirs ? " is-theirs" : ""}${
+                   selected ? " is-selected" : ""
+                 }${stealable ? " is-stealable" : ""}${revealed ? " is-revealed" : ""}`}
+-                disabled={disabled}
++                disabled={readOnly}
++                aria-disabled={(disabled && !readOnly) || undefined}
+                 aria-label={`${r.label} and ${cols[ci].label}${
+                   name ? `: ${name}${mine ? ", yours" : theirs ? ", opponent's" : revealed ? ", missed" : ""}` : ""
+                 }`}
+-                onClick={() => onSelect(selected ? null : index)}
++                onClick={() => {
++                  if (disabled) return;
++                  onSelect(selected ? null : index);
++                }}
+                 animate={animateClaim ? { scale: name ? [1, 1.06, 1] : 1 } : undefined}
+                 transition={{ duration: 0.3 }}
+               >
+@@ -515,9 +522,10 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
+             <button
+               type="button"
+               className={`ttt-steal${stealMode ? " is-on" : ""}`}
+-              disabled={!myTurn || myStealsLeft <= 0 || terminal}
++              aria-disabled={!myTurn || myStealsLeft <= 0 || terminal || undefined}
+               aria-pressed={stealMode}
+               onClick={() => {
++                if (!myTurn || myStealsLeft <= 0 || terminal) return;
+                 setStealMode((s) => !s);
+                 setSelectedCell(null);
+               }}
+@@ -527,8 +535,11 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
+             <Button
+               size="md"
+               aria-label="Confirm move"
+-              onClick={handleMpSubmit}
+-              disabled={!myTurn || terminal || selectedCell == null || guess.trim() === ""}
++              onClick={() => {
++                if (!myTurn || terminal || selectedCell == null || guess.trim() === "") return;
++                handleMpSubmit();
++              }}
++              blocked={!myTurn || terminal || selectedCell == null || guess.trim() === ""}
+             >
+               <SwapText reserveWidth={["Claim", "Steal"]}>{stealMode ? "Steal" : "Claim"}</SwapText>
+             </Button>
+@@ -622,8 +633,11 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
+               <Button
+                 size="md"
+                 aria-label="Confirm player"
+-                onClick={handleSoloSubmit}
+-                disabled={finished || selectedCell == null || guess.trim() === ""}
++                onClick={() => {
++                  if (finished || selectedCell == null || guess.trim() === "") return;
++                  handleSoloSubmit();
++                }}
++                blocked={finished || selectedCell == null || guess.trim() === ""}
+               >
+                 Confirm
+               </Button>
+diff --git a/src/Game Renderers/WhoAreYa.tsx b/src/Game Renderers/WhoAreYa.tsx
+index 66c9358..918af09 100644
+--- a/src/Game Renderers/WhoAreYa.tsx	
++++ b/src/Game Renderers/WhoAreYa.tsx	
+@@ -426,7 +426,10 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps)
+             )}
+             <div className="waya-photo-meta">
+               <Button size="sm" variant="secondary" aria-pressed={hidePhoto}
+-                onClick={() => setHidePhoto((h) => !h)} disabled={finished}>
++                onClick={() => {
++                  if (finished) return;
++                  setHidePhoto((h) => !h);
++                }} blocked={finished}>
+                 <SwapText>{hidePhoto ? "Show photo" : "Hide photo"}</SwapText>
+               </Button>
+             </div>
+@@ -499,8 +502,11 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps)
+                 customStyleInput={{ width: "100%", height: "44px", padding: "0 12px", fontSize: "0.85rem" }}
+                 customStyleSuggestion={{ fontSize: "0.8rem", maxHeight: "160px", minWidth: "100%" }}
+               />
+-              <Button size="md" aria-label="Confirm guess" onClick={handleGuessSubmit}
+-                disabled={finished || guess.trim() === ""}>
++              <Button size="md" aria-label="Confirm guess" onClick={() => {
++                  if (finished || guess.trim() === "") return;
++                  handleGuessSubmit();
++                }}
++                blocked={finished || guess.trim() === ""}>
+                 Guess
+               </Button>
+             </GameFrame.InputRow>
+diff --git a/src/Game Renderers/WhoWouldWin.tsx b/src/Game Renderers/WhoWouldWin.tsx
+index dbbf0c6..30c9b4d 100644
+--- a/src/Game Renderers/WhoWouldWin.tsx	
++++ b/src/Game Renderers/WhoWouldWin.tsx	
+@@ -94,8 +94,9 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
+     startRef.current = Date.now();
+   }, [gameInfo]);
+ 
+-  // Disabling the chosen card drops its focus, so hand it to Next; Next is disabled in turn by the next
+-  // matchup, so after Next the focus goes to that matchup's first card.
++  // Cards, Skip and Next are aria-disabled (never `disabled`), so focus never drops to the page. On top of
++  // that the focus is led to the next step: a pick moves it to Next, and Next moves it to the next
++  // matchup's first card, so a keyboard player goes Enter, Enter without Tabbing back.
+   useEffect(() => {
+     if (picked) nextRef.current?.focus({ preventScroll: true });
+     else if (focusCardRef.current) {
+@@ -237,13 +238,13 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
+       );
+ 
+   const last = idx + 1 >= total;
+-  // One row in every state: only `disabled` toggles, so it never moves (Rule 6.2).
++  // One row in every state: only `blocked` toggles, so it never moves (Rule 6.2).
+   const actionsRow = (
+     <div className="www-actions">
+-      <Button variant="secondary" size="md" className="www-skip" disabled={!!picked} onClick={handleSkip}>
++      <Button variant="secondary" size="md" className="www-skip" blocked={!!picked} onClick={handleSkip}>
+         Skip
+       </Button>
+-      <Button ref={nextRef} size="md" className="www-next" disabled={!picked} onClick={handleNext}>
++      <Button ref={nextRef} size="md" className="www-next" blocked={!picked} onClick={handleNext}>
+         <SwapText reserveWidth={["Next matchup", "See results"]}>{last ? "See results" : "Next matchup"}</SwapText>
+       </Button>
+     </div>
+@@ -338,7 +339,7 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
+         type="button"
+         className={`www-card${isMine ? " is-mine" : ""}${picked && !isMine ? " is-other" : ""}`}
+         onClick={() => handlePick(side)}
+-        disabled={!!picked}
++        aria-disabled={!!picked || undefined}
+         aria-pressed={isMine}
+         whileHover={!picked && !reduce ? { y: -2 } : undefined}
+         whileTap={!picked && !reduce ? { scale: 0.96 } : undefined}
+diff --git a/src/components/MultiPlayer/MultiplayerPanel.tsx b/src/components/MultiPlayer/MultiplayerPanel.tsx
+index 4a569db..bfad41a 100644
+--- a/src/components/MultiPlayer/MultiplayerPanel.tsx
++++ b/src/components/MultiPlayer/MultiplayerPanel.tsx
+@@ -118,6 +118,7 @@ export default function MultiplayerPanel({
+                   variant={searching ? "ghost" : "primary"}
+                   size="sm"
+                   blocked={soloInProgress || (online && !searching)}
++                  pressWhenBlocked
+                   onClick={() => {
+                     if (searching) return leaveMatch();
+                     if (soloInProgress || online) return showHint();
+@@ -128,7 +129,7 @@ export default function MultiplayerPanel({
+                     {mp.phase === "searching" ? "Cancel" : online ? "In a match" : "Play 1v1"}
+                   </SwapText>
+                 </Button>
+-                <Button variant="secondary" size="sm" blocked={busy} onClick={() => (busy ? showHint() : setFriendMode(true))}>
++                <Button variant="secondary" size="sm" blocked={busy} pressWhenBlocked onClick={() => (busy ? showHint() : setFriendMode(true))}>
+                   Play with a friend
+                 </Button>
+               </div>
+diff --git a/src/components/review/BoardReviews.tsx b/src/components/review/BoardReviews.tsx
+index f72e1d0..66b61f6 100644
+--- a/src/components/review/BoardReviews.tsx
++++ b/src/components/review/BoardReviews.tsx
+@@ -254,6 +254,7 @@ export function TicTacToeReview({ review }: { review: Of<"tictactoe"> }) {
+           selectedCell={null}
+           onSelect={() => {}}
+           animateClaim={false}
++          readOnly
+         />
+       </div>
+     </>
+diff --git a/src/components/ui/Button.tsx b/src/components/ui/Button.tsx
+index 51b7641..1dd9154 100644
+--- a/src/components/ui/Button.tsx
++++ b/src/components/ui/Button.tsx
+@@ -8,9 +8,16 @@ export interface ButtonProps extends HTMLMotionProps<"button"> {
+   variant?: Variant;
+   size?: Size;
+   block?: boolean;
+-  /** Looks and reads as disabled (aria-disabled) but still receives the press, so the caller can
+-   *  explain why nothing happened instead of ignoring the click (e.g. "Close or finish current game first."). */
++  /** Looks and reads as disabled (`aria-disabled`, `.is-blocked`) but stays a live, focusable button.
++   *  Use it instead of `disabled` on any button that can turn off while it holds focus (a Confirm
++   *  that blocks once the field empties or the guess is sent): a `disabled` button drops keyboard
++   *  focus to the page, a blocked one keeps it. A blocked press (click, tap, Enter, Space) is
++   *  swallowed here, so `onClick` never runs while blocked; still guard the action itself when
++   *  another path (Enter in a field) can reach it. */
+   blocked?: boolean;
++  /** With `blocked`: still call `onClick` on a blocked press, so the caller can explain why nothing
++   *  happened instead of ignoring it (e.g. the Multiplayer card's "finish current game first" hint). */
++  pressWhenBlocked?: boolean;
+ }
+ 
+ /**
+@@ -25,11 +32,14 @@ export default function Button({
+   children,
+   disabled,
+   blocked = false,
++  pressWhenBlocked = false,
++  onClick,
+   ...rest
+ }: ButtonProps) {
+   // Hydration-safe: null (not "reduced") until hydrated, so the first client render matches the server HTML.
+   const reduce = useReducedMotionSafe();
+   const interactive = !reduce && !disabled && !blocked;
++  const swallow = blocked && !pressWhenBlocked;
+ 
+   return (
+     <motion.button
+@@ -40,6 +50,7 @@ export default function Button({
+       whileTap={interactive ? { scale: 0.95, y: 0 } : undefined}
+       transition={{ type: "spring", stiffness: 520, damping: 30 }}
+       {...rest}
++      onClick={swallow ? (e) => e.preventDefault() : onClick}
+     >
+       {children}
+     </motion.button>
+diff --git a/src/styles/BingoGame.css b/src/styles/BingoGame.css
+index 4e9cb88..7c9468f 100644
+--- a/src/styles/BingoGame.css
++++ b/src/styles/BingoGame.css
+@@ -85,8 +85,8 @@
+   transition: border-color 0.15s ease, background 0.15s ease;
+ }
+ .bng-cell:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+-.bng-cell:disabled { cursor: default; }
+-.bng-cell:not(.is-claimed):disabled { opacity: 0.6; }
++.bng-cell:disabled, .bng-cell[aria-disabled="true"] { cursor: default; }
++.bng-cell:not(.is-claimed):disabled, .bng-cell:not(.is-claimed)[aria-disabled="true"] { opacity: 0.6; }
+ .bng-cell.is-claimed {
+   background: var(--brand-soft);
+   border-color: var(--brand);
+diff --git a/src/styles/ConnectionsGame.css b/src/styles/ConnectionsGame.css
+index d3b8bbf..41ea720 100644
+--- a/src/styles/ConnectionsGame.css
++++ b/src/styles/ConnectionsGame.css
+@@ -80,7 +80,7 @@
+   color: var(--brand);
+   transform: translateY(-1px);
+ }
+-.cn-tile:disabled { cursor: default; }
++.cn-tile:disabled, .cn-tile[aria-disabled="true"] { cursor: default; }
+ 
+ /* ===== Controls ===== */
+ .cn-controls { display: flex; gap: 10px; justify-content: center; width: 100%; }
+diff --git a/src/styles/Contexto.css b/src/styles/Contexto.css
+index bf6a24f..683634c 100644
+--- a/src/styles/Contexto.css
++++ b/src/styles/Contexto.css
+@@ -151,9 +151,9 @@
+   cursor: pointer;
+   transition: color 0.2s ease, border-color 0.2s ease;
+ }
+-.cx-giveup:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); }
++.cx-giveup:hover:not(:disabled):not([aria-disabled="true"]) { color: var(--bad); border-color: var(--bad); }
+ .cx-giveup:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+-.cx-giveup:disabled { opacity: 0.45; cursor: default; }
++.cx-giveup:disabled, .cx-giveup[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+ 
+ 
+ /* Small phones (390x844): tighter rows, still no page scroll */
+diff --git a/src/styles/HeatmapGame.css b/src/styles/HeatmapGame.css
+index b906c81..2435d5c 100644
+--- a/src/styles/HeatmapGame.css
++++ b/src/styles/HeatmapGame.css
+@@ -48,8 +48,8 @@
+   color: var(--text);
+   transition: background 0.18s ease, filter 0.15s ease, color 0.18s ease;
+ }
+-.hm-hex:disabled { cursor: default; }
+-.hm-hex:not(:disabled):hover { filter: brightness(1.12); }
++.hm-hex:disabled, .hm-hex[aria-disabled="true"] { cursor: default; }
++.hm-hex:not(:disabled):not([aria-disabled="true"]):hover { filter: brightness(1.12); }
+ .hm-hex:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+ .hm-hex.is-active { background: var(--brand-soft); box-shadow: inset 0 0 0 2px var(--brand); }
+ .hm-hex.is-claimed { background: var(--brand); }
+@@ -115,9 +115,9 @@
+   cursor: pointer;
+   transition: color 0.2s ease, border-color 0.2s ease;
+ }
+-.hm-giveup:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); }
++.hm-giveup:hover:not(:disabled):not([aria-disabled="true"]) { color: var(--bad); border-color: var(--bad); }
+ .hm-giveup:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+-.hm-giveup:disabled { opacity: 0.45; cursor: default; }
++.hm-giveup:disabled, .hm-giveup[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+ 
+ /* states */
+ .hm-msg { color: var(--muted); font-size: 0.9rem; text-align: center; padding: 24px 12px; }
+diff --git a/src/styles/ImposterGame.css b/src/styles/ImposterGame.css
+index 1b4ede7..008ba94 100644
+--- a/src/styles/ImposterGame.css
++++ b/src/styles/ImposterGame.css
+@@ -162,7 +162,8 @@
+   border-color: var(--brand);
+   background: var(--brand-soft);
+ }
+-.imp-card:disabled {
++.imp-card:disabled,
++.imp-card[aria-disabled="true"] {
+   cursor: default;
+ }
+ 
+diff --git a/src/styles/PackFive.css b/src/styles/PackFive.css
+index b7e2efc..3c12243 100644
+--- a/src/styles/PackFive.css
++++ b/src/styles/PackFive.css
+@@ -155,10 +155,10 @@
+   cursor: pointer;
+   transition: background 160ms ease, border-color 160ms ease, transform 120ms ease;
+ }
+-.pf-stat:hover:not(:disabled) { border-color: var(--brand); }
+-.pf-stat:active:not(:disabled) { transform: scale(0.96); }
++.pf-stat:hover:not(:disabled):not([aria-disabled="true"]) { border-color: var(--brand); }
++.pf-stat:active:not(:disabled):not([aria-disabled="true"]) { transform: scale(0.96); }
+ .pf-stat:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+-.pf-stat:disabled { cursor: default; }
++.pf-stat:disabled, .pf-stat[aria-disabled="true"] { cursor: default; }
+ .pf-stat-label {
+   font-size: 8.5px;
+   letter-spacing: 0.4px;
+diff --git a/src/styles/TicTacToe.css b/src/styles/TicTacToe.css
+index cb6c502..1b650a6 100644
+--- a/src/styles/TicTacToe.css
++++ b/src/styles/TicTacToe.css
+@@ -48,7 +48,8 @@
+   border-color: var(--brand);
+   color: #fff;
+ }
+-.ttt-steal:disabled {
++.ttt-steal:disabled,
++.ttt-steal[aria-disabled="true"] {
+   opacity: 0.45;
+   cursor: default;
+ }
+@@ -119,7 +120,8 @@
+   outline: 2px solid var(--brand);
+   outline-offset: 2px;
+ }
+-.ttt-cell:disabled {
++.ttt-cell:disabled,
++.ttt-cell[aria-disabled="true"] {
+   cursor: default;
+ }
+ .ttt-cell.is-selected {
+diff --git a/src/styles/WhoWouldWin.css b/src/styles/WhoWouldWin.css
+index 63d0221..7ad5803 100644
+--- a/src/styles/WhoWouldWin.css
++++ b/src/styles/WhoWouldWin.css
+@@ -69,7 +69,7 @@
+   transition: background 0.35s ease, border-color 0.35s ease, opacity 0.35s ease;
+ }
+ .www-card:focus-visible { outline: 2px solid var(--brand); outline-offset: -3px; } /* inset: the arena scroller clips anything outside the card */
+-.www-card:disabled { cursor: default; }
++.www-card:disabled, .www-card[aria-disabled="true"] { cursor: default; }
+ .www-card.is-mine { border-color: var(--brand); background: var(--brand-soft); }
+ .www-card.is-other { opacity: 0.6; }
+ 
