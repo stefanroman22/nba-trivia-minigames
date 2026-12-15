@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-15T10:31:35.542Z",
+  "updatedAt": "2026-12-15T10:31:43.495Z",
   "divisions": {
     "checks": [
       {
@@ -798,6 +798,31 @@
       }
     ],
     "team": [
+      {
+        "id": "team-20261215T0906Z",
+        "division": "team",
+        "name": "team-run",
+        "startedAt": "2026-12-15T09:06:27.000Z",
+        "finishedAt": "2026-12-15T10:31:43.188Z",
+        "status": "ok",
+        "summary": "Team run: 1 card held for the owner (Instagram Reels generator), 4 left in To Do.",
+        "counts": {
+          "shipped": 0,
+          "held": 1,
+          "failed": 0,
+          "leftTodo": 4
+        },
+        "items": [
+          {
+            "title": "Instagram Reels: weekly drafts rendered from code templates",
+            "result": "held",
+            "ref": "t-20261208-instagram-reels-weekly-drafts-rendered"
+          }
+        ],
+        "needsOwner": 29,
+        "url": null,
+        "notes": []
+      },
       {
         "id": "team-20261215T0106Z",
         "division": "team",
