@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-15T01:53:29.924Z",
+  "updatedAt": "2026-12-15T02:04:36.695Z",
   "items": [
     {
       "id": "i-20261207-let-the-marketing-scout-open-competitor",
@@ -488,6 +488,21 @@
       "open": [],
       "branch": "review/ad-placement-map-as-a-design",
       "rounds": 1
+    },
+    {
+      "id": "i-20261215-footer-privacy-and-cookie-settings",
+      "kind": "held",
+      "ticket": "t-20261208-footer-privacy-and-cookie-settings",
+      "division": "team",
+      "title": "Footer 'Privacy and cookie settings' works on every page when ads are on",
+      "why": "Ship the 'Privacy and cookie settings' fix to dev? With ads on, a click on any page (the legal pages, profile, leaderboard) loads Google's AdSense tag, which carries the consent message, and opens the 'change your choice' message. Before the click those pages load nothing from Google. Ads stay off in production: no flag or publisher id was changed. Options: (a) approve it to dev; it reaches production only when you promote; (b) hold it until you switch ads on and can try the real Google message on your phone; (c) change something (say what).",
+      "look": "branch review/footer-privacy-and-cookie",
+      "askedAt": "2026-12-15T02:04:36.695Z",
+      "updatedAt": "2026-12-15T02:04:36.695Z",
+      "state": "open",
+      "answer": null,
+      "priority": "P2",
+      "category": "frontend"
     },
     {
       "id": "i-20261207-owner-legal-privacy-page-says-photo",
