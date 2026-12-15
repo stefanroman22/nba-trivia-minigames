@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-15T01:52:39.522Z",
+  "updatedAt": "2026-12-15T01:52:41.423Z",
   "items": [
     {
       "id": "i-20261207-let-the-marketing-scout-open-competitor",
@@ -477,13 +477,17 @@
       "division": "team",
       "title": "Ad placement map as a design rule, with slots mounted behind the flag",
       "why": "The ad map as built: one slot on the home page between the games grid and the leaderboard, and one slot on game pages below the whole game area (the how-to-play text counts as the info-button modal). Each slot keeps 150 px clear above and below, measured with the page at the top. Ads stay off. Options: (a) accept it as is and ship to dev; (b) accept it, and also make the 150 px hold while scrolling (hide the feedback button while the ad is on screen, keep the sticky nav from sitting on it), as a follow-up ticket before ads go on; (c) change the map (say where).",
-      "look": "branch review/ad-placement-map-as-a-design",
+      "look": "branch review/ad-placement-map-as-a-design · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/ad-placement-map-as-a-design",
       "askedAt": "2026-12-15T01:52:39.522Z",
-      "updatedAt": "2026-12-15T01:52:39.522Z",
+      "updatedAt": "2026-12-15T01:52:41.423Z",
       "state": "open",
       "answer": null,
       "priority": "P2",
-      "category": "frontend"
+      "category": "frontend",
+      "did": "Wrote the approved ad placement map as RULE 10.1 in docs/GAME_DESIGN_CONSTRAINTS.md: a new section '## 10. Ads' after Rule 9.1, a row in 'Rules at a glance', a map table (home between sections, game page below the whole .game-grid), the 150 px clearance, 'never inside the game', 'below the game', 'no pre-roll', a cross/check example, Why (AdSense research section 5) and a DevTools Check snippet that measures the slot's top and bottom flow gaps to the nearest button/a/select/input. Added AD_MIN_CLEARANCE = 150 to src/configurations/ads.ts and rewrote the AD_PLACEMENTS comment to match the map. AdSlot.tsx: replaced the MARGIN_TOP map (landing 44, game 24) with a 150 px top and bottom margin (CLEARANCE), so the clearance is the slot's own and exists only while ads are on; the early `return null` and the minHeight reservation are unchanged. Both mounts stay where they were (Landpage after #games-grid, MiniGame after .game-grid inside <main>). Only their JSX comments changed. No third slot. The CODE_MAP AdSlot entry now names AD_MIN_CLEARANCE and RULE 10.1. check:ids: OK (33 game-doc ids, 753 references resolved).",
+      "open": [],
+      "branch": "review/ad-placement-map-as-a-design",
+      "rounds": 1
     },
     {
       "id": "i-20261207-owner-legal-privacy-page-says-photo",
