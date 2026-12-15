@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-15T03:10:00.119Z",
+  "updatedAt": "2026-12-15T05:17:15.418Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -892,6 +892,25 @@
       "model": "",
       "createdAt": "2026-12-14T20:34:28.093Z",
       "updatedAt": "2026-12-14T20:34:28.093Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261215-marketing-search-console-query-flags",
+      "title": "[marketing] Search Console query flags sized for a small site, plus cannibalisation and query-without-page",
+      "status": "To Do",
+      "priority": "P2",
+      "category": "pipeline",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "marketing fp:[mkt-seo-onpage-flags] run:20261215-0516-mkt",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-15T05:17:15.418Z",
+      "updatedAt": "2026-12-15T05:17:15.418Z",
       "doneAt": ""
     },
     {
