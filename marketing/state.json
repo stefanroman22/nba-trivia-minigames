@@ -1,5 +1,9 @@
 {
-  "lease": null,
+  "lease": {
+    "holder": "cloud-49469575799",
+    "since": "2026-12-15T05:16:46.341Z",
+    "until": "2026-12-15T07:46:46.341Z"
+  },
   "runs": [
     {
       "holder": "cloud-48430899889",
@@ -9,6 +13,13 @@
       "status": "ok",
       "endedAt": "2026-12-09T23:33:32.489Z",
       "summary": "sources gsc, seo, product, events missing, board · agents lead ran, ads ran · 2 card(s) filed · 2 open decision(s)"
+    },
+    {
+      "holder": "cloud-49469575799",
+      "where": "cloud",
+      "scheduled": true,
+      "startedAt": "2026-12-15T05:16:46.341Z",
+      "status": "running"
     }
   ],
   "memory": {
