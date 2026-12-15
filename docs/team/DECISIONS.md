@@ -1486,3 +1486,11 @@ vs standard/sonnet. Sonnet won because the edit is not only two cron lines: the 
 ("daily", "tomorrow's run tries again") and the testers/logic-check docs must be reworded to stay true, and the
 grep-based done-checks need judgment about which "daily" lines (the daily smoke) are out of scope.
 Consequences: held for the owner at review (workflow files); no motion or unknown-cause bug, so no opus.
+
+## 2026-12-15 — Classify: keyboard focus kept when Confirm / a choice button disables (t-20261207-keyboard-focus-is-lost-when-confirm-or)
+Context: one shared mechanism (`Button` `blocked`, `GameFrame.InputRow`) plus the same guarded `aria-disabled` conversion in about
+16 renderers and their CSS `:disabled` twins; the previous attempt (RETRO 2026-12-14) built it and failed only on the cloud proxy.
+Decision: standard / sonnet / risk low, no design round; the plan tags the shared-mechanism step `[opus]` and the mechanical
+renderer conversions `[sonnet]`. Close call: engine opus vs sonnet. Sonnet won because the pattern is explicit (Button `blocked`,
+PlayOffSeries as the reference) and each conversion has a keyboard done-check; no motion and no unknown-cause bug.
+Consequences: if fixCycles rise on the renderer sweep, escalate that step to opus.
