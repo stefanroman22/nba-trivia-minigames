@@ -591,3 +591,69 @@ class RollupWatermark(models.Model):
 
     def __str__(self):
         return f"{self.name} <= {self.last_id}"
+
+
+class SocialPost(models.Model):
+    """One draft social-media post (an Instagram Reel for now) rendered from published game data.
+
+    Written by `manage.py social_drafts` (trivia/social/): one row per rendered video, created only
+    after the MP4 passed its checks and its public URL answered. The review dashboard, the publisher
+    and the weekly insights loop (later tickets) read these rows and move `status`, `chosen_time`,
+    `owner_note` and `external_post_id`. This ticket only ever writes `draft`. A quiz item is proposed
+    once per platform (unique source), so a rejected one is not proposed again.
+    """
+
+    PLATFORM_INSTAGRAM = "instagram"
+    PLATFORM_CHOICES = [(PLATFORM_INSTAGRAM, "Instagram")]
+
+    STATUS_DRAFT = "draft"
+    STATUS_APPROVED = "approved"
+    STATUS_REJECTED = "rejected"
+    STATUS_SCHEDULED = "scheduled"
+    STATUS_POSTED = "posted"
+    STATUS_FAILED = "failed"
+    STATUS_CHOICES = [
+        (STATUS_DRAFT, "Draft"),
+        (STATUS_APPROVED, "Approved"),
+        (STATUS_REJECTED, "Rejected"),
+        (STATUS_SCHEDULED, "Scheduled"),
+        (STATUS_POSTED, "Posted"),
+        (STATUS_FAILED, "Failed"),
+    ]
+
+    platform = models.CharField(max_length=16, choices=PLATFORM_CHOICES, default=PLATFORM_INSTAGRAM)
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default=STATUS_DRAFT)
+    kind = models.CharField(max_length=32)  # "mvp" | "series-winner"
+    source_game = models.CharField(max_length=32)  # pool key: "mvps" | "playoff"
+    source_qid = models.CharField(max_length=96)  # mvps: the season; playoff: match_id
+    batch = models.CharField(max_length=8)  # ISO week the draft is for, "2026-W52"
+    script = models.JSONField(default=dict)  # the spec the renderer drew
+    caption = models.TextField()  # without the hashtags
+    hashtags = models.JSONField(default=list)  # ["#NBA", ...]
+    link_url = models.URLField(max_length=200)  # https://swishquest.com/<route>?s=ig
+    video_url = models.URLField(max_length=500, blank=True)  # public URL of the MP4
+    storage_key = models.CharField(max_length=200, blank=True)  # object key in the bucket
+    video_sha256 = models.CharField(max_length=64, blank=True)
+    duration_ms = models.PositiveIntegerField(default=0)
+    suggested_time = models.DateTimeField()  # UTC
+    chosen_time = models.DateTimeField(null=True, blank=True)  # set by the dashboard ticket
+    owner_note = models.TextField(blank=True)
+    external_post_id = models.CharField(max_length=64, blank=True)  # set by the publisher ticket
+    error = models.TextField(blank=True)  # for status "failed"
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["platform", "source_game", "source_qid"],
+                name="uniq_socialpost_platform_source",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["platform", "status", "suggested_time"]),  # dashboard list, publisher's due query
+            models.Index(fields=["platform", "batch"]),  # the batch's own top-up count
+        ]
+
+    def __str__(self):
+        return f"{self.platform} {self.batch} {self.kind} {self.source_qid} [{self.status}]"

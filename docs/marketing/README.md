@@ -189,9 +189,7 @@ Setup (all free):
 - **Schedule the scout**: every 14 days (from `lastChecked` in `competitors.json`), in the weekly run or a workflow of its own, with
   the competitor hosts listed at the top of `competitors.md` allowed so it can open pages. Script and environment work (owner decision
   for the hosts); until then the scout is started by hand.
-- **Instagram** (D6): a manual four-week Reels test first (question-led Reels from live questions only; questions are
-  written only through the owner's question-writer sessions). Only if it shows interest: a Meta developer app, the
-  Content Publishing API with the owner approving each post, and an Instagram source in the digest.
+- **Instagram** (D6, approved 2026-12-08): the owner reviews every Reel before it is posted. Ticket 1 of 4 (the generator) is built: a weekly job renders 3 to 5 Reel drafts from published game data with code templates (no paid video service) and stores them as `SocialPost` drafts; audience hours, the job and the storage budget are in [social.md](social.md). Still to come, as their own tickets: the review dashboard, posting through the Content Publishing API, and the weekly insights loop. TikTok and Shorts later.
 - **Vercel Web Analytics in the digest** once enabled, through the Vercel MCP's page-view tools or a script.
 - **More roles only with more data**: e.g. a community/launch agent once share cards exist and the owner chooses
   communities to post in; the strategist recommends when the team should grow.

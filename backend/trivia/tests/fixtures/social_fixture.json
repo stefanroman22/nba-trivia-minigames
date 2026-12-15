@@ -1,0 +1,258 @@
+{
+ "mvps": [
+  {
+   "season": "2014-15",
+   "mvp": "Stephen Curry",
+   "team": "Golden State Warriors",
+   "team_logo_url": "https://upload.wikimedia.org/wikipedia/en/thumb/0/01/Golden_State_Warriors_logo.svg/200px-Golden_State_Warriors_logo.svg.png"
+  },
+  {
+   "season": "2015-16",
+   "mvp": "Stephen Curry",
+   "team": "Golden State Warriors",
+   "team_logo_url": "https://upload.wikimedia.org/wikipedia/en/thumb/0/01/Golden_State_Warriors_logo.svg/200px-Golden_State_Warriors_logo.svg.png"
+  },
+  {
+   "season": "2016-17",
+   "mvp": "Russell Westbrook",
+   "team": "Oklahoma City Thunder",
+   "team_logo_url": "https://upload.wikimedia.org/wikipedia/en/thumb/5/5d/Oklahoma_City_Thunder.svg/200px-Oklahoma_City_Thunder.svg.png"
+  },
+  {
+   "season": "2017-18",
+   "mvp": "James Harden",
+   "team": "Houston Rockets",
+   "team_logo_url": "https://upload.wikimedia.org/wikipedia/en/thumb/2/28/Houston_Rockets.svg/200px-Houston_Rockets.svg.png"
+  },
+  {
+   "season": "2018-19",
+   "mvp": "Giannis Antetokounmpo",
+   "team": "Milwaukee Bucks",
+   "team_logo_url": "https://upload.wikimedia.org/wikipedia/en/thumb/4/4a/Milwaukee_Bucks_logo.svg/200px-Milwaukee_Bucks_logo.svg.png"
+  },
+  {
+   "season": "2019-20",
+   "mvp": "Giannis Antetokounmpo",
+   "team": "Milwaukee Bucks",
+   "team_logo_url": "https://upload.wikimedia.org/wikipedia/en/thumb/4/4a/Milwaukee_Bucks_logo.svg/200px-Milwaukee_Bucks_logo.svg.png"
+  },
+  {
+   "season": "2020-21",
+   "mvp": "Nikola Jokić",
+   "team": "Denver Nuggets",
+   "team_logo_url": "https://upload.wikimedia.org/wikipedia/en/thumb/7/76/Denver_Nuggets.svg/200px-Denver_Nuggets.svg.png"
+  },
+  {
+   "season": "2021-22",
+   "mvp": "Nikola Jokić",
+   "team": "Denver Nuggets",
+   "team_logo_url": "https://upload.wikimedia.org/wikipedia/en/thumb/7/76/Denver_Nuggets.svg/200px-Denver_Nuggets.svg.png"
+  },
+  {
+   "season": "2022-23",
+   "mvp": "Joel Embiid",
+   "team": "Philadelphia 76ers",
+   "team_logo_url": "https://upload.wikimedia.org/wikipedia/en/thumb/0/0e/Philadelphia_76ers_logo.svg/200px-Philadelphia_76ers_logo.svg.png"
+  },
+  {
+   "season": "2023-24",
+   "mvp": "Nikola Jokić",
+   "team": "Denver Nuggets",
+   "team_logo_url": "https://upload.wikimedia.org/wikipedia/en/thumb/7/76/Denver_Nuggets.svg/200px-Denver_Nuggets.svg.png"
+  },
+  {
+   "season": "2024-25",
+   "mvp": "Shai Gilgeous-Alexander",
+   "team": "Oklahoma City Thunder",
+   "team_logo_url": "https://upload.wikimedia.org/wikipedia/en/thumb/5/5d/Oklahoma_City_Thunder.svg/200px-Oklahoma_City_Thunder.svg.png"
+  },
+  {
+   "season": "2025-26",
+   "mvp": "Shai Gilgeous-Alexander",
+   "team": "Oklahoma City Thunder",
+   "team_logo_url": "https://upload.wikimedia.org/wikipedia/en/thumb/5/5d/Oklahoma_City_Thunder.svg/200px-Oklahoma_City_Thunder.svg.png"
+  }
+ ],
+ "playoff": [
+  {
+   "season": "1980-81",
+   "team_a": "Philadelphia 76ers",
+   "team_b": "Milwaukee Bucks",
+   "team_a_abbreviation": "PHL",
+   "team_b_abbreviation": "MIL",
+   "team_a_logo": "https://cdn.nba.com/logos/nba/1610612755/primary/L/logo.svg",
+   "team_b_logo": "https://cdn.nba.com/logos/nba/1610612749/primary/L/logo.svg",
+   "team_a_wins": 4,
+   "team_b_wins": 3,
+   "winner": "Philadelphia 76ers",
+   "round": "Conference Semifinals",
+   "match_id": "1980-81-1610612749-1610612755",
+   "total_games": 7
+  },
+  {
+   "season": "1953-54",
+   "team_a": "Rochester Royals",
+   "team_b": "Ft. Wayne Zollner Pistons",
+   "team_a_abbreviation": "ROC",
+   "team_b_abbreviation": "FTW",
+   "team_a_logo": "https://cdn.nba.com/logos/nba/1610612758/primary/L/logo.svg",
+   "team_b_logo": "https://cdn.nba.com/logos/nba/1610612765/primary/L/logo.svg",
+   "team_a_wins": 2,
+   "team_b_wins": 0,
+   "winner": "Rochester Royals",
+   "round": "Division Round Robin",
+   "match_id": "1953-54-1610612758-1610612765",
+   "total_games": 2
+  },
+  {
+   "season": "1967-68",
+   "team_a": "Chicago Bulls",
+   "team_b": "Los Angeles Lakers",
+   "team_a_abbreviation": "CHI",
+   "team_b_abbreviation": "LAL",
+   "team_a_logo": "https://cdn.nba.com/logos/nba/1610612741/primary/L/logo.svg",
+   "team_b_logo": "https://cdn.nba.com/logos/nba/1610612747/primary/L/logo.svg",
+   "team_a_wins": 1,
+   "team_b_wins": 4,
+   "winner": "Los Angeles Lakers",
+   "round": "Conference Semifinals",
+   "match_id": "1967-68-1610612741-1610612747",
+   "total_games": 5
+  },
+  {
+   "season": "1977-78",
+   "team_a": "Washington Bullets",
+   "team_b": "Atlanta Hawks",
+   "team_a_abbreviation": "WAS",
+   "team_b_abbreviation": "ATL",
+   "team_a_logo": "https://cdn.nba.com/logos/nba/1610612764/primary/L/logo.svg",
+   "team_b_logo": "https://cdn.nba.com/logos/nba/1610612737/primary/L/logo.svg",
+   "team_a_wins": 2,
+   "team_b_wins": 0,
+   "winner": "Washington Bullets",
+   "round": "First Round",
+   "match_id": "1977-78-1610612737-1610612764",
+   "total_games": 2
+  },
+  {
+   "season": "1985-86",
+   "team_a": "Atlanta Hawks",
+   "team_b": "Boston Celtics",
+   "team_a_abbreviation": "ATL",
+   "team_b_abbreviation": "BOS",
+   "team_a_logo": "https://cdn.nba.com/logos/nba/1610612737/primary/L/logo.svg",
+   "team_b_logo": "https://cdn.nba.com/logos/nba/1610612738/primary/L/logo.svg",
+   "team_a_wins": 1,
+   "team_b_wins": 4,
+   "winner": "Boston Celtics",
+   "round": "Conference Semifinals",
+   "match_id": "1985-86-1610612737-1610612738",
+   "total_games": 5
+  },
+  {
+   "season": "1990-91",
+   "team_a": "Utah Jazz",
+   "team_b": "Portland Trail Blazers",
+   "team_a_abbreviation": "UTH",
+   "team_b_abbreviation": "POR",
+   "team_a_logo": "https://cdn.nba.com/logos/nba/1610612762/primary/L/logo.svg",
+   "team_b_logo": "https://cdn.nba.com/logos/nba/1610612757/primary/L/logo.svg",
+   "team_a_wins": 1,
+   "team_b_wins": 4,
+   "winner": "",
+   "round": "Conference Semifinals",
+   "match_id": "1990-91-1610612757-1610612762",
+   "total_games": 5
+  },
+  {
+   "season": "1995-96",
+   "team_a": "Utah Jazz",
+   "team_b": "Seattle SuperSonics",
+   "team_a_abbreviation": "UTH",
+   "team_b_abbreviation": "SEA",
+   "team_a_logo": "https://cdn.nba.com/logos/nba/1610612762/primary/L/logo.svg",
+   "team_b_logo": "https://cdn.nba.com/logos/nba/1610612760/primary/L/logo.svg",
+   "team_a_wins": 3,
+   "team_b_wins": 4,
+   "winner": "Seattle SuperSonics",
+   "round": "Conference Finals",
+   "match_id": "1995-96-1610612760-1610612762",
+   "total_games": 7
+  },
+  {
+   "season": "2000-01",
+   "team_a": "Milwaukee Bucks",
+   "team_b": "Philadelphia 76ers",
+   "team_a_abbreviation": "MIL",
+   "team_b_abbreviation": "PHI",
+   "team_a_logo": "https://cdn.nba.com/logos/nba/1610612749/primary/L/logo.svg",
+   "team_b_logo": "https://cdn.nba.com/logos/nba/1610612755/primary/L/logo.svg",
+   "team_a_wins": 3,
+   "team_b_wins": 4,
+   "winner": "Philadelphia 76ers",
+   "round": "Conference Finals",
+   "match_id": "2000-01-1610612749-1610612755",
+   "total_games": 7
+  },
+  {
+   "season": "2005-06",
+   "team_a": "Miami Heat",
+   "team_b": "Dallas Mavericks",
+   "team_a_abbreviation": "MIA",
+   "team_b_abbreviation": "DAL",
+   "team_a_logo": "https://cdn.nba.com/logos/nba/1610612748/primary/L/logo.svg",
+   "team_b_logo": "https://cdn.nba.com/logos/nba/1610612742/primary/L/logo.svg",
+   "team_a_wins": 4,
+   "team_b_wins": 2,
+   "winner": "Miami Heat",
+   "round": "NBA Finals",
+   "match_id": "2005-06-1610612742-1610612748",
+   "total_games": 6
+  },
+  {
+   "season": "2011-12",
+   "team_a": "Philadelphia 76ers",
+   "team_b": "Chicago Bulls",
+   "team_a_abbreviation": "PHI",
+   "team_b_abbreviation": "CHI",
+   "team_a_logo": "https://cdn.nba.com/logos/nba/1610612755/primary/L/logo.svg",
+   "team_b_logo": "https://cdn.nba.com/logos/nba/1610612741/primary/L/logo.svg",
+   "team_a_wins": 4,
+   "team_b_wins": 2,
+   "winner": "Philadelphia 76ers",
+   "round": "First Round",
+   "match_id": "2011-12-1610612741-1610612755",
+   "total_games": 6
+  },
+  {
+   "season": "2010-11",
+   "team_a": "Miami Heat",
+   "team_b": "Dallas Mavericks",
+   "team_a_abbreviation": "MIA",
+   "team_b_abbreviation": "DAL",
+   "team_a_logo": "https://cdn.nba.com/logos/nba/1610612748/primary/L/logo.svg",
+   "team_b_logo": "https://cdn.nba.com/logos/nba/1610612742/primary/L/logo.svg",
+   "team_a_wins": 2,
+   "team_b_wins": 4,
+   "winner": "Dallas Mavericks",
+   "round": "NBA Finals",
+   "match_id": "2010-11-1610612742-1610612748",
+   "total_games": 6
+  },
+  {
+   "season": "2015-16",
+   "team_a": "Cleveland Cavaliers",
+   "team_b": "Golden State Warriors",
+   "team_a_abbreviation": "CLE",
+   "team_b_abbreviation": "GSW",
+   "team_a_logo": "https://cdn.nba.com/logos/nba/1610612739/primary/L/logo.svg",
+   "team_b_logo": "https://cdn.nba.com/logos/nba/1610612744/primary/L/logo.svg",
+   "team_a_wins": 4,
+   "team_b_wins": 3,
+   "winner": "Cleveland Cavaliers",
+   "round": "NBA Finals",
+   "match_id": "2015-16-1610612739-1610612744",
+   "total_games": 7
+  }
+ ]
+}
