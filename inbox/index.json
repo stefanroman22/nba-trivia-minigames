@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-15T01:29:59.573Z",
+  "updatedAt": "2026-12-15T01:52:39.522Z",
   "items": [
     {
       "id": "i-20261207-let-the-marketing-scout-open-competitor",
@@ -468,6 +468,21 @@
       "updatedAt": "2026-12-15T01:29:11.589Z",
       "state": "open",
       "answer": null,
+      "category": "frontend"
+    },
+    {
+      "id": "i-20261215-ad-placement-map-as-a-design-rule-with",
+      "kind": "held",
+      "ticket": "t-20261208-ad-placement-map-as-a-design-rule-with",
+      "division": "team",
+      "title": "Ad placement map as a design rule, with slots mounted behind the flag",
+      "why": "The ad map as built: one slot on the home page between the games grid and the leaderboard, and one slot on game pages below the whole game area (the how-to-play text counts as the info-button modal). Each slot keeps 150 px clear above and below, measured with the page at the top. Ads stay off. Options: (a) accept it as is and ship to dev; (b) accept it, and also make the 150 px hold while scrolling (hide the feedback button while the ad is on screen, keep the sticky nav from sitting on it), as a follow-up ticket before ads go on; (c) change the map (say where).",
+      "look": "branch review/ad-placement-map-as-a-design",
+      "askedAt": "2026-12-15T01:52:39.522Z",
+      "updatedAt": "2026-12-15T01:52:39.522Z",
+      "state": "open",
+      "answer": null,
+      "priority": "P2",
       "category": "frontend"
     },
     {
