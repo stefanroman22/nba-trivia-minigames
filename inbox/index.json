@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-16T01:39:27.279Z",
+  "updatedAt": "2026-12-16T02:24:09.467Z",
   "items": [
     {
       "id": "i-20261207-let-the-marketing-scout-open-competitor",
@@ -547,6 +547,21 @@
       "open": [],
       "branch": "review/seo-rs-seo-geo-research-idea",
       "rounds": 2
+    },
+    {
+      "id": "i-20261216-marketing-share-result-on-every-game-s",
+      "kind": "held",
+      "ticket": "t-20261215-marketing-share-result-on-every-game-s",
+      "division": "team",
+      "title": "[marketing] \"Share result\" on every game's end screen",
+      "why": "Share result looks right in the 6 games we could play on phone. Tic-Tac-Toe, Who Are Ya? and Career Path couldn't be loaded in the cloud, so nobody has seen their end screen with the third button. Which do you want? (a) Ship it as is, since it's the same button row that's proven elsewhere. (b) Recommended: you or a local run play one solo game of Tic-Tac-Toe and Career Path to the end at 360 width, and it ships after you say it's fine. (c) Ship it for the 6 checked games only and pull the button from those 3 into a follow-up card. That means the button isn't on every game for a while.",
+      "look": "branch review/marketing-share-result-on",
+      "askedAt": "2026-12-16T02:24:09.467Z",
+      "updatedAt": "2026-12-16T02:24:09.467Z",
+      "state": "open",
+      "answer": null,
+      "priority": "P2",
+      "category": "frontend"
     },
     {
       "id": "i-20261207-owner-legal-privacy-page-says-photo",
