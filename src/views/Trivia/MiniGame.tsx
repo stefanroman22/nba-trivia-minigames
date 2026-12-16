@@ -1,4 +1,5 @@
 "use client";
+import type { ReactNode } from 'react';
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -66,7 +67,7 @@ const TEXT_FIELD = "input, textarea, select, [contenteditable]";
 // enforces the lock on the start request).
 const DAILY_STATUS_WAIT_MS = 4000;
 
-function MiniGame() {
+function MiniGame({ children }: { children?: ReactNode }) {
   // Opacity-only idle swap under reduced motion; null (pre-hydration) counts as not reduced (UI-20).
   const swapVariants = useReducedMotionSafe() ? reducedFade : swap;
   const dispatch = useDispatch<AppDispatch>();
@@ -705,6 +706,7 @@ function MiniGame() {
         </div>
         {/* Ad slot (renders nothing while ads are off): below the game, never inside the stage. */}
         <AdSlot placement="game" />
+        {children}
       </main>
     </div>
   );
