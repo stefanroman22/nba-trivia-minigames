@@ -1,7 +1,7 @@
 ---
 id: "t-20261215-marketing-share-result-on-every-game-s"
 title: "[marketing] \"Share result\" on every game's end screen"
-status: "To Do"
+status: "In progress"
 priority: "P2"
 category: "frontend"
 difficulty: "standard"
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "sonnet · medium"
 createdAt: "2026-12-15T05:17:16.959Z"
-updatedAt: "2026-12-15T05:17:16.959Z"
+updatedAt: "2026-12-16T01:39:27.279Z"
 doneAt: ""
 ---
 ## Goal
