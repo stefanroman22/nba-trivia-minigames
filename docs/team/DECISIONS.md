@@ -1486,3 +1486,8 @@ vs standard/sonnet. Sonnet won because the edit is not only two cron lines: the 
 ("daily", "tomorrow's run tries again") and the testers/logic-check docs must be reworded to stay true, and the
 grep-based done-checks need judgment about which "daily" lines (the daily smoke) are out of scope.
 Consequences: held for the owner at review (workflow files); no motion or unknown-cause bug, so no opus.
+
+## 2026-12-16 — Classify: "Share result" on every game's end screen (t-20261215-marketing-share-result-on-every-game-s)
+Context: the daily Wordle and Contexto already have the spoiler-free share helper and ScorePanel's optional share button; the card extends it to every visible game (about 17 renderers) with a builder per result shape, test cases, and a new GM-SHARE-ALL ui-check scenario.
+Decision: standard / sonnet / risk low, plan by sonnet, no design round. Close calls: standard/sonnet vs hard/opus (wide, visible UI). Sonnet won because the pattern exists (ScorePanel onShare, shareResult.ts), the card's scope and done-checks are explicit, nothing touches multiplayer, auth or data, and a plan can name each renderer as a step. Only the ui-check scenario step may need opus if the clipboard driving proves fiddly.
+Consequences: the fix loop escalates if the end-panel layout shifts on a viewport; QA needs the data hosts reachable (see RETRO environment failures), so a cloud run may park at QA.
