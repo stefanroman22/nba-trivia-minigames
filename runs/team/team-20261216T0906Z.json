@@ -1,0 +1,25 @@
+{
+  "id": "team-20261216T0906Z",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-16T09:06:00.000Z",
+  "finishedAt": "2026-12-16T09:40:00.000Z",
+  "status": "ok",
+  "summary": "1 shipped to dev, 0 left in To Do.",
+  "counts": {
+    "shipped": 1,
+    "held": 0,
+    "failed": 0,
+    "leftTodo": 0
+  },
+  "items": [
+    {
+      "title": "[check-bug] GM-contexto-perfect … (ui-check adapters: duplicate player names)",
+      "result": "shipped",
+      "ref": "t-20261216-check-bug-gm-contexto-perfect-gm"
+    }
+  ],
+  "needsOwner": 31,
+  "url": null,
+  "notes": []
+}
