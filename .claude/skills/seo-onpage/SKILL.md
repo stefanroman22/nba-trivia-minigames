@@ -11,7 +11,7 @@ Phase 1 (`seo-indexing`) makes a page eligible; this makes it rank and get click
 ("On-page (phase 2)"), each the area of the same number in `docs/seo/onpage-guide.md` §6 (read the guide's area for
 its examples; this file does not repeat them). References, read per check, never whole: `references/onpage-rules.md`
 (Google's rules, sources, thresholds), `references/copy-examples.md` (the copy rules, before/after copy),
-`references/queries-rules.md` (OP-11: flags → action, the 28-day rule, privacy). The hub `seo` holds the read budget.
+`references/queries-rules.md` (OP-11: flags → action, the window and the 28-day re-check, privacy). The hub `seo` holds the read budget.
 
 ## Inputs
 1. `<runDir>/onpage-summary.md`: line 1 `# seo-onpage: run <runId> · site <site> · <n> urls · <f> failing checks`, one
@@ -109,7 +109,9 @@ with copy for every failing URL (`references/copy-examples.md`).
 - Verify: OP-10. Likes: fast, stable pages on mobile. Dislikes: heavy HTML, layout shifts, slow taps.
 
 ### OP-11 Measurement (area 11)
-- What: every 28 days, the page × query data says which page to rewrite or strengthen.
+- What: the page × query data of the last 90 days says which page to rewrite or strengthen (flags `low-ctr`,
+  `striking`, `cannibal`, `mismatch`) and which searches no page targets (the orphan queries); a change is judged 28
+  days after it is live.
 - How: `<runDir>/queries-summary.md` (PRIVATE) → `references/queries-rules.md`.
 - Verify: no failure of its own; its flags feed the other cards (rule 3). Never a card.
 

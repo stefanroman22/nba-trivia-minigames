@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { emptyLedger } from './lib/ledger.mjs';
 import { validateFindings } from './lib/findings.mjs';
+import { QUERY_DAYS } from './lib/onpage-checks.mjs';
 import { auditRecord, seoLine, seoRecord } from './lib/run-line.mjs';
 import { RESEARCH_REL, SECRET_ENV, agentPrompt, commitOwnerActions, onpageStep, ownerActionsItem, parseArgs, researchGuard, runWeekly, searchConsoleStep } from './run.mjs';
 
@@ -578,11 +579,12 @@ test('searchConsoleStep with pageQuery: gsc-analytics-pq.json (page × query); t
   };
   const r = await searchConsoleStep({ creds: null, urls: [`${SITE}/`], runDir, config: CONFIG, client, pageQuery: true });
   assert.equal(r.error, null);
-  assert.deepEqual(asked, [{ days: 28, dimensions: ['page', 'query'] }]);
+  assert.deepEqual(asked, [{ days: QUERY_DAYS, dimensions: ['page', 'query'] }]);
+  assert.equal(QUERY_DAYS, 90);
   assert.equal(read(path.join(runDir, 'gsc-analytics-pq.json'))[0].keys[1], 'secret nba query');
   assert.ok(!existsSync(path.join(runDir, 'gsc-analytics.json')));
   const md = readFileSync(path.join(runDir, 'gsc-summary.md'), 'utf8');
-  assert.match(md, /page × query: 28 days in gsc-analytics-pq\.json \(private: never uploaded\)/);
+  assert.match(md, /page × query: 90 days in gsc-analytics-pq\.json \(private: never uploaded\)/);
   for (const v of ['31337', '4242', '0.0731', '9.25', 'secret nba query']) assert.ok(!md.includes(v), `${v} in the summary`);
 
   // Without pageQuery: no analytics call, as phase 1, and no page × query file or line.

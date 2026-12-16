@@ -4,6 +4,18 @@
 // export (OP-11).
 //
 //   node scripts/seo/onpage.mjs [--site <url>] [--as <origin>] [--run-dir <dir>] [--analytics <gsc-analytics-pq.json>] [--psi]
+//   node scripts/seo/onpage.mjs --help
+//
+// OP-11 (--analytics, the run's page × query pull over the last 90 days, QUERY_DAYS): per path the flags
+//   low-ctr   position <= 10, >= 30 impressions, CTR below half the median CTR of the pages in its position band (1-3, 4-6, 7-10)
+//   striking  position 8-20, >= 10 impressions
+//   cannibal  one of its queries has impressions on 2+ paths and no path holds more than 80 % of them (every such path)
+//   mismatch  the top query shares no non-stopword with the path's keyword-map primary query
+// and the site-level orphans list: queries with >= 10 impressions that no keyword-map primary or related phrase
+// targets. Words: lowercase, stopwords out, a trailing "s" folded when longer than 3 characters (games → game).
+// Targeted iff (i) every query word is a word of some phrase ("nba trivia online"), or (ii) the query holds all topic
+// words of one phrase, a phrase's words minus "nba" and generic words such as quiz, game, trivia, play ("nba wordle
+// answers" via "nba wordle"). Flags, numbers and query strings go to queries-summary.md only.
 //
 // --as <origin>: --site serves the site as <origin> (a local production build names https://swishquest.com): links on
 // <origin> are read as links on --site (as audit.mjs --as).
@@ -22,7 +34,7 @@ import { RUNS_ROOT, newRunId } from './audit.mjs';
 import { loadConfig } from './lib/config.mjs';
 import { fetcher as makeFetcher, DEFAULT_UA } from './lib/fetcher.mjs';
 import { parseSitemap } from './lib/sitemap.mjs';
-import { NON_GAME_PATHS, OP_AREAS, OP_IDS, checkOnpage, pageSignals, pathOf, queryFlags, sharedSets, uniqueSentences, wordCount } from './lib/onpage-checks.mjs';
+import { NON_GAME_PATHS, OP_AREAS, OP_IDS, QUERY_DAYS, checkOnpage, pageSignals, pathOf, queryFlags, sharedSets, uniqueSentences, wordCount } from './lib/onpage-checks.mjs';
 
 export const KEYWORD_MAP_PATH = fileURLToPath(new URL('./keyword-map.json', import.meta.url));
 export const PSI_URL = 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed';
@@ -227,9 +239,13 @@ export function renderSummary(result) {
 const pct = (x) => `${(x * 100).toFixed(1)} %`;
 const pos = (x) => x.toFixed(1);
 
-/** queries-summary.md (PRIVATE): per path the primary query, the OP-11 flags and the top 5 queries with their numbers. */
+/**
+ * queries-summary.md (PRIVATE): per path the primary query, the OP-11 flags and the top 5 queries with their numbers,
+ * then `## Orphan queries (no keyword-map phrase)` (queryFlags' non-enumerable `orphans`). The only file that prints
+ * the query strings of any flag.
+ */
 export function renderQueries(result) {
-  const lines = [PRIVATE_LINE, '', `# seo-onpage queries: run ${result.runId} · site ${result.site} · Search Analytics page × query, 28 days`, ''];
+  const lines = [PRIVATE_LINE, '', `# seo-onpage queries: run ${result.runId} · site ${result.site} · Search Analytics page × query, ${QUERY_DAYS} days`, ''];
   const entries = Object.entries(result.queries ?? {});
   if (!entries.length) lines.push('No rows.', '');
   for (const [p, q] of entries) {
@@ -242,6 +258,10 @@ export function renderQueries(result) {
       ...q.queries.map((r) => `  - "${r.query}": ${r.impressions} impressions · ${r.clicks} clicks · CTR ${pct(r.ctr)} · position ${pos(r.position)}`),
       '',
     );
+  }
+  if (entries.length) {
+    const orphans = result.queries.orphans ?? [];
+    lines.push('## Orphan queries (no keyword-map phrase)', ...(orphans.length ? orphans.map((o) => `- "${o.query}": ${o.impressions} impressions`) : ['- none']), '');
   }
   return lines.join('\n');
 }
@@ -269,9 +289,19 @@ export function writeOnpage(result, runDir) {
 /** 1 when any check failed, else 0. */
 export const exitCodeFor = (result) => (allFailures(result).length ? 1 : 0);
 
-/** CLI flags → { site, as, runDir, analytics, psi }; throws on an unknown flag or a missing value. */
+/** The usage text of --help: this file's header comment. */
+export function usage() {
+  const head = [];
+  for (const line of readFileSync(fileURLToPath(import.meta.url), 'utf8').split(/\r?\n/)) {
+    if (!line.startsWith('//')) break;
+    head.push(line.replace(/^\/\/ ?/, ''));
+  }
+  return head.join('\n');
+}
+
+/** CLI flags → { site, as, runDir, analytics, psi, help }; throws on an unknown flag or a missing value. */
 export function parseArgs(argv) {
-  const opts = { site: null, as: null, runDir: null, analytics: null, psi: false };
+  const opts = { site: null, as: null, runDir: null, analytics: null, psi: false, help: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const value = () => {
@@ -284,6 +314,7 @@ export function parseArgs(argv) {
     else if (a === '--run-dir') opts.runDir = value();
     else if (a === '--analytics') opts.analytics = value();
     else if (a === '--psi') opts.psi = true;
+    else if (a === '--help' || a === '-h') opts.help = true;
     else throw new Error(`unknown argument ${a}`);
   }
   return opts;
@@ -306,6 +337,7 @@ export async function cli(argv, { log = console.log, err = console.error, env = 
   let analytics = null;
   try {
     opts = parseArgs(argv);
+    if (opts.help) { log(usage()); return 0; }
     if (opts.site && !/^https?:$/.test(new URL(opts.site).protocol)) throw new Error(`--site ${opts.site} is not an http(s) URL`);
     if (opts.as && !/^https?:$/.test(new URL(opts.as).protocol)) throw new Error(`--as ${opts.as} is not an http(s) URL`);
     if (opts.analytics) analytics = readAnalytics(opts.analytics);

@@ -96,9 +96,11 @@ characters", "no word-count target"), so a card cites the threshold as ours and 
 - Source: https://developers.google.com/search/docs/appearance/core-web-vitals
 
 ## OP-11 Measurement loop (area 11)
-- Every 28 days, read the Performance report by page and query and act on it: the flag → action table is
+- Read the Performance report by page and query (the last 90 days) and act on it: the flag → action table is
   `queries-rules.md`.
-- Thresholds (ours): `low-ctr` ≥ 100 impressions and CTR < 2 %; `striking` position 8-20 with ≥ 50 impressions;
-  `mismatch` the top query by impressions shares no non-stopword with the primary query. Never a card itself.
+- Thresholds (ours, for a site of about a dozen pages; `scripts/seo/CHECKS.md` OP-11): `low-ctr` top-10 position,
+  ≥ 30 impressions, CTR below half the median CTR of its position band; `striking` position 8-20 with ≥ 10
+  impressions; `cannibal` one query on 2+ pages, none above 80 % of its impressions; `mismatch` the top query by
+  impressions shares no non-stopword with the primary query; plus the site-level orphan queries. Never a card itself.
 - Source: https://developers.google.com/search/docs/fundamentals/creating-helpful-content (the guide's area 11; the
   report itself is Search Console → Performance → Search results)

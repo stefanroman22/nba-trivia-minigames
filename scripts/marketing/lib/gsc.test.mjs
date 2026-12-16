@@ -36,7 +36,8 @@ test('queries: OP-11 view, lower-case terms, flag keys; private terms skip one-w
   ];
   const q = queries(rows, { '/wordle': { primary: 'nba wordle', related: [] } });
   assert.equal(q.rowCount, 3);
-  assert.deepEqual(q.flags['/wordle'].flags, ['low-ctr', 'striking']);
+  // Position 12.7 is past the top-10 low-ctr rule (and /contexto is alone in its band): striking only.
+  assert.deepEqual(q.flags['/wordle'].flags, ['striking']);
   assert.ok(flagKeys(q.flags).every((k) => /^\/[\w-]*\|[\w-]+$/.test(k)));
   assert.deepEqual(privateTermsOf(q.terms, { '/wordle': { primary: 'nba wordle', related: [] } }), ['nba wordle answer today']);
 });

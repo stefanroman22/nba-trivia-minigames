@@ -7,8 +7,8 @@
 //   2. audit (audit.mjs runAudit) with the previous run's baseline (ledger baselineFrom) → digest.md, results.json, baseline.json
 //   3. Search Console: inspections of the audited URLs, the sitemaps → gsc.json, gsc-summary.md (counts only). --gsc off
 //      or no credentials skips it; no credentials also files the owner action "Set up Search Console access" in
-//      findings.json. With --areas indexing,onpage also Search Analytics page × query → gsc-analytics-pq.json (private:
-//      never the summary, the log, the store or the artifact)
+//      findings.json. With --areas indexing,onpage also Search Analytics page × query (QUERY_DAYS, 90 days) →
+//      gsc-analytics-pq.json (private: never the summary, the log, the store or the artifact)
 //  3b. only with --areas indexing,onpage (phase 2, opt-in): the on-page checks (onpage.mjs) in the run dir, with
 //      gsc-analytics-pq.json when step 3 wrote it → onpage.json, onpage-summary.md, queries-summary.md (private)
 //   4. ledger merge (audit + inspections) → ledger-summary.md
@@ -48,6 +48,7 @@ import { newRunId, runAudit } from './audit.mjs';
 import { cli as indexnowCli } from './indexnow.mjs';
 import { cliClient, leakedQuery, privateQueries, publicPaths, pushFindings } from './board-push.mjs';
 import { allFailures as onpageFailures, cli as onpageCli } from './onpage.mjs';
+import { QUERY_DAYS } from './lib/onpage-checks.mjs';
 import { loadConfig } from './lib/config.mjs';
 import { allFailures, writeDigest } from './lib/digest.mjs';
 import { DEFAULT_UA, fetcher as makeFetcher } from './lib/fetcher.mjs';
@@ -202,7 +203,7 @@ export function gscSummary(inspections, { sitemaps = [], pageQuery = null } = {}
     `- coverage: ${countBy(ok.map((i) => i.coverageState ?? 'none'))}`,
     `- data as of: ${newest ?? 'never'}`,
     `- sitemaps: ${sitemaps.length} listed · errors ${sitemaps.reduce((n, s) => n + s.errors, 0)} · warnings ${sitemaps.reduce((n, s) => n + s.warnings, 0)} · pending ${sitemaps.filter((s) => s.isPending).length}`,
-    ...(pageQuery ? [`- page × query: ${pageQuery.error ? `failed (${pageQuery.error})` : '28 days in gsc-analytics-pq.json (private: never uploaded)'}`] : []),
+    ...(pageQuery ? [`- page × query: ${pageQuery.error ? `failed (${pageQuery.error})` : `${QUERY_DAYS} days in gsc-analytics-pq.json (private: never uploaded)`}`] : []),
     '',
   ].join('\n');
 }
@@ -486,7 +487,7 @@ async function auditStep({ site, runId, runDir, baseline, config }) {
 
 /**
  * Search Console → gsc.json (inspections by URL), gsc-summary.md; with `pageQuery` (--areas indexing,onpage) also
- * gsc-analytics-pq.json, Search Analytics page × query for the on-page step (private). → { inspections, error }
+ * gsc-analytics-pq.json, Search Analytics page × query over QUERY_DAYS for the on-page step (private). → { inspections, error }
  */
 export async function searchConsoleStep({ creds, urls, runDir, config, client, pageQuery = false }) {
   const c = client ?? gscClient({ token: tokenSource(creds), property: config.property, budget: config.inspectBudget });
@@ -495,7 +496,7 @@ export async function searchConsoleStep({ creds, urls, runDir, config, client, p
   for (const u of urls) inspections[u] = await c.inspect(u); // one at a time: well under the 600/min quota
   let pqError = null;
   if (pageQuery) {
-    try { writeJson(path.join(runDir, 'gsc-analytics-pq.json'), await c.analytics({ days: 28, dimensions: ['page', 'query'] })); } catch (e) { pqError = firstLine(e); }
+    try { writeJson(path.join(runDir, 'gsc-analytics-pq.json'), await c.analytics({ days: QUERY_DAYS, dimensions: ['page', 'query'] })); } catch (e) { pqError = firstLine(e); }
   }
   writeJson(path.join(runDir, 'gsc.json'), inspections);
   writeFileSync(path.join(runDir, 'gsc-summary.md'), gscSummary(inspections, { sitemaps, pageQuery: pageQuery ? { error: pqError } : null }));

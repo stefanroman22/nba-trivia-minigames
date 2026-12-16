@@ -26,8 +26,29 @@ export const MIN_RELATED_LINKS = 2;
 export const MIN_ANCHOR_WORDS = 3;
 export const HTML_MAX_BYTES = 250 * 1024;
 export const PSI_LIMITS = { lcp: 2500, tbt: 200, cls: 0.1, inp: 200 };
-export const LOW_CTR = { impressions: 100, ctr: 0.02 };
-export const STRIKING = { from: 8, to: 20, impressions: 50 };
+// OP-11, sized for a site of about a dozen pages (docs/marketing/research/2026-12-07-analytics-growth-ads.md §3.3).
+/** The Search Analytics window (days) of the phase-2 page × query pull (scripts/seo/run.mjs searchConsoleStep). */
+export const QUERY_DAYS = 90;
+/** `low-ctr`: top-10 average position, >= 30 impressions, CTR below `ctrRatio` × the median CTR of its position band. */
+export const LOW_CTR = { impressions: 30, maxPosition: 10, ctrRatio: 0.5 };
+/**
+ * The position bands of `low-ctr`, by the floor of a page's weighted position (3.9 is in 1-3, 10.0 in 7-10). A page
+ * past LOW_CTR.maxPosition is in no band.
+ */
+export const POSITION_BANDS = [{ from: 1, to: 3 }, { from: 4, to: 6 }, { from: 7, to: 10 }];
+/** `striking`: weighted position 8-20 (both ends included), >= 10 impressions. */
+export const STRIKING = { from: 8, to: 20, impressions: 10 };
+/** `cannibal`: a query on 2+ paths is cannibalised when no path holds more than this share of its impressions. */
+export const CANNIBAL_MAX_SHARE = 0.8;
+/** `orphans`: a query needs at least this many impressions (summed over its paths) to be listed. */
+export const ORPHAN_MIN_IMPRESSIONS = 10;
+/**
+ * `orphans`: words that are not a phrase's topic words ("nba", in nearly every phrase, and the map's generic words:
+ * format, audience, time). Normalised like every orphan word (see orphanWords). Rule (ii) of queryFlags' orphan test
+ * needs a phrase's remaining (topic) words, so a phrase made only of these words targets through rule (i) alone.
+ */
+export const ORPHAN_IGNORED = ['nba', 'game', 'games', 'quiz', 'trivia', 'play', 'online', 'free', 'player', 'guess',
+  'today', 'year', 'unlimited', 'multiplayer'];
 
 /** Words a primary query may hold that OP-01/OP-02 do not ask for. */
 const QUERY_IGNORED = ['the', 'a'];
@@ -45,6 +66,8 @@ export const words = (s) => String(s ?? '').toLowerCase().match(/[\p{L}\p{N}]+/g
 export const wordCount = (s) => words(s).length;
 const queryWords = (q) => words(q).filter((w) => !QUERY_IGNORED.includes(w));
 const contentWords = (q) => words(q).filter((w) => !STOPWORDS.includes(w));
+/** `orphans` words: content words, a trailing "s" folded when longer than 3 characters (games → game, mvps → mvp). */
+const orphanWords = (q) => contentWords(q).map((w) => (w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w));
 const quoted = (list) => list.map((w) => `"${w}"`).join(', ');
 /** `u` without query and fragment, for comparing link targets. */
 function bare(u) {
@@ -353,16 +376,53 @@ export function checkOnpage(page, ctx) {
   return failures.sort((a, b) => a.id.localeCompare(b.id));
 }
 
+/** The POSITION_BANDS index of a weighted position, or -1 (no impressions, or past LOW_CTR.maxPosition). */
+function bandOf(position) {
+  if (!(position > 0) || position > LOW_CTR.maxPosition) return -1;
+  const f = Math.floor(position);
+  return POSITION_BANDS.findIndex((b) => f >= b.from && f <= b.to);
+}
+
+/** The median of a non-empty list of numbers (the mean of the two middle ones for an even count). */
+function median(list) {
+  const s = [...list].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+/** A query's grouping key for `cannibal` and `orphans`: lowercased and trimmed ("NBA Quiz " and "nba quiz" are one). */
+const queryKey = (q) => String(q).toLowerCase().trim();
+
 /**
- * OP-11: Search Analytics rows (dimensions page, query; `{ keys: [page, query], clicks, impressions, ctr, position }`)
- * → per path { primary, flags, topQuery, impressions, clicks, ctr, position, queries }. Page totals: impressions and
- * clicks summed, CTR = clicks / impressions, position weighted by impressions. Flags, in this order: `low-ctr`
- * (>= 100 impressions, CTR < 2 %), `striking` (position 8-20, >= 50 impressions), `mismatch` (the top query by
- * impressions shares no non-stopword with the path's primary query; never without a keyword-map entry). `queries`: the
- * top 5 by impressions. The numbers and query strings are private: callers write them to queries-summary.md only.
+ * OP-11: Search Analytics rows (dimensions page, query; `{ keys: [page, query], clicks, impressions, ctr, position }`,
+ * the QUERY_DAYS window) → per path { primary, flags, topQuery, impressions, clicks, ctr, position, queries }. Page
+ * totals: impressions and clicks summed, CTR = clicks / impressions, position weighted by impressions. Flags, in this
+ * order:
+ * - `low-ctr`: position <= 10, >= 30 impressions and a CTR below half the median CTR of the site's pages in the same
+ *   POSITION_BANDS band (1-3, 4-6, 7-10 by the floor of the position). The median is over every page of the band with
+ *   impressions, the page itself included; a band with fewer than 2 pages never flags.
+ * - `striking`: position 8-20 (both included), >= 10 impressions.
+ * - `cannibal`: one of the path's queries (lowercased, trimmed) has impressions on 2 or more paths and no path holds
+ *   more than CANNIBAL_MAX_SHARE (80 %) of them (exactly 80 % flags); every path of that query is flagged. No
+ *   impressions floor.
+ * - `mismatch`: the top query by impressions shares no non-stopword with the path's primary query; never without a
+ *   keyword-map entry.
+ * `queries`: the path's top 5 by impressions.
+ *
+ * The result also carries `orphans`, a NON-ENUMERABLE property (Object.keys, Object.entries and JSON.stringify see the
+ * paths only, as every consumer that walks the result expects): the queries with >= ORPHAN_MIN_IMPRESSIONS impressions
+ * summed over their paths that no keyword-map `primary` or `related` phrase targets. Words: lowercase letters/digits
+ * minus STOPWORDS, a trailing "s" folded away when longer than 3 characters. MAPWORDS = the words of every phrase;
+ * a phrase's topic words = its words minus ORPHAN_IGNORED (may be none). A query is targeted iff (i) every one of its
+ * words is in MAPWORDS ("nba trivia online", "nba logos"), or (ii) some phrase has topic words and the query holds all
+ * of them ("nba wordle answers" through "nba wordle"). As [{ query, impressions }] (the lowercased query) sorted by
+ * impressions descending, then query. Pure, no I/O. The numbers and query strings are private: callers write them to
+ * queries-summary.md only.
  *
  * @param {{ keys: string[], clicks: number, impressions: number, ctr: number, position: number }[]} rows
- * @param {Record<string, { primary: string }>} keywordMap
+ * @param {Record<string, { primary: string, related?: string[] }>} keywordMap
+ * @returns {Record<string, { primary: string|null, flags: string[], topQuery: string|null, impressions: number,
+ *   clicks: number, ctr: number, position: number, queries: object[] }> & { readonly orphans: { query: string, impressions: number }[] }}
  */
 export function queryFlags(rows, keywordMap) {
   const byPath = new Map();
@@ -374,23 +434,67 @@ export function queryFlags(rows, keywordMap) {
     if (!byPath.has(p)) byPath.set(p, []);
     byPath.get(p).push({ query, impressions: Number(r.impressions) || 0, clicks: Number(r.clicks) || 0, ctr: Number(r.ctr) || 0, position: Number(r.position) || 0 });
   }
-  const out = {};
-  for (const p of [...byPath.keys()].sort()) {
+
+  // Page totals first: low-ctr compares each page with the others of its band.
+  const pages = [...byPath.keys()].sort().map((p) => {
     const qs = byPath.get(p).sort((a, b) => b.impressions - a.impressions || b.clicks - a.clicks || a.query.localeCompare(b.query));
     const impressions = qs.reduce((n, q) => n + q.impressions, 0);
     const clicks = qs.reduce((n, q) => n + q.clicks, 0);
     const ctr = impressions ? clicks / impressions : 0;
     const position = impressions ? qs.reduce((n, q) => n + q.position * q.impressions, 0) / impressions : 0;
+    return { p, qs, impressions, clicks, ctr, position, band: impressions ? bandOf(position) : -1 };
+  });
+  const bandCtrs = POSITION_BANDS.map((_, i) => pages.filter((x) => x.band === i).map((x) => x.ctr));
+
+  // Per query (lowercased): impressions by path.
+  const byQuery = new Map();
+  for (const { p, qs } of pages) {
+    for (const q of qs) {
+      const k = queryKey(q.query);
+      if (!byQuery.has(k)) byQuery.set(k, new Map());
+      const m = byQuery.get(k);
+      m.set(p, (m.get(p) ?? 0) + q.impressions);
+    }
+  }
+  const cannibalPaths = new Set();
+  for (const m of byQuery.values()) {
+    const shown = [...m].filter(([, n]) => n > 0);
+    if (shown.length < 2) continue;
+    const total = shown.reduce((n, [, i]) => n + i, 0);
+    if (Math.max(...shown.map(([, i]) => i)) / total <= CANNIBAL_MAX_SHARE) for (const [p] of shown) cannibalPaths.add(p);
+  }
+
+  const out = {};
+  for (const { p, qs, impressions, clicks, ctr, position, band } of pages) {
     const primary = keywordMap?.[p]?.primary ?? null;
     const topQuery = qs[0]?.query ?? null;
     const flags = [];
-    if (impressions >= LOW_CTR.impressions && ctr < LOW_CTR.ctr) flags.push('low-ctr');
+    if (band >= 0 && impressions >= LOW_CTR.impressions && bandCtrs[band].length >= 2
+      && ctr < LOW_CTR.ctrRatio * median(bandCtrs[band])) flags.push('low-ctr');
     if (position >= STRIKING.from && position <= STRIKING.to && impressions >= STRIKING.impressions) flags.push('striking');
+    if (cannibalPaths.has(p)) flags.push('cannibal');
     if (primary && topQuery) {
       const want = contentWords(primary);
       if (!contentWords(topQuery).some((w) => want.includes(w))) flags.push('mismatch');
     }
     out[p] = { primary, flags, topQuery, impressions, clicks, ctr, position, queries: qs.slice(0, 5) };
   }
+
+  // Targeted iff (i) every query word is a keyword-map word, or (ii) the query holds all topic words of some phrase.
+  const phrases = Object.values(keywordMap ?? {})
+    .flatMap((v) => [v?.primary, ...(Array.isArray(v?.related) ? v.related : [])])
+    .map((phrase) => orphanWords(phrase));
+  const mapWords = new Set(phrases.flat());
+  const ignored = new Set(orphanWords(ORPHAN_IGNORED.join(' ')));
+  const topics = phrases.map((ws) => ws.filter((w) => !ignored.has(w))).filter((ws) => ws.length);
+  const targeted = (query) => {
+    const ws = orphanWords(query);
+    return ws.every((w) => mapWords.has(w)) || topics.some((t) => t.every((w) => ws.includes(w)));
+  };
+  const orphans = [...byQuery]
+    .map(([query, m]) => ({ query, impressions: [...m.values()].reduce((n, i) => n + i, 0) }))
+    .filter((o) => o.impressions >= ORPHAN_MIN_IMPRESSIONS && !targeted(o.query))
+    .sort((a, b) => b.impressions - a.impressions || a.query.localeCompare(b.query));
+  Object.defineProperty(out, 'orphans', { value: orphans, enumerable: false });
   return out;
 }

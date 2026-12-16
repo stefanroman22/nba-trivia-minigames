@@ -7,8 +7,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { OP_IDS, pageSignals, sharedSets, uniqueSentences, wordCount, checkOnpage, queryFlags } from './lib/onpage-checks.mjs';
-import { cli, loadKeywordMap, runOnpage, PRIVATE_LINE } from './onpage.mjs';
+import { OP_IDS, pageSignals, sharedSets, uniqueSentences, wordCount, checkOnpage, queryFlags, QUERY_DAYS } from './lib/onpage-checks.mjs';
+import { cli, loadKeywordMap, renderQueries, runOnpage, PRIVATE_LINE } from './onpage.mjs';
 
 const FIXTURES = fileURLToPath(new URL('./fixtures/onpage/', import.meta.url));
 const fixture = (name) => readFileSync(path.join(FIXTURES, name), 'utf8');
@@ -207,7 +207,7 @@ test('the home page is held to OP-01..04, 08, 09, 10 but not to the game-only ru
   assert.match(failures[0].evidence, /H1/);
 });
 
-test('queryFlags: low-ctr, striking, mismatch per path, top query by impressions', () => {
+test('queryFlags: striking, mismatch per path, top query by impressions (position 12 is outside the top-10 low-ctr rule)', () => {
   const rows = [
     { keys: [`${S}/wordle`, 'nba wordle'], clicks: 1, impressions: 150, ctr: 0.0067, position: 12.0 },
     { keys: [`${S}/wordle`, 'nba wordle unlimited'], clicks: 0, impressions: 30, ctr: 0, position: 18.0 },
@@ -216,14 +216,171 @@ test('queryFlags: low-ctr, striking, mismatch per path, top query by impressions
     { keys: [`${S}/contexto`, 'nba contexto'], clicks: 0, impressions: 10, ctr: 0, position: 40 },
   ];
   const q = queryFlags(rows, KEYWORDS);
-  assert.deepEqual(q['/wordle'].flags, ['low-ctr', 'striking']);
+  assert.deepEqual(q['/wordle'].flags, ['striking']);
   assert.equal(q['/wordle'].topQuery, 'nba wordle');
   assert.deepEqual(q['/career-path'].flags, ['mismatch']);
   assert.equal(q['/career-path'].topQuery, 'basketball journeyman game');
   assert.deepEqual(q['/contexto'].flags, []);
   assert.equal(q['/wordle'].impressions, 180);
+  assert.equal(q['/wordle'].position, 13);
   assert.equal(q['/wordle'].queries[0].query, 'nba wordle');
   assert.equal(q['/wordle'].primary, 'nba wordle');
+  assert.deepEqual(Object.keys(q['/wordle']), ['primary', 'flags', 'topQuery', 'impressions', 'clicks', 'ctr', 'position', 'queries']);
+  assert.equal(QUERY_DAYS, 90);
+});
+
+/** One page × query row (invented queries; paths off the keyword map unless a test says otherwise). */
+const row = (p, query, impressions, clicks, position) => ({ keys: [`${S}${p}`, query], clicks, impressions, ctr: impressions ? clicks / impressions : 0, position });
+const flagsOf = (rows, map = {}) => Object.fromEntries(Object.entries(queryFlags(rows, map)).map(([p, v]) => [p, v.flags]));
+
+test('queryFlags striking: position 8-20 (both ends), >= 10 impressions', () => {
+  const f = flagsOf([
+    row('/imp-9', 'hoops quiz one', 9, 0, 12),
+    row('/imp-10', 'hoops quiz two', 10, 0, 12),
+    row('/pos-7-99', 'hoops quiz three', 10, 0, 7.99),
+    row('/pos-8', 'hoops quiz four', 10, 0, 8),
+    row('/pos-20', 'hoops quiz five', 10, 0, 20),
+    row('/pos-20-01', 'hoops quiz six', 10, 0, 20.01),
+  ]);
+  assert.deepEqual(f, { '/imp-10': ['striking'], '/imp-9': [], '/pos-20': ['striking'], '/pos-20-01': [], '/pos-7-99': [], '/pos-8': ['striking'] });
+});
+
+test('queryFlags low-ctr by band: position 10 flags and 10.01 does not; impressions 29 do not, 30 do', () => {
+  // Band 7-10: /b and /c at CTR 10 %, median 10 %, half 5 %; /a at CTR 0.
+  const at = (position) => flagsOf([row('/a', 'hoops quiz one', 100, 0, position), row('/b', 'hoops quiz two', 100, 10, 9), row('/c', 'hoops quiz three', 100, 10, 9)])['/a'];
+  assert.deepEqual(at(10), ['low-ctr', 'striking']);
+  assert.deepEqual(at(10.01), ['striking']);
+  // Band 4-6: CTRs 0, 10 %, 10 % → median 10 %; the page with 30 impressions flags, with 29 it does not.
+  const imp = (n) => flagsOf([row('/a', 'hoops quiz one', n, 0, 5), row('/b', 'hoops quiz two', 100, 10, 5), row('/c', 'hoops quiz three', 100, 10, 5)])['/a'];
+  assert.deepEqual(imp(30), ['low-ctr']);
+  assert.deepEqual(imp(29), []);
+});
+
+test('queryFlags low-ctr by band: a CTR exactly at half the band median does not flag, just under does', () => {
+  // Band 1-3: CTRs x, 10 %, 20 % → median 10 %, half 5 %.
+  const ctr = (impressions, clicks) => flagsOf([row('/a', 'hoops quiz one', impressions, clicks, 2), row('/b', 'hoops quiz two', 100, 10, 2), row('/c', 'hoops quiz three', 100, 20, 2)]);
+  assert.deepEqual(ctr(100, 5)['/a'], []);
+  assert.deepEqual(ctr(1000, 49), { '/a': ['low-ctr'], '/b': [], '/c': [] });
+});
+
+test('queryFlags low-ctr by band: pages are compared with their own band only; a lone page in a band never flags', () => {
+  // Bands 1-3 (10 %, 12 %) and 7-10 (1 %, 1.2 %): neither band has a page under half its own median. Against the
+  // site-wide median (5.6 %) /c and /d would flag.
+  const f = flagsOf([row('/a', 'hoops quiz one', 100, 10, 2), row('/b', 'hoops quiz two', 100, 12, 2), row('/c', 'hoops quiz three', 1000, 10, 8), row('/d', 'hoops quiz four', 1000, 12, 8)]);
+  for (const p of ['/a', '/b', '/c', '/d']) assert.ok(!f[p].includes('low-ctr'), `${p}: ${f[p]}`);
+  // One page per band: /a (CTR 0, band 1-3) is never compared with /b (band 4-6).
+  assert.deepEqual(flagsOf([row('/a', 'hoops quiz one', 100, 0, 2), row('/b', 'hoops quiz two', 100, 20, 5)]), { '/a': [], '/b': [] });
+});
+
+test("queryFlags low-ctr by band: a page's own CTR counts in its band median", () => {
+  // /a 4 %, /b 10 %: median 7 % with /a, half 3.5 %, so /a does not flag (without /a the median would be 10 % and it would).
+  assert.deepEqual(flagsOf([row('/a', 'hoops quiz one', 100, 4, 3), row('/b', 'hoops quiz two', 100, 10, 3)])['/a'], []);
+  assert.deepEqual(flagsOf([row('/a', 'hoops quiz one', 100, 3, 3), row('/b', 'hoops quiz two', 100, 10, 3)])['/a'], ['low-ctr']);
+});
+
+test('queryFlags cannibal: share 0.8 flags every path of the query, 0.81 none; one path never; case folds; others untouched', () => {
+  const other = row('/c', 'some other hoops thing', 50, 0, 30);
+  assert.deepEqual(flagsOf([row('/a', 'hoops riddle', 80, 0, 30), row('/b', 'hoops riddle', 20, 0, 30), other]), { '/a': ['cannibal'], '/b': ['cannibal'], '/c': [] });
+  assert.deepEqual(flagsOf([row('/a', 'hoops riddle', 81, 0, 30), row('/b', 'hoops riddle', 19, 0, 30), other]), { '/a': [], '/b': [], '/c': [] });
+  assert.deepEqual(flagsOf([row('/a', 'hoops riddle', 100, 0, 30)]), { '/a': [] });
+  assert.deepEqual(flagsOf([row('/a', 'Hoops Riddle', 50, 0, 30), row('/b', 'hoops riddle ', 50, 0, 30), other]), { '/a': ['cannibal'], '/b': ['cannibal'], '/c': [] });
+  // A path with no impressions for the query is not involved.
+  assert.deepEqual(flagsOf([row('/a', 'hoops riddle', 100, 0, 30), row('/b', 'hoops riddle', 0, 0, 0)]), { '/a': [], '/b': [] });
+});
+
+test('queryFlags flag order: low-ctr, striking, cannibal, mismatch', () => {
+  const q = queryFlags([row('/wordle', 'zz hoops riddle', 60, 0, 9), row('/career-path', 'zz hoops riddle', 40, 10, 9)], KEYWORDS);
+  assert.deepEqual(q['/wordle'].flags, ['low-ctr', 'striking', 'cannibal', 'mismatch']);
+  assert.deepEqual(q['/career-path'].flags, ['striking', 'cannibal', 'mismatch']);
+});
+
+test('queryFlags orphans: >= 10 impressions over all paths, not targeted by a keyword-map phrase, sorted, not enumerable', () => {
+  const q = queryFlags([
+    row('/a', 'hoops riddle', 9, 0, 30),
+    row('/a', 'zebra dunk', 10, 0, 30),
+    row('/a', 'alpha dunk', 10, 0, 30),
+    row('/b', 'nba zebra', 15, 0, 30),
+    row('/a', 'nba grid zebra', 40, 0, 30),
+    row('/a', 'NBA Hoops Riddle', 6, 0, 30),
+    row('/b', 'nba hoops riddle', 6, 0, 30),
+  ], KEYWORDS);
+  // 9 impressions: not listed; "nba zebra" has a word no phrase has and no phrase's topic words: an orphan; "nba grid
+  // zebra" holds the topic word of "nba grid": targeted; the two spellings of one query add up to 12.
+  assert.deepEqual(q.orphans, [
+    { query: 'nba zebra', impressions: 15 },
+    { query: 'nba hoops riddle', impressions: 12 },
+    { query: 'alpha dunk', impressions: 10 },
+    { query: 'zebra dunk', impressions: 10 },
+  ]);
+  assert.deepEqual(Object.keys(q), ['/a', '/b']);
+  assert.equal(Object.entries(q).length, 2);
+  assert.ok(!JSON.stringify(q).includes('orphans'));
+  assert.equal(Object.getOwnPropertyDescriptor(q, 'orphans').enumerable, false);
+  assert.deepEqual(queryFlags([], KEYWORDS).orphans, []);
+  // A primary phrase's topic words target too ("nba contexto").
+  assert.deepEqual(queryFlags([row('/a', 'contexto zebra', 50, 0, 30)], KEYWORDS).orphans, []);
+  // Generic keyword-map words (quiz, game, trivia, ...) are not topic words: with a word no phrase has, a query sharing
+  // only those is an orphan; "zebra logo game" holds "logo", the topic word of "guess the nba logo".
+  assert.deepEqual(queryFlags([
+    row('/a', 'nba zebra quiz', 20, 0, 30),
+    row('/a', 'zebra hoops game trivia', 30, 0, 30),
+    row('/a', 'zebra logo game', 40, 0, 30),
+  ], KEYWORDS).orphans, [{ query: 'zebra hoops game trivia', impressions: 30 }, { query: 'nba zebra quiz', impressions: 20 }]);
+});
+
+/** The orphan queries among `queries` (50 impressions each, one invented path) under keyword map `m`. */
+const orphansOf = (queries, m = KEYWORDS) => queryFlags(queries.map((q) => row('/', q, 50, 0, 5)), m).orphans.map((o) => o.query).sort();
+
+test('queryFlags orphans (i): a query whose every word is a keyword-map word is targeted (committed keyword map)', () => {
+  // Every word of these is a word of some phrase of keyword-map.json (games/logos/players fold to game/logo/player).
+  const targeted = ['nba trivia games', 'nba trivia game', 'nba trivia quiz', 'nba trivia online', 'play nba trivia',
+    'nba quiz', 'nba quiz games', 'free nba games online', 'guess the nba player', 'nba logos', 'nba logo quiz'];
+  assert.deepEqual(orphansOf(targeted), []);
+});
+
+test('queryFlags orphans (ii): a query holding every topic word of one phrase is targeted (committed keyword map)', () => {
+  // "nba wordle" (topic word wordle) and "nba grid" (grid): the extra word no phrase has does not matter.
+  assert.deepEqual(orphansOf(['nba wordle answers', 'nba immaculate grid']), []);
+});
+
+test('queryFlags orphans: a word no phrase has and no phrase\'s full topic words make an orphan (committed keyword map)', () => {
+  const orphans = ['nba draft trivia', 'nba draft trivia quiz', 'nba trivia questions', 'nba zebra quiz',
+    // "career" without "path" (nba career path quiz), "win" without "would" (who would win nba), "five" without
+    // "starting" (nba starting five quiz): part of a phrase's topic words is not enough.
+    'nba career stats', 'nba win totals', 'nba top five players'];
+  assert.deepEqual(orphansOf(orphans), [...orphans].sort());
+});
+
+test('queryFlags orphans: the rule on a fixture map (plural folding, phrases without topic words, ignored words)', () => {
+  const map = { '/': { primary: 'nba hoops games', related: ['nba hoops quiz'] }, '/zebra': { primary: 'zebra fans quiz' } };
+  // (i): all words are map words, from one phrase or several; "game"/"fan" fold with "games"/"fans" both ways.
+  assert.deepEqual(orphansOf(['nba hoops', 'nba hoop game', 'nba quiz', 'zebra fan', 'hoops zebra games'], map), []);
+  // (ii): "nba hoops games" minus the ignored nba/games leaves the topic word "hoop"; "draft" does not matter.
+  assert.deepEqual(orphansOf(['hoops draft'], map), []);
+  // "nba fan" is an orphan here: "fan" is no word of this map ("fans" folds only with the map's own "fans").
+  assert.deepEqual(orphansOf(['nba fan', 'nba draft games'], { '/': { primary: 'nba hoops games' } }), ['nba draft games', 'nba fan']);
+  // (ii) needs every topic word: "zebra fans quiz" has zebra and fan; "zebra draft" holds only one.
+  assert.deepEqual(orphansOf(['zebra draft', 'draft zebra fans'], map), ['zebra draft']);
+  // A phrase of ignored words only has no topic words: it targets through (i) alone.
+  assert.deepEqual(orphansOf(['nba trivia games draft'], { '/': { primary: 'nba trivia games' } }), ['nba trivia games draft']);
+  // "mvps" (4 characters) folds to "mvp"; a 3-character word keeps its "s" ("bus" stays "bus", so "bu" is no map word).
+  assert.deepEqual(orphansOf(['nba mvps', 'nba bu'], { '/': { primary: 'nba mvp bus' } }), ['nba bu']);
+});
+
+test('renderQueries: the orphan section is printed into queries-summary.md only, 90-day header', () => {
+  const queries = queryFlags([row('/a', 'zebra dunk', 10, 0, 30), row('/wordle', 'nba wordle', 40, 4, 5)], KEYWORDS);
+  const md = renderQueries({ runId: 'r1', site: S, queries });
+  assert.match(md, /page × query, 90 days$/m);
+  assert.match(md, /^## Orphan queries \(no keyword-map phrase\)\n- "zebra dunk": 10 impressions$/m);
+  const none = renderQueries({ runId: 'r1', site: S, queries: queryFlags([row('/wordle', 'nba wordle', 40, 4, 5)], KEYWORDS) });
+  assert.match(none, /^## Orphan queries \(no keyword-map phrase\)\n- none$/m);
+});
+
+test('--help prints the usage with the 90-day window and the four flags, exit 0', async () => {
+  const io = capture();
+  assert.equal(await cli(['--help'], { ...io, fetcher: fakeFetcher(), env: {} }), 0);
+  const text = io.lines.join('\n');
+  for (const w of ['90 days', 'striking', 'low-ctr', 'cannibal', 'orphans', 'mismatch']) assert.ok(text.includes(w), w);
 });
 
 // ---------------------------------------------------------------- the run, on a fake site (no network)
@@ -293,9 +450,10 @@ test('--analytics writes the private queries-summary.md; no value or query strin
   assert.equal(PRIVATE_LINE, 'PRIVATE: do not copy into REPORT.md, owner-actions.md, a ticket or logs');
   assert.match(queries, new RegExp(SECRET_QUERY));
   assert.match(queries, /4321/);
-  assert.match(queries, /low-ctr/);
+  assert.match(queries, /striking/);
+  assert.ok(queries.includes(`## Orphan queries (no keyword-map phrase)\n- "${SECRET_QUERY}": 4321 impressions`));
   const publicText = [readFileSync(path.join(dir, 'onpage-summary.md'), 'utf8'), readFileSync(path.join(dir, 'onpage.json'), 'utf8'), ...io.lines].join('\n');
-  for (const secret of [SECRET_QUERY, 'nba career path"', '4321', '9.87', '5.55', '0.0909', 'low-ctr', 'striking', 'mismatch']) {
+  for (const secret of [SECRET_QUERY, 'nba career path"', '4321', '9.87', '5.55', '0.0909', 'low-ctr', 'striking', 'cannibal', 'mismatch', 'orphan', 'Orphan']) {
     assert.ok(!publicText.includes(secret), `public output carries "${secret}"`);
   }
 });
