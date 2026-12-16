@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-16T05:23:05.782Z",
+  "updatedAt": "2026-12-16T05:23:10.543Z",
   "divisions": {
     "checks": [
       {
@@ -1329,6 +1329,31 @@
       }
     ],
     "testers": [
+      {
+        "id": "testers-20261216T0517Z",
+        "division": "testers",
+        "name": "smoke-daily",
+        "startedAt": "2026-12-16T05:17:03.550Z",
+        "finishedAt": "2026-12-16T05:23:10.226Z",
+        "status": "ok",
+        "summary": "The daily smoke test found 1 failing check.",
+        "counts": {
+          "failing": 1,
+          "filed": 0,
+          "known": 0,
+          "passingAgain": 0
+        },
+        "items": [
+          {
+            "title": "GM-contexto-perfect",
+            "result": "failed",
+            "ref": ""
+          }
+        ],
+        "needsOwner": 0,
+        "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/49724968812",
+        "notes": []
+      },
       {
         "id": "testers-20261215T0859Z",
         "division": "testers",
