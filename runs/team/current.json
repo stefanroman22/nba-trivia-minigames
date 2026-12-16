@@ -1,0 +1,8 @@
+{
+  "notes": [
+    {
+      "at": "2026-12-16T02:24:30.462Z",
+      "text": "setup script missing: deps installed in-run; symlinked node_modules breaks the Turbopack build in worktrees, so use a real npm ci per worktree"
+    }
+  ]
+}
