@@ -1,7 +1,7 @@
 ---
 id: "t-20261215-marketing-search-console-query-flags"
 title: "[marketing] Search Console query flags sized for a small site, plus cannibalisation and query-without-page"
-status: "In progress"
+status: "QA"
 priority: "P2"
 category: "pipeline"
 difficulty: "standard"
@@ -10,11 +10,11 @@ source: "marketing fp:[mkt-seo-onpage-flags] run:20261215-0516-mkt"
 needsOwner: false
 paused: false
 attempts: 0
-branch: ""
-commit: ""
-model: "sonnet · medium"
+branch: "team/marketing-search-console"
+commit: "5bb1fef2d72b83705c7f370c82efe14249f42f1f"
+model: "opus · medium · plan sonnet"
 createdAt: "2026-12-15T05:17:15.418Z"
-updatedAt: "2026-12-16T01:08:14.404Z"
+updatedAt: "2026-12-16T01:28:50.727Z"
 doneAt: ""
 ---
 ## Goal
