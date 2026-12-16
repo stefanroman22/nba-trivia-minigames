@@ -168,6 +168,56 @@ export const syntheticNames = (count = 20) => Array.from({ length: count }, (_, 
 /** src/utils/answerMatch.ts normalizeAnswer. */
 export const normAnswer = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’.,-]/g, '').replace(/\s+/g, ' ').trim();
 
+/** src/utils/answerMatch.ts nameKey: normalizeAnswer without spaces (a space typed for an apostrophe, hyphen or dot still matches). */
+const nameKey = (s) => normAnswer(s).replace(/\s+/g, '');
+
+const NAME_SUFFIX = /\s+(jr|sr|ii|iii|iv|v)\.?$/i;
+/** src/utils/questions.ts withoutSuffix: "Bobby Portis Jr." → "Bobby Portis", or null when the name carries no suffix. */
+const withoutSuffix = (name) => (NAME_SUFFIX.test(name) ? name.replace(NAME_SUFFIX, '') : null);
+
+/**
+ * src/utils/questions.ts buildNameLookup(names).resolveIds over the captured autocomplete list: typed text → every id it
+ * means, by precedence. An exact full name or alias wins outright ("Gary Payton" is only Gary Payton, never Gary Payton II;
+ * two Eddie Johnsons are both ids), else the suffix-less match ("Bobby Portis" → "Bobby Portis Jr."), else the text without
+ * a suffix the name does not carry ("Mike Conley Jr"). Pair it with pickGuessId to choose among the ids.
+ * → (text) => number[]
+ */
+export function lookupIds(names) {
+  const exact = new Map();
+  const loose = new Map();
+  const add = (m, key, id) => {
+    if (!key) return;
+    const ids = m.get(key);
+    if (!ids) m.set(key, [id]);
+    else if (!ids.includes(id)) ids.push(id);
+  };
+  for (const n of names) {
+    add(exact, nameKey(n.full_name), n.id);
+    for (const a of n.aliases || []) add(exact, nameKey(a), n.id);
+    for (const s of [n.full_name, ...(n.aliases || [])]) {
+      const bare = withoutSuffix(s);
+      if (bare) add(loose, nameKey(bare), n.id);
+    }
+  }
+  return (guess) => {
+    const key = nameKey(guess);
+    const hit = exact.get(key) ?? loose.get(key);
+    if (hit && hit.length) return [...hit];
+    const bare = withoutSuffix(String(guess).trim());
+    return bare ? [...(exact.get(nameKey(bare)) ?? [])] : [];
+  };
+}
+
+/**
+ * src/utils/questions.ts pickGuessId: which of a typed name's players (lookupIds) a guess means: the target when it is one
+ * of them (the mystery is the second of two Eddie Johnsons), else the first one `accept` allows (every one by default),
+ * else null.
+ */
+export function pickGuessId(ids, targetId, accept) {
+  if (targetId != null && ids.includes(targetId)) return targetId;
+  return ids.find((id) => !accept || accept(id)) ?? null;
+}
+
 /** A pool value different from `right` (normalised like src/utils/answerMatch.ts), for a wrong guess. */
 export function wrongFrom(values, right) {
   const r = normAnswer(right);

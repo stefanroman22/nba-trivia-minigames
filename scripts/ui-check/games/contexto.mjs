@@ -17,30 +17,18 @@
 // Right answer: the question payload `{ schema, game: 'contexto', qid, day, secret, ranking: [[person_id, rank], …] }`
 // the page received (dev questions store / prod manifest-v3 host; online the round the relay dealt, helpers payloads):
 // the secret AND the whole ranking are in the captured data. Fallback: fiber — Contexto props `gameInfo[0]`. The typed text must resolve through the game's own name
-// lookup (the captured autocomplete list, first claim wins); the secret is typed only when its text resolves to it.
-// Misses are players ranked 20 / 80 / 400 / 5 … in the ranking whose name resolves to themselves; never repeated.
+// lookup (the captured autocomplete list: resolveIds, then pickGuessId prefers the round's secret, so a secret that shares its name with
+// another player is still typed); the secret is typed only when pickGuessId(resolveIds(text), secret) is the secret.
+// Misses are players ranked 20 / 80 / 400 / 5 … in the ranking whose name resolves to exactly themselves (never an ambiguous
+// name, so a miss can not turn into the secret or a namesake); never repeated.
 import { L } from '../lib/pagemap.mjs';
-import { answerFrom, capNames, fiberRound, nextTurn, normAnswer, payloads, shellIsOver, typeAndConfirm } from './helpers.mjs';
+import { answerFrom, capNames, fiberRound, lookupIds, nextTurn, normAnswer, payloads, pickGuessId, shellIsOver, typeAndConfirm } from './helpers.mjs';
 
 const MAX_SCORE = 350; // src/utils/gameScoring.ts contextoScore
 const scoreFor = (guesses) => Math.max(100, MAX_SCORE - 10 * Math.max(0, guesses - 10));
 const bucket = (rank) => (rank <= 25 ? 'good' : rank <= 100 ? 'brand' : 'bad');
 /** Ranks the misses aim for (clamped to the pool): one per colour bucket first. */
 const TARGETS = [20, 80, 400, 5, 150, 40, 700, 10, 250, 60];
-
-/** utils/questions.ts buildNameLookup(names).toId over the captured list. */
-function lookupOf(names) {
-  const toId = new Map();
-  for (const n of names) {
-    const canon = normAnswer(n.full_name);
-    if (canon && !toId.has(canon)) toId.set(canon, n.id);
-    for (const a of n.aliases || []) {
-      const k = normAnswer(a);
-      if (k && !toId.has(k)) toId.set(k, n.id);
-    }
-  }
-  return (guess) => toId.get(normAnswer(guess)) ?? null;
-}
 
 /** Guess rows so far; null once the solve row is up (the game is ending: nextTurn waits for the end). */
 const readState = (page) => page.evaluate(() => {
@@ -95,7 +83,7 @@ export default {
     if (!st.key) st.key = (await nextTurn(page, keyOf, null, shellIsOver)).key;
     if (!st.q) {
       st.names = await capNames(ctx);
-      st.toId = lookupOf(st.names);
+      st.resolve = lookupIds(st.names);
       st.tried = new Set();
       st.guesses = 0;
       st.q = await answerFrom(ctx, 'the secret player',
@@ -113,13 +101,14 @@ export default {
     const { secret } = st.q;
     let guess, truth, rank;
     if (correct) {
-      guess = [secret.full_name, ...(secret.aliases || [])].find((c) => st.toId(c) === secret.person_id);
+      const inRanking = new Set(st.q.ranking.map((e) => e[0]));
+      guess = [secret.full_name, ...(secret.aliases || [])].find((c) => pickGuessId(st.resolve(c), secret.person_id, (id) => inRanking.has(id)) === secret.person_id);
       if (guess == null) throw new Error(`contexto: no text resolves to the secret (${secret.full_name}) in the game's name lookup`);
       rank = 1;
     } else {
       const want = Math.min(TARGETS[st.guesses % TARGETS.length], st.ranks.length);
       const nameOf = new Map(st.names.map((n) => [n.id, n.full_name]));
-      const ok = ([pid, r]) => r > 1 && !st.tried.has(pid) && nameOf.has(pid) && st.toId(nameOf.get(pid)) === pid;
+      const ok = ([pid, r]) => r > 1 && !st.tried.has(pid) && nameOf.has(pid) && ((ids) => ids.length === 1 && ids[0] === pid)(st.resolve(nameOf.get(pid)));
       const pick = st.ranks.find((e) => e[1] >= want && ok(e)) || st.ranks.find(ok);
       if (!pick) throw new Error('contexto: no resolvable non-secret player in the captured ranking and names list');
       st.tried.add(pick[0]);

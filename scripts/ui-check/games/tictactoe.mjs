@@ -9,12 +9,14 @@
 // Right answers: the question payload `{ schema, game: 'tictactoe', qid, rows, cols, valid: [9 × person_id[]] }` the
 // page received (dev questions store / prod manifest-v3 host) — the payload whose criteria labels equal the ones on the
 // board. `valid[cell]` lists every player that fits the cell, so `perfect` is derivable: a one-player-per-cell matching
-// (augmenting paths) over players whose name resolves, through the game's own name lookup (captured autocomplete list,
-// first claim wins), to themselves. Fallback: fiber — TicTacToe props `gameInfo[0]`. No matching of nine → noTruth().
-// Misses: a player outside `valid[cell]` ("doesn't fit"), a synthetic name ("Not in our player index"), a solved
-// player in another cell ("already used"): all guaranteed by the data, never guessed.
+// (augmenting paths) over players whose name, typed into their cell, makes the game claim them: the game's own rule
+// (TicTacToe.tsx handleSoloSubmit) over the captured autocomplete list, resolveIds then the namesake who fits the cell
+// and is unused (two Eddie Johnsons: the one who fits wins). Fallback: fiber — TicTacToe props `gameInfo[0]`. No
+// matching of nine → noTruth(). Misses: a player outside `valid[cell]` whose name means no player who fits it ("doesn't
+// fit"), a synthetic name ("Not in our player index"), a solved player in another cell whose name claims only him
+// ("already used"): all guaranteed by the data, never guessed.
 import { L } from '../lib/pagemap.mjs';
-import { answerFrom, capNames, fiberRound, noTruth, normAnswer, shellIsOver, syntheticNames } from './helpers.mjs';
+import { answerFrom, capNames, fiberRound, lookupIds, noTruth, shellIsOver, syntheticNames } from './helpers.mjs';
 
 const CELL_POINTS = 30;
 const CLEAR_BONUS = 30;
@@ -22,19 +24,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** The kinds of miss, in the order a `timeout` run gives them. */
 const MISS_KINDS = ['fit', 'index', 'used'];
 
-/** utils/questions.ts buildNameLookup(names): normalised name or alias → id, first claim wins. */
-function lookupOf(names) {
-  const toId = new Map();
-  for (const n of names) {
-    const canon = normAnswer(n.full_name);
-    if (canon && !toId.has(canon)) toId.set(canon, n.id);
-    for (const a of n.aliases || []) {
-      const k = normAnswer(a);
-      if (k && !toId.has(k)) toId.set(k, n.id);
-    }
-  }
-  return (guess) => toId.get(normAnswer(guess)) ?? null;
-}
+/**
+ * TicTacToe.tsx handleSoloSubmit: the id a typed name claims in a cell, from its resolveIds `ids` (lookupIds): the
+ * namesake who fits the cell (`valid`) and is not used yet, else the first one ("doesn't fit" / "already used"), else
+ * null ("Not in our player index"). The relay (turnGames.js) picks the same id for a claim that fits and is free.
+ */
+const claimOf = (ids, valid, used) => ids.find((x) => valid.includes(x) && !used.has(x)) ?? ids[0] ?? null;
 
 /** One player per cell (Kuhn's augmenting paths): cell → id, or null when nine distinct players do not exist. */
 function assign(candidates) {
@@ -123,7 +118,7 @@ export default {
       const labels = await readLabels(page);
       const same = (q) => q.rows.map((c) => c.label).join('|') === labels.rows.join('|') && q.cols.map((c) => c.label).join('|') === labels.cols.join('|');
       st.names = await capNames(ctx);
-      st.toId = lookupOf(st.names);
+      st.resolve = lookupIds(st.names);
       st.nameOf = new Map(st.names.map((n) => [n.id, n.full_name]));
       st.q = await answerFrom(ctx, `board ${labels.rows.join(' / ')} x ${labels.cols.join(' / ')}`,
         async () => {
@@ -135,7 +130,8 @@ export default {
           const q = f && f.rows[0];
           return isQuestion({ game: 'tictactoe', ...q }) && same(q) ? q : null;
         });
-      st.resolves = (id) => st.nameOf.has(id) && st.toId(st.nameOf.get(id)) === id;
+      // Typing nameOf(id) into `cell` makes the game claim `id` (no namesake who fits the cell comes first).
+      st.resolves = (id, cell) => st.nameOf.has(id) && claimOf(st.resolve(st.nameOf.get(id)), st.q.valid[cell], st.used) === id;
       st.used = new Set();
       st.solvedName = {};
       st.misses = 0;
@@ -148,7 +144,7 @@ export default {
     let guess, kind, display, id = null;
     if (correct) {
       if (!st.plan) {
-        st.plan = assign(q.valid.map((ids) => ids.filter(st.resolves)));
+        st.plan = assign(q.valid.map((ids, c) => ids.filter((id) => st.resolves(id, c))));
         if (!st.plan) {
           const why = 'no set of nine distinct, resolvable players fits the nine cells (valid lists / names list)';
           return noTruth(ctx, `board ${q.qid}`, why);
@@ -161,7 +157,9 @@ export default {
       kind = MISS_KINDS[st.misses % MISS_KINDS.length];
       if (kind === 'used' && !st.used.size) kind = 'fit'; // nobody is solved yet: nothing to reuse
       if (kind === 'fit') {
-        const miss = st.names.find((n) => !q.valid[cell].includes(n.id) && !st.used.has(n.id) && st.resolves(n.id) && !(st.tried && st.tried.has(n.id)));
+        // Not a namesake of anyone who fits the cell (the game would claim him instead), and the name claims this player.
+        const miss = st.names.find((n) => !q.valid[cell].includes(n.id) && !st.used.has(n.id) && st.resolves(n.id, cell)
+          && !st.resolve(n.full_name).some((x) => q.valid[cell].includes(x)) && !(st.tried && st.tried.has(n.id)));
         if (!miss) throw new Error('tictactoe: no player outside the cell\'s valid list');
         (st.tried ||= new Set()).add(miss.id);
         guess = display = miss.full_name;
@@ -169,7 +167,9 @@ export default {
         guess = syntheticNames(1)[0];
         display = guess;
       } else {
-        const reuse = [...st.used][0];
+        // A solved player whose name, typed here, claims him again (no unused namesake fits this cell).
+        const reuse = [...st.used].find((x) => claimOf(st.resolve(st.nameOf.get(x)), q.valid[cell], st.used) === x);
+        if (reuse == null) throw new Error('tictactoe: no solved player whose name claims only a used player in this cell');
         guess = display = st.nameOf.get(reuse);
       }
       st.misses++;
@@ -237,7 +237,7 @@ export default {
    * turn (a turn that runs out passes to the other player), 3 steals each, three cells in a line win (300 vs 45; a full
    * board without a line is a draw, 180 each). The board shows only the criteria labels; the cells' valid players come
    * from the published question with the same labels (ctx.pool('tictactoe'), lib/mp-pool.mjs), names resolve through
-   * the page's own names list (capNames + lookupOf, as solo).
+   * the page's own names list (capNames + lookupIds, as solo; the relay claims the namesake who fits and is free).
    *   move(page, ctx, { correct, cell? }) — ONE move, on this player's turn:
    *     correct → claim `cell` (default: the next free cell of the top row) with its player in a one-player-per-cell
    *               matching of the whole board (the same on both pages, so the two players never name the same person);
@@ -253,9 +253,12 @@ export default {
       if (!st.q) {
         const labels = await readLabels(page);
         st.names = await capNames(ctx);
-        st.toId = lookupOf(st.names);
+        st.resolve = lookupIds(st.names);
         st.nameOf = new Map(st.names.map((n) => [n.id, n.full_name]));
-        st.resolves = (id) => st.nameOf.has(id) && st.toId(st.nameOf.get(id)) === id;
+        // The page sends nameOf(toId(typed)) (= the first of resolveIds for a full name), the relay resolves that and
+        // claims the namesake who fits the cell and is free: typing nameOf(id) must send that same name and claim `id`.
+        st.sends = (id) => { const name = st.nameOf.get(id); return name != null && st.nameOf.get(st.resolve(name)[0]) === name; };
+        st.resolves = (id, cell) => st.sends(id) && claimOf(st.resolve(st.nameOf.get(id)), st.q.valid[cell], st.used) === id;
         st.q = await answerFrom(ctx, `duel board ${labels.rows.join(' / ')} x ${labels.cols.join(' / ')}`,
           async () => (await ctx.pool('tictactoe'))[0] || null,
           async () => null); // the online renderer holds no `valid` lists: the published question is the only source
@@ -272,15 +275,17 @@ export default {
         if (!free(cell)) throw new Error(`tictactoe online: cell ${cell + 1} is already taken`);
         // One player per cell over the WHOLE board (the same deterministic matching on both pages, from the same question
         // and names list), so the two players never name the same person (the relay refuses "already on the board").
-        if (st.plan === undefined) st.plan = assign(q.valid.map((ids) => ids.filter(st.resolves)));
-        const id = st.plan ? st.plan[cell] : q.valid[cell].find((x) => st.resolves(x) && !st.used.has(x));
+        if (st.plan === undefined) st.plan = assign(q.valid.map((ids, c) => ids.filter((id) => st.resolves(id, c))));
+        const id = st.plan ? st.plan[cell] : q.valid[cell].find((x) => st.resolves(x, cell) && !st.used.has(x));
         if (id == null) return noTruth(ctx, `cell ${cell + 1} of ${q.qid}`, 'no unused, resolvable player fits it');
         st.used.add(id);
         name = st.nameOf.get(id);
       } else {
         cell = [8, 7, 6, 5, 4, 3].find(free);
         if (cell == null) throw new Error('tictactoe online: no free cell for a miss');
-        const miss = st.names.find((n) => !q.valid[cell].includes(n.id) && st.resolves(n.id) && !st.tried.has(n.id) && !st.used.has(n.id));
+        // The relay refuses a name none of whose players fits the cell ("doesn't fit that square.").
+        const miss = st.names.find((n) => !q.valid[cell].includes(n.id) && st.sends(n.id)
+          && !st.resolve(n.full_name).some((x) => q.valid[cell].includes(x)) && !st.tried.has(n.id) && !st.used.has(n.id));
         if (!miss) throw new Error('tictactoe online: no listed player outside the cell\'s valid list');
         st.tried.add(miss.id);
         name = miss.full_name;
@@ -308,8 +313,7 @@ export default {
     const solved = turns.filter((t) => t.correct).length;
     cells.forEach((c, i) => {
       if (!c.name) { problems.push(`cell ${i + 1} shows no player at the end`); return; }
-      const id = st.toId(c.name);
-      if (id == null || !st.q.valid[i].includes(id)) problems.push(`cell ${i + 1} shows "${c.name}", who does not fit it`);
+      if (!st.resolve(c.name).some((id) => st.q.valid[i].includes(id))) problems.push(`cell ${i + 1} shows "${c.name}", who does not fit it`);
       if (c.mine && st.solvedName[i] !== c.name) problems.push(`solved cell ${i + 1} changed from "${st.solvedName[i]}" to "${c.name}" (Rule 7.2: earned answers are not re-revealed)`);
       if (!c.mine && !c.revealed) problems.push(`unsolved cell ${i + 1} is not marked as revealed`);
     });
