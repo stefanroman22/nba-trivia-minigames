@@ -18,7 +18,7 @@ export interface ScoreActionsProps {
   onPlayAgain?: () => void;
   /** Closes the game and returns to the idle screen. */
   onClose?: () => void;
-  /** Shares the spoiler-free result (daily Wordle / Contexto only); no button when absent. */
+  /** Shares the spoiler-free result (solo runs of every visible game); no button when absent. */
   onShare?: () => void;
   /** The Share button's current label; the game swaps it to "Copied!" for ~1.8 s after a copy. */
   shareLabel?: string;
@@ -54,7 +54,9 @@ export function ScoreActions({ onPlayAgain, onClose, onShare, shareLabel = SHARE
     <div className="scorepanel-actions">
       {onPlayAgain && <Button size="sm" onClick={onPlayAgain}>Play again</Button>}
       {onShare && (
-        <Button size="sm" onClick={onShare}>
+        // Beside Play again it is neutral like Close game, so the row keeps one orange button; alone with
+        // Close game (the daily Wordle / Contexto) it stays the primary action.
+        <Button size="sm" variant={onPlayAgain ? "secondary" : "primary"} onClick={onShare}>
           {/* reserveWidth holds the button at its widest label, so the swap never moves Close game. */}
           <SwapText reserveWidth={SHARE_STATES.includes(shareLabel) ? SHARE_STATES : [...SHARE_STATES, shareLabel]}>
             {shareLabel}

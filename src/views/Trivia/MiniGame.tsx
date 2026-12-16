@@ -21,6 +21,8 @@ import { showErrorAlert } from '../../utils/Alerts';
 import type { Game, GameData } from '../../types/types';
 import type { AnswerReview } from '../../types/review';
 import { reviewRounds } from '../../utils/reviewRounds';
+import { roundsShareText, type RoundMark } from '../../utils/shareResult';
+import { useShareButton } from '../../hooks/useShareButton';
 import { apiFetch, getAccessToken } from '../../utils/Api';
 import { addGuestPoints } from '../../utils/guestPoints';
 import { flushSeenToServer, syncSeenFromServer } from '../../utils/seen';
@@ -65,6 +67,23 @@ const TEXT_FIELD = "input, textarea, select, [contenteditable]";
 // How long Play waits for a daily game's played-today check before it shows anyway (the server still
 // enforces the lock on the start request).
 const DAILY_STATUS_WAIT_MS = 4000;
+
+/** The spoiler-free Share result text of a game that ends on the full-screen result (Series Winner,
+ *  Name the Club, Guess the MVP): one verdict per round read from its review, never a name. Undefined
+ *  for every other game (the in-place games share from their own ScorePanel). */
+function resultShareText(review: AnswerReview | undefined): string | undefined {
+  if (!review) return undefined;
+  const mark = (right: boolean): RoundMark => (right ? "hit" : "miss");
+  switch (review.game) {
+    case "series-winner":
+      return roundsShareText({ game: review.game, marks: review.rounds.map((r) => mark(r.pick !== null && r.pick === r.winner)) });
+    case "name-logo":
+    case "guess-mvps":
+      return roundsShareText({ game: review.game, marks: review.rounds.map((r) => mark(r.pick !== null && r.correct)) });
+    default:
+      return undefined;
+  }
+}
 
 function MiniGame() {
   // Opacity-only idle swap under reduced motion; null (pre-hydration) counts as not reduced (UI-20).
@@ -498,6 +517,10 @@ function MiniGame() {
   const reportRounds = reviewRounds(review);
   const reportable = !!game && reportRounds.length > 0;
   const openReport = () => { if (game) open("reportQuestion", { game: game.id, rounds: reportRounds }); };
+  // Share result on the full-screen result: this page is the solo path (an online match ends in OnlineMatch).
+  const { shareLabel, share } = useShareButton();
+  const shareText = resultShareText(review);
+  const onShareResult = shareText ? () => share(shareText) : undefined;
 
   const renderStage = () => {
     switch (stage) {
@@ -616,7 +639,7 @@ function MiniGame() {
         );
       case "result":
         // Wordle and Contexto are once per day: Play again would only hit the daily lock, so their result offers Close game alone.
-        return <GameResult score={score} maxPoints={game?.maxPoints ?? 0} onPlayAgain={isDailyLockGame(gameId) ? undefined : handleStart} onClose={handleRestart} onReport={reportable ? openReport : undefined} />;
+        return <GameResult score={score} maxPoints={game?.maxPoints ?? 0} onPlayAgain={isDailyLockGame(gameId) ? undefined : handleStart} onClose={handleRestart} onReport={reportable ? openReport : undefined} onShare={onShareResult} shareLabel={shareLabel} />;
     }
   };
 

@@ -9,6 +9,8 @@ import { apiFetch } from "../utils/Api";
 // Scoring constants (WWW_POINTS_MAJORITY = 10, WWW_POINTS_MINORITY = 5) live in
 // whoWouldWinPoints.ts so the node test can import them — change them there.
 import { pointsFor, WWW_MAX_POINTS, WWW_POINTS_MAJORITY, WWW_POINTS_MINORITY } from "../utils/whoWouldWinPoints";
+import { roundsShareText, type RoundMark } from "../utils/shareResult";
+import { useShareButton } from "../hooks/useShareButton";
 import type { WwwMatchup, OnGameEnd } from "../types/types";
 import "../styles/WhoWouldWin.css";
 
@@ -67,6 +69,7 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
   const focusCardRef = useRef(false);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const reduce = useReducedMotion();
+  const { shareLabel, share } = useShareButton();
 
   // All delayed work goes through these so a reset/unmount can never fire a
   // stale onGameEnd (or setState) for an abandoned game.
@@ -237,6 +240,19 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
       );
 
   const last = idx + 1 >= total;
+  // Spoiler-free share (solo only: the shell passes onClose; an online match does not): per matchup,
+  // with the crowd / against it / skipped from the frozen tallies, never a matchup or a split.
+  const frozen = endTallies;
+  const onShare = frozen && onClose
+    ? () => share(roundsShareText({
+        game: "who-would-win",
+        marks: picks.map((p): RoundMark => {
+          const pts = pointsFor(p.choice, frozen[p.qid]);
+          return pts === WWW_POINTS_MAJORITY ? "hit" : pts === WWW_POINTS_MINORITY ? "near" : "miss";
+        }),
+        scoreLabel: `${score}/${WWW_MAX_POINTS}`,
+      }))
+    : undefined;
   // One row in every state: only `disabled` toggles, so it never moves (Rule 6.2).
   const actionsRow = (
     <div className="www-actions">
@@ -255,7 +271,7 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
       <EndSequence
         phase={phase}
         input={actionsRow}
-        score={<ScorePanel score={score} outOf={WWW_MAX_POINTS} onPlayAgain={onPlayAgain} onClose={onClose} />}
+        score={<ScorePanel score={score} outOf={WWW_MAX_POINTS} onPlayAgain={onPlayAgain} onClose={onClose} onShare={onShare} shareLabel={shareLabel} />}
       />
     </GameFrame.Action>
   );

@@ -240,6 +240,13 @@
 .scorepanel-num::before { content: attr(data-final); visibility: hidden; }
 .scorepanel-num-live { position: absolute; inset: 0; text-align: right; }
 .scorepanel-actions { display: flex; gap: 10px; }
+/* Play again + Share result + Close game measure ~338px at the sm size, more than a phone's stage
+   content (298px at 360, 328px at 390): below 420px a three-button row trims each button's side
+   padding (15px -> 7px, ~290px), so the row stays one 38px line and nothing around it moves.
+   Two-button rows (the daily Wordle / Contexto) are untouched. */
+@media (max-width: 419px) {
+  .scorepanel-actions:has(> :nth-child(3)) > .btn { padding-inline: 7px; }
+}
 
 /* ---------- GameFrame: the shared game layout (GameFrame.tsx) ----------
    ONE rhythm for every game. Games must not set gap/margin/padding on their own

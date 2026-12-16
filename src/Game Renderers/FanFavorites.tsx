@@ -13,6 +13,8 @@ import { formerNbaTeams, nbaTeams } from "../constants/nbaTeams";
 import { nbaCoaches } from "../constants/nbaCoaches";
 import { nbaSeasons } from "../utils/seasons";
 import { FAN_FAVORITES_MAX, fanFavoritesScore } from "../utils/gameScoring";
+import { boardShareText } from "../utils/shareResult";
+import { useShareButton } from "../hooks/useShareButton";
 import type { FanFavoritesQuestion, OnGameEnd } from "../types/types";
 import type { AnswerReview } from "../types/review";
 import "../styles/FanFavorites.css";
@@ -64,6 +66,7 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
   // (Close game) still hands the points to the shell (flushPendingEnd, on unmount).
   const pendingEndRef = useRef<(() => void) | null>(null);
   const reduce = useReducedMotion();
+  const { shareLabel, share } = useShareButton();
 
   const question = gameInfo && gameInfo.length > 0 ? gameInfo[0] : null;
 
@@ -254,6 +257,12 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
     }
   };
 
+  // Spoiler-free share (solo only: the shell passes onClose; an online match does not): which board
+  // answers the player found (a lost-reveal is a miss), never an answer.
+  const onShare = endState && onClose && question
+    ? () => share(boardShareText({ game: "fan-favorites", found: question.answers.map((_, i) => !!revealed[i]) }))
+    : undefined;
+
   if (!question) return <Spinner label="Loading survey…" />;
   if (!question.answers || question.answers.length === 0)
     return <p style={{ color: "var(--muted)" }}>No survey data available.</p>;
@@ -352,6 +361,8 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
             won={endState?.win}
             onPlayAgain={onPlayAgain}
             onClose={onClose}
+            onShare={onShare}
+            shareLabel={shareLabel}
           />
         }
       />
