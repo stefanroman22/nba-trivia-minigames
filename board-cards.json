@@ -463,5 +463,13 @@
     "decision": "create",
     "run": "20261213-1419",
     "at": "2026-12-13T15:41:18.630Z"
+  },
+  "check-bug|spec|games-adapter-name-lookup-first-claim": {
+    "key": "22ad6000e98e",
+    "card": "t-20261216-check-bug-gm-contexto-perfect-gm",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261216-0518",
+    "at": "2026-12-16T05:23:05.189Z"
   }
 }
