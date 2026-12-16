@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-16T09:08:23.355Z",
+  "updatedAt": "2026-12-16T09:20:03.100Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -935,7 +935,7 @@
     {
       "id": "t-20261216-check-bug-gm-contexto-perfect-gm",
       "title": "[check-bug] GM-contexto-perfect, GM-contexto-partial, GM-contexto-giveup, GM-contexto-daily-lock, GM-who-are-…",
-      "status": "In progress",
+      "status": "QA",
       "priority": "P1",
       "category": "pipeline",
       "difficulty": "standard",
@@ -944,11 +944,11 @@
       "needsOwner": false,
       "paused": false,
       "attempts": 0,
-      "branch": "",
-      "commit": "",
+      "branch": "team/check-bug-gm-contexto-perfect",
+      "commit": "642379822219e7b8a5e1089ebf51268698952b0e",
       "model": "sonnet · medium",
       "createdAt": "2026-12-16T05:23:05.782Z",
-      "updatedAt": "2026-12-16T09:08:23.355Z",
+      "updatedAt": "2026-12-16T09:20:03.100Z",
       "doneAt": ""
     },
     {

@@ -1,7 +1,7 @@
 ---
 id: "t-20261216-check-bug-gm-contexto-perfect-gm"
 title: "[check-bug] GM-contexto-perfect, GM-contexto-partial, GM-contexto-giveup, GM-contexto-daily-lock, GM-who-are-…"
-status: "In progress"
+status: "QA"
 priority: "P1"
 category: "pipeline"
 difficulty: "standard"
@@ -10,11 +10,11 @@ source: "check-bug fp:22ad6000e98e cb:GM-contexto-perfect; cb:GM-contexto-partia
 needsOwner: false
 paused: false
 attempts: 0
-branch: ""
-commit: ""
+branch: "team/check-bug-gm-contexto-perfect"
+commit: "642379822219e7b8a5e1089ebf51268698952b0e"
 model: "sonnet · medium"
 createdAt: "2026-12-16T05:23:05.782Z"
-updatedAt: "2026-12-16T09:08:23.355Z"
+updatedAt: "2026-12-16T09:20:03.100Z"
 doneAt: ""
 ---
 The UI check GM-contexto-perfect, GM-contexto-partial, GM-contexto-giveup, GM-contexto-daily-lock, GM-who-are-ya-perfect, GM-who-are-ya-partial is out of date with how the app now works (on purpose). Run 20261216-0518 dropped its failure as not an app defect, so until this is fixed the check fails every week and its failures are thrown away: a real regression in this area would not be reported.
