@@ -1,0 +1,40 @@
+{
+  "id": "team-20261216T0106Z",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-16T01:06:00.000Z",
+  "finishedAt": "2026-12-16T02:30:00.000Z",
+  "status": "ok",
+  "summary": "1 shipped to dev, 2 held for the owner, 0 left in To Do.",
+  "counts": {
+    "shipped": 1,
+    "held": 2,
+    "failed": 0,
+    "leftTodo": 0
+  },
+  "items": [
+    {
+      "title": "[marketing] Search Console query flags sized for a small site, plus cannibalisation and query-without-page",
+      "result": "shipped",
+      "ref": "t-20261215-marketing-search-console-query-flags"
+    },
+    {
+      "title": "[seo] RS SEO/GEO research idea: how-to-play-section-on-game-pages on 11 page(s)",
+      "result": "held",
+      "ref": "t-20261214-seo-rs-seo-geo-research-idea-how-to"
+    },
+    {
+      "title": "[marketing] \"Share result\" on every game's end screen",
+      "result": "held",
+      "ref": "t-20261215-marketing-share-result-on-every-game-s"
+    }
+  ],
+  "needsOwner": 31,
+  "url": null,
+  "notes": [
+    {
+      "at": "2026-12-16T02:24:30.462Z",
+      "text": "setup script missing: deps installed in-run; symlinked node_modules breaks the Turbopack build in worktrees, so use a real npm ci per worktree"
+    }
+  ]
+}
