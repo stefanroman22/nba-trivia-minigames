@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-18T09:06:23.244Z",
+  "updatedAt": "2026-12-18T09:06:29.036Z",
   "divisions": {
     "checks": [
       {
@@ -846,6 +846,25 @@
       }
     ],
     "team": [
+      {
+        "id": "team-20261218T0906Z",
+        "division": "team",
+        "name": "team-run",
+        "startedAt": "2026-12-18T09:06:28.000Z",
+        "finishedAt": "2026-12-18T09:06:28.000Z",
+        "status": "skipped",
+        "summary": "Nothing to do.",
+        "counts": {
+          "shipped": 0,
+          "held": 0,
+          "failed": 0,
+          "leftTodo": 0
+        },
+        "items": [],
+        "needsOwner": 31,
+        "url": null,
+        "notes": []
+      },
       {
         "id": "team-20261218T0106Z",
         "division": "team",
