@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-18T16:48:50.274Z",
+  "updatedAt": "2026-12-18T16:48:53.881Z",
   "divisions": {
     "checks": [
       {
@@ -784,6 +784,31 @@
       }
     ],
     "security": [
+      {
+        "id": "security-20261218T1644Z",
+        "division": "security",
+        "name": "security-weekly",
+        "startedAt": "2026-12-18T16:44:08.203Z",
+        "finishedAt": "2026-12-18T16:48:53.881Z",
+        "status": "ok",
+        "summary": "The weekly security scan found 4 new issues (4 medium) and filed one ticket for the pipeline to fix them and 38 earlier findings are still open.",
+        "counts": {
+          "new": 4,
+          "stillOpen": 38,
+          "resolved": 0,
+          "secrets": 0
+        },
+        "items": [
+          {
+            "title": "Security scan: 4 new (4 medium)",
+            "result": "filed",
+            "ref": "t-20261218-security-weekly-scan-2026-12-18-4-new-4"
+          }
+        ],
+        "needsOwner": 1,
+        "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/50341278043",
+        "notes": []
+      },
       {
         "id": "security-20261212T0406Z",
         "division": "security",
