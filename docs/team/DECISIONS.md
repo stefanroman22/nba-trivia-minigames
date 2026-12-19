@@ -1487,14 +1487,18 @@ vs standard/sonnet. Sonnet won because the edit is not only two cron lines: the 
 grep-based done-checks need judgment about which "daily" lines (the daily smoke) are out of scope.
 Consequences: held for the owner at review (workflow files); no motion or unknown-cause bug, so no opus.
 
-## 2026-12-19 — semver ReDoS: one blanket override, not parent bumps (t-20261218-security-weekly-scan-2026-12-18-4-new-4)
-Context: the weekly scan flagged five nested semver copies (5.7.2, 6.3.1, 7.7.2, 7.8.5) in the root lockfile; fixed in
-7.8.6. The card warned that forcing the 5.x and 6.x consumers across majors may break them.
-Decision: `"overrides": { "semver": "^7.8.6" }` in `package.json`. Close call: blanket override vs bumping `@lhci/cli`
-to 0.18.0 vs overrides scoped to `lighthouse@12.6.1` and `make-dir@3.1.0`. The blanket override won on evidence:
-`lighthouse@12.6.1` declares semver and never imports it, `make-dir@3.1.0` makes one `semver.satisfies` call that is the
-same in 7.x, and a dry-run gave a lockfile diff of 7 insertions and 63 deletions (six entries become one). The parent
-bump moves `npm run lh:ci` to Lighthouse 13.9.0 and rewrites much of a protected lockfile; the scoped form left three
-vulnerable copies in place under npm 10.9.9.
-Consequences: a future dependency that needs semver 5 or 6 gets 7.x and would fail at load; remove the override once
-`@lhci/cli` is upgraded for its own reasons. Design: `docs/team/designs/2026-12-19-security-weekly-scan-2026-12.md`.
+## 2026-12-19 — semver ReDoS: lockfile-only `npm update`, no override (t-20261218-security-weekly-scan-2026-12-18-4-new-4)
+Context: the weekly scan flagged six semver copies in the root lockfile (five nested plus the top-level 6.3.1: 5.7.2 x2,
+6.3.1, 7.7.2, 7.8.5 x2). The advisory (GHSA-rfgr-cjwv-66j6) is vulnerable in `<5.7.3`, `>=6.0.0 <6.3.2` and
+`>=7.0.0 <7.8.6`; patched backports 5.7.3 and 6.3.2 exist. The card warned that forcing the 5.x and 6.x consumers
+across majors may break them.
+Decision: `npm update semver --package-lock-only --ignore-scripts` on the root lockfile; `package.json` is untouched.
+Every copy moves to a patched version inside its parent's declared range (5.7.2 -> 5.7.3 x2, 6.3.1 -> 6.3.2,
+7.7.2 -> 7.8.6, 7.8.5 -> 7.8.6 x2): 18 changed lock lines, no cross-major change, no flag change. Close call: this vs a
+blanket `"overrides": { "semver": "^7.8.6" }` (first built, rejected at review: it forces 5.x/6.x consumers to 7.x,
+leaves a standing override that silently pins future consumers, and flips `node_modules/semver` to `devOptional`) vs
+bumping `@lhci/cli` to 0.18.0 (moves `npm run lh:ci` to Lighthouse 13.9.0, rewrites much of a protected lockfile) vs
+scoped overrides. The card's acceptance is "osv-scanner reports none of these packages", which the patched backports
+satisfy; "no copy below 7.8.6" came from classify, not the card.
+Consequences: none standing; a later scan against a new advisory is handled the same way. Design:
+`docs/team/designs/2026-12-19-security-weekly-scan-2026-12.md`.
