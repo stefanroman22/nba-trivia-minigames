@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-19T01:07:46.299Z",
+  "updatedAt": "2026-12-19T01:09:10.448Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -954,7 +954,7 @@
     {
       "id": "t-20261218-security-weekly-scan-2026-12-18-4-new-4",
       "title": "[security] Weekly scan 2026-12-18: 4 new (4 medium)",
-      "status": "To Do",
+      "status": "In progress",
       "priority": "P1",
       "category": "fullstack",
       "difficulty": "",
@@ -965,9 +965,9 @@
       "attempts": 0,
       "branch": "",
       "commit": "",
-      "model": "",
+      "model": "opus · medium",
       "createdAt": "2026-12-18T16:48:50.274Z",
-      "updatedAt": "2026-12-18T16:48:50.274Z",
+      "updatedAt": "2026-12-19T01:09:10.448Z",
       "doneAt": ""
     },
     {
