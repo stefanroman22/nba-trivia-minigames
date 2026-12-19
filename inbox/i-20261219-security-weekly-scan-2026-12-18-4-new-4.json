@@ -5,11 +5,12 @@
   "division": "team",
   "title": "[security] Weekly scan 2026-12-18: 4 new (4 medium)",
   "why": "ready, but it changes CI, deploys or the pipeline's own rules",
-  "look": "branch review/security-weekly-scan-2026-12-18",
+  "look": "branch review/security-weekly-scan-2026-12-18 · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/security-weekly-scan-2026-12-18",
   "askedAt": "2026-12-19T01:23:58.171Z",
-  "updatedAt": "2026-12-19T01:23:58.171Z",
+  "updatedAt": "2026-12-19T01:24:00.248Z",
   "state": "open",
   "answer": null,
   "priority": "P1",
-  "category": "fullstack"
+  "category": "fullstack",
+  "branch": "review/security-weekly-scan-2026-12-18"
 }
