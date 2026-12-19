@@ -1,0 +1,25 @@
+{
+  "id": "team-20261219T0106Z",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-19T01:06:00.000Z",
+  "finishedAt": "2026-12-19T01:45:00.000Z",
+  "status": "ok",
+  "summary": "0 shipped, 1 held for the owner (security semver lockfile update, owner-only surface), 0 left in To Do.",
+  "counts": {
+    "shipped": 0,
+    "held": 1,
+    "failed": 0,
+    "leftTodo": 0
+  },
+  "items": [
+    {
+      "title": "[security] Weekly scan 2026-12-18: 4 new (4 medium)",
+      "result": "held",
+      "ref": "t-20261218-security-weekly-scan-2026-12-18-4-new-4"
+    }
+  ],
+  "needsOwner": 32,
+  "url": null,
+  "notes": []
+}
