@@ -1,0 +1,15 @@
+{
+  "id": "i-20261219-security-weekly-scan-2026-12-18-4-new-4",
+  "kind": "held",
+  "ticket": "t-20261218-security-weekly-scan-2026-12-18-4-new-4",
+  "division": "team",
+  "title": "[security] Weekly scan 2026-12-18: 4 new (4 medium)",
+  "why": "ready, but it changes CI, deploys or the pipeline's own rules",
+  "look": "branch review/security-weekly-scan-2026-12-18",
+  "askedAt": "2026-12-19T01:23:58.171Z",
+  "updatedAt": "2026-12-19T01:23:58.171Z",
+  "state": "open",
+  "answer": null,
+  "priority": "P1",
+  "category": "fullstack"
+}
