@@ -1,7 +1,23 @@
 {
-  "updatedAt": "2026-12-19T16:24:36.899Z",
+  "updatedAt": "2026-12-19T20:47:38.941Z",
   "divisions": {
     "checks": [
+      {
+        "id": "checks-20261219T2047Z",
+        "division": "checks",
+        "name": "logic-live",
+        "startedAt": "2026-12-19T20:47:38.702Z",
+        "finishedAt": "2026-12-19T20:47:38.702Z",
+        "status": "ok",
+        "summary": "The live site passed every read-only check.",
+        "counts": {
+          "failing": 0
+        },
+        "items": [],
+        "needsOwner": 0,
+        "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/50537809989",
+        "notes": []
+      },
       {
         "id": "checks-20261219T1624Z",
         "division": "checks",
@@ -470,22 +486,6 @@
         "items": [],
         "needsOwner": 0,
         "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/48912850413",
-        "notes": []
-      },
-      {
-        "id": "checks-20261211T1311Z",
-        "division": "checks",
-        "name": "logic-live",
-        "startedAt": "2026-12-11T13:11:57.834Z",
-        "finishedAt": "2026-12-11T13:11:57.834Z",
-        "status": "ok",
-        "summary": "The live site passed every read-only check.",
-        "counts": {
-          "failing": 0
-        },
-        "items": [],
-        "needsOwner": 0,
-        "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/48789558958",
         "notes": []
       }
     ],
