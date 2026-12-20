@@ -26,3 +26,9 @@
 - (20261108-0241) Check bug found (filed `latency-rank-up-modal`): GM-LATENCY-wordle / -contexto timeouts are the Rank up! modal over the end screen of the fresh throwaway account; latency.spec.mjs clicks `games.endCloseGame` without `closeRankUp` (game-driver.mjs:705, unexported), so the click waits for the 180 s timeout. The feedback metrics (5-6 ms) are recorded before the hang. This resolves the 20261101-0226 "unresolved" bullet.
 - (20261108-0241) Tic-Tac-Toe `stage-resized` at phone-360 is a real finding again (3rd run in a row): 9 flips 432<->433.4 px at turns 4-8, one per claimed cell; only candidate content-sized boxes are TicTacToe.css:68 (header track `auto`) and `.gf-status` (ui.css:262, min-height 22 only). Cause still unconfirmed statically.
 - (20261108-0241) Warnings `tap-target-touch` (exit-link 66x18, report-link 97x24, Wordle keys 25x46, Starting Five inputs 66x38, ScorePanel buttons 38 tall) left alone: soft touch warnings, 24 px hit areas per MiniGame.css; `external-network cdn.nba.com` is the runner network.
+
+## archived 2026-12-20
+
+- (20261115-0256) Who Are Ya `answer-hidden` (7 vps perfect, 3 partial, 3 wrong): silhouette again, cdn.nba.com blocked on the runner; dropped, filed as env check bug `waya-photo-cdn-blocked`.
+- (20261115-0256) Fan Favorites `clipped` (span.ff-answer 79x30 in 71x28, phone-360) and `stage-resized` (+10.2, turn 1) are one cause (long answer wraps to 2-3 lines in the half-width slot): one finding on `.stage-shell`. Tic-Tac-Toe phone-360 status label 'CLAIM THREE IN A ROW' wraps to two lines next to the clock (see sheet shot), the likeliest source of the 1.4 px flips (still unproven).
+- (20261115-0256) `GM-LATENCY-fan-favorites` loaf 121 ms (1 frame over 100, phone-390 only, feedback 3-4 ms) dropped as the known single-frame flake; tap-target-touch and external-network warnings left alone as in 20261108-0241.
