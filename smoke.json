@@ -1,9 +1,5 @@
 {
-  "lease": {
-    "holder": "smoke-cloud-50607544863-1",
-    "since": "2026-12-20T09:28:11.454Z",
-    "until": "2026-12-20T12:28:11.454Z"
-  },
+  "lease": null,
   "runs": [
     {
       "holder": "smoke-cloud-47957240327-1",
@@ -353,7 +349,25 @@
       "where": "github-actions",
       "scheduled": true,
       "startedAt": "2026-12-20T09:28:11.454Z",
-      "status": "running"
+      "status": "ok",
+      "endedAt": "2026-12-20T09:33:17.528Z",
+      "summary": {
+        "checkers": {
+          "logic": {
+            "id": "20261220-0928-logic",
+            "code": 0,
+            "failing": []
+          },
+          "ui": {
+            "id": "20261220-0929",
+            "code": 0,
+            "failing": []
+          }
+        },
+        "known": 0,
+        "cards": null,
+        "cleared": 0
+      }
     }
   ],
   "open": {}
