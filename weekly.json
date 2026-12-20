@@ -1,5 +1,9 @@
 {
-  "lease": null,
+  "lease": {
+    "holder": "cloud-50588541831-1",
+    "since": "2026-12-20T05:58:54.265Z",
+    "until": "2026-12-20T12:58:54.265Z"
+  },
   "runs": [
     {
       "holder": "windows-Stefan-14516",
@@ -155,6 +159,13 @@
           "uiLive": 0
         }
       }
+    },
+    {
+      "holder": "cloud-50588541831-1",
+      "where": "github-actions",
+      "scheduled": true,
+      "startedAt": "2026-12-20T05:58:54.265Z",
+      "status": "running"
     }
   ]
 }
