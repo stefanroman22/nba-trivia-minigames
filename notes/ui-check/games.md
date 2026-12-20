@@ -80,7 +80,7 @@ is the one on screen (name-logo checks the logo, guess-mvps the season and promp
 | starting-five | `starting-five` (one game per play) | scoreboard: both team names + final score (+ date) | the lineup player of the first empty card's position family (G / F / C) | a player from another game's lineup, in nobody's normalised lineup, never repeated |
 | fan-favorites | `fan-favorites` | the prompt (`.gf-title`) + slot count | the first unrevealed answer's canonical text (an alias if another answer claims it under `answerMatch.ts`) | an answer or alias of another survey that `matchAnswer` finds on no slot of this board, never repeated |
 | career-path | question payload `{ game: 'career-path', qid, player }` (`capQuestions`: questions store in dev, v3 host in prod) | newest captured payload whose stint count and face-up cards (team + years) equal the rail | `player.full_name` | a name from the captured autocomplete list (`capNames`) matching neither the name nor an alias |
-| who-are-ya | question payload `{ game: 'who-are-ya', … }` | the headshot URL's person id (newest payload when the photo is missing) | the mystery's full name, only when the game's own name lookup (rebuilt from the captured list, first claim wins) resolves it to the mystery | a listed player whose name resolves to himself, not to the mystery, never repeated (a repeat or an unlisted name costs nothing in the game) |
+| who-are-ya | question payload `{ game: 'who-are-ya', … }` | the headshot URL's person id (newest payload when the photo is missing) | the mystery's full name (or an alias), only when `pickGuessId(resolveIds(text), mystery id)` over the game's own name lookup (`lookupIds`, rebuilt from the captured list) is the mystery, so a duplicate name resolves to the target | a listed player whose `resolveIds(name)` is exactly `[his id]` (never an ambiguous name), never repeated (a repeat or an unlisted name costs nothing in the game) |
 
 Who Would Win has no right answer: `correct: true` = vote (sides alternate), `false` = Skip. So `perfect` = vote on all
 10 (titled "vote on every matchup"), `wrong` = skip all, `partial` = alternate. Expected score: each vote's captured
@@ -274,8 +274,9 @@ Per game:
 - **Career Path**: the question comes from the questions store (dev) / data host (prod); several can be captured, so the
   payload is chosen by the rail (stint count + team + years of every face-up card), newest first. Each miss flips a card;
   after a loss the name is behind `See the answer` (the end check clicks it and asserts the name is visible).
-- **Who Are Ya**: the typed name must resolve through the game's own lookup (first claim wins over canonical names and
-  aliases); an unlisted name or a repeat costs nothing, so the adapter only guesses names that resolve to themselves.
+- **Who Are Ya**: the typed name must resolve through the game's own lookup (`lookupIds` = `resolveIds`: an exact full
+  name or alias wins, else the suffix-less match; a namesake's ids are all kept and `pickGuessId` prefers the mystery);
+  an unlisted name or a repeat costs nothing, so the adapter only guesses names whose ids are exactly `[that id]`.
   The mystery is found by the headshot URL's person id. Wrong copy `Not <name>.` names the guessed player, which is the
   `truth` the driver matches.
 
@@ -318,8 +319,8 @@ All 11 visible games now have adapters (`coming-soon` excluded).
 Answer methods: Wordle = the `daily-play` POST response `{series:[WORD]}` (by design the word is in the response), fiber `gameInfo`
 fallback; misses are fixed non-solution strings (no dictionary), even guesses typed on the physical keyboard, odd ones on the
 on-screen keys. Contexto = the question payload (`secret` + whole `ranking`) captured; misses are players ranked ~20/80/400/5
-whose name resolves to themselves in the game's lookup. Tic-Tac-Toe = payload `valid[9][ids]` matched to the board by its criteria
-labels; a one-player-per-cell matching (augmenting paths) over resolvable names; misses: outside `valid[cell]` ("doesn't fit"),
+whose `resolveIds(name)` is exactly `[their id]` (never a namesake). The secret is typed (name or alias) when `pickGuessId(resolveIds(text), secret id)` is the secret, so a duplicate name resolves to the target. Tic-Tac-Toe = payload `valid[9][ids]` matched to the board by its criteria
+labels; a one-player-per-cell matching (augmenting paths) over names the game claims for that cell (the app's rule: the first id of `resolveIds(name)` that is in `valid[cell]` and unused, else the first id); a miss outside `valid[cell]` needs no id of its name in `valid[cell]`; misses: outside `valid[cell]` ("doesn't fit"),
 synthetic name ("Not in our player index"), a solved player reused ("already used"). All answers came from captured data.
 
 Wordle gate/throttle: the daily gate is per account OR per device id (`WordlePlay` union in `wordle_daily.has_played_today`; id =
