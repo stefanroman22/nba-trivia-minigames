@@ -1,0 +1,25 @@
+{
+  "id": "team-20261220T0906Z",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-20T09:06:17.000Z",
+  "finishedAt": "2026-12-20T09:20:00.000Z",
+  "status": "partial",
+  "summary": "1 card built and owner-approved but not shipped to dev (cloud session branch restriction); 0 failed; 1 left in To Do.",
+  "counts": {
+    "shipped": 0,
+    "held": 1,
+    "failed": 0,
+    "leftTodo": 1
+  },
+  "items": [
+    {
+      "title": "G-A11Y-01 settles leaderboard before axe",
+      "result": "held",
+      "ref": "t-20261220-check-bug-g-a11y-01-g-a11y-01-runs-axe"
+    }
+  ],
+  "needsOwner": 32,
+  "url": null,
+  "notes": []
+}
