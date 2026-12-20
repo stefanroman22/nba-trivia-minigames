@@ -1,0 +1,22 @@
+{
+  "id": "checks-20261220T0558Z",
+  "division": "checks",
+  "name": "checks-weekly",
+  "startedAt": "2026-12-20T05:58:54.243Z",
+  "finishedAt": "2026-12-20T07:22:57.944Z",
+  "status": "ok",
+  "summary": "The weekly checks ran on the live code and found no new problem, saw 1 known problem still open and flagged 1 check that is out of date.",
+  "counts": {
+    "filed": 0,
+    "regressions": 0,
+    "stillOpen": 1,
+    "resolved": 0,
+    "outdatedChecks": 1,
+    "blocked": 0,
+    "deferred": 0
+  },
+  "items": [],
+  "needsOwner": 0,
+  "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/50588541831",
+  "notes": []
+}
