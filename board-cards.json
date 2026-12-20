@@ -292,9 +292,9 @@
     "card": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
     "status": "QA",
     "decision": "skip:open",
-    "run": "20261213-1419",
-    "at": "2026-12-13T15:41:18.176Z",
-    "id": "UIC-20261213-1419-001"
+    "run": "20261220-0601",
+    "at": "2026-12-20T07:21:22.619Z",
+    "id": "UIC-20261220-0601-001"
   },
   "tap-target|/series-winner|div.stage-inner > div > div.om > div.om-stage.om-stage--results > button.om-exit": {
     "key": "faa7eb801d7c",
@@ -471,5 +471,13 @@
     "decision": "create",
     "run": "20261216-0518",
     "at": "2026-12-16T05:23:05.189Z"
+  },
+  "check-bug|spec|g-a11y-01-leaderboard-mid-animation": {
+    "key": "8e803a05df21",
+    "card": "t-20261220-check-bug-g-a11y-01-g-a11y-01-runs-axe",
+    "status": "To Do",
+    "decision": "skip:open",
+    "run": "20261220-0717-live",
+    "at": "2026-12-20T07:22:50.960Z"
   }
 }
