@@ -1,9 +1,5 @@
 {
-  "lease": {
-    "holder": "cloud-50863541919",
-    "since": "2026-12-21T17:58:16.551Z",
-    "until": "2026-12-21T20:28:16.551Z"
-  },
+  "lease": null,
   "runs": [
     {
       "holder": "cloud-48430899889",
@@ -28,22 +24,26 @@
       "where": "cloud",
       "scheduled": true,
       "startedAt": "2026-12-21T17:58:16.551Z",
-      "status": "running"
+      "status": "ok",
+      "endedAt": "2026-12-21T17:59:31.819Z",
+      "summary": "sources gsc, seo, product, events missing, board · agents lead ran · 2 card(s) filed · 2 open decision(s)"
     }
   ],
   "memory": {
-    "lastLead": "2026-12-09T23:30:14.701Z",
+    "lastLead": "2026-12-21T17:58:16.550Z",
     "lastAnalyst": null,
     "lastAds": "2026-12-15T05:16:46.341Z",
     "lastStrategy": null,
     "flagKeys": [
-      "4666fae74c7d0173"
+      "55c1570073cbe16a",
+      "791f2ad7c4b05f35"
     ],
     "moveKeys": [
       "0ee3fb23c7955c53",
       "163a0be278db45ca",
       "59d646a8b1b32917",
       "72455b45c09ff2c9",
+      "aa523111db7f7bd7",
       "c18177101f58ee1e",
       "d0092c1df5bb960a"
     ],
