@@ -1,0 +1,33 @@
+{
+  "id": "seo-20261221T1132Z",
+  "division": "seo",
+  "name": "seo-weekly",
+  "startedAt": "2026-12-21T11:32:22.343Z",
+  "finishedAt": "2026-12-21T11:40:30.177Z",
+  "status": "ok",
+  "summary": "The weekly SEO check looked at 18 pages (13 indexed by Google, 1 not) and found no problem, filed 2 new tickets for the pipeline, 2 things need you (docs/seo/owner-actions.md) and proposed 3 research ideas.",
+  "counts": {
+    "pages": 18,
+    "indexed": 13,
+    "notIndexed": 1,
+    "problems": 0,
+    "filed": 2,
+    "ownerActions": 2,
+    "ideas": 3
+  },
+  "items": [
+    {
+      "title": "[seo] RS SEO/GEO research idea: generative-ai-scope-in-search-console-pull on 1 page(s)",
+      "result": "filed",
+      "ref": "t-20261221-seo-rs-seo-geo-research-idea-generative"
+    },
+    {
+      "title": "[seo] RS SEO/GEO research idea: indexnow-first-full-ping on 1 page(s)",
+      "result": "filed",
+      "ref": "t-20261221-seo-rs-seo-geo-research-idea-indexnow"
+    }
+  ],
+  "needsOwner": 1,
+  "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/50791115671",
+  "notes": []
+}
