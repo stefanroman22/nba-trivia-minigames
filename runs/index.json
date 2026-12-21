@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-21T17:59:28.900Z",
+  "updatedAt": "2026-12-21T17:59:33.814Z",
   "divisions": {
     "checks": [
       {
@@ -798,6 +798,35 @@
       }
     ],
     "marketing": [
+      {
+        "id": "marketing-20261221T1758Z",
+        "division": "marketing",
+        "name": "marketing-weekly",
+        "startedAt": "2026-12-21T17:58:16.550Z",
+        "finishedAt": "2026-12-21T17:59:33.814Z",
+        "status": "ok",
+        "summary": "In the weekly marketing run the growth lead reviewed the week and 2 new tickets went to the pipeline; 2 decisions in docs/marketing/owner-decisions.md still wait for you.",
+        "counts": {
+          "filed": 2,
+          "newDecisions": 0,
+          "openDecisions": 2
+        },
+        "items": [
+          {
+            "title": "[marketing] Vercel Web Analytics (cookieless page views) with the policy line first",
+            "result": "filed",
+            "ref": "t-20261221-marketing-vercel-web-analytics"
+          },
+          {
+            "title": "[marketing] Privacy Policy and record of processing for first-party game events",
+            "result": "filed",
+            "ref": "t-20261221-marketing-privacy-policy-and-record-of"
+          }
+        ],
+        "needsOwner": 2,
+        "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/50863541919",
+        "notes": []
+      },
       {
         "id": "marketing-20261215T0516Z",
         "division": "marketing",
