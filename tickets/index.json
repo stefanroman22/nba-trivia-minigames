@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-21T11:40:25.882Z",
+  "updatedAt": "2026-12-21T11:40:27.451Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -1006,6 +1006,25 @@
       "model": "",
       "createdAt": "2026-12-21T11:40:25.882Z",
       "updatedAt": "2026-12-21T11:40:25.882Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261221-seo-rs-seo-geo-research-idea-indexnow",
+      "title": "[seo] RS SEO/GEO research idea: indexnow-first-full-ping on 1 page(s)",
+      "status": "To Do",
+      "priority": "P2",
+      "category": "frontend",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "seo-check fp:1891a951d78a run:20261221-1132-seo",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-21T11:40:27.451Z",
+      "updatedAt": "2026-12-21T11:40:27.451Z",
       "doneAt": ""
     },
     {
