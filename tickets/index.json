@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-21T17:59:27.146Z",
+  "updatedAt": "2026-12-21T17:59:28.900Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -1044,6 +1044,25 @@
       "model": "",
       "createdAt": "2026-12-21T17:59:27.146Z",
       "updatedAt": "2026-12-21T17:59:27.146Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261221-marketing-privacy-policy-and-record-of",
+      "title": "[marketing] Privacy Policy and record of processing for first-party game events",
+      "status": "To Do",
+      "priority": "P2",
+      "category": "docs",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "marketing fp:[mkt-events-privacy] run:20261221-1758-mkt",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-21T17:59:28.900Z",
+      "updatedAt": "2026-12-21T17:59:28.900Z",
       "doneAt": ""
     },
     {
