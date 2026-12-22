@@ -7,7 +7,12 @@
   "why": "Without one of them, the button does nothing on the legal pages once ads are on, which fails the consent-withdrawal promise; ticket mkt-ads-consent-button waits for the choice. Cost: No cost; option (b) needs a policy wording change and possibly the 14-day notice.. Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
   "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
   "askedAt": "2026-12-09T23:33:31.369Z",
-  "updatedAt": "2026-12-09T23:33:31.369Z",
-  "state": "open",
-  "answer": null
+  "updatedAt": "2026-12-22T07:37:01.816Z",
+  "state": "answered",
+  "answer": {
+    "decision": "approved",
+    "note": "Yes\n(33. Ship it - same as 3)",
+    "at": "2026-12-22T07:37:01.816Z",
+    "by": "owner"
+  }
 }

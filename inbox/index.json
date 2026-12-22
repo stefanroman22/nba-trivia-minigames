@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-22T07:36:59.558Z",
+  "updatedAt": "2026-12-22T07:37:01.816Z",
   "items": [
     {
       "id": "i-20261207-game-data-waiting-to-be-published",
@@ -11,19 +11,6 @@
       "look": "https://github.com/stefanroman22/nba-trivia-minigames/actions/workflows/publish-game-data.yml",
       "askedAt": "2026-12-07T20:14:16.201Z",
       "updatedAt": "2026-12-21T16:07:00.972Z",
-      "state": "open",
-      "answer": null
-    },
-    {
-      "id": "i-20261209-marketing-d10-the-footer-s-privacy-and",
-      "kind": "decision",
-      "ticket": null,
-      "division": "marketing",
-      "title": "Marketing D10: The footer's Privacy and cookie settings button needs Google's tag on the page it is clicked on. Choose: (a) show the button only on the home page and game pages where the tag load",
-      "why": "Without one of them, the button does nothing on the legal pages once ads are on, which fails the consent-withdrawal promise; ticket mkt-ads-consent-button waits for the choice. Cost: No cost; option (b) needs a policy wording change and possibly the 14-day notice.. Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
-      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
-      "askedAt": "2026-12-09T23:33:31.369Z",
-      "updatedAt": "2026-12-09T23:33:31.369Z",
       "state": "open",
       "answer": null
     },
@@ -407,6 +394,24 @@
       ],
       "branch": "review/marketing-privacy-policy-and",
       "rounds": 1
+    },
+    {
+      "id": "i-20261209-marketing-d10-the-footer-s-privacy-and",
+      "kind": "decision",
+      "ticket": null,
+      "division": "marketing",
+      "title": "Marketing D10: The footer's Privacy and cookie settings button needs Google's tag on the page it is clicked on. Choose: (a) show the button only on the home page and game pages where the tag load",
+      "why": "Without one of them, the button does nothing on the legal pages once ads are on, which fails the consent-withdrawal promise; ticket mkt-ads-consent-button waits for the choice. Cost: No cost; option (b) needs a policy wording change and possibly the 14-day notice.. Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
+      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
+      "askedAt": "2026-12-09T23:33:31.369Z",
+      "updatedAt": "2026-12-22T07:37:01.816Z",
+      "state": "answered",
+      "answer": {
+        "decision": "approved",
+        "note": "Yes\n(33. Ship it - same as 3)",
+        "at": "2026-12-22T07:37:01.816Z",
+        "by": "owner"
+      }
     },
     {
       "id": "i-20261209-security-findings-details-in-private",
@@ -962,24 +967,6 @@
         "decision": "answer",
         "note": "Yes to the three schedule changes, no Redis for now",
         "at": "2026-12-08T08:00:09.134Z",
-        "by": "owner"
-      }
-    },
-    {
-      "id": "i-20261207-delete-the-four-disabled-question",
-      "kind": "decision",
-      "ticket": null,
-      "division": "team",
-      "title": "Delete the four disabled question workflows?",
-      "why": "doctor-research, editorial-author, maintain-questions and rename-email-derived-names are disabled and contradict your rule that questions are written only in a session you start. Yes = they are removed from .github/workflows; no = they stay disabled.",
-      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/.github/workflows",
-      "askedAt": "2026-12-07T08:37:15.894Z",
-      "updatedAt": "2026-12-08T07:59:13.639Z",
-      "state": "answered",
-      "answer": {
-        "decision": "approved",
-        "note": "Yes delete them",
-        "at": "2026-12-08T07:59:13.639Z",
         "by": "owner"
       }
     }
