@@ -7,7 +7,12 @@
   "why": "I would add one neutral button in the finished daily that opens a random round with no points, while the landing card stays locked. Unsure because it is a new mode and pulls against one-a-day scarcity and your rule that a played daily is not clickable.",
   "look": "docs/marketing/proposals.md",
   "askedAt": "2026-12-12T01:11:21.106Z",
-  "updatedAt": "2026-12-12T01:11:21.106Z",
-  "state": "open",
-  "answer": null
+  "updatedAt": "2026-12-22T07:37:08.982Z",
+  "state": "answered",
+  "answer": {
+    "decision": "dropped",
+    "note": "No",
+    "at": "2026-12-22T07:37:08.982Z",
+    "by": "owner"
+  }
 }

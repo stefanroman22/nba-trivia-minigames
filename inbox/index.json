@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-22T07:37:06.690Z",
+  "updatedAt": "2026-12-22T07:37:08.982Z",
   "items": [
     {
       "id": "i-20261207-game-data-waiting-to-be-published",
@@ -11,19 +11,6 @@
       "look": "https://github.com/stefanroman22/nba-trivia-minigames/actions/workflows/publish-game-data.yml",
       "askedAt": "2026-12-07T20:14:16.201Z",
       "updatedAt": "2026-12-21T16:07:00.972Z",
-      "state": "open",
-      "answer": null
-    },
-    {
-      "id": "i-20261212-a-random-no-points-round-after-today-s",
-      "kind": "question",
-      "ticket": "t-20261212-a-random-no-points-round-after-today-s",
-      "division": "team",
-      "title": "After today's Wordle or Contexto, offer a random extra round that earns no points?",
-      "why": "I would add one neutral button in the finished daily that opens a random round with no points, while the landing card stays locked. Unsure because it is a new mode and pulls against one-a-day scarcity and your rule that a played daily is not clickable.",
-      "look": "docs/marketing/proposals.md",
-      "askedAt": "2026-12-12T01:11:21.106Z",
-      "updatedAt": "2026-12-12T01:11:21.106Z",
       "state": "open",
       "answer": null
     },
@@ -356,6 +343,24 @@
       ],
       "branch": "review/marketing-privacy-policy-and",
       "rounds": 1
+    },
+    {
+      "id": "i-20261212-a-random-no-points-round-after-today-s",
+      "kind": "question",
+      "ticket": "t-20261212-a-random-no-points-round-after-today-s",
+      "division": "team",
+      "title": "After today's Wordle or Contexto, offer a random extra round that earns no points?",
+      "why": "I would add one neutral button in the finished daily that opens a random round with no points, while the landing card stays locked. Unsure because it is a new mode and pulls against one-a-day scarcity and your rule that a played daily is not clickable.",
+      "look": "docs/marketing/proposals.md",
+      "askedAt": "2026-12-12T01:11:21.106Z",
+      "updatedAt": "2026-12-22T07:37:08.982Z",
+      "state": "answered",
+      "answer": {
+        "decision": "dropped",
+        "note": "No",
+        "at": "2026-12-22T07:37:08.982Z",
+        "by": "owner"
+      }
     },
     {
       "id": "i-20261210-fan-favorites-standings-count-from-the",
@@ -923,24 +928,6 @@
         "decision": "approved",
         "note": "Yes but design with with specifi design skills platform with fable to match nicely out theme and fit any social and size",
         "at": "2026-12-08T08:05:02.321Z",
-        "by": "owner"
-      }
-    },
-    {
-      "id": "i-20261207-old-notion-and-slack-leftovers-only-you",
-      "kind": "question",
-      "ticket": null,
-      "division": "team",
-      "title": "Old Notion and Slack leftovers only you can remove",
-      "why": "Safe to delete now: the GitHub secrets NOTION_TOKEN and SLACK_BOT_TOKEN, the Cloudflare Worker nba-report-cron with its access token, and the Notion task database (its 72 finished cards were not copied to the board). Nothing breaks if they stay. Answer 'seen' when done or if you keep them.",
-      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/docs/CREDENTIALS.md",
-      "askedAt": "2026-12-07T08:37:21.692Z",
-      "updatedAt": "2026-12-08T08:03:20.547Z",
-      "state": "answered",
-      "answer": {
-        "decision": "answer",
-        "note": "Delete all that are unsure then\nYes",
-        "at": "2026-12-08T08:03:20.547Z",
         "by": "owner"
       }
     }
