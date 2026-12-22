@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-22T07:37:32.103Z",
+  "updatedAt": "2026-12-22T07:37:35.003Z",
   "items": [
     {
       "id": "i-20261207-game-data-waiting-to-be-published",
@@ -39,25 +39,6 @@
       "updatedAt": "2026-12-14T01:09:19.377Z",
       "state": "open",
       "answer": null
-    },
-    {
-      "id": "i-20261215-ad-placement-map-as-a-design-rule-with",
-      "kind": "held",
-      "ticket": "t-20261208-ad-placement-map-as-a-design-rule-with",
-      "division": "team",
-      "title": "Ad placement map as a design rule, with slots mounted behind the flag",
-      "why": "The ad map as built: one slot on the home page between the games grid and the leaderboard, and one slot on game pages below the whole game area (the how-to-play text counts as the info-button modal). Each slot keeps 150 px clear above and below, measured with the page at the top. Ads stay off. Options: (a) accept it as is and ship to dev; (b) accept it, and also make the 150 px hold while scrolling (hide the feedback button while the ad is on screen, keep the sticky nav from sitting on it), as a follow-up ticket before ads go on; (c) change the map (say where).",
-      "look": "branch review/ad-placement-map-as-a-design · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/ad-placement-map-as-a-design",
-      "askedAt": "2026-12-15T01:52:39.522Z",
-      "updatedAt": "2026-12-15T01:52:41.423Z",
-      "state": "open",
-      "answer": null,
-      "priority": "P2",
-      "category": "frontend",
-      "did": "Wrote the approved ad placement map as RULE 10.1 in docs/GAME_DESIGN_CONSTRAINTS.md: a new section '## 10. Ads' after Rule 9.1, a row in 'Rules at a glance', a map table (home between sections, game page below the whole .game-grid), the 150 px clearance, 'never inside the game', 'below the game', 'no pre-roll', a cross/check example, Why (AdSense research section 5) and a DevTools Check snippet that measures the slot's top and bottom flow gaps to the nearest button/a/select/input. Added AD_MIN_CLEARANCE = 150 to src/configurations/ads.ts and rewrote the AD_PLACEMENTS comment to match the map. AdSlot.tsx: replaced the MARGIN_TOP map (landing 44, game 24) with a 150 px top and bottom margin (CLEARANCE), so the clearance is the slot's own and exists only while ads are on; the early `return null` and the minHeight reservation are unchanged. Both mounts stay where they were (Landpage after #games-grid, MiniGame after .game-grid inside <main>). Only their JSX comments changed. No third slot. The CODE_MAP AdSlot entry now names AD_MIN_CLEARANCE and RULE 10.1. check:ids: OK (33 game-doc ids, 753 references resolved).",
-      "open": [],
-      "branch": "review/ad-placement-map-as-a-design",
-      "rounds": 1
     },
     {
       "id": "i-20261215-footer-privacy-and-cookie-settings",
@@ -193,6 +174,30 @@
         "src/app/privacy/page.tsx, section 2 table, 'Game events' row: keep one or two sentences in the first cell (what is recorded, none before {effective}, details below the table) and move the full list of events, fields and the tab-code explanation, with no fact lost, into a normal-weight paragraph or list right under the table. Take a screenshot at 360x640 and 390x844."
       ],
       "branch": "review/marketing-privacy-policy-and",
+      "rounds": 1
+    },
+    {
+      "id": "i-20261215-ad-placement-map-as-a-design-rule-with",
+      "kind": "held",
+      "ticket": "t-20261208-ad-placement-map-as-a-design-rule-with",
+      "division": "team",
+      "title": "Ad placement map as a design rule, with slots mounted behind the flag",
+      "why": "The ad map as built: one slot on the home page between the games grid and the leaderboard, and one slot on game pages below the whole game area (the how-to-play text counts as the info-button modal). Each slot keeps 150 px clear above and below, measured with the page at the top. Ads stay off. Options: (a) accept it as is and ship to dev; (b) accept it, and also make the 150 px hold while scrolling (hide the feedback button while the ad is on screen, keep the sticky nav from sitting on it), as a follow-up ticket before ads go on; (c) change the map (say where).",
+      "look": "branch review/ad-placement-map-as-a-design · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/ad-placement-map-as-a-design",
+      "askedAt": "2026-12-15T01:52:39.522Z",
+      "updatedAt": "2026-12-22T07:37:35.003Z",
+      "state": "answered",
+      "answer": {
+        "decision": "approved",
+        "note": "Ship it - same as 3\n(3. Yes - should have been answered by agent Stefan)",
+        "at": "2026-12-22T07:37:35.003Z",
+        "by": "owner"
+      },
+      "priority": "P2",
+      "category": "frontend",
+      "did": "Wrote the approved ad placement map as RULE 10.1 in docs/GAME_DESIGN_CONSTRAINTS.md: a new section '## 10. Ads' after Rule 9.1, a row in 'Rules at a glance', a map table (home between sections, game page below the whole .game-grid), the 150 px clearance, 'never inside the game', 'below the game', 'no pre-roll', a cross/check example, Why (AdSense research section 5) and a DevTools Check snippet that measures the slot's top and bottom flow gaps to the nearest button/a/select/input. Added AD_MIN_CLEARANCE = 150 to src/configurations/ads.ts and rewrote the AD_PLACEMENTS comment to match the map. AdSlot.tsx: replaced the MARGIN_TOP map (landing 44, game 24) with a 150 px top and bottom margin (CLEARANCE), so the clearance is the slot's own and exists only while ads are on; the early `return null` and the minHeight reservation are unchanged. Both mounts stay where they were (Landpage after #games-grid, MiniGame after .game-grid inside <main>). Only their JSX comments changed. No third slot. The CODE_MAP AdSlot entry now names AD_MIN_CLEARANCE and RULE 10.1. check:ids: OK (33 game-doc ids, 753 references resolved).",
+      "open": [],
+      "branch": "review/ad-placement-map-as-a-design",
       "rounds": 1
     },
     {
@@ -780,24 +785,6 @@
         "decision": "answer",
         "note": "Fix the text",
         "at": "2026-12-08T08:20:18.636Z",
-        "by": "owner"
-      }
-    },
-    {
-      "id": "i-20261207-owner-feel-tic-tac-toe-reveal-timing",
-      "kind": "question",
-      "ticket": "t-20261207-owner-feel-tic-tac-toe-reveal-timing",
-      "division": "team",
-      "title": "Tic-Tac-Toe reveal: keep its slower pace or use the pace of every other game?",
-      "why": "The end reveal runs at 500/380 ms; the design rule says 300/260 ms. Timing is your feel decision, so nothing was changed. Answer 'keep' (the rule gets an exception) or 'match the rule'.",
-      "look": null,
-      "askedAt": "2026-12-07T08:37:42.299Z",
-      "updatedAt": "2026-12-08T08:19:24.474Z",
-      "state": "answered",
-      "answer": {
-        "decision": "answer",
-        "note": "Match the rule",
-        "at": "2026-12-08T08:19:24.474Z",
         "by": "owner"
       }
     }
