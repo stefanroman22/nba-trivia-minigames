@@ -21,7 +21,8 @@ export default function PrivacyPage() {
         <LegalList>
           <li>You can play without an account, and then we do not keep your name or email.</li>
           <li>An account stores your email, a display name, your scores and the things you choose to add (friends, and later a photo). Your display name, player ID, rank and points are visible to other players, on the public leaderboard too, whatever your age. Your email is never shown.</li>
-          <li>Ads (not live yet): when we switch ads on, Google will show non-personalised ads, which keep {LEGAL.service} free; until then no ad code loads. In the EEA, the UK and Switzerland we will ask first, and you will be able to change your choice at any time with <strong>Privacy and cookie settings</strong> at the bottom of every page. There are no third-party analytics. We never sell your data. For signed-in players we count how long you use the site each day and note the country you connect from, only for our own statistics.</li>
+          <li>Ads (not live yet): when we switch ads on, Google will show non-personalised ads, which keep {LEGAL.service} free; until then no ad code loads. In the EEA, the UK and Switzerland we will ask first, and you will be able to change your choice at any time with <strong>Privacy and cookie settings</strong> at the bottom of every page. We never sell your data. For signed-in players we count how long you use the site each day and note the country with it, only for our own statistics.</li>
+          <li>We count what happens in the games ourselves (not before {LEGAL.changeNotice.effective}), to see what to improve. Each record, for guests too, notes the country you connect from. There is no identifier for guests beyond a random per-tab code, which is never stored on the device. Signed-in players&apos; records are linked to their account. No analytics company is involved, and the records are deleted after 13 months.</li>
           <li>Ads never get your email, display name, player ID, scores or anything else from your account.</li>
           <li>You can download everything we hold and delete your account yourself, from your profile.</li>
           <li>Accounts are for people aged {LEGAL.minimumAge} and over, as the Terms say. We do not ask your age when you sign up.</li>
@@ -53,6 +54,7 @@ export default function PrivacyPage() {
           ["Friends, friend requests and blocked players", "Friends features", "Contract", "Until you remove them or delete the account"],
           ["Game history (game, score, time) and your own answers", "Your record, and fair play", "Contract", "Game history: 24 months. Answers: 30 days."],
           ["Time on the site (signed-in players only): how many seconds a day you had the site open and in use (counting stops when the tab is hidden or you have been idle for 3 minutes), and the country your connection comes from, which our hosting provider works out from your network address. We do not store the address itself", "Understand how much and from where the service is used, so we can improve it and plan capacity", "Legitimate interests", "12 months"],
+          [`Game events (none are collected before ${LEGAL.changeNotice.effective}): a short record of what happens in the games and on the site, with the country your connection comes from, which our hosting provider works out. For guests the only identifier is a random per-tab code, never stored on the device; signed-in players' records are linked to their account`, "See which games and changes make the service better and where players give up, so we can improve the games", "Legitimate interests", "13 months, then deleted. Totals that are not linked to anyone are kept without a time limit"],
           ["Which questions you have already been shown (the game and the question, not your answers)", "So you don't get the same question twice", "Contract", "Until the question is retired or you delete the account"],
           ["Problem reports about questions (the game, the question and your optional note; linked to your account if you are signed in)", "Fix wrong questions", "Legitimate interests", "Until handled, at most 12 months, and deleted with your account. When we handle a report, your note alone (not who sent it) is kept with the question until 180 days after the question is retired. To check a reported question, that note (still not who sent it), together with anonymous counts of the wrong answers players typed, is passed to Anthropic's AI model Claude, which researches the question for us; the copies our job makes for that are deleted after one day."],
           ["Feedback you send (rating, message, page, and your email and name if you are signed in)", "Improve the service and reply to you", "Legitimate interests", "Until handled; resolved feedback is deleted after 12 months, and with your account"],
@@ -65,6 +67,24 @@ export default function PrivacyPage() {
         ]}
       />
       <p>
+        <strong>Game events in detail</strong> (none are collected before {LEGAL.changeNotice.effective}). We make a
+        short record each time a page or a game is opened; a game is started, finished, left, played again or followed
+        by another; a set point in the questions is reached; a daily game is completed or found already played; a result
+        is shared or a shared link is opened; a sign-up prompt is shown or a sign-up or sign-in step is taken; a streak
+        grows; an online room is created, shared, joined or finished; or the leaderboard is viewed. Each record holds
+        the game, the mode, where on the site it happened, a few numbers or fixed labels (for example the question
+        number, whether the answer was right, the score or how long it took), the time, and whether you were a guest or
+        signed in. It also holds the country your connection comes from, which our hosting provider works out from your
+        network address (we do not store the address itself), and how you arrived as one broad group (search, direct,
+        social, a shared link or from inside the site), never the web address you came from. Last, it holds a random
+        code made for that browser tab. On your device the code lives only in the tab&apos;s memory: it is never stored,
+        and it is gone when you close the tab. For guests it is the only thing that links the records of one visit, and
+        it does not tell us who you are. For signed-in players our server adds the account ID, so the records are linked
+        to their account; if you sign in or sign up, the code can also link what you did earlier in the same tab to your
+        account. As the table says, the basis is legitimate interests and the records are deleted after 13 months;
+        totals that are not linked to anyone are kept without a time limit.
+      </p>
+      <p>
         If you do not give us the account details above we cannot create an account, but you can still play as a guest.
       </p>
 
@@ -72,7 +92,7 @@ export default function PrivacyPage() {
       <LegalList>
         <li><strong>Everyone</strong> who opens the site can see leaderboard rows: display name, player ID, rank, points and photo (if you added one). This applies to every account, whatever its age.</li>
         <li><strong>Other players</strong> can find you by name or player ID, see your photo, and send a friend request; online opponents see your name, ID, rank, points and photo during a match.</li>
-        <li><strong>Nobody else</strong> sees your email, your game history, your time on the site, your country, your answers or your feedback. Only the operator, and anyone the operator authorises to run the service, can read those.</li>
+        <li><strong>Nobody else</strong> sees your email, your game history, your time on the site, your game events, your country, your answers or your feedback. Only the operator, and anyone the operator authorises to run the service, can read those.</li>
         <li><strong>Advertisers</strong> never see your account. Ads (not live yet): when we switch ads on, Google and, if you allow it, its ad partners will see your browser as described in sections 5 and 11, not who you are on {LEGAL.service}.</li>
       </LegalList>
       <p>Please do not use your real name as your display name, and do not upload a photo you do not want others to see.</p>
@@ -97,7 +117,7 @@ export default function PrivacyPage() {
         rows={[
           ["Vercel", "Hosts the website and the account server (and will host our automatic photo check)", "Global network; the account server runs in Frankfurt, Germany"],
           ["Supabase", "Hosts the database that holds your account and game data", "Frankfurt, Germany (EU)"],
-          ["GitHub", "Stores our code and runs scheduled maintenance jobs (such as the weekly clean-up) that connect to the database", "United States and global"],
+          ["GitHub", "Stores our code and runs scheduled jobs that connect to the database: maintenance (such as the weekly clean-up) and a weekly statistics run that writes out totals only", "United States and global"],
           ["Anthropic", "Its AI model Claude, run from a GitHub job with no access to the database, checks questions players reported; it receives the question and the report notes, never who sent them", "United States"],
           ["Railway", "Runs the real-time game server for online matches (it holds match data in memory only)", "Amsterdam, Netherlands (EU)"],
           ["Google", "Runs the sign-in window and holds your Google account, as its own controller", "Worldwide"],
@@ -110,7 +130,8 @@ export default function PrivacyPage() {
       </p>
       <p>
         The providers above, except Google for ads and sign-in, act on our instructions under data processing terms. We
-        do not use Google Fonts or any analytics service.
+        do not use Google Fonts. The game events in section 2 are counted by our own server and kept in our own database;
+        no analytics provider receives them.
       </p>
       <p>
         <strong>Advertising.</strong> Ads (not live yet): when we switch ads on, we will use Google AdSense to show ads;
@@ -199,7 +220,7 @@ export default function PrivacyPage() {
         <li><strong>See and take your data:</strong> Profile &rarr; Download my data gives you everything we hold, as a JSON file.</li>
         <li><strong>Correct it:</strong> change your display name and photo in your profile, or write to us for anything else.</li>
         <li><strong>Delete it:</strong> Profile &rarr; Delete account removes your account, friends, game history and answers straight away. You can remove just your photo from the same screen. A copy of a photo can stay in other people&apos;s browsers for up to a day, and hosting logs and backups age out on their own schedule.</li>
-        <li><strong>Object or restrict:</strong> where we rely on legitimate interests you can object, and ask us to limit processing while we look at it.</li>
+        <li><strong>Object or restrict:</strong> where we rely on legitimate interests you can object, and ask us to limit processing while we look at it. For the game events in section 2, write to <MailLink /> and we will delete the ones linked to your account; if you only played as a guest, your events are not linked to an account, so we cannot tell which ones are yours.</li>
         <li><strong>Withdraw consent</strong> at any time, as easily as you gave it: for your photo, remove it; for ads and cookies (not live yet), once ads are on, open <strong>Privacy and cookie settings</strong> at the bottom of any page and change your choice (it applies from then on).</li>
         <li><strong>Opt out of personalised ads</strong> in Google&apos;s Ads Settings (section 5). When ads are on, if your browser sends a Global Privacy Control signal, it is honoured for ads where the law gives it effect (section 13).</li>
       </LegalList>
@@ -254,6 +275,10 @@ export default function PrivacyPage() {
           ["Points you scored as a guest (sq:guest-points, this tab only)", "Add them to a new account if you sign up in the same visit", "Until you close the tab"],
         ]}
       />
+      <p>
+        The game events in section 2 add nothing to this list: they use no cookie and store nothing in your browser. On
+        your device, the random code for a browser tab lives only in that tab&apos;s memory.
+      </p>
       <p>
         <strong>Ads (not live yet).</strong> No ad code loads today, so none of the cookies below is set. When we switch
         ads on, Google, which will show the ads, will set or read the cookies below. In the EEA, the UK and Switzerland a
@@ -319,6 +344,12 @@ export default function PrivacyPage() {
       <p>
         This version was published on {LEGAL.updated}. It applies straight away to accounts created from that date, which
         accept it at sign-up. For accounts created before, it applies from {LEGAL.changeNotice.effective}.
+      </p>
+      <p>
+        <strong>What changed in this version.</strong> We added the game events: our own count of what happens in the games,
+        with no identifier for guests beyond a random code made for each browser tab, kept for 13 months (sections 2, 3, 5, 8
+        and 11). Signed-in players&apos; events are linked to their account. For everyone, guests and new accounts
+        included, no game event is collected before {LEGAL.changeNotice.effective}.
       </p>
     </LegalPage>
   );

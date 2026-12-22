@@ -24,7 +24,7 @@ export default function LegalPage({ title, path, children }: { title: string; pa
 }
 
 export const LegalHeading = ({ children, id }: { children: ReactNode; id?: string }) => (
-  <h2 id={id} style={{ fontSize: "1.3rem", fontWeight: 700, marginTop: "1.5rem", color: "var(--text)" }}>{children}</h2>
+  <h2 id={id} style={{ scrollMarginTop: 76, fontSize: "1.3rem", fontWeight: 700, marginTop: "1.5rem", color: "var(--text)" }}>{children}</h2>
 );
 
 export const LegalList = ({ children }: { children: ReactNode }) => (
