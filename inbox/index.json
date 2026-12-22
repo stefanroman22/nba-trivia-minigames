@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-22T07:37:44.683Z",
+  "updatedAt": "2026-12-22T07:37:46.892Z",
   "items": [
     {
       "id": "i-20261207-game-data-waiting-to-be-published",
@@ -39,22 +39,6 @@
       "updatedAt": "2026-12-14T01:09:19.377Z",
       "state": "open",
       "answer": null
-    },
-    {
-      "id": "i-20261219-security-weekly-scan-2026-12-18-4-new-4",
-      "kind": "held",
-      "ticket": "t-20261218-security-weekly-scan-2026-12-18-4-new-4",
-      "division": "team",
-      "title": "[security] Weekly scan 2026-12-18: 4 new (4 medium)",
-      "why": "ready, but it changes CI, deploys or the pipeline's own rules",
-      "look": "branch review/security-weekly-scan-2026-12-18 · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/security-weekly-scan-2026-12-18",
-      "askedAt": "2026-12-19T01:23:58.171Z",
-      "updatedAt": "2026-12-19T01:24:00.248Z",
-      "state": "open",
-      "answer": null,
-      "priority": "P1",
-      "category": "fullstack",
-      "branch": "review/security-weekly-scan-2026-12-18"
     },
     {
       "id": "i-20261222-seo-rs-seo-geo-research-idea-generative",
@@ -97,6 +81,27 @@
       ],
       "branch": "review/marketing-privacy-policy-and",
       "rounds": 1
+    },
+    {
+      "id": "i-20261219-security-weekly-scan-2026-12-18-4-new-4",
+      "kind": "held",
+      "ticket": "t-20261218-security-weekly-scan-2026-12-18-4-new-4",
+      "division": "team",
+      "title": "[security] Weekly scan 2026-12-18: 4 new (4 medium)",
+      "why": "ready, but it changes CI, deploys or the pipeline's own rules",
+      "look": "branch review/security-weekly-scan-2026-12-18 · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/security-weekly-scan-2026-12-18",
+      "askedAt": "2026-12-19T01:23:58.171Z",
+      "updatedAt": "2026-12-22T07:37:46.892Z",
+      "state": "answered",
+      "answer": {
+        "decision": "approved",
+        "note": "Ship it - same as 3\n(3. Yes - should have been answered by agent Stefan)",
+        "at": "2026-12-22T07:37:46.892Z",
+        "by": "owner"
+      },
+      "priority": "P1",
+      "category": "fullstack",
+      "branch": "review/security-weekly-scan-2026-12-18"
     },
     {
       "id": "i-20261216-marketing-share-result-on-every-game-s",
@@ -715,24 +720,6 @@
         "decision": "answer",
         "note": "Yes",
         "at": "2026-12-22T07:36:37.657Z",
-        "by": "owner"
-      }
-    },
-    {
-      "id": "i-20261207-how-should-the-api-be-reached-api",
-      "kind": "question",
-      "ticket": null,
-      "division": "team",
-      "title": "How should the API be reached: api.swishquest.com or a proxy through the site?",
-      "why": "The planned cookie session cannot work while the API is on a vercel.app host (browsers block the cross-site cookie). A subdomain on your domain should cost nothing but is your DNS setting; a proxy adds function calls on the free tier. Answer 'subdomain' or 'proxy'; the ticket stays in Backlog until the cookie-session work is planned.",
-      "look": null,
-      "askedAt": "2026-12-07T08:37:50.580Z",
-      "updatedAt": "2026-12-22T07:36:35.195Z",
-      "state": "answered",
-      "answer": {
-        "decision": "answer",
-        "note": "Yes API. Works but let's make sure it's secure",
-        "at": "2026-12-22T07:36:35.195Z",
         "by": "owner"
       }
     }
