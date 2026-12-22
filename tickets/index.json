@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-22T07:39:21.380Z",
+  "updatedAt": "2026-12-22T07:39:23.649Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -1177,6 +1177,25 @@
       "model": "",
       "createdAt": "2026-12-22T07:39:21.380Z",
       "updatedAt": "2026-12-22T07:39:21.380Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261222-fan-favorites-count-only-answers-on-the",
+      "title": "Fan Favorites: count only answers on the board, and record the new counts",
+      "status": "To Do",
+      "priority": "P2",
+      "category": "backend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-22",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-22T07:39:23.649Z",
+      "updatedAt": "2026-12-22T07:39:23.649Z",
       "doneAt": ""
     },
     {
