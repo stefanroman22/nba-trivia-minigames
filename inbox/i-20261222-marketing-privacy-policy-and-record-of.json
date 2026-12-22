@@ -1,0 +1,15 @@
+{
+  "id": "i-20261222-marketing-privacy-policy-and-record-of",
+  "kind": "held",
+  "ticket": "t-20261221-marketing-privacy-policy-and-record-of",
+  "division": "team",
+  "title": "[marketing] Privacy Policy and record of processing for first-party game events",
+  "why": "Do you approve the new Privacy Policy text and home-page notice for the game events? (A, my recommendation) Yes, with the fixes listed: say that signed-in players' events are linked to their account, and shorten the long table row on phones. (B) Yes, exactly as drafted. (C) No, change the wording: tell me which sentence. With A or B, the dates are reset on the day you promote it.",
+  "look": "branch review/marketing-privacy-policy-and",
+  "askedAt": "2026-12-22T02:02:00.665Z",
+  "updatedAt": "2026-12-22T02:02:00.665Z",
+  "state": "open",
+  "answer": null,
+  "priority": "P2",
+  "category": "docs"
+}
