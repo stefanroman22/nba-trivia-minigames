@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-22T07:39:07.114Z",
+  "updatedAt": "2026-12-22T07:39:09.538Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -1063,6 +1063,25 @@
       "model": "sonnet · medium",
       "createdAt": "2026-12-21T17:59:28.900Z",
       "updatedAt": "2026-12-22T07:37:51.610Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261222-move-every-pipeline-agent-to-the",
+      "title": "Move every pipeline agent to the current models (Opus 5.6, Sonnet 5.6, Fable 5.2)",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "pipeline",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-22",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-22T07:39:09.538Z",
+      "updatedAt": "2026-12-22T07:39:09.538Z",
       "doneAt": ""
     },
     {
