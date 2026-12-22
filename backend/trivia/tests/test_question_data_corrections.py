@@ -12,7 +12,6 @@ from django.test import TestCase
 from django.urls import reverse
 
 from trivia import wordle_daily
-from trivia.data_pipeline.sources import ROUND_ROBIN
 from trivia.data_pipeline.starting_five import position_problems
 from trivia.data_pipeline.validate import validate_pool
 from trivia.management.commands.build_pools_from_db import build_playoff, build_wordle
@@ -46,24 +45,29 @@ class WordleWordsTests(TestCase):
 
 
 class RoundRobinTests(TestCase):
-    def _row(self, series_id, round_):
-        return {"season": "1953-54", "series_id": series_id, "round": round_, "winner_team_id": 1,
-                "winner_name": "Boston Celtics", "loser_team_id": 2, "loser_name": "New York Knicks",
-                "loser_wins": 0, "total_games": 2}
+    # The label of production's rows does not say "round robin", so the rule never reads it.
+    def _row(self, series_id, winner_id, loser_id, season="1953-54"):
+        return {"season": season, "series_id": series_id, "round": "Conference Semifinals",
+                "winner_team_id": winner_id, "winner_name": f"Team {winner_id}", "loser_team_id": loser_id,
+                "loser_name": f"Team {loser_id}", "loser_wins": 0, "total_games": 2}
 
     def test_round_robin_rows_are_never_asked(self):
-        rows = [self._row("a", ROUND_ROBIN), self._row("b", "NBA Finals")]
-        self.assertEqual([r["series_id"] for r in validate_playoff(rows)[0]], ["b"])
+        rows = [self._row("a", 1, 2), self._row("c", 3, 2), self._row("b", 1, 3),
+                self._row("d", 1, 2, "1954-55")]
+        self.assertEqual([r["series_id"] for r in validate_playoff(rows)[0]], ["b", "d"])
         for r in rows:
             PlayoffSeries.objects.create(**r)
-        self.assertEqual([r["match_id"] for r in build_playoff()], ["b"])
+        self.assertEqual(sorted(r["match_id"] for r in build_playoff()), ["b", "d"])
+        self.assertEqual(sorted(r.series_id for r in PlayoffSeries.round_robin()), ["a", "c"])
         for _ in range(5):
-            self.assertEqual([r["match_id"] for r in self.client.get("/trivia/playoff-series/").json()["series"]],
-                             ["b"])
+            asked = self.client.get("/trivia/playoff-series/").json()["series"]
+            self.assertEqual(sorted(r["match_id"] for r in asked), ["b", "d"])
 
     def test_the_validator_rejects_them(self):
-        rows = [{"season": "1953-54", "winner": "x", "match_id": "a", "round": ROUND_ROBIN}]
-        self.assertIn("1 round-robin rows are not series: a", validate_pool("playoff", rows)[0])
+        rows = [{"season": "1953-54", "team_a": "x", "team_b": "k", "winner": "x", "match_id": "a"},
+                {"season": "1953-54", "team_a": "k", "team_b": "y", "winner": "y", "match_id": "b"},
+                {"season": "1953-54", "team_a": "x", "team_b": "y", "winner": "x", "match_id": "c"}]
+        self.assertIn("2 round-robin rows are not series: a, b", validate_pool("playoff", rows)[0])
 
 
 def _lineup(*players):

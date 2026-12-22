@@ -21,7 +21,6 @@ from trivia.data_pipeline import award_seasons
 from trivia.data_pipeline.build_static import build_all_players_pool
 from trivia.data_pipeline.live_pool import load_dataset
 from trivia.data_pipeline.manifest import build_manifest
-from trivia.data_pipeline.sources import ROUND_ROBIN
 from trivia.data_pipeline.starting_five import canonical_lineup_names, playable_lineups
 from trivia.data_pipeline.validate import validate_pool
 from trivia.games import POOL_BUILDERS as GAME_POOL_BUILDERS
@@ -86,7 +85,7 @@ def build_playoff(winner_first=None):
     # produces the same bytes (and the same content-addressed file names).
     winner_first = winner_first or (lambda s: random.choice([True, False]))
     out = []
-    for s in PlayoffSeries.objects.exclude(round=ROUND_ROBIN):  # not a series (sources.ROUND_ROBIN)
+    for s in PlayoffSeries.real_series():
         winner_wins = s.total_games - s.loser_wins
         winner = (s.winner_name, s.winner_abbreviation, s.winner_team_id, winner_wins)
         loser = (s.loser_name, s.loser_abbreviation, s.loser_team_id, s.loser_wins)

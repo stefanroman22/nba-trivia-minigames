@@ -134,8 +134,9 @@ Rows of the first import carry positions in a fixed order (F, F, G, G, C) that d
 `validate_pool` rejects them, and `manage.py starting_five_positions` (dry run by default) re-reads each of
 those games from its box score.
 
-**Series Winner leaves out the 1953-54 round robin** (`sources.ROUND_ROBIN`): those four rows are meetings
-in a three-team group, not series. The table keeps them; every pool and endpoint excludes them.
+**Series Winner leaves out the 1953-54 round robin** (`PlayoffSeries.round_robin()`: the loser lost another
+series in the same postseason; the stored label is not reliable). Those four rows are meetings in a three-team
+group, not series. The table keeps them; every pool and endpoint excludes them.
 
 ## The schedule (autonomous)
 

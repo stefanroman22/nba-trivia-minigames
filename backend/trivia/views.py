@@ -34,7 +34,6 @@ from backend.throttles import (
     ContextoPlayRateThrottle,
 )
 from trivia.data_pipeline.live_pool import load_dataset as load_curated_dataset
-from trivia.data_pipeline.sources import ROUND_ROBIN
 from trivia.data_pipeline.starting_five import (
     canonical_lineup_names,
     is_playable_lineup,
@@ -88,7 +87,7 @@ def _playoff_row(s):
 
 
 def get_random_playoff_series(request):
-    qs = list(PlayoffSeries.objects.exclude(round=ROUND_ROBIN).order_by('?')[:5])
+    qs = list(PlayoffSeries.real_series().order_by('?')[:5])
     if qs:
         return JsonResponse({'series': [_playoff_row(s) for s in qs]})
     # Fallback: bundled JSON (already in the team_a/team_b shape).

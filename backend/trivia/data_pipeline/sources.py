@@ -15,12 +15,6 @@ from trivia.utils.logo_utils import logo
 
 _RELAY_CONFIGURED = False
 
-# Round label of the 1953-54 division round robin, the only one in NBA history. Its
-# meetings are not series with a winner, so Series Winner never asks them (owner,
-# 2026-12-22): sync drops them, the pool and the endpoint exclude them, validate_pool
-# rejects them.
-ROUND_ROBIN = "Division Round Robin"
-
 
 def _ensure_relay():
     """Point nba_api at the relay (when configured) before the first fetch."""
@@ -198,7 +192,7 @@ def _reconstruct_rounds(series, season):
         # knockout round: New York (0-4 in the East) and Ft. Wayne (0-4 in the West)
         # each lost two of its series. Naming it for what it was keeps the season
         # honest instead of asserting two single-elimination semifinal losses apiece.
-        labels[2] = ROUND_ROBIN
+        labels[2] = "Division Round Robin"
     return {i: labels.get(depth.get(i, 99), "First Round") for i in range(n)}
 
 

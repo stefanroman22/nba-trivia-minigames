@@ -20,6 +20,7 @@ Examples:
 
 import os
 import re
+from collections import Counter
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
@@ -65,12 +66,13 @@ def validate_mvps(rows):
 
 def validate_playoff(rows):
     clean = []
+    losses = Counter((r.get("season"), r.get("loser_team_id")) for r in rows)
     for r in rows:
         if not SEASON_RE.match(r.get("season", "")):
             continue
         if not r.get("winner_name") or not r.get("loser_name"):
             continue
-        if r.get("round") == sources.ROUND_ROBIN:  # 1953-54: not a series
+        if losses[r.get("season"), r.get("loser_team_id")] > 1:  # 1953-54 round robin: not a series
             continue
         if not (0 <= r.get("loser_wins", -1) <= 3):
             continue

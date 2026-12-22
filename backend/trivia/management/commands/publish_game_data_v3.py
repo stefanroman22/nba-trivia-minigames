@@ -49,7 +49,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from trivia.data_pipeline import publish_v3
-from trivia.models import FactoryRun, Question
+from trivia.models import FactoryRun, PlayoffSeries, Question
 from trivia.questions import fame, runner
 from trivia.questions.journal import Journal
 
@@ -166,6 +166,10 @@ class Command(BaseCommand):
                 except Exception as e:  # noqa: BLE001 - report and carry on
                     self.stdout.write(self.style.WARNING(f"  warning: journal not saved: {e}"))
 
+        if "playoff" in games:
+            for s in PlayoffSeries.round_robin():
+                self.stdout.write(f"  playoff leaves out (round robin, not a series): {s.season} {s.winner_name} - "
+                                  f"{s.loser_name}, stored as {s.round}")
         self._print_table(report)
         _github_output({"result": report["result"], "version": report["version"] or "",
                         "held_back": ",".join(held_back)})

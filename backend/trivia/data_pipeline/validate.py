@@ -1,5 +1,6 @@
+from collections import Counter
+
 from trivia.data_pipeline.live_pool import load_dataset
-from trivia.data_pipeline.sources import ROUND_ROBIN
 from trivia.data_pipeline.starting_five import listed_positions, position_problems
 
 
@@ -24,7 +25,11 @@ def validate_pool(key, data):
             if not isinstance(s, dict) or "season" not in s or "winner" not in s:
                 problems.append(f"{key}[{i}]: missing season/winner")
                 break
-        rows = [s.get("match_id") for s in data if isinstance(s, dict) and s.get("round") == ROUND_ROBIN]
+        # Nobody loses two series in one postseason: such rows are the 1953-54 round robin.
+        lost = [(s.get("season"), s.get("team_b") if s.get("winner") == s.get("team_a") else s.get("team_a"))
+                if isinstance(s, dict) and s.get("team_a") else None for s in data]
+        losses = Counter(k for k in lost if k)
+        rows = [s.get("match_id") for s, k in zip(data, lost) if k and losses[k] > 1]
         if rows:
             problems.append(f"{key}: {len(rows)} round-robin rows are not series: {', '.join(map(str, rows))}")
     if key == "fan-favorites":
