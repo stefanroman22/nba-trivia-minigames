@@ -1,7 +1,7 @@
 ---
 id: "t-20261221-marketing-privacy-policy-and-record-of"
 title: "[marketing] Privacy Policy and record of processing for first-party game events"
-status: "To Do"
+status: "In progress"
 priority: "P2"
 category: "docs"
 difficulty: "standard"
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "sonnet · medium"
 createdAt: "2026-12-21T17:59:28.900Z"
-updatedAt: "2026-12-21T17:59:28.900Z"
+updatedAt: "2026-12-22T01:09:29.467Z"
 doneAt: ""
 ---
 ## Goal
