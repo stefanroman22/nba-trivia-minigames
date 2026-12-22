@@ -1,0 +1,401 @@
+{
+ "game": "connections",
+ "replace": [
+  {
+   "qid": "cn-022",
+   "definition": {
+    "groups": [
+     {
+      "label": "No. 1 overall pick centers (1984-1992)",
+      "difficulty": 2,
+      "members": [
+       "Hakeem Olajuwon",
+       "Patrick Ewing",
+       "David Robinson",
+       "Shaquille O'Neal"
+      ]
+     },
+     {
+      "label": "MVP power forwards",
+      "difficulty": 1,
+      "members": [
+       "Karl Malone",
+       "Charles Barkley",
+       "Dirk Nowitzki",
+       "Tim Duncan"
+      ]
+     },
+     {
+      "label": "Defensive Player of the Year bigs",
+      "difficulty": 3,
+      "members": [
+       "Dikembe Mutombo",
+       "Alonzo Mourning",
+       "Ben Wallace",
+       "Dwight Howard"
+      ]
+     },
+     {
+      "label": "Pre-1980 legendary centers",
+      "difficulty": 4,
+      "members": [
+       "Bill Russell",
+       "Wilt Chamberlain",
+       "Kareem Abdul-Jabbar",
+       "Moses Malone"
+      ]
+     }
+    ],
+    "tiles": [
+     "Ben Wallace",
+     "Moses Malone",
+     "David Robinson",
+     "Kareem Abdul-Jabbar",
+     "Patrick Ewing",
+     "Alonzo Mourning",
+     "Tim Duncan",
+     "Dwight Howard",
+     "Charles Barkley",
+     "Bill Russell",
+     "Dikembe Mutombo",
+     "Wilt Chamberlain",
+     "Shaquille O'Neal",
+     "Karl Malone",
+     "Hakeem Olajuwon",
+     "Dirk Nowitzki"
+    ]
+   },
+   "reason": "owner 2026-12-22: one correct grouping only"
+  },
+  {
+   "qid": "cn-023",
+   "definition": {
+    "groups": [
+     {
+      "label": "2000s international All-Stars",
+      "difficulty": 2,
+      "members": [
+       "Dirk Nowitzki",
+       "Tony Parker",
+       "Manu Ginobili",
+       "Pau Gasol"
+      ]
+     },
+     {
+      "label": "Active international stars (5+ All-NBA)",
+      "difficulty": 1,
+      "members": [
+       "Nikola Jokic",
+       "Giannis Antetokounmpo",
+       "Luka Doncic",
+       "Joel Embiid"
+      ]
+     },
+     {
+      "label": "1990s international All-Star centers",
+      "difficulty": 3,
+      "members": [
+       "Rik Smits",
+       "Dikembe Mutombo",
+       "Hakeem Olajuwon",
+       "Patrick Ewing"
+      ]
+     },
+     {
+      "label": "Modern international frontcourt",
+      "difficulty": 4,
+      "members": [
+       "Kristaps Porzingis",
+       "Rudy Gobert",
+       "Domantas Sabonis",
+       "Clint Capela"
+      ]
+     }
+    ],
+    "tiles": [
+     "Tony Parker",
+     "Joel Embiid",
+     "Giannis Antetokounmpo",
+     "Pau Gasol",
+     "Dirk Nowitzki",
+     "Patrick Ewing",
+     "Nikola Jokic",
+     "Rudy Gobert",
+     "Clint Capela",
+     "Manu Ginobili",
+     "Kristaps Porzingis",
+     "Luka Doncic",
+     "Rik Smits",
+     "Dikembe Mutombo",
+     "Hakeem Olajuwon",
+     "Domantas Sabonis"
+    ]
+   },
+   "reason": "owner 2026-12-22: one correct grouping only"
+  },
+  {
+   "qid": "cn-024",
+   "definition": {
+    "groups": [
+     {
+      "label": "2010s Dunk Contest stars",
+      "difficulty": 1,
+      "members": [
+       "Blake Griffin",
+       "Zach LaVine",
+       "Aaron Gordon",
+       "Donovan Mitchell"
+      ]
+     },
+     {
+      "label": "1980s Dunk Contest legends",
+      "difficulty": 3,
+      "members": [
+       "Michael Jordan",
+       "Dominique Wilkins",
+       "Spud Webb",
+       "Larry Nance"
+      ]
+     },
+     {
+      "label": "2000s Dunk Contest winners",
+      "difficulty": 2,
+      "members": [
+       "Dwight Howard",
+       "Jason Richardson",
+       "Desmond Mason",
+       "Fred Jones"
+      ]
+     },
+     {
+      "label": "1990s Dunk Contest winners",
+      "difficulty": 4,
+      "members": [
+       "Kobe Bryant",
+       "Dee Brown",
+       "Brent Barry",
+       "Isaiah Rider"
+      ]
+     }
+    ],
+    "tiles": [
+     "Desmond Mason",
+     "Dee Brown",
+     "Fred Jones",
+     "Donovan Mitchell",
+     "Spud Webb",
+     "Isaiah Rider",
+     "Kobe Bryant",
+     "Dominique Wilkins",
+     "Blake Griffin",
+     "Dwight Howard",
+     "Zach LaVine",
+     "Jason Richardson",
+     "Larry Nance",
+     "Brent Barry",
+     "Aaron Gordon",
+     "Michael Jordan"
+    ]
+   },
+   "reason": "owner 2026-12-22: one correct grouping only"
+  },
+  {
+   "qid": "cn-026",
+   "definition": {
+    "groups": [
+     {
+      "label": "Point-guard scoring wizards",
+      "difficulty": 1,
+      "members": [
+       "Kyrie Irving",
+       "Chris Paul",
+       "Trae Young",
+       "Damian Lillard"
+      ]
+     },
+     {
+      "label": "Multiple-time DPOY winners",
+      "difficulty": 3,
+      "members": [
+       "Rudy Gobert",
+       "Ben Wallace",
+       "Dikembe Mutombo",
+       "Dwight Howard"
+      ]
+     },
+     {
+      "label": "Scoring-title guards",
+      "difficulty": 2,
+      "members": [
+       "James Harden",
+       "Russell Westbrook",
+       "Allen Iverson",
+       "Kobe Bryant"
+      ]
+     },
+     {
+      "label": "Elite rebounders",
+      "difficulty": 4,
+      "members": [
+       "Wes Unseld",
+       "Kevin Love",
+       "Andre Drummond",
+       "Moses Malone"
+      ]
+     }
+    ],
+    "tiles": [
+     "Trae Young",
+     "Kyrie Irving",
+     "Dikembe Mutombo",
+     "Ben Wallace",
+     "Russell Westbrook",
+     "Chris Paul",
+     "Kobe Bryant",
+     "Rudy Gobert",
+     "Allen Iverson",
+     "Damian Lillard",
+     "Wes Unseld",
+     "Andre Drummond",
+     "Kevin Love",
+     "Moses Malone",
+     "Dwight Howard",
+     "James Harden"
+    ]
+   },
+   "reason": "owner 2026-12-22: one correct grouping only"
+  },
+  {
+   "qid": "cn-032",
+   "definition": {
+    "groups": [
+     {
+      "label": "Banana boat crew",
+      "difficulty": 3,
+      "members": [
+       "LeBron James",
+       "Chris Paul",
+       "Carmelo Anthony",
+       "Dwyane Wade"
+      ]
+     },
+     {
+      "label": "Perennial All-Stars 2010s",
+      "difficulty": 1,
+      "members": [
+       "Anthony Davis",
+       "DeMar DeRozan",
+       "Kyrie Irving",
+       "Klay Thompson"
+      ]
+     },
+     {
+      "label": "Elite shooters / sixth men",
+      "difficulty": 2,
+      "members": [
+       "Jamal Crawford",
+       "JJ Redick",
+       "Goran Dragic",
+       "Lou Williams"
+      ]
+     },
+     {
+      "label": "Injury-cut-short careers",
+      "difficulty": 4,
+      "members": [
+       "Brandon Roy",
+       "Yao Ming",
+       "Jeremy Lin",
+       "Isaiah Thomas"
+      ]
+     }
+    ],
+    "tiles": [
+     "Lou Williams",
+     "Kyrie Irving",
+     "Klay Thompson",
+     "DeMar DeRozan",
+     "Jamal Crawford",
+     "Isaiah Thomas",
+     "Carmelo Anthony",
+     "Jeremy Lin",
+     "Dwyane Wade",
+     "JJ Redick",
+     "Yao Ming",
+     "Anthony Davis",
+     "Brandon Roy",
+     "Chris Paul",
+     "Goran Dragic",
+     "LeBron James"
+    ]
+   },
+   "reason": "owner 2026-12-22: one correct grouping only"
+  },
+  {
+   "qid": "cn-037",
+   "definition": {
+    "groups": [
+     {
+      "label": "'The ___' nicknames",
+      "difficulty": 1,
+      "members": [
+       "Allen Iverson",
+       "Paul Pierce",
+       "James Harden",
+       "Anthony Davis"
+      ]
+     },
+     {
+      "label": "Nicknamed MVPs (before 2000)",
+      "difficulty": 2,
+      "members": [
+       "Earvin Johnson",
+       "Julius Erving",
+       "Wilt Chamberlain",
+       "Karl Malone"
+      ]
+     },
+     {
+      "label": "1973 champion Knicks",
+      "difficulty": 3,
+      "members": [
+       "Earl Monroe",
+       "Bill Bradley",
+       "Dave DeBusschere",
+       "Walt Frazier"
+      ]
+     },
+     {
+      "label": "Nicknamed scorers of the 70s-80s",
+      "difficulty": 4,
+      "members": [
+       "Vinnie Johnson",
+       "World B. Free",
+       "Gail Goodrich",
+       "Pete Maravich"
+      ]
+     }
+    ],
+    "tiles": [
+     "Wilt Chamberlain",
+     "Paul Pierce",
+     "Anthony Davis",
+     "Earl Monroe",
+     "Julius Erving",
+     "Bill Bradley",
+     "Vinnie Johnson",
+     "Gail Goodrich",
+     "World B. Free",
+     "Dave DeBusschere",
+     "James Harden",
+     "Pete Maravich",
+     "Allen Iverson",
+     "Earvin Johnson",
+     "Walt Frazier",
+     "Karl Malone"
+    ]
+   },
+   "reason": "owner 2026-12-22: one correct grouping only"
+  }
+ ]
+}
