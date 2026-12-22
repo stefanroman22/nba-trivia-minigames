@@ -115,3 +115,9 @@ FAIL UIC-20261025-0128-001 — check MP-MATCH-01 @ mp@pairA: console `console.er
 - Suggested next step: re-build the card from current dev (the held branch's TicTacToe/OnlineMatch/MultiplayerContext changes apply cleanly; only the two Multiplayer.css hunks need re-doing against dev's new .om-exit rule), then all gates and owner review again, since the diff changes.
 - Last error: CONFLICT (content): Merge conflict in src/styles/Multiplayer.css
 
+## difficulty-t1-record-the — failed at rebase (held card, owner approved "Ship it")
+- Tried: held-resume of review/difficulty-t1-record-the (decision approved): rebase onto origin/dev (ba5e72b).
+- Why it failed: conflicts in backend/trivia/awarding.py, backend/trivia/views.py and src/views/Trivia/MiniGame.tsx (dev changed them since the hold), and the held migration 0021_gamesession_difficulty now collides with 0021_correctanswerstats that shipped to dev today (fan favorites): it must become 0022 depending on 0021_correctanswerstats.
+- Suggested next step: cherry-pick -n the held commit onto current dev, have an engine resolve the three files keeping dev's code, renumber the migration to 0022 (dependency on 0021_correctanswerstats), then every gate, review and a new owner review. The migration is an owner-only surface and the patch changes, so expect one more hold for the owner.
+- Last error: CONFLICT (content) in awarding.py, views.py, MiniGame.tsx.
+
