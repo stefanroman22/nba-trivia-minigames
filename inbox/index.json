@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-22T07:37:14.054Z",
+  "updatedAt": "2026-12-22T07:37:16.296Z",
   "items": [
     {
       "id": "i-20261207-game-data-waiting-to-be-published",
@@ -13,25 +13,6 @@
       "updatedAt": "2026-12-21T16:07:00.972Z",
       "state": "open",
       "answer": null
-    },
-    {
-      "id": "i-20261212-run-the-game-data-freshness-check",
-      "kind": "held",
-      "ticket": "t-20261208-run-the-game-data-freshness-check",
-      "division": "team",
-      "title": "Run the game-data freshness check weekly and the live logic probes twice a day",
-      "why": "Ship the schedule change to dev as it is: the freshness check on Mondays 06:30 UTC with one cron, and the live probes at 06:00 and 18:00 UTC? Or first add a backup Monday cron to the freshness check (for example 30 12 * * 1), so a dropped trigger does not cost two weeks?",
-      "look": "branch review/run-the-game-data-freshness · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/run-the-game-data-freshness",
-      "askedAt": "2026-12-12T01:39:02.422Z",
-      "updatedAt": "2026-12-12T01:39:04.460Z",
-      "state": "open",
-      "answer": null,
-      "priority": "P2",
-      "category": "devops",
-      "did": "Plan steps 1-8. game-data-freshness.yml: header and comment 'Daily' -> 'Weekly', 'a daily repeat' -> 'a weekly repeat', cron now \"30 6 * * 1\" (comment 'Mondays 06:30 UTC, after the PC's overnight NBA sync'), the four run summaries now say 'The weekly game-data check' and the failed one says 'next week's run tries again'. logic-live.yml: header 'every 6 hours' -> 'twice a day (06:00 and 18:00 UTC)', schedule cron now \"0 6,18 * * *\"; other triggers untouched. docs/testers/README.md: Live probes row '06:00 and 18:00 (twice a day)', logic-live row '(twice a day)', game-data-freshness row '(weekly)', its quoted summary 'The weekly game-data check ...' and 'refreshed weekly'; the daily smoke lines are unchanged. docs/logic-check/README.md: lines 40, 225 and 243 reworded to twice a day / twice-a-day schedule; the '6 h limit' line and the weekly-run text untouched. Checks run: grep cron shows one line each (30 6 * * 1 and 0 6,18 * * *): PASS. grep -rnE 'every 6 h|four times|4 a day|6-hourly|6 hours' on the four files: nothing: PASS. grep -niE 'daily|tomorrow' on game-data-freshness.yml: nothing: PASS. Remaining 'daily' hits in docs/testers and docs/logic-check are the daily smoke (smoke-daily.yml) and the Wordle daily gate: PASS. Both workflow files parse with yaml.safe_load: PASS. git diff --stat lists only the two workflows and the two READMEs: PASS. Lint, typecheck and the Django tests were not run (diff touches only .github/workflows and docs). Review round 1 fixes: logic-live.yml three run-record summaries reworded without a number ('the next scheduled run tries again', 'a ticket is filed if they fail again in the next run'), interpolations intact; grep -niE 'six hours|6 hours|every 6' on logic-live.yml now empty; header comment rewrapped to <=120 cols; docs/DEPLOYMENT.md:257 freshness alert now 'Mondays 06:30 UTC + manual'; scripts/logic-check/CHECKS.md:39 now 'also twice a day (06:00 and 18:00 UTC) on GitHub Actions'. Both workflow YAML files still parse; git diff --stat lists only the expected six files. Lint/typecheck/build not run.",
-      "open": [],
-      "branch": "review/run-the-game-data-freshness",
-      "rounds": 1
     },
     {
       "id": "i-20261212-revoke-2-leaked-credentials-at-the",
@@ -316,6 +297,30 @@
         "src/app/privacy/page.tsx, section 2 table, 'Game events' row: keep one or two sentences in the first cell (what is recorded, none before {effective}, details below the table) and move the full list of events, fields and the tab-code explanation, with no fact lost, into a normal-weight paragraph or list right under the table. Take a screenshot at 360x640 and 390x844."
       ],
       "branch": "review/marketing-privacy-policy-and",
+      "rounds": 1
+    },
+    {
+      "id": "i-20261212-run-the-game-data-freshness-check",
+      "kind": "held",
+      "ticket": "t-20261208-run-the-game-data-freshness-check",
+      "division": "team",
+      "title": "Run the game-data freshness check weekly and the live logic probes twice a day",
+      "why": "Ship the schedule change to dev as it is: the freshness check on Mondays 06:30 UTC with one cron, and the live probes at 06:00 and 18:00 UTC? Or first add a backup Monday cron to the freshness check (for example 30 12 * * 1), so a dropped trigger does not cost two weeks?",
+      "look": "branch review/run-the-game-data-freshness · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/run-the-game-data-freshness",
+      "askedAt": "2026-12-12T01:39:02.422Z",
+      "updatedAt": "2026-12-22T07:37:16.296Z",
+      "state": "answered",
+      "answer": {
+        "decision": "changes",
+        "note": "Add a backup",
+        "at": "2026-12-22T07:37:16.296Z",
+        "by": "owner"
+      },
+      "priority": "P2",
+      "category": "devops",
+      "did": "Plan steps 1-8. game-data-freshness.yml: header and comment 'Daily' -> 'Weekly', 'a daily repeat' -> 'a weekly repeat', cron now \"30 6 * * 1\" (comment 'Mondays 06:30 UTC, after the PC's overnight NBA sync'), the four run summaries now say 'The weekly game-data check' and the failed one says 'next week's run tries again'. logic-live.yml: header 'every 6 hours' -> 'twice a day (06:00 and 18:00 UTC)', schedule cron now \"0 6,18 * * *\"; other triggers untouched. docs/testers/README.md: Live probes row '06:00 and 18:00 (twice a day)', logic-live row '(twice a day)', game-data-freshness row '(weekly)', its quoted summary 'The weekly game-data check ...' and 'refreshed weekly'; the daily smoke lines are unchanged. docs/logic-check/README.md: lines 40, 225 and 243 reworded to twice a day / twice-a-day schedule; the '6 h limit' line and the weekly-run text untouched. Checks run: grep cron shows one line each (30 6 * * 1 and 0 6,18 * * *): PASS. grep -rnE 'every 6 h|four times|4 a day|6-hourly|6 hours' on the four files: nothing: PASS. grep -niE 'daily|tomorrow' on game-data-freshness.yml: nothing: PASS. Remaining 'daily' hits in docs/testers and docs/logic-check are the daily smoke (smoke-daily.yml) and the Wordle daily gate: PASS. Both workflow files parse with yaml.safe_load: PASS. git diff --stat lists only the two workflows and the two READMEs: PASS. Lint, typecheck and the Django tests were not run (diff touches only .github/workflows and docs). Review round 1 fixes: logic-live.yml three run-record summaries reworded without a number ('the next scheduled run tries again', 'a ticket is filed if they fail again in the next run'), interpolations intact; grep -niE 'six hours|6 hours|every 6' on logic-live.yml now empty; header comment rewrapped to <=120 cols; docs/DEPLOYMENT.md:257 freshness alert now 'Mondays 06:30 UTC + manual'; scripts/logic-check/CHECKS.md:39 now 'also twice a day (06:00 and 18:00 UTC) on GitHub Actions'. Both workflow YAML files still parse; git diff --stat lists only the expected six files. Lint/typecheck/build not run.",
+      "open": [],
+      "branch": "review/run-the-game-data-freshness",
       "rounds": 1
     },
     {
@@ -884,24 +889,6 @@
         "decision": "answer",
         "note": "I do not agree . We should start ads as soon as our website is working as expexted and we have all legal stuff done and website ready for it. Number of visitors should not be a criterion, we shall start working on preparing for ads since now so you can add tickets for it already",
         "at": "2026-12-08T08:08:26.346Z",
-        "by": "owner"
-      }
-    },
-    {
-      "id": "i-20261207-marketing-d1-which-country-s-law",
-      "kind": "decision",
-      "ticket": null,
-      "division": "marketing",
-      "title": "Marketing D1: Which country's law applies to the site: Romania (as src/configurations/legal.ts and the legal docs say) or the Netherlands (as the marketing brief says)?",
-      "why": "It decides whether any analytics exemption from consent exists, whose regulator matters, and what the Privacy Policy and record of processing must say before any tracking ships. Every tracking ticket waits on it. Cost: none (answer only; if the operator moves country, legal.ts and the legal docs follow in their own change). Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
-      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
-      "askedAt": "2026-12-07T08:37:25.668Z",
-      "updatedAt": "2026-12-08T08:06:22.967Z",
-      "state": "answered",
-      "answer": {
-        "decision": "approved",
-        "note": "Legal text is right",
-        "at": "2026-12-08T08:06:22.967Z",
         "by": "owner"
       }
     }

@@ -1,20 +1,20 @@
 ---
 id: "t-20261208-run-the-game-data-freshness-check"
 title: "Run the game-data freshness check weekly and the live logic probes twice a day"
-status: "QA"
+status: "To Do"
 priority: "P2"
 category: "devops"
 difficulty: ""
 target: "dev"
 source: "owner chat 2026-12-08"
-needsOwner: true
+needsOwner: false
 paused: false
 attempts: 0
 branch: "review/run-the-game-data-freshness"
 commit: ""
 model: "sonnet · medium"
 createdAt: "2026-12-08T08:00:32.209Z"
-updatedAt: "2026-12-12T01:39:02.422Z"
+updatedAt: "2026-12-22T07:37:16.296Z"
 doneAt: ""
 ---
 ## Goal
