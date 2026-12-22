@@ -7,7 +7,12 @@
   "why": "I would build it: every daily product marketing looked at keeps players with a streak, and a guest sees none today. I am unsure because the streak is a sign-up perk on the guest panel now, and it needs one new line in the privacy page's browser-storage table.",
   "look": "docs/marketing/proposals.md",
   "askedAt": "2026-12-09T01:10:02.285Z",
-  "updatedAt": "2026-12-09T01:10:02.285Z",
-  "state": "open",
-  "answer": null
+  "updatedAt": "2026-12-22T07:36:49.403Z",
+  "state": "answered",
+  "answer": {
+    "decision": "approved",
+    "note": "Yes",
+    "at": "2026-12-22T07:36:49.403Z",
+    "by": "owner"
+  }
 }
