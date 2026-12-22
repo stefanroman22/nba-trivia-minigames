@@ -1,20 +1,20 @@
 ---
 id: "t-20261213-accounts-banned-players-out-of-friends"
 title: "Accounts: banned players out of friends, photo upload throttle, unban clears the weekly board"
-status: "Backlog"
+status: "To Do"
 priority: "P2"
 category: "backend"
 difficulty: ""
 target: "dev"
 source: "owner agent 2026-12-13 (split from t-20261207-backend-follow-ups-from-the-2026-12-07)"
-needsOwner: true
+needsOwner: false
 paused: false
 attempts: 0
 branch: ""
 commit: ""
 model: ""
 createdAt: "2026-12-13T01:10:15.388Z"
-updatedAt: "2026-12-13T01:10:15.388Z"
+updatedAt: "2026-12-22T07:37:22.917Z"
 doneAt: ""
 ---
 ## Goal

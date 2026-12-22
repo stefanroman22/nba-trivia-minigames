@@ -7,7 +7,12 @@
   "why": "A banned account still shows in friend search and its old requests can be accepted, and photo uploads (each one calls the moderation check) have no limit. I would build all of it; it touches bans and throttles, so it waits for your yes and is held for your review.",
   "look": null,
   "askedAt": "2026-12-13T01:10:46.466Z",
-  "updatedAt": "2026-12-13T01:10:46.466Z",
-  "state": "open",
-  "answer": null
+  "updatedAt": "2026-12-22T07:37:22.917Z",
+  "state": "answered",
+  "answer": {
+    "decision": "approved",
+    "note": "Yes",
+    "at": "2026-12-22T07:37:22.917Z",
+    "by": "owner"
+  }
 }
