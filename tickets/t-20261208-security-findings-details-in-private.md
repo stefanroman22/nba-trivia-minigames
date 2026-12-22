@@ -1,20 +1,20 @@
 ---
 id: "t-20261208-security-findings-details-in-private"
 title: "Security findings: details in private repository advisories, not on the public board"
-status: "To Do"
+status: "QA"
 priority: "P1"
 category: "devops"
 difficulty: ""
 target: "dev"
 source: "owner chat 2026-12-08"
-needsOwner: false
+needsOwner: true
 paused: false
 attempts: 0
 branch: "review/security-findings-details-in"
 commit: ""
 model: "opus · medium"
 createdAt: "2026-12-08T08:01:39.515Z"
-updatedAt: "2026-12-22T07:36:59.558Z"
+updatedAt: "2026-12-22T10:03:47.143Z"
 doneAt: ""
 ---
 ## Goal
