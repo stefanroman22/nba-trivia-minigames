@@ -1,20 +1,20 @@
 ---
 id: "t-20261207-daily-games-a-reload-must-not-cost-the"
 title: "Daily games: a reload must not cost the player the day (Wordle, Contexto)"
-status: "QA"
+status: "To Do"
 priority: "P1"
 category: "frontend"
 difficulty: ""
 target: "dev"
 source: "site-review 2026-12-07 A-05 C-03"
-needsOwner: true
+needsOwner: false
 paused: false
 attempts: 0
 branch: "review/daily-games-a-reload-must-not"
 commit: ""
 model: "sonnet · medium"
 createdAt: "2026-12-07T08:35:59.661Z"
-updatedAt: "2026-12-08T09:45:21.336Z"
+updatedAt: "2026-12-22T07:36:42.335Z"
 doneAt: ""
 ---
 ## Goal
