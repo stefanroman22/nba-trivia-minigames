@@ -7,8 +7,13 @@
   "why": "The keyboard-focus card (Confirm and choice buttons keep focus, 28 files, verify green) is built but can't be tested in the cloud, because the sandbox blocks the data host (nba-minigames-data.vercel.app) and the questions store (roscfxiuxsbrymdtqmth.supabase.co). The same block has stopped cards since October (RETRO 2026-10-25, 11-22, 12-12, 12-14). Which do you want? (a) Allow both hosts in the cloud routine's network policy, then set this card back to To Do; it will test from the saved patch. (b) Run it on your PC with `npm run team`: apply docs/team/patches/keyboard-focus-is-lost-when.patc…",
   "look": null,
   "askedAt": "2026-12-15T01:29:11.589Z",
-  "updatedAt": "2026-12-15T01:29:11.589Z",
-  "state": "open",
-  "answer": null,
+  "updatedAt": "2026-12-22T07:37:32.103Z",
+  "state": "answered",
+  "answer": {
+    "decision": "approved",
+    "note": "Retry",
+    "at": "2026-12-22T07:37:32.103Z",
+    "by": "owner"
+  },
   "category": "frontend"
 }
