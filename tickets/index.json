@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-22T07:39:18.935Z",
+  "updatedAt": "2026-12-22T07:39:21.380Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -1158,6 +1158,25 @@
       "model": "",
       "createdAt": "2026-12-22T07:39:18.935Z",
       "updatedAt": "2026-12-22T07:39:18.935Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261222-competitor-finder-full-search-of-the",
+      "title": "Competitor finder: full search of the web and both app stores",
+      "status": "To Do",
+      "priority": "P2",
+      "category": "pipeline",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-22",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-22T07:39:21.380Z",
+      "updatedAt": "2026-12-22T07:39:21.380Z",
       "doneAt": ""
     },
     {
