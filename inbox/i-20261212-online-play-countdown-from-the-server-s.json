@@ -7,7 +7,12 @@
   "why": "A phone whose clock is off shows the wrong time left, and every room message carries both players' photos as raw image data. I would build it, but it changes the relay, so it reaches production only when you merge it.",
   "look": null,
   "askedAt": "2026-12-12T01:11:24.805Z",
-  "updatedAt": "2026-12-12T01:11:24.805Z",
-  "state": "open",
-  "answer": null
+  "updatedAt": "2026-12-22T07:37:14.054Z",
+  "state": "answered",
+  "answer": {
+    "decision": "approved",
+    "note": "Yes",
+    "at": "2026-12-22T07:37:14.054Z",
+    "by": "owner"
+  }
 }

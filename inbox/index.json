@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-22T07:37:11.651Z",
+  "updatedAt": "2026-12-22T07:37:14.054Z",
   "items": [
     {
       "id": "i-20261207-game-data-waiting-to-be-published",
@@ -11,19 +11,6 @@
       "look": "https://github.com/stefanroman22/nba-trivia-minigames/actions/workflows/publish-game-data.yml",
       "askedAt": "2026-12-07T20:14:16.201Z",
       "updatedAt": "2026-12-21T16:07:00.972Z",
-      "state": "open",
-      "answer": null
-    },
-    {
-      "id": "i-20261212-online-play-countdown-from-the-server-s",
-      "kind": "question",
-      "ticket": "t-20261207-online-play-countdown-from-the-server-s",
-      "division": "team",
-      "title": "Online play: count the turn clock from the server and stop sending photos inside room messages?",
-      "why": "A phone whose clock is off shows the wrong time left, and every room message carries both players' photos as raw image data. I would build it, but it changes the relay, so it reaches production only when you merge it.",
-      "look": null,
-      "askedAt": "2026-12-12T01:11:24.805Z",
-      "updatedAt": "2026-12-12T01:11:24.805Z",
       "state": "open",
       "answer": null
     },
@@ -330,6 +317,24 @@
       ],
       "branch": "review/marketing-privacy-policy-and",
       "rounds": 1
+    },
+    {
+      "id": "i-20261212-online-play-countdown-from-the-server-s",
+      "kind": "question",
+      "ticket": "t-20261207-online-play-countdown-from-the-server-s",
+      "division": "team",
+      "title": "Online play: count the turn clock from the server and stop sending photos inside room messages?",
+      "why": "A phone whose clock is off shows the wrong time left, and every room message carries both players' photos as raw image data. I would build it, but it changes the relay, so it reaches production only when you merge it.",
+      "look": null,
+      "askedAt": "2026-12-12T01:11:24.805Z",
+      "updatedAt": "2026-12-22T07:37:14.054Z",
+      "state": "answered",
+      "answer": {
+        "decision": "approved",
+        "note": "Yes",
+        "at": "2026-12-22T07:37:14.054Z",
+        "by": "owner"
+      }
     },
     {
       "id": "i-20261212-small-follow-ups-from-the-2026-12-07",
@@ -897,24 +902,6 @@
         "decision": "approved",
         "note": "Legal text is right",
         "at": "2026-12-08T08:06:22.967Z",
-        "by": "owner"
-      }
-    },
-    {
-      "id": "i-20261207-marketing-d9-approve-the-ad-placement",
-      "kind": "decision",
-      "ticket": null,
-      "division": "marketing",
-      "title": "Marketing D9: Approve the ad placement map in mkt-ads-placement-map.md: home between sections, game pages only below the end-of-game panel and the how-to-play text, at least 150 px from any game",
-      "why": "AdSense rejects or limits sites whose ads sit near game controls, and the layout must be fixed before any slot is mounted. Cost: none. Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
-      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
-      "askedAt": "2026-12-07T08:37:29.974Z",
-      "updatedAt": "2026-12-08T08:05:33.657Z",
-      "state": "answered",
-      "answer": {
-        "decision": "approved",
-        "note": "Yes but don't build it until ads are switched on",
-        "at": "2026-12-08T08:05:33.657Z",
         "by": "owner"
       }
     }

@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-22T07:37:11.651Z",
+  "updatedAt": "2026-12-22T07:37:14.054Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -232,20 +232,20 @@
     {
       "id": "t-20261207-online-play-countdown-from-the-server-s",
       "title": "Online play: countdown from the server's remaining time; stop sending base64 photos",
-      "status": "Backlog",
+      "status": "To Do",
       "priority": "P2",
       "category": "multiplayer",
       "difficulty": "",
       "target": "dev",
       "source": "site-review 2026-12-07 A-18 S-09",
-      "needsOwner": true,
+      "needsOwner": false,
       "paused": false,
       "attempts": 0,
       "branch": "",
       "commit": "",
       "model": "",
       "createdAt": "2026-12-07T08:36:22.410Z",
-      "updatedAt": "2026-12-12T01:11:28.484Z",
+      "updatedAt": "2026-12-22T07:37:14.054Z",
       "doneAt": ""
     },
     {
