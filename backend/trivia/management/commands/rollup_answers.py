@@ -1,6 +1,6 @@
 """Fold raw answers and plays into the anonymous roll-up tables (spec §4.7).
 
-Nightly: GuessLog -> QuestionStats + WrongAnswerStats and GameSession -> GameDailyStats,
+Nightly: GuessLog -> QuestionStats + WrongAnswerStats + CorrectAnswerStats and GameSession -> GameDailyStats,
 above each source's watermark, in batches (trivia.questions.rollup). Journaled as a
 FactoryRun of kind "rollup", one `counted` event per batch.
 """

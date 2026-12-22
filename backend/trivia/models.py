@@ -177,7 +177,9 @@ class GuessLog(models.Model):
     """Every answer submitted in guess games — the data flywheel.
 
     Feeds survey-question standings (Fan Favorites auto-transition), future
-    rarity scores and difficulty tuning. Guests log with user=None.
+    rarity scores and difficulty tuning. Guests log with user=None. Fan Favorites
+    standings count the rolled-up CorrectAnswerStats plus the raw rows above the
+    roll-up watermark, so the 30-day clean-up loses none of them.
     """
 
     user = models.ForeignKey(
@@ -560,6 +562,27 @@ class WrongAnswerStats(models.Model):
 
     def __str__(self):
         return f"{self.game}/{self.question_id}: {self.answer_norm} x{self.count}"
+
+
+class CorrectAnswerStats(models.Model):
+    """One correct answer to one question, all days together, folded nightly from GuessLog
+    (trivia.questions.rollup). Feeds the Fan Favorites live standings
+    (trivia.utils.fan_favorites.live_standings), so the per-answer split survives the 30-day
+    GuessLog clean-up. Anonymous (no user id), kept indefinitely. `answer`
+    is the exact canonical answer string the game logs for a correct guess."""
+
+    game = models.CharField(max_length=40)
+    question_id = models.CharField(max_length=60)
+    answer = models.CharField(max_length=120)
+    count = models.IntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["game", "question_id", "answer"], name="uniq_correct_game_qid_answer"),
+        ]
+
+    def __str__(self):
+        return f"{self.game}/{self.question_id}: {self.answer} x{self.count}"
 
 
 class GameDailyStats(models.Model):

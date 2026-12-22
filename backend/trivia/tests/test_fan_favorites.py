@@ -1,18 +1,23 @@
+import datetime
 import json
 import os
+from io import StringIO
 
 from django.conf import settings
 from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from trivia.data_pipeline.validate import validate_pool
-from trivia.models import FanFavoritesQuestion, GameSession, GuessLog
+from trivia.models import FanFavoritesQuestion, GameSession, GuessLog, RollupWatermark
 from trivia.utils.fan_favorites import (
     LIVE_STANDINGS_MIN_GUESSES,
+    live_standings,
     load_seed,
     refresh_live_standings,
 )
+from users.retention import GUESS_LOG_DAYS, prune_personal_data
 
 
 def _answers(n=6, prefix="Player"):
@@ -210,6 +215,84 @@ class RefreshLiveStandingsTests(TestCase):
             for _ in range(LIVE_STANDINGS_MIN_GUESSES)
         ])
         self.assertEqual(refresh_live_standings(), 0)
+        q.refresh_from_db()
+        self.assertEqual(q.answers, before)
+
+
+class LiveStandingsRollupTests(TestCase):
+    """live_standings() counts the roll-ups plus the raw rows above the watermark, so
+    rollup_answers followed by the 30-day prune never changes a board."""
+
+    OLD = GUESS_LOG_DAYS + 5  # days back: old enough for the prune once rolled up
+
+    def _seed_question(self, qid="ff-live"):
+        return FanFavoritesQuestion.objects.create(
+            qid=qid, prompt="Name a live player", answers=_answers(),
+        )
+
+    def _log(self, answer, n, days_ago=OLD, qid="ff-live", correct=True):
+        first = GuessLog.objects.order_by("-id").values_list("id", flat=True).first() or 0
+        GuessLog.objects.bulk_create([
+            GuessLog(game="fan-favorites", question_id=qid, answer=answer, correct=correct)
+            for _ in range(n)
+        ])
+        # created_at is auto_now_add: back-date the rows just inserted.
+        GuessLog.objects.filter(id__gt=first).update(
+            created_at=timezone.now() - datetime.timedelta(days=days_ago)
+        )
+
+    def _rollup_then_prune(self):
+        call_command("rollup_answers", stdout=StringIO())
+        return prune_personal_data()["guess_logs"]
+
+    def test_same_board_before_and_after_rollup_and_prune(self):
+        q = self._seed_question()
+        self._log("Player 5", 300)
+        self._log("Player 2", 150)
+        self._log("Player 0", 53)
+        self._log("Player 3", 7, days_ago=1)  # young: rolled up, but kept raw by the prune
+        self._log("Player 1", 40, correct=False)  # wrong answers never count
+        before = live_standings(q)
+        self.assertIsNotNone(before)
+        self.assertEqual(self._rollup_then_prune(), 543)
+        self.assertEqual(GuessLog.objects.count(), 7)
+        self.assertEqual(live_standings(q), before)
+        self.assertEqual(
+            [(a["answer"], a["count"]) for a in before],
+            [("Player 5", 59), ("Player 2", 29), ("Player 0", 10), ("Player 3", 1),
+             ("Player 1", 0), ("Player 4", 0)],
+        )
+
+    def test_threshold_counts_rolled_up_and_raw_together(self):
+        q = self._seed_question()
+        self._log("Player 4", 400)
+        self._rollup_then_prune()
+        self.assertFalse(GuessLog.objects.exists())
+        self._log("Player 0", 99, days_ago=0)  # above the watermark: raw, not rolled yet
+        self.assertGreater(
+            GuessLog.objects.order_by("id").first().pk,
+            RollupWatermark.objects.get(name="guess_log").last_id,
+        )
+        self.assertIsNone(live_standings(q))  # 400 + 99 = one short
+        self._log("Player 0", 1, days_ago=0)
+        board = live_standings(q)  # 400 + 100 reaches the threshold
+        self.assertEqual(
+            [(a["answer"], a["count"]) for a in board][:2], [("Player 4", 80), ("Player 0", 20)]
+        )
+
+    def test_a_board_reachable_only_through_the_rollup_survives_the_prune(self):
+        q = self._seed_question()
+        other = self._seed_question(qid="ff-other")
+        self._log("Player 3", LIVE_STANDINGS_MIN_GUESSES)
+        self._log("Player 3", 10, qid="ff-other")
+        before, other_before = live_standings(q), live_standings(other)
+        self._rollup_then_prune()
+        self.assertFalse(GuessLog.objects.exists())  # every raw row is gone...
+        self.assertEqual(live_standings(q), before)  # ...and the board is unchanged
+        self.assertEqual(before[0], {"answer": "Player 3", "count": 100, "aliases": []})
+        self.assertIsNone(other_before)
+        self.assertIsNone(live_standings(other))
+        self.assertEqual(refresh_live_standings(), 1)
         q.refresh_from_db()
         self.assertEqual(q.answers, before)
 

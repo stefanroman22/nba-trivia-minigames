@@ -1,5 +1,8 @@
 """Nightly roll-ups: raw GuessLog / GameSession rows folded into the anonymous
-QuestionStats, WrongAnswerStats and GameDailyStats tables (spec §4.7, phase 3).
+QuestionStats, WrongAnswerStats, CorrectAnswerStats and GameDailyStats tables (spec §4.7,
+phase 3). CorrectAnswerStats keeps Fan Favorites' per-answer count of correct answers
+forever (keyed by the exact canonical answer the game logs), so its live standings
+survive the 30-day GuessLog clean-up.
 
 Rows are read in id order above a per-source RollupWatermark, in batches. Each batch
 is one transaction that also advances the watermark, so a row is counted exactly once
@@ -25,13 +28,16 @@ from django.db.models import Count, Q
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 
-from trivia.models import GameDailyStats, GameSession, GuessLog, QuestionStats, RollupWatermark, WrongAnswerStats
+from trivia.models import (
+    CorrectAnswerStats, GameDailyStats, GameSession, GuessLog, QuestionStats, RollupWatermark, WrongAnswerStats,
+)
 from trivia.utils.text_utils import normalize_answer
 
 BATCH = 5000
 SAMPLE_CAP = 200
 CUTOFF = datetime.timedelta(minutes=10)  # rows younger than this may still be in flight
 GUESS_LOG, GAME_SESSION = "guess_log", "game_session"
+FAN_FAVORITES = "fan-favorites"  # the one game whose correct answers are counted per answer
 UTC = datetime.timezone.utc
 ANSWER_NORM_MAX = WrongAnswerStats._meta.get_field("answer_norm").max_length
 
@@ -61,7 +67,8 @@ def _roll_batch(journal, name, batch, cutoff):
             return 0
         hi = rows[-1]["id"]
         if name == GUESS_LOG:
-            counts = {"questions": _fold_question_stats(rows, hi), "wrong_answers": _fold_wrong_answers(rows, hi)}
+            counts = {"questions": _fold_question_stats(rows, hi), "wrong_answers": _fold_wrong_answers(rows, hi),
+                      "correct_answers": _fold_correct_answers(rows)}
         else:
             counts = {"game_days": _fold_game_daily(rows, hi)}
         mark.last_id = hi
@@ -203,6 +210,29 @@ def _fold_wrong_answers(rows, hi):
         w.players = max(w.players, len(seen.get(key, ())))
         out.append(w)
     _save(WrongAnswerStats, out, ["count", "players", "first_seen", "last_seen"])
+    return len(out)
+
+
+def _fold_correct_answers(rows):
+    """Fan Favorites correct answers per (game, question, exact answer). The raw answer is
+    the canonical one (no normalization) and fits the column (same max_length as GuessLog);
+    every correct row is counted, as live_standings counts the raw rows not rolled yet."""
+    groups = {}
+    for r in rows:
+        if r["correct"] and r["game"] == FAN_FAVORITES:
+            key = (r["game"], r["question_id"], r["answer"])
+            groups[key] = groups.get(key, 0) + 1
+    if not groups:
+        return 0
+    games, qids, answers = (sorted({k[i] for k in groups}) for i in range(3))
+    existing = {(c.game, c.question_id, c.answer): c for c in
+                CorrectAnswerStats.objects.filter(game__in=games, question_id__in=qids, answer__in=answers)}
+    out = []
+    for key, n in groups.items():
+        c = existing.get(key) or CorrectAnswerStats(game=key[0], question_id=key[1], answer=key[2])
+        c.count += n
+        out.append(c)
+    _save(CorrectAnswerStats, out, ["count"])
     return len(out)
 
 
