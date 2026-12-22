@@ -9,12 +9,12 @@ target: "dev"
 source: "difficulty-plan 2026-12-07"
 needsOwner: false
 paused: false
-attempts: 0
+attempts: 1
 branch: "review/difficulty-t1-record-the"
 commit: ""
 model: "sonnet · medium"
 createdAt: "2026-12-07T08:36:34.512Z"
-updatedAt: "2026-12-22T07:36:56.356Z"
+updatedAt: "2026-12-22T10:06:45.973Z"
 doneAt: ""
 ---
 ## Goal
