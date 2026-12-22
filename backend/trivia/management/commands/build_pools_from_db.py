@@ -25,7 +25,7 @@ from trivia.data_pipeline.sources import ROUND_ROBIN
 from trivia.data_pipeline.starting_five import canonical_lineup_names, playable_lineups
 from trivia.data_pipeline.validate import validate_pool
 from trivia.games import POOL_BUILDERS as GAME_POOL_BUILDERS
-from trivia.models import FanFavoritesQuestion, Mvp, Player, PlayoffSeries, StartingFiveGame, Team
+from trivia.models import FanFavoritesQuestion, Mvp, PlayoffSeries, StartingFiveGame, Team
 from trivia.questions import corrections
 from trivia.questions.runner import pool_rows
 from trivia.utils.fan_favorites import live_standings, refresh_live_standings

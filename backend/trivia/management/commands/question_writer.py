@@ -25,7 +25,6 @@ payload.json:   {"game": G, "aliases": [{"person_id": N, "add": ["..."], "reason
                  "add": [{"definition": {...}, "difficulty": "..."|null, "reason": "..."}],
                  "labels": [{"qid": "...", "difficulty": "easy|medium|hard", "reason": "..."}]}
 """
-import copy
 import datetime
 import json
 import os
