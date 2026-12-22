@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-22T10:07:01.270Z",
+  "updatedAt": "2026-12-22T10:07:03.403Z",
   "divisions": {
     "checks": [
       {
@@ -1023,6 +1023,71 @@
       }
     ],
     "team": [
+      {
+        "id": "team-20261222T0906Z",
+        "division": "team",
+        "name": "team-run",
+        "startedAt": "2026-12-22T09:06:00.000Z",
+        "finishedAt": "2026-12-22T10:08:00.000Z",
+        "status": "partial",
+        "summary": "4 shipped to dev, 3 held for the owner, 1 left for retry (rebase conflict), 33 left in To Do.",
+        "counts": {
+          "shipped": 4,
+          "held": 3,
+          "failed": 1,
+          "leftTodo": 33
+        },
+        "items": [
+          {
+            "title": "[security] Weekly scan 2026-12-12: 38 new",
+            "result": "shipped",
+            "ref": "t-20261212-security-weekly-scan-2026-12-12-38-new"
+          },
+          {
+            "title": "UI: Online Tic-Tac-Toe: the decided board and banner",
+            "result": "shipped",
+            "ref": "t-20261207-ui-online-tic-tac-toe-the-decided-board"
+          },
+          {
+            "title": "Fan Favorites standings: count from the anonymous roll-ups",
+            "result": "shipped",
+            "ref": "t-20261208-fan-favorites-standings-count-from-the"
+          },
+          {
+            "title": "[owner · legal] Privacy page says photo upload is off",
+            "result": "shipped",
+            "ref": "t-20261207-owner-legal-privacy-page-says-photo"
+          },
+          {
+            "title": "[marketing] Privacy Policy and record of processing for first-party game events",
+            "result": "held",
+            "ref": "t-20261221-marketing-privacy-policy-and-record-of"
+          },
+          {
+            "title": "Daily games: a reload must not cost the player the day",
+            "result": "held",
+            "ref": "t-20261207-daily-games-a-reload-must-not-cost-the"
+          },
+          {
+            "title": "Security findings: details in private repository advisories",
+            "result": "held",
+            "ref": "t-20261208-security-findings-details-in-private"
+          },
+          {
+            "title": "Difficulty T1: record the level of every finished game",
+            "result": "failed",
+            "ref": "t-20261207-difficulty-t1-record-the-level-of-every"
+          }
+        ],
+        "needsOwner": 3,
+        "url": null,
+        "notes": [
+          {
+            "at": "2026-12-22T10:07:01.270Z",
+            "text": "setup script missing — installed deps in-run; cloud QA: ui-check needs PLAYWRIGHT_BROWSERS_PATH remap (installed chromium 1243 vs expected 1234); symlinked node_modules breaks Turbopack build, use npm ci per worktree"
+          }
+        ]
+      },
       {
         "id": "team-20261222T0106Z",
         "division": "team",
