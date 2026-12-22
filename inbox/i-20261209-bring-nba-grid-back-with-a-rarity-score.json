@@ -7,7 +7,12 @@
   "why": "The 3x3 grid is the best-known NBA trivia format and the master plan ranks it first, but the repo does not say why it was hidden. If it was a quality or data problem, say so and I drop it; otherwise the ticket brings it up to the current shell rules and you switch it on in admin.",
   "look": "docs/marketing/proposals.md",
   "askedAt": "2026-12-09T01:10:06.786Z",
-  "updatedAt": "2026-12-09T01:10:06.786Z",
-  "state": "open",
-  "answer": null
+  "updatedAt": "2026-12-22T07:36:53.870Z",
+  "state": "answered",
+  "answer": {
+    "decision": "approved",
+    "note": "Go ahead",
+    "at": "2026-12-22T07:36:53.870Z",
+    "by": "owner"
+  }
 }

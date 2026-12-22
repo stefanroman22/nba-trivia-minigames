@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-22T07:36:51.640Z",
+  "updatedAt": "2026-12-22T07:36:53.870Z",
   "items": [
     {
       "id": "i-20261207-game-data-waiting-to-be-published",
@@ -11,19 +11,6 @@
       "look": "https://github.com/stefanroman22/nba-trivia-minigames/actions/workflows/publish-game-data.yml",
       "askedAt": "2026-12-07T20:14:16.201Z",
       "updatedAt": "2026-12-21T16:07:00.972Z",
-      "state": "open",
-      "answer": null
-    },
-    {
-      "id": "i-20261209-bring-nba-grid-back-with-a-rarity-score",
-      "kind": "question",
-      "ticket": "t-20261209-bring-nba-grid-back-with-a-rarity-score",
-      "division": "team",
-      "title": "NBA Grid is built but hidden: why, and should it come back with a rarity score?",
-      "why": "The 3x3 grid is the best-known NBA trivia format and the master plan ranks it first, but the repo does not say why it was hidden. If it was a quality or data problem, say so and I drop it; otherwise the ticket brings it up to the current shell rules and you switch it on in admin.",
-      "look": "docs/marketing/proposals.md",
-      "askedAt": "2026-12-09T01:10:06.786Z",
-      "updatedAt": "2026-12-09T01:10:06.786Z",
       "state": "open",
       "answer": null
     },
@@ -458,6 +445,24 @@
       ],
       "branch": "review/marketing-privacy-policy-and",
       "rounds": 1
+    },
+    {
+      "id": "i-20261209-bring-nba-grid-back-with-a-rarity-score",
+      "kind": "question",
+      "ticket": "t-20261209-bring-nba-grid-back-with-a-rarity-score",
+      "division": "team",
+      "title": "NBA Grid is built but hidden: why, and should it come back with a rarity score?",
+      "why": "The 3x3 grid is the best-known NBA trivia format and the master plan ranks it first, but the repo does not say why it was hidden. If it was a quality or data problem, say so and I drop it; otherwise the ticket brings it up to the current shell rules and you switch it on in admin.",
+      "look": "docs/marketing/proposals.md",
+      "askedAt": "2026-12-09T01:10:06.786Z",
+      "updatedAt": "2026-12-22T07:36:53.870Z",
+      "state": "answered",
+      "answer": {
+        "decision": "approved",
+        "note": "Go ahead",
+        "at": "2026-12-22T07:36:53.870Z",
+        "by": "owner"
+      }
     },
     {
       "id": "i-20261209-a-third-daily-game-who-are-ya-or-career",
@@ -1001,24 +1006,6 @@
         "decision": "answer",
         "note": "Done",
         "at": "2026-12-08T07:55:07.607Z",
-        "by": "owner"
-      }
-    },
-    {
-      "id": "i-20261207-the-team-pipeline-is-switched-off-only",
-      "kind": "failed",
-      "ticket": null,
-      "division": "team",
-      "title": "The team pipeline is switched off: only you can switch its routine back on",
-      "why": "The scheduled routine 'NBA team pipeline' (02:00 and 10:00) has been disabled since 2026-11-24 and an agent may not re-enable a routine you created. Open claude.ai/code/routines, choose 'NBA team pipeline', switch it on, set its model to Sonnet 5.5, and press 'Run now' once to see it claim a ticket. Its environment 'nba-pipeline' can drop the Notion and Slack hosts and tokens; it needs only TEAM_CLOUD=1. Seven tickets are waiting in To Do. Answer 'done' when it is on.",
-      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/docs/team/PIPELINE.md",
-      "askedAt": "2026-12-07T09:20:52.853Z",
-      "updatedAt": "2026-12-08T07:44:27.968Z",
-      "state": "answered",
-      "answer": {
-        "decision": "answer",
-        "note": "Done",
-        "at": "2026-12-08T07:44:27.968Z",
         "by": "owner"
       }
     }
