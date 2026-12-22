@@ -9,12 +9,12 @@ target: "dev"
 source: "migrated 2026-12-07, was ui-check fp:c97e4ae4239a,1f93576360b3,0a9ca32af74c,faa7eb801d7c ids:UIC-20261101-0226-001,UIC-20261101-0226-003,UIC-20261101-0226-006,UIC-20261101-0226-007 run:20261101-0226"
 needsOwner: false
 paused: false
-attempts: 0
+attempts: 1
 branch: "review/ui-online-tic-tac-toe-the"
 commit: ""
 model: "opus · medium"
 createdAt: "2026-12-07T08:35:37.585Z"
-updatedAt: "2026-12-22T07:36:44.762Z"
+updatedAt: "2026-12-22T09:26:48.695Z"
 doneAt: ""
 ---
 > Moved from the Notion board on 2026-12-07. Its `findings.json` attachment did not move with it, so verify with the ui-check ids named under Acceptance (`node scripts/ui-check/run.mjs --only "<ids>" --vp all --mode dev`), not with `verify.mjs --from`. It ships to `dev` like any ticket. Two earlier pipeline attempts failed; the reason was not recorded.
