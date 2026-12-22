@@ -7,7 +7,12 @@
   "why": "I would make an idle draw pay 0 so two players cannot idle their way to points, and fix two relay bugs in the same card (a dead room after a restart, an Imposter round counted twice). It changes how points work and touches the relay, so it is yours; a yes builds it and holds it for your review.",
   "look": null,
   "askedAt": "2026-12-13T01:10:44.606Z",
-  "updatedAt": "2026-12-13T01:10:44.606Z",
-  "state": "open",
-  "answer": null
+  "updatedAt": "2026-12-22T07:37:20.689Z",
+  "state": "answered",
+  "answer": {
+    "decision": "approved",
+    "note": "Yes turn 0",
+    "at": "2026-12-22T07:37:20.689Z",
+    "by": "owner"
+  }
 }

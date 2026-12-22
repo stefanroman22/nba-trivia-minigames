@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-22T07:37:18.474Z",
+  "updatedAt": "2026-12-22T07:37:20.689Z",
   "items": [
     {
       "id": "i-20261207-game-data-waiting-to-be-published",
@@ -24,19 +24,6 @@
       "look": null,
       "askedAt": "2026-12-12T04:13:08.147Z",
       "updatedAt": "2026-12-12T04:13:08.147Z",
-      "state": "open",
-      "answer": null
-    },
-    {
-      "id": "i-20261213-online-play-relay-dead-room-after",
-      "kind": "question",
-      "ticket": "t-20261213-online-play-relay-dead-room-after",
-      "division": "team",
-      "title": "Online Tic-Tac-Toe: should a draw that came only from idle turns pay nothing (today both get 180)?",
-      "why": "I would make an idle draw pay 0 so two players cannot idle their way to points, and fix two relay bugs in the same card (a dead room after a restart, an Imposter round counted twice). It changes how points work and touches the relay, so it is yours; a yes builds it and holds it for your review.",
-      "look": null,
-      "askedAt": "2026-12-13T01:10:44.606Z",
-      "updatedAt": "2026-12-13T01:10:44.606Z",
       "state": "open",
       "answer": null
     },
@@ -279,6 +266,24 @@
       ],
       "branch": "review/marketing-privacy-policy-and",
       "rounds": 1
+    },
+    {
+      "id": "i-20261213-online-play-relay-dead-room-after",
+      "kind": "question",
+      "ticket": "t-20261213-online-play-relay-dead-room-after",
+      "division": "team",
+      "title": "Online Tic-Tac-Toe: should a draw that came only from idle turns pay nothing (today both get 180)?",
+      "why": "I would make an idle draw pay 0 so two players cannot idle their way to points, and fix two relay bugs in the same card (a dead room after a restart, an Imposter round counted twice). It changes how points work and touches the relay, so it is yours; a yes builds it and holds it for your review.",
+      "look": null,
+      "askedAt": "2026-12-13T01:10:44.606Z",
+      "updatedAt": "2026-12-22T07:37:20.689Z",
+      "state": "answered",
+      "answer": {
+        "decision": "approved",
+        "note": "Yes turn 0",
+        "at": "2026-12-22T07:37:20.689Z",
+        "by": "owner"
+      }
     },
     {
       "id": "i-20261212-security-weekly-scan-2026-12-12-38-new",
@@ -858,24 +863,6 @@
         "decision": "approved",
         "note": "Yes",
         "at": "2026-12-08T08:10:48.183Z",
-        "by": "owner"
-      }
-    },
-    {
-      "id": "i-20261207-ads-need-the-paid-vercel-plan-accept",
-      "kind": "decision",
-      "ticket": null,
-      "division": "marketing",
-      "title": "Ads need the paid Vercel plan: accept that cost when ads go on?",
-      "why": "The free Vercel plan is for non-commercial sites, so showing ads on it breaks its terms. Vercel Pro is a monthly fee per seat (check the current price on vercel.com/pricing). Nothing is switched on or bought until you say so; a no means ads wait or the frontend moves to another host first.",
-      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/main/docs/marketing/ads-readiness.md",
-      "askedAt": "2026-12-07T08:37:09.631Z",
-      "updatedAt": "2026-12-08T08:09:29.264Z",
-      "state": "answered",
-      "answer": {
-        "decision": "approved",
-        "note": "Yes, accept Pro when ads go on",
-        "at": "2026-12-08T08:09:29.264Z",
         "by": "owner"
       }
     }
