@@ -26,7 +26,7 @@ survive checking.
   `seo-research` names), and public web pages through WebSearch/WebFetch.
 - `<runDir>/findings.json` when it already exists (merge into it, never drop a finding in it).
 - The per-URL slices the skills print with one command. Nothing else of `gsc.json` or `onpage.json`.
-- Never `results.json`, `gsc.json`, `gsc-analytics-pq.json`, `ledger.json`, `ledger-previous.json`
+- Never `results.json`, `gsc.json`, `gsc-analytics-pq.json`, `gsc-analytics-genai.json`, `ledger.json`, `ledger-previous.json`
   (other than through a slice command), any CSV. Never a whole source file: Grep, then Read about 30 lines.
 
 ## What you may write

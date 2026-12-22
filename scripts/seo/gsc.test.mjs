@@ -161,6 +161,18 @@ test('analytics posts startDate/endDate (days back, two-day lag), dimensions, ro
   assert.deepEqual(await quiet.analytics(), []);
 });
 
+test('analytics with a scope adds it to the request body (generativeAi: dimensions [page] only); without a scope the body has no scope key', async () => {
+  const rows = [{ keys: ['https://swishquest.com/wordle'], clicks: 1, impressions: 9, ctr: 0.11 }];
+  const { fetch, requests } = fakeFetch(() => ({ json: { rows } }));
+  const now = new Date('2026-10-25T10:00:00Z');
+  const client = gscClient({ token: staticToken, property: PROPERTY, fetch, now: () => now });
+  assert.deepEqual(await client.analytics({ days: 90, dimensions: ['page'], scope: 'generativeAi' }), rows);
+  assert.deepEqual(requests[0].body, { startDate: '2026-07-25', endDate: '2026-10-23', dimensions: ['page'], rowLimit: 25000, dataState: 'final', scope: 'generativeAi' });
+  assert.deepEqual(requests[0].body.dimensions, ['page']);
+  await client.analytics({ days: 90, dimensions: ['page', 'query'] });
+  assert.ok(!('scope' in requests[1].body));
+});
+
 test('sitemaps lists the property sitemaps and submitSitemap PUTs the encoded feedpath', async () => {
   const list = { sitemap: [{ path: 'https://swishquest.com/sitemap.xml', lastSubmitted: '2026-10-01T00:00:00Z', lastDownloaded: '2026-10-24T00:00:00Z', isPending: false, errors: '0', warnings: '1', type: 'sitemap' }] };
   const { fetch, requests } = fakeFetch((req) => ({ json: req.method === 'GET' ? list : {} }));

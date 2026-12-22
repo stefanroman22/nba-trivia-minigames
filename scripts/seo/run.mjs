@@ -8,9 +8,11 @@
 //   3. Search Console: inspections of the audited URLs, the sitemaps → gsc.json, gsc-summary.md (counts only). --gsc off
 //      or no credentials skips it; no credentials also files the owner action "Set up Search Console access" in
 //      findings.json. With --areas indexing,onpage also Search Analytics page × query (QUERY_DAYS, 90 days) →
-//      gsc-analytics-pq.json (private: never the summary, the log, the store or the artifact)
+//      gsc-analytics-pq.json and, scope generativeAi by page (AI Overviews / AI Mode), gsc-analytics-genai.json (both
+//      private: never the summary, the log, the store or the artifact)
 //  3b. only with --areas indexing,onpage (phase 2, opt-in): the on-page checks (onpage.mjs) in the run dir, with
-//      gsc-analytics-pq.json when step 3 wrote it → onpage.json, onpage-summary.md, queries-summary.md (private)
+//      gsc-analytics-pq.json when step 3 wrote it → onpage.json, onpage-summary.md, queries-summary.md (private); with
+//      gsc-analytics-genai.json the summary says per page only "AI features: shown | not shown" (never a figure)
 //   4. ledger merge (audit + inspections) → ledger-summary.md
 //   5. the seo agent: claude -p --model <--agent-model> (prompt on stdin, the process tree killed after
 //      --agent-timeout-sec) judges the run, then does the weekly research (skill seo-research: RS ideas, every run, never
@@ -48,7 +50,7 @@ import { newRunId, runAudit } from './audit.mjs';
 import { cli as indexnowCli } from './indexnow.mjs';
 import { cliClient, leakedQuery, privateQueries, publicPaths, pushFindings } from './board-push.mjs';
 import { allFailures as onpageFailures, cli as onpageCli } from './onpage.mjs';
-import { QUERY_DAYS } from './lib/onpage-checks.mjs';
+import { QUERY_DAYS, isGenAiRows } from './lib/onpage-checks.mjs';
 import { loadConfig } from './lib/config.mjs';
 import { allFailures, writeDigest } from './lib/digest.mjs';
 import { DEFAULT_UA, fetcher as makeFetcher } from './lib/fetcher.mjs';
@@ -190,9 +192,10 @@ const countBy = (items) => [...items.reduce((m, k) => m.set(k, (m.get(k) ?? 0) +
 
 /**
  * gsc-summary.md: counts by verdict and coverageState, the errors, the data age; never a Search Analytics value.
- * `pageQuery`: null (not pulled: no line), or { error } of the page × query pull.
+ * `pageQuery`: null (not pulled: no line), or { error } of the page × query pull. `genAi`: the same for the
+ * generativeAi pull; its line says pulled or failed, never a row count or a figure.
  */
-export function gscSummary(inspections, { sitemaps = [], pageQuery = null } = {}) {
+export function gscSummary(inspections, { sitemaps = [], pageQuery = null, genAi = null } = {}) {
   const all = Object.values(inspections);
   const ok = all.filter((i) => !i.error);
   const newest = ok.map((i) => i.inspectedAt).filter(Boolean).sort().at(-1) ?? null;
@@ -204,6 +207,7 @@ export function gscSummary(inspections, { sitemaps = [], pageQuery = null } = {}
     `- data as of: ${newest ?? 'never'}`,
     `- sitemaps: ${sitemaps.length} listed · errors ${sitemaps.reduce((n, s) => n + s.errors, 0)} · warnings ${sitemaps.reduce((n, s) => n + s.warnings, 0)} · pending ${sitemaps.filter((s) => s.isPending).length}`,
     ...(pageQuery ? [`- page × query: ${pageQuery.error ? `failed (${pageQuery.error})` : `${QUERY_DAYS} days in gsc-analytics-pq.json (private: never uploaded)`}`] : []),
+    ...(genAi ? [`- generative AI: ${genAi.error ? `failed (${genAi.error})` : 'pulled (private: never uploaded)'}`] : []),
     '',
   ].join('\n');
 }
@@ -293,13 +297,15 @@ export async function runWeekly(o, deps) {
         if (r?.error) fail('gsc', r.error);
         inspections = r?.inspections ?? null;
         if (inspections) log(`gsc: ${Object.keys(inspections).length} url(s) inspected`);
+        if (r?.genAi) log(`gsc: generative AI: ${r.genAi.error ? `failed (${r.genAi.error})` : 'pulled'}`); // a log line only: the pull never fails the run
       }
 
       // 3b. On-page (--areas indexing,onpage only), with the page × query export when step 3 pulled it.
       if (onpage) {
         at = 'onpage';
         const pq = path.join(runDir, 'gsc-analytics-pq.json');
-        const op = await soft('onpage', () => d.onpage({ site, runId, runDir, analyticsFile: existsSync(pq) ? pq : null }));
+        const genAi = path.join(runDir, 'gsc-analytics-genai.json');
+        const op = await soft('onpage', () => d.onpage({ site, runId, runDir, analyticsFile: existsSync(pq) ? pq : null, ...(existsSync(genAi) && { genAiFile: genAi }) }));
         if (op) {
           // Only the OP ids that can become a card: OP-07 (URL) and OP-11 (measurement) never do.
           s.onpageFails = new Set(onpageFailures(op).map((f) => f.id).filter((id) => !OP_NO_CARD[id])).size;
@@ -487,7 +493,9 @@ async function auditStep({ site, runId, runDir, baseline, config }) {
 
 /**
  * Search Console → gsc.json (inspections by URL), gsc-summary.md; with `pageQuery` (--areas indexing,onpage) also
- * gsc-analytics-pq.json, Search Analytics page × query over QUERY_DAYS for the on-page step (private). → { inspections, error }
+ * gsc-analytics-pq.json, Search Analytics page × query over QUERY_DAYS for the on-page step (private), then
+ * gsc-analytics-genai.json: the same window with scope generativeAi by page only (no position, no query there;
+ * private too: the on-page summary only says shown / not shown). Each pull fails on its own; only the page × query failure is `error`, the generativeAi one is `genAi.error`. → { inspections, error, genAi? }
  */
 export async function searchConsoleStep({ creds, urls, runDir, config, client, pageQuery = false }) {
   const c = client ?? gscClient({ token: tokenSource(creds), property: config.property, budget: config.inspectBudget });
@@ -495,23 +503,31 @@ export async function searchConsoleStep({ creds, urls, runDir, config, client, p
   const inspections = {};
   for (const u of urls) inspections[u] = await c.inspect(u); // one at a time: well under the 600/min quota
   let pqError = null;
+  let genAiError = null;
   if (pageQuery) {
     try { writeJson(path.join(runDir, 'gsc-analytics-pq.json'), await c.analytics({ days: QUERY_DAYS, dimensions: ['page', 'query'] })); } catch (e) { pqError = firstLine(e); }
+    try {
+      const rows = await c.analytics({ days: QUERY_DAYS, dimensions: ['page'], scope: 'generativeAi' });
+      // A response of another shape is no file (and a fixed message that quotes nothing of it).
+      if (isGenAiRows(rows)) writeJson(path.join(runDir, 'gsc-analytics-genai.json'), rows);
+      else genAiError = 'unexpected response shape';
+    } catch (e) { genAiError = firstLine(e); }
   }
   writeJson(path.join(runDir, 'gsc.json'), inspections);
-  writeFileSync(path.join(runDir, 'gsc-summary.md'), gscSummary(inspections, { sitemaps, pageQuery: pageQuery ? { error: pqError } : null }));
-  return { inspections, error: pqError ? `page × query analytics: ${pqError}` : null };
+  writeFileSync(path.join(runDir, 'gsc-summary.md'), gscSummary(inspections, { sitemaps, pageQuery: pageQuery ? { error: pqError } : null, genAi: pageQuery ? { error: genAiError } : null }));
+  // The generativeAi pull is a nice-to-have: its failure is `genAi.error` (logged, never the run's failure), not `error`.
+  return { inspections, error: pqError ? `page × query analytics: ${pqError}` : null, ...(pageQuery && { genAi: { error: genAiError } }) };
 }
 
 /**
  * The on-page step: onpage.mjs's CLI in-process (as the IndexNow step), into the weekly run dir (its name is
- * the run id), with `--analytics <analyticsFile>` when the gsc step wrote one and `--psi` when env PSI_API_KEY is set.
+ * the run id), with `--analytics <analyticsFile>` (and `--genai <genAiFile>`) when the gsc step wrote one and `--psi` when env PSI_API_KEY is set.
  * Its lines go to the log file only (counts, ids, paths: never a query or a value); exit 2 (infra) throws, and so does
  * an onpage.json whose run id is not the weekly `runId` (onpage.mjs takes it from the run dir's name).
  * `fetcher` and `fetch` are injectable (tests). → the run dir's onpage.json (an OnpageResult without `queries`)
  */
-export async function onpageStep({ site, runId, runDir, analyticsFile = null, env = process.env, toLog, fetcher = null, fetch: fetchImpl = globalThis.fetch }) {
-  const argv = ['--site', site, '--run-dir', runDir, ...(analyticsFile ? ['--analytics', analyticsFile] : []), ...(env.PSI_API_KEY?.trim() ? ['--psi'] : [])];
+export async function onpageStep({ site, runId, runDir, analyticsFile = null, genAiFile = null, env = process.env, toLog, fetcher = null, fetch: fetchImpl = globalThis.fetch }) {
+  const argv = ['--site', site, '--run-dir', runDir, ...(analyticsFile ? ['--analytics', analyticsFile] : []), ...(genAiFile ? ['--genai', genAiFile] : []), ...(env.PSI_API_KEY?.trim() ? ['--psi'] : [])];
   let why = null;
   const code = await onpageCli(argv, { log: toLog, err: (m) => { why = m; toLog(m); }, env, fetcher, fetch: fetchImpl });
   if (code === 2) throw new Error(String(why ?? 'onpage.mjs exit 2').replace(/^seo-onpage: (infra: )?/, ''));

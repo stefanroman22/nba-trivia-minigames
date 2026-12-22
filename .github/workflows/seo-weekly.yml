@@ -15,13 +15,14 @@ name: SEO weekly
 # docs/seo/owner-actions.md pushed to dev when the agent changed it (a plain push with this job's token; a rejection,
 # e.g. dev branch protection, is logged and the file stays in the run artifact). The repo is public: logs and the
 # artifact are world-readable, and so is team-state: no Search Analytics number, no query and no secret reaches the
-# console, the log, the artifact, a ticket or the record (gsc.json and gsc-analytics-pq.json are never uploaded; a ticket
+# console, the log, the artifact, a ticket or the record (gsc.json, gsc-analytics-pq.json and gsc-analytics-genai.json are never uploaded; a ticket
 # holding a query of the run is refused).
 #
 # Phase 2 (on-page) is opt-in: the `areas` input `indexing,onpage` adds the OP checks (scripts/seo/onpage.mjs) and the
 # Search Analytics page × query pull. The schedule passes no --areas (phase 1 only) until the owner changes it.
-# gsc-analytics-pq.json and queries-summary.md (query strings and their numbers) are never uploaded; onpage-summary.md
-# (counts and page evidence only) is. PSI_API_KEY (optional) lets the on-page step read PageSpeed Insights.
+# gsc-analytics-pq.json and queries-summary.md (query strings and their numbers) and gsc-analytics-genai.json (the
+# generativeAi pull by page) are never uploaded; onpage-summary.md (counts, page evidence and AI features shown / not
+# shown per page, never a figure) is. PSI_API_KEY (optional) lets the on-page step read PageSpeed Insights.
 on:
   schedule:
     - cron: "0 4 * * 1"

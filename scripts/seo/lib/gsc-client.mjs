@@ -65,7 +65,7 @@ function toInspection(result, inspectedAt) {
  * @returns {{ inspect(url: string): Promise<Inspection>,
  *   sitemaps(): Promise<Array<{ path: string, lastSubmitted: string|null, lastDownloaded: string|null, errors: number, warnings: number, isPending: boolean }>>,
  *   submitSitemap(feedpath: string): Promise<void>,
- *   analytics(opts?: { days?: number, dimensions?: string[] }): Promise<Array<{ keys: string[], clicks: number, impressions: number, ctr: number, position: number }>>,
+ *   analytics(opts?: { days?: number, dimensions?: string[], scope?: string }): Promise<Array<{ keys: string[], clicks: number, impressions: number, ctr: number, position: number }>>,
  *   used(): number }}
  */
 export function gscClient({ token, property, fetch: fetchImpl = globalThis.fetch, budget = 200, now = () => new Date() }) {
@@ -127,9 +127,11 @@ export function gscClient({ token, property, fetch: fetchImpl = globalThis.fetch
       if (!res.ok) throw new Error(`gsc submit-sitemap: ${res.status}`);
     },
 
-    async analytics({ days = 28, dimensions = ['page'] } = {}) {
+    // `scope` (optional, e.g. 'generativeAi': AI Overviews / AI Mode) is added to the request body only when given; the
+    // generativeAi scope has no position and no query breakdown, so ask it with dimensions ['page'] only.
+    async analytics({ days = 28, dimensions = ['page'], scope } = {}) {
       const { startDate, endDate } = analyticsRange(days, now());
-      const body = await json('analytics', 'POST', `${site}/searchAnalytics/query`, { startDate, endDate, dimensions, rowLimit: 25000, dataState: 'final' });
+      const body = await json('analytics', 'POST', `${site}/searchAnalytics/query`, { startDate, endDate, dimensions, rowLimit: 25000, dataState: 'final', ...(scope && { scope }) });
       return body.rows ?? [];
     },
 
