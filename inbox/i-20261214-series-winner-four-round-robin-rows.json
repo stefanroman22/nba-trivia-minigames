@@ -7,7 +7,12 @@
   "why": "They are 4 of 912 series, so players meet one rarely, but the answer they are asked for is not a real series winner. Game data changes only in a question-writer session you start, so the pipeline cannot do it: say 'fix the Series Winner round-robin rows' in a coding session, or answer 'seen' here.",
   "look": null,
   "askedAt": "2026-12-14T01:09:19.377Z",
-  "updatedAt": "2026-12-14T01:09:19.377Z",
-  "state": "open",
-  "answer": null
+  "updatedAt": "2026-12-22T07:39:07.114Z",
+  "state": "answered",
+  "answer": {
+    "decision": "approved",
+    "note": "Go ahead",
+    "at": "2026-12-22T07:39:07.114Z",
+    "by": "owner"
+  }
 }
