@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-22T07:37:35.003Z",
+  "updatedAt": "2026-12-22T07:37:37.355Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -517,20 +517,20 @@
     {
       "id": "t-20261208-footer-privacy-and-cookie-settings",
       "title": "Footer 'Privacy and cookie settings' works on every page when ads are on",
-      "status": "QA",
+      "status": "To Do",
       "priority": "P2",
       "category": "frontend",
       "difficulty": "",
       "target": "dev",
       "source": "owner chat 2026-12-08",
-      "needsOwner": true,
+      "needsOwner": false,
       "paused": false,
       "attempts": 0,
       "branch": "review/footer-privacy-and-cookie",
       "commit": "",
       "model": "opus · medium",
       "createdAt": "2026-12-08T08:08:30.554Z",
-      "updatedAt": "2026-12-15T02:04:36.695Z",
+      "updatedAt": "2026-12-22T07:37:37.355Z",
       "doneAt": ""
     },
     {
