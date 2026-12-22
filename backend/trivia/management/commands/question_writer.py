@@ -14,12 +14,14 @@
         How many more questions the game can take, and what is left to pick from.
     question_writer apply    --file payload.json [--dry-run] [--report ops/out/apply-report.json]
         The only write (run on prod through ops-manage.yml): extra player spellings (active
-        DataCorrections on "aliases"), new questions (active at once, label if given) and difficulty
-        labels. Duplicates and definitions that do not hold are skipped and reported, never forced.
+        DataCorrections on "aliases"), corrected definitions of existing questions (same qid), new
+        questions (active at once, label if given) and difficulty labels. Duplicates and definitions
+        that do not hold are skipped and reported, never forced.
 
 proposals.json: {"game": G, "questions": [{"definition": {...}, "difficulty": "easy|medium|hard"|null,
                  "typed_forms": {"<answer or player name>": ["<spelling a fan types>", ...]}}]}
 payload.json:   {"game": G, "aliases": [{"person_id": N, "add": ["..."], "reason": "..."}],
+                 "replace": [{"qid": "...", "definition": {...}, "reason": "..."}],
                  "add": [{"definition": {...}, "difficulty": "..."|null, "reason": "..."}],
                  "labels": [{"qid": "...", "difficulty": "easy|medium|hard", "reason": "..."}]}
 """
@@ -34,6 +36,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
+from trivia.games import connections_validate
 from trivia.models import DataCorrection, Question, QuestionLabel
 from trivia.questions import fame, quality, runner, specs
 from trivia.questions.games import GAME_MODULES
@@ -423,6 +426,9 @@ class Command(BaseCommand):
         else:
             res["info"].append("no typed answers in this game (a vote / a tile pick)")
             if slug == "connections":
+                for _, label in connections_validate.unchecked_labels([m], {
+                        r["full_name"].lower(): r for r in dataset.playable}):
+                    res["info"].append(f"label not checked by code, check it by hand: {label}")
                 res["answers"] = [{"group": g["label"], "members": g["members"]} for g in m.get("groups", [])]
 
     def _print_check(self, n, res):
@@ -499,20 +505,21 @@ class Command(BaseCommand):
             raise CommandError(f"payload game must be one of {', '.join(WRITER_GAMES)}, got {slug!r}")
         mod = GAME_MODULES[slug]
         now = timezone.now()
-        report = {"game": slug, "dry_run": o["dry_run"], "aliases": [], "add": [], "labels": []}
+        report = {"game": slug, "dry_run": o["dry_run"], "aliases": [], "replace": [], "add": [], "labels": []}
         with transaction.atomic():
             self._apply_aliases(payload.get("aliases") or [], report, now)
             from trivia.data_pipeline import publish_v3
 
             dataset = publish_v3.curated_dataset()
+            self._apply_replace(slug, mod, payload.get("replace") or [], dataset, report, now)
             self._apply_add(slug, mod, payload.get("add") or [], dataset, report, now)
             self._apply_labels(slug, mod, payload.get("labels") or [], report)
             if o["dry_run"]:
                 transaction.set_rollback(True)
-        for part in ("aliases", "add", "labels"):
+        for part in ("aliases", "replace", "add", "labels"):
             for item in report[part]:
                 self.stdout.write(f"{part}: {item['outcome']:<10} {item['what']}")
-        counts = {part: {} for part in ("aliases", "add", "labels")}
+        counts = {part: {} for part in ("aliases", "replace", "add", "labels")}
         for part in counts:
             for item in report[part]:
                 counts[part][item["outcome"]] = counts[part].get(item["outcome"], 0) + 1
@@ -540,6 +547,41 @@ class Command(BaseCommand):
                                           reason=it.get("reason") or "spellings fans type (question writer)",
                                           status=DataCorrection.STATUS_ACTIVE, created_by="writer", decided_at=now)
             report["aliases"].append({"outcome": "added", "what": f"{row['full_name']}: {current} -> {new}"})
+
+    def _apply_replace(self, slug, mod, items, dataset, report, now):
+        """Correct live questions in place: same qid, new definition."""
+        spec = specs.load(slug) if hasattr(mod, "features") else None
+        journal = Journal("writer")
+        for it in items:
+            qid, d = it.get("qid"), it.get("definition") or {}
+            row = Question.objects.filter(game=slug, qid=qid, status__in=LIVE).first()
+            if row is None:
+                report["replace"].append({"outcome": "skipped", "what": f"{qid}: no live question with this qid"})
+                continue
+            if row.definition == d:
+                report["replace"].append({"outcome": "unchanged", "what": f"{qid}: already this definition"})
+                continue
+            _, problems = runner._materialize(mod, d, dataset)
+            problems, h = list(problems), content_hash(d)
+            others = Question.objects.filter(game=slug).exclude(pk=row.pk)
+            if others.filter(content_hash=h).exists():
+                problems.append("duplicate definition")
+            elif not problems:
+                key = definition_key(slug, d)
+                twin = next((q.qid for q in others.filter(status__in=LIVE)
+                             if definition_key(slug, q.definition) == key), None)
+                if twin:
+                    problems.append(f"duplicate of {twin}")
+            if problems:
+                report["replace"].append({"outcome": "skipped", "what": f"{qid} :: {'; '.join(problems)}"})
+                continue
+            row.definition, row.content_hash = d, h
+            row.save(update_fields=["definition", "content_hash", "updated_at"])
+            runner._materialize_row(mod, row, dataset, now, journal, False, spec)
+            row.quality = {**row.quality, "checked": {"verdict": "writer", "at": now.isoformat(),
+                                                      "payload_sha": row.quality.get("payload_sha")}}
+            row.save(update_fields=["quality", "updated_at"])
+            report["replace"].append({"outcome": "replaced", "what": f"{qid} ({it.get('reason') or 'question writer'})"})
 
     def _apply_add(self, slug, mod, items, dataset, report, now):
         spec = specs.load(slug) if hasattr(mod, "features") else None

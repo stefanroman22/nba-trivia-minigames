@@ -9,7 +9,8 @@ Lineups come from real box scores, sampled per season by `sync_nba_data` (the mo
 games for each of the last 2 seasons). 553 live (2010-10-30 to 2026-05-09); the ceiling is every box score
 since 1996 with a 2-2-1 lineup. More rounds = sampling more games (`sync_nba_data` with more `--max-games`
 or seasons, from a residential IP or the relay), then a publish `games=starting-five`. That is a data job,
-not writing: tell Stefan at step 0 and ask whether he wants it.
+not writing (positions of the first import's rows are repaired by `manage.py starting_five_positions`; the
+validator rejects a row that still needs it): tell Stefan at step 0 and ask whether he wants it.
 
 ## Answers
 

@@ -15,6 +15,12 @@ from trivia.utils.logo_utils import logo
 
 _RELAY_CONFIGURED = False
 
+# Round label of the 1953-54 division round robin, the only one in NBA history. Its
+# meetings are not series with a winner, so Series Winner never asks them (owner,
+# 2026-12-22): sync drops them, the pool and the endpoint exclude them, validate_pool
+# rejects them.
+ROUND_ROBIN = "Division Round Robin"
+
 
 def _ensure_relay():
     """Point nba_api at the relay (when configured) before the first fetch."""
@@ -192,7 +198,7 @@ def _reconstruct_rounds(series, season):
         # knockout round: New York (0-4 in the East) and Ft. Wayne (0-4 in the West)
         # each lost two of its series. Naming it for what it was keeps the season
         # honest instead of asserting two single-elimination semifinal losses apiece.
-        labels[2] = "Division Round Robin"
+        labels[2] = ROUND_ROBIN
     return {i: labels.get(depth.get(i, 99), "First Round") for i in range(n)}
 
 
@@ -296,6 +302,31 @@ def fetch_playoff_series(seasons, per_call_timeout=15, pause=0.4):
 # ---------------------------------------------------------------------------
 #  Starting five  (LeagueGameFinder + BoxScoreTraditionalV3; box scores ~1996+)
 # ---------------------------------------------------------------------------
+def _starters(pdf, team_id):
+    """One team's five starters in box-score order, each with the position he started at."""
+    starters = pdf[(pdf["teamId"] == team_id) & (pdf["position"] != "")]
+    return [
+        {"name": f"{r['firstName']} {r['familyName']}".strip(), "position": r["position"]}
+        for _, r in starters.head(5).iterrows()
+    ]
+
+
+def fetch_lineup(game_id, per_call_timeout=15):
+    """{team full name: its starters} for one game, from the same box score as
+    fetch_starting_five. Raises when the box score cannot be read."""
+    _ensure_relay()
+    from nba_api.stats.endpoints import boxscoretraditionalv3
+    from nba_api.stats.static import teams as static_teams
+
+    names = {t["id"]: t["full_name"] for t in static_teams.get_teams()}
+    box = retry(
+        lambda: boxscoretraditionalv3.BoxScoreTraditionalV3(game_id=game_id, timeout=per_call_timeout),
+        attempts=3, label=f"BoxScore {game_id}",
+    )
+    pdf = box.player_stats.get_data_frame()
+    return {names.get(int(t), str(t)): _starters(pdf, t) for t in pdf["teamId"].unique()}
+
+
 def fetch_starting_five(seasons, max_games_per_season=40, per_call_timeout=15, pause=0.6):
     _ensure_relay()
     import pandas as pd
@@ -339,13 +370,9 @@ def fetch_starting_five(seasons, max_games_per_season=40, per_call_timeout=15, p
                     a_pts = int(pdf[pdf["teamId"] == a]["points"].sum())
                     b_pts = int(pdf[pdf["teamId"] == b]["points"].sum())
                     win_id = a if a_pts > b_pts else b
-                    starters = pdf[(pdf["teamId"] == win_id) & (pdf["position"] != "")]
-                    if starters.empty:
+                    s5 = _starters(pdf, win_id)
+                    if not s5:
                         continue
-                    s5 = [
-                        {"name": f"{r['firstName']} {r['familyName']}".strip(), "position": r["position"]}
-                        for _, r in starters.head(5).iterrows()
-                    ]
                     row = all_games_df[all_games_df["GAME_ID"] == game_id].iloc[0]
                     out.append(
                         {

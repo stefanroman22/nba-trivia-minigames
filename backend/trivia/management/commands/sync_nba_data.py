@@ -70,6 +70,8 @@ def validate_playoff(rows):
             continue
         if not r.get("winner_name") or not r.get("loser_name"):
             continue
+        if r.get("round") == sources.ROUND_ROBIN:  # 1953-54: not a series
+            continue
         if not (0 <= r.get("loser_wins", -1) <= 3):
             continue
         # best-of-3/5/7 across NBA history -> 2..7 total games

@@ -21,6 +21,7 @@ from trivia.data_pipeline import award_seasons
 from trivia.data_pipeline.build_static import build_all_players_pool
 from trivia.data_pipeline.live_pool import load_dataset
 from trivia.data_pipeline.manifest import build_manifest
+from trivia.data_pipeline.sources import ROUND_ROBIN
 from trivia.data_pipeline.starting_five import canonical_lineup_names, playable_lineups
 from trivia.data_pipeline.validate import validate_pool
 from trivia.games import POOL_BUILDERS as GAME_POOL_BUILDERS
@@ -29,7 +30,7 @@ from trivia.questions import corrections
 from trivia.questions.runner import pool_rows
 from trivia.utils.fan_favorites import live_standings, refresh_live_standings
 from trivia.utils.logo_utils import logo
-from trivia.utils.text_utils import wordle_word
+from trivia.wordle_daily import candidate_words
 
 
 def _data_dir():
@@ -54,18 +55,9 @@ def build_all_players():
 
 
 def build_wordle():
-    # Clean, de-duplicated 5-letter ASCII surnames (accents stripped, e.g. Jokić->Jokic).
-    # De-dupe case-insensitively too, so casing variants that collide once the
-    # game uppercases guesses (e.g. "DuVal" vs "Duval") don't produce two pool
-    # entries for the same answer.
-    seen = set()
-    words = []
-    for ln in Player.objects.values_list("last_name", flat=True):
-        w = wordle_word(ln)
-        if w and w.upper() not in seen:
-            seen.add(w.upper())
-            words.append(w)
-    return sorted(words)
+    # The daily game's words: clean 5-letter surnames of known players, de-duplicated
+    # case-insensitively (trivia/wordle_daily.py).
+    return candidate_words()
 
 
 def build_mvps(dataset=None):
@@ -94,7 +86,7 @@ def build_playoff(winner_first=None):
     # produces the same bytes (and the same content-addressed file names).
     winner_first = winner_first or (lambda s: random.choice([True, False]))
     out = []
-    for s in PlayoffSeries.objects.all():
+    for s in PlayoffSeries.objects.exclude(round=ROUND_ROBIN):  # not a series (sources.ROUND_ROBIN)
         winner_wins = s.total_games - s.loser_wins
         winner = (s.winner_name, s.winner_abbreviation, s.winner_team_id, winner_wins)
         loser = (s.loser_name, s.loser_abbreviation, s.loser_team_id, s.loser_wins)

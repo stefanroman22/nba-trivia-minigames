@@ -1,3 +1,8 @@
+from trivia.data_pipeline.live_pool import load_dataset
+from trivia.data_pipeline.sources import ROUND_ROBIN
+from trivia.data_pipeline.starting_five import listed_positions, position_problems
+
+
 def validate_pool(key, data):
     """Return a list of human-readable problems for a pool. Empty list means valid."""
     if not isinstance(data, list):
@@ -10,11 +15,18 @@ def validate_pool(key, data):
             if not isinstance(g, dict) or "game_id" not in g or "starting_5" not in g:
                 problems.append(f"{key}[{i}]: missing game_id/starting_5")
                 break
+        else:
+            wrong = position_problems(data, listed_positions(load_dataset()))
+            if wrong:
+                problems.append(f"{key}: {len(wrong)} lineups with wrong positions, first: {'; '.join(wrong[:3])}")
     if key == "playoff":
         for i, s in enumerate(data):
             if not isinstance(s, dict) or "season" not in s or "winner" not in s:
                 problems.append(f"{key}[{i}]: missing season/winner")
                 break
+        rows = [s.get("match_id") for s in data if isinstance(s, dict) and s.get("round") == ROUND_ROBIN]
+        if rows:
+            problems.append(f"{key}: {len(rows)} round-robin rows are not series: {', '.join(map(str, rows))}")
     if key == "fan-favorites":
         for i, q in enumerate(data):
             if not isinstance(q, dict) or not q.get("qid") or not q.get("prompt"):

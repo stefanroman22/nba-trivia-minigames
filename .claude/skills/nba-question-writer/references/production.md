@@ -25,11 +25,13 @@ Payload (for `apply`), committed on the ops branch as `backend/ops/payloads/<yyy
 ```json
 {"game": "who-are-ya",
  "aliases": [{"person_id": 1626157, "add": ["Karl Anthony Towns", "KAT"], "reason": "spellings fans type"}],
+ "replace": [{"qid": "cn-022", "definition": {...}, "reason": "two valid groupings"}],
  "add": [{"definition": {"person_id": 1503}, "difficulty": "easy", "reason": "guide: Easy rule 2 (STAR, active)"}],
  "labels": [{"qid": "way-000123", "difficulty": "hard", "reason": "guide: Hard rule 1 (DEEP, pre-1990)"}]}
 ```
 
-`apply` handles aliases first (so the new spellings count), then new questions (active at once, the
+`apply` handles aliases first (so the new spellings count), then `replace` (a live question corrected in
+place, same qid), then new questions (active at once, the
 label if given, `created_by "writer"`; duplicates and definitions that do not hold are skipped and
 reported, never forced), then labels (an owner label is never changed).
 
