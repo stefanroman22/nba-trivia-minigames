@@ -7,7 +7,12 @@
   "why": "It prints how many live questions would land in each level under the proposed cuts, so you can confirm or change the cuts in your question-writer session; it labels and publishes nothing. I am unsure because what each level means is your call, so it only helps if you plan that session soon: answer 'go ahead' or 'not now'.",
   "look": "docs/games/DIFFICULTY_PLAN.md",
   "askedAt": "2026-12-14T01:09:17.444Z",
-  "updatedAt": "2026-12-14T01:09:17.444Z",
-  "state": "open",
-  "answer": null
+  "updatedAt": "2026-12-22T07:37:29.721Z",
+  "state": "answered",
+  "answer": {
+    "decision": "approved",
+    "note": "Yes",
+    "at": "2026-12-22T07:37:29.721Z",
+    "by": "owner"
+  }
 }
