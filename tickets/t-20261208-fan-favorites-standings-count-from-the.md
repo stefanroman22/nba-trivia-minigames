@@ -1,7 +1,7 @@
 ---
 id: "t-20261208-fan-favorites-standings-count-from-the"
 title: "Fan Favorites standings: count from the anonymous roll-ups, not raw answers"
-status: "To Do"
+status: "QA"
 priority: "P1"
 category: "backend"
 difficulty: ""
@@ -10,11 +10,11 @@ source: "owner chat 2026-12-08"
 needsOwner: false
 paused: false
 attempts: 0
-branch: "review/fan-favorites-standings-count"
-commit: ""
-model: "opus · medium"
+branch: "team/fan-favorites-standings-count"
+commit: "d7b7589231bdfb392773ef95d277a3b2e2443a8e"
+model: "sonnet · medium"
 createdAt: "2026-12-08T07:58:39.767Z"
-updatedAt: "2026-12-22T07:37:06.690Z"
+updatedAt: "2026-12-22T09:49:15.567Z"
 doneAt: ""
 ---
 ## Goal
