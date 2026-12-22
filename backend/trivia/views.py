@@ -1,5 +1,6 @@
 import csv
 import hmac
+import logging
 import os
 import json
 import random
@@ -47,6 +48,8 @@ from trivia.games import HIDDEN_GAMES
 from trivia.utils.text_utils import wordle_word
 from trivia import wordle_daily
 from trivia import awarding
+
+logger = logging.getLogger(__name__)
 
 # Games read from the central Supabase store (populated by sync_nba_data). Where a bundled
 # file exists (playoff JSON, starting-five JSON, MVP CSV) an empty table falls back to it;
@@ -111,8 +114,9 @@ def get_random_nba_teams(request):
         if not pool:
             return JsonResponse({'error': 'No team data available.'}, status=500)
         return JsonResponse({"series": random.sample(pool, min(5, len(pool)))})
-    except Exception as e:
-        return JsonResponse({"error": str(e), "message": "Error fetching NBA team logos"}, status=500)
+    except Exception:
+        logger.exception("get_random_nba_teams failed")
+        return JsonResponse({"error": "Error fetching NBA team logos", "message": "Error fetching NBA team logos"}, status=500)
 
 
 _cached_mvps = None
@@ -142,8 +146,9 @@ def get_mvps(request):
         if not rows:
             return JsonResponse({'error': 'MVP data is empty.'}, status=500)
         return JsonResponse({'series': random.sample(rows, min(5, len(rows)))})
-    except Exception as e:
-        return JsonResponse({'error': str(e), 'message': "Error fetching MVP data"}, status=500)
+    except Exception:
+        logger.exception("get_mvps failed")
+        return JsonResponse({'error': 'Error fetching MVP data', 'message': "Error fetching MVP data"}, status=500)
 
 
 def _player_names():
@@ -197,8 +202,9 @@ def get_wordle(request):
             if w:
                 return JsonResponse({'series': [w]}, status=200)
         return JsonResponse({'error': 'no wordle words available'}, status=500)
-    except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+    except Exception:
+        logger.exception("get_wordle failed")
+        return JsonResponse({'error': 'no wordle words available'}, status=500)
 
 
 def _iso(dt):
@@ -249,8 +255,9 @@ def wordle_daily_play(request):
 
     try:
         daily_word = wordle_daily.get_or_create_daily_word(day)
-    except ValueError as e:
-        return JsonResponse({'error': str(e)}, status=500)
+    except ValueError:
+        logger.exception("wordle_daily_play failed")
+        return JsonResponse({'error': 'Daily word unavailable.'}, status=500)
 
     wordle_daily.record_play(user, device_id, day, 'wordle')
     return JsonResponse({'series': [daily_word.word], 'day': day.isoformat(), 'next_reset_at': next_reset})
@@ -304,8 +311,9 @@ def get_fan_favorites(request):
         if not seed:
             return JsonResponse({'error': 'No fan favorites questions available.'}, status=500)
         return JsonResponse({'series': [random.choice(seed)]})
-    except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+    except Exception:
+        logger.exception("get_fan_favorites failed")
+        return JsonResponse({'error': 'No fan favorites questions available.'}, status=500)
 
 
 # A day in ms — sanity ceiling for client-reported durations.
