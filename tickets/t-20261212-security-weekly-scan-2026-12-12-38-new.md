@@ -1,7 +1,7 @@
 ---
 id: "t-20261212-security-weekly-scan-2026-12-12-38-new"
 title: "[security] Weekly scan 2026-12-12: 38 new (4 critical, 22 high, 7 medium, 5 low)"
-status: "To Do"
+status: "QA"
 priority: "P0"
 category: "fullstack"
 difficulty: ""
@@ -10,11 +10,11 @@ source: "security-check fp:fa812a6572e2713b,27795bd17d5909c5,cb5657517abb56e0,b4
 needsOwner: false
 paused: false
 attempts: 0
-branch: "review/security-weekly-scan-2026-12"
-commit: ""
-model: "opus · medium"
+branch: "team/security-weekly-scan-2026-12"
+commit: "f1de1e87e59d26eb65bd2aba1f3c20eb7af4ced1"
+model: "backend sonnet · medium / frontend sonnet · medium"
 createdAt: "2026-12-12T04:13:05.196Z"
-updatedAt: "2026-12-22T07:37:18.474Z"
+updatedAt: "2026-12-22T09:25:51.601Z"
 doneAt: ""
 ---
 ## Security scan 2026-12-12: 38 new finding(s) — 4 critical, 22 high, 7 medium, 5 low
