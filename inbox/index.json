@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-22T07:37:25.230Z",
+  "updatedAt": "2026-12-22T07:37:27.544Z",
   "items": [
     {
       "id": "i-20261207-game-data-waiting-to-be-published",
@@ -24,19 +24,6 @@
       "look": null,
       "askedAt": "2026-12-12T04:13:08.147Z",
       "updatedAt": "2026-12-12T04:13:08.147Z",
-      "state": "open",
-      "answer": null
-    },
-    {
-      "id": "i-20261214-difficulty-t4-code-part-question-levels",
-      "kind": "question",
-      "ticket": "t-20261207-difficulty-t4-code-part-question-levels",
-      "division": "team",
-      "title": "Difficulty T4: build the Easy/Medium/Hard map in the question index now?",
-      "why": "I would build it: any question game can then deal boards by level, a player who picks Easy never gets a Hard board, and no question or publish changes. I am asking because it touches the question publisher and the relay (read-only), so it waits for you on dev anyway, and the level points are still undecided: answer 'go ahead' or 'wait for the points decision'.",
-      "look": "docs/games/DIFFICULTY_PLAN.md",
-      "askedAt": "2026-12-14T01:09:15.504Z",
-      "updatedAt": "2026-12-14T01:09:15.504Z",
       "state": "open",
       "answer": null
     },
@@ -234,6 +221,24 @@
       ],
       "branch": "review/marketing-privacy-policy-and",
       "rounds": 1
+    },
+    {
+      "id": "i-20261214-difficulty-t4-code-part-question-levels",
+      "kind": "question",
+      "ticket": "t-20261207-difficulty-t4-code-part-question-levels",
+      "division": "team",
+      "title": "Difficulty T4: build the Easy/Medium/Hard map in the question index now?",
+      "why": "I would build it: any question game can then deal boards by level, a player who picks Easy never gets a Hard board, and no question or publish changes. I am asking because it touches the question publisher and the relay (read-only), so it waits for you on dev anyway, and the level points are still undecided: answer 'go ahead' or 'wait for the points decision'.",
+      "look": "docs/games/DIFFICULTY_PLAN.md",
+      "askedAt": "2026-12-14T01:09:15.504Z",
+      "updatedAt": "2026-12-22T07:37:27.544Z",
+      "state": "answered",
+      "answer": {
+        "decision": "approved",
+        "note": "Yes",
+        "at": "2026-12-22T07:37:27.544Z",
+        "by": "owner"
+      }
     },
     {
       "id": "i-20261213-performance-player-index-out-of",
@@ -819,24 +824,6 @@
         "decision": "approved",
         "note": "I already have Instagram account I want agent to fully generate the reels and me human Stefan review before post within a dajsbord or something and make from dashboard to post . The agents should also research best time to put a post given our target is also usa. I approve reel and then is agents job to schedule post, do it, then analyze comments, reach, then every week scans statistics , enagament, new user etc , analzyse all data, propose imporvment, brianstomr research continuă loop of self imporvment",
         "at": "2026-12-08T08:17:04.918Z",
-        "by": "owner"
-      }
-    },
-    {
-      "id": "i-20261207-marketing-d4-run-the-seo-agent-s-phase",
-      "kind": "decision",
-      "ticket": null,
-      "division": "marketing",
-      "title": "Marketing D4: Run the SEO agent's phase 2 (on-page checks and the Search Console query view) in the weekly schedule (--areas indexing,onpage), with the 90-day window and the lower thresholds of",
-      "why": "The query data that tells which page to improve is only pulled in phase 2, which today runs only on demand. Cost: none (PageSpeed stays optional: PSI_API_KEY is free). Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
-      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
-      "askedAt": "2026-12-07T08:37:31.873Z",
-      "updatedAt": "2026-12-08T08:13:15.905Z",
-      "state": "answered",
-      "answer": {
-        "decision": "approved",
-        "note": "Yes use all.data needed then the agent analyseize, brainstorm, checks documentjoms what other are doing researched indpeneldy how to increase traffic one he comes with solution he should research it as well online maybe finding new stuff agent also does constant SEO and geo research to check improvements he can do new stuff",
-        "at": "2026-12-08T08:13:15.905Z",
         "by": "owner"
       }
     }
