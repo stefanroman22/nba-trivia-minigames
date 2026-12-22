@@ -1,20 +1,20 @@
 ---
 id: "t-20261209-a-third-daily-game-who-are-ya-or-career"
 title: "A third daily game: Who Are Ya or Career Path, one mystery per Paris day"
-status: "Backlog"
+status: "To Do"
 priority: "P2"
 category: "fullstack"
 difficulty: ""
 target: "dev"
 source: "marketing proposal P-02"
-needsOwner: true
+needsOwner: false
 paused: false
 attempts: 0
 branch: ""
 commit: ""
 model: ""
 createdAt: "2026-12-09T01:09:28.968Z"
-updatedAt: "2026-12-09T01:09:28.968Z"
+updatedAt: "2026-12-22T07:36:51.640Z"
 doneAt: ""
 ---
 ## Goal
