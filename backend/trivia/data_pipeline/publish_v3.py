@@ -88,6 +88,7 @@ import os
 import random
 import re
 import shutil
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -662,15 +663,19 @@ class PreviousSource:
         if self.is_url:
             url = f"{self.base}/{urllib.parse.quote(rel)}"
             req = urllib.request.Request(url, headers={"User-Agent": "nba-minigames-publisher"})
-            try:
-                with urllib.request.urlopen(req, timeout=30) as resp:
-                    return resp.read()
-            except urllib.error.HTTPError as e:
-                if e.code == 404:
-                    return None
-                raise PublishError(f"GET {url} failed: HTTP {e.code}") from e
-            except (urllib.error.URLError, TimeoutError, OSError) as e:
-                raise PublishError(f"GET {url} failed: {e}") from e
+            # A publish reads thousands of files: one dropped connection must not abort it.
+            for wait in (1, 3, 9, None):
+                try:
+                    with urllib.request.urlopen(req, timeout=30) as resp:
+                        return resp.read()
+                except urllib.error.HTTPError as e:
+                    if e.code == 404:
+                        return None
+                    raise PublishError(f"GET {url} failed: HTTP {e.code}") from e
+                except (urllib.error.URLError, TimeoutError, OSError) as e:
+                    if wait is None:
+                        raise PublishError(f"GET {url} failed: {e}") from e
+                    time.sleep(wait)
         path = os.path.join(self.base, *rel.split("/"))
         if not os.path.isfile(path):
             return None

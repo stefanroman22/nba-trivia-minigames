@@ -101,6 +101,10 @@ class Command(BaseCommand):
         previous = publish_v3.PreviousSource(location) if location else None
         self.stdout.write(f"Games: {', '.join(games)}")
         self.stdout.write(f"Previous publication: {previous or 'none (everything is new)'}")
+        if "playoff" in games:
+            for s in PlayoffSeries.round_robin():
+                self.stdout.write(f"  playoff leaves out (round robin, not a series): {s.season} {s.winner_name} - "
+                                  f"{s.loser_name}, stored as {s.round}")
 
         unknown = [g for g in games if g not in publish_v3.SPECS]
         if unknown:
@@ -166,10 +170,6 @@ class Command(BaseCommand):
                 except Exception as e:  # noqa: BLE001 - report and carry on
                     self.stdout.write(self.style.WARNING(f"  warning: journal not saved: {e}"))
 
-        if "playoff" in games:
-            for s in PlayoffSeries.round_robin():
-                self.stdout.write(f"  playoff leaves out (round robin, not a series): {s.season} {s.winner_name} - "
-                                  f"{s.loser_name}, stored as {s.round}")
         self._print_table(report)
         _github_output({"result": report["result"], "version": report["version"] or "",
                         "held_back": ",".join(held_back)})

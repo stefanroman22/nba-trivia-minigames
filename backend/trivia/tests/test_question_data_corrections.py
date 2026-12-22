@@ -4,7 +4,7 @@ import datetime
 import json
 import os
 import tempfile
-from io import StringIO
+from io import BytesIO, StringIO
 from unittest.mock import patch
 
 from django.core.management import call_command
@@ -12,6 +12,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from trivia import wordle_daily
+from trivia.data_pipeline.publish_v3 import PreviousSource, PublishError
 from trivia.data_pipeline.starting_five import position_problems
 from trivia.data_pipeline.validate import validate_pool
 from trivia.management.commands.build_pools_from_db import build_playoff, build_wordle
@@ -146,3 +147,15 @@ class ReplaceTests(TestCase):
                 row.refresh_from_db()
                 self.assertEqual(row.definition, kept)
         self.assertEqual((row.status, Question.objects.filter(game="connections").count()), ("active", 60))
+
+
+class PublishReadTests(TestCase):
+    def test_a_dropped_connection_is_retried(self):
+        with patch("trivia.data_pipeline.publish_v3.time.sleep") as sleep, \
+                patch("urllib.request.urlopen", side_effect=[ConnectionResetError(104, "reset"), BytesIO(b"x")]):
+            self.assertEqual(PreviousSource("https://data.example").read("a.json"), b"x")
+            self.assertEqual(sleep.call_count, 1)
+        with patch("trivia.data_pipeline.publish_v3.time.sleep"), \
+                patch("urllib.request.urlopen", side_effect=ConnectionResetError(104, "reset")):
+            with self.assertRaises(PublishError):
+                PreviousSource("https://data.example").read("a.json")
