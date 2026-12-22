@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-22T07:37:08.982Z",
+  "updatedAt": "2026-12-22T07:37:11.651Z",
   "items": [
     {
       "id": "i-20261207-game-data-waiting-to-be-published",
@@ -11,19 +11,6 @@
       "look": "https://github.com/stefanroman22/nba-trivia-minigames/actions/workflows/publish-game-data.yml",
       "askedAt": "2026-12-07T20:14:16.201Z",
       "updatedAt": "2026-12-21T16:07:00.972Z",
-      "state": "open",
-      "answer": null
-    },
-    {
-      "id": "i-20261212-small-follow-ups-from-the-2026-12-07",
-      "kind": "question",
-      "ticket": "t-20261207-small-follow-ups-from-the-2026-12-07",
-      "division": "team",
-      "title": "Small fixes batch: make Starting Five ignore a name already tried, like Fan Favorites, and keep the daily lock as is?",
-      "why": "I would build the batch with Starting Five matching Fan Favorites (no life lost on a repeat) and keep one daily play per account or device, so nobody farms points with a second account. Your yes settles both; the guest throttle change in Django settings will still wait for your merge.",
-      "look": null,
-      "askedAt": "2026-12-12T01:11:23.028Z",
-      "updatedAt": "2026-12-12T01:11:23.028Z",
       "state": "open",
       "answer": null
     },
@@ -343,6 +330,24 @@
       ],
       "branch": "review/marketing-privacy-policy-and",
       "rounds": 1
+    },
+    {
+      "id": "i-20261212-small-follow-ups-from-the-2026-12-07",
+      "kind": "question",
+      "ticket": "t-20261207-small-follow-ups-from-the-2026-12-07",
+      "division": "team",
+      "title": "Small fixes batch: make Starting Five ignore a name already tried, like Fan Favorites, and keep the daily lock as is?",
+      "why": "I would build the batch with Starting Five matching Fan Favorites (no life lost on a repeat) and keep one daily play per account or device, so nobody farms points with a second account. Your yes settles both; the guest throttle change in Django settings will still wait for your merge.",
+      "look": null,
+      "askedAt": "2026-12-12T01:11:23.028Z",
+      "updatedAt": "2026-12-22T07:37:11.651Z",
+      "state": "answered",
+      "answer": {
+        "decision": "answer",
+        "note": "Yes apply for all games",
+        "at": "2026-12-22T07:37:11.651Z",
+        "by": "owner"
+      }
     },
     {
       "id": "i-20261212-a-random-no-points-round-after-today-s",
@@ -910,24 +915,6 @@
         "decision": "approved",
         "note": "Yes but don't build it until ads are switched on",
         "at": "2026-12-08T08:05:33.657Z",
-        "by": "owner"
-      }
-    },
-    {
-      "id": "i-20261207-marketing-d5-approve-the-share-format-a",
-      "kind": "decision",
-      "ticket": null,
-      "division": "marketing",
-      "title": "Marketing D5: Approve the share format: a spoiler-free result text (emoji grid or score line, no answer), the game name and a link carrying ?s=<game> (the canonical URL stays clean), shared thro",
-      "why": "Share cards are the growth lever with the best evidence for daily games (the Wordle story); the exact text is what people paste into group chats. Cost: none. Answer yes or no here; the next weekly marketing run records it in docs/marketing/decisions.json and files what it releases.",
-      "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/owner-decisions.md",
-      "askedAt": "2026-12-07T08:37:23.780Z",
-      "updatedAt": "2026-12-08T08:05:02.321Z",
-      "state": "answered",
-      "answer": {
-        "decision": "approved",
-        "note": "Yes but design with with specifi design skills platform with fable to match nicely out theme and fit any social and size",
-        "at": "2026-12-08T08:05:02.321Z",
         "by": "owner"
       }
     }

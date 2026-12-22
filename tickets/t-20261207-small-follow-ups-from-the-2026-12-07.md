@@ -1,20 +1,20 @@
 ---
 id: "t-20261207-small-follow-ups-from-the-2026-12-07"
 title: "Small follow-ups from the 2026-12-07 review (batch)"
-status: "Backlog"
+status: "To Do"
 priority: "P2"
 category: "fullstack"
 difficulty: ""
 target: "dev"
 source: "site-review 2026-12-07 minor"
-needsOwner: true
+needsOwner: false
 paused: false
 attempts: 0
 branch: ""
 commit: ""
 model: ""
 createdAt: "2026-12-07T08:36:01.612Z"
-updatedAt: "2026-12-12T01:11:26.599Z"
+updatedAt: "2026-12-22T07:37:11.651Z"
 doneAt: ""
 ---
 ## Goal
