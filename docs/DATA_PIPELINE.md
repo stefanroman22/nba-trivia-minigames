@@ -130,6 +130,12 @@ differently from the autocomplete list, so `canonical_lineup_names()` pulls
 those to the `all-players` spelling. Both run in `build_pools_from_db`,
 `refresh_game_data` and the `/trivia/starting-five/` view, so a re-synced feed
 is re-cleaned automatically; the store keeps the raw rows either way.
+Rows of the first import carry positions in a fixed order (F, F, G, G, C) that do not match the players;
+`validate_pool` rejects them, and `manage.py starting_five_positions` (dry run by default) re-reads each of
+those games from its box score.
+
+**Series Winner leaves out the 1953-54 round robin** (`sources.ROUND_ROBIN`): those four rows are meetings
+in a three-team group, not series. The table keeps them; every pool and endpoint excludes them.
 
 ## The schedule (autonomous)
 
@@ -202,8 +208,8 @@ design's hosting table).
 - Run the game's validator (table in `docs/team/designs/2026-09-30-expand-question-pools.md`
   "Interfaces") before rebuilding; reject and regenerate on any problem line.
 - Known limits recorded 2026-09-30: connections' validator skips tiles it cannot resolve (fold-aware
-  index + unknown-tile failure is a follow-up); wordle is maxed at 525 under the current rule (+6 with
-  generational-suffix stripping); who-are-ya / imposter / contexto grow only by re-tiering players to
+  index + unknown-tile failure is a follow-up); wordle draws only from known players (fame band 3 or better,
+  about 128 surnames, `trivia/wordle_daily.py`); who-are-ya / imposter / contexto grow only by re-tiering players to
   fame tier 1-2 in the generated dataset; contexto's 99 secrets vs `NO_REPEAT_DAYS = 365` will exhaust
   ~99 days after the first run.
 
