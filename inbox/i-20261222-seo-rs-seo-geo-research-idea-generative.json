@@ -1,0 +1,15 @@
+{
+  "id": "i-20261222-seo-rs-seo-geo-research-idea-generative",
+  "kind": "held",
+  "ticket": "t-20261221-seo-rs-seo-geo-research-idea-generative",
+  "division": "team",
+  "title": "[seo] RS SEO/GEO research idea: generative-ai-scope-in-search-console-pull on 1 page(s)",
+  "why": "ready, but it changes CI, deploys or the pipeline's own rules",
+  "look": "branch review/seo-rs-seo-geo-research-idea-genai",
+  "askedAt": "2026-12-22T01:35:45.658Z",
+  "updatedAt": "2026-12-22T01:35:45.658Z",
+  "state": "open",
+  "answer": null,
+  "priority": "P2",
+  "category": "frontend"
+}

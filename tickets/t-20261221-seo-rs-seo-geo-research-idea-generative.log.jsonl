@@ -1,1 +1,2 @@
 {"at":"2026-12-22T01:09:27.453Z","by":"pipeline","kind":"claim","text":"started · sonnet · medium"}
+{"at":"2026-12-22T01:35:45.658Z","by":"pipeline","kind":"hold","text":"🟡 held for the owner on review/seo-rs-seo-geo-research-idea-genai: ready, but it changes CI, deploys or the pipeline's own rules","branch":"review/seo-rs-seo-geo-research-idea-genai"}
