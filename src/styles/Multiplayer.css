@@ -356,6 +356,22 @@
     line-height: 1.3;
   }
 }
+/* Live play: the notice covers the exit line at the bottom of .om, so it hides neither the game's status
+   row (turn label, clock, score) nor the presence row (session timer, opponent chips). It is anchored to
+   .om's bottom edge (the exit line's bottom), not to the stage padding, so it sits the same at every
+   --stage-pad: from 12px below that edge (inside the padding band, which is at least 14px) up to +18px
+   for one line (the 30px floor) or +26px for two (14px lines: 28 + 8 padding + 2 border = 38px). Both
+   cover the whole 18px exit line and stay under the presence row, which ends 28px above the edge (18px
+   exit line + the stage's 10px gap). After the phone rule so its `top` no longer applies. */
+.om-notice.om-notice--play {
+  top: auto;
+  bottom: -12px;
+  min-height: 30px;
+  max-width: calc(100% + 2 * var(--stage-pad, 30px) - 12px);
+  padding: 4px 12px;
+  font-size: 12px;
+  line-height: 14px;
+}
 
 /* ---- Ended ---- */
 .om-ended-icon {

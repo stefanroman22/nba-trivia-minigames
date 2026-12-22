@@ -264,8 +264,9 @@ function reducer(state: MpState, a: Action): MpState {
     case "MATCH_RESULT":
       return {
         ...state, phase: "results", yourScore: a.yourScore, opponentScore: a.opponentScore, outcome: a.outcome, standings: a.standings,
-        // A turn game's relay settles the instant its board ends, often before the renderer's delayed
-        // end call (which carries the review) can fire: build that round's review from the final state.
+        // A turn game's relay settles without a submit (Tic-Tac-Toe after its TTT_END_HOLD_MS board hold,
+        // Imposter at once), so the result can land before the renderer's delayed end call (which carries
+        // the review) fires: build that round's review from the final state.
         review: state.review ?? (a.self ? turnReview(state.game?.id, state.turnState, a.self, state.opponents) : null),
       };
     case "MATCH_RESTART":

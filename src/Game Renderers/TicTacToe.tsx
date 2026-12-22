@@ -432,7 +432,7 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
           left={
             <>
               <GameFrame.Label>
-                <span className={`ttt-turn${myTurn ? " is-you" : ""}`}>
+                <span className={`ttt-turn ttt-label${myTurn ? " is-you" : ""}`}>
                   <SwapText>{terminal ? "FINAL" : myTurn ? "YOUR TURN" : "OPPONENT'S TURN"}</SwapText>
                 </span>
               </GameFrame.Label>
@@ -564,7 +564,9 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
         left={
           <>
             <GameFrame.Label>
-              <SwapText>{endState ? "FINAL BOARD" : "FILL THE BOARD"}</SwapText>
+              <span className="ttt-label">
+                <SwapText>{endState ? "FINAL BOARD" : "FILL THE BOARD"}</SwapText>
+              </span>
             </GameFrame.Label>
             <span
               className="ttt-clock tnum"
