@@ -1,0 +1,35 @@
+{
+  "id": "team-20261222T0106Z",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-22T01:06:00.000Z",
+  "finishedAt": "2026-12-22T02:03:00.000Z",
+  "status": "partial",
+  "summary": "0 shipped, 2 held for the owner (privacy policy for game events; SEO generative-AI Search Console pull), 3 left in To Do (the next card did not fit the remaining time).",
+  "counts": {
+    "shipped": 0,
+    "held": 2,
+    "failed": 0,
+    "leftTodo": 3
+  },
+  "items": [
+    {
+      "title": "[marketing] Privacy Policy and record of processing for first-party game events",
+      "result": "held",
+      "ref": "t-20261221-marketing-privacy-policy-and-record-of"
+    },
+    {
+      "title": "[seo] RS SEO/GEO research idea: generative-ai-scope-in-search-console-pull",
+      "result": "held",
+      "ref": "t-20261221-seo-rs-seo-geo-research-idea-generative"
+    }
+  ],
+  "needsOwner": 34,
+  "url": null,
+  "notes": [
+    {
+      "at": "2026-12-22T02:02:31.101Z",
+      "text": "setup script missing: deps installed in-run. Branch-name clash: SEO cards share the slug seo-rs-seo-geo-research-idea; the generative-AI card was held on review/seo-rs-seo-geo-research-idea-genai because review/seo-rs-seo-geo-research-idea already holds an older card. Verify gate lacks scripts/seo tests; worktree symlinked node_modules breaks Turbopack build."
+    }
+  ]
+}
