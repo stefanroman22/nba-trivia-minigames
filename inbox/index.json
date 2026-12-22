@@ -1,19 +1,6 @@
 {
-  "updatedAt": "2026-12-22T07:36:32.602Z",
+  "updatedAt": "2026-12-22T07:36:35.195Z",
   "items": [
-    {
-      "id": "i-20261207-how-should-the-api-be-reached-api",
-      "kind": "question",
-      "ticket": null,
-      "division": "team",
-      "title": "How should the API be reached: api.swishquest.com or a proxy through the site?",
-      "why": "The planned cookie session cannot work while the API is on a vercel.app host (browsers block the cross-site cookie). A subdomain on your domain should cost nothing but is your DNS setting; a proxy adds function calls on the free tier. Answer 'subdomain' or 'proxy'; the ticket stays in Backlog until the cookie-session work is planned.",
-      "look": null,
-      "askedAt": "2026-12-07T08:37:50.580Z",
-      "updatedAt": "2026-12-07T08:37:50.580Z",
-      "state": "open",
-      "answer": null
-    },
     {
       "id": "i-20261207-wordle-the-daily-word-is-usually-an",
       "kind": "question",
@@ -585,6 +572,24 @@
       ],
       "branch": "review/marketing-privacy-policy-and",
       "rounds": 1
+    },
+    {
+      "id": "i-20261207-how-should-the-api-be-reached-api",
+      "kind": "question",
+      "ticket": null,
+      "division": "team",
+      "title": "How should the API be reached: api.swishquest.com or a proxy through the site?",
+      "why": "The planned cookie session cannot work while the API is on a vercel.app host (browsers block the cross-site cookie). A subdomain on your domain should cost nothing but is your DNS setting; a proxy adds function calls on the free tier. Answer 'subdomain' or 'proxy'; the ticket stays in Backlog until the cookie-session work is planned.",
+      "look": null,
+      "askedAt": "2026-12-07T08:37:50.580Z",
+      "updatedAt": "2026-12-22T07:36:35.195Z",
+      "state": "answered",
+      "answer": {
+        "decision": "answer",
+        "note": "Yes API. Works but let's make sure it's secure",
+        "at": "2026-12-22T07:36:35.195Z",
+        "by": "owner"
+      }
     },
     {
       "id": "i-20261207-starting-five-positions-are-wrong-in",
