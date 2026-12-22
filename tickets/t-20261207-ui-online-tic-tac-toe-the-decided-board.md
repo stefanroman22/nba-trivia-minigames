@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-ui-online-tic-tac-toe-the-decided-board"
 title: "UI: Online Tic-Tac-Toe: the decided board and You win! / Draw! banner is replaced by the results at once (+3)"
-status: "To Do"
+status: "QA"
 priority: "P1"
 category: "frontend"
 difficulty: "standard"
@@ -10,11 +10,11 @@ source: "migrated 2026-12-07, was ui-check fp:c97e4ae4239a,1f93576360b3,0a9ca32a
 needsOwner: false
 paused: false
 attempts: 1
-branch: "review/ui-online-tic-tac-toe-the"
-commit: ""
-model: "opus · medium"
+branch: "team/ui-online-tic-tac-toe-the"
+commit: "b91f060c26c0f870ca773871b1d48a0134cef8b9"
+model: "sonnet · medium"
 createdAt: "2026-12-07T08:35:37.585Z"
-updatedAt: "2026-12-22T09:26:48.695Z"
+updatedAt: "2026-12-22T09:37:31.905Z"
 doneAt: ""
 ---
 > Moved from the Notion board on 2026-12-07. Its `findings.json` attachment did not move with it, so verify with the ui-check ids named under Acceptance (`node scripts/ui-check/run.mjs --only "<ids>" --vp all --mode dev`), not with `verify.mjs --from`. It ships to `dev` like any ticket. Two earlier pipeline attempts failed; the reason was not recorded.
