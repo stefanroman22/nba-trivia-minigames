@@ -18,7 +18,7 @@ import { renderGame, preloadGameRenderer } from '../../Game Renderers/RenderGame
 import type { AppDispatch } from '../../store';
 import { applyAward, type AwardReceipt } from '../../store/userSlice';
 import { showErrorAlert } from '../../utils/Alerts';
-import type { Game, GameData } from '../../types/types';
+import type { Difficulty, Game, GameData } from '../../types/types';
 import type { AnswerReview } from '../../types/review';
 import { reviewRounds } from '../../utils/reviewRounds';
 import { apiFetch, getAccessToken } from '../../utils/Api';
@@ -147,6 +147,9 @@ function MiniGame() {
   // The same day as state, set in the same batch as the run's data, so the board (the daily games' share
   // text) gets it as a prop without reading the ref during render.
   const [runDay, setRunDay] = useState<string | undefined>(undefined);
+  // Games with difficulties: the level this run's board was dealt on, sent with its score (a pick
+  // changed after Play must not relabel the finished game).
+  const runDifficultyRef = useRef<Difficulty | undefined>(undefined);
   const mountedRef = useRef(false);
   // Desktop rail: matched to the stage's actual rendered height (which varies
   // by game and by phase) so the "all games" list is as tall as the game
@@ -270,6 +273,7 @@ function MiniGame() {
     setRunKey(runId);
     runDayRef.current = undefined;
     setRunDay(undefined);
+    runDifficultyRef.current = undefined;
     // The data loads during the hold: the account's seen set first (signed in, waited on for at most
     // 1.5 s), then the game's data.
     const hold = new Promise((resolve) => setTimeout(resolve, LOADING_HOLD_MS));
@@ -293,6 +297,8 @@ function MiniGame() {
         setGameData(result.data ?? []);
         runDayRef.current = result.day;
         setRunDay(result.day);
+        // The level fetchData dealt this board on (this press's pick, not the live switch).
+        runDifficultyRef.current = game.difficulties ? difficulty : undefined;
       } else {
         game.handleError(result.error ?? { title: "Something went wrong", message: "Please try again." });
         setGameStarted(false);
@@ -360,6 +366,7 @@ function MiniGame() {
     if (!game) return;
     const runId = runIdRef.current;
     const day = runDayRef.current;
+    const level = runDifficultyRef.current;
     // Guests have no account to credit: keep a display-only total for this tab (GuestPanel).
     const signedIn = !!getAccessToken();
     if (!signedIn) addGuestPoints(finalScore);
@@ -375,6 +382,8 @@ function MiniGame() {
           duration_ms: playStartRef.current ? Date.now() - playStartRef.current : 0,
           // Solo Wordle / Contexto: the day daily-play claimed, unchanged (never computed here).
           ...(day ? { day } : {}),
+          // Games with difficulties only: the level the board was dealt on (none otherwise).
+          ...(level ? { difficulty: level } : {}),
         }),
       });
       const data = await response.json().catch(() => ({}));
