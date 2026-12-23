@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T13:55:28.941Z",
+  "updatedAt": "2026-12-23T13:55:45.567Z",
   "items": [
     {
       "id": "i-20261223-difficulty-t5-report-only-derived",
@@ -57,6 +57,21 @@
       "open": [],
       "branch": "review/daily-streak-for-guests-too",
       "rounds": 3
+    },
+    {
+      "id": "i-20261223-marketing-vercel-web-analytics",
+      "kind": "held",
+      "ticket": "t-20261221-marketing-vercel-web-analytics",
+      "division": "team",
+      "title": "[marketing] Vercel Web Analytics (cookieless page views) with the policy line first",
+      "why": "Approve the new Privacy Policy text on Vercel page-view counting? Recommended: yes, published with the game-events change under one date and one 14-day notice (the notice and \"What changed\" each need one sentence first). Details in the branch commit message.",
+      "look": "branch review/marketing-vercel-web",
+      "askedAt": "2026-12-23T13:55:45.567Z",
+      "updatedAt": "2026-12-23T13:55:45.567Z",
+      "state": "open",
+      "answer": null,
+      "priority": "P2",
+      "category": "frontend"
     },
     {
       "id": "i-20261223-daily-streak-for-guests-too-with-a-2",

@@ -1,3 +1,4 @@
 {"at":"2026-12-23T13:26:52.290Z","by":"pipeline","kind":"claim","text":"started · sonnet · medium"}
 {"at":"2026-12-23T13:37:08.641Z","by":"pipeline","kind":"comment","text":"Built (off unless the env var is 1); running verify and QA."}
 {"at":"2026-12-23T13:50:28.276Z","by":"pipeline","kind":"comment","text":"Review found one false sentence about blocking; fixed, re-checking."}
+{"at":"2026-12-23T13:55:45.567Z","by":"pipeline","kind":"hold","text":"🟡 held for the owner on review/marketing-vercel-web: Approve the new Privacy Policy text on Vercel page-view counting? Recommended: yes, published with the game-events change under one date and one 14-day notice (the notice and \"What changed\" each need one sentence first). Details in the branch commit message.","branch":"review/marketing-vercel-web"}
