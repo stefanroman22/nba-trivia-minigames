@@ -1,7 +1,7 @@
 ---
 id: "t-20261212-security-weekly-scan-2026-12-12-38-new"
 title: "[security] Weekly scan 2026-12-12: 38 new (4 critical, 22 high, 7 medium, 5 low)"
-status: "QA"
+status: "Done"
 priority: "P0"
 category: "fullstack"
 difficulty: ""
@@ -14,8 +14,8 @@ branch: "team/security-weekly-scan-2026-12"
 commit: "f1de1e87e59d26eb65bd2aba1f3c20eb7af4ced1"
 model: "backend sonnet · medium / frontend sonnet · medium"
 createdAt: "2026-12-12T04:13:05.196Z"
-updatedAt: "2026-12-22T09:25:51.601Z"
-doneAt: ""
+updatedAt: "2026-12-23T12:35:01.760Z"
+doneAt: "2026-12-23T12:35:01.760Z"
 ---
 ## Security scan 2026-12-12: 38 new finding(s) — 4 critical, 22 high, 7 medium, 5 low
 Weekly full-repository security scan (gitleaks over the full git history, osv-scanner on the lockfiles, Claude security review with .security/scan-instructions.md), run https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/48928884109. Only findings with confidence ≥ 8 that are not already ticketed; groups are one root cause each, most severe first. This ticket is public: it names what to fix and where; each finding's full details (how it is reached, the code) stay encrypted on the branch security-state. See docs/security/README.md.
