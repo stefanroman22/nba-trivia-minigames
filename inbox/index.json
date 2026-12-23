@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T15:15:06.090Z",
+  "updatedAt": "2026-12-23T15:16:12.696Z",
   "items": [
     {
       "id": "i-20261223-instagram-reels-weekly-drafts-rendered",
@@ -67,6 +67,21 @@
       "open": [],
       "branch": "review/security-findings-details-in",
       "rounds": 1
+    },
+    {
+      "id": "i-20261223-accounts-banned-players-out-of-friends",
+      "kind": "held",
+      "ticket": "t-20261213-accounts-banned-players-out-of-friends",
+      "division": "team",
+      "title": "Accounts: banned players out of friends, photo upload throttle, unban clears the weekly board",
+      "why": "Can this go to dev as built, with a limit of 10 photo uploads per hour per account? Option A (my advice): yes, and the small gaps become one follow-up ticket (a clear \"too many uploads, try again later\" message, the old request row disappears, the board refreshes after the unban is saved). Option B: fix those gaps first, then ship. Option C: yes, but with another upload limit; say which number.",
+      "look": "branch review/accounts-banned-players-out",
+      "askedAt": "2026-12-23T15:16:12.696Z",
+      "updatedAt": "2026-12-23T15:16:12.696Z",
+      "state": "open",
+      "answer": null,
+      "priority": "P2",
+      "category": "backend"
     },
     {
       "id": "i-20261223-online-play-countdown-from-the-server-s",

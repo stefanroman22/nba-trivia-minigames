@@ -1,3 +1,4 @@
 {"at":"2026-12-22T07:37:22.917Z","by":"owner","kind":"decision","text":"","decision":"approved","note":"Yes"}
 {"at":"2026-12-23T14:29:08.302Z","by":"pipeline","kind":"claim","text":"started · opus · medium"}
 {"at":"2026-12-23T14:31:18.970Z","by":"pipeline","kind":"comment","text":"In progress: design round running (standard, auth surface, high risk)."}
+{"at":"2026-12-23T15:16:12.696Z","by":"pipeline","kind":"hold","text":"🟡 held for the owner on review/accounts-banned-players-out: Can this go to dev as built, with a limit of 10 photo uploads per hour per account? Option A (my advice): yes, and the small gaps become one follow-up ticket (a clear \"too many uploads, try again later\" message, the old request row disappears, the board refreshes after the unban is saved). Option B: fix those gaps first, then ship. Option C: yes, but with another upload limit; say which number.","branch":"review/accounts-banned-players-out"}

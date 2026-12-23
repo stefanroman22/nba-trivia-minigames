@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T15:15:06.090Z",
+  "updatedAt": "2026-12-23T15:16:12.696Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -745,20 +745,20 @@
     {
       "id": "t-20261213-accounts-banned-players-out-of-friends",
       "title": "Accounts: banned players out of friends, photo upload throttle, unban clears the weekly board",
-      "status": "In progress",
+      "status": "QA",
       "priority": "P2",
       "category": "backend",
       "difficulty": "",
       "target": "dev",
       "source": "owner agent 2026-12-13 (split from t-20261207-backend-follow-ups-from-the-2026-12-07)",
-      "needsOwner": false,
+      "needsOwner": true,
       "paused": false,
       "attempts": 0,
-      "branch": "",
+      "branch": "review/accounts-banned-players-out",
       "commit": "",
       "model": "opus · medium",
       "createdAt": "2026-12-13T01:10:15.388Z",
-      "updatedAt": "2026-12-23T15:15:06.090Z",
+      "updatedAt": "2026-12-23T15:16:12.696Z",
       "doneAt": ""
     },
     {
