@@ -6,3 +6,4 @@
 {"at":"2026-12-23T12:44:29.008Z","by":"pipeline","kind":"comment","text":"Built and reviewed, held for Stefan: relay change on review/online-play-relay-dead-room."}
 {"at":"2026-12-23T12:52:17.503Z","by":"owner","kind":"decision","text":"","decision":"approved","note":"Ship all three\n\n[Context: said in the report chat on 2026-12-23. For this one: option (a), to dev as it is. He was told option (b), keeping the final result on screen over a relay restart, is not worth waiting for. This does not start a relay deploy or a promotion: those wait for his own word.]"}
 {"at":"2026-12-23T12:58:35.202Z","by":"pipeline","kind":"claim","text":"started · opus · high"}
+{"at":"2026-12-23T13:01:34.021Z","by":"pipeline","kind":"ship","text":"✅ on dev (d6df2db) — check https://nba-minigames-git-dev-stefanromanpers-5412s-projects.vercel.app","commit":"d6df2db647a695cfab71c4c4d571fbfd1c0ececf","target":"dev"}
