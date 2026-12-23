@@ -1,7 +1,7 @@
 ---
 id: "t-20261222-fan-favorites-count-only-answers-on-the"
 title: "Fan Favorites: count only answers on the board, and record the new counts"
-status: "To Do"
+status: "In progress"
 priority: "P2"
 category: "backend"
 difficulty: ""
@@ -14,7 +14,7 @@ branch: "review/fan-favorites-count-only"
 commit: ""
 model: "sonnet · medium"
 createdAt: "2026-12-22T07:39:23.649Z"
-updatedAt: "2026-12-23T13:29:56.492Z"
+updatedAt: "2026-12-23T13:41:53.215Z"
 doneAt: ""
 ---
 ## Goal
