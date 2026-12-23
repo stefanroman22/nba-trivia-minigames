@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T13:49:53.631Z",
+  "updatedAt": "2026-12-23T13:49:55.718Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1177,6 +1177,25 @@
       "model": "",
       "createdAt": "2026-12-23T13:49:53.631Z",
       "updatedAt": "2026-12-23T13:49:53.631Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261223-small-releases-run-only-the-affected",
+      "title": "Small releases run only the affected checks, big ones run everything",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "devops",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-23",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-23T13:49:55.718Z",
+      "updatedAt": "2026-12-23T13:49:55.718Z",
       "doneAt": ""
     },
     {
