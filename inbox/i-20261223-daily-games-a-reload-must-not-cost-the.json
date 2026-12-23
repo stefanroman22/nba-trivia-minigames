@@ -7,9 +7,14 @@
   "why": "Built as you chose (A) and checked: answer 'approve' to ship it to dev unchanged. It asks again only because a privacy-page change never ships without your approval of the finished version; the owner review approved it.",
   "look": "branch review/daily-games-a-reload-must-not · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/daily-games-a-reload-must-not",
   "askedAt": "2026-12-23T12:35:12.868Z",
-  "updatedAt": "2026-12-23T12:35:14.864Z",
-  "state": "open",
-  "answer": null,
+  "updatedAt": "2026-12-23T12:52:15.553Z",
+  "state": "answered",
+  "answer": {
+    "decision": "approved",
+    "note": "Ship all three\n\n[Context: said in the report chat on 2026-12-23. For this one: ship to dev unchanged. He was shown the final privacy row word for word: \"Your unfinished daily Wordle or LeContexto board | Finish today's game after a reload or a lost connection | Until the game ends or the day changes\".]",
+    "at": "2026-12-23T12:52:15.553Z",
+    "by": "owner"
+  },
   "priority": "P1",
   "category": "frontend",
   "did": "Kept the staged diff as it was and added the two open tasks plus the fixes from code review round 1 (all unstaged, not committed). (1) MiniGame.handleStart: a daily start answered 'already played' with no board resumed fetches today's status again, loads the board saved for the day the server names and resumes it (no second claim); 'Already played today' shows when there is none. FetchResult got a `locked` flag (set by wordleDaily's lockedError); dailyResume.ts got findDailyBoard. (2) Added the approved row to the privacy section 11 table, `nba-mg:daily-board:…` to RECORD_OF_PROCESSING row 13 and 'daily board until the game ends or the day changes' to that row's retention cell. No legal version or date change. M1: useDailyCardState reads the board whenever the server names a day, so a past-day board is dropped on any home or game page visit, not only while locked. M2: a saved board is resumed directly only before the nextResetAt of the status it came from (dailyResume.beforeDailyReset); after that the normal claim runs. The locked recheck also runs on visibilitychange. 'How long': a finished board is removed at once (Wordle endGame, Contexto endOnce call clearDailyBoard); a past-day board is removed at the next visit to the home page or a game page that gets the server's day. npm run check:daily-resume passes 21/21.",
