@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T18:03:18.888Z",
+  "updatedAt": "2026-12-23T18:05:05.962Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1163,7 +1163,7 @@
     {
       "id": "t-20261223-a-failed-check-after-a-release-restore",
       "title": "A failed check after a release: restore the site, fix it at once, release and test again",
-      "status": "To Do",
+      "status": "In progress",
       "priority": "P1",
       "category": "devops",
       "difficulty": "",
@@ -1174,9 +1174,9 @@
       "attempts": 0,
       "branch": "",
       "commit": "",
-      "model": "",
+      "model": "opus · medium",
       "createdAt": "2026-12-23T13:49:53.631Z",
-      "updatedAt": "2026-12-23T13:49:53.631Z",
+      "updatedAt": "2026-12-23T18:05:05.962Z",
       "doneAt": ""
     },
     {

@@ -1,7 +1,7 @@
 ---
 id: "t-20261223-a-failed-check-after-a-release-restore"
 title: "A failed check after a release: restore the site, fix it at once, release and test again"
-status: "To Do"
+status: "In progress"
 priority: "P1"
 category: "devops"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "opus · medium"
 createdAt: "2026-12-23T13:49:53.631Z"
-updatedAt: "2026-12-23T13:49:53.631Z"
+updatedAt: "2026-12-23T18:05:05.962Z"
 doneAt: ""
 ---
 ## Goal
