@@ -11,3 +11,4 @@
 {"at":"2026-12-23T14:01:40.960Z","by":"owner","kind":"decision","text":"","decision":"approved","note":"Ship all four\n\n[Context: report chat, 2026-12-23. The four: Vercel page-view text, guest streak (third ask), owner agent clears the clear cases, difficulty report T5. Dev only: releases are collected until he says promote. This one: option (A), as built. New database changes, money, sign-in, legal text and the relay keep coming to him.]"}
 {"at":"2026-12-23T14:02:30.133Z","by":"pipeline","kind":"claim","text":"started · "}
 {"at":"2026-12-23T14:02:57.030Z","by":"pipeline","kind":"claim","text":"started · "}
+{"at":"2026-12-23T14:03:48.803Z","by":"pipeline","kind":"ship","text":"✅ on dev (cf88242) — check https://nba-minigames-git-dev-stefanromanpers-5412s-projects.vercel.app","commit":"cf882423571186d97f9280d3c9a8b94f4ae68671","target":"dev"}
