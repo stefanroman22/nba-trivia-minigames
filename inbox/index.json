@@ -1,25 +1,6 @@
 {
-  "updatedAt": "2026-12-23T11:58:31.177Z",
+  "updatedAt": "2026-12-23T11:58:33.256Z",
   "items": [
-    {
-      "id": "i-20261223-difficulty-t1-record-the-level-of-every",
-      "kind": "held",
-      "ticket": "t-20261207-difficulty-t1-record-the-level-of-every",
-      "division": "team",
-      "title": "Difficulty T1: record the level of every finished game",
-      "why": "Same column you approved on 22 December, re-applied on current dev and renumbered to 0022. Ship it? (a) Yes: it goes to dev, the column is added to the shared database when the backend deploys, and it reaches main only when you promote. (b) Hold it and ship it together with points per level (T3); until then no levels are recorded.",
-      "look": "branch review/difficulty-t1-record-the · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/difficulty-t1-record-the",
-      "askedAt": "2026-12-23T01:55:14.141Z",
-      "updatedAt": "2026-12-23T01:55:16.272Z",
-      "state": "open",
-      "answer": null,
-      "priority": "P1",
-      "category": "fullstack",
-      "did": "Backend steps 1-4 and 6-8 of the plan. Renamed the held migration to 0022_gamesession_difficulty.py, depending on (trivia, 0021_correctanswerstats); it holds one AddField, CharField(max_length=8, blank=True, default='', db_default=''). Dev's 0021 is untouched. models.py has the GameSession.difficulty field, which matches the migration. awarding.py: resolved the conflict by taking dev's docstring and dropping the held 'Bonuses and the streak still follow today' line. Added only normalise_difficulty, the difficulty='' argument of award(), its docstring line, and difficulty on GameSession.objects.create. views.py: resolved the conflict by keeping dev's log_session docstring and appending the difficulty paragraph. difficulty is passed on all four paths: log_session create and award(), multiplayer_result create and award(). Points logic is untouched. Resolved awarding.py and views.py are `git add`ed; nothing is committed. src/views/Trivia/MiniGame.tsx (step 5, frontend engine) was not touched by me. Checks run, using a scratchpad venv with requirements-pipeline.txt: makemigrations --check --dry-run reports 'No changes detected', and showmigrations trivia shows one leaf, 0022. migrate on a fresh sqlite OK. migrate trivia 0021 then migrate (dev head -> 0022) OK. manage.py check clean. `manage.py test users trivia` ran 1325 tests, OK. The carried-over tests in trivia.tests.test_fan_favorites and test_score_award ran 56 tests, OK. Not verified here: the browser QA flows (GM-tictactoe-perfect sees difficulty in the log-session body; a game without levels sends no field). They need the frontend change and gate 2.",
-      "open": [],
-      "branch": "review/difficulty-t1-record-the",
-      "rounds": 1
-    },
     {
       "id": "i-20261223-daily-streak-for-guests-too-with-a",
       "kind": "held",
@@ -42,6 +23,30 @@
       ],
       "branch": "review/daily-streak-for-guests-too",
       "rounds": 3
+    },
+    {
+      "id": "i-20261223-difficulty-t1-record-the-level-of-every",
+      "kind": "held",
+      "ticket": "t-20261207-difficulty-t1-record-the-level-of-every",
+      "division": "team",
+      "title": "Difficulty T1: record the level of every finished game",
+      "why": "Same column you approved on 22 December, re-applied on current dev and renumbered to 0022. Ship it? (a) Yes: it goes to dev, the column is added to the shared database when the backend deploys, and it reaches main only when you promote. (b) Hold it and ship it together with points per level (T3); until then no levels are recorded.",
+      "look": "branch review/difficulty-t1-record-the · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/difficulty-t1-record-the",
+      "askedAt": "2026-12-23T01:55:14.141Z",
+      "updatedAt": "2026-12-23T11:58:33.256Z",
+      "state": "answered",
+      "answer": {
+        "decision": "approved",
+        "note": "ship it",
+        "at": "2026-12-23T11:58:33.256Z",
+        "by": "owner"
+      },
+      "priority": "P1",
+      "category": "fullstack",
+      "did": "Backend steps 1-4 and 6-8 of the plan. Renamed the held migration to 0022_gamesession_difficulty.py, depending on (trivia, 0021_correctanswerstats); it holds one AddField, CharField(max_length=8, blank=True, default='', db_default=''). Dev's 0021 is untouched. models.py has the GameSession.difficulty field, which matches the migration. awarding.py: resolved the conflict by taking dev's docstring and dropping the held 'Bonuses and the streak still follow today' line. Added only normalise_difficulty, the difficulty='' argument of award(), its docstring line, and difficulty on GameSession.objects.create. views.py: resolved the conflict by keeping dev's log_session docstring and appending the difficulty paragraph. difficulty is passed on all four paths: log_session create and award(), multiplayer_result create and award(). Points logic is untouched. Resolved awarding.py and views.py are `git add`ed; nothing is committed. src/views/Trivia/MiniGame.tsx (step 5, frontend engine) was not touched by me. Checks run, using a scratchpad venv with requirements-pipeline.txt: makemigrations --check --dry-run reports 'No changes detected', and showmigrations trivia shows one leaf, 0022. migrate on a fresh sqlite OK. migrate trivia 0021 then migrate (dev head -> 0022) OK. manage.py check clean. `manage.py test users trivia` ran 1325 tests, OK. The carried-over tests in trivia.tests.test_fan_favorites and test_score_award ran 56 tests, OK. Not verified here: the browser QA flows (GM-tictactoe-perfect sees difficulty in the log-session body; a game without levels sends no field). They need the frontend change and gate 2.",
+      "open": [],
+      "branch": "review/difficulty-t1-record-the",
+      "rounds": 1
     },
     {
       "id": "i-20261222-security-findings-details-in-private",
@@ -681,30 +686,6 @@
       "did": "Design steps 1-11 implemented, plus review round 1 (M1-M5 and minors 1-6). Base: lib/advisory.mjs (draft-only payload, gh with the body on stdin, GH_TOKEN only in the child env). report.mjs: weeklyAdvisories carries the details; the public weeklyTicket has only date, counts, advisory line(s) and work order, and throws without an advisory. gateAdvisory/gateComment, ownerItem, advisoryTokenItem, weeklyRecord noAdvisory. run.mjs: advisory first, then ticket, fail closed; `weekly --findings` (dry only). brief.mjs fetches the advisory into advisory.md, or exits 4. Skills, security.yml (two env lines, permissions unchanged) and docs updated. Round 1: M1: README (Detectors, 'Then the ticket') and the design doc no longer call fingerprints opaque; they say plainly that the unsalted fingerprint lets a guess of rule x file x line be confirmed. finding.mjs untouched. M2: run.mjs: with no advisory, live mode sends the token question AND, when secrets leaked, ownerItem(fresh, {advisories: []}). That item points to a local `node scripts/security/run.mjs weekly --board dry --llm off` run and names no file. M3: gateComment without an advisory now says only 'Re-run the gate once the advisory token is set'. advisoryForBrief takes the ticket comments and looks at the newest gate comment only; when that comment has no advisory, brief.mjs exits 4 (an earlier advisory.md is not reused then). Ship step 6b says so. M4: two tokens. SECURITY_ADVISORY_TOKEN (read and write) is the Actions secret only. SECURITY_ADVISORY_READ_TOKEN (Read-only) goes in the pipeline env or .env.team. brief.mjs reads with the read-only token and nothing else: readAdvisory now throws without a token, and there is no ambient gh. ownerQuestion, advisoryTokenItem and the README token section were rewritten; SECRET_ENV also strips the read token. M5: run.mjs weekly filing extracted into exported fileWeekly with injectable create/createCard. New scripts/security/run.test.mjs: a failing create means createCard is never called and the record is partial; a later advisory refused keeps gh's line; success files one detail-free ticket; dry output order, and the GITHUB_ACTIONS case. New scripts/team/brief-advisory.test.mjs: real brief.mjs with a fake gh on PATH and a BOARD_DIR board. It covers no read token -> exit 4 with gh never called; read token -> advisory.md, the section and the plan (and that the write token is never used); stale-copy reuse, and refusal when the copy lacks an id; the card's own plan wins; a plain card is untouched; Target=main gate comments via list-comments (newest wins, an unstored one -> exit 4); commentsUnread in the output. scripts/team/verify.mjs: one-line addition of 'scripts/team' and 'scripts/security' to the gate's script-test dirs. Minors: (1) advisoryTokenItem.why < 600 characters, asserted. (2) A token that was set and refused gives a 'token was refused (<gh status line>)' item and ownerQuestion. (3) advisoryIds is uncapped; from gate comments only the newest counts. (4) An earlier advisory.md is reused only when it has an `<advisory id>` block for every id (a block named inside a description is defused). (5) A failed comment read is shown as `commentsUnread` in brief's output JSON. (6) Plan detection uses card.spec first and the advisory steps only when the spec has no plan. Checks: TEAM_GATE=1 node --test over scripts/lib, scripts/team, scripts/team/lib, scripts/check-core and scripts/security *.test.mjs (the gate's new set): 296 pass, 0 fail, 1 skipped (an existing test). Dry run `node scripts/security/run.mjs weekly --board dry --findings scripts/security/fixtures/weekly-sample.json` exits 0 and prints the public ticket, then the advisory; 0 file names above the first DRY advisory line. With GITHUB_ACTIONS=true, 0 fixture names are printed. `--findings` with `--board live` exits 2. The security.yml permissions grep prints 0. Round 2: N1: brief.mjs now passes list-comments entries with their kind and order. advisoryForBrief ignores an unstored gate comment once an owner `decision` entry is newer than it, so a released card builds again. The release case is tested in brief-advisory.test.mjs (real `board.mjs decide` on a BOARD_DIR board) and in advisory.test.mjs. Minor 2: advisoryTokenItem asks for both tokens: SECURITY_ADVISORY_TOKEN (read/write) as the Actions secret only, and SECURITY_ADVISORY_READ_TOKEN (read-only) in the pipeline env. Still under 600 chars, and the length is asserted. Nits: removed the dead no-token branch of childEnv and its 'ambient gh login' comment. fileWeekly sets `refused` only for an API refusal ('advisory not created: …'), not for 'advisory not a draft' (tested). Updated the brief.mjs header comment. Checks after round 2: node --test \"scripts/security/*.test.mjs\" \"scripts/team/*.test.mjs\" \"scripts/team/lib/*.test.mjs\" -> 148 pass, 0 fail, 0 skipped (security 51, team 19, team/lib 78).",
       "open": [],
       "branch": "review/security-findings-details-in",
-      "rounds": 1
-    },
-    {
-      "id": "i-20261209-difficulty-t1-record-the-level-of-every",
-      "kind": "held",
-      "ticket": "t-20261207-difficulty-t1-record-the-level-of-every",
-      "division": "team",
-      "title": "Difficulty T1: record the level of every finished game",
-      "why": "Can trivia migration 0021 ship? It adds one column, GameSession.difficulty (8 characters, empty by default, also empty at database level so the old backend can keep writing rows during the deploy). It runs on the Supabase database that dev and prod share, as soon as the backend deploys. It changes no existing rows and no points. Options: (a) approve: it ships to dev, and it reaches main only when you promote by hand; (b) hold: keep it on review/difficulty-t1-record-the until T3 (points per level) is decided, then ship both together.",
-      "look": "branch review/difficulty-t1-record-the · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/difficulty-t1-record-the",
-      "askedAt": "2026-12-09T01:49:09.348Z",
-      "updatedAt": "2026-12-22T07:36:56.356Z",
-      "state": "answered",
-      "answer": {
-        "decision": "approved",
-        "note": "Ship it",
-        "at": "2026-12-22T07:36:56.356Z",
-        "by": "owner"
-      },
-      "priority": "P1",
-      "category": "fullstack",
-      "did": "Plan steps 1-5 and 7-10 (backend only; step 6 / src/ untouched). GameSession.difficulty = CharField(max_length=8, blank=True, default='', db_default='') in backend/trivia/models.py (db_default added beyond the plan, see assumed). Migration trivia/0021_gamesession_difficulty.py generated by makemigrations (one AddField, depends on 0020). backend/trivia/awarding.py: DIFFICULTIES + normalise_difficulty(raw) (non-str, unknown, over-long -> '', never raises; strip+lower), award(..., difficulty='') stored on the row, points logic untouched. backend/trivia/views.py: log_session reads/normalises difficulty and passes it to both GameSession.objects.create paths and awarding.award; multiplayer_result reads a top-level payload difficulty once and passes it to the friend/not-credited create and to awarding.award (match). Tests: 5 new in LogSessionEndpointTests (hard stored, extreme -> '', missing -> '', HARD/' medium ' normalised, non-string values 5/list/None/dict/500-char -> '' with 200); 1 in ScoreAwardTests (credited tictactoe play with difficulty=hard stores hard and awarded equals an identical play by a second account without the field); 3 in MultiplayerResultTests (match easy, friend easy, bad/missing -> ''). Step 9: grep -n 'log-session' backend/users/tests.py is empty, no edit. Step 10 results: migrate on a fresh sqlite db exit 0; migrate trivia 0020 then migrate exit 0 (0020 and 0021 both [X]); makemigrations --check --dry-run 'No changes detected'; manage.py check clean; targeted run users.test_progression_schema + trivia.tests.test_score_award + trivia.tests.test_fan_favorites: 55 tests OK. Full `manage.py test trivia users`: 1111 tests, errors=32, ALL environmental in this sandbox and unrelated to the diff: 30x ModuleNotFoundError nba_api, 1x pandas, 1x playoff_games_utils attribute (nba_api-dependent import); 8 whole test modules fail to import for that reason (test_award_seasons, test_build_static, test_curated_players, test_publish_v3, test_questions_editorial, test_relay, test_sources_starting_five, test_starting_five). No failure involves difficulty/GameSession. This is 'not verified' for those modules: the suite cannot go fully green here without nba_api/pandas installed; gate 1 in an env that has them must confirm.\nPlan step 6 only, in src/views/Trivia/MiniGame.tsx. Added runDifficultyRef (useRef<Difficulty | undefined>) beside runDayRef. handleStart resets it with runDayRef, then sets it to the press's difficulty (game.difficulties ? difficulty : undefined) in the result.success branch, after the runId/mounted check and next to runDayRef.current = result.day. awardPoints reads it as `level` next to `day` and adds ...(level ? { difficulty: level } : {}) to the log-session body after the day spread. A game without a difficulties array (everything except Tic-Tac-Toe today) sends exactly the same keys as before. Points display, addGuestPoints, applyAward, the switch UI and GameUtils.tsx are untouched. No lint, typecheck or build run (gate 1 does).",
-      "open": [],
-      "branch": "review/difficulty-t1-record-the",
       "rounds": 1
     }
   ]
