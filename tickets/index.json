@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T17:39:48.944Z",
+  "updatedAt": "2026-12-23T17:47:52.757Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1138,7 +1138,7 @@
       "commit": "",
       "model": "opus · medium",
       "createdAt": "2026-12-23T13:39:31.364Z",
-      "updatedAt": "2026-12-23T17:39:48.944Z",
+      "updatedAt": "2026-12-23T17:47:52.757Z",
       "doneAt": ""
     },
     {
