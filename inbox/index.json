@@ -1,37 +1,6 @@
 {
-  "updatedAt": "2026-12-23T11:58:26.626Z",
+  "updatedAt": "2026-12-23T11:58:28.826Z",
   "items": [
-    {
-      "id": "i-20261222-daily-games-a-reload-must-not-cost-the",
-      "kind": "held",
-      "ticket": "t-20261207-daily-games-a-reload-must-not-cost-the",
-      "division": "team",
-      "title": "Daily games: a reload must not cost the player the day (Wordle, Contexto)",
-      "why": "The reload fix keeps today's unfinished Wordle or LeContexto board in the player's browser, and the privacy page does not list it yet. Which one? (A, my recommendation) Add this row in the same change, so the page is correct the day it ships: What: \"Your unfinished daily Wordle or LeContexto board (nba-mg:daily-board:…)\". Why: \"Finish today's game after a reload or a lost connection\". How long: \"Until the game ends or the day changes\". With A you approve these exact words, and it goes live when you promote it. (B) Ship the reload fix without the row and add the row in a separate change; until…",
-      "look": "branch review/daily-games-a-reload-must-not · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/daily-games-a-reload-must-not",
-      "askedAt": "2026-12-22T10:00:10.759Z",
-      "updatedAt": "2026-12-22T10:00:12.818Z",
-      "state": "open",
-      "answer": null,
-      "priority": "P1",
-      "category": "frontend",
-      "did": [
-        "Resolved all 11 conflict hunks in the 4 files on top of origin/dev; no conflict markers remain in src, scripts or package.json (grep checked).",
-        "src/Game Renderers/Contexto.tsx (1 hunk + 1 silent duplicate): kept dev's Share result, pendingEndRef flush on Close game, share-label timer. Re-applied held resumeGuesses prop, restore-during-render, save after each guess, clear on end, no entrance/count-up for restored rows. The auto-merge had declared the `day` prop twice in ContextoProps (a type error outside the markers); merged into one.",
-        "src/Game Renderers/RenderGame.tsx (4 hunks): kept dev's `day` arg and pass-through to Wordle and Contexto. Held `dailyDay` carried the same value, so it is dropped in favour of `day`; held `dailyGuesses` is kept and passed as `resumeGuesses`.",
-        "src/Game Renderers/Wordle.tsx (2 hunks): kept dev's `day`/Share result, pendingEndRef flush (`onClose` in endGame's deps) and shell-spoken screen-reader feedback. Re-applied held restorableGuesses, first-render solution/guesses/submitted, settled rows, save after each guess, clear on end; endGame deps are now [onGameEnd, onClose, solution, guessLog, day].",
-        "src/views/Trivia/MiniGame.tsx (4 hunks): kept dev's useDifficulty import and difficulty-aware fetch, runDay state (reset at Play, set with the data) and `day: runDay`. Re-applied held resumeBoard, resumableBoard, resumeDailyPlay instead of a new claim, empty board saved on a fresh claim, unlocked idle Play for a resumable day. Held `runDaily {day, guesses}` duplicated runDay, so it became `runGuesses` (string[]) set in the same batch, passed as `dailyGuesses`.",
-        "Fix round 1 (review gate), src/views/Trivia/MiniGame.tsx handleStart: the board to resume is re-read from localStorage at the press (loadDailyBoard(game.id, resumeBoard.day)) instead of taken from React state. A board another tab finished is gone, so Play falls through to the claim (423, 'Already played today'); a board another tab played on resumes with its newer guesses."
-      ],
-      "open": [
-        "QA, Wordle at 390x844 and 1100 wide, on the current merged code: Play, make two guesses, reload, press Play. Screenshot the board: both rows there in their colours, keyboard coloured, rows do not flip again. Finish the game and check the points are awarded once. Reload again and screenshot the normal played-today state.",
-        "QA, the same flow on LeContexto at 390x844 and 1100 wide: both guesses listed, GUESSES shows 2 at once without counting up, no empty prompt first. Find out why the board audit timed out on contexto and get a real screenshot of the board.",
-        "src/views/Trivia/MiniGame.tsx, handleStart: when a daily start comes back as already played and no board was resumed, ask the server for today's status again, load the saved board for the day it names, and resume it. Show \"Already played today\" only when there is no saved board for that day. QA: make the first status call fail, press Play, the saved board must open.",
-        "Only if he answers A: add his approved row to the storage table in src/app/privacy/page.tsx (section 11) and add the key nba-mg:daily-board:… to the browser storage row (13) of docs/legal/RECORD_OF_PROCESSING.md. Do not touch either file before he answers."
-      ],
-      "branch": "review/daily-games-a-reload-must-not",
-      "rounds": 1
-    },
     {
       "id": "i-20261222-security-findings-details-in-private",
       "kind": "held",
@@ -92,6 +61,42 @@
       ],
       "branch": "review/daily-streak-for-guests-too",
       "rounds": 3
+    },
+    {
+      "id": "i-20261222-daily-games-a-reload-must-not-cost-the",
+      "kind": "held",
+      "ticket": "t-20261207-daily-games-a-reload-must-not-cost-the",
+      "division": "team",
+      "title": "Daily games: a reload must not cost the player the day (Wordle, Contexto)",
+      "why": "The reload fix keeps today's unfinished Wordle or LeContexto board in the player's browser, and the privacy page does not list it yet. Which one? (A, my recommendation) Add this row in the same change, so the page is correct the day it ships: What: \"Your unfinished daily Wordle or LeContexto board (nba-mg:daily-board:…)\". Why: \"Finish today's game after a reload or a lost connection\". How long: \"Until the game ends or the day changes\". With A you approve these exact words, and it goes live when you promote it. (B) Ship the reload fix without the row and add the row in a separate change; until…",
+      "look": "branch review/daily-games-a-reload-must-not · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/daily-games-a-reload-must-not",
+      "askedAt": "2026-12-22T10:00:10.759Z",
+      "updatedAt": "2026-12-23T11:58:28.826Z",
+      "state": "answered",
+      "answer": {
+        "decision": "changes",
+        "note": "ship it - should have been apprved by agent stefan\n\n[Read as option A, the recommendation he was shown: \"Add this row in the same change, so the page is correct the day it ships\", with the exact row words of the item. The other open points of the hold are part of this change.]",
+        "at": "2026-12-23T11:58:28.826Z",
+        "by": "owner"
+      },
+      "priority": "P1",
+      "category": "frontend",
+      "did": [
+        "Resolved all 11 conflict hunks in the 4 files on top of origin/dev; no conflict markers remain in src, scripts or package.json (grep checked).",
+        "src/Game Renderers/Contexto.tsx (1 hunk + 1 silent duplicate): kept dev's Share result, pendingEndRef flush on Close game, share-label timer. Re-applied held resumeGuesses prop, restore-during-render, save after each guess, clear on end, no entrance/count-up for restored rows. The auto-merge had declared the `day` prop twice in ContextoProps (a type error outside the markers); merged into one.",
+        "src/Game Renderers/RenderGame.tsx (4 hunks): kept dev's `day` arg and pass-through to Wordle and Contexto. Held `dailyDay` carried the same value, so it is dropped in favour of `day`; held `dailyGuesses` is kept and passed as `resumeGuesses`.",
+        "src/Game Renderers/Wordle.tsx (2 hunks): kept dev's `day`/Share result, pendingEndRef flush (`onClose` in endGame's deps) and shell-spoken screen-reader feedback. Re-applied held restorableGuesses, first-render solution/guesses/submitted, settled rows, save after each guess, clear on end; endGame deps are now [onGameEnd, onClose, solution, guessLog, day].",
+        "src/views/Trivia/MiniGame.tsx (4 hunks): kept dev's useDifficulty import and difficulty-aware fetch, runDay state (reset at Play, set with the data) and `day: runDay`. Re-applied held resumeBoard, resumableBoard, resumeDailyPlay instead of a new claim, empty board saved on a fresh claim, unlocked idle Play for a resumable day. Held `runDaily {day, guesses}` duplicated runDay, so it became `runGuesses` (string[]) set in the same batch, passed as `dailyGuesses`.",
+        "Fix round 1 (review gate), src/views/Trivia/MiniGame.tsx handleStart: the board to resume is re-read from localStorage at the press (loadDailyBoard(game.id, resumeBoard.day)) instead of taken from React state. A board another tab finished is gone, so Play falls through to the claim (423, 'Already played today'); a board another tab played on resumes with its newer guesses."
+      ],
+      "open": [
+        "QA, Wordle at 390x844 and 1100 wide, on the current merged code: Play, make two guesses, reload, press Play. Screenshot the board: both rows there in their colours, keyboard coloured, rows do not flip again. Finish the game and check the points are awarded once. Reload again and screenshot the normal played-today state.",
+        "QA, the same flow on LeContexto at 390x844 and 1100 wide: both guesses listed, GUESSES shows 2 at once without counting up, no empty prompt first. Find out why the board audit timed out on contexto and get a real screenshot of the board.",
+        "src/views/Trivia/MiniGame.tsx, handleStart: when a daily start comes back as already played and no board was resumed, ask the server for today's status again, load the saved board for the day it names, and resume it. Show \"Already played today\" only when there is no saved board for that day. QA: make the first status call fail, press Play, the saved board must open.",
+        "Only if he answers A: add his approved row to the storage table in src/app/privacy/page.tsx (section 11) and add the key nba-mg:daily-board:… to the browser storage row (13) of docs/legal/RECORD_OF_PROCESSING.md. Do not touch either file before he answers."
+      ],
+      "branch": "review/daily-games-a-reload-must-not",
+      "rounds": 1
     },
     {
       "id": "i-20261222-marketing-privacy-policy-and-record-of-2",
@@ -712,24 +717,6 @@
         "decision": "approved",
         "note": "Go ahead",
         "at": "2026-12-22T07:36:53.870Z",
-        "by": "owner"
-      }
-    },
-    {
-      "id": "i-20261209-a-third-daily-game-who-are-ya-or-career",
-      "kind": "question",
-      "ticket": "t-20261209-a-third-daily-game-who-are-ya-or-career",
-      "division": "team",
-      "title": "Add a third daily game, one mystery a day from the live questions: Who Are Ya or Career Path?",
-      "why": "I would pick Who Are Ya: a daily player guesser is what the NBA daily sites lead with, and both current dailies are word games. It is a new mode that locks one play a day, so the choice of game is yours.",
-      "look": "docs/marketing/proposals.md",
-      "askedAt": "2026-12-09T01:10:04.792Z",
-      "updatedAt": "2026-12-22T07:36:51.640Z",
-      "state": "answered",
-      "answer": {
-        "decision": "approved",
-        "note": "Do it",
-        "at": "2026-12-22T07:36:51.640Z",
         "by": "owner"
       }
     }
