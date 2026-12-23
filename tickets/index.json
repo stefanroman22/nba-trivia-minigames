@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T13:42:42.986Z",
+  "updatedAt": "2026-12-23T13:44:49.005Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1139,6 +1139,25 @@
       "model": "",
       "createdAt": "2026-12-23T13:39:31.364Z",
       "updatedAt": "2026-12-23T13:39:31.364Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261223-clear-case-gate-make-security-fixes",
+      "title": "Clear-case gate: make security fixes clear once the advisories are on dev",
+      "status": "To Do",
+      "priority": "P2",
+      "category": "pipeline",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-23",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-23T13:44:49.005Z",
+      "updatedAt": "2026-12-23T13:44:49.005Z",
       "doneAt": ""
     },
     {
