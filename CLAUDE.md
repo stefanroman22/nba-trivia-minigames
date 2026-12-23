@@ -30,6 +30,19 @@ Any UI fix asked for in chat goes through the `frontend-engine` agent and is the
 ui-check checks on all 7 viewports (`node scripts/ui-check/run.mjs --only "<ids from scripts/ui-check/CHECKS.md>" --vp all --mode dev`);
 if it is an existing finding, use `ui-fix <id>` instead (it does both plus review).
 
+## Show the owner before anything ships (owner, 2026-12-23)
+In a session with the owner, every change he can see in a game or page is shown to him before it is called ready:
+1. Run the app locally and open the changed screen yourself: Django on :8000 first (a venv outside the repo,
+   `backend/requirements.txt`, `DJANGO_DEBUG=True`, sqlite, `migrate`), then `npm run dev`. The deployed backend is
+   blocked from cloud sessions, and is production data anywhere else.
+2. Send screenshots of it, phone and desktop, in every state the change touches (idle, playing, feedback,
+   end of game). For a fix or restyle, include the "before".
+3. Session on his PC: leave the server running and give the direct link to the screen
+   (`http://localhost:5173/<route>`). Cloud session: its localhost is not reachable from his device, so say so and
+   rely on the screenshots; never hand him a dead link. If the app can't run, say why.
+4. Iterate until he is happy, then wait: only his explicit "push to dev" ships it (see Shipping).
+   "Looks good" on its own is not a push.
+
 ## Commands that aren't guessable
 - Standalone typecheck: `npx next typegen && npx tsc --noEmit` (`npm run build` also type-checks).
 
