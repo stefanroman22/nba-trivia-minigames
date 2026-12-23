@@ -1,25 +1,6 @@
 {
-  "updatedAt": "2026-12-23T10:41:48.997Z",
+  "updatedAt": "2026-12-23T11:58:26.626Z",
   "items": [
-    {
-      "id": "i-20261222-marketing-privacy-policy-and-record-of-2",
-      "kind": "held",
-      "ticket": "t-20261221-marketing-privacy-policy-and-record-of",
-      "division": "team",
-      "title": "[marketing] Privacy Policy and record of processing for first-party game events",
-      "why": "Do you approve the final wording of the Privacy Policy change? New since you said \"Yes A\": (1) home notice: \"...with no identifier for guests beyond a random per-tab code; signed-in players' events are linked to their account.\" (2) short version: \"Signed-in players' records are linked to their account.\" (3) section 15: \"Signed-in players' events are linked to their account.\" (4) table row: \"Game events (none are collected before 6 January 2027): a short record of what happens in the games and on the site, with the country your connection comes from, which our hosting provider works out. For g…",
-      "look": "branch review/marketing-privacy-policy-and · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/marketing-privacy-policy-and",
-      "askedAt": "2026-12-22T09:37:50.161Z",
-      "updatedAt": "2026-12-22T09:37:52.875Z",
-      "state": "open",
-      "answer": null,
-      "priority": "P2",
-      "category": "docs",
-      "did": "Plan steps 1-5 done, on top of the staged held diff. Every new or changed sentence, verbatim ({...} is filled from legal.ts):\n1. Notice bar (changed): \"We are changing our Privacy Policy on {effective}: we will count what happens in the games, with no identifier for guests beyond a random per-tab code; signed-in players' events are linked to their account.\"\n2. Short-version bullet (one new sentence, the rest unchanged): \"Signed-in players' records are linked to their account.\"\n3. Section 15, What changed in this version (one new sentence, the rest unchanged): \"Signed-in players' events are linked to their account.\"\n4. Section 2 table, Game events row, first cell (shortened from the full list to 2 sentences, 339 characters): \"Game events (none are collected before {LEGAL.changeNotice.effective}): a short record of what happens in the games and on the site, with the country your connection comes from, which our hosting provider works out. For guests the only identifier is a random per-tab code, never stored on the device; signed-in players' records are linked to their account\"\n5. New paragraph directly under the section 2 table (the detail taken out of the row): \"Game events in detail (none are collected before {LEGAL.changeNotice.effective}). We make a short record each time a page or a game is opened; a game is started, finished, left, played again or followed by another; a set point in the questions is reached; a daily game is completed or found already played; a result is shared or a shared link is opened; a sign-up prompt is shown or a sign-up or sign-in step is taken; a streak grows; an online room is created, shared, joined or finished; or the leaderboard is viewed. Each record holds the game, the mode, where on the site it happened, a few numbers or fixed labels (for example the question number, whether the answer was right, the score or how long it took), the time, and whether you were a guest or signed in. It also holds the country your connection comes from, which our hosting provider works out from your network address (we do not store the address itself), and how you arrived as one broad group (search, direct, social, a shared link or from inside the site), never the web address you came from. Last, it holds a random code made for that browser tab. On your device the code lives only in the tab's memory: it is never stored, and it is gone when you close the tab. For guests it is the only thing that links the records of one visit, and it does not tell us who you are. For signed-in players our server adds the account ID, so the records are linked to their account; if you sign in or sign up, the code can also link what you did earlier in the same tab to your account. As the table says, the basis is legitimate interests and the records are deleted after 13 months; totals that are not linked to anyone are kept without a time limit.\"\nChecks run: the row's Why, Basis and How long cells are byte-identical to the staged copy; a script found all 33 facts of the old cell and the row in the new paragraph, matching these phrases: page or a game is opened; started, finished, left, played again or followed by another; set point in the questions; daily game is completed or found already played; result is shared or a shared link is opened; sign-up prompt is shown; sign-up or sign-in step; streak grows; online room is created, shared, joined or finished; leaderboard is viewed; the game, the mode, where on the site; few numbers or fixed labels; the question number, whether the answer was right, the score or how long it took; the time,; guest or signed in; country your connection comes from; hosting provider works out from your network address; do not store the address itself; one broad group (search, direct, social, a shared link or from inside the site); never the web address you came from; random code made for that browser tab; only in the tab's memory; never stored; gone when you close the tab; only thing that links the records of one visit; does not tell us who you are; server adds the account ID; linked to their account; link what you did earlier in the same tab to your account; legitimate interests; 13 months; without a time limit; none are collected before.\n'There are no third-party analytics' is not in the page; legal.ts and consent.py have no unstaged change; 'marketing' still hits row 18 and the GitHub row in RECORD_OF_PROCESSING.md.\nNot run, so not verified: row height and horizontal scroll at 360x640 and 390x844, G-LAYOUT-01, lint, typecheck, build (gates 1 and 2).",
-      "open": [],
-      "branch": "review/marketing-privacy-policy-and",
-      "rounds": 1
-    },
     {
       "id": "i-20261222-daily-games-a-reload-must-not-cost-the",
       "kind": "held",
@@ -111,6 +92,30 @@
       ],
       "branch": "review/daily-streak-for-guests-too",
       "rounds": 3
+    },
+    {
+      "id": "i-20261222-marketing-privacy-policy-and-record-of-2",
+      "kind": "held",
+      "ticket": "t-20261221-marketing-privacy-policy-and-record-of",
+      "division": "team",
+      "title": "[marketing] Privacy Policy and record of processing for first-party game events",
+      "why": "Do you approve the final wording of the Privacy Policy change? New since you said \"Yes A\": (1) home notice: \"...with no identifier for guests beyond a random per-tab code; signed-in players' events are linked to their account.\" (2) short version: \"Signed-in players' records are linked to their account.\" (3) section 15: \"Signed-in players' events are linked to their account.\" (4) table row: \"Game events (none are collected before 6 January 2027): a short record of what happens in the games and on the site, with the country your connection comes from, which our hosting provider works out. For g…",
+      "look": "branch review/marketing-privacy-policy-and · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/marketing-privacy-policy-and",
+      "askedAt": "2026-12-22T09:37:50.161Z",
+      "updatedAt": "2026-12-23T11:58:26.626Z",
+      "state": "answered",
+      "answer": {
+        "decision": "approved",
+        "note": "yes",
+        "at": "2026-12-23T11:58:26.626Z",
+        "by": "owner"
+      },
+      "priority": "P2",
+      "category": "docs",
+      "did": "Plan steps 1-5 done, on top of the staged held diff. Every new or changed sentence, verbatim ({...} is filled from legal.ts):\n1. Notice bar (changed): \"We are changing our Privacy Policy on {effective}: we will count what happens in the games, with no identifier for guests beyond a random per-tab code; signed-in players' events are linked to their account.\"\n2. Short-version bullet (one new sentence, the rest unchanged): \"Signed-in players' records are linked to their account.\"\n3. Section 15, What changed in this version (one new sentence, the rest unchanged): \"Signed-in players' events are linked to their account.\"\n4. Section 2 table, Game events row, first cell (shortened from the full list to 2 sentences, 339 characters): \"Game events (none are collected before {LEGAL.changeNotice.effective}): a short record of what happens in the games and on the site, with the country your connection comes from, which our hosting provider works out. For guests the only identifier is a random per-tab code, never stored on the device; signed-in players' records are linked to their account\"\n5. New paragraph directly under the section 2 table (the detail taken out of the row): \"Game events in detail (none are collected before {LEGAL.changeNotice.effective}). We make a short record each time a page or a game is opened; a game is started, finished, left, played again or followed by another; a set point in the questions is reached; a daily game is completed or found already played; a result is shared or a shared link is opened; a sign-up prompt is shown or a sign-up or sign-in step is taken; a streak grows; an online room is created, shared, joined or finished; or the leaderboard is viewed. Each record holds the game, the mode, where on the site it happened, a few numbers or fixed labels (for example the question number, whether the answer was right, the score or how long it took), the time, and whether you were a guest or signed in. It also holds the country your connection comes from, which our hosting provider works out from your network address (we do not store the address itself), and how you arrived as one broad group (search, direct, social, a shared link or from inside the site), never the web address you came from. Last, it holds a random code made for that browser tab. On your device the code lives only in the tab's memory: it is never stored, and it is gone when you close the tab. For guests it is the only thing that links the records of one visit, and it does not tell us who you are. For signed-in players our server adds the account ID, so the records are linked to their account; if you sign in or sign up, the code can also link what you did earlier in the same tab to your account. As the table says, the basis is legitimate interests and the records are deleted after 13 months; totals that are not linked to anyone are kept without a time limit.\"\nChecks run: the row's Why, Basis and How long cells are byte-identical to the staged copy; a script found all 33 facts of the old cell and the row in the new paragraph, matching these phrases: page or a game is opened; started, finished, left, played again or followed by another; set point in the questions; daily game is completed or found already played; result is shared or a shared link is opened; sign-up prompt is shown; sign-up or sign-in step; streak grows; online room is created, shared, joined or finished; leaderboard is viewed; the game, the mode, where on the site; few numbers or fixed labels; the question number, whether the answer was right, the score or how long it took; the time,; guest or signed in; country your connection comes from; hosting provider works out from your network address; do not store the address itself; one broad group (search, direct, social, a shared link or from inside the site); never the web address you came from; random code made for that browser tab; only in the tab's memory; never stored; gone when you close the tab; only thing that links the records of one visit; does not tell us who you are; server adds the account ID; linked to their account; link what you did earlier in the same tab to your account; legitimate interests; 13 months; without a time limit; none are collected before.\n'There are no third-party analytics' is not in the page; legal.ts and consent.py have no unstaged change; 'marketing' still hits row 18 and the GitHub row in RECORD_OF_PROCESSING.md.\nNot run, so not verified: row height and horizontal scroll at 360x640 and 390x844, G-LAYOUT-01, lint, typecheck, build (gates 1 and 2).",
+      "open": [],
+      "branch": "review/marketing-privacy-policy-and",
+      "rounds": 1
     },
     {
       "id": "i-20261207-game-data-waiting-to-be-published",
@@ -725,24 +730,6 @@
         "decision": "approved",
         "note": "Do it",
         "at": "2026-12-22T07:36:51.640Z",
-        "by": "owner"
-      }
-    },
-    {
-      "id": "i-20261209-daily-streak-for-guests-too-with-a",
-      "kind": "question",
-      "ticket": "t-20261209-daily-streak-for-guests-too-with-a",
-      "division": "team",
-      "title": "Give guests a daily streak too, with a 'today's daily is still open' line on the home page?",
-      "why": "I would build it: every daily product marketing looked at keeps players with a streak, and a guest sees none today. I am unsure because the streak is a sign-up perk on the guest panel now, and it needs one new line in the privacy page's browser-storage table.",
-      "look": "docs/marketing/proposals.md",
-      "askedAt": "2026-12-09T01:10:02.285Z",
-      "updatedAt": "2026-12-22T07:36:49.403Z",
-      "state": "answered",
-      "answer": {
-        "decision": "approved",
-        "note": "Yes",
-        "at": "2026-12-22T07:36:49.403Z",
         "by": "owner"
       }
     }
