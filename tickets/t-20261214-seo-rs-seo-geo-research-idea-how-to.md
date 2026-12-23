@@ -1,7 +1,7 @@
 ---
 id: "t-20261214-seo-rs-seo-geo-research-idea-how-to"
 title: "[seo] RS SEO/GEO research idea: how-to-play-section-on-game-pages on 11 page(s)"
-status: "In progress"
+status: "QA"
 priority: "P2"
 category: "frontend"
 difficulty: "standard"
@@ -10,11 +10,11 @@ source: "seo-check fp:9fb45c474270 run:20261214-2027-seo"
 needsOwner: false
 paused: false
 attempts: 0
-branch: "review/seo-rs-seo-geo-research-idea"
-commit: ""
+branch: "team/seo-rs-seo-geo-research-idea"
+commit: "da5e250acbd3c1262c665649f570ac27c74f5b2e"
 model: "sonnet · medium"
 createdAt: "2026-12-14T20:34:28.093Z"
-updatedAt: "2026-12-23T12:10:40.317Z"
+updatedAt: "2026-12-23T12:13:17.273Z"
 doneAt: ""
 ---
 SEO run 20261214-2027-seo (site https://swishquest.com) proposes an SEO/GEO research idea: how-to-play-section-on-game-pages for 11 page(s), checked against the sources below. Finding SEO-20261214-2027-seo-003, severity minor. Target: dev.
