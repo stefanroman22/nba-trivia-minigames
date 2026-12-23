@@ -1,20 +1,20 @@
 ---
 id: "t-20261207-difficulty-t5-report-only-derived"
 title: "Difficulty T5 (report only): derived levels for Who Are Ya and Career Path"
-status: "In progress"
+status: "QA"
 priority: "P2"
 category: "backend"
 difficulty: ""
 target: "dev"
 source: "difficulty-plan 2026-12-07"
-needsOwner: false
+needsOwner: true
 paused: false
 attempts: 0
-branch: ""
+branch: "review/difficulty-t5-report-only"
 commit: ""
 model: "sonnet · medium"
 createdAt: "2026-12-07T08:36:28.493Z"
-updatedAt: "2026-12-23T13:26:42.052Z"
+updatedAt: "2026-12-23T13:40:34.555Z"
 doneAt: ""
 ---
 ## Goal

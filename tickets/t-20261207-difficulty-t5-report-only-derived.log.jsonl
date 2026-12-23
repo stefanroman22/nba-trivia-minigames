@@ -1,3 +1,4 @@
 {"at":"2026-12-22T07:37:29.721Z","by":"owner","kind":"decision","text":"","decision":"approved","note":"Yes"}
 {"at":"2026-12-23T13:26:42.052Z","by":"pipeline","kind":"claim","text":"started · sonnet · medium"}
 {"at":"2026-12-23T13:29:20.593Z","by":"pipeline","kind":"comment","text":"Progress: built. Running the gates."}
+{"at":"2026-12-23T13:40:34.555Z","by":"pipeline","kind":"hold","text":"🟡 held for the owner on review/difficulty-t5-report-only: Ready, but it adds the proposed cuts to two question-spec files (game data), so it needs your OK. Players see nothing: it is a read-only report command, and no question gets a label. (a) Yes: ship to dev; then run difficulty_report on a real export of each game to get the live counts. (b) Keep it held.","branch":"review/difficulty-t5-report-only"}

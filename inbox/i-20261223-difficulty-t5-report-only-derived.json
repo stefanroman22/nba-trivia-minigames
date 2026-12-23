@@ -1,0 +1,15 @@
+{
+  "id": "i-20261223-difficulty-t5-report-only-derived",
+  "kind": "held",
+  "ticket": "t-20261207-difficulty-t5-report-only-derived",
+  "division": "team",
+  "title": "Difficulty T5 (report only): derived levels for Who Are Ya and Career Path",
+  "why": "Ready, but it adds the proposed cuts to two question-spec files (game data), so it needs your OK. Players see nothing: it is a read-only report command, and no question gets a label. (a) Yes: ship to dev; then run difficulty_report on a real export of each game to get the live counts. (b) Keep it held.",
+  "look": "branch review/difficulty-t5-report-only",
+  "askedAt": "2026-12-23T13:40:34.555Z",
+  "updatedAt": "2026-12-23T13:40:34.555Z",
+  "state": "open",
+  "answer": null,
+  "priority": "P2",
+  "category": "backend"
+}
