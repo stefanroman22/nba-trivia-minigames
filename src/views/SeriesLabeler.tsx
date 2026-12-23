@@ -1,8 +1,8 @@
 "use client";
 /**
  * Owner tool (dev site and local only, app/label/series): label playoff series Easy / Medium / Hard, one card at a
- * time or from the full list. Picks stay in this browser; "Copy picks" gives the text to paste into the chat, where
- * the difficulty rule for every other series is worked out from them.
+ * time or from the full list. A series without a pick shows the level of the rule (utils/seriesDifficulty.ts), the
+ * ones it is least sure about first. Picks stay in this browser; "Copy picks" gives the text to paste into the chat.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Field, Select } from "../components/ui";
@@ -10,16 +10,15 @@ import TeamBadge from "../components/ui/TeamBadge";
 import SegmentedTabs from "../components/motion/SegmentedTabs";
 import SwapText from "../components/motion/SwapText";
 import { fetchWholePool } from "../utils/pool";
+import { isUnsure, seriesDifficulty } from "../utils/seriesDifficulty";
 import { LEVELS, decadeOf, loadPicks, offerOrder, picksText, savePicks, type SeriesPicks } from "../utils/seriesLabels";
 import type { Difficulty, PlayoffSeries } from "../types/types";
 import "../styles/SeriesLabeler.css";
 
 const PAGE_SIZE = 40;
-/** Two picks in every round × decade group: enough to see a pattern. */
-const TARGET = 60;
 const ROUNDS = ["First Round", "Conference Semifinals", "Conference Finals", "NBA Finals", "Division Round Robin"];
 const KEYS: Record<string, Difficulty> = { "1": "easy", "2": "medium", "3": "hard" };
-type Show = "all" | "open" | Difficulty;
+type Show = "all" | "mine" | "unsure" | Difficulty;
 
 const resultOf = (s: PlayoffSeries) => {
   const [w, l] = s.winner === s.team_a ? [s.team_a_wins, s.team_b_wins] : [s.team_b_wins, s.team_a_wins];
@@ -59,12 +58,17 @@ export default function SeriesLabeler() {
   }, []);
 
   const current = rows.find((r) => r.match_id === currentId) ?? null;
+  // Your pick, or the rule's level where you made none.
   const counts = useMemo(() => {
     const c = { easy: 0, medium: 0, hard: 0 };
-    for (const p of Object.values(picks)) c[p.level] += 1;
+    for (const r of rows) c[picks[r.match_id]?.level ?? seriesDifficulty(r)] += 1;
     return c;
-  }, [picks]);
-  const total = counts.easy + counts.medium + counts.hard;
+  }, [rows, picks]);
+  const total = Object.keys(picks).length;
+  const unsure = useMemo(() => rows.filter(isUnsure), [rows]);
+  const checked = unsure.filter((r) => picks[r.match_id]).length;
+  const changed = rows.filter((r) => picks[r.match_id] && picks[r.match_id].level !== seriesDifficulty(r)).length;
+  const done = unsure.length > 0 && checked === unsure.length;
 
   const write = (next: SeriesPicks) => {
     setPicks(next);
@@ -140,8 +144,10 @@ export default function SeriesLabeler() {
     const q = query.trim().toLowerCase();
     return rows
       .filter((r) => {
-        const level = picks[r.match_id]?.level;
-        if (show === "open" ? level : show !== "all" && level !== show) return false;
+        const own = picks[r.match_id]?.level;
+        if (show === "mine" && !own) return false;
+        if (show === "unsure" && !isUnsure(r)) return false;
+        if ((show === "easy" || show === "medium" || show === "hard") && (own ?? seriesDifficulty(r)) !== show) return false;
         if (decade && decadeOf(r.season) !== decade) return false;
         if (round && r.round !== round) return false;
         return !q || `${r.season} ${r.team_a} ${r.team_b}`.toLowerCase().includes(q);
@@ -152,7 +158,8 @@ export default function SeriesLabeler() {
   const decades = useMemo(() => [...new Set(rows.map((r) => decadeOf(r.season)))].sort().reverse(), [rows]);
   const tabs: { key: Show; label: string }[] = [
     { key: "all", label: `All ${rows.length}` },
-    { key: "open", label: `Not picked ${rows.length - total}` },
+    { key: "unsure", label: `Not sure ${unsure.length}` },
+    { key: "mine", label: `Yours ${total}` },
     ...LEVELS.map((l) => ({ key: l.key as Show, label: `${l.label} ${counts[l.key]}` })),
   ];
 
@@ -160,25 +167,25 @@ export default function SeriesLabeler() {
     <main className="sl">
       <header className="sl-head">
         <h1 className="font-display sl-title">How hard is this series?</h1>
-        <p className="sl-lead">Players see the season, the round and the two teams, then pick the winner. Label what a normal fan would find easy, medium or hard.</p>
+        <p className="sl-lead">Players see the season, the round and the two teams, then pick the winner. Every series now has a level from your rule. Change the ones that feel wrong to you.</p>
       </header>
 
       <section className="sl-progress" aria-label="Your picks">
         <div className="sl-progress-row">
-          <span className="tnum" aria-live="polite">{total} picked · {counts.easy} easy · {counts.medium} medium · {counts.hard} hard</span>
-          <Button size="sm" variant={total >= TARGET ? "primary" : "secondary"} disabled={!total} onClick={copy}>
+          <span className="tnum" aria-live="polite">{counts.easy} easy · {counts.medium} medium · {counts.hard} hard</span>
+          <Button size="sm" variant={done ? "primary" : "secondary"} disabled={!total} onClick={copy}>
             <SwapText swapKey={copied} reserveWidth={["Copy picks", "Copied"]}>{copied === "ok" ? "Copied" : "Copy picks"}</SwapText>
           </Button>
         </div>
-        <div className="sl-track"><div className="sl-fill" style={{ transform: `scaleX(${Math.min(1, total / TARGET)})` }} /></div>
+        <div className="sl-track"><div className="sl-fill" style={{ transform: `scaleX(${unsure.length ? checked / unsure.length : 0})` }} /></div>
         <p className="sl-hint">
           {!stored
             ? "This browser is not saving your picks. Copy them before you close the page."
             : copied === "ok"
               ? "Paste them into the chat."
-              : total >= TARGET
-                ? "That is enough for a first rule. Copy your picks and paste them into the chat, or keep going."
-                : `About ${TARGET} is enough for me to work out the rest. Picks are saved in this browser.`}
+              : done
+                ? "All the doubtful ones are checked. Copy your picks and paste them into the chat."
+                : `${checked} of ${unsure.length} doubtful series checked. You differ from the rule on ${changed}. Picks are saved in this browser.`}
         </p>
         {copied === "manual" && (
           <textarea className="field sl-manual" readOnly rows={6} value={picksText(picks)} onFocus={(e) => e.currentTarget.select()} aria-label="Your picks, select and copy" />
@@ -208,6 +215,7 @@ export default function SeriesLabeler() {
                 <SwapText swapKey={showResult ? current.match_id : "hidden"}>{showResult ? `${resultOf(current)} · hide` : "Show result"}</SwapText>
               </button>
               <Field value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why? (optional, helps me find the pattern)" aria-label="Why this level, optional" maxLength={200} />
+              <p className="sl-rule"><SwapText>{`${picks[current.match_id] ? "You picked" : "The rule says"} ${picks[current.match_id]?.level ?? seriesDifficulty(current)}${isUnsure(current) && !picks[current.match_id] ? ", but it is not sure" : ""}`}</SwapText></p>
               <div className="sl-levels">
                 {LEVELS.map((l) => (
                   <Button key={l.key} variant="secondary" className={`sl-level sl-level--${l.key}${picks[current.match_id]?.level === l.key ? " is-on" : ""}`} onClick={() => pick(l.key)}>
@@ -222,7 +230,7 @@ export default function SeriesLabeler() {
               </div>
             </>
           ) : (
-            <p className="sl-empty">Every series has a level. Copy your picks and paste them into the chat.</p>
+            <p className="sl-empty">You picked every series. Copy your picks and paste them into the chat.</p>
           )}
         </section>
       )}
@@ -236,6 +244,7 @@ export default function SeriesLabeler() {
             <Select value={decade} onChange={(v) => { setDecade(v); setLimit(PAGE_SIZE); }} options={[{ value: "", label: "All decades" }, ...decades.map((d) => ({ value: d, label: d }))]} aria-label="Decade" />
             <Select value={round} onChange={(v) => { setRound(v); setLimit(PAGE_SIZE); }} options={[{ value: "", label: "All rounds" }, ...ROUNDS.map((r) => ({ value: r, label: r }))]} aria-label="Round" />
           </div>
+          <p className="sl-hint">Filled: your pick. Outlined: the rule. Tap your pick again to go back to the rule.</p>
           <ul className="sl-list">
             {list.slice(0, limit).map((s) => (
               <li key={s.match_id} className={`sl-row${s.match_id === currentId ? " is-current" : ""}`}>
@@ -245,9 +254,11 @@ export default function SeriesLabeler() {
                 </button>
                 <div className="sl-row-levels" role="group" aria-label={`Level of ${s.team_a} vs ${s.team_b}, ${s.season}`}>
                   {LEVELS.map((l) => {
-                    const on = picks[s.match_id]?.level === l.key;
+                    const own = picks[s.match_id]?.level;
+                    const on = own === l.key;
+                    const byRule = !own && seriesDifficulty(s) === l.key;
                     return (
-                      <button key={l.key} type="button" aria-pressed={on} aria-label={l.label} className={`sl-mini sl-level--${l.key}${on ? " is-on" : ""}`} onClick={() => setLevel(s, l.key)}>
+                      <button key={l.key} type="button" aria-pressed={on} aria-label={byRule ? `${l.label}, by the rule` : l.label} className={`sl-mini sl-level--${l.key}${on ? " is-on" : byRule ? " is-rule" : ""}`} onClick={() => setLevel(s, l.key)}>
                         {l.label[0]}
                       </button>
                     );

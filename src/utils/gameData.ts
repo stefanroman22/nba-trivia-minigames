@@ -40,6 +40,8 @@ export const SIDE_GAMES = new Set(["playoff"]);
 export interface SeenPool {
   game: string;
   idOf: (row: GameData) => string;
+  /** Limits a deal to one difficulty band. Also read on encoded rows, so only fields that are never lookups. */
+  inBand?: (row: GameData) => boolean;
 }
 
 type Row = Record<string, unknown>;
@@ -340,10 +342,18 @@ async function loadRowsFrom(
   return { rows: expand(encoded.rows, lookups), complete: encoded.complete };
 }
 
+/** seenCore.dealUnseen over a pool, or over the band `seen.inBand` accepts when it holds any row. */
+export function dealFrom(seen: SeenPool, rows: GameData[], n: number, complete = true, rand: () => number = Math.random): GameData[] {
+  const band = seen.inBand ? rows.filter(seen.inBand) : rows;
+  const from = band.length ? band : rows;
+  return dealUnseen(seen.game, from, n, seen.idOf, complete, rand, seen.inBand && from === band ? rows : from);
+}
+
 /**
  * Rows for a game: `n` random rows (all rows when n is undefined), in the renderers' shape,
  * with team sides re-randomized for SIDE_GAMES. With `seen`, the n rows are dealt without repeats
- * (seenCore.dealUnseen): chunks are loaded until they hold n unseen rows or the whole pool.
+ * (seenCore.dealUnseen): chunks are loaded until they hold n unseen rows or the whole pool. `seen.inBand`
+ * (a difficulty) limits the deal, and its no-repeats, to the rows it accepts; no such row = every row.
  * Throws GameDataUnavailable (or a fetch error).
  */
 export async function fetchGameRows(
@@ -357,8 +367,10 @@ export async function fetchGameRows(
   let enough: ((rows: unknown[]) => boolean) | undefined;
   if (tracked && n != null) {
     const shown = loadSeen(tracked.game);
-    // Counted on encoded rows: the id fields (match_id, team_id, season, game_id, qid) are never lookups.
-    enough = (rows) => rows.reduce<number>((c, r) => c + (shown.has(tracked.idOf(r as GameData)) ? 0 : 1), 0) >= n;
+    // Counted on encoded rows: the id fields (match_id, team_id, season, game_id, qid) are never lookups, and
+    // neither is a field `inBand` reads (playoff: match_id, round).
+    const counts = (r: GameData) => !shown.has(tracked.idOf(r)) && (!tracked.inBand || tracked.inBand(r));
+    enough = (rows) => rows.reduce<number>((c, r) => c + (counts(r as GameData) ? 1 : 0), 0) >= n;
   }
   let loaded: Loaded;
   try {
@@ -375,7 +387,7 @@ export async function fetchGameRows(
     n == null
       ? [...rows]
       : tracked
-        ? dealUnseen(tracked.game, rows as GameData[], n, tracked.idOf, loaded.complete, rand)
+        ? dealFrom(tracked, rows as GameData[], n, loaded.complete, rand)
         : shuffle([...rows], rand).slice(0, n);
   return (SIDE_GAMES.has(game) ? picked.map((r) => randomizeSides(r, rand)) : picked) as GameData[];
 }

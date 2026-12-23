@@ -113,6 +113,26 @@ for (let i = 1; i < EXPECTED.playoff.length / 5; i++) dealtIds.push(...(await gd
 check(`seen: ${EXPECTED.playoff.length / 5} deals of 5 cover all ${EXPECTED.playoff.length} series with no repeat`, new Set(dealtIds).size === EXPECTED.playoff.length, `${new Set(dealtIds).size} distinct`);
 const afterExhaustion = await gd.fetchGameRows("playoff", 5, Math.random, seenPlayoff);
 check("seen: the pool exhausted, the next deal resets and still deals 5", afterExhaustion.length === 5 && new Set(afterExhaustion.map((r) => r.match_id)).size === 5);
+
+// Difficulty of a pool game (Series Winner): `inBand` limits the deal and its no-repeats to one band, more chunks
+// load only when needed, and an exhausted band resets only its own ids.
+store.clear();
+gd = await load();
+const levelOf = (r) => (Number(r.match_id.slice(0, 4)) % 3 === 0 ? "hard" : "easy");
+const bandOf = (level) => ({ ...seenPlayoff, inBand: (r) => levelOf(r) === level });
+const hardIds = EXPECTED.playoff.filter((r) => levelOf(r) === "hard").map((r) => r.match_id);
+const deal = async (level) => (await gd.fetchGameRows("playoff", 5, Math.random, bandOf(level))).map((r) => r.match_id);
+const seenIds = () => new Set(JSON.parse(store.get("seen:series-winner") ?? "[]"));
+const easyDeal = await deal("easy");
+const hardDealt = [];
+for (let i = 0; i < Math.floor(hardIds.length / 5); i++) hardDealt.push(...(await deal("hard")));
+check("band: every deal stays in its band, no repeat until it runs out",
+  hardIds.length >= 10 && hardDealt.every((id) => hardIds.includes(id)) && new Set(hardDealt).size === hardDealt.length, `${hardDealt.length} of ${hardIds.length}`);
+for (let i = 0; i < 2; i++) await deal("hard");
+check("band: an exhausted band resets only itself", easyDeal.every((id) => seenIds().has(id)) && hardIds.some((id) => !seenIds().has(id)));
+check("band: a level with no row deals from every row",
+  (await gd.fetchGameRows("playoff", 5, Math.random, { ...seenPlayoff, inBand: () => false })).length === 5);
+
 const logos = [];
 for (let i = 0; i < 6; i++) logos.push(...(await gd.fetchGameRows("name-logo", 5, Math.random, { game: "name-logo", idOf: (r) => String(r.team_id) })).map((r) => r.team_id));
 check("seen: six Name the Logo games show all 30 logos once (single-file game)", new Set(logos).size === 30);

@@ -25,6 +25,7 @@
     "check:no-nba-logos": "node scripts/check-no-nba-logos.mjs",
     "lint": "eslint . && npm run check:games && npm run check:ids && npm run check:legal && npm run check:seen && npm run check:review-rounds && npm run check:award-seasons && npm run check:daily-flow && npm run check:daily-resume && npm run check:seo && npm run check:photos && npm run check:no-nba-logos",
     "test:game-data": "node --experimental-strip-types scripts/test-game-data.mjs",
+    "test:series-difficulty": "node --experimental-strip-types scripts/test-series-difficulty.mjs",
     "test:daily-game": "node --experimental-strip-types scripts/test-daily-game.mjs",
     "test:in-app-browser": "node --experimental-strip-types scripts/test-in-app-browser.mjs",
     "test:daily-countdown": "node --experimental-strip-types scripts/test-daily-countdown.mjs",
