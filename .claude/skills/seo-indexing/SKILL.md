@@ -98,7 +98,7 @@ concrete for the failing URLs; its `files` come from `CHECKS.md` plus `reference
 - What: the property verified, the sitemap submitted, one indexing request per new or changed page, Bing set up.
 - How: the owner clicks (no API for "Request indexing"): `owner` findings into `docs/seo/owner-actions.md`; the owner
   reports each click with `node scripts/seo/ledger.mjs requested <url>`. The run itself pings IndexNow (Bing and others)
-  for the URLs whose audit changed (`scripts/seo/indexnow.mjs`) and lists the sitemaps; nothing for you to file.
+  (`scripts/seo/indexnow.mjs`: until IndexNow accepts a ping, every sitemap URL; then only the URLs whose audit result changed) and lists the sitemaps; nothing for you to file.
 - Verify: no IX id. The ledger's `requests[]` (the slice's `requested`), `gsc-summary.md` `sitemaps:` (≥ 1 listed).
 - Likes: one request per new page, a sitemap with status Success. Dislikes: requesting an unchanged page again, the Indexing API for ordinary pages.
 

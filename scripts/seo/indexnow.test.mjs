@@ -1,8 +1,9 @@
 // node --test scripts/seo/indexnow.test.mjs — the IndexNow key file check, the batch ping (body shape, the 10,000 cap),
-// changedUrls() between two ledgers and indexnow.mjs's degradation. Injected fetch/fetcher fakes; never hits the network.
+// changedUrls() between two ledgers, the first ping (every sitemap URL until one is accepted) and indexnow.mjs's
+// degradation. Injected fetch/fetcher fakes; never hits the network.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { INDEXNOW_URL, MAX_URLS, changedUrls, keyFileLive, pingIndexNow } from './lib/indexnow.mjs';
@@ -119,13 +120,14 @@ test('changedUrls: a URL whose audit.fail set changed, a new audited URL, a chan
   assert.deepEqual(changedUrls(ledger, ledger), []);
 });
 
-/** A run dir with ledger.json (current) and ledger-previous.json; → { runDir, ledgerFile, previousFile }. */
+/** A run dir with ledger.json (current, its URLs pinged before) and ledger-previous.json; → { runDir, ledgerFile, previousFile }. */
 function runFixture() {
   const dir = tmp();
   const runDir = path.join(dir, 'run');
   const ledgerFile = path.join(dir, 'ledger.json');
   const previousFile = path.join(dir, 'previous.json');
-  writeFileSync(ledgerFile, JSON.stringify(ledgerOf({ [`${SITE}/`]: entry([]), [`${SITE}/wordle`]: entry([]) })));
+  const pinged = { indexnow: { lastPingAt: '2026-10-19T04:10:00.000Z', status: 200 } };
+  writeFileSync(ledgerFile, JSON.stringify(ledgerOf({ [`${SITE}/`]: entry([], pinged), [`${SITE}/wordle`]: entry([], pinged) })));
   writeFileSync(previousFile, JSON.stringify(ledgerOf({ [`${SITE}/`]: entry([]), [`${SITE}/wordle`]: entry(['IX-04']) })));
   return { runDir, ledgerFile, previousFile };
 }
@@ -156,6 +158,7 @@ test('indexnow.mjs: key file not live → one skipped line, exit 0, no ping', as
   assert.equal(code, 0);
   assert.deepEqual(io.out, [`indexnow: skipped (key file ${SITE}/${KEY}.txt not live)`]);
   assert.deepEqual(f.calls, []);
+  assert.equal(existsSync(path.join(runDir, 'indexnow.json')), false);
 });
 
 test('indexnow.mjs: a live key pings the changed URLs and records indexnow.json; --dry-run pings nothing', async () => {
@@ -195,4 +198,72 @@ test('indexnow.mjs: a rejected ping exits 1; bad arguments exit 2', async () => 
   assert.equal(await cli(['--bogus'], { ...io2, config: { site: SITE, indexNowKey: KEY } }), 2);
   const io3 = capture();
   assert.equal(await cli([], { ...io3, config: { site: SITE, indexNowKey: KEY } }), 2, '--run or --run-dir is required');
+});
+
+/** A ledger never pinged: three audited sitemap pages, an expected-noindex one and an unaudited one. */
+const neverPinged = () => ledgerOf({
+  [`${SITE}/wordle`]: entry([]),
+  [`${SITE}/`]: entry([]),
+  [`${SITE}/connections`]: entry(['IX-04']),
+  [`${SITE}/admin`]: entry([], { inSitemap: false, expectNoindex: true }),
+  [`${SITE}/inspected-only`]: entry([], { audit: null }),
+});
+const SITEMAP = [`${SITE}/`, `${SITE}/connections`, `${SITE}/wordle`];
+const FIRST_CONFIG = { site: SITE, indexNowKey: KEY, expectedNoindex: ['/admin'] };
+const LIVE = { [`${SITE}/${KEY}.txt`]: { status: 200, body: KEY } };
+
+/** Runs the CLI on `ledger` with the same audit results as the previous ledger; → { code, out, fetch, rec }. */
+async function runOn(ledger, { status = 200, previous = neverPinged(), args = [] } = {}) {
+  const dir = tmp();
+  const runDir = path.join(dir, 'run');
+  const ledgerFile = path.join(dir, 'ledger.json');
+  const previousFile = path.join(dir, 'previous.json');
+  writeFileSync(ledgerFile, JSON.stringify(ledger));
+  if (previous) writeFileSync(previousFile, JSON.stringify(previous));
+  const fetch = fakeFetch(status);
+  const io = capture();
+  const code = await cli(['--run-dir', runDir, '--ledger', ledgerFile, '--previous', previousFile, ...args],
+    { ...io, config: FIRST_CONFIG, fetch, fetcher: fakeFetcher(LIVE) });
+  return { code, out: io.out, fetch, rec: JSON.parse(readFileSync(path.join(runDir, 'indexnow.json'), 'utf8')) };
+}
+
+/** What run.mjs writes into the ledger after a ping that got an HTTP status. */
+function recordPing(ledger, rec) {
+  for (const u of rec.urls) ledger.urls[u].indexnow = { lastPingAt: rec.at, status: rec.status };
+  ledger.dataAsOf.indexnow = rec.at;
+  return ledger;
+}
+
+test('indexnow.mjs: the first ping sends every sitemap URL once; after an accepted one, unchanged results ping none', async () => {
+  const ledger = neverPinged();
+  const first = await runOn(ledger, { status: 202 });
+  assert.equal(first.code, 0);
+  assert.equal(first.fetch.calls.length, 1);
+  assert.deepEqual(JSON.parse(first.fetch.calls[0].body).urlList, SITEMAP);
+  assert.deepEqual(first.out, ['indexnow: first ping, 3 url(s)', 'indexnow: 202 accepted (key pending) · 3 url(s)']);
+  assert.deepEqual(first.rec.urls, SITEMAP);
+
+  const next = await runOn(recordPing(ledger, first.rec));
+  assert.equal(next.code, 0);
+  assert.deepEqual(next.fetch.calls, []);
+  assert.deepEqual(next.out, ['indexnow: 0 url(s) changed, nothing to ping']);
+
+  const dry = await runOn(neverPinged(), { args: ['--dry-run'] });
+  assert.deepEqual(dry.fetch.calls, []);
+  assert.deepEqual(dry.out, ['indexnow: first ping, 3 url(s)', 'indexnow: dry · 3 url(s) would be pinged']);
+
+  // No previous ledger: still the sitemap URLs only.
+  const fresh = await runOn(neverPinged(), { previous: null });
+  assert.deepEqual(JSON.parse(fresh.fetch.calls[0].body).urlList, SITEMAP);
+});
+
+test('indexnow.mjs: a refused first ping is sent again in full on the next run', async () => {
+  const ledger = neverPinged();
+  const refused = await runOn(ledger, { status: 403 });
+  assert.equal(refused.code, 1);
+  assert.deepEqual(refused.out, ['indexnow: first ping, 3 url(s)', 'ERR indexnow: 403 key invalid · 3 url(s)']);
+
+  const next = await runOn(recordPing(ledger, refused.rec));
+  assert.equal(next.code, 0);
+  assert.deepEqual(JSON.parse(next.fetch.calls[0].body).urlList, SITEMAP);
 });

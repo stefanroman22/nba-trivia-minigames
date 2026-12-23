@@ -88,7 +88,7 @@ not a promotion prerequisite.
 | 4 | ledger merge (audit + inspections) | `ledger-summary.md` | never |
 | 5 | the `seo` agent (`claude -p --model <agent-model>`, killed after `--agent-timeout-sec`): the judgement, then the weekly research (`seo-research`, on every run, never skipped by a "nothing to judge" gate) | `findings.json` (with `RS` research ideas), `REPORT.md` (with `## Research`), `docs/seo/owner-actions.md` and `docs/seo/research.md` (both copied into the run dir; the changed ones committed and pushed to `dev` in one commit; `research.md` not when it holds a run query or a `<n> impressions\|clicks` figure) | `--agents off` or a failed preflight: a placeholder `REPORT.md`, the run record is `partial` (judgement needed) |
 | 6 | board tickets from `findings.json` (deduped by Source; a ticket that would hold Search Console query data is refused) → decisions into the ledger | tickets, comments | no `findings.json`; `--board dry` reads the board and writes nothing |
-| 7 | IndexNow for the URLs whose audit result changed | `indexnow.json` | no `indexNowKey`, or its key file not live |
+| 7 | IndexNow: until IndexNow accepts a ping, every sitemap URL; then only the URLs whose audit result changed | `indexnow.json` | no `indexNowKey`, or its key file not live |
 | 8 | the history entry (`ok` or `failed`), push the store | `seo/ledger.json` on `checks-state` | `--dry-run` |
 | 9 | the technical line to the log, the run record (division `seo`, name `seo-weekly`), release the lease; an owner-actions change also opens one inbox item | the record | `--dry-run` / `--record off` / `--board dry`: the line only |
 

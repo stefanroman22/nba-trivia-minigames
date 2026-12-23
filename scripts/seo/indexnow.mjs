@@ -1,5 +1,6 @@
-// IndexNow from the command line (lib/indexnow.mjs): ping the URLs whose audit result changed since the previous
-// ledger, once the key file is live.
+// IndexNow from the command line (lib/indexnow.mjs), once the key file is live: ping every sitemap URL (audited, not on
+// config.json's expectedNoindex) until IndexNow has accepted a ping (200 or 202 on a ledger URL), then only the URLs
+// whose audit result changed since the previous ledger.
 //
 //   node scripts/seo/indexnow.mjs --run <runId> [--dry-run] [--run-dir <dir>] [--ledger <file>] [--previous <file>] [--home <dir>]
 //
@@ -14,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { uicHome } from '../check-core/lib/home.mjs';
 import { loadConfig } from './lib/config.mjs';
 import { fetcher as makeFetcher } from './lib/fetcher.mjs';
-import { STATUS_TEXT, changedUrls, keyFileLive, keyFileUrl, pingIndexNow } from './lib/indexnow.mjs';
+import { STATUS_TEXT, changedUrls, firstPing, keyFileLive, keyFileUrl, pingIndexNow, sitemapUrls } from './lib/indexnow.mjs';
 import { readLocalLedger } from './lib/store.mjs';
 
 /** CLI args → { run, runDir, ledger, previous, home, dryRun }; throws on an unknown flag, a missing value or no run. */
@@ -52,7 +53,7 @@ export async function cli(argv, { log = console.log, err = console.error, config
   const home = o.home ? path.resolve(o.home) : uicHome();
   const runDir = path.resolve(o.runDir ?? path.join(home, 'seo', 'runs', o.run));
   try {
-    const { site, indexNowKey: key } = config ?? loadConfig();
+    const { site, indexNowKey: key, expectedNoindex = [] } = config ?? loadConfig();
     if (!key) { log('indexnow: skipped (no indexNowKey in config.json)'); return 0; }
     if (!(await keyFileLive({ site, key, fetcher: fetcher ?? makeFetcher() }))) {
       log(`indexnow: skipped (key file ${keyFileUrl(site, key)} not live)`);
@@ -62,12 +63,14 @@ export async function cli(argv, { log = console.log, err = console.error, config
     const ledger = o.ledger ? readJson(o.ledger) : readLocalLedger(home);
     const previousFile = o.previous ?? path.join(runDir, 'ledger-previous.json');
     const previous = existsSync(previousFile) ? readJson(previousFile) : null;
-    const urls = changedUrls(ledger, previous);
+    const first = firstPing(ledger);
+    const urls = first ? sitemapUrls(ledger, { site, expectedNoindex }) : changedUrls(ledger, previous);
     const record = (status, count) => {
       mkdirSync(runDir, { recursive: true });
       writeFileSync(path.join(runDir, 'indexnow.json'), `${JSON.stringify({ at: new Date(now).toISOString(), status, count, urls, dryRun: o.dryRun }, null, 2)}\n`);
     };
     if (!urls.length) { record(null, 0); log('indexnow: 0 url(s) changed, nothing to ping'); return 0; }
+    if (first) log(`indexnow: first ping, ${urls.length} url(s)`);
     if (o.dryRun) { record(null, urls.length); log(`indexnow: dry · ${urls.length} url(s) would be pinged`); return 0; }
     const { status, count } = await pingIndexNow({ site, key, urls, fetch: fetchImpl });
     record(status, count);

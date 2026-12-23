@@ -65,6 +65,33 @@ export async function pingIndexNow({ site, key, urls, fetch: fetchImpl = globalT
   return { status: res.status, count: urlList.length };
 }
 
+/**
+ * Whether IndexNow has not accepted a ping yet: no ledger URL has an IndexNow status of 200 or 202. A skipped, failed
+ * or refused first ping is so retried in full. dataAsOf.indexnow is not read: run.mjs sets it for refused pings too.
+ *
+ * @param {{ urls: Record<string, object> }} ledger
+ * @returns {boolean}
+ */
+export function firstPing(ledger) {
+  return !Object.values(ledger?.urls ?? {}).some((e) => [200, 202].includes(e?.indexnow?.status));
+}
+
+/**
+ * The sitemap's URLs as the ledger knows them: every URL it audited (an `audit` block) that is not one of config.json's
+ * expectedNoindex paths on `site`. Sorted.
+ *
+ * @param {{ urls: Record<string, object> }} ledger
+ * @param {{ site: string, expectedNoindex?: string[] }} opts
+ * @returns {string[]}
+ */
+export function sitemapUrls(ledger, { site, expectedNoindex = [] }) {
+  const noindex = new Set(expectedNoindex.map((p) => new URL(p, site).href));
+  return Object.entries(ledger?.urls ?? {})
+    .filter(([url, e]) => e?.audit && !noindex.has(url))
+    .map(([url]) => url)
+    .sort();
+}
+
 const failKey = (e) => [...new Set(e?.audit?.fail ?? [])].sort().join(' ');
 
 /**
