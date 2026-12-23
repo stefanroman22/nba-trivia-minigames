@@ -1,0 +1,60 @@
+{
+  "id": "team-20261223T1211Z",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-23T12:11:02.000Z",
+  "finishedAt": "2026-12-23T16:20:28.000Z",
+  "status": "ok",
+  "summary": "Team engine tab (Features 4), eight tickets, all worked. On dev: owner agent clears the clear cases (ticket 3) and every answer of yours improves the guidelines (ticket 4); ticket 1 was already fixed there. Held for your \"ship it\": security advisories (again, after a re-merge), pictures with visual…",
+  "counts": {
+    "shipped": 3,
+    "held": 5,
+    "failed": 0,
+    "leftTodo": 0
+  },
+  "items": [
+    {
+      "title": "Security weekly scan 2026-12-18: already fixed on dev",
+      "result": "shipped",
+      "ref": "t-20261218-security-weekly-scan-2026-12-18-4-new-4"
+    },
+    {
+      "title": "Current models for every pipeline agent: held, approved, shipped by another tab",
+      "result": "held",
+      "ref": "t-20261222-move-every-pipeline-agent-to-the"
+    },
+    {
+      "title": "Owner agent clears the clear cases",
+      "result": "shipped",
+      "ref": "t-20261222-owner-agent-clears-the-clear-cases"
+    },
+    {
+      "title": "Every answer improves the guidelines",
+      "result": "shipped",
+      "ref": "t-20261222-every-answer-the-owner-gives-improves"
+    },
+    {
+      "title": "Design eye for the owner agent",
+      "result": "held",
+      "ref": "t-20261223-agent-stefan-a-design-eye-that-reviews"
+    },
+    {
+      "title": "Pictures with visual items",
+      "result": "held",
+      "ref": "t-20261222-show-images-of-the-screen-or-flow-with"
+    },
+    {
+      "title": "Security finding details in private advisories",
+      "result": "held",
+      "ref": "t-20261208-security-findings-details-in-private"
+    },
+    {
+      "title": "Automate the owner's recurring steps",
+      "result": "held",
+      "ref": "t-20261222-automate-the-owner-s-recurring-steps"
+    }
+  ],
+  "needsOwner": 9,
+  "url": null,
+  "notes": []
+}
