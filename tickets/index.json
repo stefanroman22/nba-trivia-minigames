@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T13:29:56.492Z",
+  "updatedAt": "2026-12-23T13:29:58.498Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1101,6 +1101,25 @@
       "model": "",
       "createdAt": "2026-12-23T13:02:47.780Z",
       "updatedAt": "2026-12-23T13:02:47.780Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261223-releases-are-collected-approved-work",
+      "title": "Releases are collected: approved work waits on dev until the owner releases it",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "pipeline",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-23",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-23T13:29:58.498Z",
+      "updatedAt": "2026-12-23T13:29:58.498Z",
       "doneAt": ""
     },
     {
