@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T13:40:53.322Z",
+  "updatedAt": "2026-12-23T13:41:18.331Z",
   "divisions": {
     "checks": [
       {
@@ -1123,6 +1123,51 @@
         "notes": []
       },
       {
+        "id": "team-20261223T1210Z-2",
+        "division": "team",
+        "name": "team-run",
+        "startedAt": "2026-12-23T12:10:00.000Z",
+        "finishedAt": "2026-12-23T13:41:18.021Z",
+        "status": "ok",
+        "summary": "Features 2 tab: 1 shipped to dev, 3 held for the owner, 1 ticket left to the branch that already covers it, 24 left in To Do.",
+        "counts": {
+          "shipped": 1,
+          "held": 3,
+          "failed": 0,
+          "leftTodo": 24
+        },
+        "items": [
+          {
+            "title": "Difficulty T1: record the level of every finished game",
+            "result": "shipped",
+            "ref": "t-20261207-difficulty-t1-record-the-level-of-every"
+          },
+          {
+            "title": "Fan Favorites: count only answers on the board, and record the new counts",
+            "result": "held",
+            "ref": "t-20261222-fan-favorites-count-only-answers-on-the"
+          },
+          {
+            "title": "Difficulty T4 (code part): question levels in the index for any question game",
+            "result": "held",
+            "ref": "t-20261207-difficulty-t4-code-part-question-levels"
+          },
+          {
+            "title": "Difficulty T5 (report only): derived levels for Who Are Ya and Career Path",
+            "result": "held",
+            "ref": "t-20261207-difficulty-t5-report-only-derived"
+          }
+        ],
+        "needsOwner": 1,
+        "url": null,
+        "notes": [
+          {
+            "at": "2026-12-23T13:23:38.090Z",
+            "text": "🚀 relay deployed (8099a09 · https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/51342760322): new instance up, uptime 5s"
+          }
+        ]
+      },
+      {
         "id": "team-20261223T0906Z",
         "division": "team",
         "name": "team-run",
@@ -1901,41 +1946,6 @@
           {
             "at": "2026-12-10T02:04:28.155Z",
             "text": "setup script missing: deps installed in-run; cloud QA node_modules must be a hardlinked copy (cp -al), a symlink breaks the Turbopack build; backend venv needs requirements-pipeline.txt for the full test suite; gate 2 QA fails on landing page here because backend-kappa-one-42.vercel.app is blocked by the sandbox"
-          }
-        ]
-      },
-      {
-        "id": "team-20261209T0906Z",
-        "division": "team",
-        "name": "team-run",
-        "startedAt": "2026-12-09T09:06:23.000Z",
-        "finishedAt": "2026-12-09T10:30:00.000Z",
-        "status": "ok",
-        "summary": "1 shipped to dev, 1 held for the owner, 10 left in To Do.",
-        "counts": {
-          "shipped": 1,
-          "held": 1,
-          "failed": 0,
-          "leftTodo": 10
-        },
-        "items": [
-          {
-            "title": "Account: deleting an account on a phone lands on the home page (AC-BLOCK-01), and re-check AC-LOGIN-01",
-            "result": "shipped",
-            "ref": "t-20261207-account-deleting-an-account-on-a-phone"
-          },
-          {
-            "title": "Security findings: details in private repository advisories, not on the public board",
-            "result": "held",
-            "ref": "t-20261208-security-findings-details-in-private"
-          }
-        ],
-        "needsOwner": 12,
-        "url": null,
-        "notes": [
-          {
-            "at": "2026-12-09T10:25:08.478Z",
-            "text": "setup script missing in the cloud routine: deps installed in-run (infra/routine/setup.sh not applied)"
           }
         ]
       }

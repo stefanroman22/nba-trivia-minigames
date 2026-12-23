@@ -1,0 +1,45 @@
+{
+  "id": "team-20261223T1210Z-2",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-23T12:10:00.000Z",
+  "finishedAt": "2026-12-23T13:41:18.021Z",
+  "status": "ok",
+  "summary": "Features 2 tab: 1 shipped to dev, 3 held for the owner, 1 ticket left to the branch that already covers it, 24 left in To Do.",
+  "counts": {
+    "shipped": 1,
+    "held": 3,
+    "failed": 0,
+    "leftTodo": 24
+  },
+  "items": [
+    {
+      "title": "Difficulty T1: record the level of every finished game",
+      "result": "shipped",
+      "ref": "t-20261207-difficulty-t1-record-the-level-of-every"
+    },
+    {
+      "title": "Fan Favorites: count only answers on the board, and record the new counts",
+      "result": "held",
+      "ref": "t-20261222-fan-favorites-count-only-answers-on-the"
+    },
+    {
+      "title": "Difficulty T4 (code part): question levels in the index for any question game",
+      "result": "held",
+      "ref": "t-20261207-difficulty-t4-code-part-question-levels"
+    },
+    {
+      "title": "Difficulty T5 (report only): derived levels for Who Are Ya and Career Path",
+      "result": "held",
+      "ref": "t-20261207-difficulty-t5-report-only-derived"
+    }
+  ],
+  "needsOwner": 1,
+  "url": null,
+  "notes": [
+    {
+      "at": "2026-12-23T13:23:38.090Z",
+      "text": "🚀 relay deployed (8099a09 · https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/51342760322): new instance up, uptime 5s"
+    }
+  ]
+}
