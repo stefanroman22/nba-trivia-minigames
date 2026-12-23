@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T15:24:48.816Z",
+  "updatedAt": "2026-12-23T15:29:47.025Z",
   "items": [
     {
       "id": "i-20261223-instagram-reels-weekly-drafts-rendered",
@@ -124,6 +124,21 @@
       "open": [],
       "branch": "review/agent-stefan-a-design-eye",
       "rounds": 2
+    },
+    {
+      "id": "i-20261223-release-gate-no-release-goes-live",
+      "kind": "held",
+      "ticket": "t-20261223-release-gate-no-release-goes-live",
+      "division": "team",
+      "title": "Release gate: no release goes live unless login, games and online play pass",
+      "why": "Approve the release gate: before any promotion, login, profile, every game and online play are tested on that exact commit; a check failing twice stops it. Proven on GitHub test runs: broken login and broken match result were blocked; healthy passed 89 checks in 11 min. Not yet run: a real promotion, the skip. If yes, promote soon (direct hotfixes to main wait for it), then on GitHub require release-gate/functional on main and delete the 3 ci-test/release-gate-* branches (2 hold broken code).",
+      "look": "branch review/release-gate-no-release-goes",
+      "askedAt": "2026-12-23T15:29:47.025Z",
+      "updatedAt": "2026-12-23T15:29:47.025Z",
+      "state": "open",
+      "answer": null,
+      "priority": "P1",
+      "category": "devops"
     },
     {
       "id": "i-20261223-online-play-countdown-from-the-server-s",

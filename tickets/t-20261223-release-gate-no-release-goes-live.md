@@ -1,20 +1,20 @@
 ---
 id: "t-20261223-release-gate-no-release-goes-live"
 title: "Release gate: no release goes live unless login, games and online play pass"
-status: "In progress"
+status: "QA"
 priority: "P1"
 category: "devops"
 difficulty: ""
 target: "dev"
 source: "owner chat 2026-12-23"
-needsOwner: false
+needsOwner: true
 paused: false
 attempts: 0
-branch: ""
+branch: "review/release-gate-no-release-goes"
 commit: ""
 model: "opus · medium"
 createdAt: "2026-12-23T13:02:39.254Z"
-updatedAt: "2026-12-23T15:21:08.364Z"
+updatedAt: "2026-12-23T15:29:47.025Z"
 doneAt: ""
 ---
 ## Goal
