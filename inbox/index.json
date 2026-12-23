@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T14:27:24.424Z",
+  "updatedAt": "2026-12-23T14:27:26.668Z",
   "items": [
     {
       "id": "i-20261223-online-play-countdown-from-the-server-s",
@@ -8,13 +8,19 @@
       "division": "team",
       "title": "Online play: countdown from the server's remaining time; stop sending base64 photos",
       "why": "Can the fixed turn clock and the lighter photos for online play go to dev? A) Yes, as it is (my recommendation). B) First show the default avatar while an opponent's photo loads, then ship. Either way it reaches players only when you promote it and the relay is deployed; until then the new site is built to keep working with the old relay.",
-      "look": "branch review/online-play-countdown-from",
+      "look": "branch review/online-play-countdown-from · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/online-play-countdown-from",
       "askedAt": "2026-12-23T14:27:24.424Z",
-      "updatedAt": "2026-12-23T14:27:24.424Z",
+      "updatedAt": "2026-12-23T14:27:26.668Z",
       "state": "open",
       "answer": null,
       "priority": "P2",
-      "category": "multiplayer"
+      "category": "multiplayer",
+      "did": "Relay: every turnState carries remainingMs (added at send time); player objects carry photo_version instead of the inline photo. Django: the user payload carries photo_version. Client: deadlineTs is rebased to receipt time plus remainingMs, and photos are turned into /users/<id>/photo/?v=N URLs at the socket boundary; no renderer or component changes. New relay integration test and client node test. One paragraph in MULTIPLAYER_CONSTRAINTS MP-2.",
+      "open": [
+        "Only if Stefan picks option B. src/styles/Multiplayer.css (.om-pc-avatar img, .om-chip-av, the standings row photo), src/styles/FriendPlay.css (.fp-seat-av) and the .imp-av photo in src/Game Renderers/ImposterGame.tsx: show the default avatar (initials in Imposter) behind the photo until it has loaded, with no size change. Prove it with a 390x844 screenshot of the VS intro taken while the photo request is delayed."
+      ],
+      "branch": "review/online-play-countdown-from",
+      "rounds": 1
     },
     {
       "id": "i-20261223-every-answer-the-owner-gives-improves",
