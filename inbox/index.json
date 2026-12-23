@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T16:19:58.759Z",
+  "updatedAt": "2026-12-23T16:20:01.098Z",
   "items": [
     {
       "id": "i-20261223-instagram-reels-weekly-drafts-rendered",
@@ -170,13 +170,17 @@
       "division": "team",
       "title": "Automate the owner's recurring steps: data publish, SEO to-do, verification retries",
       "why": "Ready. Held because it changes CI and publishes game data by itself. With \"ship it\": the player-name list publishes itself when it alone is stale, publishing retries dropped connections, \"Request indexing\" comes once per page, and one page lists what only you can do. Works only after you promote it to production; the workflows have never run on GitHub.",
-      "look": "branch review/automate-the-owner-s",
+      "look": "branch review/automate-the-owner-s · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/automate-the-owner-s",
       "askedAt": "2026-12-23T16:19:58.759Z",
-      "updatedAt": "2026-12-23T16:19:58.759Z",
+      "updatedAt": "2026-12-23T16:20:01.098Z",
       "state": "open",
       "answer": null,
       "priority": "P1",
-      "category": "pipeline"
+      "category": "pipeline",
+      "did": "All 7 plan steps. (1) PreviousSource.read retries dropped connections, timeouts, short bodies and 5xx for up to 120 s, then raises (never None); a 404 is retried only for a file the live manifest names; collect_files stops trying queued files once a required one is lost or the host stayed down. (2) verify_game_data.py has one retry helper, --retry-for (default 120 s) for the manifest and again for all files together; wrong bytes and other 4xx fail at once. (3) --check-only writes auto_publish; --names-only builds question-names alone and deletes the folder and exits non-zero unless the built manifest equals the live one except version, published_at and question_names. (4)(5) game-data-freshness.yml calls publish-game-data.yml (workflow_call, names_only) when auto_publish is true; publish-report writes the run record and opens an inbox item only when that publish did not succeed. (6) SEO: a page with any recorded request is never listed again, one Request indexing item with an inspection link per page, Bing once under Optional; run.mjs opens the inbox item only for a page or action the previous owner-actions.md did not list. (7) docs/team/OWNER_STEPS.md, linked from team-report, the owner-actions template, docs/seo/README.md and docs/DEPLOYMENT.md. Checks run: manage.py test users trivia: 1363 pass (nba_api was missing from backend/.venv, so it was installed in the session scratchpad and put on PYTHONPATH; without it 24 existing publisher/editorial tests error on import); npm run test:seo: 177 pass; the gate step's bash run with 6 event/caller combinations; merge-tree against the 4 held branches: no conflict. FIX ROUND: OWNER_STEPS.md row 1 corrected, 3 rows added, intro made true; owner-actions.md rewritten in the new template; DEPLOYMENT.md names every publish that starts by itself; team-state.mjs has a `close` command and publish-report uses it for the two data inbox items, on success only. SEO: the inbox decision reads the owner findings in findings.json against what he was told (ledger history `ownerTold`, saved only once the item is written) and notifies whenever that can't be judged. The names-only proof reads the live manifest past the edge cache; 408 and 429 are retried in both scripts; the run record says 'published it by itself' only after an actual publish. Checks: 68 tests of the 3 touched Python modules, npm run test:seo 180, scripts/check-core/*.test.mjs 148 pass; the full Django suite was not run again.",
+      "open": [],
+      "branch": "review/automate-the-owner-s",
+      "rounds": 2
     },
     {
       "id": "i-20261223-online-play-countdown-from-the-server-s",
