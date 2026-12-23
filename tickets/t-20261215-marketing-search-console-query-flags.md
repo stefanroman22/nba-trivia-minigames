@@ -1,7 +1,7 @@
 ---
 id: "t-20261215-marketing-search-console-query-flags"
 title: "[marketing] Search Console query flags sized for a small site, plus cannibalisation and query-without-page"
-status: "QA"
+status: "Done"
 priority: "P2"
 category: "pipeline"
 difficulty: "standard"
@@ -14,8 +14,8 @@ branch: "team/marketing-search-console"
 commit: "5bb1fef2d72b83705c7f370c82efe14249f42f1f"
 model: "opus · medium · plan sonnet"
 createdAt: "2026-12-15T05:17:15.418Z"
-updatedAt: "2026-12-16T01:28:50.727Z"
-doneAt: ""
+updatedAt: "2026-12-23T12:35:05.133Z"
+doneAt: "2026-12-23T12:35:05.133Z"
 ---
 ## Goal
 The weekly Search Console view flags the pages that can actually gain clicks on a site with about a dozen indexed pages. Today's thresholds were set for a larger site, so on this one they flag almost nothing and the query data that should drive page improvements goes unused.

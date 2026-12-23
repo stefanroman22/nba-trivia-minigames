@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T12:35:03.409Z",
+  "updatedAt": "2026-12-23T12:35:05.133Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -762,25 +762,6 @@
       "doneAt": ""
     },
     {
-      "id": "t-20261215-marketing-search-console-query-flags",
-      "title": "[marketing] Search Console query flags sized for a small site, plus cannibalisation and query-without-page",
-      "status": "QA",
-      "priority": "P2",
-      "category": "pipeline",
-      "difficulty": "standard",
-      "target": "dev",
-      "source": "marketing fp:[mkt-seo-onpage-flags] run:20261215-0516-mkt",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/marketing-search-console",
-      "commit": "5bb1fef2d72b83705c7f370c82efe14249f42f1f",
-      "model": "opus · medium · plan sonnet",
-      "createdAt": "2026-12-15T05:17:15.418Z",
-      "updatedAt": "2026-12-16T01:28:50.727Z",
-      "doneAt": ""
-    },
-    {
       "id": "t-20261215-marketing-share-result-on-every-game-s",
       "title": "[marketing] \"Share result\" on every game's end screen",
       "status": "In progress",
@@ -1140,6 +1121,25 @@
       "createdAt": "2026-12-23T12:17:41.838Z",
       "updatedAt": "2026-12-23T12:17:41.838Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261215-marketing-search-console-query-flags",
+      "title": "[marketing] Search Console query flags sized for a small site, plus cannibalisation and query-without-page",
+      "status": "Done",
+      "priority": "P2",
+      "category": "pipeline",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "marketing fp:[mkt-seo-onpage-flags] run:20261215-0516-mkt",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/marketing-search-console",
+      "commit": "5bb1fef2d72b83705c7f370c82efe14249f42f1f",
+      "model": "opus · medium · plan sonnet",
+      "createdAt": "2026-12-15T05:17:15.418Z",
+      "updatedAt": "2026-12-23T12:35:05.133Z",
+      "doneAt": "2026-12-23T12:35:05.133Z"
     },
     {
       "id": "t-20261214-seo-rs-seo-geo-research-idea-how-to",
