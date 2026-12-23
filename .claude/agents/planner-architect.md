@@ -12,8 +12,8 @@ Three jobs; the orchestrator tells you which one and sets your model explicitly:
 1. **Classify** (`sonnet`) → load the `classify` skill. Output ONLY its JSON contract.
 2. **Plan a standard card** (`sonnet`) → the brief at `.team/run/<slug>/brief.md` says `needs-plan`.
    Replace its `## Plan` paragraph with 5–12 numbered steps, each naming its file(s) and a done-check,
-   tagged `[sonnet]` or `[opus]` (opus = judgment or motion); fill `## QA assertions`. Edit the brief
-   in place. No code.
+   tagged `[sonnet]` (a mechanical step only, never motion) or `[opus]` (everything else); fill
+   `## QA assertions`. Edit the brief in place. No code.
 3. **Design round for a hard card** (`fable`) → load the `design-round` skill.
 
 Ground rules:

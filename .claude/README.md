@@ -45,16 +45,16 @@ changing an agent's effort means editing its file.
 - `stefan` — the owner's stand-in: reviews every finished card, triages failed ones, answers direction
   questions, runs the weekly direction review (`docs/team/PIPELINE.md` §17)
 - `ui-check-guest`, `ui-check-account`, `ui-check-games`, `ui-check-multiplayer` — UI-check judges
-  (sonnet / medium): turn one suite's digest into findings (`docs/ui-check/README.md`)
+  (opus / medium): turn one suite's digest into findings (`docs/ui-check/README.md`)
 - `logic-check-triage` — Logic Check triage (sonnet / medium): turns a Logic run's failures into findings, only
   when a check failed (`docs/logic-check/README.md`)
 - verify gate — `scripts/team/verify.mjs` (lint / typecheck / build / Django tests; no agent)
 
 `model` in `.claude/settings.json` (`fable`) is the model of an interactive session in this repo, the
 owner's own sessions included. The pipeline's orchestrator does not use it: `scripts/team-run.ps1` passes
-`--model sonnet`, and a cloud routine's model is chosen in its UI (set it to Sonnet 5.5 for the pipeline
-and Haiku 5.5 for the daily report). The aliases are rolling: `fable` = Fable 5.2, `opus` = Opus 5.5,
-`sonnet` = Sonnet 5.5, `haiku` = Haiku 5.5. Who uses which, and why: `docs/team/PIPELINE.md` §14.
+`--model sonnet`, and a cloud routine's model is chosen in its UI (set it to Sonnet 5.6 for the pipeline
+and for the daily report). The aliases are rolling: `fable` = Fable 5.2, `opus` = Opus 5.6,
+`sonnet` = Sonnet 5.6, `haiku` = Haiku 5.5. Who uses which, and why: `docs/team/PIPELINE.md` §14.
 
 ## Caveat: `max` effort
 

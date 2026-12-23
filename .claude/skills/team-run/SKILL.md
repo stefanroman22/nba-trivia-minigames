@@ -23,7 +23,7 @@ QA evidence in `<repo>/.team/qa/<slug>/` — always give agents these as **absol
 they work inside the worktree `<wt>`.
 
 ## Model policy (every spawn names its model)
-The aliases are rolling: `fable` = Fable 5.2, `opus` = Opus 5.5, `sonnet` = Sonnet 5.5, `haiku` = Haiku 5.5.
+The aliases are rolling: `fable` = Fable 5.2, `opus` = Opus 5.6, `sonnet` = Sonnet 5.6, `haiku` = Haiku 5.5.
 You, the orchestrator, run on `sonnet`. Reasons and history: `docs/team/PIPELINE.md` §14.
 
 | Who | Model | When |
@@ -32,9 +32,9 @@ You, the orchestrator, run on `sonnet`. Reasons and history: `docs/team/PIPELINE
 | plan writer (planner-architect) | `sonnet` | `standard` card whose brief says `needs-plan` |
 | design round (planner-architect, `design-round` skill) | `fable` | `hard` only; one pass, 10 min |
 | replan | plan's model (`sonnet` standard / `fable` hard) | after 2 failures at one gate, once |
-| frontend-engine / backend-engine | `classify.engineModel`: `haiku` trivial · `sonnet` well-scoped work (the default) · `opus` motion core, risk high, non-trivial P0, a behaviour bug whose cause is not known, `[opus]` steps | build |
-| escalation engine | one model up (`haiku`→`sonnet`→`opus`; `opus` stays `opus` + design doc) | fix round 3 |
-| browser-qa | `sonnet` | only when the brief's QA assertions contain `"flow"` |
+| frontend-engine / backend-engine | `classify.engineModel`: `opus` features and bug fixes (the default), `[opus]` steps · `sonnet` trivial and mechanical cards, `[sonnet]` steps | build |
+| escalation engine | `fable`, with the design doc when one exists | fix round 3 |
+| browser-qa | `opus` | only when the brief's QA assertions contain `"flow"` |
 | code-reviewer | `reviewModel` printed by `review-package.mjs` (`sonnet` trivial · `opus` default · `fable` for P0/risk high/hard/protected paths) | review |
 | motion-reviewer | `opus` | only when `review-package.mjs` prints `motion: true` |
 | stefan (`owner-review` skill) | `opus` | owner review of every card, triage of a card out of attempts, a direction question |
@@ -108,8 +108,8 @@ run dir, no attempt counted.
   QA triples the planner wrote into the brief).
 - else `needsPlan`: `Agent(model: sonnet, planner-architect)`: "Read `<repo>/.team/run/<slug>/brief.md`.
   Replace the `## Plan` paragraph with 5–12 numbered steps, each naming its file(s) and a done-check, tag
-  each `[sonnet]` or `[opus]` (opus = judgment or motion), and fill `## QA assertions`. Edit the brief in
-  place; no code." Then re-read the brief's plan.
+  each `[sonnet]` (a mechanical step only, never motion) or `[opus]` (everything else), and fill `## QA assertions`.
+  Edit the brief in place; no code." Then re-read the brief's plan.
 - If the plan's files hit a shared UI entry of `.claude/team/qa-map.json` (`games: "*"` — `components/ui`,
   `components/motion`, `src/motion`, `ScorePanel`, `EndSequence`, `GameResult`, `ui.css`, `MiniGame.css`,
   `theme.css`) and another frontend/game lane is active, park this card until that lane finishes (§11 of the design).
@@ -128,7 +128,7 @@ disjoint → spawn both at once. **Keep every engine's agent id** in `state.engi
 (The build is made against the lane's Django port; QA serves exactly that build.)
 
 **gate 2 — QA** → `node scripts/team/qa.mjs <slug> --base <baseSha> --lane <n> --repo <wt>`. Exit 1 → fix round.
-If its output lists `flows`, spawn `Agent(model: sonnet, browser-qa)` with `<repo>/.team/run/<slug>/brief.md`,
+If its output lists `flows`, spawn `Agent(model: opus, browser-qa)` with `<repo>/.team/run/<slug>/brief.md`,
 `<repo>/.team/qa/<slug>/verdict.json`, `<wt>`, the lane and the flow text; it appends to the verdict. Fail → fix
 round. A missing browser makes the script write a skipped-pass verdict itself (never a fix round), unless the SEO
 audit (run before the browser on an SEO diff) failed: that verdict is a fail and a fix round, browser or not.
@@ -167,7 +167,7 @@ so skip `fail-card` (no attempt), the triage and the RETRO entry; push to `faile
   items verbatim) and "Fix these in the same worktree, then rewrite build-report.json." Wait, re-run the gate.
 - **Gate `owner`:** rounds are counted by `owner-gate.mjs` (it answers `hold` instead of a fourth round), so
   only "Round 1–2" below applies: relay the `fixes` and nothing else. After the fix every gate runs again.
-- **Round 3:** new `Agent` one model up (`haiku`→`sonnet`→`opus`; `opus`→`opus` with the design doc attached),
+- **Round 3:** new `Agent(model: fable, <the same engine>)`, with the design doc attached when one exists,
   prompt = build prompt + "Previous attempts failed; findings so far: …". Replace the stored agent id.
 - **Round 4 does not exist** → fail procedure (`stage: <g>`).
 - **Breaker:** after any round, if `git -C <wt> status --porcelain` plus `git -C <wt> diff --stat <baseSha>`

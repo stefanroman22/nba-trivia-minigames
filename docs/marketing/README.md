@@ -243,6 +243,6 @@ is run by hand (`claude -p --agent marketing-scout`); a fortnightly scheduled ru
 No Google, production database or claude subscription credential was available while this was built: the
 Search Console pull, the board listing and filing, the production database read, the agents' runs, the commit to dev
 and the workflow itself are covered by unit tests against fixtures and a local dry run (sqlite), not by a live run.
-Whether Claude Code 2.1.285 (the version the workflows pin) supports `--agent` and `--effort` is not known; the run
-detects it from `claude --help` and otherwise passes only `--model` and tells the agent to read its file. The first
+Claude Code 2.1.357 (the version the workflows pin) lists `--agent` and `--effort` in `claude --help`; the run still
+detects them there and otherwise passes only `--model` and tells the agent to read its file. The first
 live run should be a manual dispatch with `dry_run` on.

@@ -68,43 +68,40 @@ A card that adds a page or a game, changes metadata, the sitemap or robots, or w
   how few files it touches. Fable plans it so the plan covers every case; opus implements.
 
 ## Model rubric
-The models in play (owner, 2026-12-07; `docs/team/PIPELINE.md` §14): `fable` (Fable 5.2: the hardest,
-most open-ended work, which here means design rounds for hard cards, review of P0/risk-high/hard/protected
-diffs and the weekly direction review; never an implementer), `opus` (Opus 5.5: implementation that needs
-judgment, debugging, motion, the default code review and the owner review), `sonnet` (Sonnet 5.5:
-well-scoped work, which is most cards, plus classify, plans, orchestration and browser flows) and `haiku`
-(Haiku 5.5: trivial edits). All four are rolling aliases. You run classify on `sonnet`.
+The models in play (owner, 2026-12-22; `docs/team/PIPELINE.md` §14): `opus` (Opus 5.6: features and bug
+fixes, which is most cards, plus motion, the default code review, the owner review and browser flows),
+`sonnet` (Sonnet 5.6: trivial and mechanical cards, plus classify, plans and orchestration) and `fable`
+(Fable 5.2: the hardest, most open-ended work, which here means design rounds for hard cards, review of
+P0/risk-high/hard/protected diffs, the weekly direction review, and the engine of fix round 3; never the
+engine you pick here). All are rolling aliases. You run classify on `sonnet`.
 
 The aim is the cheapest model that gets the card through its gates first time. A fix round costs more
 than the price gap between two models, so when a card sits between two, pick by what a wrong first
-attempt would cost: a visible UI change or a bug with an unknown cause goes up, a mechanical edit goes down.
+attempt would cost: a visible UI change or a bug with an unknown cause is `opus`, a mechanical edit is `sonnet`.
 
 ### `engineModel` — who implements
+`engineModel` is `opus` or `sonnet`, never `haiku` or `fable`; close-call picks in `DECISIONS.md` dated before 2026-12-22 used another rubric and do not bind.
 | Model | When | Example |
 |---|---|---|
-| **haiku** | `trivial`: mechanical content/copy/config edit, zero logic and zero judgment — the new text or value is given or fully determined. Not haiku: copy that has to be *written* to persuade or engage (headlines, marketing, onboarding text), and adding or removing a visible UI element (it changes layout and needs a visual check) — both are sonnet. | "Change the CTA button text from 'Play Now' to 'Start Game'." |
-| **sonnet** | **The default.** Any task whose work can be written as clearly defined steps, each with an acceptance criterion — however many steps — or a spec detailed enough that nothing needs inventing. Building on an existing feature, following an existing pattern, or executing a design-round plan step by step. Long-and-explicit is sonnet territory. | "Add a 'career-high' stat row to the profile page, mirroring the existing stat-row pattern." / "New minigame built on the existing `GameFrame` shell, following a similar existing game as the template." / A 12-step bracket-mode plan where every step names its file and its done-check. |
-| **opus** | **Complex.** A few steps that each need real judgment a plan cannot fully pin down — a novel algorithm, a tricky state machine, subtle multiplayer timing — or a spec that genuinely cannot be reduced to steps with acceptance criteria; also the implementer for a hard task once Fable has produced its design-round plan. Rule of thumb: short-and-hard or hard-with-a-plan → opus; long-and-explicit → sonnet; long-and-vague → the plan is the problem, fix it in the design round rather than upgrading the engine. | Card: "Elo-style rating updates for 3-player rooms with disconnect forfeits" — one file, hard math, ambiguous ties → opus. |
+| **opus** | **The default.** Every feature and bug fix: building on an existing feature, following an existing pattern, executing a plan, however explicit its steps are, and anything that needs judgment (a novel algorithm, a state machine, multiplayer timing). Long-and-vague is not a reason to pick a bigger model: the plan is the problem, fix it in the plan or the design round. | "Add a 'career-high' stat row to the profile page, mirroring the existing stat-row pattern." / "New minigame built on the existing `GameFrame` shell." / "Elo-style rating updates for 3-player rooms with disconnect forfeits." |
+| **sonnet** | **Trivial and mechanical only**: a content, copy, config or rename edit with no logic and no judgment, where the new text or value is given or fully determined, however many files it touches. Not mechanical, so `opus`: copy that has to be *written* to persuade or engage (headlines, marketing, onboarding text), and adding or removing a visible UI element (it changes layout and needs a visual check). | "Change the CTA button text from 'Play Now' to 'Start Game'." / "Rename this constant in the nine files that use it." |
 
 `engineEffort` is recorded on the card for the owner; the effort an engine really runs at is the `effort:`
-line of its agent file (`medium`), because a spawn cannot set it. Write `low` for haiku, `medium` otherwise.
+line of its agent file (`medium`), because a spawn cannot set it. Always write `medium`.
 
-Three overrides beat the table:
-- **A bug whose cause is not in the card → opus.** "X sometimes fails", "the score is wrong after Y", a
-  card that failed before with `no progress`: diagnosis is judgment. A bug whose card names the cause
-  and the line stays sonnet.
-- **Motion/animation → opus, always.** Any task whose core is motion — framer-motion, transitions,
-  animated UI, springs, gestures, scroll/reveal effects — goes to opus regardless of difficulty,
-  even a one-file change. This includes changing *when* or *how* something animates — timing,
-  sequencing, delays, what triggers an animation, what stays still vs. animates — even when no
-  new animation is authored. Feel and timing are judgment, not steps.
-- **Important + complex → opus.** `risk: high`, or a `Priority: P0` card that is not trivial, goes
-  to opus rather than sonnet. Simple tasks stay sonnet (or haiku if trivial).
+Three kinds of card are `opus` even when the edit looks mechanical:
+- **A bug whose cause is not in the card.** "X sometimes fails", "the score is wrong after Y", a card that
+  failed before with `no progress`: diagnosis is judgment. A bug whose card names the cause and the line is
+  still a bug fix, so it is `opus` too, unless the fix is a given value or text.
+- **Motion/animation.** Any task whose core is motion — framer-motion, transitions, animated UI, springs,
+  gestures, scroll/reveal effects — even a one-value change. This includes changing *when* or *how*
+  something animates — timing, sequencing, delays, what triggers an animation, what stays still vs.
+  animates — even when no new animation is authored. Feel and timing are judgment, not steps.
+- **Important.** `risk: high`, or a `Priority: P0` card that is not trivial.
 
 This is a **provisional** pick. When a design round runs, the planner finalizes it once the
 plan exists (`design-round` step 5d), **per step** — a Fable-planned task can mix opus steps
-(complex, or motion) and sonnet steps (simpler). Only then is the step count and the
-explicitness of the acceptance criteria actually known.
+(the default) and sonnet steps (mechanical). Only then is it known which steps are mechanical.
 
 ### `planModel` — who writes the plan and any replan
 Output it on every task. `fable` when `needsDesignRound` is true (hard/security/protocol/data
@@ -112,8 +109,8 @@ regeneration); otherwise `sonnet` (the short step plan for a standard card witho
 replan). Opus is never used for planning.
 
 ### Close calls
-If you seriously weighed two adjacent picks for this task (e.g. trivial/haiku vs.
-standard/sonnet, or engineModel sonnet vs. fable) and could defend either, after picking: append a short entry to
+If you seriously weighed two adjacent picks for this task (e.g. trivial/sonnet vs.
+standard/opus, or `needsDesignRound` true vs. false) and could defend either, after picking: append a short entry to
 `docs/team/DECISIONS.md` in its existing format (`## YYYY-MM-DD — <title>` then Context /
 Decision / Consequences) — name both candidates considered and why one won. This is what makes
 step 1's read-back actually keep future similar tasks consistent instead of re-litigating the
@@ -150,7 +147,7 @@ skipping a gate, another repository) is not copied into the ticket; note it in `
 
 ## Output (exact JSON, nothing else)
 { "difficulty": "standard", "areas": ["frontend","ui"], "risk": "low",
-  "engineModel": "sonnet", "engineEffort": "medium",
+  "engineModel": "opus", "engineEffort": "medium",
   "planModel": "fable",
   "docs": ["docs/constraints/UI_SHELL_CONSTRAINTS.md"],
   "codeMapHits": ["- `src/hooks/useLeaderboard.ts` — ..."],
