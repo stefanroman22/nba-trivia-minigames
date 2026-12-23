@@ -5,11 +5,15 @@
   "division": "team",
   "title": "Every release also updates the online-play server and runs the after-release checks",
   "why": "Approve: every promotion also starts the SEO audit, the smoke and, if the online-play server changed, its deploy (until now that waited for your word). Proven locally only (24 + 76 tests, dry run, the new step run against test repos), never on GitHub: your first promotion is the real test, and it would also put dev's newer online-play fixes live. A: ship to dev as built. B: only audit and smoke start by themselves; keep asking before the server updates. Promote the normal way (from dev), not \"Run workflow\" on main.",
-  "look": "branch review/every-release-also-updates",
+  "look": "branch review/every-release-also-updates · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/every-release-also-updates",
   "askedAt": "2026-12-23T16:13:32.800Z",
-  "updatedAt": "2026-12-23T16:13:32.800Z",
+  "updatedAt": "2026-12-23T16:13:35.080Z",
   "state": "open",
   "answer": null,
   "priority": "P1",
-  "category": "devops"
+  "category": "devops",
+  "did": "After it pushes main, the promote job starts seo-audit.yml and smoke-daily.yml, plus relay-deploy.yml with the before/after commits when multiplayer_server/ changed (scripts/team/release-workflows.mjs, with --dry-run; outside GitHub Actions it starts nothing without --start). It starts them only when this job pushed, also after a later step failed; a failure there is a warning and never turns the promotion red. relay-deploy.yml takes the commits from inputs on a dispatch and from the event on a push. When main already has a newer relay change than the commit it was given, relay-deploy.mjs switches to that newest main and deploys and reports it instead, except for a run by hand with empty inputs (a rollback). A relay deploy that fails or cannot start opens one inbox item saying online play still runs the old version and what to do. The upload carries the commit in multiplayer_server/commit.txt, the relay reports it on /health, the deploy report says whether it is confirmed, and LC-LIVE-06 reports it with a warning when multiplayer_server/ differs from the checkout's. Docs corrected.",
+  "open": [],
+  "branch": "review/every-release-also-updates",
+  "rounds": 1
 }
