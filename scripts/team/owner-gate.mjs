@@ -2,7 +2,7 @@
 // Owner gate (docs/team/PIPELINE.md §17): turns the owner agent's verdict into what happens next. The agent judges;
 // this script decides, so the round cap and the owner-only surfaces never depend on a prompt.
 // Reads .team/run/<slug>/owner-review.json (written by the `stefan` agent), card.json, state.json and the diff's files.
-// Prints { action: "ship"|"fix"|"hold", round, maxRounds, clearedBy, promotable, why, fixes, hits, needsYou? }
+// Prints { action: "ship"|"fix"|"hold", round, maxRounds, clearedBy, promotable, why, fixes, hits, classes, needsYou? }
 //   ship → after the commit and the rebase, `owner-gate.mjs stamp` adds the trailer; nobody types it
 //   fix  → relay `fixes` to the engine (a fix round), run the gates again, then a new owner review
 //   hold → `needsYou` is the path of the JSON for `scripts/team/hold.mjs`
@@ -17,7 +17,9 @@ import { resolve } from "node:path";
 import { ROOT, loadConfig } from "../lib/team-config.mjs";
 import { touchedFiles } from "./lib/touched.mjs";
 import { runDir, readJson, writeJson, readState, writeState } from "./lib/state.mjs";
-import { decide, trailerLine, TRAILER_KEY } from "./lib/owner-rules.mjs";
+import { decide, ownerOnlyHits, trailerLine, TRAILER_KEY } from "./lib/owner-rules.mjs";
+import { fileChanges } from "./lib/diff-read.mjs";
+import { findingScope, ADVISORY_KEY } from "./lib/finding-scope.mjs";
 import { worktreePatchId, commitPatchId, branchPatchId } from "./lib/patch-id.mjs";
 
 const argv = process.argv.slice(2);
@@ -37,11 +39,11 @@ if (stamping) {
   if (g.action !== "ship" || !["agent", "owner"].includes(g.trailer) || !g.patchId) refuse("no owner review cleared this card for shipping");
   const onto = arg("--onto", "origin/dev");
   if (git("rev-list", "--count", `${onto}..HEAD`) !== "1") refuse(`HEAD must be exactly one commit on top of ${onto}`);
-  if (git("show", "-s", `--format=%(trailers:key=${TRAILER_KEY},valueonly)`, "HEAD")) refuse(`the commit already has an ${TRAILER_KEY} trailer: commit again without it (this script adds it)`);
+  if (git("show", "-s", `--format=%(trailers:key=${TRAILER_KEY},valueonly)%(trailers:key=${ADVISORY_KEY},valueonly)`, "HEAD")) refuse(`the commit already has an ${TRAILER_KEY} or ${ADVISORY_KEY} trailer: commit again without it (this script adds it)`);
   const id = commitPatchId(repo, "HEAD");
   if (id !== g.patchId) refuse("the commit is not the diff the owner review cleared (it was edited after the review): run the gates and the owner review again");
   const trailer = trailerLine(g.trailer, id);
-  git("commit", "--amend", "--no-edit", "--no-verify", "--trailer", trailer);
+  git("commit", "--amend", "--no-edit", "--no-verify", "--trailer", trailer, ...(g.advisories || []).flatMap((a) => ["--trailer", `${ADVISORY_KEY}: ${a}`]));
   writeState(slug, { ownerGate: { ...g, stamped: true } });
   console.log(JSON.stringify({ ok: true, trailer, sha: git("rev-parse", "HEAD") }, null, 2));
   process.exit(0);
@@ -69,16 +71,27 @@ if (!ownerDecision) {
   try { verdict = readJson(verdictPath); } catch { verdict = null; } // unreadable JSON is a hold, never a ship
 }
 const round = ownerDecision ? state.ownerRounds || 0 : (state.ownerRounds || 0) + 1;
-const files = touchedFiles(repo, base);
-const d = !patchId
-  ? { action: "hold", trailer: null, promotable: false, why: "the card changed no file, so there is nothing to ship", fixes: [], hits: [] }
-  : decide({ files, verdict, round, maxRounds, ownerDecision });
+// what the clearing classes prove from (lib/clear-classes.mjs): the diff with the text of its owner-only files, the
+// private advisory the card names, and, when the diff is not the one Stefan approved, the one he was shown
+const forkOf = (a, b) => execFileSync("git", ["-C", repo, "merge-base", a, b], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+const diffOf = (from, to) => fileChanges(repo, from, to, { blobs: ownerOnlyHits(fileChanges(repo, from, to).map((c) => c.path)).flatMap((h) => h.files) });
+const holds = (why) => ({ action: "hold", trailer: null, promotable: false, why, fixes: [], hits: [] });
+let d;
+if (!patchId) d = holds("the card changed no file, so there is nothing to ship");
+else try {
+  const files = touchedFiles(repo, base);
+  const changes = diffOf(forkOf(base, "HEAD"), null);
+  const scope = await findingScope(card.spec);
+  let approved = null;
+  if (changedSinceApproval) try { approved = diffOf(forkOf("origin/dev", `origin/${card.held.branch}`), `origin/${card.held.branch}`); } catch { approved = null; }
+  d = decide({ files, verdict, round, maxRounds, ownerDecision, changes, scope, approved, offered: card.held?.offered || "", checkCard: card.target === "main" });
+} catch (e) { d = holds(`the diff could not be read, so nothing about it is proved (${String(e.message).split("\n")[0]})`); }
 
 // keep each round's verdict (the next review reads the earlier ones) and never count one file twice
 if (!ownerDecision && existsSync(verdictPath)) renameSync(verdictPath, resolve(dir, `owner-review-${round}.json`));
-writeState(slug, { ownerRounds: round, ownerGate: { action: d.action, trailer: d.trailer, why: d.why, patchId: d.action === "ship" ? patchId : null }, stage: d.action === "ship" ? "ship" : d.action === "fix" ? "build" : "hold" });
+writeState(slug, { ownerRounds: round, ownerGate: { action: d.action, trailer: d.trailer, why: d.why, patchId: d.action === "ship" ? patchId : null, classes: d.classes || [], advisories: d.advisories || [] }, stage: d.action === "ship" ? "ship" : d.action === "fix" ? "build" : "hold" });
 
-const out = { action: d.action, round, maxRounds, clearedBy: d.trailer, promotable: d.promotable, why: d.why, fixes: d.fixes, hits: d.hits.map((h) => `${h.id}: ${h.files.join(", ")}`) };
+const out = { action: d.action, round, maxRounds, clearedBy: d.trailer, promotable: d.promotable, why: d.why, fixes: d.fixes, hits: d.hits.map((h) => `${h.id}: ${h.files.join(", ")}`), classes: (d.classes || []).map((c) => `${c.class}: ${c.file}`) };
 if (d.action === "hold") {
   const report = readJson(resolve(dir, "build-report.json"), {});
   const needsYou = resolve(ROOT, ".team", `needs-you-${slug}.json`);

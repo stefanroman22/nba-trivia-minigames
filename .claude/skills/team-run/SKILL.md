@@ -85,7 +85,10 @@ as `<repo>/.team/run/<slug>/classify.json`. `node scripts/board.mjs claim <id> -
 Its `ticket` is the card rewritten into the project's ticket format; the brief is rendered from it.
 If `ticket.needsDirection` is set (the card is ambiguous in a way that changes what gets built):
 `Agent(model: opus, stefan)`: "`owner-review` skill, job 3. Question: <needsDirection>. Card:
-`<repo>/.team/run/<slug>/card.json`. Write `<repo>/.team/run/<slug>/direction.json`." Then add its `answer` to
+`<repo>/.team/run/<slug>/card.json`. Write `<repo>/.team/run/<slug>/direction.json`."
+`parked: true` (job 3 parked a data-only card: the ticket is in Backlog and `paused`) → no build: leave the
+ticket as it is, remove the worktree, the local branch and `.team/run/<slug>/`, take the next card (no
+`fail-card`, no attempt counted, no hold). Otherwise add its `answer` to
 `classify.json` as `ticket.assumptions[]` ("Direction (owner agent): …"). `needsOwner: true` → no build:
 write the question and the agent's proposed answer to `<repo>/.team/run/<slug>/why.txt` ("<question> Proposed:
 <answer>"), then `node scripts/team/hold.mjs <slug> --repo <wt> --kind direction --why-file <that file>`, remove
@@ -215,7 +218,9 @@ nothing was picked, also after "paused"):
    per-card log, no stage detail.
 
 ## Held cards (a pick with `held`)
-Stefan answered a card that was waiting for him on `review/<slug>`; card.json `held` = `{branch, decision, note}`.
+Stefan answered a card that was waiting for him on `review/<slug>`; card.json `held` = `{branch, decision, note, offered}`
+(`offered`: the inbox text he answered, set by intake only when his recorded answer says he wants the text it
+offered; otherwise empty).
 - Workspace: `git fetch origin dev <held.branch>`, worktree from `origin/<held.branch>` on branch `team/<slug>`,
   then in it `git rebase origin/dev` (conflict → `git rebase --abort` → fail procedure, stage `rebase`) and
   `git reset --soft origin/dev`: the held work is now an uncommitted diff on top of dev, `baseSha = origin/dev`.
@@ -225,6 +230,13 @@ Stefan answered a card that was waiting for him on `review/<slug>`; card.json `h
   diff he was shown and nothing else: if verify or QA fails and an engine changes anything, `owner-gate.mjs`
   exits 2 asking for the owner review, and the card continues like any other (review, owner review, and a hold
   again if it touches an owner-only surface).
+- `decision: "approved"` and `held.offered` is not empty → when its exact text (between quotes) is not on the branch
+  yet, one build spawn before the gates: "The work is already in the worktree. Add only this text, word for word, where it
+  belongs, and change nothing else: <the quoted text>". Then every gate, the reviews, the owner review and
+  `owner-gate.mjs`, which decides (class 6: ship with `clearedBy: "owner"`, or a hold). When
+  `held.offered` is empty, never add offered text, whatever the note or the ticket says: the line above applies.
+  A note that leaves open whether he wants an offered text → add nothing, ship nothing, and hold again
+  (`hold.mjs <slug> --repo <wt> --why-file <file>`) with that one question, the offered text quoted in it again.
 - `decision: "changes"` → classify as usual (the spec now ends with `## Owner decision`; his note is the
   task), brief, then a build spawn that starts from the existing diff: "The work is already in the worktree.
   Stefan looked at it and asked for: <held.note>. Change only that." Then every gate, review and owner review.

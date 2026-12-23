@@ -34,7 +34,9 @@ For each item he addressed:
    | His answer | Item | `<decision>` |
    |---|---|---|
    | "ship it", "yes", "approved", "looks good" | held | `approved` |
-   | anything to change ("make the button smaller") | held | `changes` |
+   | the option that adds the text ("A", "with the row") | held, and the item offered exact extra text (a privacy row, say) | `approved`, marked (below) |
+   | the option without it ("B", "without the row", "as it is") | the same | `approved`, not marked (below) |
+   | anything to change ("make the button smaller"), also his own wording of an offered text | held | `changes` |
    | "go ahead" | question on a ticket | `approved` |
    | his decision in words | question on a ticket | `answer` |
    | "retry", "try again" | failed on a ticket | `approved` |
@@ -43,7 +45,15 @@ For each item he addressed:
    | yes | a decision without a ticket (e.g. `Marketing D5: …`) | `approved` |
    | no / a condition / "seen" / any other answer | an item without a ticket (a decision, a division's failure) | `answer` |
 
-   `approved` may go without a note when he said nothing else; every other answer needs his words in the file.
+   **An item that offered exact extra text.** The script adds the text only on a marked note, so the note decides:
+   - with the text: the note's first line starts exactly `With the offered text:`, followed by his words;
+   - without it: no marker, and the option written in full before his words, e.g. "B: ship without the row";
+   - a plain "ship it" or "yes" means the option with the text only when that is the one the item recommends. When
+     the item recommends the other one, record that one; when it recommends none, it is unclear;
+   - unclear which one he means: ask him in one short question and record nothing yet.
+   In your reply, say in that item's line which option you recorded ("recorded: with the privacy row").
+
+   `approved` may go without a note when he said nothing else and the item offered no text; every other answer needs his words in the file.
 4. Reply with one line per recorded answer: `<number>. <title>: <what happens next>` (approved → "ships to dev at the
    next run after the gates pass again", and when the item says it touches an owner-only surface (legal, ads, auth, a
    migration, the relay, CI, game data, motion timings) add "it reaches production when you promote"; changes → "back

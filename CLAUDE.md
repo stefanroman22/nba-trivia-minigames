@@ -79,8 +79,12 @@ agent (`stefan`) reviews every finished card. A card it approves ships to `dev` 
 trailer `Owner-Review: agent <patch id>`, and when every commit `main` lacks carries such a trailer, `dev` is
 promoted to `main` automatically (`auto-promote.yml`). A card it cannot clear in three
 reviews, or that touches an owner-only surface (legal, ads, auth, migrations, the relay, CI, game
-data, motion timings), is held on `review/<slug>` for the owner; once he approves it, it ships to `dev`,
-and a change to an owner-only surface reaches `main` only when he promotes by hand. Never add that trailer by hand, and
+data, motion timings) that no class of `docs/team/PIPELINE.md` §17 clears (owner, 2026-12-22: clear
+cases, security fixes included, proven from the diff by the script), is held on `review/<slug>` for the
+owner. Of the cleared classes only class 1, security fixes, then reaches `main` automatically; the others
+ship to `dev` and wait for his promote. Once he
+approves a held card, it ships to `dev`, and such a held change to an owner-only surface reaches
+`main` only when he promotes by hand. Never add that trailer by hand, and
 never in a session with the owner: session work has no trailer, so it waits for the owner's promote
 as before. Switch: `ownerGate.autoPromote` in `.claude/team/config.json`. `docs/team/PIPELINE.md` §17.
 

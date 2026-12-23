@@ -1,4 +1,7 @@
 {
   "_comment": "False positives muted by fingerprint (the 16-hex id in the ticket, the PR comment and findings.json). Every entry needs a reason; an optional ISO `until` unmutes it after that date. In PR mode the scan reads this file from the merge base, so a PR cannot mute its own findings. See docs/security/README.md.",
-  "ignore": []
+  "ignore": [
+    { "fingerprint": "fa812a6572e2713b", "reason": "False positive, checked by fingerprint in the report chat 2026-12-22: the name of a setting in an old comment of backend/backend/settings.py, not a value. Nothing to revoke or purge." },
+    { "fingerprint": "27795bd17d5909c5", "reason": "False positive, checked by fingerprint in the report chat 2026-12-22: a made-up key in the test scripts/seo/onpage.test.mjs. Nothing to revoke or purge." }
+  ]
 }

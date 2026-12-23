@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ownerOnlyHits, readVerdict, decide, promotable, clearedBy, trailerLine } from "./owner-rules.mjs";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { OWNER_ONLY, contentHits, ownerOnlyHits, readVerdict, decide, promotable, clearedBy, trailerLine } from "./owner-rules.mjs";
 
 const ui = ["src/Game Renderers/Wordle.tsx", "src/components/ScorePanel.tsx"];
 const approve = { verdict: "approve", reasons: [], checked: ["390x844 screenshot"] };
@@ -18,10 +20,14 @@ test("owner-only surfaces are found by path", () => {
   assert.deepEqual(ids(["backend/trivia/migrations/0018_gamesession_difficulty.py"]), ["migration"]);
   for (const f of ["multiplayer_server/src/index.js", "multiplayer_server/Procfile", "multiplayer_server/package-lock.json", "multiplayer_server/.railwayignore"]) assert.deepEqual(ids([f]), ["relay"], f);
   assert.deepEqual(ids(["multiplayer_server/test/rooms.integration.test.js", "multiplayer_server/scripts/sim_turngames.js"]), []);
-  for (const f of [".github/workflows/dev-ci.yml", "backend/vercel.json", "vercel.json", "moderation_service/classifier.py", "backend/requirements.txt", "package-lock.json", "scripts/security/run.mjs", ".gitleaks.toml",
+  assert.deepEqual(ids(["src/components/PrivacySettingsButton.tsx"]), ["ads"]);
+  for (const f of [".github/workflows/dev-ci.yml", "backend/vercel.json", "vercel.json", "moderation_service/classifier.py", "infra/x.sh", "next.config.ts"]) assert.deepEqual(ids([f]), ["ci"], f);
+  for (const f of ["backend/requirements.txt", "backend/requirements-dev.txt", "package-lock.json"]) assert.deepEqual(ids([f]), ["deps"], f);
+  for (const f of ["scripts/security/run.mjs", ".gitleaks.toml", ".security/ignore.json", ".security/scan-instructions.md",
     ".claude/agents/stefan.md", ".claude/skills/ship/SKILL.md", ".claude/skills/team-run/SKILL.md", "docs/team/OWNER_PROFILE.md", "scripts/team/lib/touched.mjs", "scripts/team/hold.mjs", "scripts/team/intake.mjs",
+    "scripts/team/lib/owner-rules.mjs", "scripts/team/lib/clear-classes.mjs", "scripts/team/lib/diff-read.mjs", "scripts/team/lib/finding-scope.mjs", "scripts/team/lib/patch-id.mjs", "scripts/team/owner-gate.mjs", "scripts/team/promote-gate.mjs",
     "scripts/lib/team-config.mjs", "scripts/lib/board-store.mjs", "scripts/lib/board-model.mjs", "scripts/board.mjs",
-    "scripts/notify.mjs", "scripts/check-core/lib/state-store.mjs", ".claude/skills/team-report/SKILL.md", "CLAUDE.md"]) assert.deepEqual(ids([f]), ["ci"], f);
+    "scripts/notify.mjs", "scripts/check-core/lib/state-store.mjs", ".claude/skills/team-report/SKILL.md", "CLAUDE.md"]) assert.deepEqual(ids([f]), ["gate"], f);
   for (const f of ["backend/trivia/data/wordle.json", "backend/trivia/data_static/x.json", "backend/trivia/questions/specs/who-are-ya.json", "backend/trivia/data_pipeline/publish_v3.py"]) assert.deepEqual(ids([f]), ["game-data"], f);
   assert.deepEqual(ids(["src\\motion\\tokens.ts"]), ["timing"]);
   assert.deepEqual(ids(["src/motion/variants.ts"]), ["timing"]);
@@ -29,10 +35,47 @@ test("owner-only surfaces are found by path", () => {
   assert.deepEqual(ids(["backend/users/tests/test_auth.py", "backend/users/test_session_cookie.py", "backend/users/leaderboard.py", "backend/users/friends.py", "package.json", ".claude/agents/frontend-engine.md", "scripts/team/brief.mjs"]), []);
 });
 
+// The list as it was before the classes (2026-12-22): whatever it held is still held by path.
+const BEFORE = [
+  /^(src\/app\/(\([^/]+\)\/)*(privacy|terms|credits)\/|src\/configurations\/legal\.ts$|src\/data\/photo-credits\.json$|docs\/legal\/|src\/components\/(Legal|PrivacySettings)|backend\/users\/(consent|retention|account_data)\.py$|LICENSE)/,
+  /^(src\/app\/ads\.txt|src\/app\/layout\.tsx$|src\/configurations\/ads\.ts$|src\/components\/(Ads|ads\/))/,
+  /^(backend\/users\/(?!tests?[/_])(views|urls|models|identity|strikes|admin_users_api|admin)\.py$|backend\/users\/(?!tests?[/_]).*(auth|token|session|permission|password|oauth|throttl|ban)|backend\/[^/]+\/(settings|urls|throttles|wsgi|asgi)\.py$|backend\/trivia\/admin_(api|urls)\.py$|src\/utils\/Api\.tsx$|src\/app\/providers\.tsx$|src\/components\/LogInSignUp\.tsx$)/i,
+  /^backend\/[^/]+\/migrations\/\d/,
+  /^multiplayer_server\/(?!test\/|scripts\/|README)/,
+  /^(\.github\/|infra\/|moderation_service\/|scripts\/security\/|\.gitleaks\.toml$|(backend\/)?vercel\.json$|backend\/requirements[^/]*\.txt$|package-lock\.json$|next\.config\.|\.claude\/settings\.json$|\.claude\/team\/config\.json$|\.claude\/agents\/(stefan|code-reviewer)\.md$|\.claude\/skills\/(owner-review|owner-direction|owner-feedback|ship|team-run|team-report)\/|docs\/team\/OWNER_PROFILE\.md$|scripts\/team\/(lib\/(owner-rules|touched|state)|promote-gate|owner-gate|hold|intake)\.mjs$|scripts\/lib\/(team-config|board-store|board-model)\.mjs$|scripts\/(board|notify)\.mjs$|scripts\/check-core\/lib\/state-store\.mjs$|CLAUDE\.md$)/,
+  /^(backend\/trivia\/(data|data_static|dynamic_data|data_pipeline)\/|backend\/trivia\/questions\/specs\/|public\/data\/)/,
+  /^src\/motion\/(tokens|variants)\.ts$/,
+];
+
+test("every path the list held before the classes is still on it", () => {
+  const repo = execFileSync("git", ["-C", fileURLToPath(new URL("../../..", import.meta.url)), "ls-files", "-z"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).split("\0").filter(Boolean);
+  const more = ["src/app/(legal)/terms/page.tsx", "src/components/PrivacySettingsPanel.tsx", "src/components/PrivacySettingsButton.tsx", "src/components/PrivacySettings/x.ts", "LICENSE", "infra/a", "next.config.mjs", "vercel.json", "backend/requirements-x.txt", ".claude/settings.json", "backend/users/ban_list.py", "public/data/x.json", "multiplayer_server/Dockerfile"];
+  const held = [...repo, ...more].filter((f) => BEFORE.some((re) => re.test(f)));
+  assert.ok(held.length > 60, `only ${held.length} paths to compare`);
+  assert.deepEqual(held.filter((f) => !OWNER_ONLY.some((r) => r.re.test(f))), []);
+});
+
+test("an added line that switches ads on or writes a publisher id is found on any path, tests and docs aside", () => {
+  const hit = (path, line) => contentHits([{ path, added: [line], removed: [] }]).length === 1;
+  for (const [path, line] of [
+    ["package.json", '"build": "NEXT_PUBLIC_ADS_ENABLED=true next build",'],
+    ["scripts/dev-env.mjs", 'env["NEXT_PUBLIC_ADS_ENABLED"] = "true";'],
+    ["scripts/dev-env.mjs", 'const env = { "NEXT_PUBLIC_ADS_ENABLED": "true" };'],
+    ["scripts/dev-env.mjs", 'set("NEXT_PUBLIC_ADS_ENABLED", "true");'],
+    [".env.production", "NEXT_PUBLIC_ADSENSE_PUB_ID=x"],
+    ["src/views/Landpage.tsx", 'const id = "ca-pub-1234567890123456";'],
+  ]) assert.equal(hit(path, line), true, `${path}: ${line}`);
+  for (const path of ["docs/ads.md", "README.md", "scripts/test-privacy-settings.mjs", "scripts/team/lib/x.test.mjs", "scripts/ui-check/specs/a.mjs"]) assert.equal(hit(path, "NEXT_PUBLIC_ADS_ENABLED=true"), false, path);
+  assert.equal(hit("src/views/Landpage.tsx", "{ADS_ENABLED ? <AdSlot /> : null}"), false);
+  assert.deepEqual(contentHits(null), []);
+});
+
 test("a verdict file is read defensively", () => {
   assert.equal(readVerdict(null).verdict, null);
   assert.equal(readVerdict({ verdict: "APPROVED" }).verdict, null);
   assert.deepEqual(readVerdict({ verdict: "reject", reasons: "one" }).reasons, ["one"]);
+  assert.deepEqual(readVerdict({ verdict: "approve" }).untested, []);
+  assert.deepEqual(readVerdict({ verdict: "approve", untested: ["Contexto", " "] }).untested, ["Contexto"]);
 });
 
 test("approve ships with the agent trailer", () => {
