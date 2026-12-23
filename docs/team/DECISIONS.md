@@ -1486,3 +1486,10 @@ vs standard/sonnet. Sonnet won because the edit is not only two cron lines: the 
 ("daily", "tomorrow's run tries again") and the testers/logic-check docs must be reworded to stay true, and the
 grep-based done-checks need judgment about which "daily" lines (the daily smoke) are out of scope.
 Consequences: held for the owner at review (workflow files); no motion or unknown-cause bug, so no opus.
+
+## 2026-12-23 — Classify: guest daily streak and "still open today" line (t-20261209-daily-streak-for-guests-too-with-a)
+Context: Category fullstack, but the spec keeps the guest streak in browser storage and leaves the account streak, awarding and the backend out of scope.
+Decision: standard / sonnet / risk low, areas frontend + ui, no design round. Close call: frontend+backend multi-area (design round, fable) vs
+frontend-only standard (sonnet). Frontend-only won because areas are counted by what the change modifies or must run to verify: no
+backend file changes and no backend run is needed; the end-screen counter reads the existing client-side receipt.
+Consequences: held for the owner at review (privacy-page row is legal text, owner-only). No motion (the existing text-swap is reused), so no opus.
