@@ -70,6 +70,16 @@ blocks (`--no-skip-blocked`): it checks every day whether a blocked service work
 `<uicHome>/smoke` (`.ui-check/smoke` on Actions), so they never push the weekly run's runs out of retention; it keeps
 its last 7 runs per checker.
 
+## The upgrade check
+
+`node scripts/upgrade-check/run.mjs` (`upgrade-check.yml`) answers one question about a release: do signed-in players and
+online matches survive it? It runs the old version (main), the candidate and the deployed relay against each other on one
+machine, with its own Postgres (steps `LC-UPG-01`..`06`, `scripts/logic-check/CHECKS.md`). It runs only by hand ("Run
+workflow") or on a push to a `ci-test/upgrade-check…` branch, takes under 10 minutes, and is **not part of the release gate
+yet**: a red run blocks nothing. Locally: `npm run upgrade:check -- --pg-bin /usr/lib/postgresql/16/bin`. A test branch
+that changes `backend/` also gets a Vercel preview, whose build runs `migrate`: never push a destructive migration there
+without switching that build off in the same commit.
+
 ## What it costs
 
 - **Model.** A green day uses no model: Claude Code is not even installed. A failure that no card carries yet starts

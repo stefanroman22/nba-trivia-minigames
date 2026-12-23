@@ -199,3 +199,19 @@ each.
 | `LC-FRIENDS-06` | friends | Friends, then testuser4 blocks → 200 `blocked`: the friendship is gone; testuser4's `blocked_users` lists testuser5, testuser5's lists nobody (one-way); a send from the blocked side and from the blocker → 403 "You can't send a request to this player."; `search-users` by player id hides each from the other (backend: blocked either way is omitted). |
 | `LC-FRIENDS-07` | friends | After a block, unblock → 200 `unblocked` and no longer listed; testuser5 sends → 201 and it arrives in testuser4's incoming; unblocking again → 404 "You haven't blocked this player.". |
 | `LC-FRIENDS-08` | friends | `search-users` by player id, `#id` and the lower-case id → testuser5 with relationship `none`; by name while testuser5's age is unknown → listed (age plays no part, `users/friends.py`); with testuser5 seeded as a legacy teen (mint `legacy_teen`: `age_group` "teen", born 14 years ago) → listed by name and by id, relationship `none` (nobody is hidden from search, no age rules since 2026-10-26.2); one character → `[]`. The age is forgotten in `finally`. |
+
+## Upgrade (LC-UPG-)
+
+Not a Logic Check suite: `node scripts/upgrade-check/run.mjs` runs these six steps in order and stops at the first failure
+(`UPGRADE CHECK FAILED at <id> <title>`). Old = `origin/main`, candidate = the commit under test, old relay = the commit of
+the last successful `relay-deploy.yml` run. All on localhost with a Postgres of its own; the API and the site are replaced
+in place on their ports, because a session lives in the browser's storage of one origin.
+
+| ID | services | proves |
+|---|---|---|
+| `LC-UPG-01` | auth, games.wordle | Old site and API: two players log in through the form and the header shows them; player A enters one guess in the daily Wordle and it is graded. |
+| `LC-UPG-02` | auth, profile | The candidate migrates the same database and takes over; both players reload without logging in: `/api/me/` or the refresh answers 200 with the same public id, and points, rank, streak, played games, daily plays and the daily lock equal the snapshot taken before (a new key is fine, a lost or changed value is listed). |
+| `LC-UPG-03` | auth | Player B reloads with an access token of the old version that expired 60 s ago: `/api/token/refresh/` 200 on the candidate, still signed in. |
+| `LC-UPG-04` | auth, profile, leaderboard, games.wordle | The old API, started on the migrated database: login, `/api/me/`, refresh, `get-users`, the Wordle `daily-status` and one credited `log-session` for a third account; player A logs in and has the same points. Every failing call is listed. |
+| `LC-UPG-05` | rooms, matchmaking, relay, games.wordle | Candidate site and API with the old relay: a friend-room Wordle match from create to the results on both screens, then a 1v1 whose two scores the relay gets credited by the API (a friend room is never reported, AUTH-7). |
+| `LC-UPG-06` | auth, rooms, matchmaking, relay, games.wordle | The same two matches from the old site, after a fresh login, with the candidate's relay and API. |

@@ -66,6 +66,8 @@
     "marketing:tickets": "node scripts/marketing/file-tickets.mjs",
     "smoke": "node scripts/smoke/run.mjs",
     "test:smoke": "node --test \"scripts/smoke/*.test.mjs\"",
+    "upgrade:check": "node scripts/upgrade-check/run.mjs",
+    "test:upgrade-check": "node --test scripts/upgrade-check/lib.test.mjs",
     "seo:audit": "node scripts/seo/audit.mjs",
     "ui:audit": "node scripts/ui-audit.mjs --label desktop --width 1100 --height 900 && node scripts/ui-audit.mjs --label laptop --width 854 --height 694 && node scripts/ui-audit.mjs --label mobile --width 390 --height 844",
     "cards:render": "node scripts/game-cards/render.mjs",
