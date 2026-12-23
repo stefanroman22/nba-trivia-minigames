@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T13:37:37.669Z",
+  "updatedAt": "2026-12-23T13:39:31.364Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1120,6 +1120,25 @@
       "model": "",
       "createdAt": "2026-12-23T13:29:58.498Z",
       "updatedAt": "2026-12-23T13:29:58.498Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261223-live-match-check-two-hidden-test",
+      "title": "Live match check: two hidden test players play each other on the live site after every release",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "fullstack",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-23",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-23T13:39:31.364Z",
+      "updatedAt": "2026-12-23T13:39:31.364Z",
       "doneAt": ""
     },
     {
