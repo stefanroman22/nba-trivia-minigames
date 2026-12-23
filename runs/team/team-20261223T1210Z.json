@@ -1,0 +1,40 @@
+{
+  "id": "team-20261223T1210Z",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-23T12:10:26.000Z",
+  "finishedAt": "2026-12-23T12:46:38.000Z",
+  "status": "ok",
+  "summary": "SEO 1 tab: 4 shipped to dev, none held or failed; 22 left in To Do.",
+  "counts": {
+    "shipped": 4,
+    "held": 0,
+    "failed": 0,
+    "leftTodo": 22
+  },
+  "items": [
+    {
+      "title": "How-to-play section on every game page",
+      "result": "shipped",
+      "ref": "t-20261214-seo-rs-seo-geo-research-idea-how-to"
+    },
+    {
+      "title": "How to play: 150 useful words on every game page",
+      "result": "shipped",
+      "ref": "t-20261222-how-to-play-150-useful-words-on-every"
+    },
+    {
+      "title": "Generative AI scope in the Search Console pull",
+      "result": "shipped",
+      "ref": "t-20261221-seo-rs-seo-geo-research-idea-generative"
+    },
+    {
+      "title": "IndexNow first full ping",
+      "result": "shipped",
+      "ref": "t-20261221-seo-rs-seo-geo-research-idea-indexnow"
+    }
+  ],
+  "needsOwner": 3,
+  "url": null,
+  "notes": []
+}
