@@ -247,6 +247,12 @@
 @media (max-width: 419px) {
   .scorepanel-actions:has(> :nth-child(3)) > .btn { padding-inline: 7px; }
 }
+/* "4 days in a row" (DailyStreakLine.tsx): one fixed-height line, also while it waits for its count.
+   In the panel it sits 4px under the score (8 of the 12px gap taken back), which keeps Contexto's end
+   inside its reserved 100px action slot (Rule 6.2). */
+.dstreak-end { min-height: 18px; line-height: 18px; font-size: 13px; font-weight: 600; color: var(--muted); text-align: center; white-space: nowrap; }
+.dstreak-num { color: var(--text); font-weight: 700; }
+.scorepanel > .dstreak-end { margin-top: -8px; }
 
 /* ---------- GameFrame: the shared game layout (GameFrame.tsx) ----------
    ONE rhythm for every game. Games must not set gap/margin/padding on their own

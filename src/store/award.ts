@@ -36,7 +36,9 @@ export function applyReceipt(user: User, r: AwardReceipt): { user: User; rankUp:
   next.points = typeof r.points === "number" ? r.points : user.points + (r.awarded || 0);
   if (r.rank) next.rank = r.rank;
   if (r.progress) next.rank_progress = r.progress;
-  if (r.streak) {
+  // Only a credited play moves the streak. After a loss the receipt still carries the stored count, which
+  // may have lapsed (/me/ reports 0 then), so it must not overwrite ours.
+  if (r.streak && r.awarded > 0) {
     next.streak_days = r.streak.days;
     next.streak_best = r.streak.best;
     next.streak_freezes = r.streak.freezes;

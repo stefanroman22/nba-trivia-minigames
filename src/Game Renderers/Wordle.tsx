@@ -62,8 +62,8 @@ interface WordleProps {
    *  daily word, so nothing is logged. */
   multiplayer?: boolean;
   /** Solo daily run: the Paris day the server claimed (MiniGame via renderGame; never passed online, so it
-   *  alone gates both). It turns on the end panel's Share result, and the board is saved under it after
-   *  every guess (utils/dailyResume.ts). */
+   *  alone gates all three). It turns on the end panel's Share result and streak line, and the board is
+   *  saved under it after every guess (utils/dailyResume.ts). */
   day?: string;
   /** Solo daily run resumed after a reload: the guesses already played, shown graded at once. */
   resumeGuesses?: string[];
@@ -318,6 +318,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
               onClose={onClose}
               onShare={onShare}
               shareLabel={shareLabel}
+              streak={!!day}
             />
           }
         />

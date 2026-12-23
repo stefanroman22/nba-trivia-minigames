@@ -1556,3 +1556,14 @@ Weighed: standard / no design round, against hard with a design round (the multi
 Decision: standard, backend + frontend + data, risk high (data pipeline), opus, sonnet plan, no design round. The design exists
 and nothing is regenerated or published; the relay already ignores unknown index keys, so multiplayer is not an area.
 Consequences: held for the owner at review if it touches `data_pipeline/`. A needed relay change stops the card.
+
+## 2026-12-23 — Classify: held guest-streak card, owner changes (card daily-streak-for-guests-too)
+Context: held card sent back with "start the home line with the streak count"; steps 1-11 are built. What remains is that
+line, its ui-check scenario, and the hold's open points, including the legal version bump (`legal.ts` +
+`consent.py TERMS_VERSION`), so the card modifies frontend and backend.
+Weighed: needsDesignRound true (rubric: multi-area) vs false (the backend part is one version constant kept equal to
+`legal.ts`, the steps are already named, the work is built).
+Decision: false; standard, risk high (session-token reads in `Api.tsx`, consent version), engine opus.
+Consequences: a held card whose second area is only a paired constant needs no design round.
+Later the same day: dev gained the unpublished legal version 2026-12-22.1, so this card's own bump was dropped and the
+streak row ships inside that version.

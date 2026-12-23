@@ -16,8 +16,14 @@ const UNLOCKED: DailyCardState = { locked: false, label: null };
  *  is used up (an unfinished board saved for today still counts as playable) and the "Next Wordle in 5h 12m" label, per game. Client-only — the
  *  first render (and the server render) is always unlocked with no label, i.e.
  *  "Play now"; a failed status call stays there too. `card(id)` is unlocked for
- *  every game without a daily lock. */
-export function useDailyCardState(): { card: (id: string) => DailyCardState; anyLocked: boolean } {
+ *  every game without a daily lock. `openDaily` is the first daily still to play today
+ *  (or to finish: a resumable board counts); null until a
+ *  status answers (and when it fails), so nothing claims "open" on a guess. */
+export function useDailyCardState(): {
+  card: (id: string) => DailyCardState;
+  anyLocked: boolean;
+  openDaily: DailyLockGame | null;
+} {
   const [statuses, setStatuses] = useState<Partial<Record<DailyLockGame, DailyStatus | null>>>({});
   const [now, setNow] = useState(0);
 
@@ -48,6 +54,7 @@ export function useDailyCardState(): { card: (id: string) => DailyCardState; any
     })
   ) as Record<DailyLockGame, DailyCardState>;
   const anyLocked = DAILY_LOCK_GAMES.some((g) => states[g].locked);
+  const openDaily = DAILY_LOCK_GAMES.find((g) => statuses[g] && !states[g].locked) ?? null;
 
   // Tick once a minute while a countdown is showing; once it reaches zero the
   // label turns null, `locked` drops and the interval is cleared.
@@ -57,5 +64,5 @@ export function useDailyCardState(): { card: (id: string) => DailyCardState; any
     return () => window.clearInterval(id);
   }, [anyLocked]);
 
-  return { card: (id: string) => (isDailyLockGame(id) ? states[id] : UNLOCKED), anyLocked };
+  return { card: (id: string) => (isDailyLockGame(id) ? states[id] : UNLOCKED), anyLocked, openDaily };
 }

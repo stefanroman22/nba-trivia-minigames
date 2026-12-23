@@ -26,11 +26,14 @@ import { roundsShareText, type RoundMark } from '../../utils/shareResult';
 import { useShareButton } from '../../hooks/useShareButton';
 import { apiFetch, getAccessToken } from '../../utils/Api';
 import { addGuestPoints } from '../../utils/guestPoints';
+import { recordGuestStreak } from '../../utils/guestStreak';
 import { flushSeenToServer, syncSeenFromServer } from '../../utils/seen';
 import { BACKEND_ORIGIN } from '../../configurations/backend';
 import SwapText from '../../components/motion/SwapText';
-import { AutoSize } from '../../components/motion/AutoHeight';
+import AutoHeight, { AutoSize } from '../../components/motion/AutoHeight';
 import DifficultySwitch from '../../components/DifficultySwitch';
+import DailyStreakLine from '../../components/DailyStreakLine';
+import { useDailyStreak } from '../../hooks/useDailyStreak';
 import { GAME_IN_PROGRESS } from '../../constants/messages';
 import { useDailyCardState } from '../../hooks/useDailyCardState';
 import { useHoldHeightAfterRoom } from '../../hooks/useHoldHeightAfterRoom';
@@ -98,6 +101,7 @@ function resumableBoard(game: DailyLockGame, status: DailyStatus | null): DailyB
 function MiniGame({ children }: { children?: ReactNode }) {
   // Opacity-only idle swap under reduced motion; null (pre-hydration) counts as not reduced (UI-20).
   const swapVariants = useReducedMotionSafe() ? reducedFade : swap;
+  const { count: streakCount, pending: streakPending } = useDailyStreak();
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
   const { open } = useModal();
@@ -428,6 +432,8 @@ function MiniGame({ children }: { children?: ReactNode }) {
     // Guests have no account to credit: keep a display-only total for this tab (GuestPanel).
     const signedIn = !!getAccessToken();
     if (!signedIn) addGuestPoints(finalScore);
+    // A guest's daily streak: kept on this device, recorded before the request so a slow or failed award can't lose it.
+    if (!signedIn && day && isDailyLockGame(game.id)) recordGuestStreak(day, finalScore);
     try {
       // apiFetch only attaches the JWT when one exists, so guests log anonymously
       // and are simply awarded nothing.
@@ -623,9 +629,22 @@ function MiniGame({ children }: { children?: ReactNode }) {
                       You're in a private room.
                     </p>
                   ) : dailyPending ? null : dailyLocked && dailyStatus && isDailyLockGame(gameId) ? (
-                    <p className="idle-room-note">
-                      Next {DAILY_COPY[gameId].puzzle} available in {formatDailyCountdown(dailyStatus.nextResetAt)}.
-                    </p>
+                    <>
+                      <p className="idle-room-note">
+                        Next {DAILY_COPY[gameId].puzzle} available in {formatDailyCountdown(dailyStatus.nextResetAt)}.
+                      </p>
+                      {/* The count can arrive after the note (the session check). A cached streak holds the line's
+                          height until then, so the note stays put; otherwise the line fades in and the box glides. */}
+                      <AutoHeight>
+                        <AnimatePresence initial={false}>
+                          {(streakCount > 0 || streakPending) && (
+                            <motion.div key="streak" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
+                              <DailyStreakLine reserve={streakPending} />
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </AutoHeight>
+                    </>
                   ) : (
                     <Button size="lg" onClick={handleStart}>
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg> Play
