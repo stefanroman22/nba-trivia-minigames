@@ -1,7 +1,7 @@
 ---
 id: "t-20261222-competitor-finder-full-search-of-the"
 title: "Competitor finder: full search of the web and both app stores"
-status: "To Do"
+status: "In progress"
 priority: "P2"
 category: "pipeline"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "sonnet · medium"
 createdAt: "2026-12-22T07:39:21.380Z"
-updatedAt: "2026-12-22T07:39:21.380Z"
+updatedAt: "2026-12-23T12:37:40.865Z"
 doneAt: ""
 ---
 ## Goal
