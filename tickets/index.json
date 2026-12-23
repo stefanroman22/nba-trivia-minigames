@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T14:41:32.529Z",
+  "updatedAt": "2026-12-23T14:41:36.194Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -422,7 +422,7 @@
     {
       "id": "t-20261208-security-findings-details-in-private",
       "title": "Security findings: details in private repository advisories, not on the public board",
-      "status": "To Do",
+      "status": "In progress",
       "priority": "P1",
       "category": "devops",
       "difficulty": "",
@@ -433,9 +433,9 @@
       "attempts": 0,
       "branch": "review/security-findings-details-in",
       "commit": "",
-      "model": "opus · medium",
+      "model": "",
       "createdAt": "2026-12-08T08:01:39.515Z",
-      "updatedAt": "2026-12-23T11:58:31.177Z",
+      "updatedAt": "2026-12-23T14:41:36.194Z",
       "doneAt": ""
     },
     {

@@ -4,3 +4,4 @@
 {"at":"2026-12-22T07:36:59.558Z","by":"owner","kind":"decision","text":"","decision":"approved","note":"Ship it - any secrutiy issue with clear info and action should be automatically published by virtual agent Stefan"}
 {"at":"2026-12-22T10:03:47.143Z","by":"pipeline","kind":"hold","text":"🟡 held for the owner on review/security-findings-details-in: ready, but it changes CI, deploys or the pipeline's own rules","branch":"review/security-findings-details-in"}
 {"at":"2026-12-23T11:58:31.177Z","by":"owner","kind":"decision","text":"","decision":"approved","note":"ship it"}
+{"at":"2026-12-23T14:41:36.194Z","by":"pipeline","kind":"claim","text":"started · "}
