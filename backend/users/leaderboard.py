@@ -9,6 +9,7 @@ Entries are keyed by the player's permanent PUBLIC ID (usernames are display
 names and may repeat), so renames never touch the board and two players with
 the same name can't collide.
 
+Test players (CustomUser.is_test, the live match check) are never on a board: `real_users()` is the one rule.
 Banned accounts (users.strikes) are hidden, not deleted: every Postgres path filters them out,
 `remove()` drops them from the ZSET at ban time and `record_score` never re-adds them; an unban
 re-records the score, so the row comes back with its points.
@@ -35,11 +36,23 @@ DRIFT_WARNING_INTERVAL = 60  # seconds between two "out of sync" warnings
 _last_drift_warning = float("-inf")
 
 
+def real_users():
+    """Every account except the hidden test players of the live match check (CustomUser.is_test). THE rule: any
+    query that lists, ranks, counts or searches players starts here or from `_ranked()`."""
+    return User.objects.filter(is_test=False)
+
+
+def without_test_users(rows):
+    """The same rule for rows that point at a player through `user` (GameSession, DailyActivity): the test
+    players' rows are left out, guests' rows (user null) stay."""
+    return rows.exclude(user__is_test=True)
+
+
 def _ranked():
-    """Every account that may appear on a board: every account except banned ones, which are hidden
+    """Every account that may appear on a board: every real account except banned ones, which are hidden
     (users.strikes). Age plays no part (no age rules at all since the owner decision of 2026-10-11,
     users.consent)."""
-    return User.objects.filter(banned_at__isnull=True)
+    return real_users().filter(banned_at__isnull=True)
 
 
 # Seconds a cached board may lag (S-08). Keys are versioned like users:friends-overview:v1, apart from
@@ -122,7 +135,7 @@ def _row(public_id, username, rank, points, photo_version):
 
 
 def _is_ranked(user):
-    return not getattr(user, "banned_at", None)
+    return not getattr(user, "banned_at", None) and not getattr(user, "is_test", False)
 
 
 def _postgres_top(n):
@@ -173,9 +186,9 @@ def total():
 
 
 def record_score(user):
-    """Upsert a user's score into the ZSET (no-op without Redis, and for a banned account)."""
+    """Upsert a user's score into the ZSET (no-op without Redis, and for an account that is not on the board)."""
     r = _redis()
-    if r is None or getattr(user, "banned_at", None):
+    if r is None or not _is_ranked(user):
         return
     r.zadd(ZKEY, {user.public_id: user.points})
 
@@ -209,9 +222,9 @@ def friends_board(user):
     friend_ids = {hi if lo == user.pk else lo for lo, hi in pairs}
     ids = list(friend_ids) + [user.pk]
 
-    # Banned accounts are hidden, as on every board.
+    # Banned and test accounts are hidden, as on every board.
     rows = list(
-        User.objects.filter(banned_at__isnull=True, pk__in=ids)
+        _ranked().filter(pk__in=ids)
         .order_by("-points")
         .values("pk", "public_id", "username", "points", "rank", "profile_photo_version")
     )

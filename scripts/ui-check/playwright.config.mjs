@@ -83,6 +83,13 @@ export default defineConfig({
       ...(pair === 'pairA' ? {} : { testIgnore: /[\\/](games|timeouts)\.spec\.mjs$/ }),
       use: { mpPair: pair, persona: 'pair', suite: 'multiplayer' },
     })),
+    // MP-LIVE-01, the live match check: two hidden test players on the live site (or a local copy standing in for it).
+    // Started only by scripts/live-match/run.mjs, never by run.mjs; no stack-setup, its own allow-list (lib/live-match.mjs).
+    // No trace, video or automatic screenshot: they would hold the players' tokens.
+    {
+      name: 'mp-live', testDir: './specs/live', fullyParallel: false, workers: 1, timeout: 130_000,
+      use: { suite: 'mp-live', persona: 'pair', env: 'live', baseURL: LIVE_URL, serviceWorkers: 'block', trace: 'off', video: 'off', screenshot: 'off' },
+    },
     // Acceptance assertions (verify.mjs / probe.mjs / report.mjs --validate): the spec sets each assertion's
     // viewport and persona itself (grouped describes), from the file in UI_CHECK_ASSERT_FILE.
     onApp({ name: 'accept', testDir: './specs/accept', use: { suite: 'accept' } }),

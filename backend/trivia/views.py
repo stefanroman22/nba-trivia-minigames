@@ -334,6 +334,11 @@ def _www_already_voted(user, qids):
                .values_list('question_id', flat=True))
 
 
+def _is_test_player(user):
+    """The live match check's hidden players (CustomUser.is_test): their plays, answers and seen questions are never stored."""
+    return bool(getattr(user, 'is_test', False))
+
+
 @api_view(["POST"])
 @permission_classes([AllowAny])
 @throttle_classes([GuessLogRateThrottle, WhoWouldWinGuestVoteRateThrottle])
@@ -351,6 +356,8 @@ def log_guesses(request):
     if not game or not isinstance(entries, list):
         return JsonResponse({'error': 'game and entries are required'}, status=400)
     user = request.user if request.user.is_authenticated else None
+    if _is_test_player(user):
+        return JsonResponse({'logged': 0})
     is_vote = game == _WWW_GAME
     # A signed-in vote holds the account's row lock (the one awarding.award takes) from the dedupe read to the
     # write, so two simultaneous requests of one account serialize and the second sees the first's rows.
@@ -436,8 +443,10 @@ def log_session(request):
     # and guests have no account to credit: both are logged and awarded nothing.
     # An unknown or hidden game id is not a play a browser can have finished, so it is logged with
     # score 0 and credited nothing.
-    if user is None or mode != 'single' or not credited:
-        GameSession.objects.create(user=user, game=game, mode=mode, score=score, duration_ms=duration, difficulty=difficulty)
+    # A test player gets the same answer, and nothing is stored.
+    if user is None or mode != 'single' or not credited or _is_test_player(user):
+        if not _is_test_player(user):
+            GameSession.objects.create(user=user, game=game, mode=mode, score=score, duration_ms=duration, difficulty=difficulty)
         return JsonResponse({
             'ok': True,
             'awarded': 0,
@@ -485,6 +494,8 @@ def seen_add(request):
     batch = qids[:_MAX_SEEN_BATCH]
     if not all(_seen_key(q, 60) for q in batch):
         return JsonResponse({'error': 'each qid must be a non-empty string of at most 60 characters'}, status=400)
+    if _is_test_player(request.user):
+        return JsonResponse({'added': 0})
     wanted = list(dict.fromkeys(batch))
     known = set(SeenQuestion.objects.filter(user=request.user, game=game, qid__in=wanted).values_list('qid', flat=True))
     rows = [SeenQuestion(user=request.user, game=game, qid=q) for q in wanted if q not in known]
@@ -534,7 +545,7 @@ def multiplayer_result(request):
     Called ONLY by the multiplayer relay (multiplayer_server/src/index.js creditRoom), authenticated
     by MULTIPLAYER_SHARED_SECRET in X-Relay-Key. Browsers can't reach it: they never have the key,
     and a match's scores come from the relay's own room state (clamped there and again here),
-    the same per-game caps as a solo game. Banned or unknown players are skipped. A game players
+    the same per-game caps as a solo game. Banned, unknown and test players are skipped. A game players
     can't reach (hidden, unknown) is logged with score 0 and credited nothing, as in log_session.
     Each account is paid for at most awarding.MATCH_CREDITS_PER_HOUR rounds an hour; a round past
     that is logged with awarded 0 (trivia.awarding.award).
@@ -559,7 +570,7 @@ def multiplayer_result(request):
     for r in results:
         if not isinstance(r, dict):
             continue
-        user = User.objects.filter(public_id=str(r.get('public_id', ''))[:20], banned_at__isnull=True).first()
+        user = User.objects.filter(public_id=str(r.get('public_id', ''))[:20], banned_at__isnull=True, is_test=False).first()
         if user is None:
             continue
         score = awarding.clamp_score(game, mode, r.get('score', 0)) if credited or mode == 'friend' else 0

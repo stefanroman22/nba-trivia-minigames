@@ -13,7 +13,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from backend.throttles import FriendActionRateThrottle, UserSearchRateThrottle
-from users import friends_cache
+from users import friends_cache, leaderboard
 from users.models import BlockedUser, FriendRequest, Friendship
 
 User = get_user_model()
@@ -49,10 +49,10 @@ def _brief(request, user):
 def _get_target(public_id, include_banned=True):
     """Resolve a public_id to a user, or None. `include_banned=False` treats a banned account as missing
     (hidden, as in search): a new request must not reach it. Remove/unblock keep finding banned accounts,
-    so a player can still tidy up a relationship with someone who was banned later."""
+    so a player can still tidy up a relationship with someone who was banned later. A test player is never found."""
     if not public_id:
         return None
-    qs = User.objects.filter(public_id__iexact=public_id)
+    qs = leaderboard.real_users().filter(public_id__iexact=public_id)
     if not include_banned:
         qs = qs.filter(banned_at__isnull=True)
     return qs.first()
@@ -129,9 +129,8 @@ def search_users(request):
 
     me = request.user
     candidates = list(
-        User.objects.exclude(pk=me.pk)
-        # Banned accounts are hidden, not deleted (users.strikes).
-        .filter(banned_at__isnull=True)
+        # Banned accounts are hidden, not deleted (users.strikes); test players are never findable.
+        leaderboard._ranked().exclude(pk=me.pk)
         .filter(Q(username__icontains=q) | Q(public_id__icontains=q))
         .only("id", "public_id", "username", "points", "rank", "profile_photo_version")[:MAX_RESULTS]
     )

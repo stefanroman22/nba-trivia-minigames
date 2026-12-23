@@ -235,7 +235,7 @@ async function framesQuiet(p, max = 8000) {
 }
 
 /** Has this player's page sent its socket `identify` (the app connects once the user is loaded)? */
-async function waitIdentified(p, timeout = 20_000) {
+export async function waitIdentified(p, timeout = 20_000) {
   const until = Date.now() + timeout;
   while (Date.now() < until) {
     if (p.cap.frames('identify', { dir: 'out' }).length) return true;

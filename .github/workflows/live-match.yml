@@ -1,0 +1,130 @@
+name: Live match check
+# Two hidden test players sign in on https://swishquest.com and play one private-room match (MP-LIVE-01,
+# scripts/live-match/run.mjs), so a release where the site, the API and the relay no longer work together is noticed
+# within minutes. docs/testers/README.md, "The live match check". It starts:
+#   after a promotion    the promote job of dev-ci.yml starts "Logic live probes" by hand once the new version is live,
+#                        and this listens to that run (the probes' own 6-hourly runs do not start it). A push by that
+#                        job's token starts no workflow, so the push trigger below never sees a promotion.
+#   after a direct merge or hotfix to main    push, once Vercel reports the commit live (10 min at most, else skipped)
+#   after every completed relay deploy        "Relay deploy", failed ones too: the relay may be new all the same
+#   every day, and by hand
+# A failing match is tried once more; two failures open one inbox item for the owner, the next pass closes it.
+# The two accounts have no stored password: a random one is set before the match and made unusable after it, also when
+# the match fails. Only those two steps get the database and Django secrets. These logs and artifacts are PUBLIC: every
+# generated password and email is masked before the browser starts, and no trace, video or HAR is made.
+# Order: decide (wait for the site, or skip) before any password exists; open the accounts before npm runs any package code.
+# Scheduled, listening and by-hand workflows run from the default branch: this does nothing until it is on main.
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: ["Logic live probes", "Relay deploy"]
+    types: [completed]
+permissions:
+  contents: write # the board branch team-state only (notify.mjs pushes it with the checkout's token)
+  actions: read # is a relay deploy in progress?
+  statuses: read # is the pushed commit live?
+jobs:
+  match:
+    if: >-
+      github.repository == 'stefanroman22/nba-trivia-minigames'
+      && (github.event_name != 'workflow_run'
+      || github.event.workflow_run.name == 'Relay deploy'
+      || (github.event.workflow_run.name == 'Logic live probes' && github.event.workflow_run.event == 'workflow_dispatch'))
+    # On the job, not the workflow: a run the condition above skips must not push a waiting one out of the queue. The two
+    # accounts are shared, so two matches must never overlap.
+    concurrency:
+      group: live-match
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 50
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Decide whether to play
+        id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          AFTER: ${{ github.event.workflow_run.name }}
+          AFTER_SHA: ${{ github.event.workflow_run.head_sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          wait=""
+          case "$EVENT:$AFTER" in
+            push:*) args="--trigger release --release $GITHUB_SHA"; wait="--wait-live $GITHUB_SHA" ;;
+            "workflow_run:Relay deploy") args="--trigger relay --release $AFTER_SHA" ;;
+            workflow_run:*) args="--trigger release --release $AFTER_SHA" ;;
+            schedule:*) args="--trigger daily" ;;
+            *) args="--trigger manual" ;;
+          esac
+          echo "args=$args" >> "$GITHUB_OUTPUT"
+          node scripts/live-match/run.mjs --decide $args $wait --run-url "$RUN_URL"
+
+      - uses: actions/setup-python@v6
+        if: steps.decide.outputs.run == 'true'
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r backend/requirements.txt
+        if: steps.decide.outputs.run == 'true'
+
+      - name: Open the test accounts
+        id: open
+        if: steps.decide.outputs.run == 'true'
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
+        run: python manage.py live_test_accounts open --out "$RUNNER_TEMP/live-accounts.json"
+
+      - run: npm ci
+        if: steps.decide.outputs.run == 'true'
+      - run: npx playwright install --with-deps chromium
+        if: steps.decide.outputs.run == 'true'
+
+      - name: Play the live match
+        id: play
+        if: steps.decide.outputs.run == 'true'
+        env:
+          LIVE_MATCH_ACCOUNTS: ${{ runner.temp }}/live-accounts.json
+          LIVE_MATCH_PRODUCTION: "1"
+          ARGS: ${{ steps.decide.outputs.args }}
+        run: node scripts/live-match/run.mjs $ARGS --run-url "$RUN_URL"
+
+      - name: Lock the test accounts
+        if: always() && steps.open.outcome != 'skipped' && steps.open.outcome != ''
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
+        run: python manage.py live_test_accounts lock
+
+      - name: Keep the failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: live-match
+          path: live-match-out/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Tell the owner the accounts could not be opened
+        if: failure() && steps.decide.outputs.run == 'true' && steps.open.outcome != 'success'
+        run: node scripts/live-match/run.mjs --no-accounts --run-url "$RUN_URL"
+
+      - name: Record a run that never reached the match
+        if: failure() && steps.play.outcome == 'skipped' && (steps.open.outcome == 'success' || steps.decide.outcome != 'success')
+        run: node scripts/notify.mjs run --division testers --name live-match --status failed --summary "The live match check could not start; the next run tries again."

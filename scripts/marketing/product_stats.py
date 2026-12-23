@@ -12,7 +12,8 @@ What it reads (all already recorded by the app; nothing here adds a new processi
   - analytics_event      the first-party event table, once the tracking ticket ships it (table absent: "events": null)
 
 What leaves the database: counts, rates and dates. No user id, username, email, IP, message or note. Staff accounts
-(is_staff) are left out of every count, because at this site's size the owner's own plays would skew them; guests
+(is_staff) are left out of every count, because at this site's size the owner's own plays would skew them, and the
+live match check's hidden test players (users.leaderboard.real_users) are left out of every count too; guests
 cannot be told apart, so a staff member playing logged out still counts.
 
 Safety: every query runs inside one transaction marked READ ONLY (Postgres) or with PRAGMA query_only (sqlite), so a
@@ -150,6 +151,7 @@ def collect(now: dt.datetime) -> dict:
     from django.db.models import Count, Min, Q
 
     from trivia.models import Feedback, GameSession, QuestionReport
+    from users.leaderboard import real_users
     from users.models import DailyActivity
 
     User = get_user_model()
@@ -162,7 +164,7 @@ def collect(now: dt.datetime) -> dict:
         with connection.cursor() as cur:
             read_only(cur, connection.vendor)
 
-        not_staff = Q(user__isnull=True) | Q(user__is_staff=False)
+        not_staff = Q(user__isnull=True) | Q(user__is_staff=False, user__is_test=False)
         sessions = GameSession.objects.filter(not_staff, finished_at__gte=min(since, since56))
         rows = list(sessions.values_list("game", "mode", "user_id", "finished_at"))
         day = lambda t: t.astimezone(dt.timezone.utc).date()  # noqa: E731
@@ -184,11 +186,11 @@ def collect(now: dt.datetime) -> dict:
             modes[m].append(day(t))
 
         staff_ids = set(User.objects.filter(is_staff=True).values_list("id", flat=True))
-        signups = list(User.objects.filter(is_staff=False, date_joined__gte=since).values_list("date_joined", "google_sub"))
+        signups = list(real_users().filter(is_staff=False, date_joined__gte=since).values_list("date_joined", "google_sub"))
         week_signups = bucket_weeks([day(t) for t, _ in signups], starts)
         week_google = bucket_weeks([day(t) for t, g in signups if g], starts)
 
-        activity = list(DailyActivity.objects.filter(day__gte=starts[0]).exclude(user_id__in=staff_ids).values_list("user_id", "day"))
+        activity = list(DailyActivity.objects.filter(day__gte=starts[0]).exclude(user_id__in=staff_ids).exclude(user__is_test=True).values_list("user_id", "day"))
         week_active = []
         for s in starts:
             e = s + dt.timedelta(weeks=1)
@@ -197,7 +199,7 @@ def collect(now: dt.datetime) -> dict:
         # Retention: the signed-in cohort's first play ever, then their play days.
         cohort_lo = now - 35 * DAY
         firsts = dict(
-            GameSession.objects.filter(user__isnull=False, user__is_staff=False)
+            GameSession.objects.filter(user__isnull=False, user__is_staff=False, user__is_test=False)
             .values("user_id").annotate(first=Min("finished_at"))
             .filter(first__gte=cohort_lo).values_list("user_id", "first")
         )

@@ -94,12 +94,16 @@ const LIVE_GUARDS = new WeakMap(); // browser context → its live-write guard (
  * error) and reported to the guard's listeners (audits turn it into a `live-write` violation; the `context` fixture
  * fails the test). Remote websockets are refused by routeWebSocket (closed before they reach a server). `block: false`
  * (tests tagged @perf: a route disables the HTTP cache and would skew warm numbers) keeps detection only.
- * → { read, write, writes: [{ method, url, what }], listeners: Set<fn(write)>, owner }
+ * `policy` (MP-LIVE-01 only, lib/live-match.mjs liveMatchPolicy) decides per request instead: `isGuarded(url)` replaces
+ * "remote", `classify(method, url)` answers read | allow (both pass, counted), quiet (aborted, nothing recorded), note
+ * (aborted, kept in `notes`) or block (aborted, a live-write). Guard the context with it BEFORE createAudit: a context
+ * has one guard, the first.
+ * → { read, write, writes: [{ method, url, what }], notes: [same], listeners: Set<fn(write)>, owner }
  */
-export async function guardLive(context, { block = true } = {}) {
+export async function guardLive(context, { block = true, policy = null } = {}) {
   let g = LIVE_GUARDS.get(context);
   if (g) return g;
-  g = { read: 0, write: 0, writes: [], listeners: new Set(), owner: null };
+  g = { read: 0, write: 0, writes: [], notes: [], listeners: new Set(), owner: null };
   LIVE_GUARDS.set(context, g);
   const hit = (method, url, what) => {
     const w = { method, url, what };
@@ -107,6 +111,7 @@ export async function guardLive(context, { block = true } = {}) {
     g.writes.push(w);
     for (const fn of g.listeners) fn(w);
   };
+  if (policy) { await guardByPolicy(context, g, hit, policy); return g; }
   context.on('request', (req) => {
     if (!isRemote(req.url())) return;
     if (READ_METHODS.has(req.method())) g.read++;
@@ -124,6 +129,29 @@ export async function guardLive(context, { block = true } = {}) {
     context.on('page', watch);
   }
   return g;
+}
+/** guardLive with a `policy`: every guarded request is routed and gets the policy's verdict; a socket passes only on `allow`. */
+async function guardByPolicy(context, g, hit, policy) {
+  const guarded = (u) => policy.isGuarded(u.href);
+  const passes = (verdict) => verdict === 'read' || verdict === 'allow';
+  context.on('request', (req) => {
+    const [method, url] = [req.method(), req.url()];
+    if (!policy.isGuarded(url)) return;
+    const verdict = policy.classify(method, url);
+    if (passes(verdict)) g.read++;
+    else if (verdict === 'note') g.notes.push({ method, url, what: `a ${method} request to another site (aborted by the guard)` });
+    else if (verdict !== 'quiet') hit(method, url, `a ${method} request (aborted by the guard)`);
+  });
+  await context.route(guarded, (route) => {
+    const req = route.request();
+    return passes(policy.classify(req.method(), req.url())) ? route.fallback() : route.abort('blockedbyclient');
+  });
+  await context.routeWebSocket((u) => guarded(u) && policy.classify('WEBSOCKET', u.href) !== 'allow', (ws) => {
+    const verdict = policy.classify('WEBSOCKET', ws.url());
+    if (verdict === 'note') g.notes.push({ method: 'WEBSOCKET', url: ws.url(), what: 'a websocket to another site (refused by the guard)' });
+    else hit('WEBSOCKET', ws.url(), 'a websocket (refused by the guard)');
+    ws.close({ code: 1008, reason: 'ui-check: this websocket is not on the check\'s allow-list' });
+  });
 }
 /** Tests tagged @perf keep detection only (no route: the HTTP cache stays on). */
 const liveBlocks = (testInfo) => !/@perf\b/.test((testInfo && testInfo.title) || '');
@@ -229,6 +257,7 @@ export async function createAudit(page, testInfo, { project = testInfo.project.n
 
   const attach = async () => {
     attached = true;
+    if (guard && guard.owner === auditKey) for (const n of guard.notes) metrics.push({ kind: 'note', label: 'aborted third-party request', value: `${n.method} ${n.url.split('?')[0]}`, unit: '', route: route() });
     const body = { checkId, project, vp: vp ? vp.id : null, label, env, routes, metrics, violations, warnings, shots, ...liveCounts() };
     await testInfo.attach('uicheck', { body: JSON.stringify(body), contentType: 'application/json' });
   };

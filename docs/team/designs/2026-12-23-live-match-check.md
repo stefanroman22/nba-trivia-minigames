@@ -118,9 +118,10 @@ Not touched: `.github/workflows/dev-ci.yml`, `.github/workflows/relay-deploy.yml
 
 ## 4. Risks
 
-1. **New code on the old schema breaks every sign-in** (`CustomUser` selects `is_test`). The column must exist before
-   the code is promoted. Old code on the new schema is safe (`db_default`). The build report and the hold note say:
-   run "DB migrate" (`db-migrate.yml`, plan: one `AddField`) before promoting. The pipeline does not run it.
+1. **New code on the old schema would break every sign-in** (`CustomUser` selects `is_test`). It cannot happen on a
+   promotion: the backend's Vercel `DATABASE_URL` is set for production only and `backend/vercel.json`'s `buildCommand`
+   runs `migrate`, so the production build adds the column before the new code serves. Nothing is run by hand, and dev
+   builds do not touch the production database. Old code on the new schema, during that build, is safe (`db_default`).
 2. **Migration number**: a held branch may also carry a `users` `0017`. At rebase, renumber and fix `dependencies` (RETRO, difficulty-t1).
 3. **The flag leaking to other players**: the relay keeps the `/api/me/` user in `players`. Step 5 reads `publicUser`
    (index.js line 253): if it copies named fields, nothing more is needed; if it spreads the object, `is_test` is
@@ -192,9 +193,9 @@ Gate 2 (QA assertions). No page changes, so there is no selector triple; one flo
 
 10. `[opus]` **Proof on the local stack** — the flow of section 5, by hand, once: the passing run, the row counts, the three failing runs with their step names, the lock. Record each command and its result in `build-report.json` `did`. If the sandbox cannot deal an online game, stop and report it as an environment block; do not weaken the check.
 
-11. `[sonnet]` **Docs.** `docs/testers/README.md`, new section "The live match check": what it proves (sign-in on the real form, the three deployments talking to each other, one private-room match, a second game, sign-out), when it runs, what the owner sees when it fails twice, that the two players are hidden everywhere and can never be matched with a stranger, that a random 1v1 match is tested only on the local copy (`MP-MATCH-01`, the daily smoke), the first run in production (DB migrate before promoting; then "Run workflow" once by hand), and add it to "What runs when". `docs/constraints/AUTH_CONSTRAINTS.md`: the short rule of section 3. Done: both files read correctly against the code.
+11. `[sonnet]` **Docs.** `docs/testers/README.md`, new section "The live match check": what it proves (sign-in on the real form, the three deployments talking to each other, one private-room match, a second game, sign-out), when it runs, what the owner sees when it fails twice, that the two players are hidden everywhere and can never be matched with a stranger, that a random 1v1 match is tested only on the local copy (`MP-MATCH-01`, the daily smoke), the first run in production (nothing by hand: the production build migrates), and add it to "What runs when". `docs/constraints/AUTH_CONSTRAINTS.md`: the short rule of section 3. Done: both files read correctly against the code.
 
-12. `[sonnet]` **Report.** `.team/run/live-match-check-two-hidden/build-report.json` with `did`, `touched`, `testsAdded`, and in `assumed`: the DB-migrate-before-promote order; the friend-room code follow-up (risk 4); that `scripts/team/release-workflows.mjs`, when it lands, should start `live-match.yml` itself and the `workflow_run` on "Logic live probes" can then go; a by-hand "Logic live probes" run also starts this check; the accounts are created in production only by the workflow's first run after the owner released this.
+12. `[sonnet]` **Report.** `.team/run/live-match-check-two-hidden/build-report.json` with `did`, `touched`, `testsAdded`, and in `assumed`: the friend-room code follow-up (risk 4); that `scripts/team/release-workflows.mjs`, when it lands, should start `live-match.yml` itself and the `workflow_run` on "Logic live probes" can then go; a by-hand "Logic live probes" run also starts this check; the accounts are created in production only by the workflow's first run after the owner released this.
 
 ## Self-review
 
