@@ -216,6 +216,8 @@ REST_FRAMEWORK = {
         "leaderboard": "3000/hour",
         # Renaming: a handful is genuine use; each one runs the moderation check.
         "username-change": "20/hour",
+        # Photo uploads: each one calls the moderation service; far above real use.
+        "photo-upload": "10/hour",
     },
 }
 

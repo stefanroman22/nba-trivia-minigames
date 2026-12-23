@@ -18,6 +18,7 @@ from backend.throttles import (
     LeaderboardRateThrottle,
     LoginRateThrottle,
     NameCheckRateThrottle,
+    PhotoUploadRateThrottle,
     SignupRateThrottle,
     UsernameChangeRateThrottle,
 )
@@ -426,7 +427,7 @@ def delete_my_account(request):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 @parser_classes([JSONParser, MultiPartParser, FormParser])
-@throttle_classes([UsernameChangeRateThrottle])  # counts only requests that ask for a new username
+@throttle_classes([UsernameChangeRateThrottle, PhotoUploadRateThrottle])  # each counts only its own kind of request
 def update_profile(request):
     """Update the username (JSON) or the profile photo (multipart/form-data).
 

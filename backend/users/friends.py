@@ -195,7 +195,9 @@ def accept_friend_request(request):
     req_id = _resolve_request(request.data.get("request_id"))
     if req_id is None:
         return Response({"error": "request_id is required"}, status=400)
-    fr = FriendRequest.objects.filter(pk=req_id, receiver=request.user).first()
+    # A banned sender is hidden: the row is kept so an unban restores it, and the answer is the
+    # unknown-id 404, so this is no ban oracle. Decline answers the same way.
+    fr = FriendRequest.objects.filter(pk=req_id, receiver=request.user, sender__banned_at__isnull=True).first()
     if fr is None:
         return Response({"error": "Request not found."}, status=404)
     lo, hi = Friendship.ordered_pair(fr.sender, fr.receiver)
@@ -213,7 +215,7 @@ def decline_friend_request(request):
     req_id = _resolve_request(request.data.get("request_id"))
     if req_id is None:
         return Response({"error": "request_id is required"}, status=400)
-    fr = FriendRequest.objects.filter(pk=req_id, receiver=request.user).first()
+    fr = FriendRequest.objects.filter(pk=req_id, receiver=request.user, sender__banned_at__isnull=True).first()
     if fr is None:
         return Response({"error": "Request not found."}, status=404)
     sender_id = fr.sender_id
@@ -312,7 +314,8 @@ def search_friends(request):
     if not friend_ids:
         return Response({"results": [], "total": 0})
 
-    qs = User.objects.filter(pk__in=friend_ids)
+    # Banned accounts are hidden, not deleted (users.strikes); `total` below follows this filter.
+    qs = User.objects.filter(pk__in=friend_ids, banned_at__isnull=True)
     if q:
         qs = qs.filter(Q(username__icontains=q) | Q(public_id__icontains=q))
     # _brief() reads the small profile_photo_version column, never the blob, so this leaves the
@@ -324,6 +327,20 @@ def search_friends(request):
     return Response({"results": [_brief(request, u) for u in page], "total": total})
 
 
+def _hide_banned(payload):
+    """An overview payload without the rows of accounts banned since it was cached. One query on the
+    unique public_id index, and none when the payload has no rows (most players)."""
+    ids = {row["id"] for rows in payload.values() for row in rows}
+    if not ids:
+        return payload
+    banned = set(
+        User.objects.filter(public_id__in=ids, banned_at__isnull=False).values_list("public_id", flat=True)
+    )
+    if not banned:
+        return payload
+    return {key: [row for row in rows if row["id"] not in banned] for key, rows in payload.items()}
+
+
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def friends_overview(request):
@@ -332,26 +349,27 @@ def friends_overview(request):
     "give me everyone" call there is still bounded and sorted the same way,
     so there's nothing this endpoint needs to duplicate.
 
-    Cached 60 s under `friends_cache`, invalidated by every write view above."""
+    Cached 60 s under `friends_cache`, invalidated by every write view above. A ban invalidates
+    nobody's cache, so a cached payload is filtered against banned ids on the way out."""
     me = request.user
     cached = friends_cache.get_overview(me.pk)
     if cached is not None:
-        return Response(cached)
+        return Response(_hide_banned(cached))
 
     incoming = (
-        FriendRequest.objects.filter(receiver=me)
+        FriendRequest.objects.filter(receiver=me, sender__banned_at__isnull=True)
         .select_related("sender")
         .defer("sender__profile_photo_data")
         .order_by("-created_at")
     )
     outgoing = (
-        FriendRequest.objects.filter(sender=me)
+        FriendRequest.objects.filter(sender=me, receiver__banned_at__isnull=True)
         .select_related("receiver")
         .defer("receiver__profile_photo_data")
         .order_by("-created_at")
     )
     blocked = (
-        BlockedUser.objects.filter(blocker=me)
+        BlockedUser.objects.filter(blocker=me, blocked__banned_at__isnull=True)
         .select_related("blocked")
         .defer("blocked__profile_photo_data")
         .order_by("-created_at")

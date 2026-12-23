@@ -179,6 +179,22 @@ def _is_username_change(request):
     return bool(username) and username != getattr(request.user, "username", None)
 
 
+class PhotoUploadRateThrottle(UserRateThrottle):
+    """Profile photo uploads on update-profile. Each one calls the moderation service; a person changes
+    a photo a few times, not dozens. Only a multipart request counts: a username change on the same
+    view does not."""
+    scope = "photo-upload"
+
+    def allow_request(self, request, view):
+        if not _is_photo_upload(request):
+            return True
+        return super().allow_request(request, view)
+
+
+def _is_photo_upload(request):
+    return (request.content_type or "").startswith("multipart/form-data")
+
+
 class WhoWouldWinGuestVoteRateThrottle(UserRateThrottle):
     """Guest Who Would Win votes through log-guesses (B-08). The split decides whether other players
     score 10 or 5, and a guest row carries no identifier to deduplicate on, so guest votes are
