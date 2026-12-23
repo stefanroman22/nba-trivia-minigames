@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T19:54:41.394Z",
+  "updatedAt": "2026-12-23T19:54:49.810Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1424,6 +1424,25 @@
       "model": "",
       "createdAt": "2026-12-23T19:01:20.773Z",
       "updatedAt": "2026-12-23T19:01:20.773Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261223-run-the-upgrade-check-inside-the",
+      "title": "Run the upgrade check inside the release gate",
+      "status": "Backlog",
+      "priority": "P1",
+      "category": "CI",
+      "difficulty": "",
+      "target": "dev",
+      "source": "team run 2026-12-23",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-23T19:54:49.810Z",
+      "updatedAt": "2026-12-23T19:54:49.810Z",
       "doneAt": ""
     },
     {
