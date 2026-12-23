@@ -14,7 +14,7 @@ branch: "review/security-findings-details-in"
 commit: ""
 model: ""
 createdAt: "2026-12-08T08:01:39.515Z"
-updatedAt: "2026-12-23T14:41:36.194Z"
+updatedAt: "2026-12-23T14:43:12.218Z"
 doneAt: ""
 ---
 ## Goal
