@@ -3,3 +3,4 @@
 {"at":"2026-12-22T07:37:46.892Z","by":"owner","kind":"decision","text":"","decision":"approved","note":"Ship it - same as 3\n(3. Yes - should have been answered by agent Stefan)"}
 {"at":"2026-12-23T12:11:24.626Z","by":"pipeline","kind":"claim","text":"started · opus · medium"}
 {"at":"2026-12-23T12:11:26.548Z","by":"pipeline","kind":"comment","text":"Resumed with the owner's approval: rebasing the held branch on dev, then verify, QA and ship."}
+{"at":"2026-12-23T12:12:28.483Z","by":"pipeline","kind":"comment","text":"No new commit was needed. On rebase onto dev, the held lockfile change is empty: dev's package-lock.json already holds only semver 7.8.6 (fixed by f1de1e8, the 2026-12-12 scan fix), so all four findings of this ticket are resolved on dev. The held notes and design doc described version moves that no longer happen, so they were not shipped. It reaches production with the next promotion of dev; the next weekly scan confirms the four fingerprints."}
