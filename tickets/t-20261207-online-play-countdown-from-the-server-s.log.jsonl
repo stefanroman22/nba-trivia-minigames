@@ -8,3 +8,4 @@
 {"at":"2026-12-23T13:53:05.887Z","by":"pipeline","kind":"comment","text":"In progress: verify (1326 tests) and QA smoke passed. Two-browser photo and clock check running; reviews next."}
 {"at":"2026-12-23T14:01:59.553Z","by":"pipeline","kind":"comment","text":"In progress: two-browser photo and clock check passed. In code review."}
 {"at":"2026-12-23T14:08:25.210Z","by":"pipeline","kind":"comment","text":"In progress: code review found one major (a late-delivered turn state shows too much time). Fix round, then all gates again."}
+{"at":"2026-12-23T14:20:57.289Z","by":"pipeline","kind":"comment","text":"In progress: clock fix in, verify and QA passed again. Re-checking in two browsers and re-reviewing."}
