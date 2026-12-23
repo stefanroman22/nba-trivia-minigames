@@ -136,6 +136,7 @@ common way a new or edited game ends up inconsistent with the rest of the app.
 | `docs/DATA_PIPELINE.md` | touching `trivia/data_pipeline/`, adding a data source, or changing how pools are built |
 | `docs/DEPLOYMENT.md` | changing env vars, hosting config, or anything that affects production |
 | `docs/CREDENTIALS.md` | creating/rotating any token — expiry dates, blast radius, rotation steps (update it in the same commit) |
+| `src/utils/gameContext.ts` | asking what a game is: who can play, points, question source, whether it has or suits levels (`npm run -s difficulty -- context`); a new game needs an entry |
 | `docs/games/MASTER_PLAN.md` | adding a new game or checking what's already shipped/planned |
 | `.claude/README.md` | changing the coding-agent model/effort profile |
 | `docs/team/PIPELINE.md` | operating or debugging the autonomous team pipeline (§12 board, inbox and reports, §14 models, §17 owner gate and auto-promotion) |

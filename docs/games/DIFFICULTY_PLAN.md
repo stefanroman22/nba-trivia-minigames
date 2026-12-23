@@ -11,6 +11,9 @@ The production data host could not be reached from this session; production coun
 round × era cut below. The level is computed in the client (`src/utils/seriesDifficulty.ts`), not published;
 guideline: `.claude/skills/nba-question-writer/references/difficulty/series-winner.md`.
 
+**Update 2026-12-23: the `assign-difficulty` skill replaces `flow-difficulty.md`** (named below). The owner now labels a small
+set of questions the tools choose, instead of giving examples; which games suit levels is kept in `src/utils/gameContext.ts`.
+
 ## Current state
 
 **The game is Tic-Tac-Toe.** It is the only game with player-facing Easy / Medium / Hard, built in five

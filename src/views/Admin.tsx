@@ -16,6 +16,7 @@ import FeedbackTab from "../components/admin/FeedbackTab";
 import UsersTab from "../components/admin/UsersTab";
 import DivisionsTab from "../components/admin/DivisionsTab";
 import QuestionLabeler from "../components/admin/QuestionLabeler";
+import GameFacts from "../components/admin/GameFacts";
 import { LevelTag, SeriesLevelTotals } from "../components/admin/SeriesLevels";
 import type { QuestionCounts } from "../components/admin/questionsApi";
 import type { RootState } from "../store";
@@ -283,6 +284,7 @@ function GameCard({ game }: { game: AdminGame }) {
           transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
         >
           {meta && <p className="admin-desc">{meta.description}</p>}
+          {meta && <GameFacts game={meta} />}
 
           {counts && (
             <>
@@ -307,18 +309,15 @@ function GameCard({ game }: { game: AdminGame }) {
 
           {game.id === "series-winner" && <SeriesLevelTotals />}
 
-          <div className="admin-chip-row">
-            {modeChips(game.modes).map((m) => (
-              <span key={m} className="chip">
-                {m}
-              </span>
-            ))}
-            {meta && meta.maxPoints > 0 && (
-              <span className="chip chip-brand tnum">
-                {meta.pointsPerCorrect} pts / correct · max {meta.maxPoints.toLocaleString("en-US")}
-              </span>
-            )}
-          </div>
+          {!meta && (
+            <div className="admin-chip-row">
+              {modeChips(game.modes).map((m) => (
+                <span key={m} className="chip">
+                  {m}
+                </span>
+              ))}
+            </div>
+          )}
 
           <div className="admin-section-label">Data sources</div>
           {game.sources.map((s) => (

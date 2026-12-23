@@ -11,7 +11,7 @@ guess costs nothing). Score: round(200 × found / total).
 | One question | one board: a prompt and **every** accepted answer (6-17) |
 | Written by | the question writer only (`generate()` returns nothing) |
 | Categories | `player`, `team`, `coach`; the category picks the autocomplete list (players 5,234 names, the 30 current teams, coaches) and what a rule runs over |
-| Difficulty | not served. Internal score only (`quality.band`, never shown). Adding levels: `references/flow-difficulty.md` |
+| Difficulty | not served. Internal score only (`quality.band`, never shown). Adding levels: the `assign-difficulty` skill |
 | Capacity | no fixed maximum; a board is new when its prompt is new (dup key). Each board must land in 6-17 answers |
 | Minimum live | 30 (spec) |
 | Code | `backend/trivia/questions/games/fan_favorites.py`, rule language `backend/trivia/questions/rules.py`, renderer `src/Game Renderers/FanFavorites.tsx` |

@@ -90,6 +90,8 @@ backend/.venv/
 # Uploaded/profile media is user or third-party content, never source (audit C2).
 backend/media/
 
+# assign-difficulty working files (scripts/difficulty)
+.difficulty/
 # UI check runs, accounts and evidence (scripts/ui-check)
 .ui-check/
 # Logic Check live-probe state carried between GitHub Actions runs (.github/workflows/logic-live.yml)
