@@ -4,3 +4,4 @@
 {"at":"2026-12-23T14:15:20.863Z","by":"pipeline","kind":"comment","text":"Built; running checks and review."}
 {"at":"2026-12-23T14:23:41.933Z","by":"pipeline","kind":"comment","text":"Code review asked for fixes. Applying them."}
 {"at":"2026-12-23T14:31:09.992Z","by":"pipeline","kind":"comment","text":"Review fixes in; rerunning checks."}
+{"at":"2026-12-23T14:41:02.132Z","by":"pipeline","kind":"hold","text":"🟡 held for the owner on review/show-images-of-the-screen-or: Ready. Held because it changes the pipeline's own rules (hold, board and report scripts). With \"ship it\": anything you are asked to judge that is visible on the site comes with a picture (phone width, before and after, red box on the changed words). Not tried yet: the report chat really sending a picture to your phone.","branch":"review/show-images-of-the-screen-or"}

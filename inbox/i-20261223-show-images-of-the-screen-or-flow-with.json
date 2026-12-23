@@ -1,0 +1,15 @@
+{
+  "id": "i-20261223-show-images-of-the-screen-or-flow-with",
+  "kind": "held",
+  "ticket": "t-20261222-show-images-of-the-screen-or-flow-with",
+  "division": "team",
+  "title": "Show images of the screen or flow with every visual item in the report",
+  "why": "Ready. Held because it changes the pipeline's own rules (hold, board and report scripts). With \"ship it\": anything you are asked to judge that is visible on the site comes with a picture (phone width, before and after, red box on the changed words). Not tried yet: the report chat really sending a picture to your phone.",
+  "look": "branch review/show-images-of-the-screen-or",
+  "askedAt": "2026-12-23T14:41:02.132Z",
+  "updatedAt": "2026-12-23T14:41:02.132Z",
+  "state": "open",
+  "answer": null,
+  "priority": "P1",
+  "category": "pipeline"
+}
