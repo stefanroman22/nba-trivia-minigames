@@ -1,7 +1,7 @@
 ---
 id: "t-20261223-google-sign-in-tested-end-to-end"
 title: "Google sign-in tested end to end against a stand-in for Google"
-status: "To Do"
+status: "In progress"
 priority: "P1"
 category: "backend"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "opus · medium"
 createdAt: "2026-12-23T13:02:47.780Z"
-updatedAt: "2026-12-23T13:02:47.780Z"
+updatedAt: "2026-12-23T13:52:25.324Z"
 doneAt: ""
 ---
 ## Goal
