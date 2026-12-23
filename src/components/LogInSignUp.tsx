@@ -253,7 +253,7 @@ function LogInSignUp({ mode, onModeChange, onClose, onPhaseChange }: LogInSignUp
     e.preventDefault();
     if (!begin()) return;
     try {
-      const response = await fetch(`${BACKEND_URL}/login/`, {
+      const response = await fetch(`${BACKEND_URL}/login-broken/`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: userId, password: userPassword }),
