@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T12:34:57.419Z",
+  "updatedAt": "2026-12-23T12:34:58.884Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -436,25 +436,6 @@
       "model": "opus · medium",
       "createdAt": "2026-12-08T08:01:39.515Z",
       "updatedAt": "2026-12-23T11:58:31.177Z",
-      "doneAt": ""
-    },
-    {
-      "id": "t-20261208-ad-placement-map-as-a-design-rule-with",
-      "title": "Ad placement map as a design rule, with slots mounted behind the flag",
-      "status": "QA",
-      "priority": "P2",
-      "category": "frontend",
-      "difficulty": "",
-      "target": "dev",
-      "source": "owner chat 2026-12-08 (marketing mkt-ads-placement-map)",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/ad-placement-map-as-a-design",
-      "commit": "cc61b301f5f904a33bf21a89ac5403ef4cc5dbc4",
-      "model": "sonnet · medium",
-      "createdAt": "2026-12-08T08:08:28.484Z",
-      "updatedAt": "2026-12-23T12:14:26.832Z",
       "doneAt": ""
     },
     {
@@ -1216,6 +1197,25 @@
       "createdAt": "2026-12-23T12:17:41.838Z",
       "updatedAt": "2026-12-23T12:17:41.838Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261208-ad-placement-map-as-a-design-rule-with",
+      "title": "Ad placement map as a design rule, with slots mounted behind the flag",
+      "status": "Done",
+      "priority": "P2",
+      "category": "frontend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-08 (marketing mkt-ads-placement-map)",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/ad-placement-map-as-a-design",
+      "commit": "cc61b301f5f904a33bf21a89ac5403ef4cc5dbc4",
+      "model": "sonnet · medium",
+      "createdAt": "2026-12-08T08:08:28.484Z",
+      "updatedAt": "2026-12-23T12:34:58.884Z",
+      "doneAt": "2026-12-23T12:34:58.884Z"
     },
     {
       "id": "t-20261208-fan-favorites-standings-count-from-the",

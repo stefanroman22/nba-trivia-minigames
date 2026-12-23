@@ -1,7 +1,7 @@
 ---
 id: "t-20261208-ad-placement-map-as-a-design-rule-with"
 title: "Ad placement map as a design rule, with slots mounted behind the flag"
-status: "QA"
+status: "Done"
 priority: "P2"
 category: "frontend"
 difficulty: ""
@@ -14,8 +14,8 @@ branch: "team/ad-placement-map-as-a-design"
 commit: "cc61b301f5f904a33bf21a89ac5403ef4cc5dbc4"
 model: "sonnet · medium"
 createdAt: "2026-12-08T08:08:28.484Z"
-updatedAt: "2026-12-23T12:14:26.832Z"
-doneAt: ""
+updatedAt: "2026-12-23T12:34:58.884Z"
+doneAt: "2026-12-23T12:34:58.884Z"
 ---
 ## Goal
 Where an ad may and may not appear is written down as a rule every game follows, and the approved slots are mounted behind the ads flag, so switching ads on later changes no layout and breaks no AdSense placement policy. Games are where accidental clicks happen; a site whose ads sit near game controls gets rejected or limited.
