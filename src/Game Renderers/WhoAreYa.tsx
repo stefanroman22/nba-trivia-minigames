@@ -15,6 +15,8 @@ import { useNames } from "../hooks/useNames";
 import { buildNameLookup, pickGuessId } from "../utils/questions";
 import { normalizeAnswer } from "../utils/answerMatch";
 import { WHO_ARE_YA_MAX, whoAreYaScore } from "../utils/gameScoring";
+import { guessShareText } from "../utils/shareResult";
+import { useShareButton } from "../hooks/useShareButton";
 import type { PlayerIndexEntry, PlayerTeamStint, OnGameEnd, WhoAreYaQuestion, NamesEntry } from "../types/types";
 import type { AnswerReview } from "../types/review";
 import "../styles/WhoAreYa.css";
@@ -234,6 +236,7 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) 
   // (Close game) still hands the points to the shell (flushPendingEnd, on unmount).
   const pendingEndRef = useRef<(() => void) | null>(null);
   const reduce = useReducedMotion();
+  const { shareLabel, share } = useShareButton();
 
   // All delayed work goes through these so an exit/unmount can never fire a
   // stale onGameEnd (or setState) for an abandoned game.
@@ -393,6 +396,11 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) 
   const blurPx = finished ? 0 : BLUR_STEPS[Math.min(wrongCount, BLUR_STEPS.length - 1)];
   const suggestions = lookup?.suggestions ?? [];
   const guessesLeft = MAX_GUESSES - wrongCount;
+  // Spoiler-free share (solo only: the shell passes onClose; an online match does not): how many
+  // guesses it took, never a name or a clue.
+  const onShare = endState && onClose
+    ? () => share(guessShareText({ game: "who-are-ya", wrong: wrongCount, won: endState.won, cap: MAX_GUESSES }))
+    : undefined;
 
   return (
     <GameFrame>
@@ -513,6 +521,8 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) 
               won={endState?.won}
               onPlayAgain={onPlayAgain}
               onClose={onClose}
+              onShare={onShare}
+              shareLabel={shareLabel}
             />
           }
         />

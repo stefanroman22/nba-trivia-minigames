@@ -1,10 +1,21 @@
-// Node test for src/utils/shareResult.ts (the spoiler-free "Share result" text of the daily Wordle and
-// Contexto), no dependencies:
+// Node test for src/utils/shareResult.ts (the spoiler-free "Share result" text of every visible
+// single-player game: the daily Wordle and Contexto, and the rounds / board / guesses families), no
+// dependencies:
 //   npm run test:share-text      (node --experimental-strip-types; Node >= 22.6)
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { contextoShareText, gradeGuess, SHARE_GAME_NAMES, shareResult, shareUrl, wordleShareText } from "../src/utils/shareResult.ts";
+import {
+  boardShareText,
+  contextoShareText,
+  gradeGuess,
+  guessShareText,
+  roundsShareText,
+  SHARE_GAME_NAMES,
+  shareResult,
+  shareUrl,
+  wordleShareText,
+} from "../src/utils/shareResult.ts";
 import { WORDLE_MAX_GUESSES } from "../src/utils/gameScoring.ts";
 
 const DAY = "2026-12-09";
@@ -21,6 +32,20 @@ test("the headers use each game's display name from the catalogue (src/utils/Gam
     assert.ok(m, `no catalogue entry with id "${id}" followed by its name`);
     assert.equal(name, m[1], `${id}: shareResult.ts says "${name}", the catalogue "${m[1]}"`);
   }
+});
+
+test("every visible single-player game has a share name (a new visible game without one fails here)", () => {
+  const src = readFileSync(new URL("../src/utils/GameUtils.tsx", import.meta.url), "utf8");
+  // Each catalogue entry starts at `id: "<id>",` followed by its `name:`; the entry runs to the next one.
+  const starts = [...src.matchAll(/\bid:\s*["']([^"']+)["'],\s*\n\s*name:/g)];
+  assert.ok(starts.length > 10, "the catalogue entries were not found");
+  const visible = starts
+    .map((m, i) => ({ id: m[1], body: src.slice(m.index, starts[i + 1]?.index ?? src.length) }))
+    .filter((e) => !/\bhidden:\s*true\b/.test(e.body) && e.id !== "coming-soon")
+    .map((e) => e.id);
+  assert.ok(visible.includes("wordle") && visible.includes("who-would-win"), `unexpected visible list: ${visible.join(", ")}`);
+  const missing = visible.filter((id) => !Object.hasOwn(SHARE_GAME_NAMES, id));
+  assert.deepEqual(missing, [], `visible games without a share: ${missing.join(", ")}`);
 });
 
 test("the header's denominator is the game's guess limit", () => {
@@ -67,6 +92,128 @@ test("contexto: a give-up still has the count and a partial bar, never a full on
   assert.ok(text.includes("🟩"));
   assert.equal(contextoShareText({ rows: [], won: false, poolSize: 500, day: DAY }).split("\n")[1], "0 guesses ⬛⬛⬛⬛⬛");
   assert.match(contextoShareText({ rows: [{ rank: 1 }], won: true, poolSize: 500, day: DAY }), /1 guess 🟩/u);
+});
+
+// ---- Family builders: one case per visible game ----
+
+const link = (game) => `https://swishquest.com/${game}?s=${game}`;
+const text = (...lines) => lines.join("\n");
+
+test("series-winner: 7/10 and one square per series", () => {
+  const marks = ["hit", "hit", "miss", "hit", "hit", "hit", "miss", "hit", "miss", "hit"];
+  assert.equal(
+    roundsShareText({ game: "series-winner", marks }),
+    text("Swish Quest · Guess the Series Winner 7/10", "🟩🟩⬛🟩🟩🟩⬛🟩⬛🟩", "", link("series-winner")),
+  );
+});
+
+test("name-logo: a perfect run and a blank run", () => {
+  assert.equal(
+    roundsShareText({ game: "name-logo", marks: Array(5).fill("hit") }),
+    text("Swish Quest · Name the NBA Club 5/5", "🟩🟩🟩🟩🟩", "", link("name-logo")),
+  );
+  assert.equal(
+    roundsShareText({ game: "name-logo", marks: Array(5).fill("miss") }),
+    text("Swish Quest · Name the NBA Club 0/5", "⬛⬛⬛⬛⬛", "", link("name-logo")),
+  );
+});
+
+test("guess-mvps: a partial run", () => {
+  assert.equal(
+    roundsShareText({ game: "guess-mvps", marks: ["hit", "miss", "hit", "hit", "miss"] }),
+    text("Swish Quest · Guess the MVP 3/5", "🟩⬛🟩🟩⬛", "", link("guess-mvps")),
+  );
+});
+
+test("who-would-win: points out of 100, with the crowd / against it / skipped", () => {
+  const marks = ["hit", "hit", "near", "hit", "miss", "hit", "near", "hit", "hit", "hit"];
+  assert.equal(
+    roundsShareText({ game: "who-would-win", marks, scoreLabel: "80/100" }),
+    text("Swish Quest · Who Would Win? 80/100", "🟩🟩🟨🟩⬛🟩🟨🟩🟩🟩", "", link("who-would-win")),
+  );
+});
+
+test("starting-five: the five cards found or missed", () => {
+  assert.equal(
+    boardShareText({ game: "starting-five", found: [true, false, true, true, false] }),
+    text("Swish Quest · Fill in the Starting 5 3/5", "🟩⬛🟩🟩⬛", "", link("starting-five")),
+  );
+  assert.equal(
+    boardShareText({ game: "starting-five", found: Array(5).fill(true) }),
+    text("Swish Quest · Fill in the Starting 5 5/5", "🟩🟩🟩🟩🟩", "", link("starting-five")),
+  );
+});
+
+test("fan-favorites: one square per board answer", () => {
+  assert.equal(
+    boardShareText({ game: "fan-favorites", found: [true, true, false, true, false, false, true, false] }),
+    text("Swish Quest · Fan Favorites 4/8", "🟩🟩⬛🟩⬛⬛🟩⬛", "", link("fan-favorites")),
+  );
+});
+
+test("tictactoe: N/9 and a 3x3 grid of the cells claimed", () => {
+  assert.equal(
+    boardShareText({ game: "tictactoe", found: [true, false, true, true, true, false, false, true, true], columns: 3 }),
+    text("Swish Quest · NBA Tic-Tac-Toe 6/9", "🟩⬛🟩", "🟩🟩⬛", "⬛🟩🟩", "", link("tictactoe")),
+  );
+  assert.equal(
+    boardShareText({ game: "tictactoe", found: Array(9).fill(true), columns: 3 }),
+    text("Swish Quest · NBA Tic-Tac-Toe 9/9", "🟩🟩🟩", "🟩🟩🟩", "🟩🟩🟩", "", link("tictactoe")),
+  );
+});
+
+test("who-are-ya: guesses used on a win, X on a loss", () => {
+  assert.equal(
+    guessShareText({ game: "who-are-ya", wrong: 3, won: true, cap: 8 }),
+    text("Swish Quest · Who Are Ya? 4/8", "⬛⬛⬛🟩", "", link("who-are-ya")),
+  );
+  assert.equal(
+    guessShareText({ game: "who-are-ya", wrong: 0, won: true, cap: 8 }),
+    text("Swish Quest · Who Are Ya? 1/8", "🟩", "", link("who-are-ya")),
+  );
+  assert.equal(
+    guessShareText({ game: "who-are-ya", wrong: 8, won: false, cap: 8 }),
+    text("Swish Quest · Who Are Ya? X/8", "⬛⬛⬛⬛⬛⬛⬛⬛", "", link("who-are-ya")),
+  );
+});
+
+test("career-path: guesses out of the career's stops; a win never prints more than the cap", () => {
+  assert.equal(
+    guessShareText({ game: "career-path", wrong: 2, won: true, cap: 6 }),
+    text("Swish Quest · Career Path Challenge 3/6", "⬛⬛🟩", "", link("career-path")),
+  );
+  assert.equal(
+    guessShareText({ game: "career-path", wrong: 6, won: false, cap: 6 }),
+    text("Swish Quest · Career Path Challenge X/6", "⬛⬛⬛⬛⬛⬛", "", link("career-path")),
+  );
+  assert.match(guessShareText({ game: "career-path", wrong: 9, won: true, cap: 6 }), /Challenge 6\/6\n⬛{5}🟩\n/u);
+});
+
+test("spoiler: every family text, with its header name and link removed, has no letter at all", () => {
+  const cases = [
+    ["series-winner", roundsShareText({ game: "series-winner", marks: ["hit", "miss", "hit"] })],
+    ["name-logo", roundsShareText({ game: "name-logo", marks: ["miss", "hit"] })],
+    ["guess-mvps", roundsShareText({ game: "guess-mvps", marks: ["hit", "hit", "miss"] })],
+    ["who-would-win", roundsShareText({ game: "who-would-win", marks: ["hit", "near", "miss"], scoreLabel: "15/100" })],
+    ["starting-five", boardShareText({ game: "starting-five", found: [true, false, false, true, true] })],
+    ["fan-favorites", boardShareText({ game: "fan-favorites", found: [false, true, true] })],
+    ["tictactoe", boardShareText({ game: "tictactoe", found: Array.from({ length: 9 }, (_, i) => i % 2 === 0), columns: 3 })],
+    ["who-are-ya", guessShareText({ game: "who-are-ya", wrong: 5, won: true, cap: 8 })],
+    ["who-are-ya", guessShareText({ game: "who-are-ya", wrong: 8, won: false, cap: 8 })],
+    ["career-path", guessShareText({ game: "career-path", wrong: 1, won: true, cap: 4 })],
+    ["career-path", guessShareText({ game: "career-path", wrong: 4, won: false, cap: 4 })],
+  ];
+  const seen = new Set();
+  for (const [game, t] of cases) {
+    seen.add(game);
+    const head = `Swish Quest · ${SHARE_GAME_NAMES[game]}`;
+    assert.ok(t.startsWith(`${head} `), `${game}: header is not "${head} <score>"`);
+    assert.ok(t.endsWith(`\n\n${shareUrl(game)}`), `${game}: the text does not end with a blank line and its link`);
+    const rest = t.slice(head.length, t.length - shareUrl(game).length);
+    assert.match(rest, /^[0-9X/ 🟩🟨⬛\n]*$/u, `${game}: something other than the score and squares: ${JSON.stringify(rest)}`);
+  }
+  const families = Object.keys(SHARE_GAME_NAMES).filter((g) => g !== "wordle" && g !== "contexto");
+  assert.deepEqual([...seen].sort(), families.sort(), "a share game has no spoiler case");
 });
 
 // ---- Spoiler cases: these fail if the answer ever reaches the text ----

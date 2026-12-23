@@ -13,6 +13,8 @@ import { fetchWholePool } from "../utils/pool";
 import { foundAgain, lineupSlots, placeGuess } from "../utils/startingFive";
 import { nameKey } from "../utils/answerMatch";
 import { createGuessLogger } from "../utils/guessLog";
+import { boardShareText } from "../utils/shareResult";
+import { useShareButton } from "../hooks/useShareButton";
 import type { StartingFiveGame, StartingFivePlayer, OnGameEnd } from "../types/types";
 import type { AnswerReview } from "../types/review";
 import "../styles/StartingFive.css";
@@ -76,6 +78,7 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
   const [numberLifes, setNumberLifes] = useState(3);
   const [popUpInfo, setPopUpInfo] = useState({ Text: "", Color: "" });
   const reduce = useReducedMotion();
+  const { shareLabel, share } = useShareButton();
   // Every guess, sent to the guess log on game end / unmount; timed from when the lineup is shown.
   const [guessLog] = useState(() => createGuessLogger("starting-five"));
   const startRef = useRef(Date.now());
@@ -250,6 +253,12 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
     setGuesses((prev) => ({ ...prev, [posKey]: "" }));
   };
 
+  // Spoiler-free share (solo only: the shell passes onClose; an online match does not): which of the
+  // five cards the player found, never a name.
+  const onShare = endState && onClose
+    ? () => share(boardShareText({ game: "starting-five", found: SLOTS.map((s) => !!correctGuesses[s.key]) }))
+    : undefined;
+
   if (!currentGame) return <Spinner label="Loading lineup…" />;
   if (!currentGame.starting_5) return <p style={{ color: "var(--muted)" }}>No lineup data available.</p>;
 
@@ -395,6 +404,8 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
                   won={endState?.won}
                   onPlayAgain={onPlayAgain}
                   onClose={onClose}
+                  onShare={onShare}
+                  shareLabel={shareLabel}
                 />
               }
             />

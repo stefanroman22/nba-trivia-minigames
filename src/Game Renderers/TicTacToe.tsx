@@ -19,6 +19,8 @@ import type { AnswerReview } from "../types/review";
 import { tttReview } from "../utils/turnReview";
 import { popIn } from "../motion/variants";
 import { TTT_CELL_POINTS as CELL_POINTS, TTT_SOLO_MAX } from "../utils/gameScoring";
+import { boardShareText } from "../utils/shareResult";
+import { useShareButton } from "../hooks/useShareButton";
 import "../styles/TicTacToe.css";
 
 const SOLO_SECONDS = 180; // 3-minute clock
@@ -184,6 +186,7 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
   const startRef = useRef(Date.now());
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const reduce = useReducedMotion();
+  const { shareLabel, share } = useShareButton();
 
   const user = useSelector((s: RootState) => s.user.user);
   const selfUid = playerKey(user);
@@ -558,6 +561,11 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
   // ---- Solo board ----
   // Once the game has ended the clock shows the time left at that moment.
   const clockSeconds = endState ? endState.secondsLeft : soloSecondsLeft;
+  // Spoiler-free share (solo only, never in the online duel): the 3x3 grid of the cells the player
+  // claimed, never a player name or a criterion.
+  const onShare = endState && onClose && !isMultiplayer
+    ? () => share(boardShareText({ game: "tictactoe", found: Array.from({ length: 9 }, (_, i) => !!solved[i]), columns: 3 }))
+    : undefined;
   return (
     <GameFrame>
       <GameFrame.Status
@@ -631,7 +639,7 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
               </Button>
             </GameFrame.InputRow>
           }
-          score={<ScoreActions onPlayAgain={onPlayAgain} onClose={onClose} />}
+          score={<ScoreActions onPlayAgain={onPlayAgain} onClose={onClose} onShare={onShare} shareLabel={shareLabel} />}
         />
       </GameFrame.Action>
 

@@ -1,7 +1,9 @@
-// Spoiler-free "Share result" for the daily games (Wordle, Contexto): the text builders and the share
-// action. Pure on purpose (no React, no aliases, no runtime imports) so `node --experimental-strip-types`
-// can load it for scripts/test-share-text.mjs. The builders take the answer only to GRADE guesses; no
-// letter, name, rank number or hint of it ever reaches the text. No storage, no request, no tracking.
+// Spoiler-free "Share result" of every visible single-player game: the text builders and the share
+// action (the daily Wordle and Contexto have their own builders; every other game uses one of three
+// family builders: rounds, board, guesses). Pure on purpose (no React, no aliases, no runtime imports) so `node --experimental-strip-types`
+// can load it for scripts/test-share-text.mjs. The builders take the answer only to GRADE guesses (the
+// family builders take no answer at all: only booleans and counts); no letter, name, rank number or hint
+// of it ever reaches the text. No storage, no request, no tracking.
 
 /** The public origin of the share link. Hard-coded (not SITE_URL, which a local env var can override)
  *  because a shared link must always point at production. */
@@ -11,12 +13,35 @@ export const WORDLE_WORD_LENGTH = 5;
 const WORDLE_MAX_GUESSES = 5;
 const BAR_SQUARES = 5;
 
-export type ShareGame = "wordle" | "contexto";
+export type ShareGame =
+  | "wordle"
+  | "contexto"
+  | "series-winner"
+  | "name-logo"
+  | "guess-mvps"
+  | "starting-five"
+  | "fan-favorites"
+  | "tictactoe"
+  | "who-are-ya"
+  | "career-path"
+  | "who-would-win";
 
 /** Each game's in-app display name: the `name` of its entry in src/utils/GameUtils.tsx. Duplicated here
  *  because this file must stay import-free (node strip-types cannot load the catalogue, which imports
  *  images); scripts/test-share-text.mjs fails if the two drift apart. */
-export const SHARE_GAME_NAMES: Record<ShareGame, string> = { wordle: "NBA Wordle", contexto: "LeContexto" };
+export const SHARE_GAME_NAMES: Record<ShareGame, string> = {
+  wordle: "NBA Wordle",
+  contexto: "LeContexto",
+  "series-winner": "Guess the Series Winner",
+  "name-logo": "Name the NBA Club",
+  "guess-mvps": "Guess the MVP",
+  "starting-five": "Fill in the Starting 5",
+  "fan-favorites": "Fan Favorites",
+  tictactoe: "NBA Tic-Tac-Toe",
+  "who-are-ya": "Who Are Ya?",
+  "career-path": "Career Path Challenge",
+  "who-would-win": "Who Would Win?",
+};
 
 /** The first line's lead: `Swish Quest · <game name>`. */
 const headOf = (game: ShareGame) => `Swish Quest · ${SHARE_GAME_NAMES[game]}`;
@@ -105,6 +130,66 @@ export function contextoShareText({ rows, won, poolSize, day }: ContextoShareInp
   const count = `${n} ${n === 1 ? "guess" : "guesses"}`;
   // A loss has the same header as a win: the bar, never full on a loss, carries the result.
   return [`${headOf("contexto")} ${day}`, `${count} ${closenessBar(rows, won, poolSize)}`, "", shareUrl("contexto")].join("\n");
+}
+
+// ---- Family builders (every visible game but the daily two) ----
+// One shape for all of them: `Swish Quest · <game name> <score>`, one emoji line (Tic-Tac-Toe: a 3x3
+// grid), a blank line, the link. They take only booleans and counts, never an answer, a question or a
+// name, so the text is spoiler-free by construction.
+
+/** Builds the D5 text from a score label and the emoji line(s). */
+const familyText = (game: ShareGame, score: string, bar: string) => [`${headOf(game)} ${score}`, bar, "", shareUrl(game)].join("\n");
+
+/** One round's verdict: right ("hit"), a partial ("near", Who Would Win: against the crowd), wrong or skipped ("miss"). */
+export type RoundMark = "hit" | "near" | "miss";
+const ROUND_EMOJI: Record<RoundMark, string> = { hit: "🟩", near: "🟨", miss: "⬛" };
+
+export interface RoundsShareInput {
+  game: ShareGame;
+  /** One verdict per round, in play order. */
+  marks: RoundMark[];
+  /** The score shown after the name; defaults to `<hits>/<rounds>` (Who Would Win passes `<pts>/100`). */
+  scoreLabel?: string;
+}
+
+/** Round games (Series Winner, Name the Club, Guess the MVP, Who Would Win): `7/10` and one square per round. */
+export function roundsShareText({ game, marks, scoreLabel }: RoundsShareInput): string {
+  const hits = marks.filter((m) => m === "hit").length;
+  return familyText(game, scoreLabel ?? `${hits}/${marks.length}`, marks.map((m) => ROUND_EMOJI[m]).join(""));
+}
+
+export interface BoardShareInput {
+  game: ShareGame;
+  /** One entry per board slot, in board order: found by the player or not. */
+  found: boolean[];
+  /** Squares per line (Tic-Tac-Toe: 3, a 3x3 grid); one line when omitted. */
+  columns?: number;
+}
+
+/** Board games (Starting 5, Fan Favorites, Tic-Tac-Toe): `N/M` found and one square per slot. */
+export function boardShareText({ game, found, columns }: BoardShareInput): string {
+  const squares = found.map((f) => (f ? "🟩" : "⬛"));
+  const lines: string[] = [];
+  const per = columns && columns > 0 ? columns : squares.length || 1;
+  for (let i = 0; i < squares.length; i += per) lines.push(squares.slice(i, i + per).join(""));
+  return familyText(game, `${found.filter(Boolean).length}/${found.length}`, lines.join("\n"));
+}
+
+export interface GuessShareInput {
+  game: ShareGame;
+  /** Wrong guesses made (capped at `cap`). */
+  wrong: number;
+  won: boolean;
+  /** The game's guess limit. */
+  cap: number;
+}
+
+/** Guess-the-player games (Who Are Ya?, Career Path): `N/<cap>` guesses used on a win, `X/<cap>` on a
+ *  loss; one ⬛ per wrong guess and a final 🟩 on a win. */
+export function guessShareText({ game, wrong, won, cap }: GuessShareInput): string {
+  const misses = Math.max(0, Math.min(Math.floor(wrong), won ? cap - 1 : cap));
+  const score = won ? `${misses + 1}/${cap}` : `X/${cap}`;
+  return familyText(game, score, "⬛".repeat(misses) + (won ? "🟩" : ""));
 }
 
 export type ShareOutcome = "shared" | "copied" | "failed";

@@ -15,6 +15,8 @@ import { useNames } from "../hooks/useNames";
 import { buildNameLookup } from "../utils/questions";
 import { matchAnswer, normalizeAnswer } from "../utils/answerMatch";
 import { CAREER_PATH_MAX, careerPathScore } from "../utils/gameScoring";
+import { guessShareText } from "../utils/shareResult";
+import { useShareButton } from "../hooks/useShareButton";
 import type { PlayerIndexEntry, PlayerTeamStint, OnGameEnd, CareerPathQuestion } from "../types/types";
 import "../styles/CareerPath.css";
 
@@ -82,6 +84,7 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
   const railRef = useRef<HTMLDivElement>(null);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const reduce = useReducedMotion();
+  const { shareLabel, share } = useShareButton();
 
   // All delayed work goes through these so an exit/unmount can never fire a
   // stale onGameEnd (or setState) for an abandoned game.
@@ -281,6 +284,11 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
   const guessesLeft = stints - wrong;
   const ended = phase !== "playing";
   const draftLabel = draftLabelOf(player);
+  // Spoiler-free share (solo only: the shell passes onClose; an online match does not): how many
+  // guesses it took out of the round's guesses (one per career stop), never a name or a team.
+  const onShare = endState && onClose
+    ? () => share(guessShareText({ game: "career-path", wrong, won: endState.won, cap: stints }))
+    : undefined;
 
   const toggle = (
     <button type="button" className="chip cp-toggle" onClick={toggleView}>
@@ -440,7 +448,7 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
             </Button>
           </GameFrame.InputRow>
         }
-        score={<ScoreActions onPlayAgain={onPlayAgain} onClose={onClose} />}
+        score={<ScoreActions onPlayAgain={onPlayAgain} onClose={onClose} onShare={onShare} shareLabel={shareLabel} />}
       />
       </GameFrame.Action>
 
