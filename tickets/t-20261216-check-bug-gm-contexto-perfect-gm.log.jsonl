@@ -1,3 +1,4 @@
 {"at":"2026-12-16T09:08:23.355Z","by":"pipeline","kind":"claim","text":"started · sonnet · medium"}
 {"at":"2026-12-16T09:20:03.100Z","by":"pipeline","kind":"ship","text":"✅ on dev (6423798) — check https://nba-minigames-git-dev-stefanromanpers-5412s-projects.vercel.app","commit":"642379822219e7b8a5e1089ebf51268698952b0e","target":"dev"}
 {"at":"2026-12-17T10:02:48.607Z","by":"pipeline","kind":"comment","text":"re-checked: GM-contexto-perfect passes again in smoke run 20261217-0958"}
+{"at":"2026-12-23T12:35:06.681Z","by":"pipeline","kind":"comment","text":"🚀 in production"}

@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T12:35:05.133Z",
+  "updatedAt": "2026-12-23T12:35:06.681Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -781,25 +781,6 @@
       "doneAt": ""
     },
     {
-      "id": "t-20261216-check-bug-gm-contexto-perfect-gm",
-      "title": "[check-bug] GM-contexto-perfect, GM-contexto-partial, GM-contexto-giveup, GM-contexto-daily-lock, GM-who-are-…",
-      "status": "QA",
-      "priority": "P1",
-      "category": "pipeline",
-      "difficulty": "standard",
-      "target": "dev",
-      "source": "check-bug fp:22ad6000e98e cb:GM-contexto-perfect; cb:GM-contexto-partial; cb:GM-contexto-giveup; cb:GM-contexto-daily-lock; cb:GM-who-are-ya-perfect; cb:GM-who-are-ya-partial; checker:ui run:20261216-0518",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/check-bug-gm-contexto-perfect",
-      "commit": "642379822219e7b8a5e1089ebf51268698952b0e",
-      "model": "sonnet · medium",
-      "createdAt": "2026-12-16T05:23:05.782Z",
-      "updatedAt": "2026-12-16T09:20:03.100Z",
-      "doneAt": ""
-    },
-    {
       "id": "t-20261218-security-weekly-scan-2026-12-18-4-new-4",
       "title": "[security] Weekly scan 2026-12-18: 4 new (4 medium)",
       "status": "QA",
@@ -1121,6 +1102,25 @@
       "createdAt": "2026-12-23T12:17:41.838Z",
       "updatedAt": "2026-12-23T12:17:41.838Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261216-check-bug-gm-contexto-perfect-gm",
+      "title": "[check-bug] GM-contexto-perfect, GM-contexto-partial, GM-contexto-giveup, GM-contexto-daily-lock, GM-who-are-…",
+      "status": "Done",
+      "priority": "P1",
+      "category": "pipeline",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "check-bug fp:22ad6000e98e cb:GM-contexto-perfect; cb:GM-contexto-partial; cb:GM-contexto-giveup; cb:GM-contexto-daily-lock; cb:GM-who-are-ya-perfect; cb:GM-who-are-ya-partial; checker:ui run:20261216-0518",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/check-bug-gm-contexto-perfect",
+      "commit": "642379822219e7b8a5e1089ebf51268698952b0e",
+      "model": "sonnet · medium",
+      "createdAt": "2026-12-16T05:23:05.782Z",
+      "updatedAt": "2026-12-23T12:35:06.681Z",
+      "doneAt": "2026-12-23T12:35:06.681Z"
     },
     {
       "id": "t-20261215-marketing-search-console-query-flags",
