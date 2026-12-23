@@ -1,20 +1,20 @@
 ---
 id: "t-20261222-every-answer-the-owner-gives-improves"
 title: "Every answer the owner gives improves the guidelines automatically"
-status: "QA"
+status: "To Do"
 priority: "P1"
 category: "pipeline"
 difficulty: ""
 target: "dev"
 source: "owner chat 2026-12-22"
-needsOwner: true
+needsOwner: false
 paused: false
 attempts: 0
 branch: "review/every-answer-the-owner-gives"
 commit: ""
 model: "opus · medium"
 createdAt: "2026-12-22T07:39:12.144Z"
-updatedAt: "2026-12-23T14:01:33.421Z"
+updatedAt: "2026-12-23T14:21:23.432Z"
 doneAt: ""
 ---
 ## Goal
