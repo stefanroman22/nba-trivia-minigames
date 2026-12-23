@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T14:23:41.933Z",
+  "updatedAt": "2026-12-23T14:24:39.083Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1215,6 +1215,25 @@
       "model": "",
       "createdAt": "2026-12-23T14:21:25.586Z",
       "updatedAt": "2026-12-23T14:21:25.586Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261223-google-sign-in-a-clear-message-when",
+      "title": "Google sign-in: a clear message when Google can't be reached, instead of a server error",
+      "status": "To Do",
+      "priority": "P2",
+      "category": "backend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-23",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-23T14:24:39.083Z",
+      "updatedAt": "2026-12-23T14:24:39.083Z",
       "doneAt": ""
     },
     {
