@@ -1,7 +1,7 @@
 ---
 id: "t-20261222-how-to-play-150-useful-words-on-every"
 title: "How to play: 150 useful words on every game page"
-status: "QA"
+status: "Done"
 priority: "P2"
 category: "frontend"
 difficulty: ""
@@ -14,8 +14,8 @@ branch: "team/how-to-play-150-useful-words"
 commit: "3bb19bb4f4d64efec2c94670cecf0c19b53c75c3"
 model: "sonnet · medium"
 createdAt: "2026-12-22T07:39:26.225Z"
-updatedAt: "2026-12-23T12:34:07.010Z"
-doneAt: ""
+updatedAt: "2026-12-23T12:42:15.686Z"
+doneAt: "2026-12-23T12:42:15.686Z"
 ---
 ## Goal
 Each game page explains its game well enough to be useful on its own and to pass the SEO check (150 words of its own text).
