@@ -1,7 +1,7 @@
 // The four marketing agents through `claude -p`, as the SEO run starts its agent (scripts/seo/run.mjs runClaude): the
 // prompt on stdin, the process tree killed after the role's timeout, an env without any secret. The agent's own file
 // (.claude/agents/<name>.md) carries the role; the prompt names only this run's files. Claude Code builds that know
-// `--agent` / `--effort` get them; an older build (the workflow pins one) gets `--model` and a prompt that points at the
+// `--agent` / `--effort` get them; an older build gets `--model` and a prompt that points at the
 // agent file instead.
 import { spawn, spawnSync } from 'node:child_process';
 import { agentEnv as seoAgentEnv } from '../../seo/run.mjs';

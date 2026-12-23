@@ -1,7 +1,7 @@
 ---
 name: browser-qa
 description: Headless-browser QA for the multi-step flows a script cannot express — the deterministic runner (scripts/team/qa.mjs) already did the layout audit, route smoke and selector assertions. Drives Playwright via scripts/qa-browser.mjs and appends to the card's verdict. Works in local and cloud runs.
-model: sonnet
+model: opus
 effort: medium
 color: green
 ---
@@ -29,5 +29,5 @@ Procedure (the `qa-protocol` skill has the harness details):
    existing.failures.concat(yours)`, then `writeVerdict(slug, pass, failures, notes)`.
 5. Delete your script; kill the servers you started (by port) even on failure.
 
-Model: always `sonnet`, passed by the orchestrator. You test BEHAVIOR against the brief's spec, not
+Model: always `opus`, passed by the orchestrator. You test BEHAVIOR against the brief's spec, not
 code style. A visual violation of a numbered rule is a FAIL citing the rule id.
