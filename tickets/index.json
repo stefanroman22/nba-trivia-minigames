@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T16:43:25.477Z",
+  "updatedAt": "2026-12-23T16:43:38.425Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1329,6 +1329,25 @@
       "model": "",
       "createdAt": "2026-12-23T15:19:32.849Z",
       "updatedAt": "2026-12-23T15:19:32.849Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261223-wire-the-small-release-check-selection",
+      "title": "Wire the small-release check selection into the release gate",
+      "status": "Backlog",
+      "priority": "P1",
+      "category": "devops",
+      "difficulty": "",
+      "target": "dev",
+      "source": "team-run 2026-12-23",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-23T16:43:38.425Z",
+      "updatedAt": "2026-12-23T16:43:38.425Z",
       "doneAt": ""
     },
     {
