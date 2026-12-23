@@ -5,11 +5,15 @@
   "division": "team",
   "title": "Show images of the screen or flow with every visual item in the report",
   "why": "Ready. Held because it changes the pipeline's own rules (hold, board and report scripts). With \"ship it\": anything you are asked to judge that is visible on the site comes with a picture (phone width, before and after, red box on the changed words). Not tried yet: the report chat really sending a picture to your phone.",
-  "look": "branch review/show-images-of-the-screen-or",
+  "look": "branch review/show-images-of-the-screen-or · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/show-images-of-the-screen-or",
   "askedAt": "2026-12-23T14:41:02.132Z",
-  "updatedAt": "2026-12-23T14:41:02.132Z",
+  "updatedAt": "2026-12-23T14:41:04.439Z",
   "state": "open",
   "answer": null,
   "priority": "P1",
-  "category": "pipeline"
+  "category": "pipeline",
+  "did": "When something waits for your answer and it is about something you can see on the site, 1 to 4 pictures now come with it, and a text change (the privacy page too) counts as visible.\nA held card about something visible waits until it has a picture or a written reason why none could be made; that reason shows in your report.\nA new script makes each picture: phone width, before and after side by side, a title over each and a thin red box around the lines with the changed words (not the whole paragraph), under 300 KB. Sample: /home/user/nba-trivia-minigames/.team/qa/show-images-of-the-screen-or/sample/privacy-google-sentence.png (97 KB, one sentence boxed; both sides show the same text because this card changes no site text).\nPictures are public, so the script only takes pages running on the test machine, and refuses admin pages, pages that read the live site's data, and views that show an email address or your address; the board refuses files that are not real pictures.\nThe report lists only the pictures you have not been sent yet, and a ticket's pictures are deleted from the board when it is Done.",
+  "open": [],
+  "branch": "review/show-images-of-the-screen-or",
+  "rounds": 2
 }
