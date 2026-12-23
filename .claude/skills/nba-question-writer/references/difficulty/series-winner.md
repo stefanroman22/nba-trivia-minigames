@@ -4,7 +4,7 @@ Served to players: the solo idle screen has the Easy / Medium / Hard switch (def
 code: `src/utils/seriesDifficulty.ts`, computed from the series itself (season, round, teams) when a game is
 dealt, and shown per series in the admin panel (Games, Guess the Series Winner, View records). Nothing is stored or published, so a series added by a data refresh has its level at once. To change what
 a level means, change that file and this one together, from Stefan's examples, and add his picks to
-`scripts/fixtures/series-difficulty-picks.txt` (`npm run test:series-difficulty` holds the rule to all of them).
+`scripts/difficulty/picks/series-winner.txt` (`npm run test:series-difficulty` holds the rule to all of them).
 
 Source: 62 series Stefan labeled on `/label/series` (dev only) on 2026-12-23, without written reasons. The
 signals below are read from his picks, not quoted from him.

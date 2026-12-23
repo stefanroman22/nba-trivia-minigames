@@ -10,7 +10,7 @@ age, jersey number, draft. An unknown name ("Not in our player pool") costs no g
 | One question | one player: `{"person_id": N}` |
 | Written by | the question writer picks the player |
 | Categories | none |
-| Difficulty | not served (internal score only). Adding levels: `references/flow-difficulty.md` |
+| Difficulty | not served (internal score only). Adding levels: the `assign-difficulty` skill |
 | Capacity | eligible players (1,038 on the 2026-10 dataset: fame band DEEP or better, at least one team) minus used ones; `capacity` lists the best-known unused |
 | Minimum live | 30 (spec) |
 | Code | `backend/trivia/questions/games/who_are_ya.py`, spec `specs/who-are-ya.json`, renderer `src/Game Renderers/WhoAreYa.tsx` |

@@ -12,7 +12,7 @@ const LETTER = { E: "easy", M: "medium", H: "hard" };
 const level = (match_id, round) => seriesDifficulty({ match_id, round });
 
 test("every series the owner labeled gets his level", () => {
-  const picks = read("./fixtures/series-difficulty-picks.txt").trim().split("\n").map((l) => l.trim().split(/\s+/));
+  const picks = read("./difficulty/picks/series-winner.txt").trim().split("\n").map((l) => l.trim().split(/\s+/));
   assert.ok(picks.length >= 62);
   for (const [id, letter] of picks) {
     assert.ok(byId.has(id), `${id} is not in the pool`);

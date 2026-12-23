@@ -1,5 +1,5 @@
 // The level of a playoff series in Guess the Series Winner: the owner's rule, worked out from the series he labeled
-// (scripts/fixtures/series-difficulty-picks.txt, all of which it reproduces: npm run test:series-difficulty).
+// (scripts/difficulty/picks/series-winner.txt, all of which it reproduces: npm run test:series-difficulty).
 // Guideline and reasons: .claude/skills/nba-question-writer/references/difficulty/series-winner.md; change both
 // together. Computed from the row itself, so a series added by a data refresh has its level at once.
 // Type-only imports, so plain Node can test it.
