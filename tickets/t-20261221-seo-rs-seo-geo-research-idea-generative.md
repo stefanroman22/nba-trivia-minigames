@@ -1,7 +1,7 @@
 ---
 id: "t-20261221-seo-rs-seo-geo-research-idea-generative"
 title: "[seo] RS SEO/GEO research idea: generative-ai-scope-in-search-console-pull on 1 page(s)"
-status: "QA"
+status: "Done"
 priority: "P2"
 category: "frontend"
 difficulty: "standard"
@@ -14,8 +14,8 @@ branch: "team/seo-rs-seo-geo-research-idea-genai"
 commit: "8099a09b6f4a4d5d580f90c4f2d3b86d773c266b"
 model: "sonnet · medium"
 createdAt: "2026-12-21T11:40:25.882Z"
-updatedAt: "2026-12-23T12:38:34.974Z"
-doneAt: ""
+updatedAt: "2026-12-23T12:42:14.048Z"
+doneAt: "2026-12-23T12:42:14.048Z"
 ---
 SEO run 20261221-1132-seo (site https://swishquest.com) proposes an SEO/GEO research idea: generative-ai-scope-in-search-console-pull for 1 page(s), checked against the sources below. Finding SEO-20261221-1132-seo-003, severity minor. Target: dev.
 ## Current
