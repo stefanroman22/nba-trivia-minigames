@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T13:46:16.250Z",
+  "updatedAt": "2026-12-23T13:46:18.248Z",
   "items": [
     {
       "id": "i-20261223-difficulty-t5-report-only-derived",
@@ -46,13 +46,17 @@
       "division": "team",
       "title": "Daily streak for guests too, with a 'still open today' line on the home page",
       "why": "You approved this today, but then dev got its own Privacy version (22 Dec), so I dropped this card's version change. The gate only accepts a yes on the exact diff, so it asks again. Legal change left: the same privacy row 'Your daily streak', now inside the 22 December version, whose 'What changed' text does not mention it. (A) Ship as is (advised; reword on release day). (B) First add: 'We also list two things kept in your browser: your unfinished daily board and, for guests, your daily streak.' (one more approval then). Answer 'approve' for A.",
-      "look": "branch review/daily-streak-for-guests-too",
+      "look": "branch review/daily-streak-for-guests-too · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/daily-streak-for-guests-too",
       "askedAt": "2026-12-23T13:46:16.250Z",
-      "updatedAt": "2026-12-23T13:46:16.250Z",
+      "updatedAt": "2026-12-23T13:46:18.248Z",
       "state": "open",
       "answer": null,
       "priority": "P1",
-      "category": "fullstack"
+      "category": "fullstack",
+      "did": "Same card as the one you approved on 2026-12-23, merged with today's dev. Only difference: its own Terms/Privacy version and date change is gone (dev already has version 2026-12-22.1); the privacy row is unchanged and now ships inside that version. Home line, end screens, locked screen and api token reads as before. verify and QA pass; ui-check 43 passed, 0 failed, 34 skipped by design.",
+      "open": [],
+      "branch": "review/daily-streak-for-guests-too",
+      "rounds": 3
     },
     {
       "id": "i-20261223-daily-streak-for-guests-too-with-a-2",
