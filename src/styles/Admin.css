@@ -151,6 +151,10 @@ a.admin-source-label:hover { color: var(--brand); text-decoration: underline; }
   text-overflow: ellipsis;
 }
 .admin-table tbody tr:hover { background: var(--surface2); }
+.admin-level { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+.admin-level--easy { background: var(--good-soft); color: var(--good); }
+.admin-level--medium { background: rgba(240, 180, 41, 0.16); color: #f0b429; }
+.admin-level--hard { background: var(--bad-soft); color: var(--bad); }
 .admin-rows-foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; min-height: 24px; }
 
 /* States */

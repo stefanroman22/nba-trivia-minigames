@@ -50,3 +50,13 @@ export function isUnsure(series: SeriesKey): boolean {
   if (isIconic(year, series.round, teams)) return true;
   return series.round === "First Round" ? year === 2018 || year === 2019 : year === 2010;
 }
+
+/** Admin panel: the sources whose records are playoff series: the table (`series_id`) and the served file (`match_id`). */
+const SERIES_SOURCES = new Set(["db:playoffseries", "pool:playoff"]);
+
+/** The level of one record, or null when it is not a playoff series. */
+export function levelOfRecord(sourceKey: string, row: Record<string, unknown>): Difficulty | null {
+  const id = row.match_id ?? row.series_id;
+  if (!SERIES_SOURCES.has(sourceKey) || typeof id !== "string" || typeof row.round !== "string") return null;
+  return seriesDifficulty({ match_id: id, round: row.round });
+}

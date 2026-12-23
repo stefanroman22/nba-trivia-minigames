@@ -11,10 +11,12 @@ import AutoHeight from "../components/motion/AutoHeight";
 import { apiFetch } from "../utils/Api";
 import { BACKEND_URL } from "../configurations/backend";
 import { games as gameCatalog } from "../utils/GameUtils";
+import { levelOfRecord } from "../utils/seriesDifficulty";
 import FeedbackTab from "../components/admin/FeedbackTab";
 import UsersTab from "../components/admin/UsersTab";
 import DivisionsTab from "../components/admin/DivisionsTab";
 import QuestionLabeler from "../components/admin/QuestionLabeler";
+import { LevelTag, SeriesLevelTotals } from "../components/admin/SeriesLevels";
 import type { QuestionCounts } from "../components/admin/questionsApi";
 import type { RootState } from "../store";
 import "../styles/LandPage.css";
@@ -141,6 +143,9 @@ function SourceRows({ source }: { source: AdminSource }) {
     }
     return keys;
   }, [rows]);
+  // Playoff series only: their level, as the first column.
+  const levels = useMemo(() => rows.map((r) => levelOfRecord(source.key, r)), [rows, source.key]);
+  const hasLevels = levels.some(Boolean);
 
   return (
     <div className="admin-rows">
@@ -166,6 +171,7 @@ function SourceRows({ source }: { source: AdminSource }) {
           <table className="admin-table">
             <thead>
               <tr>
+                {hasLevels && <th>level</th>}
                 {columns.map((c) => (
                   <th key={c}>{c}</th>
                 ))}
@@ -174,6 +180,7 @@ function SourceRows({ source }: { source: AdminSource }) {
             <tbody>
               {rows.map((row, i) => (
                 <tr key={i}>
+                  {hasLevels && <td>{levels[i] && <LevelTag level={levels[i]} />}</td>}
                   {columns.map((c) => (
                     <td key={c} title={typeof row[c] === "object" ? JSON.stringify(row[c]) : undefined}>
                       {fmtCell(row[c])}
@@ -297,6 +304,8 @@ function GameCard({ game }: { game: AdminGame }) {
               </div>
             </>
           )}
+
+          {game.id === "series-winner" && <SeriesLevelTotals />}
 
           <div className="admin-chip-row">
             {modeChips(game.modes).map((m) => (
