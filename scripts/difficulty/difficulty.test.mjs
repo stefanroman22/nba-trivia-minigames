@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { LEVELS, audit, doubt, firstSet, fit, nextSet, rng } from "./lib/model.mjs";
 import { labelPage } from "./lib/page.mjs";
-import { parseGames } from "./lib/games.mjs";
+import { gamesWithContext } from "./lib/games.mjs";
 import { src } from "./lib/ts-imports.mjs";
 
 const { parsePicks } = await import("./lib/load.mjs");
@@ -87,8 +87,10 @@ test("the page carries the questions safely and never a level", () => {
   assert.ok(!html.includes('"level"') && !html.includes('"features"'));
 });
 
-test("games are read from GameUtils with their points and levels", () => {
-  const ttt = parseGames().find((g) => g.id === "tictactoe");
+test("games are read from GameUtils with their points and levels", async () => {
+  const games = await gamesWithContext();
+  const ttt = games.find((g) => g.id === "tictactoe");
   assert.equal(ttt.maxPoints, 300);
   assert.deepEqual(ttt.difficulties.map((d) => d.key), LEVELS);
+  assert.deepEqual(games.find((g) => g.id === "series-winner").difficulties.map((d) => d.points), [10, 20, 40]);
 });

@@ -8,11 +8,15 @@ import SwapText from "../components/motion/SwapText";
 import { GameFrame } from "../components/ui";
 import "../styles/PlayOffSeries.css";
 import { createGuessLogger } from "../utils/guessLog";
+import { SERIES_POINTS } from "../utils/gameScoring";
+import { seriesDifficulty } from "../utils/seriesDifficulty";
 import type { PlayoffSeries, OnGameEnd } from "../types/types";
+
+/** What a right pick of this series pays: its own level decides, so an online round can mix them. */
+const pointsOf = (s: PlayoffSeries) => SERIES_POINTS[seriesDifficulty(s)];
 
 interface PlayOffSeriesProps {
   seriesList: PlayoffSeries[];
-  pointsPerCorrect: number;
   buttonTeamStyle: CSSProperties;
   getContrastColor: (hex: string) => string;
   onGameEnd: OnGameEnd;
@@ -23,7 +27,6 @@ interface PlayOffSeriesProps {
 
 function PlayOffSeries({
   seriesList,
-  pointsPerCorrect,
   onGameEnd,
   onClose,
 }: PlayOffSeriesProps) {
@@ -85,6 +88,7 @@ function PlayOffSeries({
     picksRef.current[currentIndex] = picked;
 
     const isCorrect = picked === currentSeries.winner;
+    const points = pointsOf(currentSeries);
     guessLog.add({
       question_id: currentSeries.match_id,
       answer: picked,
@@ -93,9 +97,9 @@ function PlayOffSeries({
     });
     if (currentIndex === seriesList.length - 1) guessLog.flush();
     if (isCorrect) {
-      setScore((prev) => prev + pointsPerCorrect);
+      setScore((prev) => prev + points);
     }
-    const finalScore = score + (isCorrect ? pointsPerCorrect : 0);
+    const finalScore = score + (isCorrect ? points : 0);
     // The last pick decides the run: hold its end-call so Close game during the reveal still delivers it.
     // Solo only (the shell passes onClose; an online match does not): online, leaving must not submit a
     // round that is gone.
@@ -116,6 +120,9 @@ function PlayOffSeries({
   };
 
   if (!currentSeries) return null;
+
+  // An online round mixes levels: say what each series pays before the pick. Solo it is one level all game.
+  const mixed = new Set(seriesList.map(pointsOf)).size > 1;
 
   const teams = [
     { name: currentSeries.team_a, abbr: currentSeries.team_a_abbreviation, wins: currentSeries.team_a_wins },
@@ -144,7 +151,7 @@ function PlayOffSeries({
   const feedback = !showWinner
     ? null
     : selectedTeam === currentSeries.winner
-      ? { text: `Correct! +${pointsPerCorrect}`, color: "var(--good)" }
+      ? { text: `Correct! +${pointsOf(currentSeries)}`, color: "var(--good)" }
       : { text: `It was the ${currentSeries.winner}`, color: "var(--bad)" };
 
   return (
@@ -160,7 +167,7 @@ function PlayOffSeries({
       <GameFrame.Board>
         <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 18 }}>
           <GameFrame.Prompt
-            eyebrow={<SwapText>{`${currentSeries.round} · ${currentSeries.season}`}</SwapText>}
+            eyebrow={<SwapText>{`${currentSeries.round} · ${currentSeries.season}${mixed ? ` · ${pointsOf(currentSeries)} pts` : ""}`}</SwapText>}
             title="Who won the series?"
           />
 

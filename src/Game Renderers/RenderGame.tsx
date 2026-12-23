@@ -125,7 +125,6 @@ export const renderGame = ({
         <PlayOffSeries
           fallback={fallback}
           seriesList={gameData as PlayoffSeries[]}
-          pointsPerCorrect={pointsPerCorrect}
           buttonTeamStyle={buttonTeamStyle}
           getContrastColor={getContrastColor}
           onGameEnd={onGameEnd}

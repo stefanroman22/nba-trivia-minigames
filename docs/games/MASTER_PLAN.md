@@ -18,7 +18,7 @@ Update this table whenever a game ships or its status changes.
 
 | # | Game | Status | Priority | Route | Max pts | Modes |
 |---|------|--------|----------|-------|---------|-------|
-| E1 | Guess the Series Winner | ✅ Live | — | /series-winner | 100 | S/M/F |
+| E1 | Guess the Series Winner | ✅ Live | — | /series-winner | 200 (10 / 20 / 40 a pick by level) | S/M/F |
 | E2 | Name the NBA Club (logos) | ✅ Live | — | /name-logo | 50 | S/M/F |
 | E3 | Guess the MVP | ✅ Live | — | /guess-mvps | 100 | S/M/F |
 | E4 | Fill in the Starting 5 | ✅ Live | — | /starting-five | 300 | S/M/F |
@@ -40,7 +40,7 @@ Update this table whenever a game ships or its status changes.
 | W3-5 | Pixel Reveal (players + retro logos) | 📋 Wave 3 | P2 | /pixel-reveal | 150 | S/M/F |
 | W3-6 | NBA Timeline | 📋 Wave 3 | P3 | /timeline | 200 | S/M/F |
 | W3-7 | Blind Rank suite (+ Start·Bench·Cut) | 📋 Wave 3 | P2 | /blind-rank | 100 (graded) | S/M/F |
-| W3-8 | Who Would Win (votes) | ✅ Built 2026-10-02 (backend 2026-07-06; frontend rebuilt after the Next migration) | P3 | /who-would-win | none (opinion) | S |
+| W3-8 | Who Would Win (votes) | ✅ Built 2026-10-02 (backend 2026-07-06; frontend rebuilt after the Next migration) | P3 | /who-would-win | 100 (10 with the majority, 5 without) | S |
 | W3-9 | Guess the Franchise | 📋 Wave 3 | P3 | /guess-franchise | 150 | S/M/F |
 | W3-10 | SuperDraft Five | ✅ Built 2026-07-06 | P3 | /superdraft | metric-based | S/M/F |
 | W3-11 | Pack 5 (stat trumps) | ✅ Built 2026-07-06 | P3 | /pack-five | 220 | S/M/F |

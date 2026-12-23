@@ -15,7 +15,7 @@ for (const g of games) {
   if (served) for (const k of ["rule", "guide"]) if (!existsSync(new URL(`../${c.difficulty[k]}`, import.meta.url))) problems.push(`${g.id}: ${k} file ${c.difficulty[k]} does not exist`);
 }
 for (const id of Object.keys(GAME_CONTEXT)) if (!games.some((g) => g.id === id)) problems.push(`${id}: in GAME_CONTEXT but not a game`);
-if (games.length < 11) problems.push(`only ${games.length} games read from GameUtils.tsx: its layout changed, fix scripts/difficulty/lib/games.mjs`);
+if (games.length < 11) problems.push(`only ${games.length} games read from GameUtils.tsx`);
 if (problems.length) {
   console.error(`check:game-context\n  ${problems.join("\n  ")}`);
   process.exit(1);

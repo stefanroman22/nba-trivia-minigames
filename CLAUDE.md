@@ -118,6 +118,9 @@ finishes (clarified with the owner, built to the game's rules, deduplicated, eve
 accepted) goes live with the owner's go-ahead in that session. Code changes are never covered by
 this: they still need the owner's promote.
 
+**Points of a game (owner, 2026-12-23).** Any change to what a game pays goes through the `game-points` skill: it lists
+every place that states it. `npm run check:game-points` (part of lint, so CI too) fails when one place disagrees.
+
 **Exception — checker findings (owner, 2026-10-15).** Checker findings (ui-check, later
 logic-check) are the standing exception: `ui-fix` and pipeline cards with `Target = main` ship to
 `main` via the hotfix flow (branch from main, into main — `ui-fix` by a merged PR, the pipeline by

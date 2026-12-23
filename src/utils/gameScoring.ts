@@ -1,6 +1,20 @@
-// Pure scoring rules shared by the renderers — no imports, so scripts/test-game-scoring.mjs can load it
+// Pure scoring rules shared by the renderers — type imports only, so scripts/test-game-scoring.mjs can load it
 // under `node --experimental-strip-types`. The backend caps each game at the same maxima
-// (backend/trivia/awarding.py GAME_MAX_POINTS); change both together.
+// (backend/trivia/awarding.py GAME_MAX_POINTS). Every other place that states a game's points is listed in the
+// game-points skill (.claude/skills/game-points) and checked by `npm run check:game-points` (lint).
+import type { Difficulty, Game } from "../types/types";
+
+/** Guess the Series Winner: points per right pick, by the level of the series (utils/seriesDifficulty.ts). Solo
+ *  deals one level a game; an online round mixes levels, and each series pays its own. */
+export const SERIES_POINTS: Record<Difficulty, number> = { easy: 10, medium: 20, hard: 40 };
+export const SERIES_ROUNDS = 5;
+
+/** What a game pays on one level: per right answer and for a perfect game. Null when its levels all pay the same. */
+export function levelPoints(game: Pick<Game, "maxPoints" | "difficulties"> | undefined, level: Difficulty): { each: number; max: number } | null {
+  const paid = game?.difficulties?.map((d) => d.points ?? 0) ?? [];
+  const each = game?.difficulties?.find((d) => d.key === level)?.points;
+  return game && each ? { each, max: (game.maxPoints * each) / Math.max(...paid) } : null;
+}
 
 /** Career Path: solved = 200 minus 40 per wrong guess, floor 40; out of guesses = 0 (the renderer). */
 export const CAREER_PATH_MAX = 200;

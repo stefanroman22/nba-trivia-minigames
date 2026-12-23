@@ -38,6 +38,7 @@ import { GAME_IN_PROGRESS } from '../../constants/messages';
 import { useDailyCardState } from '../../hooks/useDailyCardState';
 import { useHoldHeightAfterRoom } from '../../hooks/useHoldHeightAfterRoom';
 import { useDifficulty } from '../../hooks/useDifficulty';
+import { levelPoints } from '../../utils/gameScoring';
 import { DAILY_COPY, confirmLeaveDailyRun, dailyQid, fetchDailyStatus, formatDailyCountdown, isDailyLockGame, resumeDailyPlay, setDailyRunInProgress, type DailyLockGame, type DailyStatus } from '../../utils/wordleDaily';
 import { beforeDailyReset, findDailyBoard, loadDailyBoard, saveDailyBoard, type DailyBoard } from '../../utils/dailyResume';
 import { dailyRecheckDelay } from '../../utils/dailyCountdown';
@@ -183,6 +184,8 @@ function MiniGame({ children }: { children?: ReactNode }) {
   // Games with difficulties: the level this run's board was dealt on, sent with its score (a pick
   // changed after Play must not relabel the finished game).
   const runDifficultyRef = useRef<Difficulty | undefined>(undefined);
+  // The most this run can pay (its level's, when levels pay differently), for "/ N" and "perfect" on the result.
+  const [runMaxPoints, setRunMaxPoints] = useState(0);
   // The guesses the running daily board starts from: a resumed run's saved ones, else none.
   const [runGuesses, setRunGuesses] = useState<string[]>([]);
   const mountedRef = useRef(false);
@@ -360,6 +363,7 @@ function MiniGame({ children }: { children?: ReactNode }) {
         setRunDay(result.day);
         // The level fetchData dealt this board on (this press's pick, not the live switch).
         runDifficultyRef.current = game.difficulties ? difficulty : undefined;
+        setRunMaxPoints(levelPoints(game, difficulty)?.max ?? game.maxPoints);
         setRunGuesses(resume?.guesses ?? []);
       } else {
         game.handleError(result.error ?? { title: "Something went wrong", message: "Please try again." });
@@ -586,6 +590,7 @@ function MiniGame({ children }: { children?: ReactNode }) {
   const shareText = resultShareText(review);
   const onShareResult = shareText ? () => share(shareText) : undefined;
 
+  const pays = levelPoints(game, difficulty);
   const renderStage = () => {
     switch (stage) {
       case "idle":
@@ -610,6 +615,13 @@ function MiniGame({ children }: { children?: ReactNode }) {
               {game?.difficulties && !inLobby && !dailyLocked && !dailyPending && (
                 <motion.div key="difficulty" className="idle-diff-wrap" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
                   <DifficultySwitch value={difficulty} onChange={setDifficulty} ready={difficultyReady} />
+                  {/* Levels that pay differently say so. The line is always there, so a pick moves nothing; it is
+                      hidden until the saved level is read, like the switch's thumb. */}
+                  {pays && (
+                    <p className={`idle-diff-pays${difficultyReady ? "" : " is-pending"}`} aria-live="polite">
+                      <SwapText swapKey={difficulty}>{`${pays.each} points per correct answer, up to ${pays.max}`}</SwapText>
+                    </p>
+                  )}
                 </motion.div>
               )}
             </AnimatePresence>
@@ -718,7 +730,7 @@ function MiniGame({ children }: { children?: ReactNode }) {
         );
       case "result":
         // Wordle and Contexto are once per day: Play again would only hit the daily lock, so their result offers Close game alone.
-        return <GameResult score={score} maxPoints={game?.maxPoints ?? 0} onPlayAgain={isDailyLockGame(gameId) ? undefined : handleStart} onClose={handleRestart} onReport={reportable ? openReport : undefined} onShare={onShareResult} shareLabel={shareLabel} />;
+        return <GameResult score={score} maxPoints={runMaxPoints} onPlayAgain={isDailyLockGame(gameId) ? undefined : handleStart} onClose={handleRestart} onReport={reportable ? openReport : undefined} onShare={onShareResult} shareLabel={shareLabel} />;
     }
   };
 

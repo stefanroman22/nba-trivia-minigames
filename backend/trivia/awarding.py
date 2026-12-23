@@ -18,7 +18,7 @@ from users import leaderboard, ranks
 # The highest honest score of each game (src/utils/GameUtils.tsx maxPoints): a forged submission is
 # clamped to it. Hidden games keep their renderer's maximum.
 GAME_MAX_POINTS = {
-    "series-winner": 100, "name-logo": 50, "guess-mvps": 100, "starting-five": 300,
+    "series-winner": 200, "name-logo": 50, "guess-mvps": 100, "starting-five": 300,
     "wordle": 500, "fan-favorites": 200, "career-path": 200, "who-are-ya": 250,
     "tictactoe": 300, "contexto": 350, "who-would-win": 100,
     "heatmap": 300, "connections": 200, "nba-grid": 270, "bingo": 200, "pack-five": 220, "superdraft": 100,

@@ -3,6 +3,7 @@ import type { Game } from "../types/types";
 import { fetchGamePool, fetchWholePool } from "./pool";
 import { playContextoDaily, playWordleDaily } from "./wordleDaily";
 import { fetchQuestion } from "./questions";
+import { SERIES_POINTS, SERIES_ROUNDS } from "./gameScoring";
 import playoffSeriesBg from "../assets/Games Backrounds/playoff_series.jpg";
 import guessLogoBg from "../assets/Games Backrounds/guess_the_logo.jpg";
 import mvpBg from "../assets/Games Backrounds/mvp.jpg";
@@ -123,12 +124,12 @@ export const games: Game[] = [
     seoTitle: "NBA Playoff Series Quiz: Guess the Winner",
     tag: "PREDICT",
     description: "Pick the winner between two teams from a real NBA playoff series.",
-    seoDescription: "Guess the winner of real NBA playoff series. Two teams from a historic matchup, five rounds, 20 points per correct call. Free NBA trivia in your browser.",
+    seoDescription: "Guess the winner of real NBA playoff series. Two teams from a historic matchup, five rounds, 10 to 40 points per correct call. Free NBA trivia quiz.",
     intro: "Travel back through historic NBA playoff series and prove you remember who came out on top.",
     rules: [
       { n: "1", t: "Two teams from a real playoff series are shown each round." },
       { n: "2", t: "Tap the team you think won that series." },
-      { n: "3", t: "5 rounds per game. 20 points for every correct call." },
+      { n: "3", t: "5 rounds per game. A correct call pays 10 points on Easy, 20 on Medium, 40 on Hard. Up to 200." },
     ],
     instruction: `
       <div class="space-y-2">
@@ -136,7 +137,7 @@ export const games: Game[] = [
         <ul class="list-disc pl-5 text-sm text-left">
           <li><strong>Goal:</strong> Select the team that won the specific playoff series displayed.</li>
           <li><strong>Format:</strong> 5 rounds per game.</li>
-          <li><strong>Reward:</strong> 20 points for every correct prediction.</li>
+          <li><strong>Reward:</strong> 10 points per correct prediction on Easy, 20 on Medium, 40 on Hard. Up to 200 points.</li>
         </ul>
         <p class="text-xs italic mt-2">Press 'Play' to begin the challenge!</p>
       </div>
@@ -144,14 +145,14 @@ export const games: Game[] = [
     loadingMessage: "Fetching playoff series...",
     backgroundImage: `url('${playoffSeriesBg.src}')`,
     urlPath: "/series-winner",
-    pointsPerCorrect: 20,
-    maxPoints: 100,
+    pointsPerCorrect: SERIES_POINTS.medium,
+    maxPoints: SERIES_POINTS.hard * SERIES_ROUNDS,
     difficulties: [
-      { key: "easy", label: "Easy" },
-      { key: "medium", label: "Medium" },
-      { key: "hard", label: "Hard" },
+      { key: "easy", label: "Easy", points: SERIES_POINTS.easy },
+      { key: "medium", label: "Medium", points: SERIES_POINTS.medium },
+      { key: "hard", label: "Hard", points: SERIES_POINTS.hard },
     ],
-    fetchData: (opts) => fetchGamePool("playoff", 5, opts?.difficulty),
+    fetchData: (opts) => fetchGamePool("playoff", SERIES_ROUNDS, opts?.difficulty),
     handleError: handleErrorDefault,
   },
   {

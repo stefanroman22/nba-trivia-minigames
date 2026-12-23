@@ -1,6 +1,7 @@
 # Guess the Series Winner (`series-winner`, pool `playoff`) — record-based, not written
 
-One round = one completed playoff series; the player clicks the team that won. 20 points.
+One round = one completed playoff series; the player clicks the team that won. A right pick pays by the level
+of the series: 10 points on Easy, 20 on Medium, 40 on Hard; 200 at most.
 
 ## Can the writer add questions? No.
 
