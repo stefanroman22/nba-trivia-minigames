@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "search-console": {
+      "command": "node",
+      "args": ["scripts/seo/gsc-mcp.mjs"]
+    }
+  }
+}

@@ -222,6 +222,18 @@ access"; the IndexNow key file not live → IndexNow skipped. The key (`indexNow
 public by protocol and committed with its key file `public/<indexNowKey>.txt`; the file goes live with the next
 production deploy, and until then every run prints `indexnow: skipped (key file … not live)`.
 
+## Search Console in a chat session (MCP)
+
+`.mcp.json` starts the server `search-console` (`scripts/seo/gsc-mcp.mjs` → the open-source `mcp-search-console`, version
+and dependency date pinned there; its code was read at that version: it calls Google only). It asks Google for the
+read-only scope, so its add, delete and submit tools do not work. It gives a chat what the weekly run reads, plus period
+comparison, drop diagnosis and the AI Overviews / AI Mode report. The weekly run does not use it.
+
+- **Key:** a Google service account JSON key, added in Search Console → Settings → Users and permissions, saved as base64
+  in the env var `GSC_CREDENTIALS` of the SEO cloud environment (docs/CREDENTIALS.md). A new session reads it.
+- **No key** (every other session): the server starts and its tools answer "Authentication failed". That is expected.
+- **Privacy:** what it returns is Search Console data. It stays in the chat: never in the repo, a ticket, a log or a web search.
+
 ## Troubleshooting
 
 | symptom | cause | fix |
