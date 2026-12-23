@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T12:14:33.340Z",
+  "updatedAt": "2026-12-23T12:14:37.104Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -1201,7 +1201,7 @@
     {
       "id": "t-20261222-how-to-play-150-useful-words-on-every",
       "title": "How to play: 150 useful words on every game page",
-      "status": "To Do",
+      "status": "In progress",
       "priority": "P2",
       "category": "frontend",
       "difficulty": "",
@@ -1212,9 +1212,9 @@
       "attempts": 0,
       "branch": "",
       "commit": "",
-      "model": "",
+      "model": "sonnet · medium",
       "createdAt": "2026-12-22T07:39:26.225Z",
-      "updatedAt": "2026-12-22T07:39:26.225Z",
+      "updatedAt": "2026-12-23T12:14:37.104Z",
       "doneAt": ""
     },
     {
