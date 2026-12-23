@@ -1,0 +1,50 @@
+{
+  "id": "team-20261223T1304Z",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-23T13:04:00.000Z",
+  "finishedAt": "2026-12-23T19:55:00.000Z",
+  "status": "ok",
+  "summary": "Release safety tab: 1 shipped to dev (small-release check selection), 5 held for the owner, 0 failed; ticket 1 ran about an hour over its time budget.",
+  "counts": {
+    "shipped": 1,
+    "held": 5,
+    "failed": 0,
+    "leftTodo": 0
+  },
+  "items": [
+    {
+      "title": "Release gate: no release goes live unless login, games and online play pass",
+      "result": "held",
+      "ref": "t-20261223-release-gate-no-release-goes-live"
+    },
+    {
+      "title": "Every release also updates the online-play server and runs the after-release checks",
+      "result": "held",
+      "ref": "t-20261223-every-release-also-updates-the-online"
+    },
+    {
+      "title": "Small releases run only the affected checks",
+      "result": "shipped",
+      "ref": "t-20261223-small-releases-run-only-the-affected"
+    },
+    {
+      "title": "Live match check: two hidden test players",
+      "result": "held",
+      "ref": "t-20261223-live-match-check-two-hidden-test"
+    },
+    {
+      "title": "A failed check after a release: restore the site, fix at once",
+      "result": "held",
+      "ref": "t-20261223-a-failed-check-after-a-release-restore"
+    },
+    {
+      "title": "Upgrade check: players stay signed in while a release goes out",
+      "result": "held",
+      "ref": "t-20261223-upgrade-check-players-stay-signed-in"
+    }
+  ],
+  "needsOwner": 12,
+  "url": null,
+  "notes": []
+}
