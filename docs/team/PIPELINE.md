@@ -507,6 +507,22 @@ round cap, the owner-only surfaces and what clears them never depend on a prompt
 | reject | review 3 | **hold** |
 | needs-owner | any | **hold** |
 | no readable verdict | any | **hold** (never a ship) |
+| approve | the diff changes what a player sees and the verdict has no complete `design` part | **hold** (never a ship) |
+| approve | `design.verdict` is `fail` | as a reject, with the weakest thing on the screen as the fix |
+
+**Design verdict (owner, 2026-12-23: "he review before me").** The script reads from the diff what counts as a
+screen change (`changesScreen` in `owner-rules.mjs`): any file under `src/` or `public/`, text included,
+`postcss.config.*`, and a changed backend line with a text for `error`, `detail`, `message` or `label`. The agent
+compares before and after with `docs/team/DESIGN_SENSE.md` (his yes and no on real cards), and a held card's reason
+ends with its line (`Design: …`) when both fit in the 240 characters a report shows and the reason quotes no exact
+text he may approve. Most reasons are longer, so the line is always on the ticket too: `owner-gate.mjs` adds the
+comment `Design: <pass|fail>: <line>` on every run with a design verdict (best effort: a failed board write changes
+nothing about the decision), and the weekly review counts those. Follow-up: its own field in the inbox item once the
+pictures card is on `dev`. `docs/team/design-verdicts.json` keeps its verdicts next to his answers.
+Not covered: check cards with `Target = main` (they skip the owner review, so no design verdict is asked); a backend
+text under another name or key, raised as an exception, or on a later line than its key; the relay's texts and
+question data (held as owner-only, without asking for a design verdict); a dependency update that changes styling.
+The agent gives a design verdict there when it notices, the script does not ask for it.
 
 **Owner-only surfaces** (`scripts/team/lib/owner-rules.mjs`, by path): legal text and consent (the legal
 pages, credits, the consent, retention and account-data code), ads loading and placement (including the
@@ -517,7 +533,7 @@ form), database migrations, the multiplayer relay (everything but its tests and 
 `backend/requirements*.txt`), the pipeline's own rules (the gate scripts and their `lib/` modules, intake,
 hold, `board.mjs`, `notify.mjs`, the board store and model, the team config, the security scripts and
 `.security/`, the `stefan` and `code-reviewer` agents, the `ship`, `team-run`, `team-report` and owner
-skills, `OWNER_PROFILE.md`, `CLAUDE.md`), question and game data and the code that builds it, and the
+skills, `OWNER_PROFILE.md`, `DESIGN_SENSE.md` with its pictures and `design-verdicts.json`, `CLAUDE.md`), question and game data and the code that builds it, and the
 motion tokens and variants. They are the things Stefan has said are his (money, legal, feel, question
 data) or that are expensive to get wrong. A file on the list is held unless a class clears it. The list
 errs towards a hold: a path on it costs him one inbox item, a path missing from it can reach production

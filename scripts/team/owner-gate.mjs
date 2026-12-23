@@ -6,18 +6,20 @@
 //   ship → after the commit and the rebase, `owner-gate.mjs stamp` adds the trailer; nobody types it
 //   fix  → relay `fixes` to the engine (a fix round), run the gates again, then a new owner review
 //   hold → `needsYou` is the path of the JSON for `scripts/team/hold.mjs`
+// A design verdict is also written on the ticket, one comment `Design: <pass|fail>: <line>` per run (best effort): the
+// weekly review (owner-direction skill) counts it against Stefan's answer.
 // The approval is recorded against the diff's patch id (lib/patch-id.mjs). `stamp` refuses a commit whose own id is
 // not that one, so an edit made after the review cannot ride on it, and the trailer it writes carries the id, which
 // scripts/team/promote-gate.mjs checks again before anything reaches main.
 // Usage: node scripts/team/owner-gate.mjs <slug> --base <sha> [--repo <dir>]
 //        node scripts/team/owner-gate.mjs stamp <slug> [--repo <dir>] [--onto origin/dev]
 import { execFileSync } from "node:child_process";
-import { existsSync, renameSync } from "node:fs";
+import { existsSync, renameSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { ROOT, loadConfig } from "../lib/team-config.mjs";
 import { touchedFiles } from "./lib/touched.mjs";
 import { runDir, readJson, writeJson, readState, writeState } from "./lib/state.mjs";
-import { decide, ownerOnlyHits, trailerLine, TRAILER_KEY } from "./lib/owner-rules.mjs";
+import { decide, ownerOnlyHits, readVerdict, trailerLine, TRAILER_KEY } from "./lib/owner-rules.mjs";
 import { fileChanges } from "./lib/diff-read.mjs";
 import { findingScope, ADVISORY_KEY } from "./lib/finding-scope.mjs";
 import { worktreePatchId, commitPatchId, branchPatchId } from "./lib/patch-id.mjs";
@@ -90,6 +92,15 @@ else try {
 // keep each round's verdict (the next review reads the earlier ones) and never count one file twice
 if (!ownerDecision && existsSync(verdictPath)) renameSync(verdictPath, resolve(dir, `owner-review-${round}.json`));
 writeState(slug, { ownerRounds: round, ownerGate: { action: d.action, trailer: d.trailer, why: d.why, patchId: d.action === "ship" ? patchId : null, classes: d.classes || [], advisories: d.advisories || [] }, stage: d.action === "ship" ? "ship" : d.action === "fix" ? "build" : "hold" });
+
+// the record for the weekly count; a board that cannot be written changes nothing about the decision or what is printed.
+// By `pipeline`, so get-spec never hands it to a build as a task.
+const design = readVerdict(verdict).design;
+if (design && card.id) try {
+  const note = resolve(dir, "design-comment.txt"); // an agent's text goes through a file, never on a command line
+  writeFileSync(note, `Design: ${design.verdict}: ${design.line}`);
+  execFileSync(process.execPath, [resolve(ROOT, "scripts/board.mjs"), "comment", card.id, "--note-file", note], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 60000 });
+} catch (e) { console.error(`[owner-gate] the design verdict is not on the ticket: ${String(e.stderr || e.message).trim().split("\n")[0]}`); }
 
 const out = { action: d.action, round, maxRounds, clearedBy: d.trailer, promotable: d.promotable, why: d.why, fixes: d.fixes, hits: d.hits.map((h) => `${h.id}: ${h.files.join(", ")}`), classes: (d.classes || []).map((c) => `${c.class}: ${c.file}`) };
 if (d.action === "hold") {

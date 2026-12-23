@@ -7,7 +7,9 @@
 // A card rejected in its last round, or approved while its diff touches an owner-only surface that no clearing class
 // covers (lib/clear-classes.mjs), is held too: its work stays on the branch `review/<slug>` and one inbox item tells
 // him (scripts/notify.mjs, docs/team/BOARD.md). A class is proved from the diff, never from what an agent says about it.
-import { CLEAR_CLASSES, classClears, isTestPath, sameAsApproved } from "./clear-classes.mjs";
+// A change to what a player sees (changesScreen) also needs the agent's design verdict: an approval without one is held,
+// and one whose design verdict is "fail" goes back like a rejection.
+import { CLEAR_CLASSES, classClears, isTestPath, offeredTexts, sameAsApproved } from "./clear-classes.mjs";
 
 /** Surfaces the agent clears only when a class proves the change (NEVER_CLEARED: not even then). `re` sees
  *  repo-relative paths with forward slashes. The list errs on the side of a hold: a path here costs Stefan one inbox
@@ -18,7 +20,7 @@ export const OWNER_ONLY = [
   { id: "auth", why: "sign-in, sessions, bans or permissions", re: /^(backend\/users\/(?!tests?[/_])(views|urls|models|identity|strikes|admin_users_api|admin)\.py$|backend\/users\/(?!tests?[/_]).*(auth|token|session|permission|password|oauth|throttl|ban)|backend\/[^/]+\/(settings|urls|throttles|wsgi|asgi)\.py$|backend\/trivia\/admin_(api|urls)\.py$|src\/utils\/Api\.tsx$|src\/app\/providers\.tsx$|src\/components\/LogInSignUp\.tsx$)/i },
   { id: "migration", why: "a database migration", re: /^backend\/[^/]+\/migrations\/\d/ },
   { id: "relay", why: "the multiplayer relay (billed host, live rooms)", re: /^multiplayer_server\/(?!test\/|scripts\/|README)/ },
-  { id: "gate", why: "the pipeline's own rules", re: /^(scripts\/security\/|\.security\/|\.gitleaks\.toml$|\.claude\/settings\.json$|\.claude\/team\/config\.json$|\.claude\/agents\/(stefan|code-reviewer)\.md$|\.claude\/skills\/(owner-review|owner-direction|owner-feedback|ship|team-run|team-report)\/|docs\/team\/OWNER_PROFILE\.md$|scripts\/team\/(lib\/(owner-rules|clear-classes|diff-read|finding-scope|patch-id|touched|state)|promote-gate|owner-gate|hold|intake)\.mjs$|scripts\/lib\/(team-config|board-store|board-model)\.mjs$|scripts\/(board|notify)\.mjs$|scripts\/check-core\/lib\/state-store\.mjs$|CLAUDE\.md$)/ },
+  { id: "gate", why: "the pipeline's own rules", re: /^(scripts\/security\/|\.security\/|\.gitleaks\.toml$|\.claude\/settings\.json$|\.claude\/team\/config\.json$|\.claude\/agents\/(stefan|code-reviewer)\.md$|\.claude\/skills\/(owner-review|owner-direction|owner-feedback|ship|team-run|team-report)\/|docs\/team\/((OWNER_PROFILE|DESIGN_SENSE)\.md$|design-verdicts\.json$|design-sense\/)|scripts\/team\/(lib\/(owner-rules|clear-classes|diff-read|finding-scope|patch-id|touched|state)|promote-gate|owner-gate|hold|intake)\.mjs$|scripts\/lib\/(team-config|board-store|board-model)\.mjs$|scripts\/(board|notify)\.mjs$|scripts\/check-core\/lib\/state-store\.mjs$|CLAUDE\.md$)/ },
   { id: "deps", why: "dependency pins", re: /^(package-lock\.json$|backend\/requirements[^/]*\.txt$)/ },
   { id: "ci", why: "CI or deploys", re: /^(\.github\/|infra\/|moderation_service\/|(backend\/)?vercel\.json$|next\.config\.)/ },
   { id: "game-data", why: "question or game data (the question writer's rule)", re: /^(backend\/trivia\/(data|data_static|dynamic_data|data_pipeline)\/|backend\/trivia\/questions\/specs\/|public\/data\/)/ },
@@ -74,13 +76,53 @@ export function ownerOnlyHits(files) {
   return OWNER_ONLY.map((r) => ({ id: r.id, why: r.why, files: list.filter((f) => r.re.test(f)) })).filter((h) => h.files.length);
 }
 
-/** The agent's verdict file, tolerant of a sloppy writer. → { verdict, reasons[], fixes[], question, checked[], untested[] }
- *  untested: screens or games the environment could not load, judged on the evidence of the others. */
+// Everything under src/ and public/ counts, text included, except tests and type declarations; so does the CSS build
+// (postcss.config.*, which holds Tailwind). Backend text reaches the player through a few response keys.
+const SCREEN_RE = /^((src|public)\/|postcss\.config\.)/;
+const NOT_SCREEN_RE = /\.d\.ts$|\.(test|spec)\.[cm]?[jt]sx?$|\/__tests__\//;
+const BACKEND_RE = /^backend\/.*\.py$/;
+const BACKEND_TEST_RE = /\/(tests?\/|tests?\.py$|test_[^/]*\.py$|conftest\.py$)/;
+// a text next to error, detail, message or label: `"error": "…"`, `detail="…"`, `BAN_MESSAGE = (f"…"`
+const TEXT_RE = [
+  /(["'])(?:error|detail|message|label)\1\s*:[^,}"']*["']+[^"',})\s]/,
+  /\b\w*(?:error|detail|message|label)\w*\s*(?::\s*\w+\s*)?=(?!=)[^,"']*["']+[^"',)}\s]/i,
+];
+const changesText = (c) => [...(c.added || []), ...(c.removed || [])].some((l) => !/^\s*#/.test(l) && TEXT_RE.some((re) => re.test(l)));
+
+/**
+ * Does the diff change what a player can see? Read from the diff, never from the verdict.
+ * @param {string[]} files
+ * @param {import("./diff-read.mjs").FileChange[]|null} [changes] needed for the backend's texts; PIPELINE.md §17 names what is not seen
+ */
+export const changesScreen = (files, changes = null) => norm(files).some((f) => SCREEN_RE.test(f) && !NOT_SCREEN_RE.test(f))
+  || (changes || []).some((c) => BACKEND_RE.test(c.path) && !BACKEND_TEST_RE.test(c.path) && changesText(c));
+
+/** The design part of a verdict: { verdict: "pass"|"fail", weakest, line }, or null when any part is missing or unknown. */
+function readDesign(raw) {
+  const d = raw && typeof raw === "object" ? raw : {};
+  const text = (x) => (typeof x === "string" ? x.replace(/\s+/g, " ").trim() : "");
+  const [weakest, line] = [text(d.weakest), text(d.line)];
+  return ["pass", "fail"].includes(d.verdict) && weakest && line ? { verdict: d.verdict, weakest, line } : null;
+}
+
+// Where the design line goes in what he receives. The reason always wins: the line comes after it, and only when all of
+// it fits in what the report shows of an item (report-format.mjs itemText). A reason that quotes an exact text is what
+// class 6 compares a row with later (offeredTexts), so nothing is added to it and the line itself holds no quotes.
+const WHY_SHOWN = 240;
+const withDesign = (why, design) => {
+  if (!design || /with the offered text:/i.test(why) || offeredTexts(why).length) return why;
+  const line = design.line.replace(/(\w)'(?=\w)/g, "$1’").replace(/["'“”]/g, "").replace(/[.\s]+$/, "");
+  const all = `${why}${/[.?!…]$/.test(why) ? "" : "."} Design: ${line}.`;
+  return all.length <= WHY_SHOWN ? all : why;
+};
+
+/** The agent's verdict file, tolerant of a sloppy writer. → { verdict, reasons[], fixes[], question, checked[], untested[], design }
+ *  untested: screens or games the environment could not load, judged on the evidence of the others. design: readDesign(). */
 export function readVerdict(raw) {
   const v = raw && typeof raw === "object" ? raw : {};
   const verdict = ["approve", "reject", "needs-owner"].includes(v.verdict) ? v.verdict : null;
   const list = (x) => (Array.isArray(x) ? x.map((s) => String(s).trim()).filter(Boolean) : x ? [String(x).trim()] : []);
-  return { verdict, reasons: list(v.reasons), fixes: list(v.fixes), question: String(v.question || "").trim(), checked: list(v.checked), untested: list(v.untested) };
+  return { verdict, reasons: list(v.reasons), fixes: list(v.fixes), question: String(v.question || "").trim(), checked: list(v.checked), untested: list(v.untested), design: readDesign(v.design) };
 }
 
 const UNTESTED_MIN_CHECKED = 3; // screens or games proven before the rest may be judged from them
@@ -98,21 +140,28 @@ const UNTESTED_MIN_CHECKED = 3; // screens or games proven before the rest may b
  */
 export function decide({ files, verdict, round, maxRounds = 3, ownerDecision = null, changes = null, scope = null, approved = null, offered = "", checkCard = false }) {
   // both readings of the diff count: a path only one of them saw is still judged
-  const hits = ownerOnlyHits([...new Set([...norm(files), ...norm((changes || []).map((c) => c.path))])]);
+  const paths = [...new Set([...norm(files), ...norm((changes || []).map((c) => c.path))])];
+  const hits = ownerOnlyHits(paths);
   const result = (action, trailer, promotable, why, more = {}) => ({ action, trailer, promotable, why, fixes: [], hits, classes: [], advisories: [], ...more });
-  const hold = (why, more) => result("hold", null, false, why, more);
+  const v = readVerdict(verdict);
+  // what he receives ends with the agent's own design verdict, in one line
+  const hold = (why, more) => result("hold", null, false, withDesign(why, v.design), more);
   // his approval ships to dev; a change to a surface only he clears then waits there for his own promote (promotable())
   const on = contentHits(changes);
   const his = hits.length + on.length > 0;
   if (ownerDecision === "approved") return result("ship", "owner", !his, his ? "approved by Stefan; it reaches production when he promotes" : "approved by Stefan");
-  const v = readVerdict(verdict);
   // no verdict means the review did not happen: never ship on that
   if (!v.verdict) return hold("the owner review left no readable verdict");
   if (v.verdict === "needs-owner") return hold(v.question || v.reasons[0] || "the owner review asked for Stefan", { fixes: v.fixes });
-  if (v.verdict === "reject") {
-    const fixes = v.fixes.length ? v.fixes : v.reasons;
-    if (round < maxRounds) return result("fix", null, false, v.reasons[0] || "rejected by the owner review", { fixes });
-    return hold(`rejected ${round} times by the owner review: ${v.reasons[0] || "see the card"}`, { fixes });
+  // the design verdict comes before every other reason to hold: he is not shown a screen the agent would send back
+  const screen = v.verdict === "approve" && changesScreen(paths, changes);
+  if (screen && !v.design) return hold("the owner review approved a change to the screen without a readable design verdict");
+  const failed = screen && v.design.verdict === "fail";
+  if (v.verdict === "reject" || failed) {
+    const reasons = failed ? [v.design.weakest] : v.reasons; // the reasons of an approval are not what is wrong
+    const fixes = v.fixes.length ? v.fixes : reasons;
+    if (round < maxRounds) return result("fix", null, false, reasons[0] || "rejected by the owner review", { fixes });
+    return hold(`rejected ${round} times by the owner review: ${reasons[0] || "see the card"}`, { fixes });
   }
   if (on.length) return hold(`ready, but it ${on[0].why} (${on[0].files.join(", ")})`, { hits: [...hits, ...on] });
   if (v.untested.length) {

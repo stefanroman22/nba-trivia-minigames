@@ -83,6 +83,11 @@ nobody but the owner sees whether the sum moves the product toward its goal, whi
 - Marketing: the newest report under `docs/marketing/reports/` and `docs/marketing/README.md`.
 - Testers: the newest smoke results (`docs/testers/README.md` says where they are kept).
 - Checkers: the cards whose title starts with `[check-bug]`.
+- Your design verdicts and his: `docs/team/design-verdicts.json` (`node scripts/team/design-agreement.mjs` prints its
+  rate), and the tickets he answered this week that carry your verdict. The gate writes it on the ticket as a comment
+  `Design: <pass|fail>: <line>`; find them with
+  `git grep -lE '"text":"Design: (pass|fail): ' origin/team-state -- "tickets/*.log.jsonl"`. In that log, your verdict is
+  the last such comment before a `decision` line, and his answer is that `decision` line: `decision` and `note`.
 - The owner's standing direction: `docs/team/OWNER_PROFILE.md`, `docs/games/MASTER_PLAN.md`, CLAUDE.md.
 
 ## What to judge
@@ -96,7 +101,24 @@ nobody but the owner sees whether the sum moves the product toward its goal, whi
 3. **Is your own gate too loose or too strict?** A card you approved that later produced a bug card or
    that Stefan sent back is a miss: find what evidence you lacked and propose the one change to
    `owner-review` that would have caught it. More than one hold in three cards is too strict.
-4. **What should be next?** At most three themes for the coming week, each tied to evidence.
+4. **Does your design eye agree with his?** Put your verdict next to his answer for each row and each ticket above;
+   a ticket that is also a row counts once. The word after `Design:` is your verdict; his "approved" is a yes,
+   "changes" a no when his note is about how the screen looks or reads; the note counts above the word ("changes" with
+   "ship it" is a yes). An answer about something else (money, legal text, scope, "not now") is not
+   counted. Count agreements and misses, and for each miss name what you did not see. No new answer this week: say so
+   and repeat the last rate.
+5. **What should be next?** At most three themes for the coming week, each tied to evidence.
+
+## The design lesson (every week)
+- **Rules.** From the misses, at most three changes to `docs/team/DESIGN_SENSE.md`: a rule or example added or
+  corrected. The guide stays under 200 lines, so a new example replaces the weakest one. An example is a card he
+  really answered, never one you judged alone. Put them together in one of the five Backlog cards below, with the
+  exact old and new text and the rows for this week's tickets to add to `docs/team/design-verdicts.json`; you never
+  edit either file yourself. No miss, no card.
+- **One site.** Study one well-designed daily game or sports site, a different one from the last notes, and take one
+  idea worth proposing. Take the principle ("the result is readable before the first scroll"), never its look, art
+  or wording, and cite the page. It goes in the note's themes as one line; it becomes a card only when it also
+  serves a theme.
 
 ## What you may do
 - File at most five cards in Backlog, in the ticket format of `docs/team/PROMPT_STANDARD.md`:
@@ -112,8 +134,10 @@ Write `docs/team/direction/<YYYY-MM-DD>.md`, at most 60 lines, in this order:
 1. **Decisions for Stefan** (0–3). Each: the question, your recommendation, what it costs to wait.
    Money, legal, ads, feel and question data always land here.
 2. **Where the product stands**: three lines, with the numbers that back them.
-3. **Team health**: one line per team, plus your own approval/hold/miss counts.
-4. **Next week's themes** and the cards you filed (titles and links).
+3. **Team health**: one line per team, plus your own approval/hold/miss counts and `design: agreement N of M`
+   (one line, with the misses named).
+4. **Next week's themes**, the one idea from the site you studied (with its link), and the cards you filed (titles
+   and links).
 5. **What I could not see**: sources that were missing or stale.
 
 Then, for each entry of section 1 (and only then), one inbox item so it reaches him in the next report: a JSON file

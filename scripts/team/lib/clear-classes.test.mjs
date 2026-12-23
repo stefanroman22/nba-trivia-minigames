@@ -10,7 +10,7 @@ import { decide, ownerOnlyHits, promotable } from "./owner-rules.mjs";
 const load = (name) => JSON.parse(readFileSync(new URL(`./fixtures/clears/${name}.json`, import.meta.url), "utf8"));
 const scopes = load("scopes");
 const class6 = load("class6");
-const approve = { verdict: "approve", reasons: [], checked: ["390x844", "1100 wide", "tests"] };
+const approve = { verdict: "approve", reasons: [], checked: ["390x844", "1100 wide", "tests"], design: { verdict: "pass", weakest: "the title", line: "Good enough" } };
 const gate = (changes, o = {}) => decide({ files: changes.map((c) => c.path), verdict: approve, round: 1, changes, ...o });
 const classesOf = (d) => [...new Set(d.classes.map((c) => c.class))];
 

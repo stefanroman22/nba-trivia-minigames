@@ -65,6 +65,40 @@ Then check the card against the rejection list in your agent file, and each "Don
 evidence. A UI change with no screenshot of the changed screen at phone size has not been shown to
 work: reject and ask for the screenshot (a `flow` QA assertion produces one).
 
+### The design pass
+For every card that changes what a player sees, text included. The question is whether the screen got
+**better**, not only whether it is correct. The gate reads from the diff whether it applies: with any file
+under `src/` or `public/` (tests and type declarations aside), `postcss.config.*`, or a changed backend line with
+a text for `error`, `detail`, `message` or `label`, an `approve` without the complete `design` object is held. Fill
+it for those cards too when you find that nothing visible changed. A visible change the gate cannot see
+(PIPELINE §17) gets the same pass.
+
+1. Read `docs/team/DESIGN_SENSE.md`: what he liked and what he sent back on this site.
+2. Look at the changed screen before and after, at 360, 390 and 1280 wide, in every state the card changes. Use the
+   screenshots in `<qa>` first. Take what is missing yourself, into `<qa>/design/` (these pictures are the
+   one thing you write besides the JSON):
+   - a short script with `launchBrowser` from `scripts/qa-browser.mjs`, run from the repository root and
+     deleted afterwards;
+   - after = `<wt>`. Before = a throwaway worktree of the card's base commit (`baseSha` in `<run>/state.json`):
+     `git worktree add --detach <wt>-before <baseSha>`, with its dependencies set up as the `team-run` skill does
+     for a card's worktree. Never start a server in the main checkout: the other lane uses it too. This add, and
+     `git worktree remove --force <wt>-before` when you are done (also after a failure), are the only git commands
+     you run;
+   - each on a free port that is not 5173, 8000, 4000 or one of the `qaPorts` in `.claude/team/config.json`,
+     against a local Django with test data. Start them the way the servers block of `scripts/team/qa.mjs` does
+     (its environment, `next` called directly), with both origins in `CORS_ALLOWED_ORIGINS`. Never `npm run dev`:
+     it can fall back to the deployed backend;
+   - stop the servers you started, and only those, before you remove the worktree.
+3. Name the weakest thing on the screen after the change. There always is one; "nothing" is not an answer.
+4. Decide. `pass`: say why it is good enough as it is. `fail`: the screen is not better than before, or its
+   weakest thing is one he would send back. Then the card's verdict is `reject`, and `fixes` holds one
+   concrete improvement (where, what, by how much) within the card's scope. New colours, new fonts, motion
+   timings and a redesign of the screen are not improvements you may ask for.
+
+A screen you could not capture gets no `pass` from memory or from the code: `reject` naming the missing
+picture, or `needs-owner` with the reason when no environment can show it. For class 5, judge the screens
+that do load and say in `line` which ones you saw.
+
 Write `<run>/owner-review.json`:
 
 ```json
@@ -75,12 +109,22 @@ Write `<run>/owner-review.json`:
   "question": "only for needs-owner: the one decision he has to make, with the options",
   "checked": ["what you verified and from which evidence"],
   "notChecked": ["what you could not judge (motion feel, a real device, production data)"],
-  "untested": ["class 5 only: screens or games the environment could not load; otherwise empty"]
+  "untested": ["class 5 only: screens or games the environment could not load; otherwise empty"],
+  "design": {
+    "verdict": "pass | fail",
+    "weakest": "the weakest thing on the screen after the change, and where",
+    "line": "Good enough: <why> | Not good enough: <why>"
+  }
 }
 ```
 
+Leave `design` out only when the design pass does not apply or you could not capture the screen. Fill it with
+`reject` and `needs-owner` too: when the card is held, Stefan reads `line` after the reason, but only when both fit
+in 240 characters and the reason quotes no exact text. Keep it under 100 characters, in plain words, and start it with "Good enough:" or "Not good enough:" (the gate also writes your verdict and this line on the ticket, where the weekly review counts them).
+
 - `approve`: every "Done when" line has evidence (class 5 excepted, as above), nothing on the rejection
-  list applies, and the card needs no decision that is still his. `fixes` is empty.
+  list applies, the design pass is a `pass` (when it applies), and the card needs no decision that is still
+  his. `fixes` is empty.
 - `reject`: at least one concrete `fixes` line. Keep to what he would send back; a code-style remark is
   the code reviewer's business, not yours. This is review `round` of at most three (the orchestrator
   tells you the round): in round 3 list everything still open, because the card goes to him next.

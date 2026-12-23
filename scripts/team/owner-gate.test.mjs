@@ -1,6 +1,6 @@
 // node --test scripts/team/owner-gate.test.mjs — owner-gate.mjs from the review to the stamp, on throwaway
 // repositories. The scripts are copied into a temporary root (its run dirs, not this checkout's) next to a stand-in for
-// scripts/security/lib/advisory.mjs, so no test reaches GitHub.
+// scripts/security/lib/advisory.mjs, and the board is a plain directory (BOARD_DIR), so no test reaches GitHub.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -17,11 +17,13 @@ const fixture = (n) => JSON.parse(readFileSync(path.join(HERE, `scripts/team/lib
 const ADVISORY = "GHSA-2345-6789-cfgh";
 const DESCRIPTION = "## 1. [MEDIUM] Vulnerable dependencies\n### Affected files\n- `package-lock.json` — semver@7.7.2: an advisory [medium, confidence 8, fp 0123456789abcdef]\n";
 const APPROVE = { verdict: "approve", reasons: [], checked: ["tests"] };
+const DESIGN = { verdict: "pass", weakest: "the score line", line: "Good enough: one clear number and nothing moved" };
+const APPROVE_SCREEN = { ...APPROVE, design: DESIGN };
 
 function setup(card = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "owner-gate-"));
   const [root, repo] = [path.join(dir, "root"), path.join(dir, "repo")];
-  for (const p of ["scripts/lib", "scripts/team", "scripts/seo/lib/seo-paths.mjs", ".claude/team/config.json"]) {
+  for (const p of ["scripts/lib", "scripts/team", "scripts/board.mjs", "scripts/check-core/lib", "scripts/seo/lib/seo-paths.mjs", ".claude/team/config.json"]) {
     mkdirSync(path.dirname(path.join(root, p)), { recursive: true });
     cpSync(path.join(HERE, p), path.join(root, p), { recursive: true });
   }
@@ -36,12 +38,16 @@ function setup(card = {}) {
   const review = (v) => run("owner-review.json", JSON.stringify(v));
   const setCard = (more) => run("card.json", JSON.stringify({ id: "t-1", title: "A card", spec: "", target: "dev", ...more }));
   setCard(card);
+  const boardDir = path.join(dir, "board");
+  const board = (...a) => spawnSync(process.execPath, [path.join(root, "scripts/board.mjs"), ...a], { encoding: "utf8", env: { ...process.env, BOARD_DIR: boardDir } }).stdout.trim();
   const gate = (args, env = {}) => {
-    const r = spawnSync(process.execPath, [path.join(root, "scripts/team/owner-gate.mjs"), ...args, "--repo", repo], { encoding: "utf8", env: { ...process.env, SECURITY_ADVISORY_READ_TOKEN: "read-only", ...env } });
+    const r = spawnSync(process.execPath, [path.join(root, "scripts/team/owner-gate.mjs"), ...args, "--repo", repo], { encoding: "utf8", env: { ...process.env, BOARD_DIR: boardDir, SECURITY_ADVISORY_READ_TOKEN: "read-only", ...env } });
+    assert.equal(r.status, args[0] === "stamp" && !JSON.parse(r.stdout).ok ? 1 : 0, r.stderr);
     assert.ok(r.stdout.trim(), r.stderr);
     return JSON.parse(r.stdout);
   };
-  return { repo, git, write, commit, review, gate, card: setCard, done: () => rmSync(dir, { recursive: true, force: true }) };
+  const needsYou = () => JSON.parse(readFileSync(path.join(root, ".team/needs-you-card.json"), "utf8"));
+  return { repo, git, write, commit, review, gate, needsYou, board, boardDir, card: setCard, done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
 const lockOf = (n) => fixture(n).changes.find((c) => c.path === "package-lock.json");
@@ -128,18 +134,18 @@ test("the daily reload case: approved with the privacy row he was offered ships 
     t.git("checkout", "-q", "dev");
     work();
     t.write(page.path, page.after);
-    t.review(APPROVE);
+    t.review(APPROVE_SCREEN);
     const out = t.gate(["card", "--base", base]);
     assert.deepEqual([out.action, out.clearedBy, out.promotable, out.classes], ["ship", "owner", false, [`same-as-approved (offered-row): ${page.path}`]], out.why);
     t.write(page.path, page.after.replace(page.added[0], `${page.added[0]}\n          <p>We also share it with partners.</p>`));
-    t.review(APPROVE);
+    t.review(APPROVE_SCREEN);
     const more = t.gate(["card", "--base", base]);
     assert.deepEqual([more.action, more.clearedBy], ["hold", null]);
     assert.match(more.why, /legal/);
     // "B: ship without the row": intake passes no offered text, so the same row is not his and what he saw still is
     t.card({ held: { ...held, note: "B: ship without the row", offered: "" } });
     t.write(page.path, page.after);
-    t.review(APPROVE);
+    t.review(APPROVE_SCREEN);
     const anyway = t.gate(["card", "--base", base]);
     assert.deepEqual([anyway.action, anyway.clearedBy], ["hold", null]);
     assert.match(anyway.why, /legal/);
@@ -187,8 +193,74 @@ test("a card without an owner-only file ships as before", () => {
     t.write("a.txt", "a\n");
     const base = t.commit("base");
     t.write("src/x.ts", "export const x = 1;\n");
-    t.review(APPROVE);
+    t.review(APPROVE_SCREEN);
     const out = t.gate(["card", "--base", base]);
     assert.deepEqual([out.action, out.clearedBy, out.promotable, out.classes], ["ship", "agent", true, []]);
+  } finally { t.done(); }
+});
+
+test("a screen change approved without a design verdict does not ship and cannot be stamped", () => {
+  const t = setup();
+  try {
+    t.write("a.txt", "a\n");
+    const base = t.commit("base");
+    t.write("src/views/Landpage.tsx", "export const title = \"Play today\";\n");
+    t.review(APPROVE);
+    const out = t.gate(["card", "--base", base]);
+    assert.deepEqual([out.action, out.clearedBy, out.promotable], ["hold", null, false]);
+    assert.match(out.why, /without a readable design verdict/);
+    t.commit("feat: title");
+    const stamped = t.gate(["stamp", "card", "--onto", base]);
+    assert.equal(stamped.ok, false);
+    assert.match(stamped.why, /no owner review cleared this card/);
+    assert.doesNotMatch(t.git("show", "-s", "--format=%B", "HEAD"), /Owner-Review/);
+  } finally { t.done(); }
+});
+
+test("a failed design verdict is a fix round; what he is sent when a card is held ends with the design line", () => {
+  const t = setup();
+  try {
+    t.write("a.txt", "a\n");
+    const base = t.commit("base");
+    t.write("src/app/privacy/page.tsx", "export default () => null;\n");
+    t.review({ ...APPROVE, design: { ...DESIGN, verdict: "fail" } });
+    const fix = t.gate(["card", "--base", base]);
+    assert.deepEqual([fix.action, fix.fixes, fix.needsYou], ["fix", ["the score line"], undefined]);
+    t.review(APPROVE_SCREEN);
+    const out = t.gate(["card", "--base", base]);
+    assert.equal(out.action, "hold");
+    assert.match(t.needsYou().why, /^ready, but it changes legal text or consent.*\. Design: Good enough: one clear number and nothing moved\.$/);
+  } finally { t.done(); }
+});
+
+test("each design verdict is on the ticket once per run, and a board that cannot be written changes nothing", () => {
+  const t = setup();
+  try {
+    const body = path.join(t.repo, "..", "body.md");
+    writeFileSync(body, "## Goal\nx\n");
+    const { id } = JSON.parse(t.board("create-card", "A card", "--body-file", body));
+    t.card({ id });
+    const comments = () => readFileSync(path.join(t.boardDir, `tickets/${id}.log.jsonl`), "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((l) => l.kind === "comment").map((l) => [l.by, l.text]);
+    t.write("a.txt", "a\n");
+    const base = t.commit("base");
+    t.write("src/app/privacy/page.tsx", "export default () => null;\n");
+    const bad = { ...DESIGN, verdict: "fail", line: 'Not good enough: "Play"\n is hidden' };
+    t.review({ ...APPROVE, design: bad });
+    assert.equal(t.gate(["card", "--base", base]).action, "fix");
+    // a reason that quotes an exact text carries no design line: the ticket still does
+    t.review({ ...APPROVE_SCREEN, verdict: "needs-owner", question: 'Add "Until the game ends"?' });
+    assert.doesNotMatch(t.gate(["card", "--base", base]).why, /Design:/);
+    t.review(APPROVE); // no design verdict: nothing to record
+    t.gate(["card", "--base", base]);
+    const both = [["pipeline", 'Design: fail: Not good enough: "Play" is hidden'], ["pipeline", `Design: pass: ${DESIGN.line}`]];
+    assert.deepEqual(comments(), both);
+    assert.doesNotMatch(t.board("get-spec", id), /Design:/);
+
+    rmSync(path.join(t.repo, "src"), { recursive: true });
+    t.write("src/x.ts", "export const x = 1;\n");
+    t.review(APPROVE_SCREEN);
+    const out = t.gate(["card", "--base", base], { BOARD_DIR: body }); // a file, not a directory
+    assert.deepEqual([out.action, out.clearedBy, out.promotable, out.why], ["ship", "agent", true, "approved by the owner review"]);
+    assert.deepEqual(comments(), both);
   } finally { t.done(); }
 });

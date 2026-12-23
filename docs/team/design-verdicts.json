@@ -1,0 +1,192 @@
+{
+  "about": "The owner agent's design verdict next to the owner's answer. These first ten rows are retrospective: the build engine wrote its verdicts on 2026-12-23, before it opened his answers, for the ten most recently decided cards whose held version changes something a player can see.",
+  "limits": [
+    "None of the ten is fully blind: the git log used to find the cards also showed which ones shipped later (blindNote per row).",
+    "He approved all ten judged versions, so the rate proves little: always answering \"approve\" would score 10 of 10.",
+    "Three of the ten rows had nothing visible to weigh by their own text (9d312898 footer link with ads off, ad4ae128 ad map with ads off, 3d3cdc44 player index), while four other cards with nothing visible were left out. Without those three the agreement is 6 of 7 (always approving: 7 of 7).",
+    "Three of the cards had an earlier version he sent back (streak, reload, privacy policy). Those versions are not rows: his answer was already known when two of them were found again, and the third is gone.",
+    "He judged most of these from a text summary, without pictures (he asked for pictures on 2026-12-22), so a yes is not always a yes to the look."
+  ],
+  "rows": [
+    {
+      "ticket": "t-20261221-marketing-vercel-web-analytics",
+      "commit": "b9ba2cd0",
+      "decided": "2026-12-23T14:01:46Z",
+      "agent": {
+        "verdict": "pass",
+        "line": "Text only: the new lines sit where a reader looks for them and keep the page's existing list, table and paragraph styles",
+        "weakest": "The Privacy Policy grows by one more long paragraph"
+      },
+      "his": {
+        "answer": "yes",
+        "note": "Ship all four (this card was one of the four)"
+      },
+      "basis": "screenshots",
+      "basisNote": "screenshots (after at 360/390/1280; before from the diff)",
+      "blind": false,
+      "blindNote": "not blind: the git log I used to find the cards also showed a later non-\"wip\" commit of the same card, so I knew it shipped in some form; his decision and note on this version were not read"
+    },
+    {
+      "ticket": "t-20261209-daily-streak-for-guests-too-with-a",
+      "commit": "fcee4c61",
+      "decided": "2026-12-23T14:01:43Z",
+      "agent": {
+        "verdict": "pass",
+        "line": "One quiet line under the score and one in the hero, same type as its neighbours, nothing moves and nothing shows without a streak",
+        "weakest": "On a phone the home line ends right beside the floating feedback button"
+      },
+      "his": {
+        "answer": "yes",
+        "note": "Ship all four (this card was one of the four). An earlier version was sent back on 2026-12-23: \"Ship with streak count\""
+      },
+      "basis": "screenshots",
+      "basisNote": "screenshots",
+      "blind": false,
+      "blindNote": "not blind: the git log I used to find the cards also showed a later non-\"wip\" commit of the same card, so I knew it shipped in some form; his decision and note on this version were not read"
+    },
+    {
+      "ticket": "t-20261207-daily-games-a-reload-must-not-cost-the",
+      "commit": "642e1bf5",
+      "decided": "2026-12-23T12:52:15Z",
+      "agent": {
+        "verdict": "pass",
+        "line": "After a reload the same board comes back at once in its final colours instead of a lost day; no new furniture on the screen",
+        "weakest": "The button still says Play, so nothing tells the player a saved board is waiting"
+      },
+      "his": {
+        "answer": "yes",
+        "note": "Ship all three (this card was one of the three)"
+      },
+      "basis": "screenshots",
+      "basisNote": "screenshots",
+      "blind": false,
+      "blindNote": "not blind: the git log I used to find the cards also showed a later non-\"wip\" commit of the same card, so I knew it shipped in some form; his decision and note on this version were not read"
+    },
+    {
+      "ticket": "t-20261221-marketing-privacy-policy-and-record-of",
+      "commit": "50617329",
+      "decided": "2026-12-23T11:58:26Z",
+      "agent": {
+        "verdict": "fail",
+        "line": "Cut the notice to one short line plus the link; the first screen should be the game, not the policy",
+        "weakest": "A five-line legal box is the first thing on the phone home page and pushes the hero and Play down by about 130 px"
+      },
+      "his": {
+        "answer": "yes",
+        "note": "yes. An earlier version was sent back on 2026-12-22: \"Yes A\", which asked for a shorter table row on phones"
+      },
+      "basis": "screenshots",
+      "basisNote": "screenshots",
+      "blind": false,
+      "blindNote": "not blind: the git log I used to find the cards also showed a later non-\"wip\" commit of the same card, so I knew it shipped in some form; his decision and note on this version were not read"
+    },
+    {
+      "ticket": "t-20261215-marketing-share-result-on-every-game-s",
+      "commit": "c0c583f6",
+      "decided": "2026-12-22T07:37:44Z",
+      "agent": {
+        "verdict": "pass",
+        "line": "Share sits between the two known buttons in the quiet style, on one row, and the primary stays Play again",
+        "weakest": "Three buttons are tight at 360 px"
+      },
+      "his": {
+        "answer": "yes",
+        "note": "Ship it - same as 3"
+      },
+      "basis": "screenshots",
+      "basisNote": "screenshots (Who Would Win end screen)",
+      "blind": false,
+      "blindNote": "not blind: the git log I used to find the cards also showed a later non-\"wip\" commit of the same card, so I knew it shipped in some form; his decision and note on this version were not read"
+    },
+    {
+      "ticket": "t-20261214-seo-rs-seo-geo-research-idea-how-to",
+      "commit": "2b9650dd",
+      "decided": "2026-12-22T07:37:42Z",
+      "agent": {
+        "verdict": "pass",
+        "line": "Plain, readable text below everything, the game itself does not move; lining it up with the stage would be the next step",
+        "weakest": "On desktop the block starts under the games list, not under the game it explains"
+      },
+      "his": {
+        "answer": "yes",
+        "note": "Approve"
+      },
+      "basis": "screenshots",
+      "basisNote": "screenshots",
+      "blind": false,
+      "blindNote": "not blind: the git log I used to find the cards also showed a later non-\"wip\" commit of the same card, so I knew it shipped in some form; his decision and note on this version were not read"
+    },
+    {
+      "ticket": "t-20261208-footer-privacy-and-cookie-settings",
+      "commit": "9d312898",
+      "decided": "2026-12-22T07:37:37Z",
+      "agent": {
+        "verdict": "pass",
+        "line": "No visible change with ads off, and the link does the same thing on every page once they are on",
+        "weakest": "Nothing visible to weigh: the link only shows with ads on"
+      },
+      "his": {
+        "answer": "yes",
+        "note": "Ship it - same as 3"
+      },
+      "basis": "diff only",
+      "basisNote": "diff only",
+      "blind": false,
+      "blindNote": "not blind: the git log I used to find the cards also showed a later non-\"wip\" commit of the same card, so I knew it shipped in some form; his decision and note on this version were not read"
+    },
+    {
+      "ticket": "t-20261208-ad-placement-map-as-a-design-rule-with",
+      "commit": "ad4ae128",
+      "decided": "2026-12-22T07:37:35Z",
+      "agent": {
+        "verdict": "pass",
+        "line": "Invisible while ads are off; when on, the clear space keeps the ad away from every control",
+        "weakest": "With ads on, an unfilled slot is a gap of about 580 px between the games and the leaderboard"
+      },
+      "his": {
+        "answer": "yes",
+        "note": "Ship it - same as 3"
+      },
+      "basis": "screenshots",
+      "basisNote": "screenshots (ads switched on locally, no ad loaded)",
+      "blind": false,
+      "blindNote": "not blind: the git log I used to find the cards also showed a later non-\"wip\" commit of the same card, so I knew it shipped in some form; his decision and note on this version were not read"
+    },
+    {
+      "ticket": "t-20261207-performance-player-index-out-of",
+      "commit": "3d3cdc44",
+      "decided": "2026-12-22T07:37:25Z",
+      "agent": {
+        "verdict": "pass",
+        "line": "The rail looks identical at all three widths with lighter pictures",
+        "weakest": "Nothing visible: the small list pictures look the same"
+      },
+      "his": {
+        "answer": "yes",
+        "note": "Ship it"
+      },
+      "basis": "screenshots",
+      "basisNote": "screenshots",
+      "blind": false,
+      "blindNote": "not blind (weak hint): no later commit of this card showed in the same git log, which hints that it did not ship as it was"
+    },
+    {
+      "ticket": "t-20261207-owner-legal-privacy-page-says-photo",
+      "commit": "5e038dd9",
+      "decided": "2026-12-22T07:36:47Z",
+      "agent": {
+        "verdict": "pass",
+        "line": "Shorter and true: the text drops the \"switched off until\" clauses",
+        "weakest": "None worth a change"
+      },
+      "his": {
+        "answer": "yes",
+        "note": "Ship the version that describes current status of app"
+      },
+      "basis": "screenshots",
+      "basisNote": "screenshots",
+      "blind": false,
+      "blindNote": "not blind: the git log I used to find the cards also showed a later non-\"wip\" commit of the same card, so I knew it shipped in some form; his decision and note on this version were not read"
+    }
+  ]
+}

@@ -437,7 +437,7 @@ const DEPENDENCY_RE = /^\s*\(\s*["'][a-z_]+["']\s*,\s*["']\d{4}_[a-z0-9_]+["']\s
 const LEGAL_PAGE_RE = /^src\/app\/(\([^/]+\)\/)*(privacy|terms|credits)\/.*\.tsx$/;
 const isNew = (c) => c.status === "A" && !c.special && !c.removed.length;
 /** The texts he was offered: what stands between quotes in the inbox item, at least 10 characters each, in order. */
-const offeredTexts = (offered) => [...String(offered || "").matchAll(/"([^"]{10,})"|“([^”]{10,})”|(?<!\w)'(.{10,}?)'(?!\w)/g)]
+export const offeredTexts = (offered) => [...String(offered || "").matchAll(/"([^"]{10,})"|“([^”]{10,})”|(?<!\w)'(.{10,}?)'(?!\w)/g)]
   .map((m) => m[1] ?? m[2] ?? m[3]);
 
 function renumbered(c, now, approved) {
