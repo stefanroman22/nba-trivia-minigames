@@ -226,6 +226,8 @@ export interface FetchResult {
    *  it. MiniGame sends it back unchanged with the run's log-session, so a run started before Paris
    *  midnight and finished after it is paid for the day it was started. */
   day?: string;
+  /** Daily games: the start failed because today's play is already used up. */
+  locked?: true;
 }
 
 /** A question's difficulty band (Tic-Tac-Toe: item [1] of the published question index). */

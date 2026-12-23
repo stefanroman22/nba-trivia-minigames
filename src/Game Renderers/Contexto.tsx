@@ -30,6 +30,7 @@ import { contextoShareText, shareResult } from "../utils/shareResult";
 import { CONTEXTO_MAX, contextoScore } from "../utils/gameScoring";
 import type { OnGameEnd, ContextoQuestion } from "../types/types";
 import { fadeIn } from "../motion/variants";
+import { clearDailyBoard, updateDailyGuesses } from "../utils/dailyResume";
 import "../styles/Contexto.css";
 
 export interface ContextoProps {
@@ -39,8 +40,12 @@ export interface ContextoProps {
   /** Closes the game and returns to idle — the in-place ScorePanel's "Close game".
    *  No "Play again": solo Contexto is once per day. */
   onClose?: () => void;
-  /** Solo daily run: the Paris day the server claimed. Its presence turns on the end panel's Share result. */
+  /** Solo daily run: the Paris day the server claimed (MiniGame via renderGame; never passed online, so it
+   *  alone gates both). It turns on the end panel's Share result, and the board is saved under it after
+   *  every guess (utils/dailyResume.ts). */
   day?: string;
+  /** Solo daily run resumed after a reload: the guessed player ids (as strings), in guess order. */
+  resumeGuesses?: string[];
   turn?: unknown;
   onTurnAction?: (a: unknown) => void;
 }
@@ -66,7 +71,7 @@ interface GuessEntry {
   elapsed_ms: number;
 }
 
-export default function Contexto({ gameInfo, onGameEnd, onClose, day }: ContextoProps) {
+export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGuesses }: ContextoProps) {
   // The round IS the question, however it arrived (fetched solo, dealt online).
   const question = gameInfo[0] as ContextoQuestion | undefined;
 
@@ -126,6 +131,33 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day }: Contexto
   const ready = !!(names?.length && lookup && rankById.size);
   const suggestions = useMemo(() => lookup?.suggestions ?? [], [lookup]);
 
+  // Solo daily board resumed after a reload: its saved guesses are rebuilt once the ranking and the names
+  // are in, during render (React's adjust-state-while-rendering pattern), so the board's first frame
+  // already lists them: no empty prompt, no row entrance, no count up of GUESSES (Rule 5.1). Ids the
+  // question does not rank (or its #1, which would mean a finished board) are dropped. `restoredFor` is
+  // the question they went into: the reset effect below leaves that board alone.
+  const [restorePending, setRestorePending] = useState(() => !!(day && resumeGuesses?.length));
+  const [restoredFor, setRestoredFor] = useState<ContextoQuestion[] | null>(null);
+  const [restoredIds, setRestoredIds] = useState<ReadonlySet<number>>(() => new Set());
+  if (restorePending && ready && lookup) {
+    const ids: number[] = [];
+    for (const raw of resumeGuesses ?? []) {
+      const pid = Number(raw);
+      const rank = rankById.get(pid);
+      if (rank == null || rank === 1 || ids.includes(pid)) continue;
+      ids.push(pid);
+    }
+    setRestorePending(false);
+    setRestoredFor(gameInfo);
+    setRestoredIds(new Set(ids));
+    setGuessedIds(new Set(ids));
+    setRows(
+      ids
+        .map((pid) => ({ pid, name: lookup.nameOf(pid) ?? String(pid), rank: rankById.get(pid) as number }))
+        .sort((a, b) => a.rank - b.rank),
+    );
+  }
+
   // Resolve a typed guess to { pid, name, rank }. Returns null for a name this
   // game doesn't recognize.
   const resolveGuess = (raw: string): { pid: number; name: string; rank: number } | null => {
@@ -150,8 +182,9 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day }: Contexto
     }).catch(() => { /* analytics only */ });
   };
 
-  // Fresh state whenever a new question arrives.
+  // Fresh state whenever a new question arrives (not over the resumed board of this very question).
   useEffect(() => {
+    if (restoredFor === gameInfo) return;
     clearTimers();
     pendingEndRef.current = null;
     setRows([]);
@@ -166,7 +199,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day }: Contexto
     endedRef.current = false;
     startRef.current = Date.now();
     guessLogRef.current = [];
-  }, [gameInfo]);
+  }, [gameInfo, restoredFor]);
 
   // Unmount: cancel pending work, deliver a result already decided (Close game
   // during the loader beat) and flush any un-sent guesses (abandoned sessions
@@ -193,6 +226,8 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day }: Contexto
   const endOnce = (finalScore: number, didWin: boolean, finalRows: GuessRow[]) => {
     if (endedRef.current) return;
     endedRef.current = true;
+    // A finished daily board (found or given up) is never resumable: its save goes now, before the loader.
+    if (day) clearDailyBoard("contexto");
     const end = () =>
       onGameEnd?.(finalScore, {
         inPlace: true,
@@ -258,6 +293,8 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day }: Contexto
     setGuessedIds((prev) => new Set(prev).add(pid));
     setRows((prev) => [...prev, { pid, name, rank }].sort((a, b) => a.rank - b.rank));
     setGuess("");
+    // Solo daily run: the board is saved after every guess, so a reload picks it up (endOnce clears it).
+    if (day) updateDailyGuesses("contexto", day, [...guessedIds, pid].map(String));
 
     if (rank === 1) {
       setWon(true);
@@ -304,7 +341,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day }: Contexto
     <GameFrame>
       <GameFrame.Status
         left={<GameFrame.Label>HOME IN BY SIMILARITY</GameFrame.Label>}
-        right={<GameFrame.Score value={guessedIds.size} label="GUESSES" />}
+        right={<GameFrame.Score value={guessedIds.size} from={restoredIds.size} label="GUESSES" />}
       />
 
       <GameFrame.Board>
@@ -337,7 +374,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day }: Contexto
             row mounts in its final place; rows have no exit, so popLayout doesn't change them.
             The prompt is only for a round in progress: once the round is solved or given up it fades. */}
         <AnimatePresence mode="popLayout" initial={false}>
-          {rows.length === 0 && !revealed && (
+          {rows.length === 0 && !revealed && !restorePending && (
             <motion.div key="empty" className="cx-empty" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
               <p className="cx-empty-title font-display">Name any player to begin.</p>
               <p className="cx-empty-sub">#1 is the secret. Green is close, red is cold.</p>
@@ -349,7 +386,8 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day }: Contexto
                 <motion.div
                   key={r.pid}
                   layout={!reduce}
-                  initial={reduce ? false : { opacity: 0, y: -6 }}
+                  // A row restored from the saved board is already there: only a new guess enters.
+                  initial={reduce || restoredIds.has(r.pid) ? false : { opacity: 0, y: -6 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.25 }}
                   className={`cx-row is-${color}${r.rank === 1 ? " is-win" : ""}`}
