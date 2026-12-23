@@ -65,7 +65,6 @@ class CustomUser(AbstractUser):
     streak_days = models.PositiveIntegerField(default=0, db_default=0)
     streak_best = models.PositiveIntegerField(default=0, db_default=0)
     streak_freezes = models.PositiveSmallIntegerField(default=1, db_default=1)
-    founding_member = models.BooleanField(default=False, db_default=False)
     # Moderation (users.strikes). Strikes never expire; the third one bans. `banned_at` is THE
     # ban switch: users.authentication.BanAwareJWTAuthentication refuses every request with a
     # 403 {"code": "account_banned"} while it is set, and banned accounts are hidden (leaderboard,

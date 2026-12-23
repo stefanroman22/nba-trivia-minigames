@@ -378,7 +378,7 @@ def _account(user):
         "streak_days": user.streak_days if awarding.streak_alive(user, cet_today()) else 0,
         "streak_best": user.streak_best,
         "streak_freezes": user.streak_freezes,
-        "founding_member": user.founding_member,
+        "founding_member": False,
         "terms_version": user.terms_version,
         "terms_accepted_at": _iso(user.terms_accepted_at),
     }

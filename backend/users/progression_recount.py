@@ -18,7 +18,7 @@ CET = ZoneInfo("Europe/Paris")
 # Founding Member = the account predates the ladder (Paris midnight, 2026-10-16).
 FOUNDING_CUTOFF = datetime.datetime(2026, 10, 16, tzinfo=CET)
 COUNTED_MODES = ("single", "match")
-FIELDS = ["active_days", "last_active_day", "founding_member", "rank", "streak_days", "streak_best"]
+FIELDS = ["active_days", "last_active_day", "rank", "streak_days", "streak_best"]
 
 
 def recount_progression(User, GameSession, today=None):
@@ -33,8 +33,6 @@ def recount_progression(User, GameSession, today=None):
             days = {finished_at.astimezone(CET).date() for finished_at in stamps}
             user.active_days = len(days)
             user.last_active_day = max(days) if days else None
-            if user.date_joined < FOUNDING_CUTOFF:
-                user.founding_member = True
             user.rank = rank_for(user.points, user.active_days)
             if user.last_active_day is not None and today - user.last_active_day <= datetime.timedelta(days=1):
                 user.streak_days = max(user.streak_days, 1)

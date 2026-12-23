@@ -77,7 +77,7 @@ def user_payload(request, user):
         "rank": user.rank,
         "points": user.points,
         # Progression (users.ranks / trivia.awarding). The frontend displays these; it never computes them.
-        "founding_member": user.founding_member,
+        "founding_member": False,
         "active_days": user.active_days,
         # A streak nobody can extend any more reads 0; the stored number waits for the next scoring game.
         "streak_days": user.streak_days if awarding.streak_alive(user, awarding.cet_today()) else 0,

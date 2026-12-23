@@ -1,5 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "python manage.py migrate --noinput && python manage.py createcachetable && python manage.py collectstatic --noinput && (python manage.py flushexpiredtokens || true)",
-  "regions": ["fra1"]
+  "buildCommand": "echo 'negative test of the upgrade check: nothing to build' && exit 1",
+  "regions": [
+    "fra1"
+  ],
+  "git": {
+    "deploymentEnabled": false
+  }
 }
