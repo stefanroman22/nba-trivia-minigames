@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-owner-legal-privacy-page-says-photo"
 title: "[owner · legal] Privacy page says photo upload is off, the profile offers it"
-status: "QA"
+status: "Done"
 priority: "P1"
 category: "frontend"
 difficulty: ""
@@ -14,8 +14,8 @@ branch: "team/owner-legal-privacy-page-says"
 commit: "ba5e72bcd8ae389e6bda65afed26a1c5bda944cb"
 model: "sonnet · medium"
 createdAt: "2026-12-07T08:36:05.491Z"
-updatedAt: "2026-12-22T10:05:42.555Z"
-doneAt: ""
+updatedAt: "2026-12-23T12:34:55.920Z"
+doneAt: "2026-12-23T12:34:55.920Z"
 ---
 ## Goal
 What the privacy page says about profile photos matches what the site does.

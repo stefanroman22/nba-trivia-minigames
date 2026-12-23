@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T12:34:54.341Z",
+  "updatedAt": "2026-12-23T12:34:55.920Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -75,25 +75,6 @@
       "model": "",
       "createdAt": "2026-12-07T08:36:01.612Z",
       "updatedAt": "2026-12-22T07:37:11.651Z",
-      "doneAt": ""
-    },
-    {
-      "id": "t-20261207-owner-legal-privacy-page-says-photo",
-      "title": "[owner · legal] Privacy page says photo upload is off, the profile offers it",
-      "status": "QA",
-      "priority": "P1",
-      "category": "frontend",
-      "difficulty": "",
-      "target": "dev",
-      "source": "site-review 2026-12-07 S-11",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/owner-legal-privacy-page-says",
-      "commit": "ba5e72bcd8ae389e6bda65afed26a1c5bda944cb",
-      "model": "sonnet · medium",
-      "createdAt": "2026-12-07T08:36:05.491Z",
-      "updatedAt": "2026-12-22T10:05:42.555Z",
       "doneAt": ""
     },
     {
@@ -1254,6 +1235,25 @@
       "createdAt": "2026-12-23T12:17:41.838Z",
       "updatedAt": "2026-12-23T12:17:41.838Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261207-owner-legal-privacy-page-says-photo",
+      "title": "[owner · legal] Privacy page says photo upload is off, the profile offers it",
+      "status": "Done",
+      "priority": "P1",
+      "category": "frontend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "site-review 2026-12-07 S-11",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/owner-legal-privacy-page-says",
+      "commit": "ba5e72bcd8ae389e6bda65afed26a1c5bda944cb",
+      "model": "sonnet · medium",
+      "createdAt": "2026-12-07T08:36:05.491Z",
+      "updatedAt": "2026-12-23T12:34:55.920Z",
+      "doneAt": "2026-12-23T12:34:55.920Z"
     },
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
