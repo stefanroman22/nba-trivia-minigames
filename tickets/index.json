@@ -1,25 +1,6 @@
 {
-  "updatedAt": "2026-12-23T12:34:20.395Z",
+  "updatedAt": "2026-12-23T12:34:54.341Z",
   "tickets": [
-    {
-      "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
-      "title": "UI: Online Tic-Tac-Toe: the decided board and You win! / Draw! banner is replaced by the results at once (+3)",
-      "status": "QA",
-      "priority": "P1",
-      "category": "frontend",
-      "difficulty": "standard",
-      "target": "dev",
-      "source": "migrated 2026-12-07, was ui-check fp:c97e4ae4239a,1f93576360b3,0a9ca32af74c,faa7eb801d7c ids:UIC-20261101-0226-001,UIC-20261101-0226-003,UIC-20261101-0226-006,UIC-20261101-0226-007 run:20261101-0226",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 1,
-      "branch": "team/ui-online-tic-tac-toe-the",
-      "commit": "b91f060c26c0f870ca773871b1d48a0134cef8b9",
-      "model": "sonnet · medium",
-      "createdAt": "2026-12-07T08:35:37.585Z",
-      "updatedAt": "2026-12-22T09:37:31.905Z",
-      "doneAt": ""
-    },
     {
       "id": "t-20261207-performance-cache-public-api-responses",
       "title": "[declined] Performance: cache public API responses at the CDN",
@@ -1273,6 +1254,25 @@
       "createdAt": "2026-12-23T12:17:41.838Z",
       "updatedAt": "2026-12-23T12:17:41.838Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
+      "title": "UI: Online Tic-Tac-Toe: the decided board and You win! / Draw! banner is replaced by the results at once (+3)",
+      "status": "Done",
+      "priority": "P1",
+      "category": "frontend",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "migrated 2026-12-07, was ui-check fp:c97e4ae4239a,1f93576360b3,0a9ca32af74c,faa7eb801d7c ids:UIC-20261101-0226-001,UIC-20261101-0226-003,UIC-20261101-0226-006,UIC-20261101-0226-007 run:20261101-0226",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 1,
+      "branch": "team/ui-online-tic-tac-toe-the",
+      "commit": "b91f060c26c0f870ca773871b1d48a0134cef8b9",
+      "model": "sonnet · medium",
+      "createdAt": "2026-12-07T08:35:37.585Z",
+      "updatedAt": "2026-12-23T12:34:54.341Z",
+      "doneAt": "2026-12-23T12:34:54.341Z"
     },
     {
       "id": "t-20261213-check-bug-gm-wordle-share-gm-contexto",
