@@ -1,7 +1,7 @@
 ---
 id: "t-20261222-every-answer-the-owner-gives-improves"
 title: "Every answer the owner gives improves the guidelines automatically"
-status: "To Do"
+status: "In progress"
 priority: "P1"
 category: "pipeline"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "opus · medium"
 createdAt: "2026-12-22T07:39:12.144Z"
-updatedAt: "2026-12-22T07:39:12.144Z"
+updatedAt: "2026-12-23T13:46:46.378Z"
 doneAt: ""
 ---
 ## Goal
