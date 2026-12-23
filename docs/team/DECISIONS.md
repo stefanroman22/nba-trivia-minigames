@@ -1598,3 +1598,22 @@ Decision: standard / opus / risk low, no design round, plan on sonnet. Close cal
 a wrong "small" answer lets a broken release through.
 Consequences: if the build or review shows the mapping cannot be pinned by tests, replan before adding rounds; the
 card that wires it into the gate is classified on its own.
+
+## 2026-12-23 — Design: live match check with two hidden test players (t-20261223-live-match-check-two-hidden-test)
+Context: a private-room match on the live site after every release and daily, by two accounts no player or statistic
+ever sees. Two held branches and another tab change `dev-ci.yml`; another tab changes `multiplayer_server/`.
+Decision 1, how the check is started after a release: a new `live-match.yml` listens with `workflow_run` to "Logic live
+probes" (which the promote job already dispatches after its 300 s wait) and to "Relay deploy", plus `push` to main,
+a daily cron and a manual run. Alternative: one more `gh workflow run` line in the promote job. It lost because that
+step is what the held branch `review/every-release-also-updates` rewrites, so the line would conflict with it, and
+`dev-ci.yml` and `relay-deploy.yml` now have no diff at all. Cost: a by-hand run of the probes also starts the match
+check, and a release that redeploys the relay is checked by the run after that deploy (the earlier one skips itself).
+Decision 2, a third-party request that is not a read (analytics, ads): aborted and noted, not a failure. Alternative:
+fail on every non-read, as the card's sentence reads literally. It lost because the request never leaves the browser
+either way, it cannot write our data, and a production-only beacon would alarm the owner about a healthy site. A
+non-read to the site, the API or the relay outside the allow-list still fails the check.
+Decision 3, where the relay reads the flag: in `findMatch`, from the token's cached `/api/me/` verdict (one hunk).
+Alternative: keep it on the socket in `onIdentified`. It lost because that is a second hunk inside the identify path
+(AUTH-11) of a file another tab is editing.
+Consequences: the hiding rule is `leaderboard.real_users()`; the column must be migrated before the code is promoted;
+a friend room's code can still be guessed while the test room is open (follow-up: a relay change outside this card).
