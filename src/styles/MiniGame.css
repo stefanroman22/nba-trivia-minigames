@@ -334,4 +334,5 @@
 .how-to-play-rules { margin: 0 0 10px; padding-left: 20px; list-style: decimal; font-size: 13.5px; color: var(--muted); line-height: 1.5; }
 .how-to-play-rules li::marker { color: var(--muted); }
 .how-to-play-rules li + li { margin-top: 6px; }
-.how-to-play-scoring { font-size: 13.5px; color: var(--muted); line-height: 1.5; margin: 0; }
+.how-to-play-more { font-size: 13.5px; color: var(--muted); line-height: 1.5; margin: 0 0 10px; }
+.how-to-play-more:last-child { margin-bottom: 0; }
