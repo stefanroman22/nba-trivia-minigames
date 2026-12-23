@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T12:35:06.681Z",
+  "updatedAt": "2026-12-23T12:35:08.127Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -781,25 +781,6 @@
       "doneAt": ""
     },
     {
-      "id": "t-20261218-security-weekly-scan-2026-12-18-4-new-4",
-      "title": "[security] Weekly scan 2026-12-18: 4 new (4 medium)",
-      "status": "QA",
-      "priority": "P1",
-      "category": "fullstack",
-      "difficulty": "",
-      "target": "dev",
-      "source": "security-check fp:2fa5bc83f2cf2ab9,522ef8d81f83f876,db782e9452f048b2,cc0a8b4fc625ead6 run:gh-50341278043",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "dev",
-      "commit": "f1de1e87e59d26eb65bd2aba1f3c20eb7af4ced1",
-      "model": "opus · medium",
-      "createdAt": "2026-12-18T16:48:50.274Z",
-      "updatedAt": "2026-12-23T12:12:30.541Z",
-      "doneAt": ""
-    },
-    {
       "id": "t-20261220-check-bug-g-a11y-01-g-a11y-01-runs-axe",
       "title": "[check-bug] G-A11Y-01: G-A11Y-01 runs axe on / while the leaderboard rows are still fading in (false color-co…",
       "status": "QA",
@@ -1102,6 +1083,25 @@
       "createdAt": "2026-12-23T12:17:41.838Z",
       "updatedAt": "2026-12-23T12:17:41.838Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261218-security-weekly-scan-2026-12-18-4-new-4",
+      "title": "[security] Weekly scan 2026-12-18: 4 new (4 medium)",
+      "status": "Done",
+      "priority": "P1",
+      "category": "fullstack",
+      "difficulty": "",
+      "target": "dev",
+      "source": "security-check fp:2fa5bc83f2cf2ab9,522ef8d81f83f876,db782e9452f048b2,cc0a8b4fc625ead6 run:gh-50341278043",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "dev",
+      "commit": "f1de1e87e59d26eb65bd2aba1f3c20eb7af4ced1",
+      "model": "opus · medium",
+      "createdAt": "2026-12-18T16:48:50.274Z",
+      "updatedAt": "2026-12-23T12:35:08.127Z",
+      "doneAt": "2026-12-23T12:35:08.127Z"
     },
     {
       "id": "t-20261216-check-bug-gm-contexto-perfect-gm",
