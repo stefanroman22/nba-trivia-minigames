@@ -1,7 +1,7 @@
 ---
 id: "t-20261208-footer-privacy-and-cookie-settings"
 title: "Footer 'Privacy and cookie settings' works on every page when ads are on"
-status: "To Do"
+status: "In progress"
 priority: "P2"
 category: "frontend"
 difficulty: ""
@@ -14,7 +14,7 @@ branch: "review/footer-privacy-and-cookie"
 commit: ""
 model: "opus · medium"
 createdAt: "2026-12-08T08:08:30.554Z"
-updatedAt: "2026-12-22T07:37:37.355Z"
+updatedAt: "2026-12-23T12:14:41.505Z"
 doneAt: ""
 ---
 ## Goal
