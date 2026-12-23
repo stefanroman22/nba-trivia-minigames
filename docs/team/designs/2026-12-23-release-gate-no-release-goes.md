@@ -3,6 +3,34 @@
 Date 2026-12-23 · base dev@f4ab8ea · brief `.team/run/release-gate-no-release-goes/brief.md` · held for the owner
 (`.github/`, the ship skill).
 
+## As built (2026-12-23)
+Where the build differs from the text below, this list is what is true.
+
+- **Two workflow files.** The gate is `release-gate-run.yml` (`workflow_call` only, `contents: read`: plan, checks,
+  verdict). `release-gate.yml` holds the triggers (`security-gate/**`, PRs to `main`) and posts the status. The run record
+  and inbox item come from `gate-report` in `dev-ci.yml`. GitHub refuses a called workflow that asks for more than its
+  caller grants, so one file with write jobs could not have been called read-only by the test run.
+- **Selection.** `MP-CLIPPED-*` is out (no such check in CHECKS.md; only a selftest has the name), `AC-GOOGLE-02` is in, and
+  an entry can have `gaps`: ids whose mere presence blocks (`GM-*-adapter`, a visible game the gate cannot play). The file
+  exports six names, not seven. `run.mjs` reads the list in one place (`JOBS`).
+- **`job` exits 1** when it blocks and the verdict job is red when the gate blocks, so a blocked run looks blocked.
+- **Whole families.** For `EVERY`, each documented id must have a result; one that is missing blocks (a `<placeholder>`
+  row is covered by its pattern only).
+- **Time-outs.** `gate-<id>.json` is written after each checker and before the retries, always in a state that blocks, and
+  uploaded with `always()`: a job that runs out of time still names what failed.
+- **Skip.** `gate-skip` reads its run record back from the board and fails without it. In `gate-report` the status is
+  required; the run record and the inbox item are best effort.
+- **Inbox title** is `Release blocked: checks failed on <sha7>`, without a count: the board finds an open item by its title.
+- **`main` ahead of `dev`.** The promotion stops when its merge commit would differ from the tested commit.
+- **Guards.** `scripts/release-gate/*.test.mjs` runs in the `lint` job of `dev-ci.yml` (a need of `promote`) and in the
+  pipeline's gate 1; `scripts/release-gate/` and `smoke-state.mjs` are owner-only (`gate` in `owner-rules.mjs`).
+- **One check fixed.** `MP-RES-01` scanned the resumed screen while its notice was still up; it now waits for the notice to
+  clear, and fails when it never does.
+- **Vercel and ci-test pushes.** The ignored build step skips building every branch except `main` and `dev`, but each push
+  still creates a deployment in both projects that counts against the daily limit. A commit with
+  `"git": { "deploymentEnabled": false }` in `vercel.json` and `backend/vercel.json` avoids it; the CI proof used such commits.
+- `node --test <directory>` does not work on Node 22: use `node --test scripts/release-gate/*.test.mjs`.
+
 ## 1. Decision summary
 Engine: mixed (opus for the workflows, the runner and the CI proof; sonnet for the selection, docs and skills).
 
@@ -21,7 +49,7 @@ Engine: mixed (opus for the workflows, the runner and the CI proof; sonnet for t
 - Dry mode is a push to a branch `ci-test/release-gate**` and nothing else. The brief assumed a dry dispatch option
   as well; it is not built: every input on the promotion dispatch is one more way to run a real promotion by
   mistake, and it could not be proven here without dispatching. To test dev without promoting:
-  `git push origin origin/dev:refs/heads/ci-test/release-gate-dev`.
+  `git push origin origin/dev:refs/heads/ci-test/release-gate-dev` (see "As built" for what that costs on Vercel).
 - Serial after the security gate, not parallel to it: the security gate may auto-fix dev, so the commit to test is
   known only when it ends. The gate itself adds about 15 minutes; dispatch-to-push is the security gate's time plus
   that. The 25-minute target is reported against real runs, not promised.
@@ -157,7 +185,7 @@ What cannot be gated in this diff, said plainly:
 ## 5. Risks
 | Risk | Prevention |
 |---|---|
-| A test run promotes, deploys or writes to the board | ci-test runs go through `functional-gate-test` only (read-only ceiling). `promote-pr`, `security-gate`, `promote` stay `workflow_dispatch`-only. `auto-promote.yml` listens to `branches: [dev]` and re-checks `origin/dev`. Vercel builds only main and dev; `relay-deploy.yml` runs on main only. `workflow.test.mjs` asserts each of these in the files. Never dispatch `dev-ci.yml` to test. |
+| A test run promotes, deploys or writes to the board | ci-test runs go through `functional-gate-test` only (read-only ceiling). `promote-pr`, `security-gate`, `promote` stay `workflow_dispatch`-only. `auto-promote.yml` listens to `branches: [dev]` and re-checks `origin/dev`. Vercel builds only main and dev (a push still creates a skipped deployment, see "As built"); `relay-deploy.yml` runs on main only. `workflow.test.mjs` asserts each of these in the files. Never dispatch `dev-ci.yml` to test. |
 | The gate passes because nothing ran (`--pass-with-no-tests`) | every pattern of a job must have at least one result, every literal id a non-skipped result; else `infra` and blocked |
 | A broken login fails 40 checks and the retries take an hour | `RETRY_CAP`: over 5 failing checks in a job, none is retried and the job is blocked. Stricter than the card, never weaker |
 | An `MP-` family added later runs in no job | `EVERY` + the coverage test against both CHECKS.md files |

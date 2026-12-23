@@ -58,6 +58,8 @@ test('the gate itself: read-only, no secret, only called', () => {
   assert.match(run.jobs.checks, /matrix: \$\{\{ fromJSON\(needs\.plan\.outputs\.matrix\) \}\}/);
   assert.match(run.jobs.verdict, /--jobs-result "\$JOBS_RESULT"/);
   assert.equal(key(run.jobs.verdict, 'if'), '${{ !cancelled() }}');
+  // a job that ran out of time still hands over what it knew (its file blocks: gate.test.mjs)
+  assert.match(run.jobs.checks, /name: The job's result\n\s+if: \$\{\{ always\(\) \}\}/);
 });
 
 test('release-gate.yml: hotfix branches and PRs to main; writes one commit status and nothing else', () => {
@@ -94,6 +96,12 @@ test('dev-ci.yml: the test run calls the gate read-only and only prints', () => 
   assert.equal(key(dev.jobs['promote-dry'], 'permissions'), '{}');
   assert.equal((dev.jobs['promote-dry'].match(/run:/g) || []).length, 1);
   assert.match(dev.jobs['promote-dry'], /- run: echo "/);
+});
+
+test('dev-ci.yml: these tests run in the lint job, which the promotion needs', () => {
+  assert.match(dev.jobs.lint, /^ {6}- run: node --test scripts\/release-gate\/\*\.test\.mjs$/m);
+  assert.equal(key(dev.jobs.lint, 'if'), '');
+  assert.match(key(dev.jobs.promote, 'needs'), /\[lint,/);
 });
 
 test('dev-ci.yml: the promotion needs the gate\'s pass on the scanned commit, or the owner\'s skip', () => {

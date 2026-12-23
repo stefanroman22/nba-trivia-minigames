@@ -94,8 +94,9 @@ jobs:
           JOB: ${{ matrix.id }}
           GATE_DATABASE_URL: ${{ matrix.postgres && 'postgres://postgres@localhost:5432/postgres' || '' }}
         run: node scripts/release-gate/run.mjs job "$JOB" --home "$RUNNER_TEMP/gate"
+      # always(), here and below: a job that ran out of time counts as cancelled, and its file names what had failed by then.
       - name: The job's result
-        if: ${{ !cancelled() }}
+        if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
           name: gate-${{ matrix.id }}
@@ -104,7 +105,7 @@ jobs:
           if-no-files-found: warn # no file: the verdict blocks the release
           overwrite: true # "Re-run failed jobs" replaces it
       - name: Logs and digests (7 days; no screenshots)
-        if: ${{ !cancelled() }}
+        if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
           name: release-gate-logs-${{ matrix.id }}-${{ github.run_attempt }}

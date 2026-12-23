@@ -60,6 +60,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      # what guards the promotion below: its condition, the skip, the push to main, and the release gate's own rules
+      - run: node --test scripts/release-gate/*.test.mjs
 
   security:
     name: Secret scan (gitleaks)
@@ -225,7 +227,8 @@ jobs:
       contents: read
 
   # The status on the tested commit, one run record, and one inbox item when the release is blocked, also when the gate
-  # broke halfway. The promotion needs this job: a release whose gate result could not be written down does not go on.
+  # broke halfway. The promotion needs this job, so a pass whose status could not be posted does not go on. The run record
+  # and the inbox item are best effort: the board being unreachable is a warning in the log, never a red job.
   gate-report:
     name: Release gate report
     needs: [security-gate, functional-gate]
@@ -270,7 +273,7 @@ jobs:
         run: node scripts/release-gate/run.mjs report --verdict "$RUNNER_TEMP/verdict/verdict.json" --sha "$SHA" --run-url "$RUN_URL"
 
   # The way around the gate: the owner, by hand, with a reason, on the record. Anything else fails here, and the
-  # promotion with it.
+  # promotion with it. The record is not best effort here: the last step reads it back from the board and fails without it.
   gate-skip:
     name: Release gate skipped by the owner
     needs: security-gate

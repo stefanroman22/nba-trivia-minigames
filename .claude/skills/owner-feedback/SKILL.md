@@ -41,8 +41,10 @@ Then check whether something enforces it mechanically and update that too, in th
 - a decision between options → `docs/team/DECISIONS.md`.
 
 A held ticket or an inbox question he answers is recorded first with
-`node scripts/board.mjs decide <id> approved|changes|answer --note-file <file>`; the profile entry
-follows only when the answer holds beyond that ticket.
+`node scripts/board.mjs decide <id> approved|changes|answer --note-file <file>`. That is all such an
+answer needs: the daily step of the `owner-direction` skill reads his `decide` answers and turns each one
+that holds beyond its ticket into a guideline rule, so do not write a second entry for it here. This skill
+is for what `decide` does not record: a correction or a rule he states in a session.
 
 ## Boundaries
 

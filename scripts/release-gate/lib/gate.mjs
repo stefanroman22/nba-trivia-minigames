@@ -35,6 +35,13 @@ export function coverage(ids, families, jobs = GATE_JOBS) {
   return out;
 }
 
+/**
+ * The ids a run of `patterns` has to bring back one by one: every documented id of a family that runs whole. A family row
+ * with a placeholder (`MP-GAME-<game>`) names no single id; its pattern still has to match something (assess).
+ */
+export const mustRun = (documented, families, patterns) =>
+  uniq(documented.filter((id) => !/[<>]/.test(id) && families.some((f) => id.startsWith(f)) && patterns.some((p) => matches(p, id))));
+
 /** The workflow's matrix. */
 export const matrix = (jobs = GATE_JOBS) => ({
   include: jobs.map((j) => ({ id: j.id, title: j.title, timeoutMin: j.timeoutMin || DEFAULT_TIMEOUT_MIN, postgres: j.postgres || '' })),
@@ -46,11 +53,12 @@ const vpOf = (r) => String(r.project || '').split('@')[1] || '';
 /**
  * One checker run read against what it was asked to run.
  *   patterns  the selection's ids · gaps  ids that must not exist · vps  UI check's viewports, null for Logic Check
+ *   must      ids that each need a result (mustRun): a pattern of ten checks is not proved by nine
  *   code      the runner's exit code · results  its results.json (null when there is none)
  * → { failing, passing: [{ id, vp, words }], infra }. `infra` is set when the run does not prove every pattern:
- * the runner could not run, a pattern matched nothing, a check was skipped or is missing on a viewport.
+ * the runner could not run, a pattern matched nothing, a documented check gave no result, a check was skipped or is missing on a viewport.
  */
-export function assess({ patterns, gaps = [], vps = null, code, results }) {
+export function assess({ patterns, must = [], gaps = [], vps = null, code, results }) {
   const list = (Array.isArray(results) ? results : []).filter((r) => r?.checkId && !/^stack-/.test(String(r.project || '')));
   const mine = list.filter((r) => patterns.some((p) => matches(p, r.checkId)));
   const o = checkOutcomes(mine);
@@ -67,6 +75,7 @@ export function assess({ patterns, gaps = [], vps = null, code, results }) {
   if (!list.length) infra.push('nothing ran');
   else {
     for (const p of patterns) if (!mine.some((r) => matches(p, r.checkId))) infra.push(`${p} did not run`);
+    for (const id of must) if (!mine.some((r) => r.checkId === id)) infra.push(`${id} did not run`);
     for (const id of uniq(mine.map((r) => r.checkId))) {
       const ran = mine.filter((r) => r.checkId === id && r.status !== 'skipped');
       const missing = vps ? vps.filter((v) => !ran.some((r) => vpOf(r) === v)) : [];

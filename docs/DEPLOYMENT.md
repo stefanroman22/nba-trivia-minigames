@@ -84,7 +84,8 @@ lacks (a hotfix not merged back), the promotion stops as well, because the merge
 `main` into `dev` and promote again.
 
 - **Skip, emergencies only.** The owner can dispatch with `skip_functional_gate` = true and a `skip_reason` (at least 10
-  characters, written to the public run record). Refused for anyone else and for an automatic promotion.
+  characters, written to the public run record). Refused for anyone else, for an automatic promotion, and when the
+  run record cannot be read back from the board.
 - **Owner action, once: make it a rule.** GitHub → Settings → Rules → the ruleset on `main` → required status checks → add
   `release-gate/functional` next to `security/pr-scan`, after the first promotion that carries the gate. Until then only
   the promotion is stopped by code: the hotfix flows wait for the status by procedure, and a push or merge made by hand is

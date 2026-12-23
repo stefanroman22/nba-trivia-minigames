@@ -103,7 +103,8 @@ SWEEP_SCOPES = {
 
 def sweep(scope="ui"):
     """Leftovers of a checker's account work (scope ui, logic or all):
-    - delete `uic<digits>` (ui) / `lgc<digits>` (logic) throwaways;
+    - delete `uic<digits>` (ui) / `lgc<digits>` (logic) throwaways, also those a Google sign-up made (the server names
+      them after their email + 2 digits);
     - ui: clear testuser3-family <-> testuser2 friendships / requests / blocks, put testuser3-family usernames back and
       drop their photos;
     - logic: put testuser4/5/6 usernames back, drop their photos, reset their age to unknown, clear every friendship / request / block among them."""
@@ -117,7 +118,7 @@ def sweep(scope="ui"):
     prefixes = tuple(p for s in scopes for p in SWEEP_SCOPES[s][0])
     throwaway = re.compile(r"(%s)\d{4,17}" % "|".join(prefixes))
     for u in list(User.objects.filter(email__iendswith=EMAIL_DOMAIN)):
-        if throwaway.fullmatch(u.username) and u.email.lower() == u.username.lower() + EMAIL_DOMAIN:
+        if throwaway.fullmatch(u.username) and u.email.lower() in (u.username.lower() + EMAIL_DOMAIN, u.username.lower()[:-2] + EMAIL_DOMAIN):
             delete_account(u)
             out["deleted"].append(u.username)
 

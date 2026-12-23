@@ -39,7 +39,7 @@ Notes the triage agent reads: `scripts/logic-check/notes/logic.md`. Shared code:
 |---|---|---|---|
 | live | `LC-LIVE-` | live site, GET/HEAD only, also every 6 h on GitHub Actions | public routes 200 + shell, API health, each game's data source, public leaderboard consistency, Google sign-in config, relay handshake, TTFB |
 | pages | `LC-PAGES-` | local, 1 browser | the same routes on the checkout, plus hydration (a click works) |
-| auth | `LC-AUTH-` | local, API (+1 browser case) | login by username / email / Name#ID, `/me/`, refresh rotation + blacklist, logout, throttle config, Google login's bad input, a deleted account's tokens |
+| auth | `LC-AUTH-` | local, API (+1 browser case) | login by username / email / Name#ID, `/me/`, refresh rotation + blacklist, logout, throttle config, Google login's bad input, Google sign-in and sign-up against a stand-in for Google, a deleted account's tokens |
 | signup | `LC-SIGNUP-` | local, API (+1 browser case) | the validation matrix (`lib/matrix.mjs`), frontend/backend rule agreement, the happy path, the form showing the backend's error |
 | profile | `LC-PROFILE-` | local, API | username change, photo upload with no age gate, the age route gone, photo removal, export, account deletion |
 | friends | `LC-FRIENDS-` | local, API, actor ↔ peer | requests arrive on both sides, accept / decline / cancel / remove / block / unblock, symmetric lists, search |

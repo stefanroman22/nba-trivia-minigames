@@ -25,7 +25,7 @@ export const GATE_JOBS = [
   {
     id: 'login-profile', title: 'Login, signup, profile',
     logic: ['LC-AUTH-*', 'LC-SIGNUP-*', 'LC-PROFILE-*'],
-    ui: ['AC-LOGIN-01', 'AC-LOGIN-02', 'AC-SIGNUP-02', 'AC-PROFILE-01', 'AC-GOOGLE-01'],
+    ui: ['AC-LOGIN-01', 'AC-LOGIN-02', 'AC-SIGNUP-02', 'AC-PROFILE-01', 'AC-GOOGLE-01', 'AC-GOOGLE-02'],
     suites: 'account', vp: 'phone-390,desktop-1366',
   },
   {

@@ -83,7 +83,7 @@ whole job (a list of checks, or a `command` with an optional Postgres) there; no
 
 | Job | Checks |
 |---|---|
-| login, signup, profile | every `LC-AUTH-`, `LC-SIGNUP-`, `LC-PROFILE-`; UI `AC-LOGIN-01`, `AC-LOGIN-02` (stays signed in), `AC-SIGNUP-02`, `AC-PROFILE-01`, `AC-GOOGLE-01` on one phone and one desktop |
+| login, signup, profile | every `LC-AUTH-`, `LC-SIGNUP-`, `LC-PROFILE-`; UI `AC-LOGIN-01`, `AC-LOGIN-02` (stays signed in), `AC-SIGNUP-02`, `AC-PROFILE-01`, `AC-GOOGLE-01`, `AC-GOOGLE-02` (Google sign-in against a stand-in) on one phone and one desktop |
 | every game, phone / every game, desktop | UI `GM-*-perfect`: each game is played to the end; the phone job also runs `LC-GAMEDATA-*` |
 | online play: rooms, matchmaking, results | every `LC-ROOMS-`; every UI `MP-` check that is not a single game |
 | online play: every game | UI `MP-GAME-*`: a two-player match of each game |
@@ -99,8 +99,8 @@ whole job (a list of checks, or a `command` with an optional Postgres) there; no
 **The rule.** A failing check runs once more on its own. Passed then: the release goes on and the check is listed as
 flaky. Failed again: blocked. More than five failures in a job: something basic is broken, nothing is retried, blocked. It
 fails closed: a job that crashes, times out or does not report, a check that is skipped, missing on a viewport or renamed
-away, all block. A wrong check gets fixed; it is never taken out to get a release through. The gate does not start when a
-check of a family that must run whole (`EVERY` in the selection) is in no job.
+away, a documented check of a whole family (`EVERY` in the selection) without a result, all block. A wrong check gets fixed; it is never taken out to get a release through. The gate does not start when a
+check of such a family is in no job.
 
 **A blocked promotion** leaves `main` untouched and opens one inbox item for the owner naming the checks that failed. A
 blocked hotfix fails its ticket; a blocked PR is just red. The run's summary names every failed, flaky and unchecked item;
@@ -121,8 +121,11 @@ node --test scripts/release-gate/*.test.mjs                # selection, rules an
 git push origin <sha>:refs/heads/ci-test/release-gate-<name>   # the whole gate on Actions; prints, promotes nothing
 ```
 
-The last one runs the promotion's own gate job in test mode: no board, no inbox, no push to `main` or `dev`. Delete the
-branch afterwards. Never dispatch `dev-ci.yml` to test: that is a real promotion.
+The last one runs the promotion's own gate job in test mode: no board, no inbox, no push to `main` or `dev`; about 12
+minutes. Nothing is built on Vercel (its ignored build step skips every branch but `main` and `dev`), but each push still
+creates a deployment in both projects, and those count against the daily limit. A commit that sets
+`"git": { "deploymentEnabled": false }` in `vercel.json` and `backend/vercel.json` creates none: push such a throwaway commit,
+never the task branch itself, and never merge it. Delete the branch afterwards. Never dispatch `dev-ci.yml` to test: that is a real promotion.
 
 ## What it costs
 

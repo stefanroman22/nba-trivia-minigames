@@ -1567,3 +1567,25 @@ Decision: false; standard, risk high (session-token reads in `Api.tsx`, consent 
 Consequences: a held card whose second area is only a paired constant needs no design round.
 Later the same day: dev gained the unpublished legal version 2026-12-22.1, so this card's own bump was dropped and the
 streak row ships inside that version.
+
+## 2026-12-23 — Design: release gate (t-20261223-release-gate-no-release-goes-live)
+Context: promotion to main needed only lint, gitleaks and the security gate; the functional checks ran after the
+release. Commits also reach main by the ship skill's Target = main push, by PRs (ui-fix, relay) and by hand.
+Decision 1, shape: a reusable workflow `release-gate.yml` that dev-ci.yml calls, not jobs inside dev-ci.yml. The
+card's words are "a reusable job in dev-ci.yml"; jobs there could not be started by the ship flow's gate branch or by
+a PR to main, and a second copy of the jobs would drift. Alternative kept out: one gate per path.
+Decision 2, serial after the security gate. Starting the gate at dispatch, in parallel, would save 15 minutes, but
+the security gate can auto-fix dev, so the commit to test is known only when it ends; a parallel gate would then test
+a commit that is not released, or need a second run. The 25-minute target is reported, not promised.
+Decision 3, dry mode is the `ci-test/release-gate**` push only; no dry dispatch input, although the brief assumed
+one. A dispatch of dev-ci.yml is a real promotion: an extra input there is one more way to promote by mistake and
+could not be proven in a session that must never dispatch.
+Decision 4, each parallel job builds the app itself instead of sharing one build artifact: runner minutes are free
+on the public repo, wall-clock is the longest job either way, and a self-contained job can be re-run alone.
+Decision 5, fail closed and stricter than the card where it was silent: over 5 failing checks in a job means no
+retries (a broken login is not flakiness), and a pattern that ran nothing or a selected check that was skipped blocks.
+Decision 6, the status `release-gate/functional` is posted on every tested commit although nothing requires it yet:
+the ship skill waits for it, and it lets the owner make it a required status on main later with no code change. Until
+he does, a push or merge by hand is not gated; the design doc says so.
+Consequences: held for the owner (`.github/`, the ship skill). Two later tickets add an `upgrade` job and more check
+ids by editing `scripts/release-gate/lib/selection.mjs` only.

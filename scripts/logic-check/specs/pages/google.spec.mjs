@@ -1,7 +1,7 @@
 // Logic Check — auth suite, browser: Google sign-in on the checkout (spec §5: the Google button is a browser case).
 // The GIS script loads (network 200) when the login modal mounts it, the button is there, and a click opens Google's
-// window (closed at once) or its iframe. No OAuth round trip: the consent screen and the code exchange stay a manual
-// owner check; LC-AUTH-07 covers /api/login/google/ with bad input. Never layout or motion (UI check's AC-GOOGLE-01).
+// window (closed at once) or its iframe. What the app does with Google's answer: LC-AUTH-GOOGLE-02..06 (specs/api/google),
+// bad input: LC-AUTH-07; Google's own consent screen stays a manual owner check. Never layout or motion (UI check's AC-GOOGLE-01).
 import { test, expect } from '../../lib/fixtures.mjs';
 import { L } from '../../../ui-check/lib/pagemap.mjs';
 

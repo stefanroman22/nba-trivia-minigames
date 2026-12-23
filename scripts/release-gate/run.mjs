@@ -7,7 +7,8 @@
 //        must run whole (EVERY) is in no job: a gate with a hole does not start.
 //   node scripts/release-gate/run.mjs job <id> [--ports django=…,socket=…,web=…] [--home <dir>] [--out <file>]
 //        one job of the selection → gate-<id>.json (default <home>/gate-<id>.json). Each checker runs once, then every
-//        failing check once more on its own (none when more than RETRY_CAP failed). Exit 0 = the job passed, 1 = it
+//        failing check once more on its own (none when more than RETRY_CAP failed). The file is written before the retries too, so a job that
+//        runs out of time still names what failed. Exit 0 = the job passed, 1 = it
 //        blocks the release, 2 = bad arguments. Home: <uicHome>/release-gate/<id>; child output goes to its
 //        logs/gate-<id>.log, the console shows check ids only (the repo and its logs are public).
 //   node scripts/release-gate/run.mjs verdict --dir <dir> --sha <sha> [--mode release|test] [--jobs-result <r>] [--out <file>]
@@ -16,17 +17,21 @@
 //   node scripts/release-gate/run.mjs report --verdict <file> --sha <sha> --run-url <url> [--dry-run]
 //   node scripts/release-gate/run.mjs report --skipped --sha <sha> --actor <login> --reason <text> --run-url <url> [--dry-run]
 //        the run record (testers / release-gate) and, for a blocked release, one inbox item. A missing verdict file is a
-//        blocked release. A test run (its mode, or a ci-test/** branch) prints both and writes nothing. Exit 0.
+//        blocked release. A test run (its mode, or a ci-test/** branch) prints both and writes nothing.
+//        Exit 0; the record and the item are best effort there (what blocks a release is the commit status). With --skipped
+//        the record is the condition: it is read back from the board, exit 1 when it is not there or may not be written.
 import { spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, uicHome } from '../check-core/lib/home.mjs';
 import { parsePorts } from '../check-core/lib/ports.mjs';
 import { LOGIC_CHECKS_MD, UI_CHECKS_MD } from '../check-core/lib/services.mjs';
-import { needsYou, runRecord } from '../check-core/lib/team-state.mjs';
+import { needsYou, runRecord, takeToken } from '../check-core/lib/team-state.mjs';
+import { allRuns } from '../lib/board-model.mjs';
+import { openStore } from '../lib/board-store.mjs';
 import { EVERY, GATE_JOBS, GATE_PORTS } from './lib/selection.mjs';
-import { assess, coverage, documentedIds, inboxItem, jobPassed, matrix, mayWrite, noVerdict, outcomes, recordOf, retriable, summaryMarkdown, verdict } from './lib/gate.mjs';
+import { assess, coverage, documentedIds, inboxItem, jobPassed, matrix, mayWrite, mustRun, noVerdict, outcomes, recordOf, retriable, summaryMarkdown, verdict } from './lib/gate.mjs';
 
 /**
  * The jobs this run is about, read here once and handed to every command: `matrix` starts them, `job` runs one,
@@ -38,6 +43,8 @@ const JOBS = GATE_JOBS;
 const say = (m) => console.log(`release-gate: ${m}`);
 const readJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 const output = (o) => { if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, Object.entries(o).map(([k, v]) => `${k}=${String(v).replace(/\s*[\r\n]+\s*/g, ' ')}\n`).join('')); };
+/** Every check id the two CHECKS.md files document. */
+const documentedChecks = () => [LOGIC_CHECKS_MD, UI_CHECKS_MD].flatMap((f) => documentedIds(readFileSync(f, 'utf8')));
 const SHA_RE = /^[0-9a-f]{40}$/;
 
 export function parseArgs(argv) {
@@ -90,35 +97,41 @@ function child(cmd, args, { logFile, env = process.env, shell = false }) {
 
 /**
  * One job → the gate-<id>.json object. `run(kind, ids)` → { code, results } and `runCommand()` → { code } do the work
- * (injected by the tests).
+ * (injected by the tests). `documented`: the ids of the CHECKS.md files. `save(object)` gets what is known so far, always
+ * in a state that blocks: it is what the verdict reads when the job is stopped before its end.
  */
-export async function runJob(entry, { run, runCommand, log = say }) {
+export async function runJob(entry, { run, runCommand, documented, save = () => {}, log = say }) {
   if (entry.command) {
     const first = await runCommand();
     let outcome = first.code === 0 ? 'pass' : 'fail';
+    const checks = () => [{ id: entry.id, vp: '', words: entry.title, outcome }];
     if (outcome === 'fail') {
+      save({ infra: null, checks: checks() });
       log(`${entry.id} failed (exit ${first.code}): running it once more`);
       if ((await runCommand()).code === 0) outcome = 'flaky';
     }
     log(`${entry.id}: ${outcome}`);
-    return { infra: null, checks: [{ id: entry.id, vp: '', words: entry.title, outcome }] };
+    return { infra: null, checks: checks() };
   }
   const vpsOf = (kind) => (kind === 'ui' ? entry.vp.split(',') : null);
   const failing = [], passing = [];
+  const passedAgain = [];
   let infra = null;
-  for (const kind of ['logic', 'ui']) {
+  const checks = () => outcomes({ failing: failing.map(({ kind: _kind, ...c }) => c), passing, passedAgain });
+  const kinds = ['logic', 'ui'].filter((k) => entry[k]?.length);
+  for (const kind of kinds) {
     const patterns = entry[kind];
-    if (!patterns?.length) continue;
     const gaps = kind === 'ui' ? entry.gaps || [] : [];
     const r = await run(kind, [...patterns, ...gaps]);
-    const a = assess({ patterns, gaps, vps: vpsOf(kind), ...r });
+    const a = assess({ patterns, must: mustRun(documented, EVERY, patterns), gaps, vps: vpsOf(kind), ...r });
     failing.push(...a.failing.map((c) => ({ ...c, kind })));
     passing.push(...a.passing);
     log(`${kind}: ${a.passing.length} passed, ${a.failing.length} failed${a.failing.length ? ` (${a.failing.map((c) => c.id).join(', ')})` : ''}${a.infra ? ` · ${a.infra}` : ''}`);
     if (a.infra) { infra = `${kind === 'ui' ? 'UI check' : 'Logic Check'}: ${a.infra}`; break; } // blocked already; the next checker would meet the same stack
+    if (kind !== kinds.at(-1)) save({ infra: 'stopped before every check had run', checks: checks() });
   }
-  const passedAgain = [];
   if (failing.length && !infra) {
+    save({ infra, checks: checks() });
     if (!retriable(failing)) log(`${failing.length} checks failed: something basic is broken, none is run again`);
     else {
       for (const c of failing) {
@@ -130,7 +143,7 @@ export async function runJob(entry, { run, runCommand, log = say }) {
       }
     }
   }
-  return { infra, checks: outcomes({ failing: failing.map(({ kind: _kind, ...c }) => c), passing, passedAgain }) };
+  return { infra, checks: checks() };
 }
 
 async function cmdJob(o) {
@@ -142,6 +155,7 @@ async function cmdJob(o) {
   mkdirSync(path.dirname(out), { recursive: true });
   const logFile = path.join(home, 'logs', `gate-${entry.id}.log`);
   writeFileSync(logFile, '');
+  rmSync(out, { force: true }); // an earlier run's file must not speak for this one
   // Each checker run picks its own run id, in this job's home and on this job's ports.
   const env = { ...process.env, UI_CHECK_HOME: home, UI_CHECK_PORTS: o.ports };
   for (const k of ['UI_CHECK_RUN', 'UI_CHECK_CHECKER', 'UI_CHECK_REPO', 'UI_CHECK_STACK_READY', 'UI_CHECK_APPEND', 'UI_CHECK_MODE']) delete env[k];
@@ -154,6 +168,13 @@ async function cmdJob(o) {
   };
   const sha = String(spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8', windowsHide: true }).stdout || '').trim();
   say(`${entry.id} (${entry.title}) on ${sha.slice(0, 7)} · ports ${o.ports} · log ${logFile}`);
+  let known = null; // the last thing written
+  const save = (r) => {
+    known = r;
+    const file = { job: entry.id, sha, minutes: Math.round((Date.now() - started) / 6000) / 10, ...r };
+    writeFileSync(out, `${JSON.stringify(file, null, 2)}\n`);
+    return file;
+  };
   let r;
   try {
     if (!entry.command) {
@@ -169,15 +190,14 @@ async function cmdJob(o) {
         }
       }
     }
-    r = await runJob(entry, { run, runCommand: () => child(entry.command, [], { logFile, env, shell: true }) });
+    r = await runJob(entry, { run, save, documented: documentedChecks(), runCommand: () => child(entry.command, [], { logFile, env, shell: true }) });
   } catch (e) {
-    r = { infra: String(e.message).split('\n')[0], checks: [] };
+    r = { infra: String(e.message).split('\n')[0], checks: known?.checks || [] };
     say(`stopped: ${r.infra}`);
   } finally {
     if (!entry.command) await stop();
   }
-  const file = { job: entry.id, sha, minutes: Math.round((Date.now() - started) / 6000) / 10, ...r };
-  writeFileSync(out, `${JSON.stringify(file, null, 2)}\n`);
+  const file = save(r);
   say(`${entry.id}: ${jobPassed(file) ? 'passed' : 'blocks the release'} · ${file.checks.length} check(s) · ${file.minutes} min · ${out}`);
   return jobPassed(file) ? 0 : 1;
 }
@@ -201,6 +221,25 @@ export function reportPlan(o, v, ref = process.env.GITHUB_REF || '') {
   return { record: { ...recordOf(v, skip), url }, item: skip ? null : inboxItem(v, url), write: mayWrite({ mode: skip ? 'release' : v.mode, ref, dryRun: o['dry-run'] }) };
 }
 
+/**
+ * Is this run record on the board? `written`: runRecord's answer. notify.mjs exits 0 whatever happens (a record never
+ * fails a run), so its word is not enough: the board is read again and has to hold the record under the id it printed.
+ */
+export function recordIsThere(written, summary, readBoard) {
+  try {
+    const { id } = JSON.parse(String(written.out).split('\n').pop());
+    return !!id && allRuns(readBoard(), 'testers').some(({ rec }) => rec.id === id && rec.name === 'release-gate' && rec.summary === summary);
+  } catch { return false; }
+}
+
+function readBoard() {
+  const token = takeToken();
+  if (token) process.env.TEAM_STATE_TOKEN = token; // openStore reads it here; no later child sees it
+  let store;
+  try { store = openStore(); } finally { delete process.env.TEAM_STATE_TOKEN; }
+  return store.read();
+}
+
 function cmdReport(o) {
   let v = null;
   if (!o.skipped) {
@@ -208,18 +247,25 @@ function cmdReport(o) {
     if (!v?.result || v.sha !== o.sha) { say(`no verdict for ${o.sha.slice(0, 7)} in ${o.verdict}: the gate stopped before it had one`); v = noVerdict(o.sha, 'release', JOBS); }
   }
   const { record, item, write } = reportPlan(o, v);
-  if (!write) { console.log(JSON.stringify({ dryRun: true, record, item }, null, 2)); return 0; }
+  if (!write) {
+    console.log(JSON.stringify({ dryRun: true, record, item }, null, 2));
+    if (!o.skipped || o['dry-run']) return 0;
+    console.error('release-gate: a skip needs its run record, and this run may not write one: no release');
+    return 1;
+  }
   if (item) needsYou(item, { log: say }); // first, so the record counts it
   const { status, summary, ...rest } = record;
-  runRecord({ division: 'testers', name: 'release-gate', status, summary, record: rest, log: say });
-  return 0;
+  const written = runRecord({ division: 'testers', name: 'release-gate', status, summary, record: rest, log: say });
+  if (!o.skipped || recordIsThere(written, summary, readBoard)) return 0;
+  console.error('release-gate: the run record of this skip is not on the board: no release without it');
+  return 1;
 }
 
 async function main(argv) {
   let o;
   try { o = parseArgs(argv); } catch (e) { console.error(`release-gate: ${e.message}`); return 2; }
   if (o.cmd === 'matrix') {
-    const holes = coverage([LOGIC_CHECKS_MD, UI_CHECKS_MD].flatMap((f) => documentedIds(readFileSync(f, 'utf8'))), EVERY);
+    const holes = coverage(documentedChecks(), EVERY);
     if (holes.length) { for (const h of holes) console.error(`release-gate: ${h} (scripts/release-gate/lib/selection.mjs)`); return 1; }
     const m = JSON.stringify(matrix(JOBS));
     console.log(m);
