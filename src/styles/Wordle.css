@@ -87,6 +87,13 @@
   100% { transform: rotateX(0deg); }
 }
 
+/* A row restored from a saved daily board (resume after a reload) is already graded: it shows its
+   final colours at once, with no flip and no pop (Rule 5.1). Only a new guess's row reveals. */
+.line.is-settled .tile {
+  animation: none;
+  transition: none;
+}
+
 /* ===== On-screen keyboard ===== */
 .wk {
   display: flex;

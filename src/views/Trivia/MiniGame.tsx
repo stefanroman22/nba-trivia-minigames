@@ -32,7 +32,8 @@ import { GAME_IN_PROGRESS } from '../../constants/messages';
 import { useDailyCardState } from '../../hooks/useDailyCardState';
 import { useHoldHeightAfterRoom } from '../../hooks/useHoldHeightAfterRoom';
 import { useDifficulty } from '../../hooks/useDifficulty';
-import { DAILY_COPY, confirmLeaveDailyRun, fetchDailyStatus, formatDailyCountdown, isDailyLockGame, setDailyRunInProgress, type DailyStatus } from '../../utils/wordleDaily';
+import { DAILY_COPY, confirmLeaveDailyRun, dailyQid, fetchDailyStatus, formatDailyCountdown, isDailyLockGame, resumeDailyPlay, setDailyRunInProgress, type DailyLockGame, type DailyStatus } from '../../utils/wordleDaily';
+import { beforeDailyReset, findDailyBoard, loadDailyBoard, saveDailyBoard, type DailyBoard } from '../../utils/dailyResume';
 import { dailyRecheckDelay } from '../../utils/dailyCountdown';
 import ErrorBoundary from '../../components/ErrorBoundary';
 import { Stage, CourtLoader, Button, Chip } from '../../components/ui';
@@ -65,6 +66,14 @@ const TEXT_FIELD = "input, textarea, select, [contenteditable]";
 // How long Play waits for a daily game's played-today check before it shows anyway (the server still
 // enforces the lock on the start request).
 const DAILY_STATUS_WAIT_MS = 4000;
+
+/** The saved unfinished board to resume for a daily-status answer: only on a locked day, and only for the
+ *  `day` the server named (loading with that day also drops a board saved on another day). */
+function resumableBoard(game: DailyLockGame, status: DailyStatus | null): DailyBoard | null {
+  if (!status?.day) return null;
+  const board = loadDailyBoard(game, status.day);
+  return status.locked ? board : null;
+}
 
 function MiniGame() {
   // Opacity-only idle swap under reduced motion; null (pre-hydration) counts as not reduced (UI-20).
@@ -145,8 +154,10 @@ function MiniGame() {
   // Daily games: the Paris day daily-play claimed this run for, sent back unchanged with its score.
   const runDayRef = useRef<string | undefined>(undefined);
   // The same day as state, set in the same batch as the run's data, so the board (the daily games' share
-  // text) gets it as a prop without reading the ref during render.
+  // text and saved board) gets it as a prop without reading the ref during render.
   const [runDay, setRunDay] = useState<string | undefined>(undefined);
+  // The guesses the running daily board starts from: a resumed run's saved ones, else none.
+  const [runGuesses, setRunGuesses] = useState<string[]>([]);
   const mountedRef = useRef(false);
   // Desktop rail: matched to the stage's actual rendered height (which varies
   // by game and by phase) so the "all games" list is as tall as the game
@@ -188,6 +199,10 @@ function MiniGame() {
   // so it never shows and then turns into the lock line); null = the check failed (Play shows, the
   // server still gates it).
   const [dailyStatus, setDailyStatus] = useState<DailyStatus | null | undefined>(undefined);
+  // Today's unfinished board saved on this device (utils/dailyResume.ts), for the day the server says is
+  // locked: Play then resumes it instead of the played-today note. Read only in effects (the page is
+  // server-rendered), null on every other path.
+  const [resumeBoard, setResumeBoard] = useState<DailyBoard | null>(null);
   const [, forceCountdownTick] = useState(0);
 
   useEffect(() => {
@@ -270,6 +285,14 @@ function MiniGame() {
     setRunKey(runId);
     runDayRef.current = undefined;
     setRunDay(undefined);
+    // A daily game's saved unfinished board for today (its play is already recorded): resumed, never claimed
+    // again. Read again at the press, not from the state: another tab may have played on (its newer guesses
+    // count) or finished it (save cleared: the claim below then answers "Already played today").
+    // Past the reset that status named, its day is over: claim as usual (a day still locked resumes below).
+    let resume = isDailyLockGame(game.id) && resumeBoard && beforeDailyReset(dailyStatus?.nextResetAt)
+      ? loadDailyBoard(game.id, resumeBoard.day)
+      : null;
+    setResumeBoard(null);
     // The data loads during the hold: the account's seen set first (signed in, waited on for at most
     // 1.5 s), then the game's data.
     const hold = new Promise((resolve) => setTimeout(resolve, LOADING_HOLD_MS));
@@ -280,10 +303,24 @@ function MiniGame() {
       // once the board can be shown. A chunk that will not load ends the press with the usual error
       // notice and claims nothing; pressing Play again tries the chunk again.
       const chunkIn = await preloadGameRenderer(game.id);
-      const [result] = await Promise.all([
-        chunkIn ? seen.then(() => (game.difficulties ? game.fetchData({ difficulty }) : game.fetchData())) : null,
-        hold,
-      ]);
+      const dailyGame = isDailyLockGame(game.id) ? game.id : null;
+      const load = async () => {
+        if (resume) return resumeDailyPlay(resume);
+        const claimed = await (game.difficulties ? game.fetchData({ difficulty }) : game.fetchData());
+        // A fresh daily claim saves its empty board the moment it resolves (not after the loader's hold), so
+        // a reload during the loader or before the first guess resumes too.
+        if (dailyGame && claimed.success && claimed.day) {
+          const qid = dailyQid(dailyGame, claimed.data?.[0]);
+          if (qid) saveDailyBoard({ game: dailyGame, day: claimed.day, qid, guesses: [] });
+        }
+        // "Already played" with nothing resumed: the idle check may have missed today's saved board.
+        if (dailyGame && claimed.locked) {
+          resume = await findDailyBoard(dailyGame, () => fetchDailyStatus(dailyGame));
+          if (resume) return resumeDailyPlay(resume);
+        }
+        return claimed;
+      };
+      const [result] = await Promise.all([chunkIn ? seen.then(load) : null, hold]);
       // The player switched games (or left) meanwhile: this run is gone, so is its answer.
       if (runIdRef.current !== runId || !mountedRef.current) return;
       if (!result) {
@@ -293,6 +330,7 @@ function MiniGame() {
         setGameData(result.data ?? []);
         runDayRef.current = result.day;
         setRunDay(result.day);
+        setRunGuesses(resume?.guesses ?? []);
       } else {
         game.handleError(result.error ?? { title: "Something went wrong", message: "Please try again." });
         setGameStarted(false);
@@ -435,11 +473,16 @@ function MiniGame() {
     prevStageRef.current = stage;
   }, [stage, runKey]);
 
-  // Daily games only: check the once-per-day gate whenever we land on idle for one.
+  // Daily games only: check the once-per-day gate whenever we land on idle for one. A locked day with a
+  // saved unfinished board for the server's `day` is resumable; a board of another day is dropped.
   useEffect(() => {
-    if (!isDailyLockGame(gameId) || stage !== "idle") { setDailyStatus(undefined); return; }
+    if (!isDailyLockGame(gameId) || stage !== "idle") { setDailyStatus(undefined); setResumeBoard(null); return; }
     let cancelled = false;
-    fetchDailyStatus(gameId).then((status) => { if (!cancelled) setDailyStatus(status); });
+    fetchDailyStatus(gameId).then((status) => {
+      if (cancelled) return;
+      setDailyStatus(status);
+      setResumeBoard(resumableBoard(gameId, status));
+    });
     // A slow check (a cold backend) must not hold Play back: past the cap it counts as unknown (null), and
     // a late answer still lands and swaps to the lock line.
     const giveUp = window.setTimeout(() => { if (!cancelled) setDailyStatus((prev) => (prev === undefined ? null : prev)); }, DAILY_STATUS_WAIT_MS);
@@ -448,26 +491,31 @@ function MiniGame() {
 
   // While locked, ask again just after the reset, so an idle tab left open past Paris midnight offers
   // Play instead of a countdown stuck at zero. A check that fails, or still says locked (a device clock
-  // ahead of the server's), tries again 30 s later.
+  // ahead of the server's), tries again 30 s later. Coming back to the tab asks at once.
   useEffect(() => {
     if (!isDailyLockGame(gameId) || stage !== "idle" || !dailyStatus?.locked) return;
     let cancelled = false;
-    const id = window.setTimeout(() => {
+    const recheck = () => {
       fetchDailyStatus(gameId).then((status) => {
-        if (!cancelled) setDailyStatus((prev) => status ?? (prev ? { ...prev } : prev));
+        if (cancelled) return;
+        setDailyStatus((prev) => status ?? (prev ? { ...prev } : prev));
+        if (status) setResumeBoard(resumableBoard(gameId, status));
       });
-    }, dailyRecheckDelay(dailyStatus.nextResetAt));
-    return () => { cancelled = true; window.clearTimeout(id); };
+    };
+    const id = window.setTimeout(recheck, dailyRecheckDelay(dailyStatus.nextResetAt));
+    const onVisible = () => { if (!document.hidden) recheck(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { cancelled = true; window.clearTimeout(id); document.removeEventListener("visibilitychange", onVisible); };
   }, [gameId, stage, dailyStatus]);
 
   const dailyCards = useDailyCardState();
-  const dailyLocked = isDailyLockGame(gameId) && !!dailyStatus?.locked;
+  // A resumable day is not locked: the same Play button (same slot and key) resumes the saved board.
+  const dailyLocked = isDailyLockGame(gameId) && !!dailyStatus?.locked && !resumeBoard;
   const dailyPending = isDailyLockGame(gameId) && dailyStatus === undefined;
 
-  // A daily run in progress (its play is already recorded, and the board lives only in this page):
-  // leaving it uses up the day, so every way out asks first (Close game below, and useRoomGuard's
-  // confirmLeave behind the Back arrow, the logo and the Games link) and the browser warns before a
-  // reload or closing the tab. Interim protection until a run can be resumed.
+  // A daily run in progress (its play is already recorded; the board is saved after each guess and can be
+  // finished today): every way out asks first (Close game below, and useRoomGuard's confirmLeave behind
+  // the Back arrow, the logo and the Games link) and the browser warns before a reload or closing the tab.
   const dailyRunGame = isDailyLockGame(gameId) && (stage === "loading" || stage === "playing") && !endedInPlace ? gameId : null;
   useEffect(() => {
     if (!dailyRunGame) return;
@@ -592,8 +640,10 @@ function MiniGame() {
                 },
                 onPlayAgain: handleStart,
                 onClose: handleRestart,
-                // The Paris day the server claimed for this run: the daily games' share text carries it.
+                // Solo daily run only: the Paris day the server claimed for it (the share text carries it, the
+                // board is saved under it) and the saved guesses it resumes from.
                 day: runDay,
+                dailyGuesses: runGuesses,
                 // Normally unused: Play preloads the board's chunk under the loading phase.
                 fallback: <CourtLoader label="Warming up the court…" />,
               })}
