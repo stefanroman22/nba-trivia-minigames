@@ -1,7 +1,7 @@
 // The tools of the assign-difficulty skill (.claude/skills/assign-difficulty/SKILL.md). Reads the live questions,
 // never writes to production. Working files go to .difficulty/<game>/ (not committed); the owner's picks are kept
 // in scripts/difficulty/picks/<game>.txt (committed).
-//   node --experimental-strip-types scripts/difficulty/run.mjs <command> [game] [options]
+//   node scripts/difficulty/run.mjs <command> [game] [options]
 //     context [game]                     what the game is; without a game, every game in one line
 //     scan  <game>                       load every live question; what its features look like
 //     ask   <game> --axes a,b,c          which questions to ask the owner, how many at least, and the page to do it on
