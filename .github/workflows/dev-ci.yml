@@ -209,6 +209,9 @@ jobs:
         with:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Remember main before the push
+        id: before
+        run: echo "main=$(git rev-parse --verify -q "origin/main^{commit}")" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v5
         with:
           node-version: 20
@@ -301,3 +304,24 @@ jobs:
         run: |
           sleep 300
           gh workflow run logic-live.yml --ref main -R "$GITHUB_REPOSITORY" || echo "could not start the live probes (non-fatal)"
+      # The push above fires no push workflow (GITHUB_TOKEN), so what a release needs is started here: the SEO audit, the
+      # smoke, and the relay deploy when multiplayer_server/ changed (scripts/team/release-workflows.mjs). Only when this
+      # job pushed: what the gate scanned is on main and was not before. Also when a step failed after the push, and then
+      # the wait for the deploys, which the step above skipped, is done here. A start that fails is only a warning.
+      - name: Start the after-release workflows
+        if: ${{ !cancelled() && steps.before.outputs.main != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ steps.before.outputs.main }}
+          SCANNED: ${{ needs.security-gate.outputs.sha }}
+          JOB: ${{ job.status }}
+        run: |
+          git fetch --quiet origin main || echo "fetch failed: using the origin/main the push left"
+          if [ "$(git symbolic-ref -q --short HEAD)" = main ] && git merge-base --is-ancestor HEAD origin/main &&
+            git merge-base --is-ancestor "$SCANNED" origin/main && ! git merge-base --is-ancestor "$SCANNED" "$BEFORE"; then
+            [ "$JOB" = success ] || sleep 300
+            node scripts/team/release-workflows.mjs --before "$BEFORE" --after "$(git rev-parse HEAD)" ||
+              echo "::warning::the after-release workflows were not started: start seo-audit.yml, smoke-daily.yml and, for a relay change, relay-deploy.yml by hand"
+          else
+            echo "this job did not push main: nothing to start"
+          fi

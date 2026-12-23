@@ -5,6 +5,8 @@
 import { test, expect } from '../../lib/fixtures.mjs';
 import { NOT_FOUND_ROUTE, backendOrigin, googleClientId, poolGames, prodEnv, publicRoutes } from '../../lib/app.mjs';
 import { visibleGames } from '../../../ui-check/lib/games-catalog.mjs';
+import { appRepo } from '../../../ui-check/lib/stack.mjs';
+import { relayVersion } from '../../../check-core/lib/relay-version.mjs';
 
 const TTFB_BUDGET = 800;
 const GIS_SCRIPT = 'https://accounts.google.com/gsi/client';
@@ -249,6 +251,13 @@ test('[LC-LIVE-06] the relay answers a socket.io handshake', async ({ api, lc })
     if (r.error || r.status !== 200 || !isObj(open) || typeof open.sid !== 'string' || !Number.isFinite(open.pingInterval)) {
       lc.violation('relay', { route, selector: `GET ${url}`, measured: r.error ? short(r.error.message) : `HTTP ${r.status} ${short(r.text, 80)}`, expected: '200 with an Engine.IO open packet 0{"sid",…,"pingInterval"}' });
     } else lc.metric('relay handshake', r.ms, { route });
+    // Which version runs is reported, never failed: a relay behind main is a deploy that did not happen, not a broken relay.
+    const h = await api.get(`${SOCKET_URL}/health`).catch(() => null);
+    const v = relayVersion(h?.json, appRepo());
+    lc.metric('relay commit', v.label, { unit: '', route: '/health' });
+    if (v.state === 'behind' || v.state === 'unknown') {
+      lc.warn('relay-behind', { route: '/health', selector: `GET ${SOCKET_URL}/health`, measured: v.state === 'behind' ? `the relay runs ${v.label}` : `the relay runs ${v.label}, which this checkout does not have`, expected: 'a commit with the same multiplayer_server/ as the HEAD of the checkout the probes run from' });
+    }
   }
   await lc.done();
 });

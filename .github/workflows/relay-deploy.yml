@@ -1,6 +1,9 @@
 name: Relay deploy
-# Every push to main that changes multiplayer_server/ (a shipped pipeline card, a promotion, a hotfix) deploys the
-# Railway relay: after the production frontend of that commit is live, once live rooms drain (10 min at most), with
+# Every push to main that changes multiplayer_server/ (a shipped pipeline card, a hotfix) deploys the Railway relay. A
+# promotion pushes main with GITHUB_TOKEN, which fires no push workflow, so dev-ci.yml's promote job dispatches this one
+# with the commits before and after its push (scripts/team/release-workflows.mjs). A run by hand without inputs deploys
+# the ref it runs on, also an older one (a rollback); any other run deploys the newest main when that has a newer relay change.
+# The deploy: after the production frontend of that commit is live, once live rooms drain (10 min at most), with
 # `railway up` (secret RAILWAY_TOKEN: a project token of the production environment). It checks /health answers from
 # the new instance and reports on the board: a comment on the ticket(s) whose commit is in the push, a note in the team's
 # run record when it worked, an inbox item for the owner when it did not. scripts/team/relay-deploy.mjs.
@@ -9,6 +12,15 @@ on:
     branches: [main]
     paths: ['multiplayer_server/**']
   workflow_dispatch:
+    inputs:
+      before:
+        description: "main before the release (which tickets get a comment); empty: only the deployed commit's"
+        required: false
+        default: ""
+      after:
+        description: "the commit to deploy, full 40-character SHA; empty: the ref this runs on (a rollback: run it on the older ref)"
+        required: false
+        default: ""
 concurrency:
   group: relay-deploy
   cancel-in-progress: false
@@ -26,9 +38,14 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: ${{ inputs.after || github.sha }} # what is uploaded is the commit that is reported
           fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: 22
       - name: Deploy the relay
-        run: node scripts/team/relay-deploy.mjs --sha "$GITHUB_SHA" --before "${{ github.event.before }}" --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        env:
+          SHA: ${{ inputs.after || github.sha }}
+          BEFORE: ${{ inputs.before || github.event.before }}
+          BY_HAND: ${{ github.event_name == 'workflow_dispatch' && !inputs.before && !inputs.after && '--by-hand' || '' }}
+        run: node scripts/team/relay-deploy.mjs --sha "$SHA" --before "$BEFORE" $BY_HAND --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

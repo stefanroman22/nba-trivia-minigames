@@ -50,6 +50,7 @@ const turnGames = require("./turnGames");
 const questions = require("./questions");
 const gameData = require("./gameData");
 const identity = require("./identity");
+const { deployedCommit } = require("./deployedCommit");
 
 // Which browser origins may use this server. Production must name them explicitly and
 // should never list localhost: that is what keeps a developer's local site off the
@@ -128,8 +129,9 @@ const MATCH_SWEEP_MS = 3000;       // safety net: pairs anyone left waiting (e.g
 const app = express();
 app.disable("x-powered-by");
 app.use(cors({ origin: CORS_ORIGINS, methods: ["GET", "POST"] }));
+const COMMIT = deployedCommit();
 app.get("/health", (_req, res) =>
-  res.json({ ok: true, rooms: rooms.size, players: players.size, sockets: io.engine.clientsCount, uptimeS: Math.round(process.uptime()) }),
+  res.json({ ok: true, rooms: rooms.size, players: players.size, sockets: io.engine.clientsCount, uptimeS: Math.round(process.uptime()), ...(COMMIT && { commit: COMMIT }) }),
 );
 
 const server = http.createServer(app);

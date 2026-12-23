@@ -70,10 +70,10 @@ set `VITE_SOCKET_URL` on the frontend (+ `API_BASE_URL`/`CORS_ORIGINS` on the ho
 |---|---|---|
 | Frontend | push to `main` → production; push to `dev` → dev alias | Vercel git integration; `vercel.json` selects the Next.js preset |
 | Django API | push to `main` → production; other pushes → preview builds | Vercel git integration with Root Directory `backend` (verified 2026-10-15: deploys in lockstep with the frontend on every push, alias `backend-git-main-…`, runs as a PR check) |
-| Multiplayer | push to `main` that changes `multiplayer_server/` → production, after the frontend (`.github/workflows/relay-deploy.yml`, since 2026-10-25); by hand: `cd multiplayer_server && railway up`, or run the workflow | Railway, not git-connected: the workflow runs `railway up` with the project token secret `RAILWAY_TOKEN`; env vars set with `railway variable set` |
+| Multiplayer | push to `main` that changes `multiplayer_server/` → production, after the frontend (`.github/workflows/relay-deploy.yml`, since 2026-10-25; a promotion starts it itself, below); by hand: `cd multiplayer_server && railway up`, or run the workflow | Railway, not git-connected: the workflow runs `railway up` with the project token secret `RAILWAY_TOKEN`; env vars set with `railway variable set` |
 
 So a push to `main` — the manual dev→main promotion, or a checker hotfix shipped with `Target = main` —
-deploys the frontend AND the backend to production. A push to `main` that changes `multiplayer_server/**` deploys the relay through `relay-deploy.yml`, except a push made with `GITHUB_TOKEN` (the dev-ci promotion): after a promotion, dispatch it by hand (`gh workflow run relay-deploy.yml --ref main`).
+deploys the frontend AND the backend to production. A push to `main` that changes `multiplayer_server/**` deploys the relay through `relay-deploy.yml`. A promotion pushes with `GITHUB_TOKEN`, which fires no push workflow, so the promote job in `dev-ci.yml` starts the after-release workflows itself (`scripts/team/release-workflows.mjs`): `seo-audit.yml` and `smoke-daily.yml` always, `relay-deploy.yml` when the promoted range changes `multiplayer_server/`. A relay deploy that fails or cannot start opens one inbox item; `/health` reports the commit the relay runs.
 
 A manual CLI deploy uploads the **local working tree**, not a commit — such deployments show
 `gitDirty: 1` and can silently pin production to code matching no branch. Production once ran a

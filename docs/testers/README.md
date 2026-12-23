@@ -42,7 +42,7 @@ the job also opens an inbox item (named below).
 | `checks` / `checks-weekly` | `checks-weekly.yml` (or the PC task) | "The weekly checks ran on the live code and found no new problem." | never |
 | `checks` / `logic-live` | `logic-live.yml` (4 a day) | the live probes passed, or which checks failed and whether a ticket was filed | never |
 | `security` / `security-weekly` | `security.yml` | "The weekly security scan found nothing new, …" | a leaked credential (only the owner can revoke it) |
-| `seo` / `seo-weekly`, `seo` / `seo-audit` | `seo-weekly.yml`, `seo-audit.yml` (each push to main) | the pages checked and indexed; after a deploy, whether anything broke | an owner-actions change |
+| `seo` / `seo-weekly`, `seo` / `seo-audit` | `seo-weekly.yml`, `seo-audit.yml` (each push to main; a promotion's push fires no push workflow, so its promote job starts it) | the pages checked and indexed; after a deploy, whether anything broke | an owner-actions change |
 | `marketing` / `marketing-weekly` | `marketing-weekly.yml` | the tickets filed and the decisions waiting | each new owner decision |
 | `data` / `game-data-freshness` | `game-data-freshness.yml` (daily) | "The daily game-data check found every game's published data up to date (…)." | stale games to publish (one item, refreshed daily) |
 | `data` / `game-data-usage` | `game-data-usage.yml` (Mondays) | the live data version, the published files and the week's data deployments | never |
@@ -50,6 +50,9 @@ the job also opens an inbox item (named below).
 
 "Run workflow" (manual dispatch): the smoke runs at once (its `force` input is on by default); the weekly checks skip a
 week that already ran ok unless `force` is set; the Security scan always runs. None ever overlaps a run in flight.
+A promotion does the same by itself: its push fires no push workflow (`GITHUB_TOKEN`), so the promote job in `dev-ci.yml`
+starts the smoke, `seo-audit.yml` and, when `multiplayer_server/` changed, `relay-deploy.yml`. That smoke counts as the
+day's run when it ends ok. Any other push to `main` starts no smoke; the other two start on their own push trigger.
 Scheduled workflows run only from `main`: a change to them takes effect once dev is promoted.
 
 ## The daily smoke
