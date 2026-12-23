@@ -1,0 +1,40 @@
+{
+  "id": "team-20261223T1210Z-3",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-23T12:10:00.000Z",
+  "finishedAt": "2026-12-23T13:56:07.489Z",
+  "status": "ok",
+  "summary": "3 shipped, 1 held for the owner, 21 left in To Do.",
+  "counts": {
+    "shipped": 3,
+    "held": 1,
+    "failed": 0,
+    "leftTodo": 21
+  },
+  "items": [
+    {
+      "title": "Ad placement map as a design rule",
+      "result": "shipped",
+      "ref": "t-20261208-ad-placement-map-as-a-design-rule-with"
+    },
+    {
+      "title": "Footer: privacy and cookie settings",
+      "result": "shipped",
+      "ref": "t-20261208-footer-privacy-and-cookie-settings"
+    },
+    {
+      "title": "Privacy Policy and record of processing for game events",
+      "result": "shipped",
+      "ref": "t-20261221-marketing-privacy-policy-and-record-of"
+    },
+    {
+      "title": "Vercel Web Analytics",
+      "result": "held",
+      "ref": "t-20261221-marketing-vercel-web-analytics"
+    }
+  ],
+  "needsOwner": 4,
+  "url": null,
+  "notes": []
+}
