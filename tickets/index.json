@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T12:43:17.646Z",
+  "updatedAt": "2026-12-23T12:44:10.140Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -726,20 +726,20 @@
     {
       "id": "t-20261213-online-play-relay-dead-room-after",
       "title": "Online play relay: dead room after restart, Imposter double finalize, idle draw points",
-      "status": "In progress",
+      "status": "QA",
       "priority": "P2",
       "category": "multiplayer",
       "difficulty": "",
       "target": "dev",
       "source": "owner agent 2026-12-13 (split from t-20261207-online-play-follow-ups-from-the-2026-12)",
-      "needsOwner": false,
+      "needsOwner": true,
       "paused": false,
       "attempts": 0,
-      "branch": "",
+      "branch": "review/online-play-relay-dead-room",
       "commit": "",
       "model": "opus · medium",
       "createdAt": "2026-12-13T01:10:13.465Z",
-      "updatedAt": "2026-12-23T12:12:41.944Z",
+      "updatedAt": "2026-12-23T12:44:10.140Z",
       "doneAt": ""
     },
     {

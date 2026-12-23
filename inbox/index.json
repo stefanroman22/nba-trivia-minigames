@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T12:43:17.646Z",
+  "updatedAt": "2026-12-23T12:44:10.140Z",
   "items": [
     {
       "id": "i-20261223-move-every-pipeline-agent-to-the",
@@ -38,6 +38,21 @@
       "open": [],
       "branch": "review/daily-games-a-reload-must-not",
       "rounds": 1
+    },
+    {
+      "id": "i-20261223-online-play-relay-dead-room-after",
+      "kind": "held",
+      "ticket": "t-20261213-online-play-relay-dead-room-after",
+      "division": "team",
+      "title": "Online play relay: dead room after restart, Imposter double finalize, idle draw points",
+      "why": "Can the online-play fix go to dev, with you promoting it and deploying the relay afterwards? (a) Yes, as it is (recommended). (b) Yes, but first keep the final result on screen when the relay restarts, instead of 'Match ended'. (c) No, and say what is wrong. The site and the relay can go live in either order.",
+      "look": "branch review/online-play-relay-dead-room",
+      "askedAt": "2026-12-23T12:44:10.140Z",
+      "updatedAt": "2026-12-23T12:44:10.140Z",
+      "state": "open",
+      "answer": null,
+      "priority": "P2",
+      "category": "multiplayer"
     },
     {
       "id": "i-20261223-daily-streak-for-guests-too-with-a",

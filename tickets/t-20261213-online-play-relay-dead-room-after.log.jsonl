@@ -2,3 +2,4 @@
 {"at":"2026-12-23T12:12:41.944Z","by":"pipeline","kind":"claim","text":"started · opus · medium"}
 {"at":"2026-12-23T12:14:53.807Z","by":"pipeline","kind":"comment","text":"In progress: classified hard (opus, high risk). Design round running; build, gates and owner review follow."}
 {"at":"2026-12-23T12:32:15.370Z","by":"pipeline","kind":"comment","text":"Build done, relay suite 71/71, verify and QA passed. In code review."}
+{"at":"2026-12-23T12:44:10.140Z","by":"pipeline","kind":"hold","text":"🟡 held for the owner on review/online-play-relay-dead-room: Can the online-play fix go to dev, with you promoting it and deploying the relay afterwards? (a) Yes, as it is (recommended). (b) Yes, but first keep the final result on screen when the relay restarts, instead of 'Match ended'. (c) No, and say what is wrong. The site and the relay can go live in either order.","branch":"review/online-play-relay-dead-room"}
