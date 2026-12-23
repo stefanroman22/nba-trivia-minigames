@@ -1,0 +1,25 @@
+{
+  "id": "team-20261223T1350Z",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-23T13:50:20.000Z",
+  "finishedAt": "2026-12-23T14:22:41.000Z",
+  "status": "ok",
+  "summary": "1 shipped to dev (Google sign-in checks against a stand-in), 0 held, 0 failed.",
+  "counts": {
+    "shipped": 1,
+    "held": 0,
+    "failed": 0,
+    "leftTodo": 22
+  },
+  "items": [
+    {
+      "title": "Google sign-in tested end to end against a stand-in for Google",
+      "result": "shipped",
+      "ref": "t-20261223-google-sign-in-tested-end-to-end"
+    }
+  ],
+  "needsOwner": 0,
+  "url": null,
+  "notes": []
+}
