@@ -5,11 +5,14 @@
   "division": "team",
   "title": "Security findings: details in private repository advisories, not on the public board",
   "why": "You already said \"ship it\" to this. dev then moved and two merge conflicts had to be resolved, so the gate needs your \"ship it\" again: every added and removed line is what you approved, only blank lines and the position of one log entry differ. It still needs two free tokens from you (names in the notes); without them the weekly scan files no ticket and security cards stay held.",
-  "look": "branch review/security-findings-details-in",
+  "look": "branch review/security-findings-details-in · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/security-findings-details-in",
   "askedAt": "2026-12-23T14:45:20.972Z",
-  "updatedAt": "2026-12-23T14:45:20.972Z",
+  "updatedAt": "2026-12-23T14:45:23.022Z",
   "state": "open",
   "answer": null,
   "priority": "P1",
-  "category": "devops"
+  "category": "devops",
+  "open": [],
+  "branch": "review/security-findings-details-in",
+  "rounds": 1
 }
