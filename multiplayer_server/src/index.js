@@ -241,6 +241,12 @@ function toUid(uid, event, payload) {
   if (sid) io.to(sid).emit(event, payload);
 }
 
+/** Django from before `photo_version` was in /api/me/ (relay, Django and site deploy separately): the
+ *  player has a photo but its version is unknown. 1 is safe: the photo endpoint answers a ?v= that is
+ *  not the current version with the current bytes, uncached (backend/users/photos.py). */
+const photoVersionOf = (user) =>
+  Number.isInteger(user.photo_version) ? user.photo_version : user.profile_photo ? 1 : 0;
+
 /** Wire view of a player. Every player shows their real name, photo and permanent id to everyone,
  *  strangers in a random match included (owner decision 2026-10-19 ended the teen masking);
  *  `masked` stays on the wire, always false, for clients that still read it. */
@@ -250,7 +256,7 @@ const publicUser = (user) => {
     id: user.id ?? null,       // permanent public id (#K7F3QD)
     masked: false,
     username: user.username,
-    profile_photo: user.profile_photo ?? null,
+    photo_version: photoVersionOf(user),   // never the image: clients load /api/users/<id>/photo/?v=N
     rank: user.rank,
     points: user.points,
   };

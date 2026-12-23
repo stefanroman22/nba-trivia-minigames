@@ -354,10 +354,10 @@ class ProfilePhotoEndpointTests(TestCase):
         self.assertEqual(resp["ETag"], '"5"')
         self.assertEqual(resp.content[:2], b"\xff\xd8")  # a real JPEG now
         self.assertEqual(self.client.get(self.url, {"v": "3"})["Cache-Control"], "no-cache")
-        # /me/ keeps the inline data URL and gains no version key.
+        # /me/ keeps the inline data URL and also carries the version (the relay sends it instead of the image).
         me = self.client.get(reverse("get_user"), HTTP_AUTHORIZATION=f"Bearer {access}").json()["user"]
         self.assertTrue(me["profile_photo"].startswith("data:image/jpeg;base64,"))
-        self.assertNotIn("photo_version", me)
+        self.assertEqual(me["photo_version"], 5)
         # Another player's search row carries the version, never the bytes.
         other = User.objects.create_user(username="Searcher1", email="searcher@example.com", password="Testpass123!")
         other_access = str(issue_session_tokens(other).access_token)

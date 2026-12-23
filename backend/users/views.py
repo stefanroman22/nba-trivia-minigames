@@ -85,6 +85,8 @@ def user_payload(request, user):
         "streak_freezes": user.streak_freezes,
         "rank_progress": ranks.progress(user.points, user.active_days),
         "profile_photo": profile_photo_url(request, user),
+        # 0 = no photo. The relay sends this instead of the image; clients build /api/users/<id>/photo/?v=N.
+        "photo_version": user.profile_photo_version,
         # UI hint only — every admin endpoint re-checks is_staff server-side.
         "is_admin": bool(user.is_staff),
         # Always false since the age rules were dropped (owner decision 2026-10-11). Kept for clients

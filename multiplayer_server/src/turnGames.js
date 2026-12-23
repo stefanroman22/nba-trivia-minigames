@@ -130,12 +130,19 @@ function onTimeout(room, helpers) {
 //  for imposter so the imposter never receives the mystery player / their role
 //  is only their own to see).
 // =========================================================================
+/** A turn state as it goes on the wire: plus `remainingMs`, the time left on the turn clock measured
+ *  on the relay's clock at send. Clients count down from it; `deadlineTs` stays for clients that
+ *  predate it. Computed here, per send, so a resume mid-turn gets the time left now. */
+function wireState(state) {
+  return { ...state, remainingMs: state.deadlineTs != null ? Math.max(0, state.deadlineTs - Date.now()) : null };
+}
+
 function broadcastTurnState(room, helpers) {
   const t = room.turn;
   if (!t) return;
   room.members.forEach((uid) => {
     const state = t.game === "imposter" ? imposterStateFor(room, uid) : t.state;
-    helpers.toUid(uid, "turnState", { code: room.code, game: t.game, state });
+    helpers.toUid(uid, "turnState", { code: room.code, game: t.game, state: wireState(state) });
   });
 }
 
@@ -144,7 +151,7 @@ function resumeFor(room, uid, helpers) {
   const t = room.turn;
   if (!t) return;
   const state = t.game === "imposter" ? imposterStateFor(room, uid) : t.state;
-  helpers.toUid(uid, "turnState", { code: room.code, game: t.game, state });
+  helpers.toUid(uid, "turnState", { code: room.code, game: t.game, state: wireState(state) });
 }
 
 // =========================================================================

@@ -21,12 +21,14 @@ import {
 } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { usePathname } from "next/navigation";
+import { friendPhotoUrl } from "../hooks/useFriends";
 import { useNavigate } from "../hooks/useNavigate";
 import socket, { socketConfigured } from "../socket";
 import type { AppDispatch, RootState } from "../store";
 import { applyAward, type AwardReceipt } from "../store/userSlice";
 import { getAccessToken, refreshSession } from "../utils/Api";
 import { BAN_CODE, reportBan } from "../utils/ban";
+import { rebaseTurnClock, withPhoto } from "../utils/onlineWire";
 import { askLeaveRoom, isRoomHost } from "../utils/roomLeave";
 import { isAccessTokenExpired } from "../utils/session";
 import type { Game, GameData, PlayerInfo } from "../types/types";
@@ -416,7 +418,9 @@ function reducer(state: MpState, a: Action): MpState {
  *  game with that id (it carries the real urlPath, points and functions), never the received
  *  object: another player could have forged its urlPath to send us to a different site. */
 const localGame = (g?: { id?: string } | null): Game | null => games.find((x) => x.id === g?.id) ?? null;
-const withLocalGame = (l: LobbySnapshot): LobbySnapshot => ({ ...l, game: localGame(l.game) as Game });
+/** The relay sends a player's photo_version, not the image: every screen reads profile_photo, so fill it here. */
+const photo = <T extends PlayerInfo>(p: T): T => withPhoto(p, friendPhotoUrl);
+const withLocalGame = (l: LobbySnapshot): LobbySnapshot => ({ ...l, game: localGame(l.game) as Game, members: l.members.map(photo) });
 
 /** Strip non-serializable fields (functions) before sending a game over the socket. */
 function serializeGame(g: Game) {
@@ -476,6 +480,10 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   const searchSent = useRef(0);
   const mpRef = useRef(mp);
   mpRef.current = mp;
+  // Smallest device-minus-relay clock offset seen in this match (rebaseTurnClock). Reset by matchFound, which
+  // starts every match, 1v1 or friend room. A rematch (matchRestart) or a resume keeps it: same two clocks, and
+  // an earlier, faster sample is what corrects a state delivered late. A reload starts empty.
+  const clockOffsetRef = useRef<number | null>(null);
 
   // ---- Identity: (re)announce ourselves on every connect so the server can
   //      resume an in-flight match. The relay trusts only the access token: it
@@ -553,21 +561,26 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
       searching: (d: { inQueue?: number; position?: number } = {}) =>
         dispatch({ t: "SEARCHING", inQueue: d?.inQueue, position: d?.position }),
       noOpponent: () => dispatch({ t: "NO_OPPONENT" }),
-      matchFound: (d: { code: number; role: "host" | "guest"; opponent: PlayerInfo; opponents?: PlayerInfo[]; game: Game; roomType?: RoomType; roomSize?: number }) =>
+      matchFound: (d: { code: number; role: "host" | "guest"; opponent: PlayerInfo; opponents?: PlayerInfo[]; game: Game; roomType?: RoomType; roomSize?: number }) => {
+        clockOffsetRef.current = null;
         dispatch({
           t: "MATCH_FOUND", code: d.code, role: d.role, game: localGame(d.game) as Game,
-          opponents: d.opponents ?? [d.opponent],
+          opponents: (d.opponents ?? [d.opponent]).map(photo),
           roomType: d.roomType ?? "match", roomSize: d.roomSize ?? 2,
-        }),
+        });
+      },
       roundData: (d: { gameData: GameData[]; game?: Game }) =>
         dispatch({ t: "ROUND_DATA", gameData: d.gameData, game: localGame(d.game) ?? undefined }),
-      turnState: (d: { code: number; game?: string; state: unknown }) =>
-        dispatch({ t: "TURN_STATE", state: d?.state ?? null }),
+      turnState: (d: { code: number; game?: string; state: unknown }) => {
+        const turn = rebaseTurnClock(d?.state ?? null, clockOffsetRef.current);
+        clockOffsetRef.current = turn.offset;
+        dispatch({ t: "TURN_STATE", state: turn.state });
+      },
       roundDataError: (d: { message: string }) => dispatch({ t: "ROUND_ERROR", message: d.message }),
       waitingForOpponent: () => {/* local SUBMITTED already moved us to waiting */},
       matchResult: (d: { yourScore: number; opponentScore: number; outcome: Outcome; standings?: Standing[] }) =>
         dispatch({
-          t: "MATCH_RESULT", yourScore: d.yourScore, opponentScore: d.opponentScore, outcome: d.outcome, standings: d.standings ?? null,
+          t: "MATCH_RESULT", yourScore: d.yourScore, opponentScore: d.opponentScore, outcome: d.outcome, standings: d.standings?.map(photo) ?? null,
           self: userRef.current
             ? { uid: playerKey(userRef.current), name: userRef.current.username || "You", photo: userRef.current.profile_photo }
             : undefined,
@@ -605,7 +618,11 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
       proposalTimeout: () => dispatch({ t: "PROPOSAL_TIMEOUT" }),
       resumeMatch: (snapshot: ResumeSnapshot) => dispatch({
         t: "RESUME",
-        snapshot: { ...snapshot, game: localGame(snapshot.game) as Game, lobby: snapshot.lobby ? withLocalGame(snapshot.lobby) : snapshot.lobby },
+        snapshot: {
+          ...snapshot, game: localGame(snapshot.game) as Game, lobby: snapshot.lobby ? withLocalGame(snapshot.lobby) : snapshot.lobby,
+          opponents: snapshot.opponents.map(photo),
+          standings: snapshot.standings?.map(photo) ?? null,
+        },
       }),
       matchError: (d: { message: string }) => dispatch({ t: "MATCH_ERROR", message: d?.message || "Couldn't start online play. Please try again." }),
       // The relay credited this match to the account (Django already saved it); the receipt carries the totals.

@@ -84,6 +84,13 @@ server state in `MpState` and never derives a room fact locally. The relay emits
 client's `turnReject` handler in `MultiplayerContext.tsx` dispatches a transient `warn` `NOTICE`,
 shown by `OnlineMatch.tsx`'s `NoticeBar` (Acceptance check 4).
 
+The relay sends `remainingMs` with every `turnState` (`wireState` in `turnGames.js`) and
+`photo_version`, never an image, in every player object (`publicUser`). `MultiplayerContext.tsx`
+adapts both once on receipt through `src/utils/onlineWire.ts`: `rebaseTurnClock` moves `deadlineTs`
+onto the device clock and `withPhoto` fills `profile_photo` with `friendPhotoUrl`. So a renderer or
+component never compares a relay timestamp with `Date.now()` and never expects image bytes from the
+relay.
+
 ```tsx
 ❌ hypothetical: a renderer mutating turn state locally as if final
 setBoard((b) => applyMove(b, move)); // no server round-trip, diverges from the other player

@@ -176,6 +176,20 @@ class UpdateProfilePhotoTests(TestCase):
         result = decoded(raw)
         assert_close(self, result.getpixel((128, 128)), (0, 0, 255))
 
+    def test_user_payload_carries_photo_version(self):
+        _, access = make_user()
+
+        def me():
+            return self.client.get(reverse("get_user"), HTTP_AUTHORIZATION=f"Bearer {access}").json()["user"]
+
+        self.assertEqual(me()["photo_version"], 0)
+        data = image_bytes(Image.new("RGB", (50, 50), (0, 255, 0)), "PNG")
+        res = self._upload(access, "x.png", data, "image/png")
+        self.assertEqual(res.json()["user"]["photo_version"], 1)
+        self.assertEqual(me()["photo_version"], 1)
+        self._upload(access, "y.png", data, "image/png")
+        self.assertEqual(me()["photo_version"], 2)
+
     def test_oversize_upload_rejected(self):
         user, access = make_user()
         big = SimpleUploadedFile("big.jpg", b"\xff" * (4 * 1024 * 1024 + 1), content_type="image/jpeg")
