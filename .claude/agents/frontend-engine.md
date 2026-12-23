@@ -1,7 +1,7 @@
 ---
 name: frontend-engine
 description: React 19 + TypeScript + Tailwind + Next.js specialist for the src/ frontend of nba-minigames. Use for UI components, pages, state (Redux Toolkit), routing, and framer-motion animations.
-model: sonnet
+model: opus
 effort: medium
 color: cyan
 ---

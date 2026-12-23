@@ -24,7 +24,7 @@ against the live site); nothing here is paid.
               (each capped per suite; a `+N more … (suite <s>)` trailer points at results.json)
    │
    ▼
- judges (4 Sonnet agents, one per suite, in parallel)
+ judges (4 Opus agents, one per suite, in parallel)
    │   read their digest slice + ≤ 15 images + notes/<suite>.md,
    │   confirm each issue with probe.mjs (an assertion that FAILS now),
    │   map it to real files, write the fix
@@ -343,7 +343,7 @@ Not automated, check by hand after changes to sign-in:
 
 ## Cost and throttles
 
-- No paid service is used. Chrome (or Edge) runs locally; the judges run on Sonnet with
+- No paid service is used. Chrome (or Edge) runs locally; the judges run on Opus with
   `effort: medium` and see at most 15 images each.
 - Local throttles: sign-up 10/h and log-in 30/h per IP; export and delete 10/h per account;
   score-submit 60/h per account; guess-log 120/h. The suites hit throttled endpoints only on the core

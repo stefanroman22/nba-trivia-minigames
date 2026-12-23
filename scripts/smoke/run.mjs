@@ -19,7 +19,7 @@
 //   2. all passed → step 5. Failures: each failing check whose recorded card is open (or Done without a commit, or
 //      Done with its fix not on origin/main yet) is known → one "seen again in run <id>" comment per card, no agent.
 //   3. a checker with an unknown failure → its agent through `claude -p --model <agent-model>` (sonnet by default,
-//      haiku allowed, never a larger model; the judges/triage subagents run on their own sonnet): Logic: the
+//      haiku allowed, never a larger model for this session; its subagents: UI judges opus, Logic triage sonnet): Logic: the
 //      logic-check skill's step 2, then report.mjs --validate; UI: the ui-check skill's steps 2-3 (judges + validate)
 //   4. board-push --checker logic|ui --target main (dedupe by Source: an open card gets a comment, a Done-and-shipped
 //      one a Regression card) and check-bugs.mjs; the cards they name are recorded per check

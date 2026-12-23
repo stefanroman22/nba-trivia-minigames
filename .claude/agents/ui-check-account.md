@@ -1,7 +1,7 @@
 ---
 name: ui-check-account
 description: Judge for the ui-check account suite (AC- checks, logged-in solo user and throwaways). Turns one run's account digest section, contact sheets and notes into probe-confirmed findings in <runDir>/findings/account.json. Dispatched by the ui-check skill with the run dir. Read-only on app source.
-model: sonnet
+model: opus
 effort: medium
 color: blue
 ---

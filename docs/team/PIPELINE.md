@@ -311,7 +311,7 @@ environment's global Stop hook (`~/.claude/stop-hook-git-check.sh`) with `TEAM_C
 because that hook fired "uncommitted changes" on every orchestrator turn while an engine was
 mid-edit. The script needs these hosts allowed in the routine's network settings:
 `registry.npmjs.org`, `pypi.org`, `files.pythonhosted.org`, `playwright.azureedge.net`,
-`playwright-akamai.azureedge.net`, `playwright-verizon.azureedge.net`. Routine model: **Sonnet 5.5**
+`playwright-akamai.azureedge.net`, `playwright-verizon.azureedge.net`. Routine model: **Sonnet 5.6**
 for the orchestrator (it calls scripts and relays messages; the heavy models are spawned explicitly
 where §14 says so).
 
@@ -330,11 +330,21 @@ the reports: `CRON_TZ=Europe/Amsterdam`).
 
 ## 14. Model policy
 
-**Owner, 2026-12-07.** The pipeline follows Anthropic's guide to the Claude 5 family: Fable 5.2 for
-the hardest, most open-ended work; Opus 5.5 for everyday coding and knowledge work that needs
-judgment; Sonnet 5.5 for well-scoped work where speed and usage matter; Haiku 5.5 for high-volume
-work and small sub-tasks. (Mythos 5.2 is not available to this account and is not used.) The aliases
-`fable`, `opus`, `sonnet`, `haiku` are rolling and resolve to those versions.
+**Owner, 2026-12-22.** The pipeline runs on the current Claude models, matched to the work by Anthropic's
+"Where to start with Claude Opus 5.6" table:
+
+| The work | Anthropic's pick | Here |
+|---|---|---|
+| Drawings, screenshots, 3D or mouse work | Opus 5.6 | `browser-qa`, the `ui-check-*` judges |
+| Open problems with a score to beat | Opus 5.6 | no such role today |
+| Common features and bug fixes | Opus 5.6 at medium effort | the engines |
+| Fast back-and-forth where a person reads every response | Opus 5.6 or Sonnet 5.6 | the report chat (Sonnet) |
+| A large team of agents, or days of unattended work | Fable 5.2 | not the orchestrator: it follows a script with at most two lanes |
+| A prompt that already works well on the previous Opus | run both and compare | reviewer prompts: compare on the last ten recorded reviews before changing their wording |
+
+The aliases `fable`, `opus`, `sonnet`, `haiku` are rolling: `claude-fable-5-2`, `claude-opus-5-6`,
+`claude-sonnet-5-6`, `claude-haiku-5-5`. An alias resolves to these ids only on a new enough Claude Code CLI, so
+the workflows and `scripts/security/install-tools.sh` pin one that does; raise the pin at every model release.
 
 The rule: **scripts do everything mechanical; the cheapest model that passes the gates first time does
 the rest.** A fix round costs more than the gap between two models, so the pick follows what a wrong
@@ -346,31 +356,36 @@ first attempt costs, not how long the task is. The orchestrator passes every mod
 | `planner-architect`: classify + ticket rewrite | **sonnet** | medium | Well-scoped reading and sorting. |
 | `planner-architect`: short plan for a `standard` ticket without steps | **sonnet** | medium | |
 | `planner-architect`: design round (`hard` only) and its replan | **fable** | high | Open-ended; a wrong design wastes every later stage. One pass, 10-minute cap. |
-| Engines (`frontend-engine`, `backend-engine`) | **haiku** trivial · **sonnet** well-scoped (the default) · **opus** for motion, `risk: high`, non-trivial P0, a bug with an unknown cause, `[opus]` plan steps | medium (agent file) | Fix round 3 escalates one model up. |
+| Engines (`frontend-engine`, `backend-engine`) | **opus** features and bug fixes (the default) · **sonnet** trivial and mechanical cards, `[sonnet]` plan steps | medium (agent file) | A wrong first attempt costs a fix round. The rubric is in the `classify` skill. |
+| Engine of fix round 3 | **fable** | medium (agent file) | Two rounds already failed; it gets the design doc when one exists. |
 | verify, qa, review-package, owner-gate, promote-gate, hold | scripts | | No model. |
-| `browser-qa` | **sonnet** | medium | Only for `"flow"` assertions a script cannot express. |
+| `browser-qa` | **opus** | medium | Only for `"flow"` assertions a script cannot express; it judges screenshots. |
 | `code-reviewer` | **opus** default · **sonnet** trivial · **fable** for P0, `risk: high`, `hard`, security, protected paths | high | Since §17, review is what stands between an engine and production. `review-package.mjs` prints the pick. |
 | `motion-reviewer` | **opus** | high | Only when the diff touches motion code. |
 | `stefan`: owner review, triage, direction question | **opus** | high | Judgment on evidence, screenshots included. |
 | `stefan`: weekly direction review (`owner-direction`) | **fable** | high | Open-ended, once a week. |
-| Marketing team | **sonnet** analysis · **opus** the weekly judgment | medium | `docs/marketing/README.md`. |
-| Testers | scripts; **sonnet** once per new failure (the checker's own judge; `--agent-model haiku` allowed, nothing larger) | low | A green day and a failure that already has a ticket use no model. Smoke tickets are ordinary check tickets (`Target = main`); its runs live in `.ui-check/smoke`. `docs/testers/README.md`. |
-| Checker judges (`ui-check-*`, `logic-check-triage`) | **sonnet** | medium | Unchanged. |
+| Marketing team | **sonnet** analysis · **opus** the weekly judgment · **fable** strategy | medium (strategy high) | `docs/marketing/README.md`. |
+| Testers | scripts; one driving session on **sonnet** per new failure (`--agent-model haiku` allowed, nothing larger); the UI judges it spawns are **opus**, the Logic triage **sonnet** | low | A green day and a failure that already has a ticket use no model. Smoke tickets are ordinary check tickets (`Target = main`); its runs live in `.ui-check/smoke`. `docs/testers/README.md`. |
+| UI judges (`ui-check-*`) | **opus** | medium | They judge screenshots, wherever they are spawned (a manual run, the weekly check run, the smoke). |
+| `logic-check-triage` | **sonnet** | medium | Sorts failures from text output. |
 | SEO agent | **fable** | high | Unchanged (weekly, judgment on thin data). |
 | Report sessions (`team-report`) | **sonnet** | low | Runs one script, then records his answers with `decide`. |
 | CTO review (GitHub Actions) | **fable** | | Pinned in `.github/workflows/claude.yml`. |
 
-Effort is the `effort:` line of each agent file (a spawn can set the model, not the effort). Engines moved
-from `high` to `medium` on 2026-12-07: with four gates behind them the extra thinking bought little, and
-it was the largest single token cost of a run. If `fixCycles` per ticket (recorded on every commit and
-ticket) rises after this change, set the engines back to `high` before changing any model.
+Effort is the `effort:` line of each agent file (a spawn can set the model, not the effort). `medium` is the
+default of both 5.6 models; on Opus a level does not give the same amount of thinking as it did on the version before.
+
+What changed on 2026-12-22 and why: the engines' default went from Sonnet to Opus, `browser-qa` and the UI
+judges to Opus, fix round 3 to Fable, and no engine runs on Haiku. An engine on Opus costs about twice Sonnet
+per token. Over the first ten cards compare `fixCycles` (recorded on every commit and ticket) and run time with
+the ten cards before; if fix rounds do not drop, tell the owner, so he can move the default back.
 
 What changed on 2026-12-07 and why: the default reviewer went from Sonnet to Opus (auto-promotion
 leans on review); bugs with an unknown cause go to Opus (two parked tickets were diagnosis problems given
 to Sonnet); the unused `planner-architect-opus` agent (pinned to Opus 4.8 during the 2026-09 ban) was
 deleted; the docs no longer name Fable 5.1 or Haiku 4.5. Prompt rules per model: `docs/team/PROMPT_STANDARD.md`.
 
-History: `docs/team/DECISIONS.md` 2026-09-06 (Opus ban), 2026-09-29 (reversal), 2026-10-03 (v2), 2026-12-07.
+History: `docs/team/DECISIONS.md` 2026-09-06 (Opus ban), 2026-09-29 (reversal), 2026-10-03 (v2), 2026-12-07, 2026-12-22.
 
 ## 15. Check tickets
 

@@ -36,7 +36,7 @@ const checkRules = rulesOfFindings(findings || []);
 // A check card's findings section alone may take 400 lines, so its brief gets 500.
 const MAX_LINES = check ? 500 : 400;
 const tier = classify.difficulty || card.tier || "standard";
-const engine = classify.engineModel || "sonnet";
+const engine = classify.engineModel || "opus";
 const steps = detectSteps(card.spec);
 const hasPlan = steps.hasPlan && tier !== "hard";
 const needsPlan = !check && !hasPlan && !designPath && tier !== "trivial";

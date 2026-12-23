@@ -1506,3 +1506,17 @@ rotates and purges. Also fixed beyond the four flagged lines: the two other `str
 because the card's acceptance says no unauthenticated trivia endpoint.
 Consequences: the re-scan still reports the two secret fingerprints; mutes report again after 2027-03-12; Rule BE-12 is
 reworded in the same card so the next engine does not reintroduce `str(e)`.
+
+## 2026-12-22 — Engines on Opus 5.6 by default; every role on the current models
+Context: the owner asked to update every pipeline model to the current release (Opus 5.6, Sonnet 5.6, Fable 5.2)
+following Anthropic's "Where to start with Claude Opus 5.6" table, which puts common features and bug fixes, and
+work on screenshots, on Opus 5.6 (features and fixes at medium effort).
+Decision: engines on Opus at medium by default, Sonnet only for trivial and mechanical cards and steps, Fable for
+fix round 3, no engine on Haiku; `browser-qa` and the `ui-check-*` judges on Opus; reviewers, the owner agent and the
+growth lead stay on Opus; design rounds, the weekly direction, marketing strategy and SEO stay on Fable; the
+orchestrator, classify, plans, triage and reports stay on Sonnet. The orchestrator is not the "large team of agents"
+case: it follows a script with at most two lanes. Reviewer wording is unchanged; changing it needs Opus 5.6 run on
+the last ten recorded reviews first.
+Consequences: engines cost about twice as much per token. Compare `fixCycles` and run time over the first ten cards;
+if fix rounds do not drop, the owner can move the default back. The CLI pin decides which version an alias means, so
+it is raised with every model release. Detail: `docs/team/PIPELINE.md` §14.

@@ -70,7 +70,7 @@ prod, so their verify rebuilds the prod frontend after a change (about 70 s or m
 One finding as JSON, when you need it (Bash tool): `node -e 'const [f,id]=process.argv.slice(1);const d=require(f);console.log(JSON.stringify((d.findings||d).find(x=>x.id===id),null,1))' "<runDir>/findings.json" <id>`.
 
 ## 2. Each cluster
-**a. Fix.** Dispatch the engine with `model: "sonnet"`:
+**a. Fix.** Dispatch the engine with `model: "opus"`:
 ```
 Fix these UI-check findings per "Fixing a UI-check finding" in your agent file.
 runDir: <runDir>
@@ -89,7 +89,7 @@ already reverted its edits unless a fixed sibling needs them (`why` says which).
 - `check-bug` → rule on it (section 3).
 
 **b. Review** the uncommitted diff (`git -C <worktree> diff`) before the regression run:
-`code-reviewer` (model `sonnet`; `fable` when the diff touches auth/tokens, the multiplayer protocol,
+`code-reviewer` (model `opus`; `fable` when the diff touches auth/tokens, the multiplayer protocol,
 settings/CACHES or the admin API) and, in the same message, `motion-reviewer` (model `opus`) when the
 diff touches `src/motion/**` or `src/components/motion/**`, adds or changes a `framer-motion` import,
 or adds CSS `transition` / `animation` / `@keyframes`. Prompt: "Review the uncommitted diff in

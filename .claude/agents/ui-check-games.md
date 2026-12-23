@@ -1,7 +1,7 @@
 ---
 name: ui-check-games
 description: Judge for the ui-check games suite (GM- checks, single-player play of every visible game). Turns one run's games digest section, contact sheets and notes into probe-confirmed findings in <runDir>/findings/games.json, judged against GAME_DESIGN_CONSTRAINTS. Dispatched by the ui-check skill with the run dir. Read-only on app source.
-model: sonnet
+model: opus
 effort: medium
 color: orange
 ---

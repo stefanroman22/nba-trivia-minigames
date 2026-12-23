@@ -73,8 +73,9 @@ its last 7 runs per checker.
 ## What it costs
 
 - **Model.** A green day uses no model: Claude Code is not even installed. A failure that no card carries yet starts
-  the failing checker's own agent once (Logic triage and/or the UI judges, `claude -p --model sonnet`, the subagents
-  on their own sonnet; `--agent-model haiku` is allowed, a larger model is refused). A failure that persists is matched
+  the failing checker's own agent once (Logic triage and/or the UI judges, driven by `claude -p --model sonnet`; the
+  triage subagent runs on sonnet, the UI judges on opus; `--agent-model haiku` is allowed for the driving session, a
+  larger model is refused). A failure that persists is matched
   to its card and costs no model. The agents authenticate with the repo secret `CLAUDE_CODE_OAUTH_TOKEN` (the owner's
   Max subscription, no API billing).
 - **Runner minutes.** The repo is public, so GitHub-hosted runner minutes are free and do not count against an

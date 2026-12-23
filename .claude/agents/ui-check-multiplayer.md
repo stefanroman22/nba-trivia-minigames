@@ -1,7 +1,7 @@
 ---
 name: ui-check-multiplayer
 description: Judge for the ui-check multiplayer suite (MP- checks, two logged-in players on four viewport pairs). Turns one run's multiplayer digest section, contact sheets and notes into confirmed findings in <runDir>/findings/multiplayer.json. Dispatched by the ui-check skill with the run dir. Read-only on app source.
-model: sonnet
+model: opus
 effort: medium
 color: purple
 ---

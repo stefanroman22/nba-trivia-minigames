@@ -26,8 +26,8 @@ constraint doc only where a quoted rule points you to a section. Read `docs/team
    the engine must add.
 6. **`## Implementation plan`** — numbered steps, each naming its file(s) and what "done" looks like
    (a test to run, a command to pass, a behavior to check). No "handle edge cases" without naming
-   them. Tag every step `[opus]` (judgment the plan cannot pin down, security logic, motion) or
-   `[sonnet]` (explicit, with a clear done-check). Long-and-vague means the plan failed — fix the plan,
+   them. Tag every step `[sonnet]` (a mechanical step only, never motion: the new text or value is
+   given or fully determined) or `[opus]` (everything else). Long-and-vague means the plan failed — fix the plan,
    do not upgrade the engine.
 
 Self-review before saving, in order: coverage (every spec requirement maps to a step) · no
