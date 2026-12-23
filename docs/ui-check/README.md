@@ -334,12 +334,16 @@ starts with "How judges use this file"; judges append dated bullets and never re
 
 ## Manual owner checks
 
-Not automated, check by hand after changes to sign-in:
-- **Google OAuth round trip**: the Google consent screen, the code exchange, the new-account name
-  pane, and that a new Google account is created in one step (no tick-box or second step since
-  2026-10-26.2; its consent source is `google_continue`). The account suite only proves the button
-  renders, is sized, opens the Google window or frame from both tabs, and shows the in-app-browser
-  warning (AC-GOOGLE-01).
+Not automated, check by hand on the deployed site after a change to sign-in, or to the Google Cloud or
+`CLIENT_ID` / `CLIENT_SECRET` configuration:
+- **Google's consent screen with a real Google account**: click "Continue with Google", go through
+  Google's own screen and end up signed in. Only this proves the real client id and secret pair, the
+  authorised origin and the consent-screen settings; Google blocks automated logins.
+
+What the app does with Google's answer is automated, with a stand-in for Google on the local check stack
+(`scripts/check-core/lib/djsettings/google_standin.py`): creating the account, signing in again, linking
+an account with the same email, bans, expired or wrong answers and Google not answering
+(`LC-AUTH-GOOGLE-02..06`, `AC-GOOGLE-02`).
 
 ## Cost and throttles
 

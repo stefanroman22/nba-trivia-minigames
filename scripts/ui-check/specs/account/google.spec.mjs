@@ -1,9 +1,12 @@
-// Account suite: the "Continue with Google" button. Never signs in with a real Google account; the full
-// OAuth round trip (consent screen, code exchange, new account) stays a manual owner check (CHECKS.md).
-import { test, expect, L, createAudit } from '../../lib/fixtures.mjs';
-import { contextOptions } from '../../lib/viewports.mjs';
-import { openLogin, LOCAL_LOAD } from '../../lib/guest.mjs';
-import { openSignupTab } from '../../lib/account.mjs';
+// Account suite: the "Continue with Google" button. Never signs in with a real Google account: AC-GOOGLE-01 opens
+// Google's real window, AC-GOOGLE-02 signs in with stand-ins for Google (its browser script faked here, its server
+// answers by check-core/lib/djsettings/google_standin.py). Google's own consent screen stays a manual owner check.
+import { randomInt } from 'node:crypto';
+import { test, expect, L, createAudit, isRemote } from '../../lib/fixtures.mjs';
+import { VIEWPORTS, contextOptions } from '../../lib/viewports.mjs';
+import { apiBase, openLogin, LOCAL_LOAD } from '../../lib/guest.mjs';
+import { apiCall, cleanupStep, expectSignedIn, openSignupTab } from '../../lib/account.mjs';
+import { standInCode } from '../../../check-core/lib/google-standin.mjs';
 
 test.use({ persona: 'guest' });
 
@@ -112,6 +115,84 @@ test('[AC-GOOGLE-01] Google button renders and is sized, opens the Google window
     }
   });
 
-  await audit.console({ allow: LOCAL_LOAD });
+  // Google's own script polling the window this test closed; Chrome logs it now and then (LC-AUTH-GOOGLE-01 allows it too).
+  await audit.console({ allow: [...LOCAL_LOAD, /Cross-Origin-Opener-Policy policy would block the window\.closed call/] });
+  await audit.done();
+});
+
+/** Google Identity Services as the app uses it: a click hands the app the code in window.__sqCode, no window opens. */
+const FAKE_GIS = `window.google = { accounts: {
+  id: { initialize() {}, renderButton() {}, prompt() {}, cancel() {}, disableAutoSelect() {} },
+  oauth2: { initCodeClient(cfg) {
+    window.__sqGisReady = true;
+    return { requestCode() { setTimeout(() => cfg.callback({ code: window.__sqCode }), 0); } };
+  } },
+} };`;
+
+/** Keep the page off the network: Google's script is FAKE_GIS, every other external request an empty 204. */
+async function standInForGoogle(page) {
+  await page.route((u) => isRemote(u.href), (route) => (route.request().url().startsWith('https://accounts.google.com/gsi/client')
+    ? route.fulfill({ contentType: 'text/javascript', body: FAKE_GIS })
+    : route.fulfill({ status: 204, body: '' })));
+  // A client address of its own, so the 30/h login throttle never counts this check's sign-ins against another's.
+  const ip = `10.${randomInt(1, 255)}.${randomInt(256)}.${randomInt(1, 255)}`;
+  await page.route('**/api/login/google/', (route) => route.continue({ headers: { ...route.request().headers(), 'x-forwarded-for': ip } }));
+}
+
+test('[AC-GOOGLE-02] Continue with Google signs a new player in: Google not answering shows a message and leaves the form usable, then the avatar appears and a reload stays signed in', async ({ page, request, audit, vp }) => {
+  test.setTimeout(120_000);
+  // Sign-in has to work at 390x844 (a phone with the browser bars away); the phone-390 project is 664 px tall.
+  if (vp.id === 'phone-390') await page.setViewportSize({ width: 390, height: 844 });
+  // uic + 15 digits: the server adds 2 to make the username, which the sweep's uic<digits> then matches.
+  const stem = `uic${Date.now()}${String(Object.keys(VIEWPORTS).indexOf(vp.id)).padStart(2, '0')}`;
+  const who = { sub: `standin-${stem}`, email: `${stem}@uicheck.test`, name: 'Stand In' };
+  const answerWith = (kind) => page.evaluate((code) => { window.__sqCode = code; }, standInCode({ ...who, case: kind }));
+  await standInForGoogle(page);
+  await audit.goto('/', { waitFor: '#games-grid .gtile' });
+  await openLogin(page, vp);
+  await page.waitForFunction(() => window.__sqGisReady === true, null, { timeout: 15_000 });
+
+  await test.step('Google not answering: a clear message, the form stays usable', async () => {
+    await answerWith('down');
+    await L(page, 'account.google').click();
+    await expect(L(page, 'account.authError')).toContainText("Couldn't reach Google. Please try again.");
+    await expect(L(page, 'account.google')).toBeEnabled();
+    await expect(L(page, 'account.submit')).toBeEnabled();
+    await audit.shot('google-down');
+  });
+
+  let session = null;
+  try {
+    await test.step('Google answers: the new account, its name pane, the avatar', async () => {
+      await answerWith('ok');
+      const answered = page.waitForResponse((r) => r.url().endsWith('/api/login/google/') && r.request().method() === 'POST');
+      await L(page, 'account.google').click();
+      const res = await answered;
+      expect(res.status(), 'POST /api/login/google/ (a Django the check stack did not start has no Google stand-in)').toBe(200);
+      session = await res.json();
+      expect(session.new_account).toBe(true);
+      await expect(L(page, 'account.namePaneKeep')).toBeVisible();
+      await audit.shot('google-name');
+      await L(page, 'account.namePaneKeep').click();
+      await expect(L(page, 'guest.modalPanel')).toHaveCount(0);
+      await expectSignedIn(page, session.user.username);
+      await audit.shot('google-signed-in');
+    });
+
+    await test.step('a reload stays signed in', async () => {
+      const me = page.waitForResponse((r) => r.url() === `${apiBase()}/me/` && r.request().method() === 'GET');
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      expect((await me).status()).toBe(200);
+      await audit.hydrated();
+      await expectSignedIn(page, session.user.username);
+    });
+  } finally {
+    if (session?.access) {
+      await cleanupStep(audit, `delete ${session.user.username}`, () => apiCall(request, session.access, 'POST', 'account/delete/', { confirm_username: session.user.username, confirm_text: 'delete' }));
+    }
+  }
+
+  // The 400 is the test's own condition: Google not answering.
+  await audit.console({ allow: [...LOCAL_LOAD, /status of 400/, /^400 POST \S+\/api\/login\/google\/$/] });
   await audit.done();
 });

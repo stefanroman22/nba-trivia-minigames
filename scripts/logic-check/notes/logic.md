@@ -38,10 +38,11 @@ Facts the triage agent and the next implementer need. Keep bullets short and dat
   from the source (decorators, scopes, `DEFAULT_THROTTLE_RATES`) instead of hunting a 429.
 - **Logout** blacklists the refresh token only; the 15-minute access token stays valid until it expires (stateless
   JWT, by design) — not asserted.
-- **Google**: a bad code makes Django call Google's token endpoint (or answer "isn't available right now" without
-  CLIENT_ID/CLIENT_SECRET); both are 400. The local stack has no CLIENT_ID/CLIENT_SECRET (2026-10-16), so LC-AUTH-07's
-  bad-code rows stop at "Google sign-in isn't available right now." and never reach Google's token exchange.
-  LC-AUTH-GOOGLE-01 needs accounts.google.com reachable from this machine.
+- **Google**: the local check stack answers Google's token and certificate URLs itself, with dummy credentials
+  (`check-core/lib/djsettings/google_standin.py`), so LC-AUTH-07's bad code gets "Google sign-in failed. Please try
+  again." and LC-AUTH-GOOGLE-02..06 need no external host. A Django the stack did not start (a reused `runserver`) has
+  no stand-in: those checks then fail on their first sign-in. LC-AUTH-GOOGLE-01 and AC-GOOGLE-01 still need
+  accounts.google.com reachable from this machine.
 - **First run 20261016-0655-logic**: 17/18 pass; LC-SIGNUP-03 "similar to the username" → 201 (`validation-gap`, real):
   `signup_view` calls `validate_password(password)` without a user, so `UserAttributeSimilarityValidator` never runs,
   although `passwordRules.ts` says "the server still runs [it] on submit". Fix in backend: pass
