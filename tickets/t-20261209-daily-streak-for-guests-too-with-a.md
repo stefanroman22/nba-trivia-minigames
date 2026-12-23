@@ -1,7 +1,7 @@
 ---
 id: "t-20261209-daily-streak-for-guests-too-with-a"
 title: "Daily streak for guests too, with a 'still open today' line on the home page"
-status: "To Do"
+status: "In progress"
 priority: "P1"
 category: "fullstack"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: "review/daily-streak-for-guests-too"
 commit: ""
-model: "sonnet · medium"
+model: "opus · medium"
 createdAt: "2026-12-09T01:09:26.569Z"
-updatedAt: "2026-12-23T12:02:04.408Z"
+updatedAt: "2026-12-23T12:37:28.061Z"
 doneAt: ""
 ---
 ## Goal
