@@ -2,3 +2,4 @@
 {"at":"2026-12-23T12:00:56.022Z","by":"pipeline","kind":"comment","text":"Owner, 2026-12-23, on the daily reload card held a second time: \"ship it - should have been apprved by agent stefan\". One more class to clear: a card he already approved that comes back only because it was rebased, renumbered or given the row he was offered, with no new decision in it. The Difficulty T1 card came back the same day only because its migration was renumbered."}
 {"at":"2026-12-23T12:31:47.960Z","by":"pipeline","kind":"claim","text":"started · opus · medium"}
 {"at":"2026-12-23T12:33:06.801Z","by":"pipeline","kind":"comment","text":"In progress: classified hard, design pass running."}
+{"at":"2026-12-23T12:57:51.685Z","by":"pipeline","kind":"comment","text":"In progress: built (gate code, docs); checks, code review and owner review next."}
