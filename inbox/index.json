@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T12:44:10.140Z",
+  "updatedAt": "2026-12-23T12:44:12.216Z",
   "items": [
     {
       "id": "i-20261223-move-every-pipeline-agent-to-the",
@@ -46,13 +46,17 @@
       "division": "team",
       "title": "Online play relay: dead room after restart, Imposter double finalize, idle draw points",
       "why": "Can the online-play fix go to dev, with you promoting it and deploying the relay afterwards? (a) Yes, as it is (recommended). (b) Yes, but first keep the final result on screen when the relay restarts, instead of 'Match ended'. (c) No, and say what is wrong. The site and the relay can go live in either order.",
-      "look": "branch review/online-play-relay-dead-room",
+      "look": "branch review/online-play-relay-dead-room · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/online-play-relay-dead-room",
       "askedAt": "2026-12-23T12:44:10.140Z",
-      "updatedAt": "2026-12-23T12:44:10.140Z",
+      "updatedAt": "2026-12-23T12:44:12.216Z",
       "state": "open",
       "answer": null,
       "priority": "P2",
-      "category": "multiplayer"
+      "category": "multiplayer",
+      "did": "Relay: identify accepts an optional room code and answers roomLeft (via the existing roomGone) when the caller has no room; finalizeImposter latched and resolveVote guarded; an idle-turns Tic-Tac-Toe draw scores 0 (a played-out draw still 180). Client sends the room code with identify only while in a room. Constraints doc updated.",
+      "open": [],
+      "branch": "review/online-play-relay-dead-room",
+      "rounds": 1
     },
     {
       "id": "i-20261223-daily-streak-for-guests-too-with-a",
