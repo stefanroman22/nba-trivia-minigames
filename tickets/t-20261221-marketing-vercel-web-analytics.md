@@ -1,7 +1,7 @@
 ---
 id: "t-20261221-marketing-vercel-web-analytics"
 title: "[marketing] Vercel Web Analytics (cookieless page views) with the policy line first"
-status: "In progress"
+status: "QA"
 priority: "P2"
 category: "frontend"
 difficulty: "trivial"
@@ -10,11 +10,11 @@ source: "marketing fp:[mkt-vercel-analytics] run:20261221-1758-mkt"
 needsOwner: false
 paused: false
 attempts: 0
-branch: "review/marketing-vercel-web"
-commit: ""
+branch: "team/marketing-vercel-web"
+commit: "7f78f232ef0f8a51b2729242d2fbf70db33befdc"
 model: "owner-approved held card · rebase"
 createdAt: "2026-12-21T17:59:27.146Z"
-updatedAt: "2026-12-23T14:07:03.524Z"
+updatedAt: "2026-12-23T14:08:54.315Z"
 doneAt: ""
 ---
 ## Goal
