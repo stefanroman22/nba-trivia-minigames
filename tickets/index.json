@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T19:01:18.612Z",
+  "updatedAt": "2026-12-23T19:01:20.773Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1405,6 +1405,25 @@
       "model": "",
       "createdAt": "2026-12-23T17:06:22.336Z",
       "updatedAt": "2026-12-23T17:06:22.336Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261223-start-the-restore-and-fix-path-by",
+      "title": "Start the restore-and-fix path by itself after a failed check",
+      "status": "Backlog",
+      "priority": "P1",
+      "category": "CI",
+      "difficulty": "",
+      "target": "dev",
+      "source": "team run 2026-12-23",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-23T19:01:20.773Z",
+      "updatedAt": "2026-12-23T19:01:20.773Z",
       "doneAt": ""
     },
     {
