@@ -6,3 +6,4 @@
 {"at":"2026-12-23T13:17:55.064Z","by":"pipeline","kind":"comment","text":"Built; checks pass. Code review asked for tighter proofs in the gate. Fix round 1 in progress."}
 {"at":"2026-12-23T13:33:58.524Z","by":"pipeline","kind":"comment","text":"Re-review passed except one small lockfile check. Fix round 2 in progress."}
 {"at":"2026-12-23T13:40:01.968Z","by":"pipeline","kind":"comment","text":"Owner review asked for one missing route and wording fixes. Applying them now."}
+{"at":"2026-12-23T13:42:42.986Z","by":"pipeline","kind":"comment","text":"Second owner-review round: one answer case was not handled. Fixing now."}
