@@ -76,7 +76,7 @@ with copy for every failing URL (`references/copy-examples.md`).
 ### OP-05 Content (area 5)
 - What: ≥ 150 words of the game's own visible text and an H2 "How to play …": how to play, scoring, an example, a tip.
 - How: a section under `.game-grid` in `<main>` of `MiniGame.tsx`, its text per game in the entry, in the server HTML
-  (not a modal, not a tab). Every sentence from `rules`, `instruction` and `gameScoring.ts`.
+  (not a modal; the closed `<details>` row of `HowToPlay.tsx` counts, owner 2026-12-23). Every sentence from `rules`, `instruction` and `gameScoring.ts`.
 - Verify: OP-05 (shared sentences do not count). Likes: accurate first-hand help. Dislikes: filler, one paragraph everywhere.
 
 ### OP-06 Internal links (area 6)
