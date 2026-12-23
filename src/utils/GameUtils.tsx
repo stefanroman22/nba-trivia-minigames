@@ -82,6 +82,7 @@ export const games: Game[] = [
   {
     id: "series-winner",
     name: "Guess the Series Winner",
+    seoTitle: "NBA Playoff Series Quiz: Guess the Winner",
     tag: "PREDICT",
     description: "Pick the winner between two teams from a real NBA playoff series.",
     seoDescription: "Guess the winner of real NBA playoff series. Two teams from a historic matchup, five rounds, 20 points per correct call. Free NBA trivia in your browser.",
@@ -113,6 +114,7 @@ export const games: Game[] = [
   {
     id: "name-logo",
     name: "Name the NBA Club",
+    seoTitle: "Guess the NBA Logo: Team Logo Quiz",
     tag: "LOGOS",
     description: "Only real fans name every logo.",
     seoDescription: "Name the NBA franchise behind each team logo. Five rounds, 10 points per correct answer. A free NBA logo quiz you can play right in your browser.",
@@ -176,6 +178,7 @@ export const games: Game[] = [
   {
     id: "starting-five",
     name: "Fill in the Starting 5",
+    seoTitle: "NBA Starting Five Quiz: Guess the Lineup",
     tag: "LINEUPS",
     description: "Remember who actually started that night.",
     seoDescription: "Fill in the real starting five of a historic NBA game, point guard to center. Three lives, 60 points per player, 300 for the lineup. Free NBA lineup trivia.",
@@ -244,6 +247,7 @@ export const games: Game[] = [
   {
     id: "fan-favorites",
     name: "Fan Favorites",
+    seoTitle: "NBA Fan Favorites Quiz: Guess the Top Answers",
     tag: "SURVEY",
     description: "Can you find out what other 100 NBA fans answered?",
     seoDescription: "We asked 100 NBA fans a question. Guess their most popular answers to reveal the board before your three hearts run out. Free NBA survey trivia.",
@@ -507,6 +511,7 @@ export const games: Game[] = [
   {
     id: "contexto",
     name: "LeContexto",
+    seoTitle: "NBA Contexto: Guess the Secret Player",
     tag: "DAILY",
     description: "Every guess brings you closer to the truth.",
     seoDescription: "LeContexto: guess the secret NBA player and get a similarity rank for every guess, from franchise, era, position, draft and stats. Free to play.",
@@ -635,6 +640,7 @@ export const games: Game[] = [
   {
     id: "who-would-win",
     name: "Who Would Win?",
+    seoTitle: "Who Would Win? NBA Dream Matchups",
     tag: "VOTE",
     description: "Pick a side in 10 dream matchups, then see how the crowd voted.",
     seoDescription: "Who Would Win? Pick a side in ten dream matchups between legendary NBA teams from different eras, then see how the community voted. Free to play.",

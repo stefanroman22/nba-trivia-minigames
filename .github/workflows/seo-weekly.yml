@@ -18,8 +18,8 @@ name: SEO weekly
 # console, the log, the artifact, a ticket or the record (gsc.json and gsc-analytics-pq.json are never uploaded; a ticket
 # holding a query of the run is refused).
 #
-# Phase 2 (on-page) is opt-in: the `areas` input `indexing,onpage` adds the OP checks (scripts/seo/onpage.mjs) and the
-# Search Analytics page × query pull. The schedule passes no --areas (phase 1 only) until the owner changes it.
+# Phase 2 (on-page) runs every week (owner decision D4, 2026-12-08): `indexing,onpage` adds the OP checks
+# (scripts/seo/onpage.mjs) and the Search Analytics page × query pull; a manual run can pick `indexing` alone.
 # gsc-analytics-pq.json and queries-summary.md (query strings and their numbers) are never uploaded; onpage-summary.md
 # (counts and page evidence only) is. PSI_API_KEY (optional) lets the on-page step read PageSpeed Insights.
 on:
@@ -59,7 +59,7 @@ on:
         description: "indexing = phase 1 only; indexing,onpage adds the on-page checks (phase 2)"
         type: choice
         options: [indexing, "indexing,onpage"]
-        default: indexing
+        default: "indexing,onpage"
 
 jobs:
   gate:
@@ -102,7 +102,7 @@ jobs:
           AGENTS: ${{ inputs.agents || 'on' }}
           DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
           MODEL: ${{ inputs.agent_model || 'fable' }}
-          AREAS: ${{ inputs.areas && format('--areas {0}', inputs.areas) || '' }}
+          AREAS: ${{ format('--areas {0}', inputs.areas || 'indexing,onpage') }}
         run: |
           set -euo pipefail
           { echo "args=--gsc $GSC --board $BOARD --record $RECORD $DRY $AREAS"; echo "agents=$AGENTS"; echo "model=$MODEL"; } >> "$GITHUB_OUTPUT"

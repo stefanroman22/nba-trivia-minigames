@@ -155,7 +155,7 @@ On GitHub: the job's artifact `seo-weekly-<run id>-<attempt>` holds the log, `di
 | | `seo-audit.yml` (post-deploy) | `seo-weekly.yml` (weekly) |
 |---|---|---|
 | triggers | `push` to `main`; `workflow_dispatch` | crons `0 4 * * 1` and `0 5 * * 1` (UTC; the second only a backup); `workflow_dispatch` |
-| knobs (`workflow_dispatch`) | `site` (default `https://swishquest.com`), `record` `on`/`off`, `board` `live`/`dry` | `gsc` `on`/`off`, `board` `live`/`dry`, `record` `on`/`off`, `agents` `on`/`off`, `dry_run` (boolean), `agent_model` (default `fable`), `areas` `indexing`/`indexing,onpage` (default `indexing`; the schedule passes none) |
+| knobs (`workflow_dispatch`) | `site` (default `https://swishquest.com`), `record` `on`/`off`, `board` `live`/`dry` | `gsc` `on`/`off`, `board` `live`/`dry`, `record` `on`/`off`, `agents` `on`/`off`, `dry_run` (boolean), `agent_model` (default `fable`), `areas` `indexing`/`indexing,onpage` (default `indexing,onpage`, also what the schedule runs) |
 | gate | waits for the two Vercel statuses of the pushed commit (30 s polls, 15 min); `failure`/`error` or a timeout → a `::warning::` and no audit | `ledger.mjs weekly-status --github-output` on a scheduled trigger: `done` (an `ok` run since Monday 00:00 Paris) or `busy` (another holder's lease) → skipped; a dispatch always runs |
 | job | dev checkout (tooling), node 22, `npm ci`; `ledger.mjs baseline` → `audit.mjs --findings`; exit 3 → `board-push.mjs --priority P0 --regressions-only`; always `ledger.mjs record-audit`; the run record (also when the job broke early: `failed`); the ticket, the baseline and the run record only for the default `site` (a dispatch on another origin is an audit and its artifact alone); exit 2 fails the job | dev checkout, node 22, `npm ci`, the Claude Code preflight (`claude -p --model <agent_model>`; a failure means `--agents off`), `run.mjs --holder cloud-<run id> --agent-model <agent_model> …knobs` |
 | secrets | none of its own; `CHECKS_STATE_TOKEN`, `TEAM_STATE_TOKEN` and `GH_TOKEN` = the job's `github.token` | `GOOGLE_SEO_CLIENT_ID`, `GOOGLE_SEO_CLIENT_SECRET`, `GOOGLE_SEO_REFRESH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `PSI_API_KEY` (optional, phase 2); `CHECKS_STATE_TOKEN` (also the board's token) = `github.token` |
@@ -191,8 +191,8 @@ in `scripts/seo/CHECKS.md` ("On-page (phase 2)"); the agent's rules for them are
   Console step then also pulls page × query (28 days) into `gsc-analytics-pq.json`, the on-page step runs after it in
   the same run dir, the agent loads `seo`, `seo-indexing` and `seo-onpage`, and the technical line gets `· onpage fails <n>`
   (the failing OP checks that can be a ticket: never OP-07 or OP-11).
-- On GitHub: `seo-weekly.yml` → Run workflow → `areas` `indexing,onpage`. The schedule passes no `--areas` (phase 1
-  only) until the owner changes it.
+- On GitHub: `seo-weekly.yml` → Run workflow → `areas`: `indexing,onpage` is the default and what the schedule runs
+  every week (owner decision D4, 2026-12-08); `indexing` alone is phase 1.
 - Cards: an OP finding is a card like an IX one (Target `dev`, category `frontend`), one per OP check (fingerprint
   `OP-nn|onpage`, the URLs in the body), P1 for OP-01, OP-02 and OP-05, P2 for the others; an OP check failing again
   after its card was Done is ordinary work, never the P0 of an IX regression. OP-07 (URL, existing URLs are never renamed) and OP-11 (measurement) are never a card.
