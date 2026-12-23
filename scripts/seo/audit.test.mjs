@@ -315,7 +315,7 @@ test('writeDigest: header line "seo-audit: run <id> · site <site> · <n> urls �
   const text = readFileSync(writeDigest(withBaseline, dir2).digestPath, 'utf8');
   assert.match(text, /## Regressions\n- none\n/);
   // The CLI prints the header first and the digest path last (config.json's four expected-noindex pages answer the
-  // fake site's 404, whose HTML carries noindex as Next's does: 8 urls, still 3 failing checks).
+  // fake site's 404, whose HTML carries noindex as Next's does: 9 urls, still 3 failing checks).
   const run = await cli(['--site', O, '--run-dir', path.join(dir2, 'cli')]);
   assert.equal(run.code, 1, run.stderr);
   const out = run.stdout.trim().split('\n');
