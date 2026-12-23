@@ -409,7 +409,7 @@ function rankRoom(room) {
     uid: e.uid,
     score: e.score,
     elapsedMs: e.elapsedMs,
-    outcome: !sameAsBest(e) ? "loss" : winners.length > 1 ? "tie" : "win",
+    outcome: !sameAsBest(e) ? (room.type === "friend" ? "loss" : "win") : winners.length > 1 ? "tie" : room.type === "friend" ? "win" : "loss",
   }));
 }
 
