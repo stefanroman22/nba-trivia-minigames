@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T14:25:24.874Z",
+  "updatedAt": "2026-12-23T14:26:43.691Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1234,6 +1234,25 @@
       "model": "",
       "createdAt": "2026-12-23T14:24:39.083Z",
       "updatedAt": "2026-12-23T14:24:39.083Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261223-working-branches-must-not-use-up-vercel",
+      "title": "Working branches must not use up Vercel's daily deployments",
+      "status": "To Do",
+      "priority": "P0",
+      "category": "devops",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-23",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-23T14:26:43.691Z",
+      "updatedAt": "2026-12-23T14:26:43.691Z",
       "doneAt": ""
     },
     {
