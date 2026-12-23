@@ -1,25 +1,6 @@
 {
-  "updatedAt": "2026-12-23T14:01:46.491Z",
+  "updatedAt": "2026-12-23T14:01:48.880Z",
   "items": [
-    {
-      "id": "i-20261223-difficulty-t5-report-only-derived",
-      "kind": "held",
-      "ticket": "t-20261207-difficulty-t5-report-only-derived",
-      "division": "team",
-      "title": "Difficulty T5 (report only): derived levels for Who Are Ya and Career Path",
-      "why": "Ready, but it adds the proposed cuts to two question-spec files (game data), so it needs your OK. Players see nothing: it is a read-only report command, and no question gets a label. (a) Yes: ship to dev; then run difficulty_report on a real export of each game to get the live counts. (b) Keep it held.",
-      "look": "branch review/difficulty-t5-report-only · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/difficulty-t5-report-only",
-      "askedAt": "2026-12-23T13:40:34.555Z",
-      "updatedAt": "2026-12-23T13:40:36.846Z",
-      "state": "open",
-      "answer": null,
-      "priority": "P2",
-      "category": "backend",
-      "did": "Added a pure derive_difficulty(materialized, dataset) to who_are_ya.py and career_path.py, both using one shared helper quality.era_level, with the proposed cuts under a new top-level key derived_levels in the two specs (one added line each). Added the read-only command difficulty_report --game who-are-ya|career-path --existing <export> (stdout only: active count, easy, medium, hard, unplaced) and trivia/tests/test_difficulty_report.py. Checks run: (1) tests place Michael Jordan (STAR) in easy and Grant Long (DEEP, stopped 2003) in hard for both games: pass. (2) and (4) the command on a fixture export for each game printed '<game>: 4 active questions, easy: 1, medium: 1, hard: 1, unplaced: 1' and exited 0, with no new or changed file in the worktree: pass. (3) grep shows derive_difficulty only in the two game modules, the command and the new test: pass. (5) the command test checks the counts for each game and that Question and QuestionLabel rows are unchanged, plus a wrong-game CommandError: pass. (6) test_difficulty_report, test_who_are_ya, test_career_path and test_specs, 44 tests: all pass. Extra one-off check on the committed curated data with no DB corrections: eligible players split 408/325/305 of 1038 (Who Are Ya) and 181/281/223 of 685 (Career Path), exactly the plan's capacities. The full users + trivia suite was not run (gate 1 runs it).",
-      "open": [],
-      "branch": "review/difficulty-t5-report-only",
-      "rounds": 1
-    },
     {
       "id": "i-20261223-every-answer-the-owner-gives-improves",
       "kind": "held",
@@ -37,6 +18,30 @@
       "did": "Every night the owner agent now reads the answers you gave since the last run and words the ones that hold beyond their ticket as guideline rules.\nThose rules go on one ticket that writes them into the right guideline file; it names the answer behind each rule and shows any older rule it removes in full.\nAn older entry that holds several rules is never replaced as a whole, and rules on a parked ticket are not lost: later answers wait until it ships or you drop it.\nYour six rules from 22 December are in the owner profile (298 lines), and the next report lists each added rule on one line with its file and status.\nChecked: 24 board, report and new tests pass, including a second run that changes nothing, and the rule-number check passes.",
       "open": [],
       "branch": "review/every-answer-the-owner-gives",
+      "rounds": 1
+    },
+    {
+      "id": "i-20261223-difficulty-t5-report-only-derived",
+      "kind": "held",
+      "ticket": "t-20261207-difficulty-t5-report-only-derived",
+      "division": "team",
+      "title": "Difficulty T5 (report only): derived levels for Who Are Ya and Career Path",
+      "why": "Ready, but it adds the proposed cuts to two question-spec files (game data), so it needs your OK. Players see nothing: it is a read-only report command, and no question gets a label. (a) Yes: ship to dev; then run difficulty_report on a real export of each game to get the live counts. (b) Keep it held.",
+      "look": "branch review/difficulty-t5-report-only · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/difficulty-t5-report-only",
+      "askedAt": "2026-12-23T13:40:34.555Z",
+      "updatedAt": "2026-12-23T14:01:48.880Z",
+      "state": "answered",
+      "answer": {
+        "decision": "approved",
+        "note": "Ship all four\n\n[Context: report chat, 2026-12-23. The four: Vercel page-view text, guest streak (third ask), owner agent clears the clear cases, difficulty report T5. Dev only: releases are collected until he says promote. This one: option (a), the read-only report command and the proposed cuts in the two spec files. No question gets a label.]",
+        "at": "2026-12-23T14:01:48.880Z",
+        "by": "owner"
+      },
+      "priority": "P2",
+      "category": "backend",
+      "did": "Added a pure derive_difficulty(materialized, dataset) to who_are_ya.py and career_path.py, both using one shared helper quality.era_level, with the proposed cuts under a new top-level key derived_levels in the two specs (one added line each). Added the read-only command difficulty_report --game who-are-ya|career-path --existing <export> (stdout only: active count, easy, medium, hard, unplaced) and trivia/tests/test_difficulty_report.py. Checks run: (1) tests place Michael Jordan (STAR) in easy and Grant Long (DEEP, stopped 2003) in hard for both games: pass. (2) and (4) the command on a fixture export for each game printed '<game>: 4 active questions, easy: 1, medium: 1, hard: 1, unplaced: 1' and exited 0, with no new or changed file in the worktree: pass. (3) grep shows derive_difficulty only in the two game modules, the command and the new test: pass. (5) the command test checks the counts for each game and that Question and QuestionLabel rows are unchanged, plus a wrong-game CommandError: pass. (6) test_difficulty_report, test_who_are_ya, test_career_path and test_specs, 44 tests: all pass. Extra one-off check on the committed curated data with no DB corrections: eligible players split 408/325/305 of 1038 (Who Are Ya) and 181/281/223 of 685 (Career Path), exactly the plan's capacities. The full users + trivia suite was not run (gate 1 runs it).",
+      "open": [],
+      "branch": "review/difficulty-t5-report-only",
       "rounds": 1
     },
     {
@@ -718,24 +723,6 @@
       "open": [],
       "branch": "review/performance-player-index-out",
       "rounds": 1
-    },
-    {
-      "id": "i-20261213-accounts-banned-players-out-of-friends",
-      "kind": "question",
-      "ticket": "t-20261213-accounts-banned-players-out-of-friends",
-      "division": "team",
-      "title": "Hide banned accounts from friends, throttle photo uploads, refresh the weekly board on unban: build it?",
-      "why": "A banned account still shows in friend search and its old requests can be accepted, and photo uploads (each one calls the moderation check) have no limit. I would build all of it; it touches bans and throttles, so it waits for your yes and is held for your review.",
-      "look": null,
-      "askedAt": "2026-12-13T01:10:46.466Z",
-      "updatedAt": "2026-12-22T07:37:22.917Z",
-      "state": "answered",
-      "answer": {
-        "decision": "approved",
-        "note": "Yes",
-        "at": "2026-12-22T07:37:22.917Z",
-        "by": "owner"
-      }
     }
   ]
 }
