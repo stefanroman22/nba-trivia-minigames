@@ -2,7 +2,7 @@
 
 Served to players: the solo idle screen has the Easy / Medium / Hard switch (default Medium). The rules are
 code: `src/utils/seriesDifficulty.ts`, computed from the series itself (season, round, teams) when a game is
-dealt. Nothing is stored or published, so a series added by a data refresh has its level at once. To change what
+dealt, and shown per series in the admin panel (Games, Guess the Series Winner, View records). Nothing is stored or published, so a series added by a data refresh has its level at once. To change what
 a level means, change that file and this one together, from Stefan's examples, and add his picks to
 `scripts/fixtures/series-difficulty-picks.txt` (`npm run test:series-difficulty` holds the rule to all of them).
 
