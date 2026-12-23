@@ -7,6 +7,7 @@ import datetime
 import re
 import tempfile
 
+from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
 from django.utils import timezone
 
@@ -32,6 +33,16 @@ class BelowMinimum(Exception):
 
 class RunAborted(Exception):
     pass
+
+
+class Kept(tuple):
+    """One kept question, (qid, index_item, materialized), with its level in .band (None = unlabeled).
+    The level is published in the index only: the payload's hash names the question file."""
+
+    def __new__(cls, values, band=None):
+        row = super().__new__(cls, values)
+        row.band = band
+        return row
 
 
 def current_published_version(cfg):
@@ -68,7 +79,13 @@ def _kept(mod, row, m):
     labeled = getattr(mod, "index_label", None)  # Tic-Tac-Toe: [qid, difficulty] for the player's choice
     if labeled is not None:
         item = labeled(row, item)
-    return (row.qid, item, m)
+        band = item[1]  # an unlabeled board is "hard"
+    else:
+        try:
+            band = row.label.difficulty
+        except ObjectDoesNotExist:
+            band = None
+    return Kept((row.qid, item, m), band)
 
 
 def _materialize_row(mod, row, dataset, now, journal, stage=False, spec=None):

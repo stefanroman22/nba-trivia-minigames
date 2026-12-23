@@ -310,6 +310,8 @@ export interface QuestionIndex {
   dataset: { players: string };
   /** Per game: [qid] | [qid, weight] | [qid, day] | [qid, namesCount] */
   items: (string | number)[][];
+  /** qid -> level ("easy" | "medium" | "hard") of the labelled questions; absent when the index labels none. */
+  bands?: Record<string, string>;
 }
 
 interface QuestionBase {

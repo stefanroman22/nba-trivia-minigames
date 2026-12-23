@@ -131,6 +131,15 @@ those to the `all-players` spelling. Both run in `build_pools_from_db`,
 `refresh_game_data` and the `/trivia/starting-five/` view, so a re-synced feed
 is re-cleaned automatically; the store keeps the raw rows either way.
 
+**Question index levels (`bands`).** A question game's index (`publish_game_data_v3`,
+`trivia/data_pipeline/publish_v3.py`; also the `maintain_questions` snapshot) may carry an optional
+`bands` map, `{qid: "easy" | "medium" | "hard"}`: the level a player can choose, the same key for
+every game, so `items[n][1]` need not be read (in Career Path it is the pick weight). Tic-Tac-Toe
+lists every board (unlabeled = `"hard"`) and, for one release, keeps the level in `item[1]` too, for
+cached indexes and older clients. Other games list only questions that have a `QuestionLabel`; a game
+with no level has no `bands` key. A level with no published question is never filled from another
+level. The level is never written into a question file, so relabeling renames no question file.
+
 ## The schedule (autonomous)
 
 **The monthly refresh runs in the cloud** (`data-refresh.yml`, above); the PC is not required for

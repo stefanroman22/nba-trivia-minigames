@@ -43,6 +43,12 @@ the snapshot's per-game shape, so the pickers are unchanged: [qid] | [qid,
 weight] (career-path) | [qid, day] (contexto). The question files are listed in
 the index, not in the manifest, so ``entry_files`` needs a ``read`` to list them.
 
+The index may also carry ``bands`` = {qid: "easy" | "medium" | "hard"}, the level a
+player can choose, the same key for every question game. Tic-Tac-Toe lists every
+board (unlabeled = "hard"; its ``items`` keep the level at [1] for older clients);
+the other games list only the questions that have a QuestionLabel. No level at all
+means no ``bands`` key. The level is never part of a question file.
+
 The question games' autocomplete list (NamesEntry objects: id, full_name,
 aliases + bio facts, built by trivia.questions.snapshot.build_names from the
 playable pool) is the manifest's top-level ``"question_names"`` file
@@ -372,9 +378,12 @@ def encode_game(game, rows, spec=None):
 
 # ------------------------------------------------------------ question games
 
-def question_row(qid, item, question, dataset_version):
+def question_row(qid, item, question, dataset_version, band=None):
     """One question game row: what the runner materialized for one qid."""
-    return {"qid": qid, "item": item, "question": question, "dataset": dataset_version}
+    row = {"qid": qid, "item": item, "question": question, "dataset": dataset_version}
+    if band:
+        row["band"] = band
+    return row
 
 
 def question_path(game, qid, sha12):
@@ -414,18 +423,22 @@ def encode_questions(game, rows):
     maps each qid to its file's sha12, so one changed question changes only its
     own file and the index; every other question keeps its URL.
     """
-    files, shas, items = {}, {}, []
+    files, shas, items, bands = {}, {}, [], {}
     for row in rows:
         data = dump_ordered(row["question"])
         sha12 = sha256_hex(data)[:12]
         files[question_path(game, row["qid"], sha12)] = data
         shas[row["qid"]] = sha12
         items.append(row["item"])
+        if row.get("band"):
+            bands[row["qid"]] = row["band"]
     index = {
         "schema": QUESTION_SCHEMA, "game": game,
         "dataset": {"players": rows[0]["dataset"] if rows else None},
         "items": items, "files": shas,
     }
+    if bands:
+        index["bands"] = bands
     data = dump_ordered(index)
     path = hashed_path(game, "index", data)
     files[path] = data
@@ -470,7 +483,8 @@ def decode_questions(entry, read):
     for path in index_question_paths(index):
         question = json.loads(read(path))
         by_qid[question["qid"]] = question
-    return [question_row(item[0], item, by_qid[item[0]], index["dataset"]["players"])
+    bands = index.get("bands", {})
+    return [question_row(item[0], item, by_qid[item[0]], index["dataset"]["players"], bands.get(item[0]))
             for item in index["items"]]
 
 
@@ -559,7 +573,7 @@ def question_builders(maintained=None, dataset=None):
                 from trivia.questions import runner
 
                 kept = runner.materialize_active([slug], ds)[slug]
-            return [question_row(qid, item, question, ds.version) for qid, item, question in kept]
+            return [question_row(*row, ds.version, getattr(row, "band", None)) for row in kept]
         return run
 
     def names():
