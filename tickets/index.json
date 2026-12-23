@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T14:45:39.572Z",
+  "updatedAt": "2026-12-23T14:45:44.969Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1272,6 +1272,25 @@
       "model": "",
       "createdAt": "2026-12-23T14:28:33.444Z",
       "updatedAt": "2026-12-23T14:28:33.444Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261223-a-held-card-keeps-the-owner-s-approval",
+      "title": "A held card keeps the owner's approval when only nearby lines moved",
+      "status": "Backlog",
+      "priority": "P1",
+      "category": "pipeline",
+      "difficulty": "",
+      "target": "dev",
+      "source": "team run Features 4, 2026-12-23",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-23T14:45:44.969Z",
+      "updatedAt": "2026-12-23T14:45:44.969Z",
       "doneAt": ""
     },
     {
