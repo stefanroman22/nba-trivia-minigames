@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T16:11:36.988Z",
+  "updatedAt": "2026-12-23T16:13:32.800Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1049,20 +1049,20 @@
     {
       "id": "t-20261223-every-release-also-updates-the-online",
       "title": "Every release also updates the online-play server and runs the after-release checks",
-      "status": "In progress",
+      "status": "QA",
       "priority": "P1",
       "category": "devops",
       "difficulty": "",
       "target": "dev",
       "source": "owner chat 2026-12-23",
-      "needsOwner": false,
+      "needsOwner": true,
       "paused": false,
       "attempts": 0,
-      "branch": "",
+      "branch": "review/every-release-also-updates",
       "commit": "",
       "model": "opus · medium",
       "createdAt": "2026-12-23T13:02:43.449Z",
-      "updatedAt": "2026-12-23T16:11:36.988Z",
+      "updatedAt": "2026-12-23T16:13:32.800Z",
       "doneAt": ""
     },
     {

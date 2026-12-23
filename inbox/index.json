@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T16:11:36.988Z",
+  "updatedAt": "2026-12-23T16:13:32.800Z",
   "items": [
     {
       "id": "i-20261223-instagram-reels-weekly-drafts-rendered",
@@ -143,6 +143,21 @@
       "open": [],
       "branch": "review/release-gate-no-release-goes",
       "rounds": 1
+    },
+    {
+      "id": "i-20261223-every-release-also-updates-the-online",
+      "kind": "held",
+      "ticket": "t-20261223-every-release-also-updates-the-online",
+      "division": "team",
+      "title": "Every release also updates the online-play server and runs the after-release checks",
+      "why": "Approve: every promotion also starts the SEO audit, the smoke and, if the online-play server changed, its deploy (until now that waited for your word). Proven locally only (24 + 76 tests, dry run, the new step run against test repos), never on GitHub: your first promotion is the real test, and it would also put dev's newer online-play fixes live. A: ship to dev as built. B: only audit and smoke start by themselves; keep asking before the server updates. Promote the normal way (from dev), not \"Run workflow\" on main.",
+      "look": "branch review/every-release-also-updates",
+      "askedAt": "2026-12-23T16:13:32.800Z",
+      "updatedAt": "2026-12-23T16:13:32.800Z",
+      "state": "open",
+      "answer": null,
+      "priority": "P1",
+      "category": "devops"
     },
     {
       "id": "i-20261223-online-play-countdown-from-the-server-s",
