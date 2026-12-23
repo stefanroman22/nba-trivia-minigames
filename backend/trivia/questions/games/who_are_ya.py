@@ -44,6 +44,11 @@ def materialize(definition, dataset):
     return envelope(SLUG, None, {"player": row})
 
 
+def derive_difficulty(materialized, dataset):
+    """Proposed level, unconfirmed by the owner: only manage.py difficulty_report reads it."""
+    return quality.era_level(materialized["player"], _SPEC["derived_levels"])
+
+
 def validate(materialized):
     p = materialized.get("player") or {}
     return [] if p.get("full_name") and _eligible(p) else ["player not eligible"]
