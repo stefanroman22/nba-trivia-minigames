@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T13:02:30.800Z",
+  "updatedAt": "2026-12-23T13:02:39.254Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1006,6 +1006,25 @@
       "model": "",
       "createdAt": "2026-12-23T12:17:41.838Z",
       "updatedAt": "2026-12-23T12:17:41.838Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261223-release-gate-no-release-goes-live",
+      "title": "Release gate: no release goes live unless login, games and online play pass",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "devops",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-23",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-23T13:02:39.254Z",
+      "updatedAt": "2026-12-23T13:02:39.254Z",
       "doneAt": ""
     },
     {
