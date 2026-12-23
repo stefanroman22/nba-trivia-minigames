@@ -1,3 +1,4 @@
 {"at":"2026-12-23T12:37:40.865Z","by":"pipeline","kind":"claim","text":"started · sonnet · medium"}
 {"at":"2026-12-23T12:40:08.019Z","by":"pipeline","kind":"comment","text":"Scout instructions updated; the full web + app store discovery run is in progress."}
 {"at":"2026-12-23T12:46:38.327Z","by":"pipeline","kind":"comment","text":"Discovery run done (35 entries). Running gates and review."}
+{"at":"2026-12-23T12:49:52.013Z","by":"pipeline","kind":"comment","text":"Review found 3 major text problems; fix round 1 running."}
