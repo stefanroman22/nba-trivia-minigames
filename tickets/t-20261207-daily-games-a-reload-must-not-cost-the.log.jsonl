@@ -9,3 +9,4 @@
 {"at":"2026-12-23T12:52:15.553Z","by":"owner","kind":"decision","text":"","decision":"approved","note":"Ship all three\n\n[Context: said in the report chat on 2026-12-23. For this one: ship to dev unchanged. He was shown the final privacy row word for word: \"Your unfinished daily Wordle or LeContexto board | Finish today's game after a reload or a lost connection | Until the game ends or the day changes\".]"}
 {"at":"2026-12-23T12:53:23.672Z","by":"pipeline","kind":"claim","text":"started · sonnet · medium"}
 {"at":"2026-12-23T12:54:46.773Z","by":"pipeline","kind":"comment","text":"Rebased on dev (merge in MiniGame.tsx kept both sides); running verify and QA."}
+{"at":"2026-12-23T12:58:24.604Z","by":"pipeline","kind":"ship","text":"✅ on dev (26c6fd6) — check https://nba-minigames-git-dev-stefanromanpers-5412s-projects.vercel.app","commit":"26c6fd618481a2c4ca1e706a3eb97cd3f1b1bd21","target":"dev"}
