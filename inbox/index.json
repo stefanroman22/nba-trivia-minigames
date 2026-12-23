@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T13:25:28.590Z",
+  "updatedAt": "2026-12-23T13:25:30.957Z",
   "items": [
     {
       "id": "i-20261223-fan-favorites-count-only-answers-on-the",
@@ -27,13 +27,17 @@
       "division": "team",
       "title": "Difficulty T4 (code part): question levels in the index for any question game",
       "why": "Ready, but it changes the publisher (game data), so it needs your OK. Nothing changes on screen; Tic-Tac-Toe deals the level you picked. Note: after you promote it, the next Saturday publish puts the level list live by itself, no extra step. (a) Yes: ship to dev. (b) Keep it held.",
-      "look": "branch review/difficulty-t4-code-part",
+      "look": "branch review/difficulty-t4-code-part · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/difficulty-t4-code-part",
       "askedAt": "2026-12-23T13:25:28.590Z",
-      "updatedAt": "2026-12-23T13:25:28.590Z",
+      "updatedAt": "2026-12-23T13:25:30.957Z",
       "state": "open",
       "answer": null,
       "priority": "P2",
-      "category": "backend"
+      "category": "backend",
+      "did": "backend: Backend steps 1-3, 6 and 8 of the plan. runner._kept returns a tuple subclass Kept (still the 3-tuple) with .band: Tic-Tac-Toe's labelled item[1] (unlabeled = hard), else the QuestionLabel difficulty or None. write_snapshot and publish_v3 (question_row, question_builders, encode_questions, decode_questions, module docstring) carry an optional bands map in the index only, omitted when empty. Added two backend tests (bands round trip through snapshot, v3 encode and decode; --no-commit Tic-Tac-Toe index with all three levels) and made the test helper _rows use publish_v3.question_builders. Added the bands paragraph to docs/DATA_PIPELINE.md. No publish was run. Checks: 193 tests OK (test_publish_v3, test_publish_v3_questions, test_questions_snapshot, test_questions_runner, test_questions_tictactoe, test_tictactoe_difficulty, test_checker_jobs, test_question_writer, with DATABASE_URL empty); node multiplayer_server/scripts/test_game_data.js passed; git diff --stat multiplayer_server .claude is empty; tictactoe.py, checker_jobs.py and question_writer.py are unchanged. Not run: the full users+trivia suite (gate 1). Frontend steps 4, 5 and 7 (including npm run test:game-data) belong to the frontend engine. | frontend: Plan steps 4, 5 and 7. The site loader carries the index's optional bands map through both places that rebuild the index (fetchQuestionIndex and the view in loadQuestionFrom). pickQuestion filters on bands[qid] only when the map is there, and throws the new NoQuestionsInBand when no question has the chosen level; without bands or without a difficulty the old path runs unchanged. gameData.fetchQuestion rethrows it without the fresh-manifest retry, and questions.ts v3Question rethrows it, so an empty level returns the existing failure result and the store is never read. Ran npm run test:game-data: all checks pass, existing difficulty checks included. Lint, typecheck and build not run (gate 1).",
+      "open": [],
+      "branch": "review/difficulty-t4-code-part",
+      "rounds": 1
     },
     {
       "id": "i-20261223-online-play-relay-dead-room-after",
