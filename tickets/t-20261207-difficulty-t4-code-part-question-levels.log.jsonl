@@ -5,3 +5,4 @@
 {"at":"2026-12-23T13:33:10.621Z","by":"owner","kind":"decision","text":"","decision":"approved","note":"Ship question levels\n\n[Context: report chat, 2026-12-23. Ship to dev as built. He was told that players see no change, that it touches the published game data, and that after his next release the Saturday data update publishes the levels by itself. He does not want a production release for this now: releases are collected.]"}
 {"at":"2026-12-23T13:53:02.757Z","by":"pipeline","kind":"claim","text":"started · opus · medium"}
 {"at":"2026-12-23T13:53:51.840Z","by":"pipeline","kind":"comment","text":"Approved by Stefan; re-running verify and QA on current dev before shipping."}
+{"at":"2026-12-23T14:05:57.003Z","by":"pipeline","kind":"ship","text":"✅ on dev (3619679) — check https://nba-minigames-git-dev-stefanromanpers-5412s-projects.vercel.app","commit":"3619679a349a01aa778350b74f3138d546b37534","target":"dev"}

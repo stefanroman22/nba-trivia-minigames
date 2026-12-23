@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-difficulty-t4-code-part-question-levels"
 title: "Difficulty T4 (code part): question levels in the index for any question game"
-status: "In progress"
+status: "QA"
 priority: "P2"
 category: "backend"
 difficulty: ""
@@ -10,11 +10,11 @@ source: "difficulty-plan 2026-12-07"
 needsOwner: false
 paused: false
 attempts: 0
-branch: "review/difficulty-t4-code-part"
-commit: ""
+branch: "team/difficulty-t4-code-part"
+commit: "3619679a349a01aa778350b74f3138d546b37534"
 model: "opus · medium"
 createdAt: "2026-12-07T08:36:30.392Z"
-updatedAt: "2026-12-23T13:53:02.757Z"
+updatedAt: "2026-12-23T14:05:57.003Z"
 doneAt: ""
 ---
 ## Goal
