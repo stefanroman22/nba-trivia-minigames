@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T12:35:08.127Z",
+  "updatedAt": "2026-12-23T12:35:09.554Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -781,25 +781,6 @@
       "doneAt": ""
     },
     {
-      "id": "t-20261220-check-bug-g-a11y-01-g-a11y-01-runs-axe",
-      "title": "[check-bug] G-A11Y-01: G-A11Y-01 runs axe on / while the leaderboard rows are still fading in (false color-co…",
-      "status": "QA",
-      "priority": "P1",
-      "category": "pipeline",
-      "difficulty": "standard",
-      "target": "dev",
-      "source": "check-bug fp:8e803a05df21 cb:G-A11Y-01; checker:ui run:20261220-0601",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/check-bug-g-a11y-01-g-a11y-01",
-      "commit": "1960f51052efd2599ef84466f62e59acda093d05",
-      "model": "sonnet · medium",
-      "createdAt": "2026-12-20T07:21:23.464Z",
-      "updatedAt": "2026-12-21T01:20:52.331Z",
-      "doneAt": ""
-    },
-    {
       "id": "t-20261221-seo-rs-seo-geo-research-idea-generative",
       "title": "[seo] RS SEO/GEO research idea: generative-ai-scope-in-search-console-pull on 1 page(s)",
       "status": "In progress",
@@ -1083,6 +1064,25 @@
       "createdAt": "2026-12-23T12:17:41.838Z",
       "updatedAt": "2026-12-23T12:17:41.838Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261220-check-bug-g-a11y-01-g-a11y-01-runs-axe",
+      "title": "[check-bug] G-A11Y-01: G-A11Y-01 runs axe on / while the leaderboard rows are still fading in (false color-co…",
+      "status": "Done",
+      "priority": "P1",
+      "category": "pipeline",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "check-bug fp:8e803a05df21 cb:G-A11Y-01; checker:ui run:20261220-0601",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/check-bug-g-a11y-01-g-a11y-01",
+      "commit": "1960f51052efd2599ef84466f62e59acda093d05",
+      "model": "sonnet · medium",
+      "createdAt": "2026-12-20T07:21:23.464Z",
+      "updatedAt": "2026-12-23T12:35:09.554Z",
+      "doneAt": "2026-12-23T12:35:09.554Z"
     },
     {
       "id": "t-20261218-security-weekly-scan-2026-12-18-4-new-4",

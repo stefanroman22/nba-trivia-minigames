@@ -1,7 +1,7 @@
 ---
 id: "t-20261220-check-bug-g-a11y-01-g-a11y-01-runs-axe"
 title: "[check-bug] G-A11Y-01: G-A11Y-01 runs axe on / while the leaderboard rows are still fading in (false color-co…"
-status: "QA"
+status: "Done"
 priority: "P1"
 category: "pipeline"
 difficulty: "standard"
@@ -14,8 +14,8 @@ branch: "team/check-bug-g-a11y-01-g-a11y-01"
 commit: "1960f51052efd2599ef84466f62e59acda093d05"
 model: "sonnet · medium"
 createdAt: "2026-12-20T07:21:23.464Z"
-updatedAt: "2026-12-21T01:20:52.331Z"
-doneAt: ""
+updatedAt: "2026-12-23T12:35:09.554Z"
+doneAt: "2026-12-23T12:35:09.554Z"
 ---
 The UI check G-A11Y-01 is out of date with how the app now works (on purpose). Run 20261220-0601 dropped its failure as not an app defect, so until this is fixed the check fails every week and its failures are thrown away: a real regression in this area would not be reported.
 
