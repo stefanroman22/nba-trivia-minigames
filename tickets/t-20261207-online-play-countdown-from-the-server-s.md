@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-online-play-countdown-from-the-server-s"
 title: "Online play: countdown from the server's remaining time; stop sending base64 photos"
-status: "In progress"
+status: "QA"
 priority: "P2"
 category: "multiplayer"
 difficulty: ""
@@ -10,11 +10,11 @@ source: "site-review 2026-12-07 A-18 S-09"
 needsOwner: false
 paused: false
 attempts: 0
-branch: "review/online-play-countdown-from"
-commit: ""
-model: "opus · medium"
+branch: "team/online-play-countdown-from"
+commit: "5129204fdaaca6a9d44a65038e92b130738885b5"
+model: "opus · medium · plan fable"
 createdAt: "2026-12-07T08:36:22.410Z"
-updatedAt: "2026-12-23T14:58:31.627Z"
+updatedAt: "2026-12-23T15:07:08.478Z"
 doneAt: ""
 ---
 ## Goal
