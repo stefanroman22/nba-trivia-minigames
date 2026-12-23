@@ -1,0 +1,15 @@
+{
+  "id": "i-20261223-fan-favorites-count-only-answers-on-the",
+  "kind": "held",
+  "ticket": "t-20261222-fan-favorites-count-only-answers-on-the",
+  "division": "team",
+  "title": "Fan Favorites: count only answers on the board, and record the new counts",
+  "why": "Is this new row 6d in docs/legal/RECORD_OF_PROCESSING.md OK as written? \"Fan Favorites answer counts: how often each answer was logged as correct on a question (game, question ID, answer text, count); no user link | Subjects: None: anonymous counts, no user link | Purpose: Fan Favorites board standings | Lawful basis: n/a | Visible to: Operator; the boards show percentages | Retention: Kept without limit | Postgres (CorrectAnswerStats)\". Options: (A) yes, ship it as written. This is what I recommend: in normal play the game only stores the board's own answer text, never what the player typed.…",
+  "look": "branch review/fan-favorites-count-only",
+  "askedAt": "2026-12-23T12:57:37.609Z",
+  "updatedAt": "2026-12-23T12:57:37.609Z",
+  "state": "open",
+  "answer": null,
+  "priority": "P2",
+  "category": "backend"
+}
