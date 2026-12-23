@@ -1,7 +1,7 @@
 ---
 id: "t-20261223-upgrade-check-players-stay-signed-in"
 title: "Upgrade check: players stay signed in and matches work while a release goes out"
-status: "To Do"
+status: "In progress"
 priority: "P1"
 category: "devops"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "opus · medium"
 createdAt: "2026-12-23T13:02:41.525Z"
-updatedAt: "2026-12-23T13:02:41.525Z"
+updatedAt: "2026-12-23T19:02:32.049Z"
 doneAt: ""
 ---
 ## Goal
