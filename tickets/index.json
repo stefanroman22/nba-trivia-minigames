@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T13:02:41.525Z",
+  "updatedAt": "2026-12-23T13:02:43.449Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1044,6 +1044,25 @@
       "model": "",
       "createdAt": "2026-12-23T13:02:41.525Z",
       "updatedAt": "2026-12-23T13:02:41.525Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261223-every-release-also-updates-the-online",
+      "title": "Every release also updates the online-play server and runs the after-release checks",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "devops",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-23",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-23T13:02:43.449Z",
+      "updatedAt": "2026-12-23T13:02:43.449Z",
       "doneAt": ""
     },
     {
