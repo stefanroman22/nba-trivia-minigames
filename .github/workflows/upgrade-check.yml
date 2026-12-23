@@ -2,7 +2,7 @@ name: Upgrade check
 # Do signed-in players and online matches survive a release? Runs the old version (main), the candidate and the deployed
 # relay against each other on this runner: scripts/upgrade-check/run.mjs, steps LC-UPG-01..06 in
 # scripts/logic-check/CHECKS.md. No secret, no environment, no deploy: everything is on localhost.
-# It gates nothing yet: run it by hand, or push a ci-test/upgrade-check… branch.
+# It gates nothing yet: push a ci-test/upgrade-check… branch, or run it by hand (possible once this file is on main).
 on:
   workflow_dispatch:
     inputs:

@@ -204,7 +204,8 @@ each.
 
 Not a Logic Check suite: `node scripts/upgrade-check/run.mjs` runs these six steps in order and stops at the first failure
 (`UPGRADE CHECK FAILED at <id> <title>`). Old = `origin/main`, candidate = the commit under test, old relay = the commit of
-the last successful `relay-deploy.yml` run. All on localhost with a Postgres of its own; the API and the site are replaced
+the last successful `relay-deploy.yml` run on main (it does not see a deploy dispatched from another branch or a rollback in
+the Railway dashboard: compare the header's `old relay` line then). All on localhost with a Postgres of its own; the API and the site are replaced
 in place on their ports, because a session lives in the browser's storage of one origin.
 
 | ID | services | proves |
@@ -212,6 +213,6 @@ in place on their ports, because a session lives in the browser's storage of one
 | `LC-UPG-01` | auth, games.wordle | Old site and API: two players log in through the form and the header shows them; player A enters one guess in the daily Wordle and it is graded. |
 | `LC-UPG-02` | auth, profile | The candidate migrates the same database and takes over; both players reload without logging in: `/api/me/` or the refresh answers 200 with the same public id, and points, rank, streak, played games, daily plays and the daily lock equal the snapshot taken before (a new key is fine, a lost or changed value is listed). |
 | `LC-UPG-03` | auth | Player B reloads with an access token of the old version that expired 60 s ago: `/api/token/refresh/` 200 on the candidate, still signed in. |
-| `LC-UPG-04` | auth, profile, leaderboard, games.wordle | The old API, started on the migrated database: login, `/api/me/`, refresh, `get-users`, the Wordle `daily-status` and one credited `log-session` for a third account; player A logs in and has the same points. Every failing call is listed. |
+| `LC-UPG-04` | auth, profile, leaderboard, games.wordle | The old API, started on the migrated database: login, `/api/me/`, refresh, `get-users`, the Wordle `daily-status` and one credited `log-session` for a third account; player A logs in and has the same points; a session the candidate issued also answers on the old API (`/api/me/` and refresh). Without a session a call is not made and counts as failed. Every failing call is listed. |
 | `LC-UPG-05` | rooms, matchmaking, relay, games.wordle | Candidate site and API with the old relay: a friend-room Wordle match from create to the results on both screens, then a 1v1 whose two scores the relay gets credited by the API (a friend room is never reported, AUTH-7). |
 | `LC-UPG-06` | auth, rooms, matchmaking, relay, games.wordle | The same two matches from the old site, after a fresh login, with the candidate's relay and API. |

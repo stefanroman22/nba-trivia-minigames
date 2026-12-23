@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { STEPS, failureLine, requireLocalDb } from './run.mjs';
 import { SetupError, childEnv } from './lib/procs.mjs';
 import { diffSnapshots } from './lib/snapshot.mjs';
-import { headerLines, resolveOldRelay } from './lib/versions.mjs';
+import { checkoutDir, headerLines, resolveOldRelay } from './lib/versions.mjs';
 
 const RUN = { headSha: 'abc123', databaseId: 77, createdAt: '2026-12-20T10:00:00Z' };
 
@@ -21,6 +21,12 @@ test('the given ref is used, and named as such, only when no deploy is known', (
 test('no deploy and no ref is a setup error, never a guess', () => {
   assert.throws(() => resolveOldRelay({ lastDeploy: () => null }), (e) => e instanceof SetupError && e.message === 'old relay version unknown: no successful relay deploy recorded and no --old-relay given');
   assert.throws(() => resolveOldRelay({ lastDeploy: () => { throw new Error('gh: no auth'); } }), /old relay version unknown: .*gh: no auth.* no --old-relay given/);
+});
+
+test('the same commit as old, candidate and relay gets three checkouts, so two builds never share one', () => {
+  const dirs = ['old', 'candidate', 'relay'].map((role) => checkoutDir('/w', role, 'a'.repeat(40)));
+  assert.equal(new Set(dirs).size, 3);
+  assert.equal(dirs[0], '/w/old-aaaaaaaaaaaa');
 });
 
 test('diffSnapshots names every lost or changed value and accepts added keys', () => {

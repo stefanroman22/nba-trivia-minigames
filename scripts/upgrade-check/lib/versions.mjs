@@ -20,7 +20,8 @@ export function commitOf(ref) {
 }
 
 /** The newest successful relay deploy on main. Its headSha is what runs: scripts/team/relay-deploy.mjs ends green only
- *  after `railway up` of that commit and a /health answer from the new instance. */
+ *  after `railway up` of that commit and a /health answer from the new instance. Not seen here: a deploy dispatched from
+ *  another branch, and a rollback in the Railway dashboard. */
 export function lastRelayDeploy() {
   const r = spawnSync('gh', ['run', 'list', '--workflow', 'relay-deploy.yml', '--branch', 'main', '--status', 'success', '--limit', '1', '--json', 'headSha,databaseId,createdAt'], { cwd: ROOT, encoding: 'utf8' });
   if (r.status !== 0) throw new Error((r.stderr || r.error?.message || `gh exited ${r.status}`).trim());
@@ -51,9 +52,12 @@ export function resolveVersions({ old, candidate, oldRelay }) {
   return v;
 }
 
-/** A detached worktree of `sha` under `work`; one per commit, reused when a --keep run left it. */
-export function checkout(work, sha) {
-  const dir = path.join(work, sha.slice(0, 12));
+/** One directory per role, not per commit: on `main` the old and the candidate commit are the same, and each builds its own site. */
+export const checkoutDir = (work, role, sha) => path.join(work, `${role}-${sha.slice(0, 12)}`);
+
+/** A detached worktree of `sha` for `role`, reused when a --keep run left it. */
+export function checkout(work, role, sha) {
+  const dir = checkoutDir(work, role, sha);
   if (!existsSync(path.join(dir, '.git'))) {
     git('worktree', 'prune');
     const r = git('worktree', 'add', '--detach', '--force', dir, sha);

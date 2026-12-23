@@ -16,13 +16,15 @@ import { pickChannel } from '../../ui-check/lib/browser-channel.mjs';
 const VP = 'desktop-1366';
 const LOCAL = /^(https?|wss?):\/\/(localhost|127\.0\.0\.1)[:/]|^(data|blob):/;
 
-export const launch = () => chromium.launch({ channel: pickChannel() });
+// run.mjs handles the signals: Playwright's own handlers would end the process before its cleanup.
+export const launch = () => chromium.launch({ channel: pickChannel(), handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
 
-/** A player with a browser profile of their own. Every request that is not to this machine is refused, so no page can
+/** A player with a browser profile of their own. Every request and WebSocket that is not to this machine is refused, so no page can
  *  reach a real service; the refused hosts are collected in `blocked`. */
 export async function openPlayer(browser, { label, username, email, blocked }) {
   const context = await browser.newContext(contextOptions(VP));
   await context.route((url) => !LOCAL.test(url.href), (route) => { blocked.add(new URL(route.request().url()).hostname); return route.abort(); });
+  await context.routeWebSocket((url) => !LOCAL.test(url.href), (ws) => { blocked.add(new URL(ws.url()).hostname); return ws.close(); });
   const page = await context.newPage();
   const p = { label, username, email, context, page, cap: capture(page), vp: { id: VP, cls: 'desktop', ...contextOptions(VP).viewport }, audit: null, sockets: [] };
   page.on('websocket', (ws) => p.sockets.push(new URL(ws.url()).host));

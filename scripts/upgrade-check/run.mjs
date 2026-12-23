@@ -50,6 +50,8 @@ function say(line) {
 }
 
 const t0 = Date.now();
+let interrupted = false;
+let cleanup = async () => {}; // set by run(); safe to call twice
 const running = {}; // the API and the site players use, replaced in place by LC-UPG-02
 async function timed(name, fn) {
   const t = Date.now();
@@ -64,7 +66,15 @@ async function run(o) {
   rmSync(logDir, { recursive: true, force: true });
   mkdirSync(logDir, { recursive: true });
   const trees = new Set(), players = [], blocked = new Set();
-  let browser = null, current = null;
+  let browser = null, current = null, cleaned = null;
+  cleanup = () => (cleaned ??= (async () => {
+    await browser?.close().catch(() => {});
+    if (o.keep && !interrupted) return;
+    await stopAll();
+    if (o.keep) return;
+    rmSync(path.join(work, 'pg'), { recursive: true, force: true });
+    for (const dir of trees) removeCheckout(dir);
+  })());
 
   try {
     // ---- setup
@@ -75,7 +85,7 @@ async function run(o) {
     const { pg, ...appPorts } = PORT;
     await requireFreePorts([...Object.values(appPorts), ...(o['pg-bin'] ? [pg] : [])]);
     const dbUrl = o['db-url'] || await startPostgres(path.resolve(o['pg-bin']), { workDir: work, logDir, port: pg });
-    const tree = Object.fromEntries(['old', 'candidate', 'relay'].map((k) => { const dir = checkout(work, v[k]); trees.add(dir); return [k, dir]; }));
+    const tree = Object.fromEntries(['old', 'candidate', 'relay'].map((k) => { const dir = checkout(work, k, v[k]); trees.add(dir); return [k, dir]; }));
 
     // One version's Django: `manage(...)` runs a command, `api(...)` serves it. The same settings for every version.
     const apiEnv = childEnv({
@@ -199,16 +209,29 @@ async function run(o) {
         const bad = [];
         const probe = (name, r, ok) => { const good = r.status === 200 && ok(r.body || {}); console.log(`    ${good ? 'ok  ' : 'FAIL'} ${name} → ${r.status}`); if (!good) bad.push(`${name} answered ${r.status} ${JSON.stringify(r.body)?.slice(0, 200)}`); return r.body || {}; };
         const id = ids[PROBE.username], is = (u) => u?.id === id;
+        // Some of these endpoints also answer guests: without a session a call proves nothing, so it is not made and counts as failed.
+        const withSession = async (name, token, send, ok) => {
+          if (token) return probe(name, await send(token), ok);
+          console.log(`    FAIL ${name} → not tried, no session`);
+          bad.push(`${name} not tried: the login gave no session`);
+          return {};
+        };
+        const me = (token) => call(PORT.oldApi, '/api/me/', { token });
+        const refresh = (token) => call(PORT.oldApi, '/api/token/refresh/', { body: { refresh: token } });
         const s = probe('POST /api/login/', await logIn(PORT.oldApi, PROBE), (r) => r.access && r.refresh && is(r.user));
-        probe('GET /api/me/', await call(PORT.oldApi, '/api/me/', { token: s.access }), (r) => is(r.user));
-        probe('POST /api/token/refresh/', await call(PORT.oldApi, '/api/token/refresh/', { body: { refresh: s.refresh || '-' } }), (r) => r.access && is(r.user));
-        probe('GET /api/get-users/', await call(PORT.oldApi, '/api/get-users/', { token: s.access }), (r) => r.top_100_users?.some((u) => u.id === ids[A.username]));
-        probe('GET /trivia/wordle/daily-status/', await call(PORT.oldApi, '/trivia/wordle/daily-status/', { token: s.access }), (r) => r.locked === false);
-        probe('POST /trivia/log-session/', await logSession(PORT.oldApi, s.access, 'series-winner', 100), (r) => r.awarded > 0 && r.points > 0);
+        await withSession('GET /api/me/', s.access, me, (r) => is(r.user));
+        await withSession('POST /api/token/refresh/', s.refresh, refresh, (r) => r.access && is(r.user));
+        await withSession('GET /api/get-users/', s.access, (token) => call(PORT.oldApi, '/api/get-users/', { token }), (r) => r.top_100_users?.some((u) => u.id === ids[A.username]));
+        await withSession('GET /trivia/wordle/daily-status/', s.access, (token) => call(PORT.oldApi, '/trivia/wordle/daily-status/', { token }), (r) => r.locked === false);
+        await withSession('POST /trivia/log-session/', s.access, (token) => logSession(PORT.oldApi, token, 'series-winner', 100), (r) => r.awarded > 0 && r.points > 0);
         const again = probe('POST /api/login/ (player A)', await logIn(PORT.oldApi, A), (r) => r.access);
-        probe('GET /api/me/ (player A)', await call(PORT.oldApi, '/api/me/', { token: again.access }), (r) => r.user?.id === ids[A.username] && r.user.points === before.a.me.points);
+        await withSession('GET /api/me/ (player A)', again.access, me, (r) => r.user?.id === ids[A.username] && r.user.points === before.a.me.points);
+        // A player who logged in on the new version and is then answered by the old one (a rollback, or both live at once).
+        const fresh = probe('POST /api/login/ on the candidate', await logIn(PORT.api, PROBE), (r) => r.access && r.refresh && is(r.user));
+        await withSession("GET /api/me/ with the candidate's session", fresh.access, me, (r) => is(r.user));
+        await withSession("POST /api/token/refresh/ with the candidate's session", fresh.refresh, refresh, (r) => r.access && is(r.user));
         if (bad.length) throw new Error(bad.join('\n'));
-        return '8 calls answered';
+        return "11 calls answered, the candidate's session included";
       },
       'LC-UPG-05': async () => {
         await relay('relay', PORT.oldRelay);
@@ -232,6 +255,7 @@ async function run(o) {
     say(`UPGRADE CHECK PASSED in ${Math.round((Date.now() - t0) / 1000)} s`);
     return 0;
   } catch (e) {
+    if (interrupted) return 2;
     if (e instanceof SetupError || !current) { say(`UPGRADE CHECK SETUP ERROR: ${e.message}`); return 2; }
     for (const [i, p] of players.entries()) await p.page.screenshot({ path: path.join(logDir, `${current}-player-${i + 1}.png`) }).catch(() => {});
     say(failureLine(current));
@@ -239,12 +263,7 @@ async function run(o) {
     console.log(`  logs and screenshots: ${logDir}`);
     return 1;
   } finally {
-    await browser?.close().catch(() => {});
-    if (!o.keep) {
-      await stopAll();
-      rmSync(path.join(work, 'pg'), { recursive: true, force: true });
-      for (const dir of trees) removeCheckout(dir);
-    }
+    await cleanup();
   }
 }
 
@@ -257,6 +276,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       'old-relay': str(process.env.UPGRADE_OLD_RELAY_REF), work: str(), keep: { type: 'boolean', default: false },
     } }).values;
   } catch (e) { console.error(`upgrade-check: ${e.message}`); process.exit(2); }
-  for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => { stopAll().finally(() => process.exit(2)); });
+  for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => {
+    if (!interrupted) console.error(`UPGRADE CHECK INTERRUPTED (${sig}): stopping what it started`);
+    interrupted = true;
+    cleanup().finally(() => process.exit(2));
+  });
   process.exit(await run(o));
 }

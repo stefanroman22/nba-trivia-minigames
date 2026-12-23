@@ -9,6 +9,7 @@ export class SetupError extends Error {}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const live = new Set(); // { name, pid, port }
+let stopping = false; // once everything is being stopped, nothing new may start
 
 /** The environment every child gets: this process's, minus anything that could name a real service or carry its key. */
 const DROP = /^(DATABASE_URL|REDIS_URL|PG[A-Z]+|DJANGO_.*|VITE_.*|NEXT_PUBLIC_.*|VERCEL.*|RAILWAY.*|SUPABASE.*|MODERATION_.*|IMAGE_MODERATION_.*|MULTIPLAYER_.*|DATA_PUBLIC_BASE|QUESTIONS_PUBLIC_BASE|API_BASE_URL|CORS_.*|GH_TOKEN|GITHUB_TOKEN)$/;
@@ -19,6 +20,7 @@ export function childEnv(extra = {}) {
 export const tail = (file, n = 25) => { try { return readFileSync(file, 'utf8').split('\n').filter(Boolean).slice(-n).join('\n'); } catch { return ''; } };
 
 function start(name, cmd, args, { cwd, env, logDir, uid, gid, port }) {
+  if (stopping) throw new Error(`${name} not started: the check is stopping`);
   mkdirSync(logDir, { recursive: true });
   const log = path.join(logDir, `${name}.log`);
   const fd = openSync(log, 'a');
@@ -59,7 +61,7 @@ export async function stop(entry) {
   if (entry.port && await isPortOpen(entry.port)) throw new SetupError(`port ${entry.port} is still in use after stopping ${entry.name}`);
 }
 
-export async function stopAll() { for (const e of [...live].reverse()) await stop(e).catch((err) => console.error(String(err.message))); }
+export async function stopAll() { stopping = true; for (const e of [...live].reverse()) await stop(e).catch((err) => console.error(String(err.message))); }
 
 export async function requireFreePorts(ports) {
   for (const p of ports) if (await isPortOpen(p)) throw new SetupError(`port ${p} is already in use`);
