@@ -1,8 +1,0 @@
-{
-  "notes": [
-    {
-      "at": "2026-12-23T14:25:24.874Z",
-      "text": "Vercel 'Deployment rate limited, retry in 24 hours' since about 13:52 UTC on 2026-12-23: the dev backend did not redeploy for 5766eefa or anything after it. A later push or a manual redeploy is needed once the limit resets."
-    }
-  ]
-}

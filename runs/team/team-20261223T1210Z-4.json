@@ -1,0 +1,35 @@
+{
+  "id": "team-20261223T1210Z-4",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-23T12:10:00.000Z",
+  "finishedAt": "2026-12-23T14:35:06.000Z",
+  "status": "ok",
+  "summary": "Features 1 tab: the daily-board resume and the guest streak were built by this run and are on dev (shipped by other sessions after the owner's yes). The third daily (Who Are Ya) was not built and is back in To Do with its direction settled.",
+  "counts": {
+    "shipped": 2,
+    "held": 0,
+    "failed": 0,
+    "leftTodo": 22
+  },
+  "items": [
+    {
+      "title": "Daily games: a reload must not cost the player the day (on dev, 26c6fd61)",
+      "result": "shipped",
+      "ref": "t-20261207-daily-games-a-reload-must-not-cost-the"
+    },
+    {
+      "title": "Daily streak for guests too (on dev, aa1dd2cd)",
+      "result": "shipped",
+      "ref": "t-20261209-daily-streak-for-guests-too-with-a"
+    }
+  ],
+  "needsOwner": 0,
+  "url": null,
+  "notes": [
+    {
+      "at": "2026-12-23T14:25:24.874Z",
+      "text": "Vercel 'Deployment rate limited, retry in 24 hours' since about 13:52 UTC on 2026-12-23: the dev backend did not redeploy for 5766eefa or anything after it. A later push or a manual redeploy is needed once the limit resets."
+    }
+  ]
+}
