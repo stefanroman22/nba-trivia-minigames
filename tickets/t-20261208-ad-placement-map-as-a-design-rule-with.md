@@ -1,7 +1,7 @@
 ---
 id: "t-20261208-ad-placement-map-as-a-design-rule-with"
 title: "Ad placement map as a design rule, with slots mounted behind the flag"
-status: "In progress"
+status: "QA"
 priority: "P2"
 category: "frontend"
 difficulty: ""
@@ -10,11 +10,11 @@ source: "owner chat 2026-12-08 (marketing mkt-ads-placement-map)"
 needsOwner: false
 paused: false
 attempts: 0
-branch: "review/ad-placement-map-as-a-design"
-commit: ""
+branch: "team/ad-placement-map-as-a-design"
+commit: "cc61b301f5f904a33bf21a89ac5403ef4cc5dbc4"
 model: "sonnet · medium"
 createdAt: "2026-12-08T08:08:28.484Z"
-updatedAt: "2026-12-23T12:11:15.977Z"
+updatedAt: "2026-12-23T12:14:26.832Z"
 doneAt: ""
 ---
 ## Goal
