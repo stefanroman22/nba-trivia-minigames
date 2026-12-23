@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T15:23:04.678Z",
+  "updatedAt": "2026-12-23T15:23:10.519Z",
   "divisions": {
     "checks": [
       {
@@ -1064,6 +1064,36 @@
     ],
     "team": [
       {
+        "id": "team-20261223T1426Z",
+        "division": "team",
+        "name": "team-run",
+        "startedAt": "2026-12-23T14:26:51.000Z",
+        "finishedAt": "2026-12-23T15:23:10.000Z",
+        "status": "ok",
+        "summary": "1 held for the owner (Vercel deployment limit), 0 shipped, 0 failed.",
+        "counts": {
+          "shipped": 0,
+          "held": 1,
+          "failed": 0,
+          "leftTodo": 25
+        },
+        "items": [
+          {
+            "title": "Working branches must not use up Vercel's daily deployments",
+            "result": "held",
+            "ref": "t-20261223-working-branches-must-not-use-up-vercel"
+          }
+        ],
+        "needsOwner": 6,
+        "url": null,
+        "notes": [
+          {
+            "at": "2026-12-23T14:38:29.389Z",
+            "text": "Cloud run: setup script not installed; the worktree node_modules symlink breaks the Turbopack build (copy instead); Playwright wants Chromium 1234 but 1243 is preinstalled; git cannot delete remote branches from the session (stale review/marketing-share-result-on)."
+          }
+        ]
+      },
+      {
         "id": "team-20261223T1402Z",
         "division": "team",
         "name": "team-run",
@@ -1929,36 +1959,6 @@
             "text": "setup script missing again: deps installed in-run; Chromium download blocked by proxy yet a browser was available; node_modules must be hard-linked (cp -al) into worktrees, Turbopack rejects the symlink. Card keyboard-focus-is-lost-when deferred (broad shared-UI change, run time)."
           }
         ]
-      },
-      {
-        "id": "team-20261213T0906Z",
-        "division": "team",
-        "name": "team-run",
-        "startedAt": "2026-12-13T09:06:00.000Z",
-        "finishedAt": "2026-12-13T10:02:00.000Z",
-        "status": "ok",
-        "summary": "2 shipped to dev, 4 left in To Do (one broad shared-UI card deferred for time).",
-        "counts": {
-          "shipped": 2,
-          "held": 0,
-          "failed": 0,
-          "leftTodo": 4
-        },
-        "items": [
-          {
-            "title": "Backend follow-ups from the 2026-12-07 code review (batch)",
-            "result": "shipped",
-            "ref": "t-20261207-backend-follow-ups-from-the-2026-12-07"
-          },
-          {
-            "title": "Screen readers: announce guess feedback once, from the shell",
-            "result": "shipped",
-            "ref": "t-20261207-screen-readers-announce-guess-feedback"
-          }
-        ],
-        "needsOwner": 22,
-        "url": null,
-        "notes": []
       }
     ],
     "testers": [

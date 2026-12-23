@@ -1,8 +1,0 @@
-{
-  "notes": [
-    {
-      "at": "2026-12-23T14:38:29.389Z",
-      "text": "Cloud run: setup script not installed; the worktree node_modules symlink breaks the Turbopack build (copy instead); Playwright wants Chromium 1234 but 1243 is preinstalled; git cannot delete remote branches from the session (stale review/marketing-share-result-on)."
-    }
-  ]
-}
