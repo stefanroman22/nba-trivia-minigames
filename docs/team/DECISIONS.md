@@ -1588,3 +1588,13 @@ the current bytes, uncached, so `1` shows the right photo in every deploy order.
 Consequences: `deadlineTs` inside `MpState` is device-clock time (written into MP-2); the countdown can run late by
 the smallest delivery delay seen in the match; the relay still fetches and keeps the inline photo from `/api/me/` (follow-up); an old
 client on the new relay shows default avatars until it reloads.
+
+## 2026-12-23 — Classify: change-based check selection for releases (t-20261223-small-releases-run-only-the-affected)
+Context: a script that maps `main..candidate` to the checks to run by following imports, with a run-everything
+fallback; it ships as a new tool on `dev`, unwired, because the release gate it feeds is held on `review/`.
+Decision: standard / opus / risk low, no design round, plan on sonnet. Close call: standard/opus vs hard/design round
+(fable). Standard won because the card's seven numbered rules already fix the behaviour, the work is one area under
+`scripts/`, and nothing consumes the output yet; opus because the change-to-service mapping is a new algorithm where
+a wrong "small" answer lets a broken release through.
+Consequences: if the build or review shows the mapping cannot be pinned by tests, replan before adding rounds; the
+card that wires it into the gate is classified on its own.
