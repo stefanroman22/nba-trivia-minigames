@@ -67,7 +67,7 @@ ships or its blurb changes). Full design/build history: [docs/games/MASTER_PLAN.
 |---|---|
 | **Guess the Series Winner** | Pick who won a real NBA playoff series |
 | **Name the NBA Club** | Identify a team from its logo |
-| **Guess the MVP** | Name the MVP for a specific season |
+| **Guess the Award Winner** | Name who won an award (MVP, Finals MVP, Defensive Player, Rookie, Sixth Man) in a season |
 | **Fill in the Starting 5** | Name the starting lineup of the winning team from a random game |
 | **NBA Wordle** | Guess an NBA player using Wordle rules |
 | **Fan Favorites** | Guess what 100 fans answered — find every answer on the board |
@@ -297,7 +297,7 @@ There are **two kinds of data**, handled very differently:
 | `trivia_team` | the 30 NBA teams + logos | Name the Club |
 | `trivia_player` | ~5,000 all-time players | Wordle, Starting 5 |
 | `trivia_playoffseries` | full playoff history | Series Winner |
-| `trivia_mvp` | MVP per season | Guess the MVP |
+| `trivia_mvp` | MVP per season | Guess the Award Winner |
 | `trivia_startingfivegame` | real games + their starters | Starting 5 |
 | `trivia_syncrun` | a log of each data refresh (audit trail) | — |
 | `trivia_feedback` | player ratings 1–5 + optional message, with a snapshot of the sender's email/name/public id so a closed account doesn't take the only way of replying with it | — |

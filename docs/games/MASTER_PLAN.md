@@ -20,7 +20,7 @@ Update this table whenever a game ships or its status changes.
 |---|------|--------|----------|-------|---------|-------|
 | E1 | Guess the Series Winner | ✅ Live | — | /series-winner | 100 | S/M/F |
 | E2 | Name the NBA Club (logos) | ✅ Live | — | /name-logo | 50 | S/M/F |
-| E3 | Guess the MVP | ✅ Live | — | /guess-mvps | 100 | S/M/F |
+| E3 | Guess the Award Winner | ✅ Live | — | /guess-mvps | 100 | S/M/F |
 | E4 | Fill in the Starting 5 | ✅ Live | — | /starting-five | 300 | S/M/F |
 | E5 | NBA Wordle | ✅ Live | — | /wordle | 500 (legacy outlier) | S/M/F |
 | W1-1 | Fan Favorites | ✅ Live (migration 0003 + 24 questions applied to Supabase 2026-07-06) | P0 (committed) | /fan-favorites | 200 | S/M/F |

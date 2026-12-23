@@ -63,7 +63,7 @@ so `/connections` 404s and is not in the sitemap (ui-check G-LAYOUT-01: "11 play
 | Fan Favorites | no (factory band only) | none | `quality.band`: answer count .4, answer fame .6 | live count not in repo (minimum 30) |
 | Who Would Win | no (a vote) | none | `quality.band` (closeness, era gap): meaningless for a vote | live count not in repo |
 | Connections (hidden) | per group, tiers 1-4 (colour) | none | author sets 1-4 per group | legacy file 60 boards |
-| Guess the MVP | no | none | none | 291 award seasons (MVP 71, FMVP 58, ROY 74, DPOY 44, 6MOY 44) |
+| Guess the Award Winner | no | none | none | 291 award seasons (MVP 71, FMVP 58, ROY 74, DPOY 44, 6MOY 44) |
 | Series Winner | no | none | none | 912 series |
 | Starting Five | no | none | none | 553 lineups (2010-11 on) |
 | Name the Logo | no | none | none | 30 logos |
@@ -117,7 +117,7 @@ puzzle that everyone shares.
 | Tic-Tac-Toe | column tiers + cell pools (as today) | yes (rules) | owner overrides only | no | keep; add points, measurement |
 | Who Are Ya | mystery player's fame band × era of last season | yes (`fame_band`, `teams.end_year`) | owner confirms the cut with examples; overrides | maybe, to fill a thin band | build |
 | Career Path | player's fame band × era (stints already set guesses) | yes | as above | maybe | build |
-| Guess the MVP | award kind × era | yes (row `award`, `season`) | no (record-based) | no | build |
+| Guess the Award Winner | award kind × era | yes (row `award`, `season`) | no (record-based) | no | build |
 | Series Winner | round × era | yes (row `round`, `season`) | no | no | build, low value (a 50/50 pick) |
 | Starting Five | how many of the 5 starters are KNOWN+ | yes (name → curated player) | no | no; check bands ≥ 60 first | build if the split holds |
 | Fan Favorites | hearts: Easy 5, Medium 3, Hard 2 (same boards) | n/a (a mechanic) | no | no | optional |
@@ -135,7 +135,7 @@ Notes:
   KNOWN before 2010 + DEEP active in 2010 or later (281); Hard = DEEP before 2010 (223). These are
   *capacities*; the live split needs a production export. The current weight (KNOWN/DEEP ×3, STAR ×1)
   moves into the pick inside a band, so it no longer fights the level.
-- **Guess the MVP** (computed from season ranges, verify on the live pool): Easy = MVP and Finals MVP
+- **Guess the Award Winner** (computed from season ranges, verify on the live pool): Easy = MVP and Finals MVP
   from 1990-91 (72); Medium = MVP/FMVP 1970-71 to 1989-90, ROY from 2000-01, DPOY/6MOY from 2010-11
   (98); Hard = the rest (121). 5 rounds a game: 14 Easy games before a repeat.
 - **Series Winner**: Easy = Finals and Conference Finals from 1990-91; Hard = First Round before 1990;
@@ -266,7 +266,7 @@ Ordered; each one is self-contained. "UI proof" = `node scripts/ui-check/run.mjs
 - Accept: `npm run test:game-data` deals 3 Hard Who Are Ya questions all labelled hard; ui-check catalogue
   still resolves every game's data source; UI proof `G-LAYOUT-01,GM-who-are-ya-perfect,GM-career-path-perfect`.
 
-**T8. Levels for Guess the MVP and Series Winner.** Code; the owner runs the publish.
+**T8. Levels for Guess the Award Winner and Series Winner.** Code; the owner runs the publish.
 - Goal: the publisher adds a `difficulty` key to every MVP and playoff row, and the pool dealer filters by it.
 - Files: new `backend/trivia/data_pipeline/difficulty.py`, `publish_v3.py`, `src/utils/gameData.ts`
   (`fetchGameRows` + `seenCore.dealUnseen` with a band filter that resets only its band), `pool.ts`,
@@ -313,7 +313,7 @@ Ordered; each one is self-contained. "UI proof" = `node scripts/ui-check/run.mjs
 1. **Points:** Easy ×0.5 / Medium ×1 / Hard ×1.5 on one leaderboard (recommended), flat points as
    today, or separate boards (not recommended).
 2. **Default for a first visit:** Medium (today) or Easy (gentler first game, lower points).
-3. **What each level means** for Who Are Ya, Career Path, Guess the MVP, Series Winner and Starting
+3. **What each level means** for Who Are Ya, Career Path, Guess the Award Winner, Series Winner and Starting
    Five: the cuts above are proposals; by the skill's rules they need your examples before they ship.
 4. **No difficulty** for Contexto, Wordle, Who Would Win, Name the Logo, and Connections while it is
    hidden. Agree?
@@ -354,7 +354,7 @@ his call (logos are a legal area). Fan Favorites hearts (T11) is in scope, not o
   before that (2026-10-30 rule: no automation labels questions).
 - T6: not a pipeline card. Mark it "owner session (nba-question-writer)"; it is never filed in Backlog.
 - T7: split into T7a Who Are Ya and T7b Career Path, one game each.
-- T8: split into T8a Guess the MVP and T8b Series Winner. Make **T8a the pilot**: it is the first new game
+- T8: split into T8a Guess the Award Winner and T8b Series Winner. Make **T8a the pilot**: it is the first new game
   with levels that needs no writer session, only his examples for the cut. He plays it, then the rule is
   written, then the rest follow (his pilot-then-generalise loop).
 - T10: split into T10a admin readout per level and T10b label-contradiction report (read-only).

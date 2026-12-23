@@ -1,4 +1,4 @@
-// Guess the MVP's award seasons (backend trivia/data_pipeline/award_seasons.py): one row per
+// Guess the Award Winner's award seasons (backend trivia/data_pipeline/award_seasons.py): one row per
 // season and award (MVP, Finals MVP, Defensive Player of the Year, Rookie of the Year, Sixth
 // Man of the Year). Rows published before the award seasons carry only { season, mvp }, so every
 // helper falls back to the MVP question.

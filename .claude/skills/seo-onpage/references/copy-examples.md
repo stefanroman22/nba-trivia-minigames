@@ -38,7 +38,7 @@ reuse one, because a rule may have changed.
 | /who-are-ya | Who Are Ya? | Who Are Ya? NBA Mystery Player Quiz | 49 |
 | /tictactoe | NBA Tic-Tac-Toe | NBA Tic-Tac-Toe: Player Grid Trivia | 49 |
 | /name-logo | Name the NBA Club | Guess the NBA Logo: Team Logo Quiz | 48 |
-| /guess-mvps | Guess the MVP | NBA MVP Quiz: Name the MVP by Season | 50 |
+| /guess-mvps | Guess the Award Winner | NBA MVP Quiz: Name the MVP by Season | 50 |
 | /contexto | LeContexto | NBA Contexto: Guess the Secret Player | 51 |
 | /starting-five | Fill in the Starting 5 | NBA Starting Five Quiz: Name the Lineup | 53 |
 | /series-winner | Guess the Series Winner | NBA Playoff Series Quiz: Pick the Winner | 54 |
@@ -56,7 +56,7 @@ The H1 states the topic with every word of the primary query; the game's brand n
 | /career-path | Career Path Challenge | NBA Career Path Quiz |
 | /who-are-ya | Who Are Ya? | Who Are Ya? Guess the NBA Player |
 | /name-logo | Name the NBA Club | Guess the NBA Logo |
-| /guess-mvps | Guess the MVP | NBA MVP Quiz |
+| /guess-mvps | Guess the Award Winner | NBA MVP Quiz |
 | /contexto | LeContexto | LeContexto: NBA Contexto |
 | /starting-five | Fill in the Starting 5 | NBA Starting Five Quiz |
 | /series-winner | Guess the Series Winner | NBA Playoff Series Quiz |

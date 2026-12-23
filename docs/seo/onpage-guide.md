@@ -69,7 +69,7 @@ characters so it is not cut. Titles are set per game in `src/app/[game]/page.tsx
 |------------------|-------------------------------------|------------------------------------------------------|
 | **/career-path** | Career Path Challenge \| Swish Quest | NBA Career Path Quiz: Guess the Player \| Swish Quest |
 | **/name-logo**   | Name the NBA Club \| Swish Quest     | Guess the NBA Logo: Team Logo Quiz \| Swish Quest     |
-| **/guess-mvps**  | Guess the MVP \| Swish Quest         | NBA MVP Quiz: Name the MVP by Season \| Swish Quest   |
+| **/guess-mvps**  | Guess the Award Winner \| Swish Quest | NBA MVP Quiz: Name the MVP by Season \| Swish Quest   |
 | **/contexto**    | LeContexto \| Swish Quest            | NBA Contexto: Guess the Hidden Player \| Swish Quest  |
 
 | Google likes                                                | Google does not like                                                                              |

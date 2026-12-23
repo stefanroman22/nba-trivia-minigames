@@ -1,4 +1,4 @@
-"""Award seasons for Guess the MVP (trivia/data_pipeline/award_seasons.py).
+"""Award seasons for Guess the Award Winner (trivia/data_pipeline/award_seasons.py).
 
 One row per (season, award) for the five major awards: the MVP rows from the
 committed CSV, the other four from the curated rows' award years, with the 1989

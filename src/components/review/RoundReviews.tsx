@@ -71,7 +71,7 @@ export function LogoReview({ review }: { review: Of<"name-logo"> }) {
   );
 }
 
-/** Guess the MVP: each award season with its winner(s). */
+/** Guess the Award Winner: each award season with its winner(s). */
 export function MvpReview({ review }: { review: Of<"guess-mvps"> }) {
   return (
     <>

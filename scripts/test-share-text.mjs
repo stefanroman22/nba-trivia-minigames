@@ -121,7 +121,7 @@ test("name-logo: a perfect run and a blank run", () => {
 test("guess-mvps: a partial run", () => {
   assert.equal(
     roundsShareText({ game: "guess-mvps", marks: ["hit", "miss", "hit", "hit", "miss"] }),
-    text("Swish Quest · Guess the MVP 3/5", "🟩⬛🟩🟩⬛", "", link("guess-mvps")),
+    text("Swish Quest · Guess the Award Winner 3/5", "🟩⬛🟩🟩⬛", "", link("guess-mvps")),
   );
 });
 

@@ -188,10 +188,10 @@ export const games: Game[] = [
   },
   {
     id: "guess-mvps",
-    name: "Guess the MVP",
+    name: "Guess the Award Winner",
     seoTitle: "NBA MVP Quiz: Guess the Award Winners",
     tag: "LEGENDS",
-    description: "Every season had a king. Name him.",
+    description: "MVP, top rookie, best defender. Who won?",
     seoDescription: "Name the NBA MVP, Finals MVP or other award winner for each season shown. Five seasons, 20 points per correct answer. A free NBA awards trivia quiz.",
     intro: "Legends collect the hardware. Recall who took each award, season by season.",
     rules: [

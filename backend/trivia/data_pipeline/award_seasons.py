@@ -1,4 +1,4 @@
-"""Award seasons for Guess the MVP: one row per (season, award) for the five major awards.
+"""Award seasons for Guess the Award Winner: one row per (season, award) for the five major awards.
 
 Pure (no Django, no DB): ``build(rows, mvps_csv, logo_for)`` takes the curated
 player rows (active DataCorrections already overlaid) and the MVP CSV rows

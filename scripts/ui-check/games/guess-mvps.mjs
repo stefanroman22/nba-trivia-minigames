@@ -1,4 +1,4 @@
-// Adapter: Guess the MVPs (src/Game Renderers/GuessMvps.tsx). 5 award seasons, one guess each through the autocomplete
+// Adapter: Guess the Award Winner (src/Game Renderers/GuessMvps.tsx). 5 award seasons, one guess each through the autocomplete
 // + Confirm; right → "Correct! +20" (advance 1.5 s), wrong → "It was <winners>" (advance 1.8 s); the last round hands
 // over to the full-screen GameResult (allowlisted).
 //
@@ -52,8 +52,8 @@ export default {
     perfect: true,
     wrong: true,
     partial: true, // no lives: finish with a mix of right and wrong guesses
-    timeout: 'no clock in Guess the MVPs',
-    giveup: 'Guess the MVPs has no give-up control (only Close game, which abandons without an end state)',
+    timeout: 'no clock in Guess the Award Winner',
+    giveup: 'Guess the Award Winner has no give-up control (only Close game, which abandons without an end state)',
     'daily-lock': 'not a daily game (any number of plays per day)',
   },
 

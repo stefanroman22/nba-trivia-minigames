@@ -90,7 +90,7 @@ ScorePanel, in the log-session body and as `awarded`. Its feedback is the picked
 (`.www-card.is-mine`): accepted deviation 6.1 (no popup), so no Rule 6.0 copy check for it. Its end is in place: the
 summary list must hold one visible row per matchup with the skipped ones marked (`endReveal`).
 
-Series Winner, Name the NBA Club and Guess the MVP are allowlisted for the full-screen `GameResult`
+Series Winner, Name the NBA Club and Guess the Award Winner are allowlisted for the full-screen `GameResult`
 (`scripts/game-result-allowlist.json`: every round already reveals its answer), so "answer visible at the end" is
 checked per round through the feedback copy; the driver flags `not-in-place` only for non-allowlisted games.
 

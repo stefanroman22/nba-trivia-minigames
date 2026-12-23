@@ -87,7 +87,7 @@ GAME_REGISTRY = [
     },
     {
         "id": "guess-mvps",
-        "name": "Guess the MVP",
+        "name": "Guess the Award Winner",
         "status": "live",
         "modes": _modes(),
         "sources": ["db:mvp", "pool:mvps"],

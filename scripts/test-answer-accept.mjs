@@ -1,5 +1,5 @@
 // Node test for the "a correct answer is never judged wrong" rules: the namesake pick (Who Are Ya, Contexto),
-// Name the Logo's team spellings, Starting Five's slot decision, Guess the MVP by player id and Career Path via
+// Name the Logo's team spellings, Starting Five's slot decision, Guess the Award Winner by player id and Career Path via
 // the shared name lookup.
 //   npm run test:answer-accept      (node --experimental-strip-types; Node >= 22.6)
 import { test } from "node:test";
@@ -215,7 +215,7 @@ const roy1995 = {
   ],
 };
 
-test("Guess the MVP: an alias, a spacing variant and any co-winner are right", () => {
+test("Guess the Award Winner: an alias, a spacing variant and any co-winner are right", () => {
   assert.ok(mvpRight("Lew Alcindor", mvp1971));
   assert.ok(mvpRight("Kareem Abdul Jabbar", mvp1971));
   assert.ok(mvpRight("Jason Kidd", roy1995));
@@ -224,7 +224,7 @@ test("Guess the MVP: an alias, a spacing variant and any co-winner are right", (
   assert.ok(!mvpRight("Lew Alcindor", roy1995));
 });
 
-test("Guess the MVP: the father's exact name is not the son's award", () => {
+test("Guess the Award Winner: the father's exact name is not the son's award", () => {
   const dpoy2023 = {
     season: "2022-23", mvp: "Jaren Jackson Jr.", award: "Defensive Player of the Year",
     prompt: "Who was the Defensive Player of the Year in 2022-23?",
@@ -235,7 +235,7 @@ test("Guess the MVP: the father's exact name is not the son's award", () => {
   assert.ok(mvpRight("jaren jackson jr.", dpoy2023));
 });
 
-test("Guess the MVP: an old row without person_id still accepts the exact name", () => {
+test("Guess the Award Winner: an old row without person_id still accepts the exact name", () => {
   const legacy = { season: "1999-00", mvp: "Kobe Bryant" };
   assert.equal(idsHitWinner(legacy, [977]), false);
   assert.ok(mvpRight("Kobe Bryant", legacy));
