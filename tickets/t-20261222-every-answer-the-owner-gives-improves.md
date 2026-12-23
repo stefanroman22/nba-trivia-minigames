@@ -1,7 +1,7 @@
 ---
 id: "t-20261222-every-answer-the-owner-gives-improves"
 title: "Every answer the owner gives improves the guidelines automatically"
-status: "In progress"
+status: "QA"
 priority: "P1"
 category: "pipeline"
 difficulty: ""
@@ -10,11 +10,11 @@ source: "owner chat 2026-12-22"
 needsOwner: false
 paused: false
 attempts: 0
-branch: "review/every-answer-the-owner-gives"
-commit: ""
-model: ""
+branch: "team/every-answer-the-owner-gives"
+commit: "488a78dfbb69c1a82c67f48dea8037c0a5bd3797"
+model: "opus · medium"
 createdAt: "2026-12-22T07:39:12.144Z"
-updatedAt: "2026-12-23T14:21:57.193Z"
+updatedAt: "2026-12-23T14:22:41.243Z"
 doneAt: ""
 ---
 ## Goal
