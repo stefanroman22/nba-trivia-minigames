@@ -55,7 +55,7 @@ const TTT_STEALS = 3;            // steals each player starts with
 // final board unmounted the board on matchResult, so the loser never saw the move that beat them.
 const TTT_END_HOLD_MS = 1800;
 // Four timeouts in a row (each player let the clock run out twice) end the duel as a draw: nobody is
-// playing, and without this a duel nobody can or will finish passed turns forever.
+// playing, and without this a duel nobody can or will finish passed turns forever. This idle draw pays 0.
 const TTT_IDLE_TURNS_DRAW = 4;
 const IMPOSTER_CLUE_ROUNDS = 2;  // 2 clue rounds, then the vote
 
@@ -63,6 +63,7 @@ const IMPOSTER_CLUE_ROUNDS = 2;  // 2 clue rounds, then the vote
 const TTT_WIN_SCORE = 300;       // a finished duel: win / loss / draw (the game's maxPoints is the win)
 const TTT_LOSS_SCORE = 45;
 const TTT_DRAW_SCORE = 180;
+const TTT_IDLE_DRAW_SCORE = 0;   // owner, 2026-12-22: a draw nobody played for pays nothing
 
 // Friend-room sizing per game: how many players a room may hold. The host picks a size within these
 // bounds (index.js createFriendRoom / setRoomSize); the default lets 2-4 friends in. Turn games have
@@ -250,7 +251,7 @@ function tttTimeout(room, helpers) {
   t.idleTurns = (t.idleTurns || 0) + 1;
   if (t.idleTurns >= TTT_IDLE_TURNS_DRAW) {
     s.draw = true;
-    endTTT(room, helpers);
+    endTTT(room, helpers, TTT_IDLE_DRAW_SCORE);
     return;
   }
   s.turnUid = nextMember(room, s.turnUid);
@@ -336,11 +337,11 @@ function handleTTT(room, uid, action, helpers) {
   }
 }
 
-function endTTT(room, helpers) {
+function endTTT(room, helpers, drawScore = TTT_DRAW_SCORE) {
   clearTimers(room);
   const s = room.turn.state;
   if (s.draw) {
-    room.members.forEach((m) => { room.scores[m] = TTT_DRAW_SCORE; });
+    room.members.forEach((m) => { room.scores[m] = drawScore; });
   } else {
     room.members.forEach((m) => {
       room.scores[m] = m === s.winnerUid ? TTT_WIN_SCORE : TTT_LOSS_SCORE;
@@ -434,6 +435,7 @@ async function initImposter(room, helpers, isCurrent) {
     awaitingGuess: false,
     imposterGuess: null,
     guessCorrect: null,
+    finalized: false,
   };
   armTurnTimer(room, helpers);
   broadcastTurnState(room, helpers);
@@ -509,6 +511,7 @@ function handleImposter(room, uid, action, helpers) {
 
 /** Tally the vote, score it, and move into the reveal. */
 function resolveVote(room, helpers) {
+  if (room.turn.state.phase !== "vote") return;
   clearTimers(room);
   const t = room.turn;
   const s = t.state;
@@ -557,8 +560,11 @@ function resolveVote(room, helpers) {
 }
 
 function finalizeImposter(room, helpers) {
+  const t = room.turn;
+  if (!t || t.game !== "imposter" || t.finalized) return;
+  t.finalized = true;
   clearTimers(room);
-  const s = room.turn.state;
+  const s = t.state;
   room.members.forEach((m) => { room.scores[m] = s.scores[m] ?? 0; });
   broadcastTurnState(room, helpers); // final reveal (with the guess result)
   helpers.settleMatch(room);
@@ -587,5 +593,8 @@ module.exports = {
   clearTimers,
   // test seams (used by scripts/sim_turngames.js — no network in the sim)
   _setQuestionsForTest: questions._setForTest,
-  _test: { normalizeAnswer, matchesMystery, tttWinner, onTimeout, TTT_END_HOLD_MS, TTT_IDLE_TURNS_DRAW },
+  _test: {
+    normalizeAnswer, matchesMystery, tttWinner, onTimeout, finalizeImposter,
+    TTT_END_HOLD_MS, TTT_IDLE_TURNS_DRAW, TTT_DRAW_SCORE, TTT_IDLE_DRAW_SCORE,
+  },
 };

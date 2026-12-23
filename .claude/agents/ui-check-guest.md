@@ -1,7 +1,7 @@
 ---
 name: ui-check-guest
 description: Judge for the ui-check guest suite (G- checks, logged out). Turns one run's guest digest section, contact sheets and notes into probe-confirmed findings in <runDir>/findings/guest.json. Dispatched by the ui-check skill with the run dir. Read-only on app source.
-model: sonnet
+model: opus
 effort: medium
 color: yellow
 ---

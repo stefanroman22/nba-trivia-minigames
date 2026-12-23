@@ -247,6 +247,7 @@ export default function PrivacyPage() {
         rows={[
           ["Sign-in tokens (accessToken, refreshToken) and a cached copy of your profile (nba3via-session-user)", "Keep you signed in and load the page signed in", "Until you sign out; a sign-in lasts 90 days at most"],
           ["A random device code (nba-mg:wordle-device-id)", "The one-play-a-day limit on Wordle and LeContexto for guests", "Until you clear it"],
+          ["Your unfinished daily Wordle or LeContexto board (nba-mg:daily-board:…)", "Finish today's game after a reload or a lost connection", "Until the game ends or the day changes"],
           ["Your theme (nba3via-theme), the profile or friends tab you last used (sq:profile-view) and the position of the game strip (sq:rail-strip-x, this tab only)", "Remember settings you chose", "Until you clear them; the strip position until you close the tab"],
           ["Cached game data, player pools and questions (gamedata:…, pool:…, questions:…)", "Start games quickly and play offline", "Until the data is updated"],
           ["Questions you have already been shown (seen:…)", "So you don't get the same question twice", "Until you clear them"],

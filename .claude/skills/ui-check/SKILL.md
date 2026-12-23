@@ -65,7 +65,7 @@ ends in `-live`; give it its own steps 2-3b with that runId.
 
 ## 2. Dispatch the judges (one message, in parallel)
 Read the digest's first 8 lines for the suites that ran. Dispatch one judge per suite that ran, all
-in ONE message, each with `model: "sonnet"` and `subagent_type` `ui-check-guest`, `ui-check-account`,
+in ONE message, each with `model: "opus"` and `subagent_type` `ui-check-guest`, `ui-check-account`,
 `ui-check-games`, `ui-check-multiplayer`. Prompt:
 
 ```

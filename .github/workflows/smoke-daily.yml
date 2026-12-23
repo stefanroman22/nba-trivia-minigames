@@ -125,7 +125,7 @@ jobs:
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           CHECKS_STATE_TOKEN: ${{ github.token }}
-        run: node scripts/smoke/run.mjs --holder "smoke-cloud-${{ github.run_id }}-${{ github.run_attempt }}" --install-claude 2.1.285 ${{ steps.knobs.outputs.args }}
+        run: node scripts/smoke/run.mjs --holder "smoke-cloud-${{ github.run_id }}-${{ github.run_attempt }}" --install-claude 2.1.357 ${{ steps.knobs.outputs.args }}
       - name: Run files (7 days; no screenshots)
         if: always() && steps.plan.outputs.run == 'true'
         uses: actions/upload-artifact@v4

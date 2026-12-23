@@ -75,7 +75,14 @@ filter in review prompts (reviewers report everything with a severity and a conf
 
 | Model | Role here | Effort | Prompt note |
 |---|---|---|---|
-| Fable 5.2 | design rounds, risky review, direction reviews | high | Goal-first briefs matter most here; step lists reduce quality. |
-| Opus 5.5 | judgment-heavy builds, debugging, default review, owner review | medium (high for review) | No verification rituals; give it the check to run. |
-| Sonnet 5.5 | orchestration, classify, plans, well-scoped builds, QA flows, analysis | medium (high for builds with a long plan) | Keep one explicit real-check line: run something that exercises the change before reporting it done. |
-| Haiku 5.5 | trivial edits, triage, routing, formatting | low or medium | Same real-check line; give the exact output shape. |
+| Fable 5.2 | design rounds, risky review, direction reviews, the engine of fix round 3 | high (medium as an engine) | Goal-first briefs matter most here; step lists reduce quality. |
+| Opus 5.6 | builds (features and bug fixes), debugging, browser QA and UI judging, default review, owner review | medium (high for review) | No verification rituals; give it the check to run. |
+| Sonnet 5.6 | orchestration, classify, plans, trivial and mechanical builds, triage, reports, analysis | medium | Keep one explicit real-check line: run something that exercises the change before reporting it done. |
+| Haiku 5.5 | small sub-tasks: routing, formatting; not an engine | low or medium | Same real-check line; give the exact output shape. |
+
+`medium` is the default of both 5.6 models. On Opus a level does not give the same amount of thinking as it did
+on the version before, so compare levels on real tickets before moving a role. Anthropic's guides for
+[Opus 5.6](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6) and
+[Sonnet 5.6](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6)
+say to keep the prompts you have and add text only for a behaviour you see. The Opus guide adds that its
+sample texts are for API applications and not needed in Claude Code, so do not paste them into agent files.

@@ -1506,3 +1506,39 @@ rotates and purges. Also fixed beyond the four flagged lines: the two other `str
 because the card's acceptance says no unauthenticated trivia endpoint.
 Consequences: the re-scan still reports the two secret fingerprints; mutes report again after 2027-03-12; Rule BE-12 is
 reworded in the same card so the next engine does not reintroduce `str(e)`.
+
+## 2026-12-23 — Design: online play relay, dead room / Imposter finalize / idle draw (t-20261213-online-play-relay-dead-room-after)
+Context: after a relay restart a player who only waits sends no room event, so nothing tells them the room is gone;
+`finalizeImposter` has no guard of its own; an idle Tic-Tac-Toe draw paid 180 and the owner decided it pays 0.
+Decision 1, dead room: the client adds its room code to `identify` while it shows a room, and the relay passes it to
+the existing `roomGone(uid, code)` in the one branch of `onIdentified` where it does not seat the caller. No new
+answer logic, so the 2026-12-12 rule (answer from the caller's own seat history, never from whether the code is live)
+holds by construction. Alternatives: a new client event `checkRoom` sent after connect (a new event and a new handler
+for what identify already does at the right moment); a client-side timer that gives up on a silent room (guesses, and
+ends rooms that are only slow). The same socket identifying again ignores the code: it is not a reconnect.
+Decision 2, Imposter: a latch on `room.turn` inside `finalizeImposter`, plus a phase guard in `resolveVote`. Reading
+today's callers found no double call a client can cause (each is guarded by `awaitingGuess`, the phase or the single
+reveal timer); the latch makes that true for any future caller and is what the card's test can pin down.
+Decision 3, idle draw: score `0`, not `null`. Close call. `null` would skip the Django post entirely; `0` keeps one
+settle path (0-0 tie, round logged, nothing awarded because `award` pays only for `score > 0`). An idle draw is a
+draw declared by the four-timeouts rule, even after earlier moves (the brief's reading); a full or stuck board is
+played out and keeps 180. No `turnState` field says why the draw paid 0; client copy for it is a follow-up.
+Decision 4, tests: the turn-game checks go in `scripts/sim_turngames.js`, which already asserts the idle draw and
+must change anyway. Alternative: an env override for the 25 s turn clock so an integration test can reach four
+timeouts; rejected, it adds a production knob for a path the sim covers and existing tests cover from score to credit.
+Consequences: held for the owner at review (relay). The client and the relay can deploy in either order. The next
+card (server countdown, `photo_version`) edits other lines of the same files.
+
+## 2026-12-22 — Engines on Opus 5.6 by default; every role on the current models
+Context: the owner asked to update every pipeline model to the current release (Opus 5.6, Sonnet 5.6, Fable 5.2)
+following Anthropic's "Where to start with Claude Opus 5.6" table, which puts common features and bug fixes, and
+work on screenshots, on Opus 5.6 (features and fixes at medium effort).
+Decision: engines on Opus at medium by default, Sonnet only for trivial and mechanical cards and steps, Fable for
+fix round 3, no engine on Haiku; `browser-qa` and the `ui-check-*` judges on Opus; reviewers, the owner agent and the
+growth lead stay on Opus; design rounds, the weekly direction, marketing strategy and SEO stay on Fable; the
+orchestrator, classify, plans, triage and reports stay on Sonnet. The orchestrator is not the "large team of agents"
+case: it follows a script with at most two lanes. Reviewer wording is unchanged; changing it needs Opus 5.6 run on
+the last ten recorded reviews first.
+Consequences: engines cost about twice as much per token. Compare `fixCycles` and run time over the first ten cards;
+if fix rounds do not drop, the owner can move the default back. The CLI pin decides which version an alias means, so
+it is raised with every model release. Detail: `docs/team/PIPELINE.md` §14.

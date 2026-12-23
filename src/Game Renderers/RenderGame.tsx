@@ -95,8 +95,11 @@ interface RenderGameArgs {
   turn?: unknown;
   onTurnAction?: (a: unknown) => void;
   multiplayer?: boolean;
-  /** Solo daily runs only: the Paris day the server claimed ("YYYY-MM-DD"), for the share text. */
+  /** Solo daily runs only (MiniGame; OnlineMatch passes neither): the Paris day the server claimed
+   *  ("YYYY-MM-DD"), for the share text and the saved board (utils/dailyResume.ts), and the saved guesses a
+   *  resumed run starts from. */
   day?: string;
+  dailyGuesses?: string[];
   /** Shown only if the board mounts before its code chunk is in: the caller's own loader (the shell's
    *  loading-phase loader solo, OnlineMatch's online), so the wait looks like the loading it follows. */
   fallback?: ReactNode;
@@ -113,6 +116,7 @@ export const renderGame = ({
   onTurnAction,
   multiplayer,
   day,
+  dailyGuesses,
   fallback,
 }: RenderGameArgs) => {
   switch (gameId) {
@@ -174,6 +178,7 @@ export const renderGame = ({
           onClose={onClose}
           multiplayer={multiplayer}
           day={day}
+          resumeGuesses={dailyGuesses}
         />
       );
 
@@ -279,6 +284,7 @@ export const renderGame = ({
           onGameEnd={onGameEnd}
           onClose={onClose}
           day={day}
+          resumeGuesses={dailyGuesses}
         />
       );
 

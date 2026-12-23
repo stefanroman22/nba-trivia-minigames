@@ -874,8 +874,10 @@ io.on("connection", (socket) => {
   // so nobody can claim someone else's id and a banned account is refused.
   // A token-less (old) client is not identified: keeping it would keep the
   // id-spoofing hole (docs/constraints/AUTH_CONSTRAINTS.md AUTH-8).
+  // The client also sends the room code its screen shows, if any; it is a hint, answered by
+  // roomGone from the caller's own state, never used to look a room up.
   const identifyWindows = new Map();
-  socket.on("identify", ({ token } = {}) => {
+  socket.on("identify", ({ token, code } = {}) => {
     if (overLimit(identifyWindows, "all", IDENTIFY_WINDOW_MS, IDENTIFY_MAX_TRIES)) return;
     const seq = (socket._identifySeq || 0) + 1;
     socket._identifySeq = seq;
@@ -887,7 +889,7 @@ io.on("connection", (socket) => {
         return;
       }
       socket.token = token;
-      onIdentified(verdict.user);
+      onIdentified(verdict.user, code);
     }).catch((err) => console.error("identify failed:", err.message))
       .finally(settleFirstIdentify);
   });
@@ -915,7 +917,8 @@ io.on("connection", (socket) => {
     }
   }
 
-  // A room-scoped event naming a room this player does not sit in. Rooms live in memory, so after a
+  // A room-scoped event, or an identify that names a room (onIdentified: a player who only waits
+  // sends nothing else), for a room this player does not sit in. Rooms live in memory, so after a
   // relay restart every live screen names a room this process never held; a player removed while
   // away names one that no longer seats them. Answer roomLeft, which the client already turns into
   // "back to idle" (lobby) or the ended screen (match), instead of a bare return that left them on a
@@ -934,7 +937,7 @@ io.on("connection", (socket) => {
 
   // Verified: key the player by the server's payload (minus the email, which
   // the relay never needs), then run the resume logic.
-  function onIdentified(serverUser) {
+  function onIdentified(serverUser, code) {
     const { email: _email, ...user } = serverUser;
     const uid = user.id;
     socket.uid = uid;
@@ -975,6 +978,8 @@ io.on("connection", (socket) => {
       // room it names no longer seats them: end the client's room screen instead of leaving it stuck.
       players.get(uid).roomCode = null;
       socket.emit("roomLeft", { message: AWAY_MESSAGE });
+    } else {
+      roomGone(uid, code);
     }
   }
 

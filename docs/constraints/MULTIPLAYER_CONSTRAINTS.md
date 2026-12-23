@@ -46,9 +46,11 @@ Each rule's ❌ is labelled **real** (exists in the repo today, cited) or **hypo
 and every room's `members` array by `uid` = the public id that Django's `GET /api/me/` returns for
 the socket's access token (`identity.js` `verifyToken`, cached 60 s per token; AUTH-8), because
 socket ids change on every reconnect. The client re-announces with
-`socket.emit("identify", { token })` on every `connect` and before `findMatch`/
+`socket.emit("identify", { token, code? })` on every `connect` and before `findMatch`/
 `createFriendRoom`/`joinFriendRoom` (`MultiplayerContext.tsx` `identifyNow`, which refreshes an
-expired token first); those three handlers `await socket.identifying` and re-check the token. The
+expired token first); those three handlers `await socket.identifying` and re-check the token.
+`code` is the room the client's screen shows (`lobby` to `results`), a hint and never authority: the
+relay resumes from its own seat record and otherwise answers through `roomGone`. The
 client sends no `user` object (the relay never read it, and a profile photo stored as a data URL
 pushed the packet past the relay's 16 KB `maxHttpBufferSize`, which silently drops the socket: keep
 every client event small); a token-less identify is refused (`identifyError`),
@@ -104,6 +106,10 @@ shared round. A new turn game must be added to `TURN_GAMES` **and** to every pub
 header comment) **and** get a renderer that takes `turn`/`onTurnAction` from `RenderGame.tsx`.
 Adding it to only one side makes `dealRound` fall through to `fetchRound`.
 
+Tic-Tac-Toe online scores are win 300, loss 45, played-out draw (full or stuck board) 180, and
+idle draw (`TTT_IDLE_TURNS_DRAW` timeouts in a row) 0 (owner, 2026-12-22). Imposter's
+`finalizeImposter` is idempotent per round (`room.turn.finalized`), so a new caller cannot settle twice.
+
 ```js
 ❌ hypothetical: "wordduel" logic added to turnGames.js init() but not to TURN_GAMES
 // dealRound() then calls fetchRound("wordduel") and throws "No endpoint configured..."
@@ -116,7 +122,7 @@ if (room.gameId === "imposter") return initImposter(room, helpers);
 
 ## Rule MP-4: Event names are camelCase; client emits are action verbs, server emits pair a success event with a feature-scoped error event
 
-Client to server: `identify` (`{ token }`; refusal is `identifyError { code, message }`), `findMatch`, `cancelFind`, `createFriendRoom`, `joinFriendRoom`,
+Client to server: `identify` (`{ token, code? }`; refusal is `identifyError { code, message }`), `findMatch`, `cancelFind`, `createFriendRoom`, `joinFriendRoom`,
 `changeFriendGame`, `startRoomNow`, `setRoomSize`, `stopMatch`, `restartRoom`, `turnAction`,
 `submitScore`, `reportProgress`, `proposeAgain`, `proposeSwitch`, `respondProposal`,
 `cancelProposal`, `leaveMatch`. Server to client pairs are
@@ -198,9 +204,12 @@ phone host who switches apps to share the code is offline until they come back; 
 On the next `identify` with the same uid the relay clears the timer, rejoins the Socket.IO room,
 emits `resumeMatch` built by `snapshotFor(room, uid)` (which reuses `rankRoom` and derives
 per-player `playing` vs `waiting`), re-pushes `turnState` via `turnGames.resumeFor` for turn games,
-and tells the others (`opponentReconnected` / `friendLobbyUpdate`). Turn games auto-pass a dropped
-player's step (`turnGames.onDisconnect`). Client side, `RESUME` in the reducer rebuilds `MpState`
-from the snapshot. Limits as implemented: resume restores the room's round and scores, not the
+and tells the others (`opponentReconnected` / `friendLobbyUpdate`). An identify from a new socket
+whose caller the relay does not seat is answered by `roomGone(uid, code)` (`roomLeft` "This room is
+no longer running." after a restart, the away message from seat history, nothing for a room the
+player left, a junk code or no code); the same socket identifying again ignores the code. Turn games
+auto-pass a dropped player's step (`turnGames.onDisconnect`). Client side, `RESUME` in the reducer
+rebuilds `MpState` from the snapshot. Limits as implemented: resume restores the room's round and scores, not the
 renderer's in-round progress (the renderer remounts on the same `gameData`; turn games have no
 `gameData`, so they enter intro-to-play and resume from `turnState`, which `TURN_STATE`/
 `INTRO_ELAPSED` and `OnlineMatch.tsx` treat as the round-ready signal); the client re-emits
@@ -456,7 +465,7 @@ Observed: all five exit 0.
 cd multiplayer_server && node scripts/sim_turngames.js && node scripts/sim_round_fanout.js
 ```
 Observed: `sim_turngames.js` ends with `Tic-Tac-Toe reached a win : PASS`, `Id-lookup validation (all 3) : PASS`,
-`Imposter reached reveal : PASS`; `sim_round_fanout.js` ends `All round fan-out checks passed.` (exit 0).
+`Imposter reached reveal : PASS`, `Imposter finalized once : PASS`; `sim_round_fanout.js` ends `All round fan-out checks passed.` (exit 0).
 
 **3. Every server-emitted event has a client handler (MP-4).**
 ```bash
@@ -468,7 +477,7 @@ and `roomLeft`, sent to a player the relay removed while they were away) plus `t
 `turnGames.js` = 34 server events. The client `on` map in `MultiplayerContext.tsx` registers 34
 handlers, including `turnReject` and `roomLeft`. Any diff adding a server emit must add the matching
 key in that `on` map.
-The answer to a non-member never depends on whether the code it names is a live room; it is computed from the caller's own seat history (`seatHistory`).
+The answer to a non-member, to a room event or an identify, never depends on whether the code it names is a live room; it is computed from the caller's own seat history (`seatHistory`).
 
 **4. `turnReject` has a client listener (MP-2).**
 ```bash
