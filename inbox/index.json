@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T16:18:39.149Z",
+  "updatedAt": "2026-12-23T16:19:58.759Z",
   "items": [
     {
       "id": "i-20261223-instagram-reels-weekly-drafts-rendered",
@@ -162,6 +162,21 @@
       "open": [],
       "branch": "review/every-release-also-updates",
       "rounds": 1
+    },
+    {
+      "id": "i-20261223-automate-the-owner-s-recurring-steps",
+      "kind": "held",
+      "ticket": "t-20261222-automate-the-owner-s-recurring-steps",
+      "division": "team",
+      "title": "Automate the owner's recurring steps: data publish, SEO to-do, verification retries",
+      "why": "Ready. Held because it changes CI and publishes game data by itself. With \"ship it\": the player-name list publishes itself when it alone is stale, publishing retries dropped connections, \"Request indexing\" comes once per page, and one page lists what only you can do. Works only after you promote it to production; the workflows have never run on GitHub.",
+      "look": "branch review/automate-the-owner-s",
+      "askedAt": "2026-12-23T16:19:58.759Z",
+      "updatedAt": "2026-12-23T16:19:58.759Z",
+      "state": "open",
+      "answer": null,
+      "priority": "P1",
+      "category": "pipeline"
     },
     {
       "id": "i-20261223-online-play-countdown-from-the-server-s",

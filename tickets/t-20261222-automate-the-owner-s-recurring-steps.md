@@ -1,20 +1,20 @@
 ---
 id: "t-20261222-automate-the-owner-s-recurring-steps"
 title: "Automate the owner's recurring steps: data publish, SEO to-do, verification retries"
-status: "In progress"
+status: "QA"
 priority: "P1"
 category: "pipeline"
 difficulty: ""
 target: "dev"
 source: "owner chat 2026-12-22"
-needsOwner: false
+needsOwner: true
 paused: false
 attempts: 0
-branch: ""
+branch: "review/automate-the-owner-s"
 commit: ""
 model: ""
 createdAt: "2026-12-22T07:44:11.798Z"
-updatedAt: "2026-12-23T16:10:34.543Z"
+updatedAt: "2026-12-23T16:19:58.759Z"
 doneAt: ""
 ---
 ## Goal
