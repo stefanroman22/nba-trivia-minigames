@@ -34,7 +34,7 @@ export const SHARE_GAME_NAMES: Record<ShareGame, string> = {
   contexto: "LeContexto",
   "series-winner": "Guess the Series Winner",
   "name-logo": "Name the NBA Club",
-  "guess-mvps": "Guess the MVP",
+  "guess-mvps": "Guess the Award Winner",
   "starting-five": "Fill in the Starting 5",
   "fan-favorites": "Fan Favorites",
   tictactoe: "NBA Tic-Tac-Toe",
@@ -152,7 +152,7 @@ export interface RoundsShareInput {
   scoreLabel?: string;
 }
 
-/** Round games (Series Winner, Name the Club, Guess the MVP, Who Would Win): `7/10` and one square per round. */
+/** Round games (Series Winner, Name the Club, Guess the Award Winner, Who Would Win): `7/10` and one square per round. */
 export function roundsShareText({ game, marks, scoreLabel }: RoundsShareInput): string {
   const hits = marks.filter((m) => m === "hit").length;
   return familyText(game, scoreLabel ?? `${hits}/${marks.length}`, marks.map((m) => ROUND_EMOJI[m]).join(""));

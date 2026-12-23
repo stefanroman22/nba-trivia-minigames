@@ -1,4 +1,4 @@
-// Node test for src/utils/awardSeasons.ts (Guess the MVP's award seasons: prompt, accepted
+// Node test for src/utils/awardSeasons.ts (Guess the Award Winner's award seasons: prompt, accepted
 // answers, question id, revealed answer), with the game's own matchAnswer (src/utils/answerMatch.ts):
 //   npm run check:award-seasons      (also run by `npm run lint`)
 //

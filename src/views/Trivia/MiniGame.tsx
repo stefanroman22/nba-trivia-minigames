@@ -75,7 +75,7 @@ const TEXT_FIELD = "input, textarea, select, [contenteditable]";
 const DAILY_STATUS_WAIT_MS = 4000;
 
 /** The spoiler-free Share result text of a game that ends on the full-screen result (Series Winner,
- *  Name the Club, Guess the MVP): one verdict per round read from its review, never a name. Undefined
+ *  Name the Club, Guess the Award Winner): one verdict per round read from its review, never a name. Undefined
  *  for every other game (the in-place games share from their own ScorePanel). */
 function resultShareText(review: AnswerReview | undefined): string | undefined {
   if (!review) return undefined;

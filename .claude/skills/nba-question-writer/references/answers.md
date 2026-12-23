@@ -62,6 +62,6 @@ Run `check` again after every fix until no rejected spelling is left.
 Fixed on 2026-10-30 (code): Career Path now forgives spaces for hyphens/dots and a missing suffix
 (only when no other player has that exact name: "Gary Payton" is the father, never Gary Payton II); Who
 Are Ya and Contexto accept the mystery when he has a namesake; Name the Logo accepts nicknames, unshared
-cities, abbreviations and common short forms; Guess the MVP accepts every alias of the winners;
+cities, abbreviations and common short forms; Guess the Award Winner accepts every alias of the winners;
 Starting Five accepts any unfound starter typed on any card. Tests: `npm run test:answer-accept`. A new
 case where a correct answer is rejected is a code fix: report it to Stefan.

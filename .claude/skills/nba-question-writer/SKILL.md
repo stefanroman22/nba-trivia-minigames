@@ -1,6 +1,6 @@
 ---
 name: nba-question-writer
-description: Use when Stefan asks to write, add, generate, expand, replace or fix questions, boards, puzzles or answers for a Swish Quest game (Tic-Tac-Toe, Career Path, Who Are Ya, Contexto, Fan Favorites, Who Would Win, Connections, Guess the MVP, Series Winner, Starting Five, Name the Logo, Wordle), or asks how many more a game can take. For giving a game Easy / Medium / Hard levels, or checking its difficulty rules, use assign-difficulty.
+description: Use when Stefan asks to write, add, generate, expand, replace or fix questions, boards, puzzles or answers for a Swish Quest game (Tic-Tac-Toe, Career Path, Who Are Ya, Contexto, Fan Favorites, Who Would Win, Connections, Guess the Award Winner (was Guess the MVP), Series Winner, Starting Five, Name the Logo, Wordle), or asks how many more a game can take. For giving a game Easy / Medium / Hard levels, or checking its difficulty rules, use assign-difficulty.
 ---
 
 # NBA question writer
