@@ -1,7 +1,7 @@
 ---
 id: "t-20261223-every-release-also-updates-the-online"
 title: "Every release also updates the online-play server and runs the after-release checks"
-status: "To Do"
+status: "In progress"
 priority: "P1"
 category: "devops"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "opus · medium"
 createdAt: "2026-12-23T13:02:43.449Z"
-updatedAt: "2026-12-23T13:02:43.449Z"
+updatedAt: "2026-12-23T15:31:42.083Z"
 doneAt: ""
 ---
 ## Goal
