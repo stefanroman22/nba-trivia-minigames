@@ -1506,3 +1506,25 @@ rotates and purges. Also fixed beyond the four flagged lines: the two other `str
 because the card's acceptance says no unauthenticated trivia endpoint.
 Consequences: the re-scan still reports the two secret fingerprints; mutes report again after 2027-03-12; Rule BE-12 is
 reworded in the same card so the next engine does not reintroduce `str(e)`.
+
+## 2026-12-23 — Design: online play relay, dead room / Imposter finalize / idle draw (t-20261213-online-play-relay-dead-room-after)
+Context: after a relay restart a player who only waits sends no room event, so nothing tells them the room is gone;
+`finalizeImposter` has no guard of its own; an idle Tic-Tac-Toe draw paid 180 and the owner decided it pays 0.
+Decision 1, dead room: the client adds its room code to `identify` while it shows a room, and the relay passes it to
+the existing `roomGone(uid, code)` in the one branch of `onIdentified` where it does not seat the caller. No new
+answer logic, so the 2026-12-12 rule (answer from the caller's own seat history, never from whether the code is live)
+holds by construction. Alternatives: a new client event `checkRoom` sent after connect (a new event and a new handler
+for what identify already does at the right moment); a client-side timer that gives up on a silent room (guesses, and
+ends rooms that are only slow). The same socket identifying again ignores the code: it is not a reconnect.
+Decision 2, Imposter: a latch on `room.turn` inside `finalizeImposter`, plus a phase guard in `resolveVote`. Reading
+today's callers found no double call a client can cause (each is guarded by `awaitingGuess`, the phase or the single
+reveal timer); the latch makes that true for any future caller and is what the card's test can pin down.
+Decision 3, idle draw: score `0`, not `null`. Close call. `null` would skip the Django post entirely; `0` keeps one
+settle path (0-0 tie, round logged, nothing awarded because `award` pays only for `score > 0`). An idle draw is a
+draw declared by the four-timeouts rule, even after earlier moves (the brief's reading); a full or stuck board is
+played out and keeps 180. No `turnState` field says why the draw paid 0; client copy for it is a follow-up.
+Decision 4, tests: the turn-game checks go in `scripts/sim_turngames.js`, which already asserts the idle draw and
+must change anyway. Alternative: an env override for the 25 s turn clock so an integration test can reach four
+timeouts; rejected, it adds a production knob for a path the sim covers and existing tests cover from score to credit.
+Consequences: held for the owner at review (relay). The client and the relay can deploy in either order. The next
+card (server countdown, `photo_version`) edits other lines of the same files.
