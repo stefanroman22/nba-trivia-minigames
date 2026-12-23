@@ -1,7 +1,7 @@
 ---
 id: "t-20261222-owner-agent-clears-the-clear-cases"
 title: "Owner agent clears the clear cases itself, security fixes included"
-status: "To Do"
+status: "In progress"
 priority: "P1"
 category: "pipeline"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "opus · medium"
 createdAt: "2026-12-22T07:39:14.474Z"
-updatedAt: "2026-12-22T07:39:14.474Z"
+updatedAt: "2026-12-23T12:31:47.960Z"
 doneAt: ""
 ---
 ## Goal
