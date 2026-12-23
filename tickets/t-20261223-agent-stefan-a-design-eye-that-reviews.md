@@ -1,20 +1,20 @@
 ---
 id: "t-20261223-agent-stefan-a-design-eye-that-reviews"
 title: "Agent Stefan: a design eye that reviews before the owner and improves every week"
-status: "In progress"
+status: "QA"
 priority: "P1"
 category: "pipeline"
 difficulty: ""
 target: "dev"
 source: "owner chat 2026-12-23"
-needsOwner: false
+needsOwner: true
 paused: false
 attempts: 0
-branch: ""
+branch: "review/agent-stefan-a-design-eye"
 commit: ""
 model: ""
 createdAt: "2026-12-23T12:01:03.022Z"
-updatedAt: "2026-12-23T15:22:15.123Z"
+updatedAt: "2026-12-23T15:22:28.223Z"
 doneAt: ""
 ---
 ## Goal

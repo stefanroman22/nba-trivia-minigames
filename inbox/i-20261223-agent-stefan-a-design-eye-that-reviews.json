@@ -1,0 +1,15 @@
+{
+  "id": "i-20261223-agent-stefan-a-design-eye-that-reviews",
+  "kind": "held",
+  "ticket": "t-20261223-agent-stefan-a-design-eye-that-reviews",
+  "division": "team",
+  "title": "Agent Stefan: a design eye that reviews before the owner and improves every week",
+  "why": "Ready. Held because it changes the gate itself. With \"ship it\": no card that changes a screen is approved without a design verdict, judged against a guide of your yes/no examples. Honest result: on 10 past cards the agent agreed with you 9 times, but always saying \"approve\" would have scored 10, so its eye is not proven yet.",
+  "look": "branch review/agent-stefan-a-design-eye",
+  "askedAt": "2026-12-23T15:22:28.223Z",
+  "updatedAt": "2026-12-23T15:22:28.223Z",
+  "state": "open",
+  "answer": null,
+  "priority": "P1",
+  "category": "pipeline"
+}
