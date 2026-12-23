@@ -32,7 +32,7 @@ event data yet, and a pipeline whose queue is shared with everything else. So:
 | Analyst | `.claude/agents/marketing-analyst.md` | sonnet, medium | a tracking ticket reached QA/Done and is not verified; the query data is larger than the lead should read (> 400 rows) in a week the lead runs; dispatch | private `analysis.md` for the lead, `verify.json` |
 | Ads planner | `.claude/agents/marketing-ads-planner.md` | sonnet, medium | first run; the traffic band changed, an ads/legal ticket shipped or an ads decision was answered; every 91 days; dispatch | `docs/marketing/ads-readiness.md`, an ads ticket when the plan lacks one |
 | Strategist | `.claude/agents/marketing-strategist.md` | fable, high | the traffic band changed (at most every 84 days); dispatch (`--strategy`) | `docs/marketing/strategy.md`, decision proposals |
-| Scout | `.claude/agents/marketing-scout.md` | sonnet, medium | every two weeks (not part of the weekly run; see "Competitor tracking and proposals"); dispatch | `docs/marketing/competitors.md`, `competitors.json`, `proposals.md` |
+| Scout | `.claude/agents/marketing-scout.md` | sonnet, medium | every two weeks, a full discovery run once a quarter (not part of the weekly run; see "Competitor tracking and proposals"); dispatch | `docs/marketing/competitors.md`, `competitors.json`, `proposals.md` |
 
 Why these models: the lead's call (what is worth the pipeline's time, from mixed and noisy data) is the one judgement
 that matters each week, so it gets opus. The analyst and the ads planner work from a prepared digest with a clear
@@ -201,14 +201,17 @@ The team keeps a list of who competes for the same player and proposes features 
 
 | File | What | Who writes it |
 |---|---|---|
-| `docs/marketing/competitors.md` | the readable list: one short section per competitor, then a feature matrix against Swish Quest | scout |
-| `docs/marketing/competitors.json` | the same facts for a script to diff: name, url, kind, features as a list of fixed keys (each with its `source`, URL and date seen), monetisation, `lastChecked` | scout |
+| `docs/marketing/competitors.md` | the readable list: the ten closest competitors, one short section per competitor, and a feature matrix against Swish Quest per tier | scout |
+| `docs/marketing/competitors.json` | the same facts for a script to diff: name, url, kind, tier (`direct`, `adjacent`, `reference`), features as a list of fixed keys (each with its `source`, URL and date seen), store records of the apps, monetisation, `lastChecked`, `lastFullDiscovery`; at most 40 entries | scout |
 | `docs/marketing/proposals.md` | ranked feature proposals, each with what the player gets, who has it, the expected effect and why, size, gate, and what would make it not worth doing | scout (it copies each `Decision:` from the board, where `stefan` decides) |
 
 The flow, with nothing filed without a decision:
 1. **The scout proposes.** Every two weeks `marketing-scout` re-checks the list (changed features, new entrants, dead
-   sites), updates the two competitor files and `proposals.md`, and puts the top three open proposals in the top block of
-   `proposals.md`. It reads public pages only (never the private digest) and files nothing.
+   sites) with an app-store pass on Google Play and the App Store (rating, ratings count, last update, price model, modes),
+   updates the two competitor files (at most 40 entries in three tiers, plus the ranked ten closest) and `proposals.md`,
+   and puts the top three open proposals in the top block of `proposals.md`. Once a quarter (`lastFullDiscovery` 90 days
+   old or missing) the run is a full discovery of the web and both stores. It reads public pages only (never the private
+   digest) and files nothing.
 2. **`stefan` decides.** The owner agent reads `proposals.md` in its daily step (`owner-direction` skill) and gives each open
    proposal one outcome: a **ticket** (sure he would want it: written with the `tickets` skill, `--source "marketing proposal <P-id>"`,
    straight to `To Do`), a **question to the owner** (unsure, or it touches money, accounts, legal text, question data or a
@@ -222,10 +225,11 @@ the sites (the session's network refused every competitor host), so every featur
 verified first-hand. The hosts a future run needs allowed in the cloud environment, in priority order, are at the top of
 `competitors.md`; allowing them is the owner's decision. Once a host is allowed, the scout opens the page and marks the row `source: fetch`.
 
-Scout cost (estimate, nothing measured yet): about 30-40 searches and up to 20 page reads per run on sonnet at medium effort,
-roughly 150k fresh input, 2-3M cache-read tokens and 25k output, or about $0.70-1.20 API-equivalent per run and about 26 runs
-a year (the runs use the Max subscription, so the real cost is a share of its usage limits). The scout has no scheduler yet:
-today it is run by hand (`claude -p --agent marketing-scout`); a fortnightly scheduled run is script work (below).
+Scout cost (estimate, nothing measured yet): a regular run has up to 70 searches and 40 page reads on sonnet at medium
+effort, roughly 300k fresh input, 4-6M cache-read tokens and 40k output, or about $1.50-2.50 API-equivalent; a full
+discovery run has up to 120 searches and 80 page reads, about $2.50-4. That is about 26 runs a year, 4 of them full (the
+runs use the Max subscription, so the real cost is a share of its usage limits). The scout has no scheduler yet: today it
+is run by hand (`claude -p --agent marketing-scout`); a fortnightly scheduled run is script work (below).
 
 ## Files
 - `scripts/marketing/run.mjs` (the week), `file-tickets.mjs` (validate, plan), `product_stats.py`, `config.json`,

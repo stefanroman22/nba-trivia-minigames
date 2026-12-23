@@ -111,6 +111,9 @@ Goal: an accurate list of who competes for the same player and what each has, an
 
 - **Who:** the `marketing-scout` agent (sonnet), every two weeks. It re-checks the list, adds or drops entries, rewrites the
   files and the proposals, and puts the top three open proposals in the file's top block. It never files anything.
+- **List:** at most 40 entries, each with a tier (`direct`, `adjacent`, `reference`), and a ranked list of the ten closest
+  competitors in `competitors.md`. Every run has an app-store pass (Google Play and the App Store); once a quarter it is a
+  full discovery run. Budgets: 70 searches and 40 page fetches, on a full run 120 and 80.
 - **Facts:** each feature row carries `source` (`fetch` for a page it opened, `search` for a search result), the URL and the
   date seen, each entry a `confidence`; a feature that was not seen is left out. The scout works from public pages only and never
   reads the private digest.
