@@ -3,7 +3,7 @@ import { useModal } from "../context/ModalContext";
 import { readGuestPoints } from "../utils/guestPoints";
 import Chevron from "./ui/Chevron";
 
-const PERKS = ["Keep the points you score", "Daily streaks & rank progress", "1v1 online multiplayer"];
+const PERKS = ["Keep the points you score", "Rank progress & a streak on every device", "1v1 online multiplayer"];
 
 /** Logged-out teaser shown beside the leaderboard, prompting sign-in. */
 export default function GuestPanel() {

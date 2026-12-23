@@ -1542,3 +1542,14 @@ the last ten recorded reviews first.
 Consequences: engines cost about twice as much per token. Compare `fixCycles` and run time over the first ten cards;
 if fix rounds do not drop, the owner can move the default back. The CLI pin decides which version an alias means, so
 it is raised with every model release. Detail: `docs/team/PIPELINE.md` §14.
+
+## 2026-12-23 — Classify: held guest-streak card, owner changes (card daily-streak-for-guests-too)
+Context: held card sent back with "start the home line with the streak count"; steps 1-11 are built. What remains is that
+line, its ui-check scenario, and the hold's open points, including the legal version bump (`legal.ts` +
+`consent.py TERMS_VERSION`), so the card modifies frontend and backend.
+Weighed: needsDesignRound true (rubric: multi-area) vs false (the backend part is one version constant kept equal to
+`legal.ts`, the steps are already named, the work is built).
+Decision: false; standard, risk high (session-token reads in `Api.tsx`, consent version), engine opus.
+Consequences: a held card whose second area is only a paired constant needs no design round.
+Later the same day: dev gained the unpublished legal version 2026-12-22.1, so this card's own bump was dropped and the
+streak row ships inside that version.

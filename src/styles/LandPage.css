@@ -79,11 +79,16 @@ html { scroll-behavior: smooth; }
 .hero-lead { font-size: clamp(14px, 2vw, 18px); color: var(--muted); max-width: 520px; line-height: 1.55; }
 .hero-cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
 .hero-cta-row .btn { flex: 0 1 auto; }
-.hero-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 22px; margin-top: 4px; }
+.hero-foot { margin-top: 4px; }
+.hero-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 22px; }
 .hero-stat { display: flex; flex-direction: column; }
 .hero-stat-num { font-size: 24px; line-height: 1; }
 .hero-stat-lbl { font-size: 11px; color: var(--muted); letter-spacing: 0.5px; margin-top: 5px; }
 .hero-stat-sep { width: 1px; align-self: stretch; background: var(--line); }
+/* "4 days in a row. Today's Wordle is still open." under the stats; padding, not margin, so AutoHeight
+   measures it. Always one row: the type follows the hero's own width (cqi of .hero-inner), so the longest
+   line (three digits, LeContexto: 24em) fits the 274px a 360px phone leaves; 14px from a 341px hero up. */
+.dstreak-home { padding-top: 16px; font-size: clamp(10px, 4.1cqi, 14px); line-height: 20px; font-weight: 600; color: var(--muted); white-space: nowrap; }
 
 /* ===== Games section ===== */
 /* scroll-margin-top = sticky .nav3 height (64px) + a 12px gap, so "Browse all

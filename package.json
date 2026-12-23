@@ -27,6 +27,7 @@
     "test:game-data": "node --experimental-strip-types scripts/test-game-data.mjs",
     "test:series-difficulty": "node --experimental-strip-types scripts/test-series-difficulty.mjs",
     "test:daily-game": "node --experimental-strip-types scripts/test-daily-game.mjs",
+    "test:guest-streak": "node --experimental-strip-types scripts/test-guest-streak.mjs",
     "test:in-app-browser": "node --experimental-strip-types scripts/test-in-app-browser.mjs",
     "test:daily-countdown": "node --experimental-strip-types scripts/test-daily-countdown.mjs",
     "test:share-text": "node --experimental-strip-types scripts/test-share-text.mjs",

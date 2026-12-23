@@ -20,6 +20,14 @@ test("a full receipt sets the server's totals, rank, progress, streak and a pend
   assert.deepEqual(rankUp, { from: "Rookie", to: "Role Player", division: null });
 });
 
+test("a receipt that credits nothing leaves the streak alone (its count may have lapsed)", () => {
+  const { user: u } = applyReceipt({ ...user(), streak_days: 0, streak_best: 6, streak_freezes: 1 }, {
+    awarded: 0, points: 50, rank: "Rookie", streak: { days: 6, best: 6, freezes: 1 },
+  });
+  assert.equal(u.streak_days, 0);
+  assert.equal(u.points, 50);
+});
+
 test("an old relay payload with only awarded/points/rank still applies", () => {
   const { user: u, rankUp } = applyReceipt(user(), { awarded: 90, points: 140, rank: "Role Player" });
   assert.equal(u.points, 140);

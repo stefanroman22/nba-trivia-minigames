@@ -327,7 +327,8 @@ Wordle gate/throttle: the daily gate is per account OR per device id (`WordlePla
 localStorage `nba-mg:wordle-device-id`, fresh per browser context). The throttle `wordle-play` 20/h is a DRF UserRateThrottle: per
 account when logged in, per IP for guests. So every Wordle scenario and GM-LATENCY-wordle is its own throwaway account in a fresh
 context (`freshAccount: true`): per full run 16 scenario plays + 3 latency plays on 19 accounts (1 each), plus 7 guest plays
-(GM-SHELL-01, one IP bucket: a third full run inside an hour would pass 20 there; `--stop` resets). Account lifecycle: minted
+(GM-SHELL-01) and 6 more from GM-streak-first / GM-streak-seeded (core vps only, 3 each): 13 guest plays in one IP bucket, so a
+second full run inside an hour would pass 20 there; `--stop` resets. Account lifecycle: minted
 (`uic<digits>`, note metric `fresh account`), used (daily play + log-session awarded to it), deleted in `finally`; after the final run
 no `uic%` user remains and the teardown sweep reported `deleted []`.
 Contexto (since 2026-10-18) has the same solo gate (`WordlePlay.game = "contexto"`, same device id) with its own throttle
