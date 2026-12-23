@@ -1,7 +1,7 @@
 ---
 id: "t-20261222-move-every-pipeline-agent-to-the"
 title: "Move every pipeline agent to the current models (Opus 5.6, Sonnet 5.6, Fable 5.2)"
-status: "To Do"
+status: "In progress"
 priority: "P1"
 category: "pipeline"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "sonnet · medium"
 createdAt: "2026-12-22T07:39:09.538Z"
-updatedAt: "2026-12-22T10:06:07.964Z"
+updatedAt: "2026-12-23T12:13:20.990Z"
 doneAt: ""
 ---
 ## Goal
