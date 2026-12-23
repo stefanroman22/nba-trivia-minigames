@@ -110,6 +110,20 @@ def era_age(row, dataset):
     return _clamp((ref - last) / ERA_SPAN_YEARS)
 
 
+def era_level(row, cuts):
+    """The derived level of a player question, "easy" | "medium" | "hard" (report only, ticket T5 of
+    docs/games/DIFFICULTY_PLAN.md): fame band x the year of the last season, against the spec's
+    "derived_levels". A stint with no end_year is still active, so it passes every "from" year."""
+    band = fame.fame_band(row)
+    if band == fame.STAR:
+        return "easy"
+    last = max((s["end_year"] if s.get("end_year") is not None else math.inf for s in row.get("teams") or []),
+               default=0)
+    if band == fame.KNOWN:
+        return "easy" if last >= cuts["known_easy_from"] else "medium"
+    return "medium" if last >= cuts["deep_medium_from"] else "hard"
+
+
 def memorable_stint(stint, row):
     """A ring inside the stint, an All-Star-level stint, or a marquee franchise."""
     awards = row.get("awards") or {}
