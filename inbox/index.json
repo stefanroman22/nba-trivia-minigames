@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T01:55:14.141Z",
+  "updatedAt": "2026-12-23T01:55:16.272Z",
   "items": [
     {
       "id": "i-20261222-marketing-privacy-policy-and-record-of-2",
@@ -77,13 +77,17 @@
       "division": "team",
       "title": "Difficulty T1: record the level of every finished game",
       "why": "Same column you approved on 22 December, re-applied on current dev and renumbered to 0022. Ship it? (a) Yes: it goes to dev, the column is added to the shared database when the backend deploys, and it reaches main only when you promote. (b) Hold it and ship it together with points per level (T3); until then no levels are recorded.",
-      "look": "branch review/difficulty-t1-record-the",
+      "look": "branch review/difficulty-t1-record-the · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/difficulty-t1-record-the",
       "askedAt": "2026-12-23T01:55:14.141Z",
-      "updatedAt": "2026-12-23T01:55:14.141Z",
+      "updatedAt": "2026-12-23T01:55:16.272Z",
       "state": "open",
       "answer": null,
       "priority": "P1",
-      "category": "fullstack"
+      "category": "fullstack",
+      "did": "Backend steps 1-4 and 6-8 of the plan. Renamed the held migration to 0022_gamesession_difficulty.py, depending on (trivia, 0021_correctanswerstats); it holds one AddField, CharField(max_length=8, blank=True, default='', db_default=''). Dev's 0021 is untouched. models.py has the GameSession.difficulty field, which matches the migration. awarding.py: resolved the conflict by taking dev's docstring and dropping the held 'Bonuses and the streak still follow today' line. Added only normalise_difficulty, the difficulty='' argument of award(), its docstring line, and difficulty on GameSession.objects.create. views.py: resolved the conflict by keeping dev's log_session docstring and appending the difficulty paragraph. difficulty is passed on all four paths: log_session create and award(), multiplayer_result create and award(). Points logic is untouched. Resolved awarding.py and views.py are `git add`ed; nothing is committed. src/views/Trivia/MiniGame.tsx (step 5, frontend engine) was not touched by me. Checks run, using a scratchpad venv with requirements-pipeline.txt: makemigrations --check --dry-run reports 'No changes detected', and showmigrations trivia shows one leaf, 0022. migrate on a fresh sqlite OK. migrate trivia 0021 then migrate (dev head -> 0022) OK. manage.py check clean. `manage.py test users trivia` ran 1325 tests, OK. The carried-over tests in trivia.tests.test_fan_favorites and test_score_award ran 56 tests, OK. Not verified here: the browser QA flows (GM-tictactoe-perfect sees difficulty in the log-session body; a game without levels sends no field). They need the frontend change and gate 2.",
+      "open": [],
+      "branch": "review/difficulty-t1-record-the",
+      "rounds": 1
     },
     {
       "id": "i-20261207-game-data-waiting-to-be-published",
