@@ -29,6 +29,39 @@ export const AD_PLACEMENTS: Record<AdPlacement, { slotId: string; minHeight: num
   game: { slotId: process.env.NEXT_PUBLIC_ADSENSE_SLOT_GAME ?? "", minHeight: 280 },
 };
 
+/** The one id the AdSense tag ever gets on the page, so AdsLoader and the footer's privacy button can never add
+ *  it twice. */
+export const ADS_SCRIPT_ID = "sq-adsbygoogle";
+
+/** Google's AdSense tag for this publisher. It also carries Google's privacy message (googlefc, the CMP). */
+export const adsScriptUrl = (pubId: string) =>
+  `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(pubId)}`;
+
+/** Adds the AdSense tag to <head> once per page load. Browser-only: call it from an effect or an event
+ *  handler, never at module scope or during render (this module is also imported on the server). AdsLoader
+ *  calls it on the routes with ad slots; PrivacySettingsButton calls it on click, so Google's privacy message
+ *  also opens on pages without ads. Only reachable while ads are switched on. */
+export function ensureAdsTag(pubId: string) {
+  // Non-personalised ads for everyone, every country, guests and accounts (owner decision Q1, 2026-10-27:
+  // no age data and a young audience, EU GDPR Recital 38 / UK Children's Code). It must be set BEFORE the
+  // tag exists, so the very first ad request already carries it.
+  const ads: NonNullable<Window["adsbygoogle"]> = window.adsbygoogle || [];
+  ads.requestNonPersonalizedAds = 1;
+  window.adsbygoogle = ads;
+  // The footer's "Privacy and cookie settings" button queues Google's revocation message here.
+  const fc: NonNullable<Window["googlefc"]> = window.googlefc || {};
+  fc.callbackQueue = fc.callbackQueue || [];
+  window.googlefc = fc;
+  // The layout survives route changes, and both callers share this id, so the tag is never added twice.
+  if (document.getElementById(ADS_SCRIPT_ID)) return;
+  const script = document.createElement("script");
+  script.id = ADS_SCRIPT_ID;
+  script.async = true;
+  script.crossOrigin = "anonymous";
+  script.src = adsScriptUrl(pubId);
+  document.head.appendChild(script);
+}
+
 /** The globals Google's ad tag and its privacy message (CMP) read. Pushing onto them before the scripts
  *  load is Google's documented pattern; the scripts take the queued values over when they arrive. */
 declare global {
