@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T13:45:17.804Z",
+  "updatedAt": "2026-12-23T13:45:20.025Z",
   "items": [
     {
       "id": "i-20261223-difficulty-t5-report-only-derived",
@@ -27,13 +27,17 @@
       "division": "team",
       "title": "Owner agent clears the clear cases itself, security fixes included",
       "why": "May the owner agent clear these cases without you from now on? (A, my recommendation) Ship it to dev as built. A security update that also brings in packages its finding does not name, like item 24, still comes to you. (B) Change it first, so those updates clear too: fewer questions for you, but packages nobody named can reach production unseen. Either way, security fixes keep coming to you until the private advisories card is on dev and you add one free read-only key. This card reaches production only when you promote it.",
-      "look": "branch review/owner-agent-clears-the-clear",
+      "look": "branch review/owner-agent-clears-the-clear · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/owner-agent-clears-the-clear",
       "askedAt": "2026-12-23T13:45:17.804Z",
-      "updatedAt": "2026-12-23T13:45:17.804Z",
+      "updatedAt": "2026-12-23T13:45:20.025Z",
       "state": "open",
       "answer": null,
       "priority": "P1",
-      "category": "pipeline"
+      "category": "pipeline",
+      "did": "No longer in your inbox: ads code while ads stay off, comment or time changes in an existing scheduled check, and a card you approved that comes back with only a new migration number or the exact text you were offered. They ship to dev and wait for your promote.\nNo longer a question to you: data that is plainly wrong. The owner agent answers \"fix it\" and parks the ticket for a question-writer session you start.\nStill in your inbox: money, sign-in, new migrations, the multiplayer relay, new legal text, switching ads on, ad placement, motion timings, the pipeline's own rules, and anything the script cannot prove from the change itself.\nOnly starts working later: security fixes that ship and reach production without you. That needs the private security advisories card on dev and one free, read-only key you add to the GitHub Actions secrets.\nUntil then security fixes are held for you as today. A security update that brings in packages its finding does not name stays held after that too.",
+      "open": [],
+      "branch": "review/owner-agent-clears-the-clear",
+      "rounds": 3
     },
     {
       "id": "i-20261223-daily-streak-for-guests-too-with-a-2",
