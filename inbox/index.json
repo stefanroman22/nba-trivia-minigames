@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T10:18:03.985Z",
+  "updatedAt": "2026-12-23T10:41:22.759Z",
   "items": [
     {
       "id": "i-20261222-marketing-privacy-policy-and-record-of-2",
@@ -88,6 +88,21 @@
       "open": [],
       "branch": "review/difficulty-t1-record-the",
       "rounds": 1
+    },
+    {
+      "id": "i-20261223-daily-streak-for-guests-too-with-a",
+      "kind": "held",
+      "ticket": "t-20261209-daily-streak-for-guests-too-with-a",
+      "division": "team",
+      "title": "Daily streak for guests too, with a 'still open today' line on the home page",
+      "why": "Needs your call: can the guest streak go to dev now (owner review: yes, advised)? Left before production: a real LeContexto round (GM-contexto-* could not run here, questions host blocked) and the privacy-page version/date bump (legal.ts, TERMS_VERSION, RECORD_OF_PROCESSING row 13). The card also touches the privacy page and src/utils/Api.tsx, so it is held for you.",
+      "look": "branch review/daily-streak-for-guests-too",
+      "askedAt": "2026-12-23T10:41:22.759Z",
+      "updatedAt": "2026-12-23T10:41:22.759Z",
+      "state": "open",
+      "answer": null,
+      "priority": "P1",
+      "category": "fullstack"
     },
     {
       "id": "i-20261207-game-data-waiting-to-be-published",

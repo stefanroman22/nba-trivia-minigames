@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T10:18:03.985Z",
+  "updatedAt": "2026-12-23T10:41:22.759Z",
   "tickets": [
     {
       "id": "t-20261207-ui-online-tic-tac-toe-the-decided-board",
@@ -631,20 +631,20 @@
     {
       "id": "t-20261209-daily-streak-for-guests-too-with-a",
       "title": "Daily streak for guests too, with a 'still open today' line on the home page",
-      "status": "In progress",
+      "status": "QA",
       "priority": "P1",
       "category": "fullstack",
       "difficulty": "",
       "target": "dev",
       "source": "marketing proposal P-01",
-      "needsOwner": false,
+      "needsOwner": true,
       "paused": false,
       "attempts": 0,
-      "branch": "",
+      "branch": "review/daily-streak-for-guests-too",
       "commit": "",
       "model": "sonnet · medium",
       "createdAt": "2026-12-09T01:09:26.569Z",
-      "updatedAt": "2026-12-23T09:08:06.420Z",
+      "updatedAt": "2026-12-23T10:41:22.759Z",
       "doneAt": ""
     },
     {
