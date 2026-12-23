@@ -125,6 +125,10 @@ export function buildDigest(results, { runId: id = '?', mode = 'dev', durationMs
     lines.push(...capLines(out, MAX_FAIL_LINES_PER_SUITE, 'FAIL line(s)', suite), '');
   }
 
+  // Expected failures: a check marked test.fail() for a known bug, still failing as marked (not a failure of this run)
+  const known = results.filter((r) => r.expectedFailure);
+  if (known.length) lines.push('## Expected failures', ...known.map((r) => `- ${r.checkId || '(no id)'} (${r.project}): ${r.expectedFailure}`), '');
+
   // Coverage gaps: skipped tests with their reason
   lines.push('## Coverage gaps');
   const gaps = new Map();
@@ -276,6 +280,13 @@ export default class DigestReporter {
     const live = datas.filter((d) => d.liveRequests);
     if (live.length) entry.liveRequests = { read: live.reduce((n, d) => n + d.liveRequests.read, 0), write: live.reduce((n, d) => n + d.liveRequests.write, 0) };
     if (entry.status === 'skipped') entry.skipReason = skip ? skip.description : null;
+    // test.fail(): Playwright counts the marked failure as ok, and a pass as a failure (the bug is gone: drop the
+    // marker). The digest and run.mjs follow it; the reason stays on the entry and in the digest.
+    if (test.expectedStatus === 'failed') {
+      const mark = annotations.find((a) => a.type === 'fail');
+      if (result.status === 'failed') { entry.status = 'passed'; entry.expectedFailure = (mark && mark.description) || 'marked test.fail()'; }
+      else if (result.status === 'passed') { entry.status = 'failed'; entry.error = `Expected to fail, but passed: remove its test.fail() marker (${(mark && mark.description) || 'no reason given'})`; }
+    }
     if (result.error || (result.errors && result.errors.length)) {
       const err = result.error || result.errors[0];
       entry.error = stripAnsi(err.message || err.value || '').split('\n').slice(0, 6).join('\n').slice(0, 800);

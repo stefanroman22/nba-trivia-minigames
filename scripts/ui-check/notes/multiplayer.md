@@ -1,6 +1,6 @@
 # Multiplayer suite notes (for spec authors and the judge agents)
 
-Specs: `specs/multiplayer/{matchmaking,rooms,results,proposals,resilience,timeouts,games}.spec.mjs` (catalogue in
+Specs: `specs/multiplayer/{matchmaking,rooms,results,proposals,resilience,timeouts,edges,games}.spec.mjs` (catalogue in
 `CHECKS.md`, "Multiplayer (MP-)"). Helpers: `lib/mp.mjs` (pair lifecycle, room / match steps, screen state, results
 reader, frame recorders), `lib/mp-play.mjs` (an online round with the single-player game adapters), `lib/mp-pool.mjs`
 (round data from socket frames). Locators: `pagemap/multiplayer.json` (+ `guest.json` for the modal shell, `games.json`
@@ -55,6 +55,16 @@ judging it appends what a later run can reuse (a false positive and why, a flaky
   both contexts (sockets disconnect while idle: the relay deletes the player). Anything still held (a crash mid-step)
   is resumed and left by the next test's `openPair`; at worst the relay's own grace (30 s match, 10 s lobby) or lobby
   TTL (15 min) frees it.
+- More than two browsers (edges.spec, pair A only): `openExtra(mp, { username, vpId, label, idle })` opens another
+  account (`testuser3w90`, minted on demand) or a second device of one already playing (`idle: false`: keep what the relay
+  resumed). `releasePair()` leaves the extra seats first and `finishBoth()` finishes their audits too. After a second
+  device took a seat, the first page's socket is ignored by the relay: only the newest one acts and gets events.
+- `networkSwitch(p)` (call it in openPair's `prepare`, before the first navigation) cuts and restores one player's
+  network: `context.setOffline` plus closing the live websocket (offline alone leaves it alive). Do not refuse a new
+  websocket with a routed `close()` instead: it fires no `error` event, so socket.io waits out its 20 s connect timeout
+  and the player seems to need 20 s to come back, which no real dropped network causes.
+- An expected failure is `test.fail(true, reason)` on the line before the one assertion that shows the bug, after
+  `finishBoth`. The digest lists it under "Expected failures" and run.mjs stays green; when it passes, the run goes red.
 - `both(pair, fn)` runs host then joiner and throws once with both errors; `finishBoth` runs `console()` + `done()` on
   both audits (each attaches even when the other fails) and fails once with both messages.
 

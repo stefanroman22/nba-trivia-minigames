@@ -630,3 +630,222 @@ test('[LC-ROOMS-10] matchmaking: cancelFind leaves no queue; findMatch ×2 → m
   }
   await lc.done();
 });
+
+// ---- online-play edge cases: lost connection, one account on two sockets, both finishing at once ----
+
+// The relay's mid-match reconnect window (index.js GRACE_MS default, MULTIPLAYER_CONSTRAINTS MP-7), asserted as the
+// protocol value the other player is told. LOBBY_GRACE_MS is 10 s on the check stack (check-core/lib/stack.mjs).
+const GRACE_MS = 30_000;
+const GONE_MESSAGE = 'This room is no longer running.';
+/** How many `event`s client `name` received from log position `since`. */
+const count = (s, name, event, since) => s.c[name].events().slice(since).filter((e) => e.event === event).length;
+/** Member `id` of a lobby snapshot, or an empty object. */
+const seat = (snap, id) => (snap?.members || []).find((x) => x.id === id) || {};
+
+test('[LC-ROOMS-11] @slow a dropped connection: back in time the round resumes, past the grace the match ends; a code no room holds answers roomLeft; a host gone from the lobby closes the room', async ({ lc }) => {
+  test.setTimeout(150_000);
+  const s = await session(lc);
+  try { await (async () => { // an early `return` ends the cases, never skips lc.done()
+    const host = () => s.user[HOST], peer = () => s.user[PEER];
+    const snap = await create(s);
+    if (!snap || !await join(s, snap.code)) return;
+    const code = snap.code;
+    const { rounds } = await start(s, code);
+    if (!rounds[HOST] || !rounds[PEER]) return;
+
+    const dropGuest = async (what) => {
+      const m = s.c[HOST].mark();
+      const at = Date.now();
+      s.c[PEER].drop();
+      const d = await s.expect(HOST, 'opponentDisconnected', { since: m, what });
+      if (d) s.check(d.id === peer().id && d.username === PEER && d.graceMs === GRACE_MS, 'opponentDisconnected', d, `{ id: ${peer().id}, username: ${PEER}, graceMs: ${GRACE_MS} }`);
+      return { m, at, told: !!d };
+    };
+
+    await test.step('the guest drops mid-round and is back within the grace → resumeMatch on the same round; the host gets opponentReconnected', async () => {
+      const { m, told } = await dropGuest('guest dropped mid-round');
+      if (!told) return;
+      await wait(3000); // "a few seconds"
+      await s.connect(PEER);
+      const r = await s.expect(PEER, 'resumeMatch', { since: 0, what: 'back within the grace' });
+      if (r) {
+        s.check(r.code === code && r.phase === 'playing' && r.roomType === 'friend' && r.role === 'guest', `${PEER} ← resumeMatch`, { code: r.code, phase: r.phase, roomType: r.roomType, role: r.role }, `{ code: ${code}, phase: playing, roomType: friend, role: guest }`);
+        s.check(JSON.stringify(r.gameData) === JSON.stringify(rounds[PEER].gameData), `${PEER} ← resumeMatch.gameData`, 'another round (or none)', 'the round that was dealt before the drop');
+        s.check(r.opponent?.id === host().id && r.opponentOnline === true, `${PEER} ← resumeMatch.opponent`, { id: r.opponent?.id, online: r.opponentOnline }, `{ id: ${host().id}, online: true }`);
+      }
+      const back = await s.expect(HOST, 'opponentReconnected', { since: m, what: 'guest back' });
+      if (back) s.check(back.id === peer().id && back.username === PEER, `${HOST} ← opponentReconnected`, back, `{ id: ${peer().id}, username: ${PEER} }`);
+      await s.absent(HOST, 'matchStopped', { since: m, within: 500, what: 'guest back in time' });
+    });
+
+    await test.step('the guest drops and stays gone → after the grace the host gets matchStopped and the lobby; the late return gets roomLeft', async () => {
+      if (!s.c[PEER].connected) await s.connect(PEER);
+      const { m, at, told } = await dropGuest('guest dropped for good');
+      if (!told) return;
+      const stop = await s.expect(HOST, 'matchStopped', { since: m, timeout: GRACE_MS + 10_000, what: 'grace ran out' });
+      if (!stop) return;
+      const took = Date.now() - at;
+      s.check(took >= GRACE_MS - 1500, `${HOST} ← matchStopped timing`, `${took} ms after the drop`, `not before the ${GRACE_MS} ms grace is over`);
+      s.check(stop.message === `${PEER} left, so the match ended.`, 'matchStopped.message', stop.message, `${PEER} left, so the match ended.`);
+      await s.expect(HOST, 'friendLobbyUpdate', { since: m, filter: (d) => d.members?.length === 1, what: 'back to the lobby, the seat free' });
+      await s.connect(PEER);
+      const left = await s.expect(PEER, 'roomLeft', { since: 0, what: 'return after the grace' });
+      if (left) s.check(left.message === MSG.away, `${PEER} ← roomLeft.message`, left.message, MSG.away);
+      await s.absent(PEER, 'resumeMatch', { since: 0, within: 300, what: 'return after the grace' });
+    });
+
+    await test.step('a new socket identifies naming a code no room holds → roomLeft "This room is no longer running."', async () => {
+      await s.c[PEER].close();
+      s.c[PEER] = await connect(PEER, { url: s.url });
+      const ghost = code === 999999 ? 100000 : code + 1;
+      s.c[PEER].emit('identify', { token: s.tokens[PEER].access, code: ghost });
+      const left = await s.expect(PEER, 'roomLeft', { since: 0, what: `identify with code ${ghost}` });
+      if (left) s.check(left.message === GONE_MESSAGE, `${PEER} ← roomLeft.message (unknown code)`, left.message, GONE_MESSAGE);
+    });
+
+    await test.step('the host drops in the lobby and stays gone → the guest sees it offline, then friendRoomCancelled "The host closed the room."', async () => {
+      if (!await join(s, code)) return;
+      const m = s.c[PEER].mark();
+      s.c[HOST].drop();
+      if (!await s.expect(PEER, 'friendLobbyUpdate', { since: m, filter: (d) => seat(d, host().id).online === false, what: 'host offline' })) return;
+      const d = await s.expect(PEER, 'friendRoomCancelled', { since: m, timeout: 20_000, what: 'host gone past LOBBY_GRACE_MS' });
+      if (!d) return;
+      s.check(d.message === MSG.hostClosed, 'friendRoomCancelled.message', d.message, MSG.hostClosed);
+      await s.connect(HOST);
+      const left = await s.expect(HOST, 'roomLeft', { since: 0, what: 'host returns after the grace' });
+      if (left) s.check(left.message === MSG.away, `${HOST} ← roomLeft.message`, left.message, MSG.away);
+    });
+  })(); } finally {
+    // A dropped client's close() does nothing: reconnect so the seat is left now, not by the relay's timer.
+    for (const who of [HOST, PEER]) if (!s.c[who].connected) await s.connect(who).catch(() => {});
+    await s.close();
+  }
+  await lc.done();
+});
+
+test('[LC-ROOMS-12] one account on two sockets: the second takes over the seat, a join from it says "already in this room", closing the replaced one leaves the player online, matchmaking never pairs the account with itself', async ({ lc }) => {
+  const s = await session(lc);
+  const tab = async (name) => (s.c[name] = await connect(`${HOST}-${name}`, { url: s.url, token: s.tokens[HOST].access }));
+  try { await (async () => {
+    const id = s.user[HOST].id;
+    const snap = await create(s);
+    if (!snap || !await join(s, snap.code)) return;
+
+    await test.step('a second socket with the host\'s token → resumeMatch into the same lobby, both seats online', async () => {
+      const m = s.c[PEER].mark();
+      await tab('tab2');
+      const r = await s.expect('tab2', 'resumeMatch', { since: 0, what: 'second socket' });
+      if (r) s.check(r.code === snap.code && r.phase === 'lobby' && r.role === 'host' && r.lobby?.members?.length === 2 && r.lobby.members.every((x) => x.online), 'tab2 ← resumeMatch', { code: r.code, phase: r.phase, role: r.role, members: r.lobby?.members?.map((x) => ({ id: x.id, online: x.online })) }, `{ code: ${snap.code}, phase: lobby, role: host, two online members }`);
+      await s.expect(PEER, 'friendLobbyUpdate', { since: m, filter: (d) => seat(d, id).online === true, what: 'host took over on a second socket' });
+    });
+    if (!s.c.tab2?.connected) return;
+
+    await test.step('a join of the own code from the second socket → "You\'re already in this room."', async () => {
+      await joinSlot(HOST);
+      const m = s.c.tab2.mark();
+      s.c.tab2.emit('joinFriendRoom', { code: String(snap.code) });
+      const e = await s.expect('tab2', 'friendJoinError', { since: m, what: 'join own room' });
+      if (e) s.check(e.message === MSG.inThisRoom, 'friendJoinError.message (second socket)', e.message, MSG.inThisRoom);
+    });
+
+    await test.step('the replaced socket disconnects → the host stays online; the second socket still runs the room', async () => {
+      const m = s.c[PEER].mark();
+      s.c[HOST].drop();
+      await s.absent(PEER, 'friendLobbyUpdate', { since: m, within: 1500, filter: (d) => seat(d, id).online === false, what: 'replaced socket closed' });
+      const m2 = s.c[PEER].mark();
+      s.c.tab2.emit('setRoomSize', { code: snap.code, size: 3 });
+      const u = await s.expect(PEER, 'friendLobbyUpdate', { since: m2, what: 'resize from the second socket' });
+      if (u) s.check(u.capacity === 3 && seat(u, id).online === true, `${PEER} ← friendLobbyUpdate (after the old socket closed)`, { capacity: u.capacity, hostOnline: seat(u, id).online }, '{ capacity: 3, hostOnline: true }');
+      const m3 = s.c[PEER].mark();
+      s.c.tab2.emit('leaveMatch', { code: snap.code });
+      await s.expect(PEER, 'friendRoomCancelled', { since: m3, what: 'host left from the second socket' });
+    });
+
+    await test.step(`findMatch from two sockets of one account → queued once, never paired with itself (${OTHER.id})`, async () => {
+      const m = s.c.tab2.mark();
+      s.c.tab2.emit('findMatch', { game: wire(OTHER) });
+      if (!await s.expect('tab2', 'searching', { since: m, what: 'first socket searches' })) return;
+      await tab('tab3');
+      s.c.tab3.emit('findMatch', { game: wire(OTHER) });
+      const q = await s.expect('tab3', 'searching', { since: 0, what: 'second socket searches' });
+      if (q) s.check(q.inQueue === 1 && q.position === 1, 'tab3 ← searching', q, '{ inQueue: 1, position: 1 }: one queue entry per account');
+      s.c.tab2.emit('findMatch', { game: wire(OTHER) }); // the replaced socket asks again
+      await s.absent('tab3', 'matchFound', { since: 0, within: 4000, what: 'alone (past a MATCH_SWEEP_MS sweep)' });
+      s.check(count(s, 'tab2', 'matchFound', m) === 0, 'tab2 ← matchFound', `${count(s, 'tab2', 'matchFound', m)}`, 'none');
+      // The queue was live: another account is paired with it at once, on the newest socket only.
+      const marks = { [PEER]: s.c[PEER].mark(), tab3: s.c.tab3.mark() };
+      s.c[PEER].emit('findMatch', { game: wire(OTHER) });
+      const found = await s.expect(PEER, 'matchFound', { since: marks[PEER], what: 'another account searches' });
+      if (found) s.check(found.opponent?.id === id, `${PEER} ← matchFound.opponent.id`, found.opponent?.id, id);
+      await s.expect('tab3', 'matchFound', { since: marks.tab3, what: 'newest socket is seated' });
+      s.check(count(s, 'tab2', 'matchFound', m) === 0, 'tab2 ← matchFound (replaced socket)', `${count(s, 'tab2', 'matchFound', m)}`, 'none');
+    });
+  })(); } finally { await s.close(); }
+  await lc.done();
+});
+
+test('[LC-ROOMS-13] 1v1, both finish in the same tick and each sends the score twice → one matchResult and one pointsAwarded each, /me/ rises once and the leaderboard shows the same total', async ({ api, lc }) => {
+  test.setTimeout(90_000); // the scores wait out the relay's finish floor (about 10 s for OTHER)
+  // OTHER, not GAME: UI check's online loops matchmake on GAME on the same stack.
+  const s = await session(lc);
+  try { await (async () => {
+    const m0 = s.c[HOST].mark();
+    s.c[HOST].emit('findMatch', { game: wire(OTHER) });
+    if (!await s.expect(HOST, 'searching', { since: m0, what: 'alone in the queue' })) return;
+    const marks = { [HOST]: s.c[HOST].mark(), [PEER]: s.c[PEER].mark() };
+    s.c[PEER].emit('findMatch', { game: wire(OTHER) });
+    const found = {}, rounds = {};
+    for (const who of [HOST, PEER]) found[who] = await s.expect(who, 'matchFound', { since: marks[who], what: 'findMatch ×2' });
+    for (const who of [HOST, PEER]) rounds[who] = await s.expect(who, 'roundData', { since: marks[who], timeout: 20_000 });
+    if (!found[HOST] || !found[PEER] || !rounds[HOST] || !rounds[PEER]) return;
+    const code = found[HOST].code;
+
+    const persona = { [HOST]: 'logic.actor', [PEER]: 'logic.peer' };
+    const before = {};
+    for (const who of [HOST, PEER]) before[who] = await meOf(api, persona[who]);
+    if (!s.check(before[HOST] && before[PEER], '/me/ before', 'unreadable', '200 { user } for both')) return;
+    const score = { [HOST]: 30, [PEER]: 20 }; // both under name-logo's 50-point cap
+    await wait(finishFloorMs(OTHER.id) + FLOOR_MARGIN_MS);
+    const m = { [HOST]: s.c[HOST].mark(), [PEER]: s.c[PEER].mark() };
+    for (const who of [HOST, HOST, PEER, PEER]) s.c[who].emit('submitScore', { code, score: score[who], elapsedMs: 25_000 });
+
+    const keyed = relayKeyed();
+    const pas = {};
+    for (const who of [HOST, PEER]) {
+      const r = await s.expect(who, 'matchResult', { since: m[who] });
+      const want = who === HOST ? 'win' : 'loss';
+      if (r) s.check(r.yourScore === score[who] && r.outcome === want, `${who} ← matchResult`, { yourScore: r.yourScore, outcome: r.outcome }, `{ yourScore: ${score[who]}, outcome: ${want} }`);
+      const pa = await s.c[who].quiet('pointsAwarded', { since: m[who], within: 8000 });
+      if (!pa) { (keyed ? lc.violation : lc.warn)('credit', { route: '/trivia/multiplayer-result/', selector: `${who} ← pointsAwarded`, measured: 'none within 8 s', expected: `{ base: ${score[who]} } (creditRoom → Django)${keyed ? '' : ' — this stack has no shared relay key'}` }); continue; }
+      s.check(pa.base === score[who], `${who} ← pointsAwarded.base`, String(pa.base), String(score[who]));
+      pas[who] = pa;
+    }
+    await wait(2000); // a second settle or credit would have arrived by now
+    for (const who of [HOST, PEER]) {
+      s.check(count(s, who, 'matchResult', m[who]) === 1, `${who} ← matchResult count`, `${count(s, who, 'matchResult', m[who])}`, '1');
+      if (pas[who]) s.check(count(s, who, 'pointsAwarded', m[who]) === 1, `${who} ← pointsAwarded count`, `${count(s, who, 'pointsAwarded', m[who])}`, '1');
+      s.check(count(s, who, 'opponentLeft', m[who]) === 0, `${who} ← opponentLeft`, 'the repeated score ended the match', 'none');
+    }
+    // Whichever score the relay read first: one player waited and was told once, the other heard it once.
+    const both = (event) => count(s, HOST, event, m[HOST]) + count(s, PEER, event, m[PEER]);
+    s.check(both('waitingForOpponent') === 1 && both('opponentFinished') === 1, 'duplicate submitScore', `waitingForOpponent ×${both('waitingForOpponent')}, opponentFinished ×${both('opponentFinished')}`, 'one of each: the repeat is ignored');
+
+    const after = {};
+    for (const who of [HOST, PEER]) after[who] = await meOf(api, persona[who]);
+    const rules = awardRules(readApp('backend/trivia/awarding.py'));
+    if (!rules) lc.violation('setup', { route: '/trivia/multiplayer-result/', selector: 'backend/trivia/awarding.py FIRST_GAME_BONUS / STREAK_MILESTONES', measured: 'not parsed', expected: 'the bonuses' });
+    const global = await api.call(persona[HOST], 'GET', '/get-users/');
+    for (const who of [HOST, PEER]) {
+      if (!pas[who] || !after[who]) { s.check(!!after[who], `${who} /me/ after`, 'unreadable', '200 { user }'); continue; }
+      if (rules) for (const p of receiptProblems(pas[who], before[who], after[who], rules)) s.check(false, `${who} ← pointsAwarded.${p.part}`, p.measured, p.expected);
+      s.check(after[who].points - before[who].points === pas[who].awarded, `${who} /me/ points`, `${before[who].points} → ${after[who].points}`, `+${pas[who].awarded} (credited once)`);
+      // The global board is the top 100: a player below it is on their own friends board.
+      let res = global, scope = 'global';
+      if (!res.json?.top_100_users?.some((u) => u.id === after[who].id)) { res = await api.call(persona[who], 'GET', '/get-users/?scope=friends'); scope = 'friends'; }
+      const rows = (res.json?.top_100_users || []).filter((u) => u.id === after[who].id);
+      s.check(res.status === 200 && rows.length === 1 && rows[0].points === after[who].points, `${who} leaderboard (${scope})`, `HTTP ${res.status}, ${rows.map((u) => u.points).join(', ') || 'no row'}`, `one row with ${after[who].points} points (= /me/)`);
+    }
+    s.c[HOST].emit('leaveMatch', { code });
+  })(); } finally { await s.close(); }
+  await lc.done();
+});

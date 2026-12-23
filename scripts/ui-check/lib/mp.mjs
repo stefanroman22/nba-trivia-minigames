@@ -288,13 +288,15 @@ export async function ensureIdle(p, { path = null, rounds = 10 } = {}) {
 /**
  * Open the pair on a game page: both logged in (fresh minted tokens), socket identified, any room or search a previous
  * failed test left on the relay resumed and left through the UI, both on the idle card. Remembered for releasePair().
+ * `prepare(pair)` runs before the first navigation (networkSwitch must be installed before the page opens its socket).
  */
-export async function openPair(mp, path) {
+export async function openPair(mp, path, { prepare = null } = {}) {
   const workers = test.info().config.workers;
   if (workers > 1) throw new Error(`ui-check: the multiplayer suite shares two accounts and needs ONE worker (got ${workers}); run it through run.mjs or with --workers=1`);
   const pair = await mp.pair();
   current = pair;
   pair.path = path;
+  if (prepare) await prepare(pair);
   await Promise.all([pair.host, pair.joiner].map((p) => p.audit.goto(path, { waitFor: '.stage-col' })));
   await Promise.all([pair.host, pair.joiner].map((p) => waitIdentified(p)));
   // A resumeMatch / roomLeft for a seat the relay still holds arrives right after identify: wait until neither page has
@@ -311,6 +313,51 @@ export async function openPair(mp, path) {
 }
 
 /**
+ * One more player beside the open pair: a third account, or an account already playing (a second device). Opens on the
+ * pair's game page with its socket identified and quiet; `idle: true` also brings it to the idle card (a third seat),
+ * false leaves whatever the relay resumed on screen (a takeover). releasePair() leaves its seat first. → player
+ */
+export async function openExtra(mp, { username, vpId, label, idle = true }) {
+  const pair = current;
+  if (!pair) throw new Error('ui-check: openExtra() needs an open pair (openPair first)');
+  const p = await mp.extra(username, vpId, label);
+  (pair.extras ||= []).push(p);
+  await p.audit.goto(pair.path, { waitFor: '.stage-col' });
+  await waitIdentified(p);
+  await framesQuiet(p);
+  if (idle) {
+    if (!(await ensureIdle(p, { path: pair.path }))) throw new Error(`${p.label} (${p.username}) is not on the idle card of ${pair.path} (screen: ${await mpState(p.page)})`);
+    p.cap.clear();
+  }
+  return p;
+}
+
+/** What the browser prints for a request or websocket networkSwitch() cut: the test's own condition, not a finding. */
+export const CUT_NETWORK = /^(Failed to load resource: |WebSocket connection to '[^']*' failed: .*)net::ERR_INTERNET_DISCONNECTED/;
+/**
+ * A switch for one player's network. Install it before the page's first navigation. `down()` takes the browser context
+ * offline and closes the live game websocket on both ends (offline alone leaves an open websocket alive), so the relay
+ * sees the disconnect at once and every new attempt fails as it does on a dead network; `up()` brings it back online
+ * (the page gets its `online` event, as after a real drop). The page itself keeps running throughout. The polling
+ * fallback (socket.ts tryAllTransports) stays refused for the whole test, so the player always comes back on a websocket,
+ * whose frames `cap` records.
+ */
+export async function networkSwitch(p) {
+  const live = new Set();
+  const close = (ws) => ws.close({ code: 3001, reason: 'ui-check: network cut' }).catch(() => {});
+  await p.page.routeWebSocket(/\/socket\.io\//, (ws) => { live.add({ ws, server: ws.connectToServer() }); });
+  await p.page.route(/\/socket\.io\//, (route) => route.abort('internetdisconnected'));
+  return {
+    async down() {
+      await p.context.setOffline(true);
+      for (const { ws, server } of live) { await close(server); await close(ws); }
+      live.clear();
+    },
+    up: () => p.context.setOffline(false),
+  };
+}
+
+/**
  * afterEach: leave every room / search / match both players are in (UI controls only), so a failed test never
  * holds a seat into the next one. Best effort, never throws; anything left is resumed and left by the next openPair.
  */
@@ -318,8 +365,9 @@ export async function releasePair() {
   const pair = current;
   current = null;
   if (!pair) return;
+  const everyone = [...(pair.extras || []), pair.host, pair.joiner];
   for (let round = 0; round < 3; round++) {
-    for (const p of [pair.host, pair.joiner]) {
+    for (const p of everyone) {
       if (p.page.isClosed()) continue;
       await ensureIdle(p, { rounds: 4 }).catch(() => {});
     }
@@ -327,7 +375,7 @@ export async function releasePair() {
   // Verify: both end on the idle card (or the friend menu, which is out of every room). Otherwise an annotation on the
   // test (the next openPair still resumes and leaves whatever the relay holds).
   const left = [];
-  for (const p of [pair.host, pair.joiner]) {
+  for (const p of everyone) {
     if (p.page.isClosed()) continue;
     const s = await mpState(p.page);
     if (s !== 'idle' && s !== 'friend-menu') left.push(`${p.label} on "${s}"`);
@@ -356,10 +404,10 @@ export async function both(pair, fn) {
  */
 export const MP_LOCAL_LOAD = [/^slow GET \S+\/api\/me\/$/];
 
-/** Console check and done() on BOTH audits (each attaches even if the other throws), then fail once with both messages. */
+/** Console check and done() on BOTH audits, and on every openExtra() player's (each attaches even if the other throws), then fail once with both messages. */
 export async function finishBoth(pair, { allow = MP_LOCAL_LOAD } = {}) {
   const errors = [];
-  for (const p of [pair.host, pair.joiner]) {
+  for (const p of [pair.host, pair.joiner, ...(pair.extras || [])]) {
     try { await p.audit.console({ allow }); } catch (e) { errors.push(e.message); }
     try { await p.audit.done(); } catch (e) { errors.push(e.message); }
   }

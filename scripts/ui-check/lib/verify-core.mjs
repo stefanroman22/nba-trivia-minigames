@@ -134,6 +134,12 @@ function checkCriterion(id, project, results, sdir) {
     const shot = (vs.find((v) => v.shot) || {}).shot || (bad.shots || [])[0];
     return { kind: 'check', label, outcome: 'fail', lines, shot: shot ? path.join(sdir, ...shot.split('/')) : null };
   }
+  // test.fail(): the run counts the marked bug as passed (digest-reporter.mjs), but it is still there: never a pass here.
+  const known = rs.find((r) => r.expectedFailure);
+  if (known) {
+    const shot = (known.shots || [])[0];
+    return { kind: 'check', label, outcome: 'fail', lines: [{ ok: false, error: false, text: known.expectedFailure }], shot: shot ? path.join(sdir, ...shot.split('/')) : null };
+  }
   if (rs.every((r) => r.status === 'skipped')) return { kind: 'check', label, outcome: 'error', lines: [{ ok: false, error: true, text: `skipped: ${rs[0].skipReason || 'no reason given'}` }], shot: null };
   return { kind: 'check', label, outcome: 'pass', lines: [{ ok: true, error: false, text: 'passed' }], shot: null };
 }

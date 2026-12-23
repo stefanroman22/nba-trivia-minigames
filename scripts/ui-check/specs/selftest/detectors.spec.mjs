@@ -328,6 +328,20 @@ test('[ST-DIGEST] buildDigest collapses identical violations across viewports an
     ] });
   const [mp] = [...rep.entries.values()];
   expect(mp.vp).toBe('desktop-1366+phone-390');
+
+  // test.fail(): the marked failure passes and is listed with its reason; an unexpected pass and a timeout are not ok.
+  const marked = new DigestReporter();
+  for (const status of ['failed', 'passed', 'timedOut']) {
+    marked.onTestEnd(
+      { id: status, repeatEachIndex: 0, title: `[MP-X-${status}] x`, expectedStatus: 'failed', annotations: [], parent: { project: () => ({ name: 'mp@pairA', use: { suite: 'multiplayer' } }) } },
+      { status, duration: 1, attachments: [], annotations: [{ type: 'fail', description: 'known bug: x' }], errors: status === 'passed' ? [] : [{ message: 'boom' }] });
+  }
+  const known = [...marked.entries.values()];
+  expect(known.map((e) => e.status)).toEqual(['passed', 'failed', 'timedOut']);
+  expect(known.map((e) => e.expectedFailure)).toEqual(['known bug: x', undefined, undefined]);
+  expect(known[1].error).toContain('Expected to fail, but passed');
+  expect(buildDigest(known, {})).toContain('## Expected failures\n- MP-X-failed (mp@pairA): known bug: x\n');
+  expect(md).not.toContain('## Expected failures');
   expect(mp.violations.map((v) => `${v.rule}@${v.vp}/${v.label}`)).toEqual(['overflow-x@desktop-1366/host', 'overflow-x@phone-390/joiner', 'tap-target@phone-390/joiner']);
   expect(mp.metrics.map((m) => `${m.label}@${m.vp}/${m.auditLabel}`)).toEqual(['start match@desktop-1366/host', 'start match@phone-390/joiner']);
   // … and the digest attributes each line to the right player: shared violation lists both, the joiner-only one only the joiner.

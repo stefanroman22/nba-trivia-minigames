@@ -1598,3 +1598,9 @@ Decision: standard / opus / risk low, no design round, plan on sonnet. Close cal
 a wrong "small" answer lets a broken release through.
 Consequences: if the build or review shows the mapping cannot be pinned by tests, replan before adding rounds; the
 card that wires it into the gate is classified on its own.
+
+## 2026-12-23 — Classify: online-play edge-case tests (t-20261223-online-play-tests-the-edge-cases-lost)
+Context: new ui-check MP-* and LC-ROOMS checks only; they drive the relay but modify no product code.
+Weighed: needsDesignRound false vs true (multi-area: backend test tooling plus multiplayer).
+Decision: false; areas multiplayer only, standard, risk low, opus, sonnet plan. The card numbers its gaps and follows existing spec patterns.
+Consequences: test-only checker work is one area; a needed product or relay change is its own ticket.

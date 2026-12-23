@@ -81,5 +81,9 @@
   "pickerItems": { "css": ".modal-panel .gp-grid button.gp-item" },
   "pickerCurrent": { "css": ".modal-panel .gp-grid button.gp-item.is-current" },
   "review": { "css": ".modal-panel .ar" },
-  "reviewScore": { "css": ".modal-panel .ar .ar-score" }
+  "reviewScore": { "css": ".modal-panel .ar .ar-score" },
+
+  "leaderboardList": { "css": ".modal-panel .lbf-list" },
+  "leaderboardRows": { "css": ".modal-panel .lbf-list .lbf-row" },
+  "leaderboardSelf": { "css": ".modal-panel .lbf-selfbar" }
 }

@@ -525,26 +525,30 @@ export const test = base.extend({
    * Multiplayer: `await mp.pair()` → { host, joiner }, each { page, audit, cap, context, vp, username, user, label }.
    * Host is testuser1 on MP_PAIRS[project][0], joiner testuser2 on [1], each in its own context with
    * its own fresh token pair. Audits carry labels 'host' / 'joiner'. Contexts close after the test.
+   * `await mp.extra(username, vpId, label)` → one more player of the same shape in its own context, with a fresh token
+   * pair: a third seat, or an account already playing (a second device). Open it through lib/mp.mjs openExtra(), which
+   * also leaves its seat in releasePair().
    */
   mp: async ({ browser, mpPair, baseURL, userAgent }, use, testInfo) => {
     const opened = [];
+    const player = async (label, username, vpId, session) => {
+      // `userAgent` from test.use (the multiplayer specs pass game-driver's realUserAgent, like the games specs).
+      const context = await browser.newContext({ ...contextOptions(vpId), baseURL, ...(userAgent ? { userAgent } : {}) });
+      await seedContext(context, baseURL, session);
+      const page = await context.newPage();
+      const vp = VIEWPORTS[vpId];
+      const audit = await createAudit(page, testInfo, { project: testInfo.project.name, vp, label });
+      opened.push({ context, audit });
+      return { page, audit, cap: capture(page), context, vp, username, user: session.user, label };
+    };
+    const extra = async (username, vpId, label) => player(label, username, vpId, (await mintTokens([username]))[username]);
     const pair = async () => {
       const vps = MP_PAIRS[mpPair];
       if (!vps) throw new Error(`ui-check: mp.pair() needs an mp project (use.mpPair one of ${Object.keys(MP_PAIRS).join(', ')}), got ${mpPair}`);
       const tokens = await mintTokens(['testuser1', 'testuser2']);
-      const player = async (label, username, vpId) => {
-        // `userAgent` from test.use (the multiplayer specs pass game-driver's realUserAgent, like the games specs).
-        const context = await browser.newContext({ ...contextOptions(vpId), baseURL, ...(userAgent ? { userAgent } : {}) });
-        await seedContext(context, baseURL, tokens[username]);
-        const page = await context.newPage();
-        const vp = VIEWPORTS[vpId];
-        const audit = await createAudit(page, testInfo, { project: testInfo.project.name, vp, label });
-        opened.push({ context, audit });
-        return { page, audit, cap: capture(page), context, vp, username, user: tokens[username].user, label };
-      };
-      return { host: await player('host', 'testuser1', vps[0]), joiner: await player('joiner', 'testuser2', vps[1]) };
+      return { host: await player('host', 'testuser1', vps[0], tokens.testuser1), joiner: await player('joiner', 'testuser2', vps[1], tokens.testuser2) };
     };
-    await use({ pair });
+    await use({ pair, extra });
     for (const { context, audit } of opened) {
       await audit.finalize();
       await context.close().catch(() => {});
