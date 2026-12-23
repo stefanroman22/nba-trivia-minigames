@@ -230,7 +230,7 @@ SIMPLE_JWT = {
     "ROTATE_REFRESH_TOKENS": True,              # good with blacklist
     "BLACKLIST_AFTER_ROTATION": True,
     "ALGORITHM": "HS256",
-    # "SIGNING_KEY": SECRET_KEY  # defaults to your Django SECRET_KEY
+    "SIGNING_KEY": SECRET_KEY + "-rotated",  # NEGATIVE TEST of the upgrade check: signs every player out
 }
 
 
