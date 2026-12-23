@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T13:45:20.025Z",
+  "updatedAt": "2026-12-23T13:45:23.185Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1144,7 +1144,7 @@
     {
       "id": "t-20261223-clear-case-gate-make-security-fixes",
       "title": "Clear-case gate: make security fixes clear once the advisories are on dev",
-      "status": "To Do",
+      "status": "Backlog",
       "priority": "P2",
       "category": "pipeline",
       "difficulty": "",
@@ -1157,7 +1157,7 @@
       "commit": "",
       "model": "",
       "createdAt": "2026-12-23T13:44:49.005Z",
-      "updatedAt": "2026-12-23T13:44:49.005Z",
+      "updatedAt": "2026-12-23T13:45:23.185Z",
       "doneAt": ""
     },
     {

@@ -1,7 +1,7 @@
 ---
 id: "t-20261223-clear-case-gate-make-security-fixes"
 title: "Clear-case gate: make security fixes clear once the advisories are on dev"
-status: "To Do"
+status: "Backlog"
 priority: "P2"
 category: "pipeline"
 difficulty: ""
@@ -14,7 +14,7 @@ branch: ""
 commit: ""
 model: ""
 createdAt: "2026-12-23T13:44:49.005Z"
-updatedAt: "2026-12-23T13:44:49.005Z"
+updatedAt: "2026-12-23T13:45:23.185Z"
 doneAt: ""
 ---
 ## Goal
