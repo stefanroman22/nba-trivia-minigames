@@ -1,7 +1,7 @@
 ---
 id: "t-20261223-agent-stefan-a-design-eye-that-reviews"
 title: "Agent Stefan: a design eye that reviews before the owner and improves every week"
-status: "To Do"
+status: "In progress"
 priority: "P1"
 category: "pipeline"
 difficulty: ""
@@ -14,7 +14,7 @@ branch: ""
 commit: ""
 model: ""
 createdAt: "2026-12-23T12:01:03.022Z"
-updatedAt: "2026-12-23T12:01:03.022Z"
+updatedAt: "2026-12-23T14:46:57.539Z"
 doneAt: ""
 ---
 ## Goal

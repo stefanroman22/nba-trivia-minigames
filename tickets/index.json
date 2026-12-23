@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T14:45:53.086Z",
+  "updatedAt": "2026-12-23T14:46:57.539Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -973,7 +973,7 @@
     {
       "id": "t-20261223-agent-stefan-a-design-eye-that-reviews",
       "title": "Agent Stefan: a design eye that reviews before the owner and improves every week",
-      "status": "To Do",
+      "status": "In progress",
       "priority": "P1",
       "category": "pipeline",
       "difficulty": "",
@@ -986,7 +986,7 @@
       "commit": "",
       "model": "",
       "createdAt": "2026-12-23T12:01:03.022Z",
-      "updatedAt": "2026-12-23T12:01:03.022Z",
+      "updatedAt": "2026-12-23T14:46:57.539Z",
       "doneAt": ""
     },
     {
