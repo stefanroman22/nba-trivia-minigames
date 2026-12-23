@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T16:43:38.425Z",
+  "updatedAt": "2026-12-23T16:43:40.669Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1348,6 +1348,25 @@
       "model": "",
       "createdAt": "2026-12-23T16:43:38.425Z",
       "updatedAt": "2026-12-23T16:43:38.425Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261223-verify-runs-the-release-tooling-tests",
+      "title": "Verify runs the release tooling tests and a check opens /credits",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "devops",
+      "difficulty": "",
+      "target": "dev",
+      "source": "team-run 2026-12-23",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-23T16:43:40.669Z",
+      "updatedAt": "2026-12-23T16:43:40.669Z",
       "doneAt": ""
     },
     {
