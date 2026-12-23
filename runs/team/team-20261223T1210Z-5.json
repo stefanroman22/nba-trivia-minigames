@@ -1,0 +1,35 @@
+{
+  "id": "team-20261223T1210Z-5",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-23T12:10:00.000Z",
+  "finishedAt": "2026-12-23T14:38:26.000Z",
+  "status": "ok",
+  "summary": "2 shipped, 1 held for the owner, 21 left in To Do (tab SEO 2, three tickets only).",
+  "counts": {
+    "shipped": 2,
+    "held": 1,
+    "failed": 0,
+    "leftTodo": 21
+  },
+  "items": [
+    {
+      "title": "\"Share result\" on every game's end screen",
+      "result": "shipped",
+      "ref": "t-20261215-marketing-share-result-on-every-game-s"
+    },
+    {
+      "title": "Competitor finder: full search of the web and both app stores",
+      "result": "shipped",
+      "ref": "t-20261222-competitor-finder-full-search-of-the"
+    },
+    {
+      "title": "Instagram Reels: weekly drafts rendered from code templates",
+      "result": "held",
+      "ref": "t-20261208-instagram-reels-weekly-drafts-rendered"
+    }
+  ],
+  "needsOwner": 1,
+  "url": null,
+  "notes": []
+}
