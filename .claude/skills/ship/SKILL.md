@@ -41,7 +41,7 @@ Read `target` from `<repo>/.team/run/<slug>/card.json`. `"main"` (a check card, 
    is what lets `dev` be promoted without Stefan (`scripts/team/promote-gate.mjs`). `ok: false` →
    `SHIP-FAIL owner stamp: <its why>`; never type the trailer yourself, it would clear nothing. After a repeat
    of steps 2–4 (step 5) the commit keeps its trailer: do not stamp twice.
-   A check card with `target: "main"` has no owner review, no stamp and no trailer.
+   A check card with `target: "main"` has no stamp and no trailer, and no owner review unless it is a recovery ticket.
 4. If `origin/dev` advanced since the branch was cut (`git rev-list --count <old base>..origin/dev` > 0):
    re-run the static checks only — `npm run lint`, `npx tsc --noEmit`, `npm run build`, and
    `cd backend && .venv/<bin>/python manage.py test` when `backend/` changed. Any failure →
@@ -66,10 +66,20 @@ projects to production (both are git-connected, docs/DEPLOYMENT.md); the relay i
 Model text and `<ticketId>` as in the Target = dev procedure.
 1. Commit — same as step 1 above.
 2. `git -C <worktree> fetch origin main dev`
+2b. Run the **recovery guard** of step 5 now and read `recovery` in its JSON line. `false` → an ordinary check card: go on
+   with step 3. Anything else, no JSON included → a **recovery ticket: never rebase it**, here or in step 7. `dev` already
+   holds its exact reapply commit; a rebased copy lets git keep the broken lines on `dev` without a conflict. Skip steps 3
+   and 4 and go to step 5, whose guard refuses when `origin/main` is not an ancestor of HEAD: then it is the PR.
 3. `git -C <worktree> rebase origin/main`. Conflict → `git rebase --abort` → `SHIP-FAIL rebase conflict with main: <files>`.
 4. Post-rebase static checks — same rule as step 4 above, with `origin/main` in place of `origin/dev`.
 5. `SHA=$(git -C <worktree> rev-parse HEAD)`. **Relay rule:** if `git -C <worktree> diff --name-only <SHA>^..<SHA>`
    lists any `multiplayer_server/` file → **Relay PR** below; never push such a card to `main` yourself.
+   **Recovery guard**, from the main checkout, for every card: `node scripts/release-recovery/run.mjs guard
+   --run-dir <repo>/.team/run/<slug> --repo <worktree>`. Exit 0 → go on (an ordinary check card always gets this).
+   Any other exit, no output or a crash → do not push `main`: the **Relay PR** steps below, with the guard's `why` and
+   its `prBody` (merge commit only, and why) in the PR body in place of "relay change" and, before step 3's `set-props --needs-human`,
+   `node scripts/board.mjs comment <ticketId> --note-file <file with that why and the owner review's reasons>` (his inbox
+   item shows it). Never edit card.json, state.json or the ticket to get past it.
 6. Board, BEFORE the push: `node scripts/board.mjs ship-card <ticketId> --commit <SHA> --branch team/<slug> --target main --model "<model text>"`.
    Why first: `main-sync.yml` fires on the push to `main` and marks Done only the cards it finds in QA with a
    commit on `main`; a card moved to QA after the push would wait for the next push to `main`.
@@ -81,7 +91,7 @@ Model text and `<ticketId>` as in the Target = dev procedure.
    `SHIP-FAIL security gate: <its output line>` (the gate already commented the findings on the card, so the next attempt
    has them). Exit 3 → the same with `SHIP-FAIL security gate timed out`.
 7. `git -C <worktree> push origin HEAD:main`, then `git push origin --delete security-gate/<slug>`. Rejected (main moved)
-   → repeat steps 2–5 **once**, re-run steps 6 and 6b with the new `<SHA>`, push again; rejected again →
+   → a recovery ticket: the **Relay PR** steps (never rebased); else repeat steps 2–5 **once**, re-run steps 6 and 6b with the new `<SHA>`, push again; rejected again →
    `SHIP-FAIL main moved twice during ship`.
    `--force` / `--force-with-lease` are forbidden. After a successful push `main` is shipped: nothing below
    undoes it, and a later failure never runs the fail procedure's `fail-card`.
@@ -115,7 +125,7 @@ Model text and `<ticketId>` as in the Target = dev procedure.
 10. Clean up — step 8 of the Target = dev procedure, plus `git branch -D backmerge/<slug>` if it still exists.
 11. Print `SHIPPED <SHA>`.
 
-### Relay PR (a fix that touches `multiplayer_server/`)
+### Relay PR (a fix that touches `multiplayer_server/`, or one the recovery guard refused)
 The relay runs on Railway (billed) and a relay change reaches production only through the owner's merge: such a
 card ships as an **unmerged PR to `main`**. Merging it deploys the relay by itself (`.github/workflows/relay-deploy.yml`:
 after the production frontend of the commit, then `railway up`, a /health check and a report on the card).

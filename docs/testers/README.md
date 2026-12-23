@@ -112,6 +112,62 @@ The run's outcome: exit 0 when every failure is known or carded, 1 on an infra f
 (agents off or unavailable, an agent that did not finish, a push error). A failed run is retried by the day's next
 trigger; its failures are asked about again the next day.
 
+## After a release fails a check
+
+`scripts/release-recovery/` handles a check that fails after a release: it runs the check once more, puts the last good
+release back when players are stopped, files the ticket for the fix, and checks again once the fix is out.
+
+**Nothing starts this automatically yet.** A person or a session runs it. The smoke and the live probes still only file
+their own tickets, as above. Without an `--apply` flag it writes nothing to a remote, the board or a deploy; it runs the
+check again and prints the steps it would take.
+
+```bash
+node scripts/release-recovery/run.mjs status                         # exit 3: an emergency is running
+node scripts/release-recovery/run.mjs run --failed LC-LIVE-05 --base <main before> --head <main after> --stack live
+#   … the same with --apply-board --apply-restore [--start] to do it
+node scripts/release-recovery/run.mjs reapply --emergency <id> --cwd <fix worktree cut from main>
+node scripts/release-recovery/run.mjs recheck --emergency <id> --fix-base <sha> --fix-head <sha> --stack live|local --apply-board --apply-restore
+```
+
+`--stack live` reads production and can run only the `LC-LIVE-` and `IX-` checks. The others need `--stack local --repo
+<checkout of the release>`. All flags and exit codes: the top of `run.mjs`.
+
+1. **Confirm.** One retry with a fresh start. It passes: flaky, nothing happens. It cannot run: exit 4, nothing is decided.
+2. **Sort.** It failed before the release (`--before <file>`), or no list knows the check: an ordinary ticket, nothing
+   else. Without `--before` a failure counts as new.
+3. **Restore**, only when the failure stops players: login, staying signed in, a game that does not load or finish,
+   online play, a page that does not open (the lists: `config.mjs`). One new commit on `main` with the last good files.
+   History is never rewritten and a database migration is never reversed. The order: `security/pr-scan` on that commit (at
+   most 20 minutes; past it the restore counts as failed, the owner is told and the fix starts), then merges on `dev` that
+   keep its own files, so the released work stays there, then `main`. When `dev` refuses, nothing lands on `main`; when
+   `main` refuses, `dev` has the same files as before and is not promoted automatically. Refused, with the reason, when `main` moved on, the
+   release changed a workflow, or a migration does more than add to the database. Then the fix starts at once.
+   A push to `main` that changes `multiplayer_server/` deploys the relay too, so check online play afterwards.
+4. **Fix.** One `Target = main` ticket (P0 when players are stopped) with the evidence and the release's commits.
+   `--start` runs `npm run team` for that ticket only; that command needs the PC (PowerShell). Without it the command is printed.
+5. **Check again** with `recheck`: the failed check, then its neighbours (`RELEASE_SELECTION.md`). Green closes the ticket
+   and records what broke, for how long and what fixed it. Red puts the good release back again and starts attempt 2.
+   After two failed fixes it stops. A fix that is not on `main`, or that was squashed or rebased on its way there, is not
+   checked: `dev` could still have the broken lines, so the owner is told at once.
+
+The owner is told at once only after a second failed fix, a restore that went wrong, a ticket that could not be filed, a
+relay change, or a release that touched an owner-only surface. That fix is held for him: a recovery ticket keeps the
+owner review, and `run.mjs guard`, which the ship skill runs before every push to `main`, refuses it, so it becomes an
+unmerged PR. Merge that PR with a merge commit, never a squash or a rebase. One emergency runs at a time
+(`release-recovery.json` on `checks-state`); a second trigger is exit 3. If a run breaks halfway, the emergency stays
+open: `status` shows it, and `recheck` after a fix ends it, or by hand `run.mjs end --emergency <id> --outcome
+fixed|stopped|held --apply-board`, which opens no inbox item.
+
+**Not there yet:**
+- a GitHub workflow that starts it after a release, with push rights to `main` and a hold on auto-promotion meanwhile;
+- the last good release and the results from before the release, read from the release gate instead of given by hand;
+- MP-LIVE-01 (the live match between two players) as a source;
+- proof on production that the relay is back after a restore;
+- Vercel's instant rollback, which needs a token from the owner.
+
+Rehearsed on 2026-12-23 with a release that broke login: [the record](rehearsals/2026-12-23-release-recovery.md).
+Tests: `node --test "scripts/release-recovery/*.test.mjs"`.
+
 ## Running it by hand
 
 ```bash

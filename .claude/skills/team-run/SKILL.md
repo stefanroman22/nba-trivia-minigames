@@ -154,7 +154,8 @@ means verify, QA, review and the owner review run again before ship.
   (it marks the ticket held and opens its inbox item), then remove the worktree and local branch and delete
   `.team/run/<slug>/`. `held.push({title, id})`. The card is neither shipped nor failed: no `fail-card`, no attempt
   counted, no RETRO entry.
-A check card with `target: "main"` skips this stage (the hotfix flow is the owner's standing exception).
+A check card with `target: "main"` skips this stage (the hotfix flow is the owner's standing exception), except a
+recovery ticket ("Check cards" below).
 
 **ship** → `ship` skill from the worktree (it stamps the commit with `owner-gate.mjs stamp`). `SHIPPED <sha>` (or `SHIPPED-PR <url>`, a check card's relay change left as
 a PR to `main` for the owner: same bookkeeping) → `shipped.push({title, id, commit, fixCycles})` (`fixCycles` = sum of
@@ -272,3 +273,15 @@ the worktree from `origin/main` (§1) and ships to `main` (ship skill). A fix to
 never reaches `main` automatically: ship opens an unmerged PR to `main` and prints `SHIPPED-PR <url>`; the
 owner merges it, and the merge deploys the relay by itself (relay-deploy.yml; needsOwner set, so it is in his inbox;
 main-sync marks Done on the merge).
+
+**Recovery tickets do not skip the owner review.** They carry the fix of a release that broke production
+(`scripts/release-recovery/`). After review, for every `target: "main"` card: `node scripts/release-recovery/run.mjs guard
+--run-dir <repo>/.team/run/<slug> --repo <wt>` and read `recovery` in the JSON line it prints (its exit code is for ship).
+`false` → an ordinary check card: skip the owner review as above. Anything else, no JSON included → a recovery ticket:
+- Run the owner review and `owner-gate.mjs <slug> --base <baseSha> --repo <wt>` as in §2, `baseSha` from `origin/main`. The
+  reapply commit is already committed and the fix is not: the gate judges both and records its approval for the fix.
+- `ship` and `fix` → as in §2. `hold` → **never `hold.mjs`** for this card: a held card is picked up again on top of `dev`,
+  which would take waiting `dev` work to `main`. Go to the ship stage instead: its guard refuses the push, so the
+  fix becomes an unmerged PR to `main` with the reason in his inbox (`SHIPPED-PR <url>`).
+- `ship` from the gate is not enough for `main`: the ship skill runs the guard again, and it still refuses an
+  owner-only surface or a commit that changed after the review.

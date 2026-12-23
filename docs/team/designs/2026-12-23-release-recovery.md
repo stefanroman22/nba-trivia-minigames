@@ -10,10 +10,13 @@ Engine: opus (steps tagged below; docs and config on sonnet).
 - **Restore = one new commit on `main` whose tree is the last good release's tree** (`git commit-tree <lastGood>^{tree} -p <head>`),
   pushed fast-forward. No history rewrite, no new secret, Vercel deploys it on the push. It needs the `security/pr-scan`
   status like every commit on `main`, so it goes through `security-gate/restore-<id>` and `scripts/security/wait-status.mjs`
-  first (10 minute limit; past it the restore counts as failed and the fix starts).
-- **dev keeps the work**: right after the push to `main`, the restore commit is merged into `dev` by a merge commit that
-  keeps dev's tree (`git commit-tree <dev>^{tree} -p <dev> -p <restore>`). From then on every back-merge and every
-  promotion has the restore as merge base, so neither can remove the released work from `dev`.
+  first (20 minute limit; past it the restore counts as failed and the fix starts).
+- **dev keeps the work** (updated 2026-12-23 to what was built): before the push to `main`, the restore commit and then a
+  reapply commit on it are merged into `dev` by two merge commits that keep dev's tree (`git commit-tree <dev>^{tree}
+  -p <dev> -p <restore>`, then the same with `-p <reapply>`). The order is gate, `dev`, `main`: a failed `dev` push leaves
+  `main` alone, a failed `main` push leaves dev's files as they were. The merge base of the fix's back-merge is the reapply
+  commit, so git can neither remove the released work from `dev` nor keep its broken lines. That holds only for that exact
+  commit: a recovery fix is never rebased or squashed (`run.mjs guard`, `recheck`).
 - **The fix after a restore** is built on `main` + a reapply commit (`run.mjs reapply`, the revert of the restore) + the
   fix, and ships by the existing Target = main hotfix flow. Without a restore it is a normal Target = main check card.
 - Never run or reverse a migration. A release with a migration that is not purely additive, a `.github/` change, or a
@@ -60,7 +63,7 @@ export const SOURCES = [                // how a check is run again; argv arrays
   { match: /^(G|AC|GM|MP)-/, live: null, local: (id, repo) => ['scripts/ui-check/run.mjs', '--only', id, '--vp', 'all', '--mode', 'dev', '--repo', repo] },
 ];
 export const MAX_ATTEMPTS = 2;          // fix attempts per failure
-export const GATE_TIMEOUT_MIN = 10;     // wait for security/pr-scan on the restore commit
+export const GATE_TIMEOUT_MIN = 20;     // wait for security/pr-scan on the restore commit
 export const SAFE_MIGRATION_OPS = ['CreateModel', 'AddIndex', 'AlterModelOptions']; // + AddField with null=True
 export const HISTORY_KEPT = 20;
 ```
@@ -94,7 +97,7 @@ range(cwd, base, head) → { commits: [{ sha, subject }], files: [{ status, path
 isAncestor(cwd, a, b) → bool
 readAt(cwd, sha, path) → string
 restoreCommit(cwd, { head, lastGood, id }) → sha     // commit-tree <lastGood>^{tree} -p <head>; message below
-keepMerge(cwd, { devHead, restore, id }) → sha       // commit-tree <devHead>^{tree} -p <devHead> -p <restore>
+keepMerge(cwd, { devHead, head, restore, reapply, id }) → sha  // two merges with dev's tree: the restore, then the reapply
 pushFf(cwd, remote, sha, branch) → { ok, why }       // git push <remote> <sha>:refs/heads/<branch>; never --force
 deleteBranch(cwd, remote, branch)
 ```
@@ -145,8 +148,8 @@ of `scripts/check-core/lib/team-state.mjs`; closing uses `board.mjs comment`. Te
 - `docs/team/PIPELINE.md` — the path beside "Check cards", and in §17 what a restore means for promotion.
 - `.claude/skills/promote-to-prod/SKILL.md` — check `status` before promoting; roll back with `run` instead of by hand.
 
-Not touched: the three held branches, every workflow, the checks, `state-store.mjs`, `board.mjs`, the ship and team-run
-skills, `scripts/release-select/`.
+Not touched: the three held branches, every workflow, the checks, `state-store.mjs`, `board.mjs`,
+`scripts/release-select/`. (Updated: the ship and team-run skills got one stricter rule for recovery tickets, `run.mjs guard`.)
 
 ## 4. Risks
 - **Released work lost from dev, or a later promotion dropping it.** A revert that reaches `dev` by a plain back-merge
@@ -154,7 +157,7 @@ skills, `scripts/release-select/`.
   drop it on `main` without a conflict. Prevented by the keep-merge pushed in the same step as the restore; a test
   builds the three branches in a bare repository and proves dev's tree is unchanged, a later plain `merge main` into dev
   keeps the work, and `main` fast-forwards to dev. If the `dev` push is rejected, it is retried once on the new dev head;
-  failing again it is a failed restore step and the owner is told at once (main is already restored).
+  failing again it is a failed restore and the owner is told at once (`main` was not touched: `dev` goes first).
 - **The keep-merge holds auto-promotion.** `promote-gate.mjs` reads a merge by its remerge diff, and the keep-merge's
   diff is the released work, so nothing but the owner clears it. Accepted and wanted: after a restore, the next
   promotion is the owner's by hand, and `dev` (which still has the broken release until the fix is back-merged) cannot
@@ -162,7 +165,7 @@ skills, `scripts/release-select/`.
 - **Promotion by hand while an emergency is open** would release the broken work again. `status` exits 3 and the
   promote-to-prod skill checks it first. Holding the workflows is the follow-up.
 - **Back-merge of the fix can conflict** where waiting dev work changed the same lines as the release (merge base is the
-  restore). It is loud, `main` is already right, and the ship skill's "back-merge failed" path handles it.
+  reapply commit). It is loud, `main` is already right, and the ship skill's "back-merge failed" path handles it.
 - **The fix card's diff after a restore is the release plus the fix**, because the worktree is cut from the restored
   `main`. Gates judge the whole thing; a release that touched an owner-only surface is held for him. This is the
   card's rule (restore, build, hold), and what goes back to production is exactly what was reviewed.
@@ -173,7 +176,7 @@ skills, `scripts/release-select/`.
   push and live rooms end after its drain. The plan reports `relayChanged`, and the owner is told at once. Not proven
   live (follow-up). A push made with a workflow's own token starts neither `relay-deploy.yml` nor `main-sync.yml`: the
   follow-up workflow must push with other rights or dispatch them.
-- **`security/pr-scan` slow or red on the restore commit.** 10 minute limit, then `restore.status = "failed"`, the gate
+- **`security/pr-scan` slow or red on the restore commit.** 20 minute limit, then `restore.status = "failed"`, the gate
   branch is deleted, the owner is told and the fix starts. `--gate none` on the real remote is refused by GitHub (GH013).
 - **Production touched during build or rehearsal.** No default for `--stack`, `--remote` or the apply flags does a
   write; tests inject the runner and use temp repositories; `rehearse.mjs` refuses a remote that is not a local path and
@@ -227,10 +230,10 @@ QA (gate 2): none; the diff touches neither `src/` nor `backend/`.
    facts of the owner message.
 6. `[opus]` `run.mjs`: argument parsing and validation, then `run` in this order: confirm (retry once through
    `SOURCES`) → `kind` → `open` (with `--apply-board`) → `restorePlan` → with `--apply-restore`: `restoreCommit`, gate
-   (`--gate status`: push `security-gate/restore-<id>`, `wait-status.mjs <sha> --timeout-min 10 --every-sec 20`, delete
-   the branch), `pushFf` main, `keepMerge`, `pushFf` dev, `setRestore` → ticket (deduplicated) → owner at once when the
+   (`--gate status`: push `security-gate/restore-<id>`, `wait-status.mjs <sha> --timeout-min 20 --every-sec 20`, delete
+   the branch), `reapplyCommit`, `keepMerge`, `pushFf` dev, then `pushFf` main, `setRestore` → ticket (deduplicated) → owner at once when the
    restore failed, the relay changed or `release.ownerOnly` is not empty → print `TEAM_ONLY=<ticket> npm run team`, or run it
-   with `--start`. `reapply`: `git revert --no-commit <restore>` then commit `reapply: release <base7>..<head7> (emergency <id>)`;
+   with `--start`. `reapply`: merges the reapply commit that `dev` already has (`reapply: release <base7>..<head7> (emergency <id>)`);
    refuses when there was no restore. `recheck`: the failed check plus the `logic` and `ui` lists of
    `node scripts/release-select/select.mjs --base <fix-base> --head <fix-head> --json`; green → `attemptResult green`,
    comment and close the ticket, `close fixed`, `runRecord` with `ownerMessage`; red → `attemptResult failed`, then

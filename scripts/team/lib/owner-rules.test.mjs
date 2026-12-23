@@ -21,7 +21,7 @@ test("owner-only surfaces are found by path", () => {
   for (const f of ["multiplayer_server/src/index.js", "multiplayer_server/Procfile", "multiplayer_server/package-lock.json", "multiplayer_server/.railwayignore"]) assert.deepEqual(ids([f]), ["relay"], f);
   assert.deepEqual(ids(["multiplayer_server/test/rooms.integration.test.js", "multiplayer_server/scripts/sim_turngames.js"]), []);
   assert.deepEqual(ids(["src/components/PrivacySettingsButton.tsx"]), ["ads"]);
-  for (const f of [".github/workflows/dev-ci.yml", "backend/vercel.json", "vercel.json", "moderation_service/classifier.py", "infra/x.sh", "next.config.ts"]) assert.deepEqual(ids([f]), ["ci"], f);
+  for (const f of [".github/workflows/dev-ci.yml", "backend/vercel.json", "vercel.json", "moderation_service/classifier.py", "infra/x.sh", "next.config.ts", "scripts/release-recovery/run.mjs"]) assert.deepEqual(ids([f]), ["ci"], f);
   for (const f of ["backend/requirements.txt", "backend/requirements-dev.txt", "package-lock.json"]) assert.deepEqual(ids([f]), ["deps"], f);
   for (const f of ["scripts/security/run.mjs", ".gitleaks.toml", ".security/ignore.json", ".security/scan-instructions.md",
     ".claude/agents/stefan.md", ".claude/skills/ship/SKILL.md", ".claude/skills/team-run/SKILL.md", "docs/team/OWNER_PROFILE.md", "scripts/team/lib/touched.mjs", "scripts/team/hold.mjs", "scripts/team/intake.mjs",

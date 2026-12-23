@@ -1622,3 +1622,4 @@ Consequences: `promote-gate.mjs` reads the keep-merge as the owner's, so after a
 hand; the fix's back-merge can conflict where waiting dev work changed the release's lines (loud, the existing
 "back-merge failed" path); a release with a non-additive migration, a `.github/` change or a moved `main` is not
 restored and goes straight to the fix.
+As built (2026-12-23, after review): the restore pushes `dev` first (two merges: the restore, then the reapply commit) and `main` last, and a recovery fix is never rebased or squashed, because `dev` holds that exact reapply commit (`run.mjs guard`).

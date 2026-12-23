@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { commitsBetween } from "./promote-gate.mjs";
 import { promotable } from "./lib/owner-rules.mjs";
 import { namedFiles } from "./lib/clear-classes.mjs";
+import { commitPatchId } from "./lib/patch-id.mjs";
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const fixture = (n) => JSON.parse(readFileSync(path.join(HERE, `scripts/team/lib/fixtures/clears/${n}.json`), "utf8"));
@@ -41,7 +42,8 @@ function setup(card = {}) {
     assert.ok(r.stdout.trim(), r.stderr);
     return JSON.parse(r.stdout);
   };
-  return { repo, git, write, commit, review, gate, card: setCard, done: () => rmSync(dir, { recursive: true, force: true }) };
+  const state = () => JSON.parse(readFileSync(path.join(root, ".team/run/card/state.json"), "utf8"));
+  return { repo, git, write, commit, review, gate, state, card: setCard, done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
 const lockOf = (n) => fixture(n).changes.find((c) => c.path === "package-lock.json");
@@ -190,5 +192,25 @@ test("a card without an owner-only file ships as before", () => {
     t.review(APPROVE);
     const out = t.gate(["card", "--base", base]);
     assert.deepEqual([out.action, out.clearedBy, out.promotable, out.classes], ["ship", "agent", true, []]);
+  } finally { t.done(); }
+});
+
+test("a recovery ticket (target main): the committed reapply is judged too, and the approval is for the fix alone", () => {
+  const t = setup({ target: "main", source: "logic-check fp:0123456789ab run:em-202612231000-lc-auth-01" });
+  try {
+    t.write("a.txt", "good\n");
+    const base = t.commit("restored main");
+    t.write("a.txt", "released\n"); t.commit("reapply");
+    t.write("a.txt", "fixed\n");
+    t.review(APPROVE);
+    assert.equal(t.gate(["card", "--base", base]).action, "ship");
+    const { ownerGate } = t.state();
+    t.commit("fix");
+    assert.equal(ownerGate.patchId, commitPatchId(t.repo, "HEAD"), "the id the recovery guard compares");
+    // the release itself touched sign-in: a hold, although the fix does not
+    t.write("backend/users/views.py", "x = 1\n"); t.commit("reapply with login");
+    t.write("a.txt", "fixed again\n");
+    t.review(APPROVE);
+    assert.equal(t.gate(["card", "--base", base]).action, "hold");
   } finally { t.done(); }
 });

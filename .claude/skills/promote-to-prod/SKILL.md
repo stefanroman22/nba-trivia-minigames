@@ -10,6 +10,9 @@ Precondition: the owner explicitly asked for promotion in this conversation ("pr
 themselves. Without that, stop — see CLAUDE.md "Shipping".
 
 Pre-flight:
+- **No emergency running.** `node scripts/release-recovery/run.mjs status`: exit 3 means the last good release was put
+  back or a fix is on its way, and `dev` may still hold the broken release. Do not promote: tell the owner what it says.
+  Nothing holds the workflow by itself yet.
 - **One-off tasks, before-part.** Read `docs/team/NEXT_PROMOTION.md` now; run any "before promoting" command on its
   lines (e.g. the migrations diff `git fetch origin && git diff --name-only origin/main origin/dev -- '*/migrations/*.py'`)
   before triggering step 1, and keep the output for the report.
@@ -29,8 +32,13 @@ Pre-flight:
    you touched (real content, right status codes), hit the API for JSON (e.g.
    https://backend-kappa-one-42.vercel.app/api/get-users/), and run a browser pass when the UI changed.
 4. Anything broken is yours to fix forward immediately — never leave production broken and just
-   report it. If the fix will take more than a few minutes, roll back first (`vercel rollback`
-   pins the domain until `vercel promote`; see docs/DEPLOYMENT.md).
+   report it. If the fix will take more than a few minutes, roll back first:
+   - a check shows it: `node scripts/release-recovery/run.mjs run --failed <check id> --base <main before> --head <main
+     after> --stack live|local`. Read the steps it prints, then repeat it with `--apply-board --apply-restore`. It
+     puts the last good files back on `main`, keeps the work on `dev` and files the ticket (`docs/testers/README.md`,
+     "After a release fails a check", which also lists what is not there yet). Never revert `main` by hand instead: the
+     next back-merge would then take the released work off `dev`;
+   - it refuses, or no check shows it: `vercel rollback` (pins the domain until `vercel promote`; see docs/DEPLOYMENT.md).
 5. **One-off tasks.** Once production is verified, run the unticked `- [ ]` tasks of `docs/team/NEXT_PROMOTION.md`
    in order, each with the command on its line, and report each task's result. Outcomes:
    - ran and its check passed: done, to be ticked (`- [x]`) when the file is committed (below);

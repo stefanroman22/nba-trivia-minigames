@@ -454,6 +454,23 @@ finds it: then `node scripts/board.mjs mark-done <id>` by hand. The run reports 
 --branch team/<slug>` and `set-props --needs-human`, logs "open the PR to main by hand (merge commit);
 the merge deploys the relay", and ends with `SHIPPED-PR <branch>`.
 
+**Emergency tickets** (`source` … `run:em-…`). A check that fails after a release can put the last good release back on
+`main` and file its own check ticket (`scripts/release-recovery/`, `docs/testers/README.md` "After a release fails a check").
+Nothing starts that automatically yet. Such a ticket differs from other check tickets in three ways:
+- After a restore the engine first runs the ticket's `reapply` command in the worktree. It puts the release back as one
+  commit, and the fix is a second commit on top. The gates judge both. Never squash or rebase them: `dev` already has that
+  exact reapply commit, and with another one git can keep the broken lines on `dev` without a conflict. When `main` moved
+  on, the fix becomes an unmerged PR to `main`, merged with a merge commit.
+- It keeps the owner review, and ship runs `run.mjs guard` before a push to `main`. The guard refuses when the fix or the
+  release touched an owner-only surface, when `main` moved on or the reapply commit is not behind the fix, when the owner
+  review did not clear exactly this commit, or when it cannot tell
+  whether the ticket is a recovery ticket. The fix then becomes an unmerged PR to `main`, as in the relay rule. It knows
+  the ticket from the emergency record on `checks-state`, the ticket's source or the reapply commit, so a comment
+  changes nothing. An ordinary check ticket passes the guard and ships as before.
+- It gets two attempts, counted by `recheck` after each release of a fix, not by the board's attempts.
+The follow-ups (an automatic start, the release gate's results, the live match check, a live relay proof, Vercel's rollback)
+are listed in that same section.
+
 **SEO tickets are ordinary tickets.** The SEO agent (`docs/seo/README.md`) files tickets with `source` =
 `seo-check fp:<key> run:<runId>` (the dedupe key, as above), `target` = `dev` always (a post-deploy
 regression is a P0 ticket, still target `dev`) and **never an attachment**: the finding (current,
@@ -513,7 +530,7 @@ pages, credits, the consent, retention and account-data code), ads loading and p
 consent button and the root layout that mounts the loader), sign-in, sessions, bans and permissions (the
 user views, models and URLs, Django settings, URLs and throttles, the admin API, `Api.tsx`, the login
 form), database migrations, the multiplayer relay (everything but its tests and sims), CI and deploys
-(workflows, `vercel.json`, `next.config.*`, the moderation service), dependency pins (the root lockfile,
+(workflows, `vercel.json`, `next.config.*`, the moderation service, `scripts/release-recovery/`, which can write `main`), dependency pins (the root lockfile,
 `backend/requirements*.txt`), the pipeline's own rules (the gate scripts and their `lib/` modules, intake,
 hold, `board.mjs`, `notify.mjs`, the board store and model, the team config, the security scripts and
 `.security/`, the `stefan` and `code-reviewer` agents, the `ship`, `team-run`, `team-report` and owner
@@ -522,6 +539,11 @@ motion tokens and variants. They are the things Stefan has said are his (money, 
 data) or that are expensive to get wrong. A file on the list is held unless a class clears it. The list
 errs towards a hold: a path on it costs him one inbox item, a path missing from it can reach production
 unseen.
+
+**After a restore the next promotion is his.** When `scripts/release-recovery/` puts the last good release back on `main`,
+it merges that into `dev` and keeps `dev`'s files. The promote gate reads that merge as one with changes of its own, which
+nothing but he clears, so `dev` is not promoted automatically until he promotes by hand. That also keeps the broken
+release from going out again before its fix.
 
 **Classes (owner, 2026-12-22 and 2026-12-23).** He asked that the agent settle the clear cases itself,
 security fixes included. A class is decided from the diff by the script
