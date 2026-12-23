@@ -79,8 +79,12 @@ agent (`stefan`) reviews every finished card. A card it approves ships to `dev` 
 trailer `Owner-Review: agent <patch id>`, and when every commit `main` lacks carries such a trailer, `dev` is
 promoted to `main` automatically (`auto-promote.yml`). A card it cannot clear in three
 reviews, or that touches an owner-only surface (legal, ads, auth, migrations, the relay, CI, game
-data, motion timings), is held on `review/<slug>` for the owner; once he approves it, it ships to `dev`,
-and a change to an owner-only surface reaches `main` only when he promotes by hand. Never add that trailer by hand, and
+data, motion timings) that no class of `docs/team/PIPELINE.md` §17 clears (owner, 2026-12-22: clear
+cases, security fixes included, proven from the diff by the script), is held on `review/<slug>` for the
+owner. Of the cleared classes only class 1, security fixes, then reaches `main` automatically; the others
+ship to `dev` and wait for his promote. Once he
+approves a held card, it ships to `dev`, and such a held change to an owner-only surface reaches
+`main` only when he promotes by hand. Never add that trailer by hand, and
 never in a session with the owner: session work has no trailer, so it waits for the owner's promote
 as before. Switch: `ownerGate.autoPromote` in `.claude/team/config.json`. `docs/team/PIPELINE.md` §17.
 
@@ -136,6 +140,7 @@ common way a new or edited game ends up inconsistent with the rest of the app.
 | `docs/DATA_PIPELINE.md` | touching `trivia/data_pipeline/`, adding a data source, or changing how pools are built |
 | `docs/DEPLOYMENT.md` | changing env vars, hosting config, or anything that affects production |
 | `docs/CREDENTIALS.md` | creating/rotating any token — expiry dates, blast radius, rotation steps (update it in the same commit) |
+| `src/utils/gameContext.ts` | asking what a game is: who can play, points, question source, whether it has or suits levels (`npm run -s difficulty -- context`); a new game needs an entry |
 | `docs/games/MASTER_PLAN.md` | adding a new game or checking what's already shipped/planned |
 | `.claude/README.md` | changing the coding-agent model/effort profile |
 | `docs/team/PIPELINE.md` | operating or debugging the autonomous team pipeline (§12 board, inbox and reports, §14 models, §17 owner gate and auto-promotion) |

@@ -50,14 +50,19 @@ def write_snapshot(out_dir, version, dataset_version, per_game, names):
     _dump(os.path.join(out_dir, "players-names.json"), names)
     counts = {}
     for slug, items in per_game.items():
-        index_items = []
-        for qid, index_item, materialized in items:
+        index_items, bands = [], {}
+        for row in items:
+            qid, index_item, materialized = row
             _dump(os.path.join(out_dir, slug, f"{qid}.json"), materialized)
             index_items.append(index_item)
-        _dump(os.path.join(out_dir, slug, "index.json"), {
-            "schema": SCHEMA, "game": slug, "version": version,
-            "dataset": {"players": dataset_version}, "items": index_items,
-        })
+            band = getattr(row, "band", None)  # runner.Kept
+            if band:
+                bands[qid] = band
+        index = {"schema": SCHEMA, "game": slug, "version": version,
+                 "dataset": {"players": dataset_version}, "items": index_items}
+        if bands:
+            index["bands"] = bands
+        _dump(os.path.join(out_dir, slug, "index.json"), index)
         counts[slug] = len(items)
     return counts
 

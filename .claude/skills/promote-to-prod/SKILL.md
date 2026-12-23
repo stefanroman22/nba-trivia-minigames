@@ -14,10 +14,11 @@ Pre-flight:
   lines (e.g. the migrations diff `git fetch origin && git diff --name-only origin/main origin/dev -- '*/migrations/*.py'`)
   before triggering step 1, and keep the output for the report.
 - **Legal version dates.** If the promotion carries a new terms/privacy version (`TERMS_VERSION` in
-  `backend/users/consent.py` differs from production's), on the day the production frontend is promoted set
-  `updated`/`updatedIso`/`changeNotice.effective` in `src/configurations/legal.ts`
-  (+ the version in both `consent.py` and `legal.ts`) to that day; promote the backend + relay no earlier than
-  `effective`, or record an owner waiver (docs/legal/OPEN_ITEMS.md).
+  `backend/users/consent.py` differs from production's), on the day the production frontend is promoted reset
+  every date in `src/configurations/legal.ts`: `updated` and `UPDATED_ISO` to that day, `changeNotice.effective` and
+  `changeNotice.effectiveIso` to at least 15 days later, and `version` (the same value as `TERMS_VERSION` in
+  `consent.py`) to `<that day>.1`; `npm run check:legal` fails if they disagree. Promote the backend + relay no
+  earlier than `effective`, or record an owner waiver (docs/legal/OPEN_ITEMS.md).
 
 1. Trigger it (`gh workflow run dev-ci.yml --ref dev`, then `gh run list --workflow dev-ci.yml` / `gh run
    watch <id>`) or confirm the owner already ran it. `main` deploys the frontend AND the backend

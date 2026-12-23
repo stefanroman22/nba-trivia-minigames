@@ -38,6 +38,18 @@ rows is done.
 | **CSP must allow Google's ad domains** when the CSP is built (pagead2.googlesyndication.com, *.doubleclick.net, fundingchoicesmessages.google.com, *.google.com, *.gstatic.com, *.adtrafficquality.google; full list UNVERIFIED) | Otherwise the ads and the privacy message break | Section E (CSP row) |
 | **Quarterly consent re-test** after launch | Google's CMP and cookies change | Consent test plan |
 
+## A3. Before game events are collected
+
+The Privacy Policy (version 2026-12-22.1) and row 18 of RECORD_OF_PROCESSING.md describe the game events; the table, the
+endpoint and the client are not built (`mkt-events-backend`, `mkt-events-client`). Nothing may be collected before
+`LEGAL.changeNotice.effective`, nor before every row here is done.
+
+| Item | Why | Where |
+|---|---|---|
+| **Hard precondition: events in the data export, and deleted or unlinked with the account.** To be built by `mkt-events-backend`, whose ticket does not say so today. **Open owner decision:** delete the account's events, or keep them without the account ID; unlinking must also deal with the per-tab code (`sid`), which still groups the events of one visit | Privacy section 8 says Download my data gives everything we hold, and that Delete account works straight away; GDPR Arts 15, 17, 20 | `backend/users/account_data.py` |
+| **`page_landed.path` is one of a fixed list**, never a URL or a path as typed | The policy says we never keep the web address; the ticket lists no fixed values yet | `mkt-events-backend` |
+| **DPIA for the game events: owner/lawyer to confirm** | The screening states the facts but not the conclusion: ANSPDCP Decision 174/2018 Art 1(1)(d) names automated monitoring of minors' behaviour, and guests can be any age | RECORD_OF_PROCESSING.md section 4; section D.12 |
+
 ## B. Decisions that are yours
 
 | Decision | Current setting | Trade-off |
@@ -72,13 +84,14 @@ rows is done.
 9. Per-country extras: Turkey VERBIS, India under-18 consent (from about May 2027), Brazil ECA Digital age assurance, China, Russia and sanctioned countries (blocking).
 10. Whether the commitments in the Terms (14-day appeal answer, 14 days' notice of material changes) are ones you can keep.
 11. Terms and ads (list (a)-(f) in section A2): trader status once ads earn money; whether notice plus continued use is enough for existing accounts (BGH XI ZR 26/20, UNVERIFIED); whether adding ads is a DCD Art 19 modification and what counts as a durable medium without email; whether the section 13 ad-content limitation is fair (Directive 93/13, Law 193/2000); gambling ads to a 13+ audience.
+12. Game events (row 18 of the record, not collected yet): whether a DPIA is needed (ANSPDCP Decision 174/2018 Art 1(1)(d), minors' behaviour), and whether ePrivacy Art 5(3) / Law 506/2004 applies although no cookie or storage key is added (the page keeps a random per-tab code in memory and reads the referrer to work out the arrival class).
 
 ## E. Engineering follow-ups
 
 | Item | Risk it addresses |
 |---|---|
 | Existing accounts (created before the consent step) have no consent record and no age check; also needed for the 14-day change notice. Show the Terms and an age prompt on next sign-in and store acceptance | Pre-existing users are not covered by a recorded agreement |
-| Notice mechanism for changes to Terms/Privacy: the home-page banner (`src/components/LegalChangeNotice.tsx`) was removed on 2026-10-20 because the app has not launched and there are no players to notify; after launch, restore it from git history for each significant change and promote it at least 14 days before the change applies (RUNBOOKS F) | Terms section 12 |
+| Notice mechanism for changes to Terms/Privacy: the home-page banner exists again since 2026-12-22 (`src/components/LegalChangeNotice.tsx`; the first one was removed on 2026-10-20, before launch). It shows between the dates in `LEGAL.changeNotice`; for each significant change rewrite its text, reset the dates and promote it at least 15 days before the change applies (RUNBOOKS F) | Terms section 12 |
 | In-product "Report" button for players, names, photos | DSA notice-and-action is email-only today |
 | Email sending (verification, password reset, notices) | No password reset, no email change, no email verification today; also enables inactive-account warnings |
 | "Log out everywhere" and change-password | Account security basics |
@@ -89,7 +102,7 @@ rows is done.
 | Remove `.sqlite3` data and `backend/media/profiles/*` personal-looking files, and `local deployment/ADMIN_CREDENTIALS.md`, from the OneDrive-synced tree | Personal data and a credential in a cloud-synced folder |
 | ~~`StartingFive.tsx` sent revealed player names to `i.pravatar.cc` for placeholder faces~~ | Resolved 2026-10-16: it was rendered on every card flip; replaced by real photos via `PlayerPhoto` (cdn.nba.com, else Wikimedia Commons with credits at `/credits`, else a silhouette) |
 | Accept and file the Vercel and Supabase DPAs (dated copies) | Art 28 evidence |
-| Self-service "don't count my time on the site" switch (row 6c in RECORD_OF_PROCESSING.md); today an objection is handled by email and the operator deletes the `DailyActivity` rows | Art 21 objection to legitimate-interests processing |
+| Self-service "don't count my time on the site" switch (row 6c in RECORD_OF_PROCESSING.md) and the same for the game events (row 18, not collected yet); today an objection is handled by email and the operator deletes the `DailyActivity` rows, and for row 18 will delete the events of the account (by the user FK) plus every event sharing a `sid` with them (the events of someone who only played as a guest are not linked to an account). For both rows, nothing stops new rows being recorded after an objection | Art 21 objection to legitimate-interests processing |
 | Serve player photos from our own domain (copies in `public/`, credited as now, or a proxy) instead of the visitor's browser fetching `upload.wikimedia.org` | Every visitor's IP goes to a US third party without consent; disclosed and objectable (Privacy section 5, legitimate interests), but LG München I 3 O 17493/20 awarded damages for the same pattern with Google Fonts. Copies in the repo cost nothing; an image proxy (e.g. Vercel image optimisation) may cost money: ask first. **Owner decision 2026-10-26: not now; do it only if someone complains** |
 | Throttle or require login for the public photo endpoint | Scraping; weighed and left public for now (the photos are already public on leaderboards) |
 

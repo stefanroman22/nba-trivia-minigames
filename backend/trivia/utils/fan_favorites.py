@@ -5,7 +5,8 @@ Once a question has enough real correct guesses, its board is re-ranked from
 those live counts automatically — no manual step. The live counts are the
 anonymous roll-ups (CorrectAnswerStats, kept forever) plus the raw GuessLog
 rows above the roll-up watermark, so the 30-day GuessLog clean-up (which
-deletes only rows at or below the watermark) never shrinks a board.
+deletes only rows at or below the watermark) never shrinks a board. Only
+answers on the question's board count; stored rows are left as they are.
 """
 
 import json
@@ -45,9 +46,11 @@ def load_seed():
 
 def live_standings(q):
     """The question's answers re-ranked from real correct guesses, or None when
-    it has fewer than LIVE_STANDINGS_MIN_GUESSES samples. Read-only: returns new
-    answer dicts and never touches ``q`` or the database."""
-    counts = _correct_counts(q.qid)
+    it has fewer than LIVE_STANDINGS_MIN_GUESSES samples. Only guesses that exactly
+    match an answer on the question's board count (stored rows are left as they are).
+    Read-only: returns new answer dicts and never touches ``q`` or the database."""
+    on_board = {a.get("answer") for a in q.answers}
+    counts = {k: n for k, n in _correct_counts(q.qid).items() if k in on_board}
     total = sum(counts.values())
     if total < LIVE_STANDINGS_MIN_GUESSES:
         return None

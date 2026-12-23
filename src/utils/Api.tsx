@@ -52,12 +52,21 @@ function onRefreshed(result: RefreshResult | null, error?: Error) {
   }
 }
 
+// Blocked storage (the browser throws on access) reads as "no token": the visitor is a guest.
+function readToken(key: "accessToken" | "refreshToken"): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
 export function getAccessToken() {
-  return localStorage.getItem("accessToken");
+  return readToken("accessToken");
 }
 
 export function getRefreshToken() {
-  return localStorage.getItem("refreshToken");
+  return readToken("refreshToken");
 }
 
 export function setTokens(access: string, refresh: string) {

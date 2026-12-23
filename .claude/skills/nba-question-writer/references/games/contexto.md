@@ -10,7 +10,7 @@ whole playable pool); rank 1 wins. Solo plays today's day.
 | One question | one day: `{"secret_person_id": N, "day": "YYYY-MM-DD", "sim_version": 2}` |
 | Written by | the question writer picks the secret and the day; the ranking is computed |
 | Categories | none |
-| Difficulty | not served. Adding levels: `references/flow-difficulty.md` |
+| Difficulty | not served. One player a day for everyone, so levels do not fit |
 | Capacity | **runs out**: one question per day. `capacity` shows the days scheduled from today, the unbroken run, the first free day, and how many secrets are usable |
 | Minimum live | 30 **future** days (counted from today); below it the game is held back at publish |
 | Code | `backend/trivia/questions/games/contexto.py`, spec `specs/contexto.json`, gate `specs/contexto-similarity.json` |

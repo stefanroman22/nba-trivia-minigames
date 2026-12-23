@@ -1,0 +1,14 @@
+{
+  "24": {
+    "ids": ["GHSA-2345-6789-cfgh"],
+    "files": ["package-lock.json", "backend/requirements.txt", "backend/trivia/dynamic_data/players.py", "backend/trivia/views.py"],
+    "secretFiles": {},
+    "text": "- `backend/requirements.txt` — idna@3.4: advisory summary [medium, confidence 8, fp 0123456789abcdef]\n1. Upgrade idna from 3.4 to 3.15 or later in `backend/requirements.txt` (pin `idna>=3.15`)."
+  },
+  "37": {
+    "ids": ["GHSA-jmpq-rvwx-2345"],
+    "files": ["package-lock.json"],
+    "secretFiles": {},
+    "text": "- `package-lock.json` — semver: advisory summary [medium, confidence 8, fp 0123456789abcdef]"
+  }
+}

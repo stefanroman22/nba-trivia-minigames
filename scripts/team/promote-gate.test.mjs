@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync, renameSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, renameSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { commitsBetween } from "./promote-gate.mjs";
@@ -55,7 +55,7 @@ test("a clean worktree has no id", () => {
   try { assert.equal(worktreePatchId(r.dir), null); } finally { r.done(); }
 });
 
-test("commitsBetween reads trailers from the trailer block only, and file names as they are", () => {
+test("commitsBetween reads trailers from the trailer block only, and file names as they are", async () => {
   const r = repo();
   try {
     r.git("checkout", "-q", "-b", "dev");
@@ -71,7 +71,7 @@ test("commitsBetween reads trailers from the trailer block only, and file names 
     renameSync(join(r.dir, "backend/users/tokens.py"), join(r.dir, "backend/users/cookies.py"));
     r.write("backend/users/migrations/0017_café.py", "m = 1\n");
     r.commit("refactor: rename");
-    const [rename, prose, cleared] = commitsBetween(r.dir, "main", "dev");
+    const [rename, prose, cleared] = await commitsBetween(r.dir, "main", "dev");
     assert.deepEqual(cleared.trailers.length, 1);
     assert.deepEqual(prose.trailers, [], "a line in the middle of a message is not a trailer");
     assert.deepEqual(prose.files.sort(), ["backend/users/session_cookie.py", "src/c.ts"]);
@@ -83,7 +83,7 @@ test("commitsBetween reads trailers from the trailer block only, and file names 
   } finally { r.done(); }
 });
 
-test("a merge that changes a file itself is seen; a clean merge is not held against dev", () => {
+test("a merge that changes a file itself is seen; a clean merge is not held against dev", async () => {
   const r = repo();
   try {
     r.git("checkout", "-q", "-b", "dev");
@@ -95,7 +95,7 @@ test("a merge that changes a file itself is seen; a clean merge is not held agai
     r.commit("docs: note");
     r.git("checkout", "-q", "dev");
     r.git("merge", "-q", "--no-ff", "main", "-m", "back-merge main into dev");
-    const clean = commitsBetween(r.dir, "main", "dev");
+    const clean = await commitsBetween(r.dir, "main", "dev");
     assert.deepEqual(clean.find((c) => c.parents === 2).files, []);
     assert.equal(promotable(clean, { mode: "approved" }).eligible, true);
     // the same merge again, this time with an auth file edited inside it
@@ -103,7 +103,7 @@ test("a merge that changes a file itself is seen; a clean merge is not held agai
     r.git("merge", "-q", "--no-ff", "--no-commit", "main");
     r.write("backend/users/tokens.py", "x = 2\n");
     r.commit("back-merge main into dev");
-    const evil = commitsBetween(r.dir, "main", "dev");
+    const evil = await commitsBetween(r.dir, "main", "dev");
     const merge = evil.find((c) => c.parents === 2);
     assert.deepEqual(merge.files, ["backend/users/tokens.py"]);
     assert.equal(merge.patchId, null);
@@ -111,4 +111,13 @@ test("a merge that changes a file itself is seen; a clean merge is not held agai
     assert.equal(verdict.eligible, false);
     assert.match(verdict.blocking[0].why, /auth/);
   } finally { r.done(); }
+});
+
+test("every workflow step that runs the promote gate gives it the read-only advisory token", () => {
+  const dir = new URL("../../.github/workflows/", import.meta.url);
+  const runs = [];
+  for (const f of readdirSync(dir)) for (const step of readFileSync(new URL(f, dir), "utf8").split(/^ {6}- /m)) {
+    if (/^\s+node .*promote-gate\.mjs/m.test(step)) runs.push([f, step.includes("          SECURITY_ADVISORY_READ_TOKEN: ${{ secrets.SECURITY_ADVISORY_READ_TOKEN }}")]);
+  }
+  assert.deepEqual(runs, [["auto-promote.yml", true], ["dev-ci.yml", true]]);
 });

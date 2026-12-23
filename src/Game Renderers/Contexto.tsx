@@ -41,8 +41,8 @@ export interface ContextoProps {
    *  No "Play again": solo Contexto is once per day. */
   onClose?: () => void;
   /** Solo daily run: the Paris day the server claimed (MiniGame via renderGame; never passed online, so it
-   *  alone gates both). It turns on the end panel's Share result, and the board is saved under it after
-   *  every guess (utils/dailyResume.ts). */
+   *  alone gates all three). It turns on the end panel's Share result and streak line, and the board is
+   *  saved under it after every guess (utils/dailyResume.ts). */
   day?: string;
   /** Solo daily run resumed after a reload: the guessed player ids (as strings), in guess order. */
   resumeGuesses?: string[];
@@ -450,6 +450,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
               onClose={onClose}
               onShare={onShare}
               shareLabel={shareLabel}
+              streak={!!day}
             />
           }
         />

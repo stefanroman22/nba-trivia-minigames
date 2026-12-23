@@ -1543,24 +1543,27 @@ Consequences: engines cost about twice as much per token. Compare `fixCycles` an
 if fix rounds do not drop, the owner can move the default back. The CLI pin decides which version an alias means, so
 it is raised with every model release. Detail: `docs/team/PIPELINE.md` §14.
 
-## 2026-12-23 — Design: release gate (t-20261223-release-gate-no-release-goes-live)
-Context: promotion to main needed only lint, gitleaks and the security gate; the functional checks ran after the
-release. Commits also reach main by the ship skill's Target = main push, by PRs (ui-fix, relay) and by hand.
-Decision 1, shape: a reusable workflow `release-gate.yml` that dev-ci.yml calls, not jobs inside dev-ci.yml. The
-card's words are "a reusable job in dev-ci.yml"; jobs there could not be started by the ship flow's gate branch or by
-a PR to main, and a second copy of the jobs would drift. Alternative kept out: one gate per path.
-Decision 2, serial after the security gate. Starting the gate at dispatch, in parallel, would save 15 minutes, but
-the security gate can auto-fix dev, so the commit to test is known only when it ends; a parallel gate would then test
-a commit that is not released, or need a second run. The 25-minute target is reported, not promised.
-Decision 3, dry mode is the `ci-test/release-gate**` push only; no dry dispatch input, although the brief assumed
-one. A dispatch of dev-ci.yml is a real promotion: an extra input there is one more way to promote by mistake and
-could not be proven in a session that must never dispatch.
-Decision 4, each parallel job builds the app itself instead of sharing one build artifact: runner minutes are free
-on the public repo, wall-clock is the longest job either way, and a self-contained job can be re-run alone.
-Decision 5, fail closed and stricter than the card where it was silent: over 5 failing checks in a job means no
-retries (a broken login is not flakiness), and a pattern that ran nothing or a selected check that was skipped blocks.
-Decision 6, the status `release-gate/functional` is posted on every tested commit although nothing requires it yet:
-the ship skill waits for it, and it lets the owner make it a required status on main later with no code change. Until
-he does, a push or merge by hand is not gated; the design doc says so.
-Consequences: held for the owner (`.github/`, the ship skill). Two later tickets add an `upgrade` job and more check
-ids by editing `scripts/release-gate/lib/selection.mjs` only.
+## 2026-12-23 — Classify: Fan Favorites counts only on-board answers (t-20261222-fan-favorites-count-only-answers-on-the)
+Context: filter the live standings to the board's answer list, plus one record-of-processing line. The goal speaks of faked answers.
+Weighed: standard / risk low / no design round, against the security rule (abuse: risk high, fable design round).
+Decision: standard, backend, risk low, sonnet, no design round. It is a bounded statistics filter on anonymous counts: no auth,
+permissions, account or throttle code changes, and no stored data is rewritten.
+Consequences: still held for the owner at review because of docs/legal. A change that limits who may log answers, or how often, is security work.
+
+## 2026-12-23 — Classify: Difficulty T4 code part, `bands` map in the question index (t-20261207-difficulty-t4-code-part-question-levels)
+Context: backend publisher plus one frontend picker; the card names its files and `docs/games/DIFFICULTY_PLAN.md` already holds the design.
+Weighed: standard / no design round, against hard with a design round (the multi-area rule).
+Decision: standard, backend + frontend + data, risk high (data pipeline), opus, sonnet plan, no design round. The design exists
+and nothing is regenerated or published; the relay already ignores unknown index keys, so multiplayer is not an area.
+Consequences: held for the owner at review if it touches `data_pipeline/`. A needed relay change stops the card.
+
+## 2026-12-23 — Classify: held guest-streak card, owner changes (card daily-streak-for-guests-too)
+Context: held card sent back with "start the home line with the streak count"; steps 1-11 are built. What remains is that
+line, its ui-check scenario, and the hold's open points, including the legal version bump (`legal.ts` +
+`consent.py TERMS_VERSION`), so the card modifies frontend and backend.
+Weighed: needsDesignRound true (rubric: multi-area) vs false (the backend part is one version constant kept equal to
+`legal.ts`, the steps are already named, the work is built).
+Decision: false; standard, risk high (session-token reads in `Api.tsx`, consent version), engine opus.
+Consequences: a held card whose second area is only a paired constant needs no design round.
+Later the same day: dev gained the unpublished legal version 2026-12-22.1, so this card's own bump was dropped and the
+streak row ships inside that version.

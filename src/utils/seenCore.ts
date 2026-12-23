@@ -130,7 +130,8 @@ export function sampleUnseen<T>(
  * Deal `n` items of a pool game with no repeats: sampleUnseen over the stored set, a reset when fewer
  * than n unseen remain, and the deal marked seen. `complete` = `pool` is the whole pool (then ids no
  * longer in it are pruned first); a partial pool must hold at least n unseen (gameData.ts loads chunks
- * until it does or the pool is complete).
+ * until it does or the pool is complete). `pool` may be one slice of the game's `whole` pool (a difficulty
+ * band): ids are pruned against the whole, and an exhausted slice resets only its own ids.
  */
 export function dealUnseen<T>(
   game: string,
@@ -139,12 +140,13 @@ export function dealUnseen<T>(
   idOf: (item: T) => string,
   complete = true,
   rand: () => number = Math.random,
+  whole: readonly T[] = pool,
 ): T[] {
-  const seen = complete ? pruneSeen(game, pool.map(idOf)) : loadSeen(game);
+  const seen = complete ? pruneSeen(game, whole.map(idOf)) : loadSeen(game);
   let unseen = 0;
   for (const item of pool) if (!seen.has(idOf(item))) unseen++;
   const picked = sampleUnseen(pool, n, idOf, seen, rand);
-  if (unseen < n) resetSeen(game);
+  if (unseen < n) resetSeen(game, whole === pool ? undefined : new Set(pool.map(idOf)));
   markSeen(game, picked.map(idOf));
   return picked;
 }

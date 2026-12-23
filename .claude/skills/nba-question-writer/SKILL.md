@@ -1,6 +1,6 @@
 ---
 name: nba-question-writer
-description: Use when Stefan asks to write, add, generate, expand, replace or fix questions, boards, puzzles or answers for a Swish Quest game (Tic-Tac-Toe, Career Path, Who Are Ya, Contexto, Fan Favorites, Who Would Win, Connections, Guess the MVP, Series Winner, Starting Five, Name the Logo, Wordle), asks how many more a game can take, or asks to add Easy / Medium / Hard difficulty to a game or to label existing questions by difficulty.
+description: Use when Stefan asks to write, add, generate, expand, replace or fix questions, boards, puzzles or answers for a Swish Quest game (Tic-Tac-Toe, Career Path, Who Are Ya, Contexto, Fan Favorites, Who Would Win, Connections, Guess the MVP, Series Winner, Starting Five, Name the Logo, Wordle), or asks how many more a game can take. For giving a game Easy / Medium / Hard levels, or checking its difficulty rules, use assign-difficulty.
 ---
 
 # NBA question writer
@@ -20,7 +20,7 @@ is live.
 | Stefan wants | Do |
 |---|---|
 | New questions for a game (one or many), or a question fixed | the **write flow** below |
-| Easy / Medium / Hard for a game that has none, new examples for a level, or existing questions labeled | `references/flow-difficulty.md` |
+| Easy / Medium / Hard for a game that has none, existing questions labeled, or difficulty rules checked or refined | the `assign-difficulty` skill |
 | "How many more can we make?" | step 0 of the write flow, then stop |
 
 ## Rules that hold in every step
@@ -37,7 +37,8 @@ is live.
    it with zero rejected spellings (`references/answers.md`).
 5. **Facts come from sources, never memory** (`references/fact-checking.md`).
 6. **Labels are yours.** Once a difficulty guide exists you label questions yourself, with a reason
-   from the guide. You never ask Stefan which level a question is.
+   from the guide. While writing questions you do not ask Stefan which level one is; when the guide
+   does not decide it, that is a finding for the `assign-difficulty` skill.
 7. **Live only on Stefan's go,** given in this session after he saw the final questions
    (`references/production.md`). No pending queue, no Checker, nothing scheduled.
 
@@ -60,7 +61,7 @@ ask which.
 - The game has categories and he named none: ask which, listing them.
 - The game serves difficulty and he named no level: ask which.
 - He named a level for a game with no difficulty guide yet: tell him the game has no Easy / Medium / Hard
-  and ask whether to set it up first (`references/flow-difficulty.md`), or write without a level.
+  and ask whether to set it up first (the `assign-difficulty` skill), or write without a level.
 - **What he asked for is not exactly a category or level the guides define** ("90s Bulls", "tricky ones",
   "about big men", "hard" with no guide): ask for examples. Use the template below, then write back the
   pattern you took from them in two or three lines and ask him to confirm it before going on.

@@ -1,0 +1,13 @@
+/* Home-page policy-change bar (components/LegalChangeNotice.tsx): in normal flow, above the hero. */
+.legal-notice {
+  margin-top: 16px;
+  padding: 10px 16px;
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.legal-notice p { margin: 0; }
+.legal-notice a { white-space: nowrap; }

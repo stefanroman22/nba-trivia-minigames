@@ -113,6 +113,26 @@ for (let i = 1; i < EXPECTED.playoff.length / 5; i++) dealtIds.push(...(await gd
 check(`seen: ${EXPECTED.playoff.length / 5} deals of 5 cover all ${EXPECTED.playoff.length} series with no repeat`, new Set(dealtIds).size === EXPECTED.playoff.length, `${new Set(dealtIds).size} distinct`);
 const afterExhaustion = await gd.fetchGameRows("playoff", 5, Math.random, seenPlayoff);
 check("seen: the pool exhausted, the next deal resets and still deals 5", afterExhaustion.length === 5 && new Set(afterExhaustion.map((r) => r.match_id)).size === 5);
+
+// Difficulty of a pool game (Series Winner): `inBand` limits the deal and its no-repeats to one band, more chunks
+// load only when needed, and an exhausted band resets only its own ids.
+store.clear();
+gd = await load();
+const levelOf = (r) => (Number(r.match_id.slice(0, 4)) % 3 === 0 ? "hard" : "easy");
+const bandOf = (level) => ({ ...seenPlayoff, inBand: (r) => levelOf(r) === level });
+const hardIds = EXPECTED.playoff.filter((r) => levelOf(r) === "hard").map((r) => r.match_id);
+const deal = async (level) => (await gd.fetchGameRows("playoff", 5, Math.random, bandOf(level))).map((r) => r.match_id);
+const seenIds = () => new Set(JSON.parse(store.get("seen:series-winner") ?? "[]"));
+const easyDeal = await deal("easy");
+const hardDealt = [];
+for (let i = 0; i < Math.floor(hardIds.length / 5); i++) hardDealt.push(...(await deal("hard")));
+check("band: every deal stays in its band, no repeat until it runs out",
+  hardIds.length >= 10 && hardDealt.every((id) => hardIds.includes(id)) && new Set(hardDealt).size === hardDealt.length, `${hardDealt.length} of ${hardIds.length}`);
+for (let i = 0; i < 2; i++) await deal("hard");
+check("band: an exhausted band resets only itself", easyDeal.every((id) => seenIds().has(id)) && hardIds.some((id) => !seenIds().has(id)));
+check("band: a level with no row deals from every row",
+  (await gd.fetchGameRows("playoff", 5, Math.random, { ...seenPlayoff, inBand: () => false })).length === 5);
+
 const logos = [];
 for (let i = 0; i < 6; i++) logos.push(...(await gd.fetchGameRows("name-logo", 5, Math.random, { game: "name-logo", idOf: (r) => String(r.team_id) })).map((r) => r.team_id));
 check("seen: six Name the Logo games show all 30 logos once (single-file game)", new Set(logos).size === 30);
@@ -308,6 +328,62 @@ for (let i = 0; i < 40; i++) if (!["m1", "m2"].includes(gd.pickQuestion("superdr
 check("difficulty: pickQuestion narrows an untracked game's pick to the band too", inBand);
 check("difficulty: pickQuestion without a difficulty is unchanged (picks across all items)",
   gd.pickQuestion("superdraft", bandIndex, () => 0.99) === "h1" && gd.pickQuestion("superdraft", bandIndex, () => 0) === "e1");
+
+// The index's `bands` map (qid -> level): it decides the band, item[1] does not; an empty band is never
+// filled from another band, nor from the store.
+const bandsOf = (...levels) => Object.fromEntries(tttIndex.items.map(([qid], i) => [qid, levels[i]]));
+const conflicting = { ...labeled(["hard", "easy", "easy"]), bands: bandsOf("easy", "hard", "hard") };
+const expectedBand = { easy: ["ttt-0001"], hard: ["ttt-0002", "ttt-0003"] };
+const bandsMisses = [];
+qserver.overlay[tttIndexPath] = conflicting;
+store.clear();
+qs = await loadQ();
+for (const [level, qids] of Object.entries(expectedBand)) {
+  for (let i = 0; i < 6; i++) {
+    const picked = gd.pickQuestion("tictactoe", conflicting, Math.random, undefined, level);
+    const fetched = qidOf(await qs.fetchQuestion("tictactoe", undefined, level));
+    if (!qids.includes(picked)) bandsMisses.push(`pick ${level}: ${picked}`);
+    if (!qids.includes(fetched)) bandsMisses.push(`fetch ${level}: ${fetched}`);
+  }
+}
+check("difficulty: bands map wins over item[1]", bandsMisses.length === 0, bandsMisses.join(", "));
+const weightedItems = { items: [["c1", 1], ["c2", 3], ["c3", 2]] };
+const noBands = new Set();
+for (const r of [0, 0.5, 0.99]) noBands.add(gd.pickQuestion("career-path", weightedItems, () => r, undefined, "easy"));
+qserver.overlay[tttIndexPath] = labeled(["hard", "hard", "hard"]);
+store.clear();
+qs = await loadQ();
+const noBandsFetched = new Set();
+for (let i = 0; i < 3; i++) noBandsFetched.add(qidOf(await qs.fetchQuestion("tictactoe", undefined, "easy")));
+check("difficulty: an index without bands deals from all", noBands.size === 3 && noBandsFetched.size === 3 && !noBandsFetched.has(undefined),
+  `${[...noBands].join(", ")} / ${[...noBandsFetched].join(", ")}`);
+// The store has a Tic-Tac-Toe board to give: an Easy play must not reach it.
+const storeManifest = qserver.overlay["store/questions/manifest.json"];
+storeManifest.games.tictactoe = { index: `${qserver.base}/store/ttt/index.json`, count: 1 };
+qserver.overlay["store/ttt/index.json"] = { schema: 1, game: "tictactoe", version: "s", dataset: { players: "s" }, items: [["ttt-store", "hard"]] };
+qserver.overlay["store/ttt/ttt-store.json"] = { schema: 1, game: "tictactoe", qid: "ttt-store" };
+qserver.overlay[tttIndexPath] = { ...labeled(["easy", "hard", "hard"]), bands: bandsOf("medium", "hard", "hard") };
+store.clear();
+qs = await loadQ();
+qserver.log.length = 0;
+const emptyBand = await qs.fetchQuestion("tictactoe", undefined, "easy");
+check("difficulty: a bands map with no board of the chosen level fails, no other level and no store request",
+  emptyBand.success === false && !qserver.log.some((p) => p.startsWith("store/")) && !store.has("seen:tictactoe"),
+  `${JSON.stringify(emptyBand).slice(0, 120)} / ${qserver.log.join(", ")}`);
+const mediumBand = qidOf(await qs.fetchQuestion("tictactoe", undefined, "medium"));
+check("difficulty: the levels that index does have still deal", mediumBand === "ttt-0001", mediumBand);
+// Control: with the data host's manifest gone the same store does serve that board, so the check above can fail.
+qserver.overlay["manifest.json"] = 404;
+store.clear();
+qs = await loadQ();
+const quietWarn = console.warn;
+console.warn = () => {};
+const storeControl = qidOf(await qs.fetchQuestion("tictactoe", undefined, "hard"));
+console.warn = quietWarn;
+check("difficulty: the store would have served its board (control)", storeControl === "ttt-store", storeControl);
+delete qserver.overlay["manifest.json"];
+delete qserver.overlay[tttIndexPath];
+delete storeManifest.games.tictactoe;
 store.clear();
 
 // Fallbacks to the Supabase store.

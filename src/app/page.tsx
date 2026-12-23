@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Landpage from "../views/Landpage";
+import LegalChangeNotice from "../components/LegalChangeNotice";
 import JsonLd from "../components/JsonLd";
 import AdsLoader from "../components/AdsLoader";
 import { ADS_ENABLED, ADSENSE_PUB_ID } from "../configurations/ads";
@@ -14,6 +15,10 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
   openGraph: { type: "website", siteName: SITE_NAME, locale: "en_US", url: "/", title: SITE_TITLE, description: SITE_DESCRIPTION },
 };
+
+// Hourly, so LegalChangeNotice (it compares today with fixed dates) appears and disappears without a new build
+// while the page stays cached.
+export const revalidate = 3600;
 
 /** Site name, organisation and the list of games (Search Central: site names, Organization, ItemList).
  *  The old brand lives only in Organization.alternateName (never WebSite.alternateName). */
@@ -41,7 +46,7 @@ export default function HomePage() {
   return (
     <>
       <JsonLd data={homeJsonLd} />
-      <Landpage />
+      <Landpage notice={<LegalChangeNotice />} />
       {/* The AdSense tag, on the pages with ad slots only; nothing at all while ads are off. */}
       {ADS_ENABLED && ADSENSE_PUB_ID ? <AdsLoader pubId={ADSENSE_PUB_ID} /> : null}
     </>

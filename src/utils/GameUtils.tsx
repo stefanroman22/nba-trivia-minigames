@@ -146,7 +146,12 @@ export const games: Game[] = [
     urlPath: "/series-winner",
     pointsPerCorrect: 20,
     maxPoints: 100,
-    fetchData: () => fetchGamePool("playoff", 5),
+    difficulties: [
+      { key: "easy", label: "Easy" },
+      { key: "medium", label: "Medium" },
+      { key: "hard", label: "Hard" },
+    ],
+    fetchData: (opts) => fetchGamePool("playoff", 5, opts?.difficulty),
     handleError: handleErrorDefault,
   },
   {

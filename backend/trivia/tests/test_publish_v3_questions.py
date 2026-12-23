@@ -31,9 +31,9 @@ from trivia.data_pipeline.publish_v3 import (
     publish,
     same_rows,
 )
-from trivia.models import FactoryRun, Question
+from trivia.models import FactoryRun, Question, QuestionLabel
 from trivia.questions import runner
-from trivia.questions.snapshot import build_names, write_snapshot
+from trivia.questions.snapshot import write_snapshot
 from trivia.tests.questions_fixture import fixture_dataset
 
 DAY = datetime.datetime(2026, 10, 2, 9, 0, tzinfo=datetime.timezone.utc)
@@ -63,10 +63,12 @@ def _load(out_dir, name):
 
 
 def _rows(per_game, ds):
-    rows = {slug: [publish_v3.question_row(q, i, m, ds.version) for q, i, m in kept]
-            for slug, kept in per_game.items()}
-    rows[QNAMES_GAME] = build_names(ds.playable)
-    return rows
+    builders = publish_v3.question_builders(per_game, ds)
+    return {slug: builders[slug]() for slug in (*per_game, QNAMES_GAME)}
+
+
+def _label(qid, game, difficulty):
+    QuestionLabel.objects.create(question=Question.objects.get(game=game, qid=qid), difficulty=difficulty)
 
 
 def _builders(rows_by_game):
@@ -212,6 +214,50 @@ class StabilityTests(QuestionsTestCase):
             build_games(["career-path"], _builders({"career-path": rows}))
         with self.assertRaises(PublishError):
             build_games(["career-path"], _builders({"career-path": []}))
+
+
+class BandsTests(QuestionsTestCase):
+    """The index's ``bands`` map: each question's level, outside the question payload."""
+
+    def test_bands_survive_the_snapshot_and_the_v3_round_trip(self):
+        games = ["tictactoe", "career-path"]
+        first = self.maintain(games)  # newly generated rows: no QuestionLabel yet
+        unlabeled = encode_game("career-path", _rows(first, self.ds)["career-path"])
+        self.assertNotIn("bands", json.loads(unlabeled.files[unlabeled.entry["index"]]))
+        boards = [qid for qid, _, _ in first["tictactoe"]]
+        self.assertEqual(len(boards), 3)
+        _label(boards[0], "tictactoe", "easy")
+        _label(boards[1], "tictactoe", "medium")
+        career = first["career-path"][0][0]
+        _label(career, "career-path", "medium")
+        expected = {"tictactoe": {boards[0]: "easy", boards[1]: "medium", boards[2]: "hard"},
+                    "career-path": {career: "medium"}}
+
+        per_game = self.maintain(games)
+        rows = _rows(per_game, self.ds)
+        snap = os.path.join(self.tmp, "snapshot")
+        write_snapshot(snap, "2026-10-02.1", self.ds.version, per_game, rows[QNAMES_GAME])
+        self._publish("v3", rows)
+        out = os.path.join(self.tmp, "v3")
+        manifest = _load(out, "manifest.json")
+        for slug in games:
+            entry = manifest["games"][slug]
+            index = _load(out, entry["index"])
+            self.assertEqual(_load(snap, f"{slug}/index.json")["bands"], expected[slug], slug)
+            self.assertEqual(index["bands"], expected[slug], slug)
+            decoded = decode_game(entry, _read_dir(out))
+            self.assertEqual({r["qid"]: r["band"] for r in decoded if "band" in r}, expected[slug], slug)
+            for qid, sha12 in index["files"].items():
+                self.assertNotIn("band", _load(out, f"{slug}/{qid}.{sha12}.json"))
+        # The level is not part of a payload: labeling renames no question file.
+        files = _load(out, manifest["games"]["career-path"]["index"])["files"]
+        before = json.loads(unlabeled.files[unlabeled.entry["index"]])["files"]
+        self.assertEqual({q: files[q] for q in before}, before)
+        # Career Path's item[1] stays the pick weight; Tic-Tac-Toe's stays the level.
+        weights = dict(_load(out, manifest["games"]["career-path"]["index"])["items"])
+        self.assertEqual({q: weights[q] for q, _, _ in first["career-path"]},
+                         {q: item[1] for q, item, _ in first["career-path"]})
+        self.assertEqual(dict(_load(out, manifest["games"]["tictactoe"]["index"])["items"]), expected["tictactoe"])
 
 
 class UnchangedDetectionTests(QuestionsTestCase):
@@ -466,6 +512,15 @@ class CommandTests(QuestionsTestCase):
                 self._call("--games", "career-path,mvps")
         self.assertFalse(os.path.exists(self.out))
         self.assertEqual(Question.objects.count(), 0)
+
+    def test_a_dry_run_tictactoe_index_has_three_levels(self):
+        boards = [qid for qid, _, _ in self.maintain(["tictactoe"])["tictactoe"]]
+        _label(boards[0], "tictactoe", "easy")
+        _label(boards[1], "tictactoe", "medium")
+        self._call("--games", "tictactoe", "--no-commit")  # --dry-run writes no folder to read
+        index = _load(self.out, _load(self.out, "manifest.json")["games"]["tictactoe"]["index"])
+        self.assertEqual(sorted(index["bands"]), sorted(boards))
+        self.assertEqual(set(index["bands"].values()), {"easy", "medium", "hard"})
 
     def test_no_commit_writes_the_folder_and_rolls_the_db_back(self):
         self._call("--games", "career-path", "--no-commit")

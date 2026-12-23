@@ -14,10 +14,11 @@ export type DailyLockGame = (typeof DAILY_LOCK_GAMES)[number];
 export const isDailyLockGame = (id: string | undefined): id is DailyLockGame =>
   (DAILY_LOCK_GAMES as readonly string[]).includes(id ?? "");
 
-/** Per-game copy: the short name on the home-card countdown, and what resets at Paris midnight. */
-export const DAILY_COPY: Record<DailyLockGame, { short: string; puzzle: string; full: string }> = {
-  wordle: { short: "Wordle", puzzle: "word", full: "NBA Wordle" },
-  contexto: { short: "Contexto", puzzle: "secret player", full: "LeContexto" },
+/** Per-game copy: the short name on the home-card countdown, what resets at Paris midnight, the full
+ *  name, and the name after "Today's" in the home page's streak line. */
+export const DAILY_COPY: Record<DailyLockGame, { short: string; puzzle: string; full: string; todays: string }> = {
+  wordle: { short: "Wordle", puzzle: "word", full: "NBA Wordle", todays: "Wordle" },
+  contexto: { short: "Contexto", puzzle: "secret player", full: "LeContexto", todays: "LeContexto" },
 };
 
 // A stable per-browser id, independent of the login token: it lives under its

@@ -4,5 +4,9 @@ import NoPageFound from "../../views/NoPageFound";
 export const metadata: Metadata = { title: "Coming soon", robots: { index: false, follow: false } };
 
 export default function ComingSoonPage() {
-  return <NoPageFound variant="coming-soon" />;
+  return (
+    <main>
+      <NoPageFound variant="coming-soon" />
+    </main>
+  );
 }

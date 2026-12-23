@@ -1,0 +1,55 @@
+/* Owner's series labeling page (views/SeriesLabeler.tsx): tokens from theme.css. */
+.sl { max-width: 640px; margin: 0 auto; padding: 24px 16px 64px; display: flex; flex-direction: column; gap: 20px; }
+.sl-title { margin: 0; font-size: 26px; line-height: 1.2; text-wrap: balance; }
+.sl-subtitle { margin: 0; font-size: 18px; }
+.sl-lead { margin: 8px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+
+.sl-progress { display: flex; flex-direction: column; gap: 8px; }
+.sl-progress-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 600; }
+.sl-progress-row .btn { flex: none; }
+.sl-track { height: 6px; border-radius: 999px; background: var(--surface3); overflow: hidden; }
+.sl-fill { height: 100%; background: var(--brand); transform-origin: left center; transition: transform 0.35s var(--ease-out); }
+.sl-hint { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.sl-manual { height: auto; padding: 10px; font-size: 12px; }
+
+.sl-card { display: flex; flex-direction: column; gap: 14px; padding: 18px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); scroll-margin: 90px; }
+.sl-eyebrow { margin: 0; text-align: center; color: var(--brand); font-size: 14px; font-weight: 700; }
+.sl-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sl-team { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 10px; border-radius: 12px; background: var(--surface2); }
+.sl-team-name { min-height: 3.75em; font-size: 15px; line-height: 1.25; text-align: center; }
+.sl-levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sl-level { min-width: 0; min-height: 52px; padding: 0 6px; }
+.sl-level--easy { --lv: var(--good); --lv-soft: var(--good-soft); }
+.sl-level--medium { --lv: var(--brand); --lv-soft: var(--brand-soft); }
+.sl-level--hard { --lv: var(--bad); --lv-soft: var(--bad-soft); }
+.sl-level.is-on, .sl-mini.is-on { border-color: var(--lv); background: var(--lv-soft); color: var(--text); }
+.sl-mini.is-rule { border-color: var(--lv); color: var(--text); }
+.sl-rule { margin: 0; text-align: center; font-size: 13.5px; color: var(--muted); }
+.sl-link { min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--text); font-size: 13.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.sl-link:disabled { color: var(--muted); opacity: 0.5; cursor: default; }
+.sl-result { align-self: center; margin: -6px 0; }
+.sl-nav { display: flex; align-items: center; justify-content: space-between; }
+.sl-keys { color: var(--muted); font-size: 12px; }
+@media (hover: none) { .sl-keys { display: none; } }
+
+.sl-browse { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.sl-tabs { --seg-thumb-bg: var(--brand-deep); display: flex; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface2); overflow-x: auto; }
+.sl-tab { flex: 1; min-height: 38px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.sl-tab.is-active { color: #fff; }
+.sl-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sl-filters > :first-child { grid-column: 1 / -1; }
+.sl-list { margin: 0; padding: 0; list-style: none; }
+.sl-row { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+.sl-row.is-current { background: var(--brand-soft); }
+.sl-row-open { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 0; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
+.sl-row-meta { color: var(--muted); font-size: 12px; }
+.sl-row-teams { font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+.sl-row-levels { flex: none; display: flex; gap: 6px; }
+.sl-mini { width: 40px; height: 44px; border: 1px solid var(--line2); border-radius: 9px; background: var(--surface2); color: var(--muted); font-size: 13px; font-weight: 700; cursor: pointer; transition: background-color 0.2s, border-color 0.2s, color 0.2s; }
+.sl-empty { margin: 0; padding: 16px 0; color: var(--muted); font-size: 14px; text-align: center; }
+
+@media (min-width: 640px) {
+  .sl-team-name { min-height: 2.5em; }
+  .sl-filters { grid-template-columns: 1.4fr 1fr 1.2fr; }
+  .sl-filters > :first-child { grid-column: auto; }
+}

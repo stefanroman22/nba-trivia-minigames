@@ -10,7 +10,7 @@ per game), the draft line on the last card, and types who it is.
 | One question | one player: `{"person_id": N}` |
 | Written by | the question writer picks the player; the cards come from the dataset |
 | Categories | none |
-| Difficulty | not served (internal score only). Adding levels: `references/flow-difficulty.md` |
+| Difficulty | not served (internal score only). Adding levels: the `assign-difficulty` skill |
 | Capacity | eligible players (685 on the 2026-10 dataset) minus any already used in any status: `capacity` lists the best-known unused ones |
 | Minimum live | 50 (spec) |
 | Code | `backend/trivia/questions/games/career_path.py`, spec `specs/career-path.json`, renderer `src/Game Renderers/CareerPath.tsx` |

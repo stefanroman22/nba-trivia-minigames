@@ -43,8 +43,10 @@ characters", "no word-count target"), so a card cites the threshold as ours and 
 ## OP-05 Content (area 5)
 - A short visible section under each game, written for players: how to play, the rules, how points work, one example
   round, a tip. Original, accurate help a player would read; first-hand detail about the game.
-- Google sets no word-count target; 150-300 genuinely useful words per game is usually enough. Visible, not behind a
-  tab or a modal (the "How to play" modal's text is not in the server HTML).
+- Google sets no word-count target; 150-300 genuinely useful words per game is usually enough. In the server HTML,
+  never only in a modal (its text is not in the server HTML). The section is one closed `<details>` row the player
+  opens (`HowToPlay.tsx`, owner 2026-12-23): not a finding, Google's spam policies allow accordions
+  (https://developers.google.com/search/docs/essentials/spam-policies).
 - Dislikes: text written for Google ("best NBA game NBA trivia free"), the same paragraph on every page, AI filler.
 - Today's gap: about 10 unique words per game page; the rest is the shared game menu, so Google sees near-identical
   pages (the "Crawled - currently not indexed" risk of phase 1).

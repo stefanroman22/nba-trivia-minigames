@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Auto-promote gate (docs/team/PIPELINE.md §17): may what dev holds go to main without Stefan?
 // Yes only when .claude/team/config.json ownerGate.autoPromote is "approved" and every commit main lacks was cleared:
-// it carries an `Owner-Review:` trailer whose patch id is the commit's own (or it touches only docs). One commit
-// without it (a PR merged in a session with the owner, a change to an owner-only surface, a merge that changed
+// it carries an `Owner-Review:` trailer whose patch id is the commit's own (or it touches only docs). A cleared commit
+// on an owner-only surface must also prove its clearing class again, here, from its own diff (lib/clear-classes.mjs)
+// and from the private advisory its `Security-Advisory:` trailer names. One commit
+// without that (a PR merged in a session with the owner, a change to an owner-only surface, a merge that changed
 // something itself) keeps everything on dev until Stefan promotes by hand, which is the kill switch too.
 // Prints { eligible, why, mode, head, commits, blocking[] }; with --github-output also writes eligible=<bool>,
 // head=<sha> for a workflow.
@@ -12,7 +14,9 @@ import { appendFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ROOT, loadConfig } from "../lib/team-config.mjs";
-import { promotable, TRAILER_KEY } from "./lib/owner-rules.mjs";
+import { ownerOnlyHits, promotable, TRAILER_KEY } from "./lib/owner-rules.mjs";
+import { EMPTY_TREE, fileChanges } from "./lib/diff-read.mjs";
+import { ADVISORY_KEY, advisoryLine, findingScope } from "./lib/finding-scope.mjs";
 import { commitPatchId } from "./lib/patch-id.mjs";
 
 // File names exactly as they are in the tree: no quoting of non-ASCII names, no rename folding (a rename lists the
@@ -21,24 +25,32 @@ const NAME_FLAGS = ["--name-only", "--no-renames", "-z"];
 const names = (out) => out.split("\0").map((s) => s.trim()).filter(Boolean);
 
 /**
- * The commits of from..to as [{ sha, subject, parents, trailers, patchId, files }]. Each field comes from its own git
- * call. A merge commit's files are the ones it changed itself (git's remerge diff: a conflict resolution, an edit made
+ * The commits of from..to as [{ sha, subject, parents, trailers, patchId, files, changes, scope }]. Each field
+ * comes from its own git call. A merge commit's files are the ones it changed itself (git's remerge diff: a conflict resolution, an edit made
  * inside the merge), not what it brought in, and it has no patch id: nothing can clear such a merge but Stefan.
- * @param {string} repo
+ * changes: the diff lines of every other commit; scope: the advisories a commit on an owner-only surface names.
+ * @param {string} repo  @param {{ readScope?: typeof findingScope }} [o] readScope: injected by tests
  */
-export function commitsBetween(repo, from, to) {
+export async function commitsBetween(repo, from, to, { readScope = findingScope } = {}) {
   const git = (...a) => execFileSync("git", ["-C", repo, "-c", "core.quotePath=false", ...a], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
   const shas = git("rev-list", `${from}..${to}`).split(/\r?\n/).filter(Boolean);
-  return shas.map((sha) => {
+  const out = [];
+  for (const sha of shas) {
     const parents = git("show", "-s", "--format=%P", sha).trim().split(" ").filter(Boolean).length;
     const subject = git("show", "-s", "--format=%s", sha).trim();
-    const trailers = git("show", "-s", `--format=%(trailers:key=${TRAILER_KEY},valueonly,unfold)`, sha).split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    const trailer = (key) => git("show", "-s", `--format=%(trailers:key=${key},valueonly,unfold)`, sha).split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    const trailers = trailer(TRAILER_KEY);
     const merge = parents >= 2;
     const files = merge
       ? names(git("show", "--remerge-diff", "--format=", ...NAME_FLAGS, sha))
       : names(git("diff-tree", "-r", "--root", "--no-commit-id", ...NAME_FLAGS, sha));
-    return { sha, subject, parents, trailers, patchId: merge ? null : commitPatchId(repo, sha), files };
-  });
+    if (merge) { out.push({ sha, subject, parents, trailers, patchId: null, files }); continue; }
+    const owned = ownerOnlyHits(files).flatMap((h) => h.files);
+    const changes = fileChanges(repo, parents ? `${sha}^` : EMPTY_TREE, sha, { blobs: owned });
+    const scope = owned.length ? await readScope(trailer(ADVISORY_KEY).map(advisoryLine).join("\n")) : null;
+    out.push({ sha, subject, parents, trailers, patchId: commitPatchId(repo, sha), files, changes, scope });
+  }
+  return out;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -49,7 +61,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   let result, commits = [], headSha = "";
   try {
     headSha = execFileSync("git", ["-C", ROOT, "rev-parse", "--verify", `${head}^{commit}`], { encoding: "utf8" }).trim();
-    commits = commitsBetween(ROOT, base, headSha);
+    commits = await commitsBetween(ROOT, base, headSha);
     result = promotable(commits, { mode });
   } catch (e) {
     result = { eligible: false, why: `could not read ${base}..${head}: ${String(e.message).split("\n")[0]}`, blocking: [] };

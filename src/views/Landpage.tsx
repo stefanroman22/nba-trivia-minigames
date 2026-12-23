@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useNavigate } from "../hooks/useNavigate";
 import { useSelector } from "react-redux";
 import { AnimatePresence, motion } from "framer-motion";
@@ -11,15 +11,18 @@ import Navigation from "../components/Navigation";
 import UserProfile from "../components/UserProfile";
 import Leaderboard from "../components/Leaderboard";
 import GuestPanel from "../components/GuestPanel";
+import { StreakDays } from "../components/DailyStreakLine";
 import Reveal from "../components/motion/Reveal";
 import AdSlot from "../components/ads/AdSlot";
+import AutoHeight from "../components/motion/AutoHeight";
 import SwapText from "../components/motion/SwapText";
 import { reducedFade, swap } from "../motion/variants";
 import { useReducedMotionSafe } from "../hooks/useReducedMotionSafe";
 import { Button, GameTile, SectionHeader, Field } from "../components/ui";
 import { useModal } from "../context/ModalContext";
 import { useDailyCardState } from "../hooks/useDailyCardState";
-import { isDailyLockGame } from "../utils/wordleDaily";
+import { useDailyStreak } from "../hooks/useDailyStreak";
+import { DAILY_COPY, isDailyLockGame } from "../utils/wordleDaily";
 import { useLoginReveal } from "../hooks/useLoginReveal";
 import { scrollToSection } from "../utils/ScrolllToSection";
 import type { RootState } from "../store";
@@ -39,7 +42,8 @@ const readHasSession = () => {
 };
 const serverHasSession = () => null;
 
-const Landpage = () => {
+/** `notice`: server-rendered bar above the hero (LegalChangeNotice), passed in so it stays a server component. */
+const Landpage = ({ notice }: { notice?: ReactNode }) => {
   const navigate = useNavigate();
   // Opacity-only swap under reduced motion; null (pre-hydration) counts as not reduced (UI-20).
   const swapVariants = useReducedMotionSafe() ? reducedFade : swap;
@@ -53,6 +57,9 @@ const Landpage = () => {
   const { open } = useModal();
   const [query, setQuery] = useState("");
   const dailyCards = useDailyCardState();
+  // A player with a streak and a daily left today gets one line: the streak, then the daily still open.
+  const { count: streak } = useDailyStreak();
+  const openDaily = streak > 0 ? dailyCards.openDaily : null;
 
   // Navigation.tsx routes cross-page "Games"/"Leaderboard" taps to "/#<section>"
   // so the section is deep-linkable. Next scrolls to it on mount while the
@@ -95,6 +102,7 @@ const Landpage = () => {
       <Navigation type="full" />
 
       <main className="page">
+        {notice}
         {/* ===== HERO ===== */}
         <section id="play" className="hero">
           <div className="hero-grain" aria-hidden="true" />
@@ -138,21 +146,35 @@ const Landpage = () => {
                 </SwapText>
               </Button>
             </motion.div>
-            <motion.div className="hero-stats" initial={{ y: 14 }} animate={{ y: 0 }} transition={{ duration: 0.4, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}>
-              <div className="hero-stat">
-                <span className="tnum font-display hero-stat-num" style={{ color: "var(--brand)" }}>{playableCount}</span>
-                <span className="hero-stat-lbl">GAMES</span>
-              </div>
-              {user && (
-                <>
-                  <div className="hero-stat-sep" />
-                  <div className="hero-stat">
-                    <span className="tnum font-display hero-stat-num">{user.points}</span>
-                    <span className="hero-stat-lbl">YOUR POINTS</span>
-                  </div>
-                </>
-              )}
-            </motion.div>
+            <div className="hero-foot">
+              <motion.div className="hero-stats" initial={{ y: 14 }} animate={{ y: 0 }} transition={{ duration: 0.4, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}>
+                <div className="hero-stat">
+                  <span className="tnum font-display hero-stat-num" style={{ color: "var(--brand)" }}>{playableCount}</span>
+                  <span className="hero-stat-lbl">GAMES</span>
+                </div>
+                {user && (
+                  <>
+                    <div className="hero-stat-sep" />
+                    <div className="hero-stat">
+                      <span className="tnum font-display hero-stat-num">{user.points}</span>
+                      <span className="hero-stat-lbl">YOUR POINTS</span>
+                    </div>
+                  </>
+                )}
+              </motion.div>
+              {/* Closed, the box is 0px tall, so the hero is as before for everyone without the line. */}
+              <AutoHeight>
+                <AnimatePresence mode="wait">
+                  {openDaily && (
+                    <motion.p key={openDaily} className="dstreak-home" variants={swapVariants} initial="hidden" animate="visible" exit="exit">
+                      <SwapText swapKey={streak}>
+                        <StreakDays count={streak} />. Today's {DAILY_COPY[openDaily].todays} is still open.
+                      </SwapText>
+                    </motion.p>
+                  )}
+                </AnimatePresence>
+              </AutoHeight>
+            </div>
           </div>
         </section>
 

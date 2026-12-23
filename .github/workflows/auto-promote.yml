@@ -44,6 +44,7 @@ jobs:
         id: gate
         env:
           CHECKED: ${{ github.event.workflow_run.head_sha }}
+          SECURITY_ADVISORY_READ_TOKEN: ${{ secrets.SECURITY_ADVISORY_READ_TOKEN }} # read-only: a security fix is proved again from its advisory
         run: |
           set -euo pipefail
           git fetch origin dev

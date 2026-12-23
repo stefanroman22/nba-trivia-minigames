@@ -387,6 +387,7 @@ jobs:
         env:
           SCANNED: ${{ needs.security-gate.outputs.sha }}
           AUTO_SHA: ${{ inputs.auto_sha }}
+          SECURITY_ADVISORY_READ_TOKEN: ${{ secrets.SECURITY_ADVISORY_READ_TOKEN }} # read-only: a security fix is proved again from its advisory
         run: |
           set -euo pipefail
           if [ "$SCANNED" != "$AUTO_SHA" ]; then

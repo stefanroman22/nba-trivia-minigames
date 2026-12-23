@@ -1,7 +1,7 @@
-# <Game> difficulty (owner guideline, from Stefan's examples)
+# <Game> difficulty (owner guideline, from Stefan's labels)
 
-Written by the question writer from Stefan's examples (`references/flow-difficulty.md`). Every label on a
-<game> question cites a rule in this file. Change it only from new examples or Stefan's corrections, and
+Written with the `assign-difficulty` skill from the questions Stefan labeled (`scripts/difficulty/picks/<slug>.txt`). Every label on a
+<game> question cites a rule in this file. Change it only from new labels or Stefan's corrections, and
 add the date.
 
 ## Easy

@@ -493,12 +493,16 @@ screenshots and verdict, and the review package, using `docs/team/OWNER_PROFILE.
 built from his sessions), and writes `.team/run/<slug>/owner-review.json` with a verdict:
 `approve`, `reject` (with fixes) or `needs-owner` (with one question). Then
 `node scripts/team/owner-gate.mjs <slug>` decides. The agent gives an opinion; the script decides, so the
-round cap and the owner-only surfaces never depend on a prompt.
+round cap, the owner-only surfaces and what clears them never depend on a prompt.
 
 | Verdict | Condition | What happens |
 |---|---|---|
 | approve | the diff touches no owner-only surface | ship to `dev`; the commit is stamped `Owner-Review: agent <patch id>` |
-| approve | the diff touches an owner-only surface | **hold** |
+| approve | a class (below) clears every owner-only file | ship to `dev`, stamped `Owner-Review: agent`; promoted automatically only for class 1, otherwise he promotes it |
+| approve | he approved it ("approved", not "change this") and only other files, a migration number or the offered row changed since (class 6) | ship to `dev`, stamped `Owner-Review: owner`; he promotes it |
+| approve | an owner-only file that nothing clears | **hold** |
+| approve | the diff sets the ads flag or writes a publisher id, on any path | **hold** |
+| approve with `untested` | an owner-only surface, a check card with `Target = main`, or fewer than 3 `checked` lines | **hold** |
 | reject | review 1 or 2 (`ownerGate.maxRounds` = 3) | fix round: the fixes go to the engine, then every gate and a new owner review |
 | reject | review 3 | **hold** |
 | needs-owner | any | **hold** |
@@ -506,29 +510,106 @@ round cap and the owner-only surfaces never depend on a prompt.
 
 **Owner-only surfaces** (`scripts/team/lib/owner-rules.mjs`, by path): legal text and consent (the legal
 pages, credits, the consent, retention and account-data code), ads loading and placement (including the
-root layout that mounts the loader), sign-in, sessions, bans and permissions (the user views, models and
-URLs, Django settings, URLs and throttles, the admin API, `Api.tsx`, the login form), database migrations,
-the multiplayer relay (everything but its tests and sims), CI and deploys (workflows, `vercel.json`, the
-moderation service, dependency lockfiles, the security scripts), the pipeline's own gate (the gate scripts,
-intake, hold, `board.mjs`, `notify.mjs`, the board store and model, the team config, the `stefan` and
-`code-reviewer` agents, the `ship`, `team-run`, `team-report` and owner skills, `OWNER_PROFILE.md`,
-`CLAUDE.md`), question and game data and the code that builds it, and the motion tokens and variants.
-They are the things Stefan has said are his (money, legal, feel, question data) or that are expensive to
-get wrong. The agent may approve the work; it still waits for him. The list errs towards a hold: a path
-on it costs him one inbox item, a path missing from it can reach production unseen.
+consent button and the root layout that mounts the loader), sign-in, sessions, bans and permissions (the
+user views, models and URLs, Django settings, URLs and throttles, the admin API, `Api.tsx`, the login
+form), database migrations, the multiplayer relay (everything but its tests and sims), CI and deploys
+(workflows, `vercel.json`, `next.config.*`, the moderation service), dependency pins (the root lockfile,
+`backend/requirements*.txt`), the pipeline's own rules (the gate scripts and their `lib/` modules, intake,
+hold, `board.mjs`, `notify.mjs`, the board store and model, the team config, the security scripts and
+`.security/`, the `stefan` and `code-reviewer` agents, the `ship`, `team-run`, `team-report` and owner
+skills, `OWNER_PROFILE.md`, `CLAUDE.md`), question and game data and the code that builds it, and the
+motion tokens and variants. They are the things Stefan has said are his (money, legal, feel, question
+data) or that are expensive to get wrong. A file on the list is held unless a class clears it. The list
+errs towards a hold: a path on it costs him one inbox item, a path missing from it can reach production
+unseen.
+
+**Classes (owner, 2026-12-22 and 2026-12-23).** He asked that the agent settle the clear cases itself,
+security fixes included. A class is decided from the diff by the script
+(`scripts/team/lib/clear-classes.mjs`), never from the agent's verdict, the ticket text or the build report,
+and it does not replace the agent's `approve`. One rule clears the whole card or none does; anything the
+script cannot prove is held.
+
+| Class | Cleared | Proof | Promoted automatically |
+|---|---|---|---|
+| 1 `security-fix` | dependency and lockfile updates within the same major version; a named `.py` file of the game-data code; an existing workflow's action pinned to a vouched-for sha or a permission narrowed | a private advisory younger than 30 days names the file. Direct dependencies keep their major, nothing goes back, no new package the advisory does not name, no new install script; lockfile entries come from registry.npmjs.org with a sha512 | yes |
+| 2 `ads-off` | `src/configurations/ads.ts`, `src/components/ads/`, `src/components/Ads*.tsx`, the consent button (not `ads.txt`, not the root layout) | the flag and publisher id still read the environment, `AdSlot` still starts by returning nothing while ads are off, both names are used only in the known forms, no ad network added | no: his promote |
+| 3 `inert-workflow` | read-only scripts and scheduled checks: comment lines of an existing workflow and the time of a schedule it already has (scripts off the list are never held) | every changed line is a comment or a `cron` line; never more schedules than before | no: his promote |
+| 4 wrong data | nothing: the agent answers "fix it" instead of asking him (`owner-review` job 3) and the ticket is parked for a question-writer session | none; question data stays held | no |
+| 5 untested | a finished card whose only open point is an environment that could not test it | `untested` plus 3 proven screens in `checked`; no owner-only surface, no check card | as any approval |
+| 6 `same-as-approved` | a card he approved that came back with its migration renumbered, with the offered row on a privacy, terms or credits page, or with only other files changed | each owner-only file has the same text before and after as on `review/<slug>`, apart from that number or row | no: `dev` only, his promote |
+| `fixture-mute` (false positive) | an entry added to `.security/ignore.json` | the advisory places that fingerprint in a test fixture; any other mute is held with a yes/no question | no: his promote |
+
+**The script holds more than the table says.**
+- Every class: a link is held, and so is a file that is added, deleted or too large to read where the proof
+  compares before and after (class 6 allows the added file he was shown).
+- Class 1: an action pin counts only when the workflow already runs that commit or the advisory holds the hash
+  (GitHub also resolves a fork's commit under the action's name). A lockfile entry must be its own name and
+  version on the npm registry, never other content under the same version (a new dependency on an unchanged
+  package counts as other content). A package the lockfile did not have, transitive ones included, must stand in
+  the advisory as `name@version`; an install script a package did not have before is held. A new or changed
+  entry may ask only for packages the lockfile holds, by a plain version range. No package goes back
+  to an older version, and a direct one may not be removed or move to another group; a requirements pin may not
+  go back or lose its upper bound. The advisory must be a draft created less than 30 days ago, also when the
+  promote gate reads it again. The modules that publish question data or curate it (`publish*.py`,
+  `curated*.py`, `heatmap_gen.py`) are never cleared.
+- Class 2: a new or deleted ads component is held. Outside `ads.ts` a changed line may name the flag or the
+  publisher id only in an import from `configurations/ads`, in the known guards and in the known props: a
+  declaration, a parameter, a destructuring, an alias or another condition is held. In `ads.ts` each name stands
+  once in the whole text, on the line that reads the environment, and the file may not call `ensureAdsTag`.
+- Classes 1 and 3 never clear `security.yml`, `auto-promote.yml` or `dev-ci.yml`.
+- Class 3: A comment inside a `run:` text
+  or a quoted text over several lines is held, as is removing the whole schedule. A new time is a minute, an hour
+  and weekdays: a day of the month, a month or an hour pattern the workflow did not have is held.
+- Class 6: only his "approved" counts, not a "change this". Changed lines do not say where in a file they stand,
+  so an owner-only file that changed on `dev` since he saw it is held, as is one that is missing now. The offered
+  row clears only on a privacy, terms or credits page, as one block that holds every text he was offered once and
+  in order, with nothing else but row tags and punctuation, so a card that
+  also adds to `docs/legal/RECORD_OF_PROCESSING.md` is still held.
+
+Never cleared by classes 1 to 3: legal text, sign-in and permissions, migrations, the relay, motion
+timings, the pipeline's own rules (the one exception is the false-positive entry above) and question data
+files. Class 6 reaches those only to carry his own approval over to the lines he was shown (or their
+renumbered or offered form). An added line that sets `NEXT_PUBLIC_ADS_ENABLED` or a publisher id is held
+on any path. Money, new legal purposes or data collection, switching ads on, new modes and points and new
+questions stay his.
+
+**The advisory is the record for class 1, and the gate trusts it.** The gate reads the private draft security advisory named in
+the card's spec (`Security advisory (private): GHSA-…`) itself, with the read-only token
+`SECURITY_ADVISORY_READ_TOKEN` (environment, then `.env.team`); it never reads the run directory's copy.
+A card with no readable draft advisory (every
+ticket that lists its files on the public board) is held.
+
+**Not working yet:** class 1 and the agent's false-positive mutes clear nothing until the security advisories
+card (`review/security-findings-details-in`) is on `dev` and its `readAdvisory` also returns the advisory's
+`created_at` (the 30-day limit needs it; without it the card is held). Until then those cards are held, and the weekly scan
+can still open a "revoke" item for a test value.
+
+**Residual risks, accepted.** (a) A ticket can cite any open draft advisory, so a class 1 clear is bounded
+by the files that advisory names, not by the ticket. (b) A Claude-review finding's file name is model
+output, so a finding provoked by text in the repository can name a file; the never-cleared list, the
+workflow rule and the reviews bound it. (c) Whoever can push can write the board, so class 6 is worth
+`dev` only, like his own approval. (d) `ads-off` cannot prove that no code loads the ad tag by a new path;
+that rests on the reviews and on his promote. (e) A class 2, 3 or
+false-positive commit on `dev` stops automatic promotion of everything after it until he promotes.
 
 **The approval is tied to the diff.** `owner-gate.mjs` records the patch id of the diff it cleared
 (`git patch-id --stable` with no context lines, `scripts/team/lib/patch-id.mjs`; a rebase does not change
 it, an edit does). At ship, `owner-gate.mjs stamp` refuses a commit whose id is another one and writes the
 trailer `Owner-Review: <agent|owner> <patch id>`. It is the only writer of that trailer. The promote gate
 reads trailers from the commit's trailer block only and accepts one only when its id is the commit's own,
-so the words copied into another commit, a squash or a message clear nothing.
+so the words copied into another commit, a squash or a message clear nothing. For a class 1 clear `stamp`
+also writes `Security-Advisory: <id>`, one per advisory: it says which advisory the promote gate reads and
+proves nothing by itself. `stamp` refuses a commit that already carries a hand-typed one.
 
 **Hold** (`scripts/team/hold.mjs`). The work is committed and pushed to the branch `review/<slug>`
 (never to `dev`), and in one board write the ticket's log gets the hold line, the ticket goes to QA with
 `needsOwner: true` and that branch, and an inbox item opens with why, what is open and a compare link.
 Vercel builds a preview for the branch; the link is on the branch's latest commit in GitHub. The next
 report session (or the run's own last message) shows it to him; he answers in that chat:
+- the option that adds an exact text the item offered → `approved` with a note that starts `With the offered text:`.
+  Only then does intake set `held.offered`, and only then one build adds that text, word for word, before every gate,
+  the reviews and `owner-gate.mjs` (class 6 decides). Approved without that marker ships what he was shown, and the
+  text added anyway is held. An unclear note adds nothing and is held with that one question.
 - "ship it" → `decide <id> approved`: the ticket returns to To Do, the run rebases the branch on `dev`,
   runs verify and QA again, and ships to `dev` stamped `Owner-Review: owner`. A change to an owner-only
   surface then waits on `dev` until he promotes it himself ("promote" in a chat, or the workflow): his
@@ -554,9 +635,13 @@ its spec.
 
 **Automatic promotion** (`scripts/team/promote-gate.mjs`, `.github/workflows/auto-promote.yml`). When
 "Dev CI and Promote" finishes green for a push to `dev`, the workflow asks whether every commit `main`
-lacks was cleared: a valid `Owner-Review:` trailer (commits that touch only docs are exempt; a commit on
-an owner-only surface is never promoted automatically, with any trailer: Stefan promotes it by hand). A merge commit that changes nothing itself is skipped; a merge with
-its own changes (a conflict resolution, an edit made inside it) cannot be cleared by anyone but Stefan.
+lacks was cleared: a valid `Owner-Review:` trailer (commits that touch only docs are exempt). A commit on
+an owner-only surface passes only with an `agent` trailer and when the gate proves class 1 again from the
+commit's own diff and the advisory named in the trailer; with another class, an `owner` trailer or without
+that proof, Stefan promotes it by hand. A commit that sets the ads flag or writes a publisher id blocks on
+any path. A class 1 commit needs the Actions secret `SECURITY_ADVISORY_READ_TOKEN` (the read-only token, no
+cost) in `auto-promote.yml`; until he adds it, such a commit waits for him. A merge commit that changes
+nothing itself is skipped; a merge with its own changes (a conflict resolution, an edit made inside it) cannot be cleared by anyone but Stefan.
 If everything is cleared it dispatches the normal promotion with the commit it checked (`auto_sha`): PR,
 security gate, push to `main`, tickets to Done, then one run of the production probes five minutes later.
 If not, nothing happens and the next report says what is waiting and why.
@@ -584,7 +669,8 @@ decision that is Stefan's.
 sees screenshots, the motion reviewer's findings and code. It can check spacing, consistency, repeated
 information, "applied to every game" and the Done-when checks; it cannot feel a transition. A change
 that is correct on paper and wrong in the hand can therefore reach production. Three things bound that:
-the owner-only list, the production probes after every promotion, and the fact that a hand promotion
+the owner-only list with its script-proven classes, the production probes after every promotion, and the
+fact that a hand promotion
 or `autoPromote: "off"` restores the old behaviour at once. The weekly direction review counts every
 approved ticket that later came back as a bug or with changes; that count is the measure of whether to
 keep this switched on.

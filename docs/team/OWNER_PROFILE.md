@@ -168,6 +168,24 @@ Dated owner rulings. A ticket that contradicts one is sent back.
 - **2026-10-25** [high] Build, typecheck, lint and tests run once, just before a commit or a push
   to dev. Not as intermediate checks (CLAUDE.md).
 
+**What the owner agent settles itself** (the script proves each case from the diff, PIPELINE §17)
+- **2026-12-22** [high] A question about data that is plainly wrong (wrong Starting Five positions):
+  "Yes - should have been answered by [the owner agent]". He answered "same as 3" for a daily game that
+  survives a reload, ad slots and the consent button while ads are off, a button already proven on other
+  games, dependency and workflow fixes from the security scan, and a read-only SEO script.
+- **2026-12-22** [high] "Ship it - any secrutiy issue with clear info and action should be automatically
+  published by [the virtual owner agent]". And: "Fix them and ship again should already be okayed by
+  [the owner agent]".
+- **2026-12-23** [high] On a card he had approved that was held a second time: "ship it - should have
+  been apprved by [the owner agent]". A rebase, a renumbered migration or the row he was offered is
+  not a new decision. A plain "ship it" adds an offered row only when that was the recommended option.
+- **2026-12-22** Two scanner hits (a setting's name in an old comment, a made-up test key) are false
+  positives, checked by fingerprint in the report chat 2026-12-22: nothing to revoke, and no git history
+  purge for them. That is the chat's check, not a ruling of his.
+- Still his (2026-12-22): money, sign-in and permissions, database migrations, the relay, new legal
+  purposes or data collection, switching ads on, new modes and points, motion timings, new questions.
+  His data answers do not change the 2026-10-30 rule for writing and publishing questions.
+
 **Models and pipeline**
 - **2026-12-07** [high] No Slack and no Notion. The board is files on the `team-state` branch
   (`docs/team/BOARD.md`). Tickets come from him in a chat (the `tickets` skill splits what he says into

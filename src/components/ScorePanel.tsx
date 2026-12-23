@@ -1,4 +1,5 @@
 import { Button } from "./ui";
+import DailyStreakLine from "./DailyStreakLine";
 import AnimatedNumber from "./motion/AnimatedNumber";
 import SwapText from "./motion/SwapText";
 
@@ -68,16 +69,23 @@ export function ScoreActions({ onPlayAgain, onClose, onShare, shareLabel = SHARE
   );
 }
 
+export interface ScorePanelProps extends ScoreLineProps, ScoreActionsProps {
+  /** Solo daily run (Wordle / Contexto): one "N days in a row" line under the score. */
+  streak?: boolean;
+}
+
 /**
  * Standard end-of-game score panel for the EndSequence "score" slot, shared across
  * every answers-shown game so their end screens match: `ScoreLine` + `ScoreActions`;
  * a game that puts its result at the top of the frame renders the two halves in
  * different slots (Career Path).
  */
-export default function ScorePanel({ score, label, outOf, won, onPlayAgain, onClose, onShare, shareLabel }: ScoreLineProps & ScoreActionsProps) {
+export default function ScorePanel({ score, label, outOf, won, onPlayAgain, onClose, onShare, shareLabel, streak }: ScorePanelProps) {
   return (
     <div className="scorepanel">
       <ScoreLine score={score} label={label} outOf={outOf} won={won} />
+      {/* Only a scoring play counts towards the streak, so only then can a new count still arrive. */}
+      {streak && <DailyStreakLine reserve={score > 0} />}
       <ScoreActions onPlayAgain={onPlayAgain} onClose={onClose} onShare={onShare} shareLabel={shareLabel} />
     </div>
   );

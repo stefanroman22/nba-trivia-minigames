@@ -131,8 +131,9 @@ Should, not blocking: OP results are warnings until the owner decides otherwise.
 Why: phase-2 on-page quality is what ranks a game page above other NBA trivia sites.
 
 - Do: give a new game a primary search in `scripts/seo/keyword-map.json` and build its title and `<h1>` on
-  it; a visible how-to-play section; links to related games with descriptive anchors; the artwork as an
-  `<img>` with alt text; a `BreadcrumbList` next to the game JSON-LD in `src/app/[game]/page.tsx`.
+  it; a how-to-play section in the server HTML (`HowToPlay.tsx`: one closed `<details>` row, never text
+  loaded on click); links to related games with descriptive anchors; the artwork as an `<img>` with alt text;
+  a `BreadcrumbList` next to the game JSON-LD in `src/app/[game]/page.tsx`.
 - Don't: treat an OP warning as a reason to rename a live URL (SEO-5).
 
 Checked by: OP-01 to OP-09 (warnings in QA and `dev-ci`).

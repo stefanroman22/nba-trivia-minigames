@@ -174,6 +174,10 @@ list with the tickets waiting on each is `docs/marketing/owner-decisions.md`):
   Clarity, session replay, PostHog, self-hosted Plausible/Umami). **D9, the ad placement map.**
 
 Setup (all free):
+- **Vercel Web Analytics (D3)**, only once the Privacy Policy text about page views is live on swishquest.com:
+  (1) Vercel dashboard → the frontend project → **Analytics** → **Enable** (no Speed Insights, no add-on, no paid plan);
+  (2) Settings → Environment Variables → add `NEXT_PUBLIC_VERCEL_ANALYTICS` = `1` for Production;
+  (3) redeploy Production (the value is read at build time). See `docs/DEPLOYMENT.md`.
 - Optional but recommended: a read-only database role for the run, as the GitHub secret `MARKETING_DATABASE_URL`.
   In Supabase's SQL editor: `create role marketing_ro login password '<new password>'; grant connect on database
   postgres to marketing_ro; grant usage on schema public to marketing_ro; grant select on all tables in schema public
