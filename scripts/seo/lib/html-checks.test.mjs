@@ -32,7 +32,7 @@ test('loadConfig reads config.json and SEO_SITE overrides site', () => {
     delete process.env.SEO_SITE;
     const cfg = loadConfig();
     assert.equal(cfg.site, 'https://swishquest.com');
-    assert.deepEqual(cfg.expectedNoindex, ['/admin', '/profile', '/credits', '/coming-soon']);
+    assert.deepEqual(cfg.expectedNoindex, ['/admin', '/profile', '/credits', '/coming-soon', '/label/series']);
     process.env.SEO_SITE = 'http://localhost:3000';
     assert.equal(loadConfig().site, 'http://localhost:3000');
   } finally {
