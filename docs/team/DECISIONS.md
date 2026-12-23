@@ -1567,3 +1567,24 @@ Decision: false; standard, risk high (session-token reads in `Api.tsx`, consent 
 Consequences: a held card whose second area is only a paired constant needs no design round.
 Later the same day: dev gained the unpublished legal version 2026-12-22.1, so this card's own bump was dropped and the
 streak row ships inside that version.
+
+## 2026-12-23 — Design: turn clock from the server's remaining time, photos by URL (t-20261207-online-play-countdown-from-the-server-s)
+Context: the turn countdown compared the relay's `deadlineTs` with the device clock, and `publicUser` put each
+player's base64 photo in every room message. Relay, Django and site deploy separately, in any order; a sibling relay
+change (`review/online-play-relay-dead-room`) was held when this was designed and is on dev now.
+Decision 1, where the client uses `remainingMs`: `MultiplayerContext.tsx` moves `deadlineTs` onto the device clock
+when the `turnState` arrives (`src/utils/onlineWire.ts`), by the smallest "receipt minus send" offset seen in the match
+(send = `deadlineTs - remainingMs`), so a late delivery does not add time (code review); the renderers are not edited. Alternative: the
+two renderers read `remainingMs` themselves. It lost because only the socket handler knows when a state arrived (a
+board that remounts mid-turn would restart the count), renderers may not touch the socket (MP-13), and a renderer
+diff wakes the game audit that the cloud QA lane cannot run for Tic-Tac-Toe (RETRO 2026-10-28, 2026-11-01).
+Decision 2, where the relay computes it: at send, in the two functions that emit `turnState`, not stored on the
+state. Alternative: set it beside every `deadlineTs` assignment. It lost because a resume mid-turn would replay a
+stale value, and those eight lines sit next to the sibling branch's hunks.
+Decision 3, photos: the client fills `profile_photo` with the photo URL at the same boundary, so no screen changes;
+the relay sends version `1` for a player whose Django answer has a photo but no `photo_version` yet. Alternative:
+`0` (default avatars) until Django is deployed. It lost because the photo endpoint already answers a stale `?v=` with
+the current bytes, uncached, so `1` shows the right photo in every deploy order.
+Consequences: `deadlineTs` inside `MpState` is device-clock time (written into MP-2); the countdown can run late by
+the smallest delivery delay seen in the match; the relay still fetches and keeps the inline photo from `/api/me/` (follow-up); an old
+client on the new relay shows default avatars until it reloads.

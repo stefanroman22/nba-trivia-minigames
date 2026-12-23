@@ -91,8 +91,8 @@ def profile_photo_view(request, public_id):
     """GET /api/users/<public_id>/photo/[?v=N] — the stored 256x256 JPEG bytes, nothing else.
 
     Public on purpose: a browser <img> cannot send the JWT, the public id is already shown on
-    every row and leaderboard, and a photo is already handed to any online opponent by the
-    multiplayer relay. An unknown id and a known id without a photo get the same 404, so the
+    every row and leaderboard, and the multiplayer relay gives every online opponent this URL.
+    An unknown id and a known id without a photo get the same 404, so the
     endpoint reveals nothing the leaderboard doesn't. Not throttled (see the design doc): a miss
     is one indexed query and a throttle would cost a cache round-trip per photo load.
 

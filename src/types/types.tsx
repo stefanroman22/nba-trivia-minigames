@@ -17,6 +17,8 @@ export interface PlayerInfo {
   masked?: boolean;
   username?: string;
   profile_photo?: string | null;
+  /** 0 or absent = no photo; MultiplayerContext turns it into profile_photo (the photo URL). */
+  photo_version?: number;
   rank?: string | number;
   points?: string | number;
 }
