@@ -1,7 +1,7 @@
 ---
 id: "t-20261223-live-match-check-two-hidden-test"
 title: "Live match check: two hidden test players play each other on the live site after every release"
-status: "To Do"
+status: "In progress"
 priority: "P1"
 category: "fullstack"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "opus · medium"
 createdAt: "2026-12-23T13:39:31.364Z"
-updatedAt: "2026-12-23T13:39:31.364Z"
+updatedAt: "2026-12-23T16:45:30.983Z"
 doneAt: ""
 ---
 ## Goal
