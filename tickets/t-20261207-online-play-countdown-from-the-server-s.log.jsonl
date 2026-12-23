@@ -6,3 +6,4 @@
 {"at":"2026-12-23T13:19:36.160Z","by":"pipeline","kind":"comment","text":"In progress: rebased onto dev with the dead-room card, relay suite 74/74. Verify gate running."}
 {"at":"2026-12-23T13:32:09.134Z","by":"pipeline","kind":"comment","text":"In progress: verify found one older test that pins the old /me/ payload; engine is updating it to the new contract."}
 {"at":"2026-12-23T13:53:05.887Z","by":"pipeline","kind":"comment","text":"In progress: verify (1326 tests) and QA smoke passed. Two-browser photo and clock check running; reviews next."}
+{"at":"2026-12-23T14:01:59.553Z","by":"pipeline","kind":"comment","text":"In progress: two-browser photo and clock check passed. In code review."}
