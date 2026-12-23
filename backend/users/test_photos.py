@@ -3,6 +3,7 @@ from io import BytesIO
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -131,6 +132,10 @@ class NormalizePhotoTests(TestCase):
 # Pin the local-dev moderation skip path instead of inheriting it from backend/.env (DATABASE_URL).
 @override_settings(MODERATION_REQUIRED=False, IMAGE_MODERATION_URL=None)
 class UpdateProfilePhotoTests(TestCase):
+    def setUp(self):
+        # The photo-upload throttle counts per account in the cache, and SQLite reuses pks across tests.
+        cache.clear()
+
     def _upload(self, access, name, data, content_type):
         return self.client.post(
             reverse("update"),

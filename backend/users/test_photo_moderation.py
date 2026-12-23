@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import requests
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import TestCase, override_settings
@@ -125,6 +126,7 @@ class ModeratePhotoTests(TestCase):
 
 class PhotoHookTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.user = User.objects.create_user(username="Baller23", email="baller@example.com", password="Testpass123!", age_group="adult")
         self.access = str(issue_session_tokens(self.user).access_token)
         User.objects.filter(pk=self.user.pk).update(profile_photo_data=SENTINEL, profile_photo_version=5)
