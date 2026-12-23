@@ -11,3 +11,4 @@
 {"at":"2026-12-23T14:20:57.289Z","by":"pipeline","kind":"comment","text":"In progress: clock fix in, verify and QA passed again. Re-checking in two browsers and re-reviewing."}
 {"at":"2026-12-23T14:21:51.232Z","by":"pipeline","kind":"comment","text":"↩️ previous run died before finishing this card — back in To Do"}
 {"at":"2026-12-23T14:27:12.555Z","by":"pipeline","kind":"comment","text":"In progress: reviews clean (no blocker or major). In owner review."}
+{"at":"2026-12-23T14:27:24.424Z","by":"pipeline","kind":"hold","text":"🟡 held for the owner on review/online-play-countdown-from: Can the fixed turn clock and the lighter photos for online play go to dev? A) Yes, as it is (my recommendation). B) First show the default avatar while an opponent's photo loads, then ship. Either way it reaches players only when you promote it and the relay is deployed; until then the new site is built to keep working with the old relay.","branch":"review/online-play-countdown-from"}
