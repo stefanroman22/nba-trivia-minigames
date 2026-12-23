@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T15:19:30.394Z",
+  "updatedAt": "2026-12-23T15:19:32.849Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1310,6 +1310,25 @@
       "model": "",
       "createdAt": "2026-12-23T14:48:05.663Z",
       "updatedAt": "2026-12-23T14:48:05.663Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261223-the-design-verdict-gets-its-own-line-in",
+      "title": "The design verdict gets its own line in every item Stefan receives",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "pipeline",
+      "difficulty": "",
+      "target": "dev",
+      "source": "team run Features 4, 2026-12-23",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-23T15:19:32.849Z",
+      "updatedAt": "2026-12-23T15:19:32.849Z",
       "doneAt": ""
     },
     {
