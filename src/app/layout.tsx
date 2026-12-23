@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { Analytics } from "@vercel/analytics/next";
 // Global stylesheets, in the order the Vite entry loaded them.
 import "../styles/theme.css";
 import "../styles/ui.css";
@@ -53,6 +54,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <div id="root">
           <Providers>{children}</Providers>
           <SiteFooter />
+          {/* Vercel Web Analytics (cookieless page views): off unless the owner sets the variable, which is read at
+              build time (docs/DEPLOYMENT.md). The Privacy Policy describes it (section 2). */}
+          {process.env.NEXT_PUBLIC_VERCEL_ANALYTICS === "1" && <Analytics />}
           {/* The AdSense tag (AdsLoader) mounts only on the pages that carry ad slots: app/page.tsx and
               app/[game]/page.tsx (configurations/ads.ts AD_PLACEMENTS). */}
         </div>

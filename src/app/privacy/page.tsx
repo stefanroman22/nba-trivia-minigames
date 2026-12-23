@@ -23,6 +23,7 @@ export default function PrivacyPage() {
           <li>An account stores your email, a display name, your scores and the things you choose to add (friends and a photo). Your display name, player ID, rank and points are visible to other players, on the public leaderboard too, whatever your age. Your email is never shown.</li>
           <li>Ads (not live yet): when we switch ads on, Google will show non-personalised ads, which keep {LEGAL.service} free; until then no ad code loads. In the EEA, the UK and Switzerland we will ask first, and you will be able to change your choice at any time with <strong>Privacy and cookie settings</strong> at the bottom of every page. We never sell your data. For signed-in players we count how long you use the site each day and note the country with it, only for our own statistics.</li>
           <li>We count what happens in the games ourselves (not before {LEGAL.changeNotice.effective}), to see what to improve. Each record, for guests too, notes the country you connect from. There is no identifier for guests beyond a random per-tab code, which is never stored on the device. Signed-in players&apos; records are linked to their account. No analytics company is involved, and the records are deleted after 13 months.</li>
+          <li>Page views: when it is switched on, Vercel, which hosts the website, also counts page views for us. It sets no cookie, and it tells visitors apart with a hash made from the request, which is reset every day. Unlike our game events, this count does receive the address of the site that sent you to us.</li>
           <li>Ads never get your email, display name, player ID, scores or anything else from your account.</li>
           <li>You can download everything we hold and delete your account yourself, from your profile.</li>
           <li>Accounts are for people aged {LEGAL.minimumAge} and over, as the Terms say. We do not ask your age when you sign up.</li>
@@ -55,6 +56,7 @@ export default function PrivacyPage() {
           ["Game history (game, score, time) and your own answers", "Your record, and fair play", "Contract", "Game history: 24 months. Answers: 30 days."],
           ["Time on the site (signed-in players only): how many seconds a day you had the site open and in use (counting stops when the tab is hidden or you have been idle for 3 minutes), and the country your connection comes from, which our hosting provider works out from your network address. We do not store the address itself", "Understand how much and from where the service is used, so we can improve it and plan capacity", "Legitimate interests", "12 months"],
           [`Game events (none are collected before ${LEGAL.changeNotice.effective}): a short record of what happens in the games and on the site, with the country your connection comes from, which our hosting provider works out. For guests the only identifier is a random per-tab code, never stored on the device; signed-in players' records are linked to their account`, "See which games and changes make the service better and where players give up, so we can improve the games", "Legitimate interests", "13 months, then deleted. Totals that are not linked to anyone are kept without a time limit"],
+          ["Page views (counted by Vercel once it is switched on): the address of the page, the address of the site or page that sent you there, the time, the country, region and city your connection comes from, and your type of device, operating system and browser", "See where visitors come from and which pages they land on, so we can improve the site", "Legitimate interests", "The hash that tells visitors apart is reset every day. We can see the counts for one month on our current plan; how long Vercel keeps them is set by its terms"],
           ["Which questions you have already been shown (the game and the question, not your answers)", "So you don't get the same question twice", "Contract", "Until the question is retired or you delete the account"],
           ["Problem reports about questions (the game, the question and your optional note; linked to your account if you are signed in)", "Fix wrong questions", "Legitimate interests", "Until handled, at most 12 months, and deleted with your account. When we handle a report, your note alone (not who sent it) is kept with the question until 180 days after the question is retired. To check a reported question, that note (still not who sent it), together with anonymous counts of the wrong answers players typed, is passed to Anthropic's AI model Claude, which researches the question for us; the copies our job makes for that are deleted after one day."],
           ["Feedback you send (rating, message, page, and your email and name if you are signed in)", "Improve the service and reply to you", "Legitimate interests", "Until handled; resolved feedback is deleted after 12 months, and with your account"],
@@ -83,6 +85,19 @@ export default function PrivacyPage() {
         to their account; if you sign in or sign up, the code can also link what you did earlier in the same tab to your
         account. As the table says, the basis is legitimate interests and the records are deleted after 13 months;
         totals that are not linked to anyone are kept without a time limit.
+      </p>
+      <p>
+        <strong>Page views counted by Vercel.</strong> This is separate from the game events above, and what this policy
+        says about game events does not describe it. When it is switched on, Vercel, our hosting provider, counts page
+        views for us on every page of the site, for guests and signed-in players alike. For each page view it receives
+        the address of the page, the address of the site or page that sent you there as your browser reports it (so, for
+        page views, it does receive the web address you came from), the country, region and city your connection comes
+        from, and your type of device, operating system and browser. The only thing our own links add to a page address
+        is which game a shared result was for; a link from another site can add tags of its own. Vercel sets no cookie
+        for this. It tells visitors apart with a hash made from the request, which is reset every day, so it cannot
+        recognise you from one day to the next. We pass it nothing from your account and do not link the counts to it.
+        We use the totals to see where visitors come from and which pages they land on; the basis is our legitimate
+        interest in improving the site.
       </p>
       <p>
         If you do not give us the account details above we cannot create an account, but you can still play as a guest.
@@ -116,6 +131,7 @@ export default function PrivacyPage() {
         head={["Provider", "What it does", "Where"]}
         rows={[
           ["Vercel", "Hosts the website and the account server (and our automatic photo check)", "Global network; the account server runs in Frankfurt, Germany"],
+          ["Vercel (Web Analytics)", "When it is switched on, counts page views for us and shows us totals (section 2)", "Global network"],
           ["Supabase", "Hosts the database that holds your account and game data", "Frankfurt, Germany (EU)"],
           ["GitHub", "Stores our code and runs scheduled jobs that connect to the database: maintenance (such as the weekly clean-up) and a weekly statistics run that writes out totals only", "United States and global"],
           ["Anthropic", "Its AI model Claude, run from a GitHub job with no access to the database, checks questions players reported; it receives the question and the report notes, never who sent them", "United States"],
@@ -221,6 +237,7 @@ export default function PrivacyPage() {
         <li><strong>Correct it:</strong> change your display name and photo in your profile, or write to us for anything else.</li>
         <li><strong>Delete it:</strong> Profile &rarr; Delete account removes your account, friends, game history and answers straight away. You can remove just your photo from the same screen. A copy of a photo can stay in other people&apos;s browsers for up to a day, and hosting logs and backups age out on their own schedule.</li>
         <li><strong>Object or restrict:</strong> where we rely on legitimate interests you can object, and ask us to limit processing while we look at it. For the game events in section 2, write to <MailLink /> and we will delete the ones linked to your account; if you only played as a guest, your events are not linked to an account, so we cannot tell which ones are yours.</li>
+        <li><strong>Page views:</strong> you can object to the counting by Vercel (section 2) by writing to <MailLink />. The counts are not linked to your name or account, so we cannot tell which page views are yours: we cannot delete them, and we have no way to switch the counting off for one person. We will consider your objection and answer you.</li>
         <li><strong>Withdraw consent</strong> at any time, as easily as you gave it: for your photo, remove it; for ads and cookies (not live yet), once ads are on, open <strong>Privacy and cookie settings</strong> at the bottom of any page and change your choice (it applies from then on).</li>
         <li><strong>Opt out of personalised ads</strong> in Google&apos;s Ads Settings (section 5). When ads are on, if your browser sends a Global Privacy Control signal, it is honoured for ads where the law gives it effect (section 13).</li>
       </LegalList>
@@ -280,6 +297,7 @@ export default function PrivacyPage() {
         The game events in section 2 add nothing to this list: they use no cookie and store nothing in your browser. On
         your device, the random code for a browser tab lives only in that tab&apos;s memory.
       </p>
+      <p>Vercel&apos;s page-view counting (section 2) sets no cookie either.</p>
       <p>
         <strong>Ads (not live yet).</strong> No ad code loads today, so none of the cookies below is set. When we switch
         ads on, Google, which will show the ads, will set or read the cookies below. In the EEA, the UK and Switzerland a
