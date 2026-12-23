@@ -10,3 +10,4 @@
 {"at":"2026-12-23T14:07:20.516Z","by":"pipeline","kind":"comment","text":"Verify (1448 tests) and QA done; code review running."}
 {"at":"2026-12-23T14:15:16.670Z","by":"pipeline","kind":"comment","text":"Owner review round 1 rejected four small visual points (title twice on the closing screen, ring crowding the cards, winner named twice, two abrupt motions). Fixing them; gates and review run again."}
 {"at":"2026-12-23T14:18:58.711Z","by":"pipeline","kind":"comment","text":"Visual fixes in, rebased onto current dev. Full tests and re-review running."}
+{"at":"2026-12-23T14:27:02.716Z","by":"pipeline","kind":"comment","text":"↩️ previous run died before finishing this card — back in To Do"}
