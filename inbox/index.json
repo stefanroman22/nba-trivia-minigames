@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T14:01:36.373Z",
+  "updatedAt": "2026-12-23T14:01:40.960Z",
   "items": [
     {
       "id": "i-20261223-difficulty-t5-report-only-derived",
@@ -19,25 +19,6 @@
       "open": [],
       "branch": "review/difficulty-t5-report-only",
       "rounds": 1
-    },
-    {
-      "id": "i-20261223-owner-agent-clears-the-clear-cases",
-      "kind": "held",
-      "ticket": "t-20261222-owner-agent-clears-the-clear-cases",
-      "division": "team",
-      "title": "Owner agent clears the clear cases itself, security fixes included",
-      "why": "May the owner agent clear these cases without you from now on? (A, my recommendation) Ship it to dev as built. A security update that also brings in packages its finding does not name, like item 24, still comes to you. (B) Change it first, so those updates clear too: fewer questions for you, but packages nobody named can reach production unseen. Either way, security fixes keep coming to you until the private advisories card is on dev and you add one free read-only key. This card reaches production only when you promote it.",
-      "look": "branch review/owner-agent-clears-the-clear · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/owner-agent-clears-the-clear",
-      "askedAt": "2026-12-23T13:45:17.804Z",
-      "updatedAt": "2026-12-23T13:45:20.025Z",
-      "state": "open",
-      "answer": null,
-      "priority": "P1",
-      "category": "pipeline",
-      "did": "No longer in your inbox: ads code while ads stay off, comment or time changes in an existing scheduled check, and a card you approved that comes back with only a new migration number or the exact text you were offered. They ship to dev and wait for your promote.\nNo longer a question to you: data that is plainly wrong. The owner agent answers \"fix it\" and parks the ticket for a question-writer session you start.\nStill in your inbox: money, sign-in, new migrations, the multiplayer relay, new legal text, switching ads on, ad placement, motion timings, the pipeline's own rules, and anything the script cannot prove from the change itself.\nOnly starts working later: security fixes that ship and reach production without you. That needs the private security advisories card on dev and one free, read-only key you add to the GitHub Actions secrets.\nUntil then security fixes are held for you as today. A security update that brings in packages its finding does not name stays held after that too.",
-      "open": [],
-      "branch": "review/owner-agent-clears-the-clear",
-      "rounds": 3
     },
     {
       "id": "i-20261223-daily-streak-for-guests-too-with-a-3",
@@ -95,6 +76,30 @@
       "open": [],
       "branch": "review/every-answer-the-owner-gives",
       "rounds": 1
+    },
+    {
+      "id": "i-20261223-owner-agent-clears-the-clear-cases",
+      "kind": "held",
+      "ticket": "t-20261222-owner-agent-clears-the-clear-cases",
+      "division": "team",
+      "title": "Owner agent clears the clear cases itself, security fixes included",
+      "why": "May the owner agent clear these cases without you from now on? (A, my recommendation) Ship it to dev as built. A security update that also brings in packages its finding does not name, like item 24, still comes to you. (B) Change it first, so those updates clear too: fewer questions for you, but packages nobody named can reach production unseen. Either way, security fixes keep coming to you until the private advisories card is on dev and you add one free read-only key. This card reaches production only when you promote it.",
+      "look": "branch review/owner-agent-clears-the-clear · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/owner-agent-clears-the-clear",
+      "askedAt": "2026-12-23T13:45:17.804Z",
+      "updatedAt": "2026-12-23T14:01:40.960Z",
+      "state": "answered",
+      "answer": {
+        "decision": "approved",
+        "note": "Ship all four\n\n[Context: report chat, 2026-12-23. The four: Vercel page-view text, guest streak (third ask), owner agent clears the clear cases, difficulty report T5. Dev only: releases are collected until he says promote. This one: option (A), as built. New database changes, money, sign-in, legal text and the relay keep coming to him.]",
+        "at": "2026-12-23T14:01:40.960Z",
+        "by": "owner"
+      },
+      "priority": "P1",
+      "category": "pipeline",
+      "did": "No longer in your inbox: ads code while ads stay off, comment or time changes in an existing scheduled check, and a card you approved that comes back with only a new migration number or the exact text you were offered. They ship to dev and wait for your promote.\nNo longer a question to you: data that is plainly wrong. The owner agent answers \"fix it\" and parks the ticket for a question-writer session you start.\nStill in your inbox: money, sign-in, new migrations, the multiplayer relay, new legal text, switching ads on, ad placement, motion timings, the pipeline's own rules, and anything the script cannot prove from the change itself.\nOnly starts working later: security fixes that ship and reach production without you. That needs the private security advisories card on dev and one free, read-only key you add to the GitHub Actions secrets.\nUntil then security fixes are held for you as today. A security update that brings in packages its finding does not name stays held after that too.",
+      "open": [],
+      "branch": "review/owner-agent-clears-the-clear",
+      "rounds": 3
     },
     {
       "id": "i-20261223-daily-streak-for-guests-too-with-a-2",
@@ -762,30 +767,6 @@
       "did": "Steps 1, 2, 3, 4 and 10 of the design's implementation plan. Step 1: key-shaped-literal grep over backend/backend/settings.py and scripts/seo/onpage.test.mjs prints nothing, so no edit. Step 2: the six str(e) responses in backend/trivia/views.py (get_random_nba_teams, get_mvps, get_wordle, wordle_daily_play ValueError branch, get_fan_favorites) and backend/trivia/dynamic_data/players.py (get_all_players) now call logger.exception and return the constant bodies from the design table (status 500, keys unchanged); module loggers added. grep str(e) in both files prints nothing. Step 3: added backend/trivia/tests/test_error_responses.py with 6 tests; they pass (DATABASE_URL='' backend/.venv/bin/python manage.py test trivia.tests.test_error_responses, 6 tests OK). Step 4: added 'idna>=3.15' to backend/requirements.txt after the certifi line; pip install --dry-run of requirements-pipeline.txt resolves idna 3.22 through its -r requirements.txt line, so requirements-pipeline.txt is unchanged. Step 10: BACKEND_CONSTRAINTS.md Rule BE-12 title, prose and example now say constant message plus logger.exception (str(e) only in the WRONG block, and one prose-free grep hit there); MULTIPLAYER_CONSTRAINTS.md got the seatHistory sentence after the roomLeft/on-map paragraph (line ~468).\nDesign steps 5 and 6 (group 7, fp 15ab58ba988e0ffb). multiplayer_server/src/index.js: replaced closedRooms with a per-uid seatHistory (uid -> Map(code -> {at, away})) plus noteLeft(uid, code, away) (never downgrades away to left) and seatNote(uid, code) -> 'away'|'left'|null, expiring after AWAY_NOTICE_MS and swept in the existing 60 s interval (empty inner maps deleted). noteLeft(...,false) is called in removeMember (every seat end) and for every still-seated member in destroyRoom; noteLeft(...,true) right after awayRemoved.set at both grace-timeout sites. roomGone() no longer reads rooms.get(n) or closedRooms: junk code or seated in a live room -> silent; seatNote 'away' -> roomLeft AWAY_MESSAGE; 'left' -> silent; otherwise roomLeft GONE_MESSAGE. submitScore's non-member branch: seated in a live room -> silent; seatNote 'away' -> roomLeft AWAY_MESSAGE; otherwise opponentLeft 'This match is no longer running.'. Audited the other rooms.get sites: joinFriendRoom is the throttled one (unchanged); disconnect and onIdentified read the caller's own roomCode (unchanged); leaveMatch did differ (a live code the caller does not sit in made it a no-op, an unknown code fell back to the caller's own room and removed them), so it now uses the named room only when it seats the caller, else the caller's own seat. New hardening test: Quin creates a friend room, Rae (identified, not seated) records every event with onAny and sends 12 room-scoped events (startRoomNow, setRoomSize, changeFriendGame, stopMatch, restartRoom, turnAction, reportProgress, proposeAgain, proposeSwitch, respondProposal, cancelProposal, submitScore) with Quin's live code and with 999998; the two event lists must be deepEqual and Quin must receive nothing. The test was confirmed to fail against the pre-change index.js (startRoomNow answered differently) and to pass with the fix. Full relay suite: npm test, 66/66 pass (including rooms.integration lines 518-547 'told twice', 549 lobby away, 978 unknown code / closed room / seated stray, and hardening 'a score for a room that no longer exists'). node --check passes; grep closedRooms prints nothing; roomGone has no rooms.get(n).\nDesign steps 7, 8, 9 (dependency part) and 11 (this report). Step 7: in multiplayer_server/, `npm update engine.io ws socket.io-adapter --package-lock-only` moved engine.io 6.6.11 -> 6.6.13, socket.io-adapter 2.5.8 -> 2.5.9 and ws 8.21.3 -> 8.23.2 (both dependents now declare ws ^8.23.0, so no `overrides` and multiplayer_server/package.json is unchanged); relay `npm audit --package-lock-only`: 0 vulnerabilities. Proven in a scratch copy of the relay at HEAD with the new lock: `npm ci` ok, `npm test` 65/65 pass (with socket.io-client from a fresh `npm ci` of the new root lock). Step 8 (rung A): `npm update <the 23 named packages> --package-lock-only` at the root; output of `npm audit --package-lock-only --json` written to .team/run/security-weekly-scan-2026-12/audit-after-a.json. Step 9: rung B only was needed — `npm install -D --package-lock-only eslint@^9.39.5 typescript-eslint@^8.75.0 lighthouse@^13.8.0 autoprefixer@^10.7.1 @lhci/cli@^0.17.0` (all inside their current major; @lhci/cli 0.15 -> 0.17 as the design allows). lighthouse 13.8.0 / @lhci/cli 0.17.0 drop extract-zip, tmp, uuid, glob 7, ws 7 and zod 3 from the tree, and @lhci/cli 0.17 pulls express 4.22.3 with qs 6.16.3. Rung C (overrides) and rung D (mutes) were not needed: all 27 group-2 package@versions and both group-3 ones are absent from the locks, and `npm audit --package-lock-only` reports 0 vulnerabilities in both lockfiles. Root lock proven in a scratch copy of HEAD: `npm ci` ok, `npm run lint` exit 0 (eslint 9.39.5), `npx lighthouse --version` 13.8.0, `npx lhci --version` 0.17.0. Lockfiles regenerated by npm 10.9.9, never hand-edited. Build and typecheck not run (gate 1 does).",
       "open": [],
       "branch": "review/security-weekly-scan-2026-12",
-      "rounds": 1
-    },
-    {
-      "id": "i-20261212-run-the-game-data-freshness-check",
-      "kind": "held",
-      "ticket": "t-20261208-run-the-game-data-freshness-check",
-      "division": "team",
-      "title": "Run the game-data freshness check weekly and the live logic probes twice a day",
-      "why": "Ship the schedule change to dev as it is: the freshness check on Mondays 06:30 UTC with one cron, and the live probes at 06:00 and 18:00 UTC? Or first add a backup Monday cron to the freshness check (for example 30 12 * * 1), so a dropped trigger does not cost two weeks?",
-      "look": "branch review/run-the-game-data-freshness · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/run-the-game-data-freshness",
-      "askedAt": "2026-12-12T01:39:02.422Z",
-      "updatedAt": "2026-12-22T07:37:16.296Z",
-      "state": "answered",
-      "answer": {
-        "decision": "changes",
-        "note": "Add a backup",
-        "at": "2026-12-22T07:37:16.296Z",
-        "by": "owner"
-      },
-      "priority": "P2",
-      "category": "devops",
-      "did": "Plan steps 1-8. game-data-freshness.yml: header and comment 'Daily' -> 'Weekly', 'a daily repeat' -> 'a weekly repeat', cron now \"30 6 * * 1\" (comment 'Mondays 06:30 UTC, after the PC's overnight NBA sync'), the four run summaries now say 'The weekly game-data check' and the failed one says 'next week's run tries again'. logic-live.yml: header 'every 6 hours' -> 'twice a day (06:00 and 18:00 UTC)', schedule cron now \"0 6,18 * * *\"; other triggers untouched. docs/testers/README.md: Live probes row '06:00 and 18:00 (twice a day)', logic-live row '(twice a day)', game-data-freshness row '(weekly)', its quoted summary 'The weekly game-data check ...' and 'refreshed weekly'; the daily smoke lines are unchanged. docs/logic-check/README.md: lines 40, 225 and 243 reworded to twice a day / twice-a-day schedule; the '6 h limit' line and the weekly-run text untouched. Checks run: grep cron shows one line each (30 6 * * 1 and 0 6,18 * * *): PASS. grep -rnE 'every 6 h|four times|4 a day|6-hourly|6 hours' on the four files: nothing: PASS. grep -niE 'daily|tomorrow' on game-data-freshness.yml: nothing: PASS. Remaining 'daily' hits in docs/testers and docs/logic-check are the daily smoke (smoke-daily.yml) and the Wordle daily gate: PASS. Both workflow files parse with yaml.safe_load: PASS. git diff --stat lists only the two workflows and the two READMEs: PASS. Lint, typecheck and the Django tests were not run (diff touches only .github/workflows and docs). Review round 1 fixes: logic-live.yml three run-record summaries reworded without a number ('the next scheduled run tries again', 'a ticket is filed if they fail again in the next run'), interpolations intact; grep -niE 'six hours|6 hours|every 6' on logic-live.yml now empty; header comment rewrapped to <=120 cols; docs/DEPLOYMENT.md:257 freshness alert now 'Mondays 06:30 UTC + manual'; scripts/logic-check/CHECKS.md:39 now 'also twice a day (06:00 and 18:00 UTC) on GitHub Actions'. Both workflow YAML files still parse; git diff --stat lists only the expected six files. Lint/typecheck/build not run.",
-      "open": [],
-      "branch": "review/run-the-game-data-freshness",
       "rounds": 1
     }
   ]
