@@ -23,6 +23,8 @@ tickets/index.json         { "updatedAt": ISO, "tickets": [front matter] }, rebu
                            for the admin page; the commands read the ticket files, never this index
 inbox/<id>.json            one thing that needs the owner
 inbox/index.json           { "updatedAt": ISO, "items": [open items, plus the last 30 answered] }
+inbox/feedback.json        { "cursor": ISO, "rules": [the last 100 filed] }: which of his answers became guideline
+                           rules (scripts/team/owner-feedback.mjs, the daily step of the owner-direction skill)
 runs/<division>/<id>.json  one run of one division
 runs/index.json            the latest 30 runs per division, newest first
 ```

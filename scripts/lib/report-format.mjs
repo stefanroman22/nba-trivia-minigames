@@ -1,5 +1,5 @@
 // What the owner reads (docs/team/BOARD.md "How the owner is reached"), as plain Markdown. Pure, no I/O.
-//   reportText({ window, open, inProduction, onDev, promote, otherMain, runs, queue }) → { headline, text }
+//   reportText({ window, open, rules, inProduction, onDev, promote, otherMain, runs, queue }) → { headline, text }
 //   inboxText(open) → Markdown lines, one numbered entry per open inbox item with how to answer it
 //   answerHint(item) → one line: how he answers this item in his own words
 //   muted(line, rules) → the config notify.mute rule that makes `line` routine (a note), or null
@@ -45,6 +45,7 @@ export function inboxText(open) {
  * @param {object} r
  * @param {{ label: string, startLabel?: string }} r.window
  * @param {object[]} r.open open inbox items (and synthesised ones for tickets that need him without an item)
+ * @param {object[]} [r.rules] [{ rule, file, state, ticket }] guideline rules filed from his answers in the window
  * @param {object[]} r.inProduction [{ title, id?, commit? }] reached main in the window
  * @param {object[]} r.onDev [{ title, id }] shipped to dev, not on main yet
  * @param {{ eligible?: boolean, why?: string }|null} r.promote the promote gate's answer
@@ -61,6 +62,7 @@ export function reportText(r) {
     : `**Nothing needs you.** ${facts} since ${r.window.startLabel || "the last report"}.`;
   const lines = [headline, ""];
   if (open.length) lines.push(`## Needs you (${open.length})`, ...inboxText(open), "");
+  if (r.rules?.length) lines.push("## Rules added from your answers", ...r.rules.map((x) => `- ${itemText(x.rule, 400)} → ${itemText(x.file)} (${itemText(x.state)} · ${itemText(x.ticket)})`), "");
   lines.push(`## Shipped (${r.window.startLabel ? `${r.window.startLabel} to ` : ""}${r.window.label})`);
   lines.push(prod.length ? `In production (${prod.length}):` : "Nothing reached production.");
   lines.push(...listed(prod, (p) => `- ${p.title}${p.commit ? ` (${sha7(p.commit)})` : ""}`));
