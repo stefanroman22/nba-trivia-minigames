@@ -1,0 +1,15 @@
+{
+  "id": "i-20261223-working-branches-must-not-use-up-vercel",
+  "kind": "held",
+  "ticket": "t-20261223-working-branches-must-not-use-up-vercel",
+  "division": "team",
+  "title": "Working branches must not use up Vercel's daily deployments",
+  "why": "What changes: only main and dev deploy on Vercel now, so other branches use none of the daily deployments and held cards get no preview link. A release checks the limit first and stops with a message before anything reaches main. OK to ship to dev? (A, recommended) Yes: once Vercel accepts builds again, check both dev deployments completed, then you promote by hand. (B) Yes, but keep previews for review/* branches (needs a small change first). (C) No.",
+  "look": "branch review/working-branches-must-not-use",
+  "askedAt": "2026-12-23T15:22:03.770Z",
+  "updatedAt": "2026-12-23T15:22:03.770Z",
+  "state": "open",
+  "answer": null,
+  "priority": "P0",
+  "category": "devops"
+}
