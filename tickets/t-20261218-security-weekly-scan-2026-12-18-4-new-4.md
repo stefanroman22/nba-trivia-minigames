@@ -1,7 +1,7 @@
 ---
 id: "t-20261218-security-weekly-scan-2026-12-18-4-new-4"
 title: "[security] Weekly scan 2026-12-18: 4 new (4 medium)"
-status: "In progress"
+status: "QA"
 priority: "P1"
 category: "fullstack"
 difficulty: ""
@@ -10,11 +10,11 @@ source: "security-check fp:2fa5bc83f2cf2ab9,522ef8d81f83f876,db782e9452f048b2,cc
 needsOwner: false
 paused: false
 attempts: 0
-branch: "review/security-weekly-scan-2026-12-18"
-commit: ""
+branch: "dev"
+commit: "f1de1e87e59d26eb65bd2aba1f3c20eb7af4ced1"
 model: "opus · medium"
 createdAt: "2026-12-18T16:48:50.274Z"
-updatedAt: "2026-12-23T12:11:24.626Z"
+updatedAt: "2026-12-23T12:12:30.541Z"
 doneAt: ""
 ---
 ## Security scan 2026-12-18: 4 new finding(s) — 4 medium
