@@ -44,7 +44,7 @@ without a rendered screenshot. History and rationale for these rules live in `do
 | 7.3 | A game that reveals something at the end MUST end in place (`{ inPlace: true }`, `EndSequence`, `ScorePanel`) | `scripts/check-game-results.mjs` (`npm run lint`) |
 | 7.4 | A full-screen result MUST appear at once — no "Calculating" beat, no loader, no timeout | review |
 | 8.1 | Shared components MUST be reused, never re-implemented | review + `docs/team/CODE_MAP.md` |
-| 9.1 | `pointsPerCorrect × rounds` MUST equal `maxPoints`; time MUST NOT add points | review |
+| 9.1 | `pointsPerCorrect × rounds` (the best-paid level's `points`, when levels pay differently) MUST equal `maxPoints`; time MUST NOT add points | `scripts/check-game-points.mjs` (`npm run lint`) + review |
 | 10.1 | An ad MUST be the one `<AdSlot>` of its page, on the approved map (home: between sections; game: below the whole game area), at least 150 px from every control, link and drop-down; never in the shell, a modal, the nav or the footer; no pre-roll | manual DevTools check (snippet in the rule) |
 
 "Review" means the code reviewer checks it by reading; "manual" means a DevTools snippet given in the
@@ -182,6 +182,9 @@ Easy / Medium / Hard switch (`src/components/DifficultySwitch.tsx`, state in
 - painted at the saved level in the first frame: the server renders the track without a thumb, and
   the hook reads the level in a layout effect, so the thumb is created at that level before the first
   client paint and never slides from Medium;
+- when the levels pay differently (`points` on each entry of `difficulties`), one reserved line under the switch says
+  what the picked level pays; the chip keeps the game's `maxPoints`, and the result is out of the played level's maximum
+  (`levelPoints` in `src/utils/gameScoring.ts`);
 - picking a level moves nothing else on the idle screen.
 
 A new game only adds `difficulties` to its entry; it never adds idle markup or its own switch.
@@ -583,13 +586,14 @@ large pools), `EndSequence`, `ScorePanel` / `ScoreLine` / `ScoreActions`, `Spinn
 ## 9. Scoring
 
 ### RULE 9.1 — Points add up, and time never adds points
-`pointsPerCorrect × rounds` equals the `maxPoints` on the idle chip. Aim for about 20 points per
-correct answer and 100–200 per session (a perfect game 100–200; the daily Wordle's 500 is the one jackpot). The backend caps each game at its `maxPoints` (`trivia/awarding.py GAME_MAX_POINTS`): change both together. Time is the multiplayer tiebreak only — it never adds points.
+`pointsPerCorrect × rounds` equals the `maxPoints` on the idle chip; when the levels pay differently, the best-paid level's
+`points × rounds` does. Aim for about 20 points per
+correct answer and 100–200 per session (a perfect game 100–200; the daily Wordle's 500 is the one jackpot). The backend caps each game at its `maxPoints` (`trivia/awarding.py GAME_MAX_POINTS`): change both together, with the `game-points` skill. Time is the multiplayer tiebreak only — it never adds points.
 Build single-player first, but shape score and state so online and friend modes slot in without a
 redesign (in multiplayer, show both players' running scores).
 
 **Why:** the idle chip is a promise; the result must be able to reach it.
-**Check:** compare the `Game` entry's `pointsPerCorrect`, round count and `maxPoints`.
+**Check:** `npm run check:game-points`.
 
 ## 10. Ads
 

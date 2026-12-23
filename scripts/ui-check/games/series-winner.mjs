@@ -1,5 +1,5 @@
 // Adapter: Guess the Series Winner (src/Game Renderers/PlayOffSeries.tsx). 5 rounds, pick one of two
-// team buttons; the round reveals the winner (green/red card + "Correct! +20" / "It was the <winner>")
+// team buttons; the round reveals the winner (green/red card + "Correct! +N", N by the level of the series / "It was the <winner>")
 // and advances after 1.8 s; the last round hands over to the full-screen GameResult (allowlisted).
 //
 // Right answer: ctx.pool('playoff') (single player: captured HTTP JSON, capPool). The pool is `playoff`
@@ -9,6 +9,8 @@
 // `winner` is the answer. Fallback: fiber — PlayOffSeries props `seriesList` + hook 0 `currentIndex`.
 // An empty pool fails loudly (`no-truth`): a round is only accepted when it matches a pool row.
 import { L } from '../lib/pagemap.mjs';
+import { SERIES_POINTS } from '../../../src/utils/gameScoring.ts';
+import { seriesDifficulty } from '../../../src/utils/seriesDifficulty.ts';
 import { answerFrom, exactly, fiberRound, nextTurn, noTruth, shellIsOver } from './helpers.mjs';
 
 const POOL = 'playoff';
@@ -39,7 +41,7 @@ export default {
   online: true,
   lives: null,
   timerMs: null,
-  pointsPerCorrect: 20,
+  pointsPerCorrect: null, // varies with the level of the series: the answer result carries `points`
   scenarios: {
     perfect: true,
     wrong: true,
@@ -82,7 +84,13 @@ export default {
     const next = await nextTurn(page, keyOf, r.key, shellIsOver);
     st.round = next.over ? null : await readRound(page);
     if (st.round && st.round.key !== next.key) st.round = null; // changed since: the next answer() re-reads it
-    return { over: next.over, truth: winner };
+    const row = matchRow(await ctx.pool(POOL), r);
+    return { over: next.over, truth: winner, points: row ? SERIES_POINTS[seriesDifficulty(row)] : undefined };
+  },
+
+  expectedScore(turns) {
+    const right = turns.filter((t) => t.correct);
+    return right.every((t) => t.points) ? right.reduce((sum, t) => sum + t.points, 0) : null;
   },
 
   isOver: shellIsOver,

@@ -252,12 +252,13 @@ export interface Game {
   backgroundImage: string;
   urlPath: string;
   pointsPerCorrect: number;
+  /** The most one game can pay; with points per level, a perfect game on the best-paid level. */
   maxPoints: number;
   /** Idle-screen chip for the session length; defaults to "5 rounds". */
   roundsLabel?: string;
   /** Difficulties the idle screen lets the player pick from (a switch above Play); the pick reaches
    *  `fetchData`. Omitted = no switch, and fetchData gets no options. */
-  difficulties?: readonly { key: Difficulty; label: string }[];
+  difficulties?: readonly { key: Difficulty; label: string; /** Points per right answer on this level; omitted = `pointsPerCorrect` on every level. */ points?: number }[];
   fetchData: (opts?: { difficulty?: Difficulty }) => Promise<FetchResult>;
   handleError: (error: GameError) => void;
   /** Excluded from every user-facing listing (grid, rail, switch pickers) while still catalogued for admin use. */

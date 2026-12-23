@@ -4,7 +4,13 @@
 // room sizes in roomSizes.ts: gameFacts() joins them. A new game needs an entry here (npm run check:game-context,
 // part of lint). No images or JSX, so Node can read it (scripts/difficulty/lib/ts-imports.mjs).
 import type { Game } from "../types/types";
+import {
+  CAREER_PATH_COST, CAREER_PATH_MAX, CAREER_PATH_MIN, CONTEXTO_COST, CONTEXTO_FREE_GUESSES, CONTEXTO_MAX, CONTEXTO_MIN,
+  FAN_FAVORITES_MAX, TTT_CELL_POINTS, TTT_CLEAR_BONUS, TTT_SOLO_MAX, WHO_ARE_YA_COST, WHO_ARE_YA_MAX,
+  WORDLE_ONLINE_PER_GUESS, WORDLE_SOLO_PER_GUESS, wordlePoints,
+} from "./gameScoring";
 import { NOT_ONLINE, roomBounds } from "./roomSizes";
+import { WWW_MAX_POINTS, WWW_POINTS_MAJORITY, WWW_POINTS_MINORITY } from "./whoWouldWinPoints";
 
 export type DifficultyContext =
   /** Players can pick a level. `rule` is the code that decides it, `guide` the owner's guideline in words. */
@@ -23,6 +29,8 @@ export interface GameContext {
   daily?: true;
   /** Online play takes turns on one board; otherwise everyone gets the same round. */
   turns?: true;
+  /** The scoring in words, for a game that does not pay a fixed number per right answer. */
+  points?: string;
   /** One question of this game. */
   question: string;
   /** Where the questions come from and how new ones arrive. */
@@ -35,6 +43,7 @@ const HIDDEN: DifficultyContext = { status: "undecided", how: "The game is hidde
 
 export const GAME_CONTEXT: Record<string, GameContext> = {
   tictactoe: {
+    points: `${TTT_CELL_POINTS} per cell plus ${TTT_CLEAR_BONUS} for a full board, ${TTT_SOLO_MAX} at most`,
     turns: true,
     question: "A 3 by 3 board: three teams by three facts",
     source: "Question bank. New boards come from the question writer.",
@@ -67,12 +76,14 @@ export const GAME_CONTEXT: Record<string, GameContext> = {
     difficulty: { status: "possible", how: "How many of the five starters are well known, and the season." },
   },
   wordle: {
+    points: `${wordlePoints(0, false)} on the first try, ${WORDLE_SOLO_PER_GUESS} less per extra try (online ${wordlePoints(0, true)}, ${WORDLE_ONLINE_PER_GUESS} less)`,
     daily: true,
     question: "One five-letter player surname",
     source: "Surnames from the player table, one a day.",
     difficulty: { status: "unsuitable", how: "Everyone shares one word a day." },
   },
   "fan-favorites": {
+    points: `The share of answers found, of ${FAN_FAVORITES_MAX}`,
     question: "One survey: name the top answers",
     source: "Survey boards. New ones come from the question writer.",
     difficulty: { status: "possible", how: "How many answers there are and how well known they are." },
@@ -80,18 +91,21 @@ export const GAME_CONTEXT: Record<string, GameContext> = {
   heatmap: { question: "One hex board", source: "Boards written by hand.", difficulty: HIDDEN },
   connections: { question: "One board of 16 names in four groups", source: "Boards written by hand.", difficulty: HIDDEN },
   "career-path": {
+    points: `${CAREER_PATH_MAX}, minus ${CAREER_PATH_COST} per wrong guess, at least ${CAREER_PATH_MIN} when solved`,
     question: "One player's teams in order: who is he",
     source: "Question bank. New players come from the question writer.",
     difficulty: { status: "possible", how: "How famous the player is, when he played, how many teams he had." },
   },
   "nba-grid": { question: "A 3 by 3 grid of facts", source: "Grids written by hand.", difficulty: HIDDEN },
   "who-are-ya": {
+    points: `${WHO_ARE_YA_MAX}, minus ${WHO_ARE_YA_COST} per wrong guess`,
     question: "One mystery player in 8 guesses",
     source: "Question bank. New players come from the question writer.",
     difficulty: { status: "possible", how: "How famous the player is and when he played." },
   },
   bingo: { question: "One card of 16 facts", source: "Cards written by hand.", difficulty: HIDDEN },
   contexto: {
+    points: `${CONTEXTO_MAX}, minus ${CONTEXTO_COST} per guess after the first ${CONTEXTO_FREE_GUESSES}, at least ${CONTEXTO_MIN}`,
     daily: true,
     question: "One secret player, found by closeness",
     source: "Question bank, one player a day.",
@@ -101,6 +115,7 @@ export const GAME_CONTEXT: Record<string, GameContext> = {
   superdraft: { question: "One draft against a target", source: "Dealt from the player list.", difficulty: HIDDEN },
   imposter: { onlineOnly: true, turns: true, question: "One mystery player, one player who does not know it", source: "Dealt from the best-known players.", difficulty: HIDDEN },
   "who-would-win": {
+    points: `${WWW_POINTS_MAJORITY} with the majority, ${WWW_POINTS_MINORITY} without, ${WWW_MAX_POINTS} at most`,
     question: "Two great teams: vote for one",
     source: "Matchups from the question writer.",
     difficulty: { status: "unsuitable", how: "It is a vote, so there is no right answer." },
@@ -109,6 +124,10 @@ export const GAME_CONTEXT: Record<string, GameContext> = {
 
 type GameEntry = Pick<Game, "id" | "pointsPerCorrect" | "maxPoints" | "roundsLabel" | "difficulties" | "hidden">;
 export type GameFact = { label: string; value: string };
+
+/** "20", or "10 easy, 20 medium, 40 hard" when the levels pay differently. */
+const paid = (game: GameEntry) =>
+  game.difficulties?.some((d) => d.points) ? game.difficulties.map((d) => `${d.points ?? game.pointsPerCorrect} ${d.label.toLowerCase()}`).join(", ") : String(game.pointsPerCorrect);
 
 /** The facts of one game in words, for the admin panel and the skill; empty for an id without context. */
 export function gameFacts(game: GameEntry): GameFact[] {
@@ -129,7 +148,7 @@ export function gameFacts(game: GameEntry): GameFact[] {
     ...(game.hidden ? [{ label: "Status", value: "Hidden from players" }] : []),
     { label: "Solo", value: solo },
     { label: "Online", value: online },
-    { label: "Points", value: game.maxPoints ? `${game.pointsPerCorrect} per right answer, ${game.maxPoints} at most` : "None" },
+    { label: "Points", value: !game.maxPoints ? "None" : c.points ?? `${paid(game)} per right answer, ${game.maxPoints} at most` },
     { label: "One game", value: game.roundsLabel ?? "5 rounds" },
     { label: "One question", value: c.question },
     { label: "Questions", value: c.source },

@@ -181,6 +181,9 @@
 .idle-diff-item:hover:not(.is-active) { color: var(--text); }
 .idle-diff-item.is-active { color: #fff; }
 @media (pointer: coarse) { .idle-diff-item { height: 44px; } }
+/* What the picked level pays (games whose levels pay differently), one reserved line under the switch. */
+.idle-diff-pays { margin: 10px 0 0; min-height: 20px; font-size: 13.5px; line-height: 20px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+.idle-diff-pays.is-pending { visibility: hidden; }
 
 .idle-room-note { font-size: 13px; color: var(--muted); max-width: 320px; line-height: 1.5; }
 /* Holds the Play button's height (.btn-lg, 52px) so Play <-> room note / Wordle lock cross-fade

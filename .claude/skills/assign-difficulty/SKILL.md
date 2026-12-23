@@ -93,6 +93,7 @@ and `docs/games/DIFFICULTY_PLAN.md` come first:
 - question bank: `index_label` in `trivia/questions/games/<module>.py` as Tic-Tac-Toe does, the slug in
   `LABEL_GAMES` (`trivia/admin_questions.py`), and `difficulties`. Backend changes reach players only after his promote
 - online rooms stay on all levels unless he asks
+- points: every level pays the same unless he names points per level; then use the `game-points` skill
 - a test that each level deals only its own questions, and the game's ui-check on all viewports
 
 ## Done when

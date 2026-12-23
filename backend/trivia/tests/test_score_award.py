@@ -127,8 +127,8 @@ class ScoreAwardTests(TestCase):
 
     def test_classic_game_is_credited_its_cap(self):
         res = self._finish(game="series-winner", score=10**6)
-        self.assertEqual(res.json()["awarded"], 100 + FIRST_GAME_BONUS)
-        self.assertEqual(self.points(), 200)
+        self.assertEqual(res.json()["awarded"], 200 + FIRST_GAME_BONUS)
+        self.assertEqual(self.points(), 300)
 
     def test_unknown_game_does_not_eat_the_first_game_bonus(self):
         self._finish(game="lc-no-such-game", score=300)

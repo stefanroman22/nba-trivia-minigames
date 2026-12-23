@@ -27,7 +27,7 @@ def _at(day):
 
 class CapTests(SimpleTestCase):
     def test_every_public_game_has_its_own_ceiling(self):
-        self.assertEqual(awarding.cap_for("series-winner", "single"), 100)
+        self.assertEqual(awarding.cap_for("series-winner", "single"), 200)  # 5 rounds x 40 on Hard
         self.assertEqual(awarding.cap_for("starting-five", "single"), 300)
         self.assertEqual(awarding.cap_for("career-path", "single"), 200)
         self.assertEqual(awarding.cap_for("wordle", "single"), 500)

@@ -10,7 +10,22 @@ import {
   WORDLE_MAX_GUESSES, wordlePoints,
   TTT_CELL_POINTS, TTT_CLEAR_BONUS, TTT_SOLO_MAX,
   CONTEXTO_MAX, contextoScore,
+  SERIES_POINTS, SERIES_ROUNDS, levelPoints,
 } from "../src/utils/gameScoring.ts";
+
+test("series winner: 10 / 20 / 40 per right pick by level, 200 for a perfect Hard game", () => {
+  assert.deepEqual(SERIES_POINTS, { easy: 10, medium: 20, hard: 40 });
+  const game = { maxPoints: SERIES_POINTS.hard * SERIES_ROUNDS, difficulties: ["easy", "medium", "hard"].map((key) => ({ key, label: key, points: SERIES_POINTS[key] })) };
+  assert.deepEqual(levelPoints(game, "easy"), { each: 10, max: 50 });
+  assert.deepEqual(levelPoints(game, "medium"), { each: 20, max: 100 });
+  assert.deepEqual(levelPoints(game, "hard"), { each: 40, max: 200 });
+});
+
+test("a game whose levels all pay the same, or that has none, has no points per level", () => {
+  assert.equal(levelPoints({ maxPoints: 300, difficulties: [{ key: "easy", label: "Easy" }] }, "easy"), null);
+  assert.equal(levelPoints({ maxPoints: 100 }, "medium"), null);
+  assert.equal(levelPoints(undefined, "medium"), null);
+});
 
 test("career path: 200 minus 40 per miss, never below 40", () => {
   assert.equal(CAREER_PATH_MAX, 200);
