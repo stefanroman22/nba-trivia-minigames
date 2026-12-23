@@ -3,3 +3,4 @@
 {"at":"2026-12-22T07:37:44.683Z","by":"owner","kind":"decision","text":"","decision":"approved","note":"Ship it - same as 3\n(3. Yes - should have been answered by agent Stefan)"}
 {"at":"2026-12-23T12:10:46.323Z","by":"pipeline","kind":"claim","text":"started · sonnet · medium"}
 {"at":"2026-12-23T12:17:31.986Z","by":"pipeline","kind":"comment","text":"Rebased onto a moved dev; re-running verify, QA and review before ship."}
+{"at":"2026-12-23T12:36:21.587Z","by":"pipeline","kind":"ship","text":"✅ on dev (57e20a8) — check https://nba-minigames-git-dev-stefanromanpers-5412s-projects.vercel.app","commit":"57e20a8f10b576c28dc33572882aac50457189e6","target":"dev"}
