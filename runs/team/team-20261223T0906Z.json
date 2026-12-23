@@ -1,0 +1,25 @@
+{
+  "id": "team-20261223T0906Z",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-23T09:06:39.000Z",
+  "finishedAt": "2026-12-23T10:41:39.000Z",
+  "status": "ok",
+  "summary": "1 held for the owner (guest daily streak), 0 shipped, 0 failed, 31 left in To Do.",
+  "counts": {
+    "shipped": 0,
+    "held": 1,
+    "failed": 0,
+    "leftTodo": 32
+  },
+  "items": [
+    {
+      "title": "Daily streak for guests too, with a 'still open today' line on the home page",
+      "result": "held",
+      "ref": "t-20261209-daily-streak-for-guests-too-with-a"
+    }
+  ],
+  "needsOwner": 5,
+  "url": null,
+  "notes": []
+}
