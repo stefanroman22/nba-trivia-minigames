@@ -1,3 +1,4 @@
 {"at":"2026-12-22T07:37:14.054Z","by":"owner","kind":"decision","text":"","decision":"approved","note":"Yes"}
 {"at":"2026-12-23T12:45:35.806Z","by":"pipeline","kind":"claim","text":"started · opus · medium"}
 {"at":"2026-12-23T12:47:44.673Z","by":"pipeline","kind":"comment","text":"In progress: classified hard (opus, high risk), built from dev on its own. Design round running."}
+{"at":"2026-12-23T12:56:22.678Z","by":"pipeline","kind":"comment","text":"In progress: design done, backend and client built; relay integration test being written. Gates and reviews follow."}
