@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T13:55:45.567Z",
+  "updatedAt": "2026-12-23T13:55:47.746Z",
   "items": [
     {
       "id": "i-20261223-difficulty-t5-report-only-derived",
@@ -65,13 +65,17 @@
       "division": "team",
       "title": "[marketing] Vercel Web Analytics (cookieless page views) with the policy line first",
       "why": "Approve the new Privacy Policy text on Vercel page-view counting? Recommended: yes, published with the game-events change under one date and one 14-day notice (the notice and \"What changed\" each need one sentence first). Details in the branch commit message.",
-      "look": "branch review/marketing-vercel-web",
+      "look": "branch review/marketing-vercel-web · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/marketing-vercel-web",
       "askedAt": "2026-12-23T13:55:45.567Z",
-      "updatedAt": "2026-12-23T13:55:45.567Z",
+      "updatedAt": "2026-12-23T13:55:47.746Z",
       "state": "open",
       "answer": null,
       "priority": "P2",
-      "category": "frontend"
+      "category": "frontend",
+      "did": "Added @vercel/analytics 2.0.1 (package.json, lockfile) and mounted <Analytics /> in src/app/layout.tsx only when NEXT_PUBLIC_VERCEL_ANALYTICS is \"1\". Added page-view sentences to the Privacy Policy (summary bullet, section 2 table row and paragraph, section 5 provider row, section 8 objection bullet, section 11 line); the page diff is additions only. Updated docs/legal/RECORD_OF_PROCESSING.md (row 19, section 1 statement, Vercel recipient row, LIA 3e, DPIA screening marked owner to confirm), docs/DEPLOYMENT.md and docs/marketing/README.md owner setup. Checks: browser on fresh dev servers, variable unset = no analytics script on / and /privacy, set to 1 = script injected (360x640 and 1280x800); /privacy shows the new text with no horizontal scroll at both sizes; ui-check G-LAYOUT-01,G-NAV-02 --vp all --mode dev 16/16 passed; npm run check:legal passed; grep for Vercel in the privacy page finds the new text. Not run (gate 1): lint, typecheck, next build, so the built production page is not verified. QA gate 2 fix: /coming-soon now has its landmark from a <main> wrapper in src/app/coming-soon/page.tsx; src/views/NoPageFound.tsx is restored to HEAD (the first fix there pulled the 404 route into QA). Against the pre-fix measurements at 390 and 1100 wide, /coming-soon changes only in gaining one <main> (none nested; positions, sizes and computed styles identical) and the 404 page is unchanged. ui-check G-LAYOUT-01,G-NAV-02 rerun on the final code: 16/16 passed. Gate 2 itself was not rerun here. Code review fix: the section 8 page-view bullet and assessment 3e no longer say a content blocker stops the counting and name no script path (the SDK takes the path from Vercel's build configuration, so it is not fixed); objection is now by email, with what we cannot do stated.",
+      "open": [],
+      "branch": "review/marketing-vercel-web",
+      "rounds": 1
     },
     {
       "id": "i-20261223-daily-streak-for-guests-too-with-a-2",
