@@ -1486,3 +1486,8 @@ vs standard/sonnet. Sonnet won because the edit is not only two cron lines: the 
 ("daily", "tomorrow's run tries again") and the testers/logic-check docs must be reworded to stay true, and the
 grep-based done-checks need judgment about which "daily" lines (the daily smoke) are out of scope.
 Consequences: held for the owner at review (workflow files); no motion or unknown-cause bug, so no opus.
+
+## 2026-12-23 — Classify: Difficulty T1, record the level of every finished game (t-20261207-difficulty-t1-record-the-level-of-every)
+Context: one AddField migration on GameSession plus log_session / multiplayer_result / awardPoints, held twice by a failed `git rebase`; the owner's triage guidance is a numbered, file-by-file recipe (cherry-pick -n, rename to 0022, keep dev's award() logic, add runDifficultyRef).
+Decision: standard / sonnet / risk low, no design round. Close call: hard/opus (migration, two areas, owner-only surface) vs standard/sonnet. The numbered-steps rule won: every file, edit and done-check is named, no points/relay/protocol change, and trivia/ is not in the protected-paths list. The migration is held for the owner by owner-gate regardless.
+Consequences: sonnet engine resolves the cherry-pick conflicts; verify must prove migrate on a fresh DB and on dev's head plus `makemigrations --check`; a fix round escalates to opus if the migration graph is wrong.

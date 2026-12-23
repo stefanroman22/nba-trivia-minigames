@@ -109,3 +109,19 @@ FAIL UIC-20261025-0128-001 — check MP-MATCH-01 @ mp@pairA: console `console.er
 - Why it failed: QA gate 2 failed after 753 s. The route smoke found no <main>/.page/.app-shell and one 404 console error on /bingo, /connections, /heatmap, /imposter, /nba-grid, /pack-five, /superdraft at 390 and 1100, and the three layout audits failed. The routine proxy refuses nba-minigames-data.vercel.app and roscfxiuxsbrymdtqmth.supabase.co (HTTP 403, 20 refused connections during the run), so the games never load their data: the same environment failure as RETRO 2026-10-25, 11-22 and 12-12. No baseline run on unmodified dev was made, so a real regression is not ruled out, but the failure signature is the known one. A fix round cannot change it. The 8 keyboard-flow assertions (browser-qa) never ran.
 - Suggested next step: run the card where the data host and the questions store are reachable (local `npm run team`, or allow both hosts in the cloud environment's network policy and set the card back to To Do). Acceptance: the 8 keyboard flows in the brief, `node scripts/ui-check/run.mjs --only "GM-*" --vp all --mode dev`, and a 360x640 / 390x844 comparison of a blocked Confirm against dev. The built diff is NOT preserved (worktree removed, nothing pushed); the mechanism above is enough to rebuild it in about 10 minutes of engine time.
 - Last error: /bingo @390: no <main>/.page/.app-shell rendered; Failed to load resource: 404 (data host nba-minigames-data.vercel.app refused by the agent proxy, HTTP 403).
+
+# Post-mortem: difficulty-t1-record-the (stage: rebase)
+
+**Tried:** owner-approved held card (review/difficulty-t1-record-the, "Ship it"). Rebase of the held commit f43c087 onto origin/dev (c65db04) to re-run verify/QA and ship.
+
+**Why it failed:** rebase conflicts in three files, all in places dev changed since the hold (the 2026-12-07 site-review follow-ups made play-day drive the first-game bonus and streak):
+- backend/trivia/awarding.py (award() docstring, same lines edited on both sides)
+- backend/trivia/views.py (log_session docstring)
+- src/views/Trivia/MiniGame.tsx (dev added a `runDay` state next to `runDayRef`, the card adds `runDifficultyRef` at the same three spots)
+The conflicts are additive/adjacent (both sides' lines should be kept); resolving by hand would be an edit after the owner's approval, so the pipeline aborted rather than resolve.
+
+**Suggested next step:** re-run the card on a fresh branch from dev: an engine re-applies the diff of f43c087 on top of current dev (keep dev's play_day wording and `runDay` state, add `difficulty` / `runDifficultyRef`), then verify, QA, review and owner review run again; the migration is the next number after 0020 on dev (check it is still 0021).
+
+**Last error:** Could not apply f43c087 (wip: Difficulty T1 ...): UU awarding.py, views.py, MiniGame.tsx
+
+_Update 2026-12-23: owner triage = retry; re-applied on dev via cherry-pick -n, migration renumbered 0022, all gates passed, held again for the owner._
