@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T12:35:09.554Z",
+  "updatedAt": "2026-12-23T12:35:12.868Z",
   "items": [
     {
       "id": "i-20261223-move-every-pipeline-agent-to-the",
@@ -19,6 +19,21 @@
       "open": [],
       "branch": "review/move-every-pipeline-agent-to",
       "rounds": 2
+    },
+    {
+      "id": "i-20261223-daily-games-a-reload-must-not-cost-the",
+      "kind": "held",
+      "ticket": "t-20261207-daily-games-a-reload-must-not-cost-the",
+      "division": "team",
+      "title": "Daily games: a reload must not cost the player the day (Wordle, Contexto)",
+      "why": "Built as you chose (A) and checked: answer 'approve' to ship it to dev unchanged. It asks again only because a privacy-page change never ships without your approval of the finished version; the owner review approved it.",
+      "look": "branch review/daily-games-a-reload-must-not",
+      "askedAt": "2026-12-23T12:35:12.868Z",
+      "updatedAt": "2026-12-23T12:35:12.868Z",
+      "state": "open",
+      "answer": null,
+      "priority": "P1",
+      "category": "frontend"
     },
     {
       "id": "i-20261223-daily-streak-for-guests-too-with-a",
