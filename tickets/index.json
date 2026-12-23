@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T12:34:58.884Z",
+  "updatedAt": "2026-12-23T12:35:00.306Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -436,25 +436,6 @@
       "model": "opus · medium",
       "createdAt": "2026-12-08T08:01:39.515Z",
       "updatedAt": "2026-12-23T11:58:31.177Z",
-      "doneAt": ""
-    },
-    {
-      "id": "t-20261208-footer-privacy-and-cookie-settings",
-      "title": "Footer 'Privacy and cookie settings' works on every page when ads are on",
-      "status": "QA",
-      "priority": "P2",
-      "category": "frontend",
-      "difficulty": "",
-      "target": "dev",
-      "source": "owner chat 2026-12-08",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/footer-privacy-and-cookie",
-      "commit": "cc014680e64224f77713dc09050f56a1b6328c91",
-      "model": "opus · medium",
-      "createdAt": "2026-12-08T08:08:30.554Z",
-      "updatedAt": "2026-12-23T12:17:03.761Z",
       "doneAt": ""
     },
     {
@@ -1197,6 +1178,25 @@
       "createdAt": "2026-12-23T12:17:41.838Z",
       "updatedAt": "2026-12-23T12:17:41.838Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261208-footer-privacy-and-cookie-settings",
+      "title": "Footer 'Privacy and cookie settings' works on every page when ads are on",
+      "status": "Done",
+      "priority": "P2",
+      "category": "frontend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-08",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/footer-privacy-and-cookie",
+      "commit": "cc014680e64224f77713dc09050f56a1b6328c91",
+      "model": "opus · medium",
+      "createdAt": "2026-12-08T08:08:30.554Z",
+      "updatedAt": "2026-12-23T12:35:00.306Z",
+      "doneAt": "2026-12-23T12:35:00.306Z"
     },
     {
       "id": "t-20261208-ad-placement-map-as-a-design-rule-with",

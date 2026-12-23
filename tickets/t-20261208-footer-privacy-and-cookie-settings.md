@@ -1,7 +1,7 @@
 ---
 id: "t-20261208-footer-privacy-and-cookie-settings"
 title: "Footer 'Privacy and cookie settings' works on every page when ads are on"
-status: "QA"
+status: "Done"
 priority: "P2"
 category: "frontend"
 difficulty: ""
@@ -14,8 +14,8 @@ branch: "team/footer-privacy-and-cookie"
 commit: "cc014680e64224f77713dc09050f56a1b6328c91"
 model: "opus · medium"
 createdAt: "2026-12-08T08:08:30.554Z"
-updatedAt: "2026-12-23T12:17:03.761Z"
-doneAt: ""
+updatedAt: "2026-12-23T12:35:00.306Z"
+doneAt: "2026-12-23T12:35:00.306Z"
 ---
 ## Goal
 When ads are switched on, the footer's "Privacy and cookie settings" button opens Google's privacy message on every page, including pages that load no ad code (the legal pages, profile, leaderboard), so a visitor can change or withdraw ad consent anywhere, as the Privacy Policy promises ("at the bottom of every page").
