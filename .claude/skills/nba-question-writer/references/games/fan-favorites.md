@@ -1,7 +1,7 @@
 # Fan Favorites (`fan-favorites`)
 
-The player reads "On {survey_date}, we asked 100 NBA fans to name..." plus the prompt and types answers.
-A listed answer reveals "+{count} fans said it"; anything else costs one of 3 hearts (a repeated wrong
+The player reads "The answers NBA fans are most likely to give" plus the prompt and types answers.
+A listed answer reveals its slot ("On the board!"); anything else costs one of 3 hearts (a repeated wrong
 guess costs nothing). Score: round(200 × found / total).
 
 ## At a glance

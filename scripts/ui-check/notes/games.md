@@ -251,7 +251,7 @@ Contract and driver additions (all optional; the Task 5 adapters are unaffected)
 - Answer result `correct` (the adapter overrode the plan: Career Path never spends its last guess in `partial`) and
   `points` (the `+N` of this turn's `Correct!` popup: Career Path `200 - 40 x misses` (floor 40), Who Are Ya
   `250 - 30 x misses`).
-- `feedback.copy: 'wrong'`: check the copy and colour of misses only (Fan Favorites: its hit popup `+N fans said it!` is the
+- `feedback.copy: 'wrong'`: check the copy and colour of misses only (Fan Favorites: its hit popup `On the board!` is the
   documented 6.0 deviation, constraints doc).
 - `endGeometry` / `shellIsOver` / the ResizeObserver `ending()` also accept `.scorepanel-actions` alone: Career Path ends
   with the result line in the status row and Play again / Close game in the action slot (no `.scorepanel`).

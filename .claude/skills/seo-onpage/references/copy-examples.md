@@ -115,7 +115,7 @@ Anchors to reuse (one per target, so every page links a game the same way):
 | /guess-mvps | NBA MVP Quiz: name each season's MVP |
 | /starting-five | NBA Starting Five Quiz: name a real lineup |
 | /series-winner | NBA Playoff Series Quiz: pick the series winner |
-| /fan-favorites | NBA Fan Favorites Quiz: guess what 100 fans said |
+| /fan-favorites | NBA Fan Favorites Quiz: guess the top answers |
 | /who-would-win | Who Would Win? Vote on NBA dream matchups |
 
 Groups: player-guessing (/wordle, /who-are-ya, /career-path, /contexto), history (/guess-mvps, /series-winner,

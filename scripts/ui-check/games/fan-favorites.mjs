@@ -1,5 +1,5 @@
 // Adapter: Fan Favorites (src/Game Renderers/FanFavorites.tsx). One survey ("Name a player who…"), 6-17 hidden answers
-// on a board, free-text autocomplete + Confirm, 3 hearts. A hit reveals its slot ("+N fans said it!"), a miss shows
+// on a board, free-text autocomplete + Confirm, 3 hearts. A hit reveals its slot ("On the board!"), a miss shows
 // "Not on the board" and costs a heart (the third also reveals the board, popup included: it reuses the ordinary
 // wrong copy, Rule 6.3). Clearing the board scores 200 ("Board cleared! +200"), otherwise round(200 × found / total).
 // Ends in place (EndSequence loader → ScorePanel); not allowlisted.

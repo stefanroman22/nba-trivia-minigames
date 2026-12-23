@@ -70,7 +70,7 @@ ships or its blurb changes). Full design/build history: [docs/games/MASTER_PLAN.
 | **Guess the MVP** | Name the MVP for a specific season |
 | **Fill in the Starting 5** | Name the starting lineup of the winning team from a random game |
 | **NBA Wordle** | Guess an NBA player using Wordle rules |
-| **Fan Favorites** | Guess what 100 fans answered — find every answer on the board |
+| **Fan Favorites** | Guess the answers NBA fans are most likely to give — find every answer on the board |
 | **The Heatmap** | Claim hexes by naming players who fit a criterion and its neighbours |
 | **NBA Connections** | 16 players hide 4 secret groups of 4 — find every link |
 | **Career Path Challenge** | Guess the mystery player from his team-by-team career path |

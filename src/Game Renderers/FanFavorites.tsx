@@ -39,10 +39,8 @@ const TEAM_SUGGESTIONS = [...nbaTeams, ...formerNbaTeams];
 // A single word this long ('Antetokounmpo') cannot wrap inside the narrow answer box: .is-long shrinks its font (FanFavorites.css).
 const LONG_WORD = 13;
 
-/** "2025-03-14" read as a calendar day: the date-only string parses as UTC midnight, so it is formatted in UTC
- *  too, or every timezone west of UTC shows the day before. */
-const surveyDateLabel = (date: string) =>
-  new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+/** The line above the prompt. The counts are estimates until live guesses replace them, so never call them a survey. */
+const ASKED = "The answers NBA fans are most likely to give";
 
 function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavoritesProps) {
   const [revealed, setRevealed] = useState<Record<number, boolean>>({});
@@ -148,7 +146,7 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
           game: "fan-favorites",
           qid: question.qid,
           prompt: question.prompt,
-          asked: `On ${question.survey_date ? surveyDateLabel(question.survey_date) : "survey day"}, we asked 100 NBA fans to name…`,
+          asked: `${ASKED}:`,
           answers: question.answers.map((a, i) => ({ answer: a.answer, count: a.count, hit: !!hits[i] })),
         }
       : undefined;
@@ -212,7 +210,7 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
           setBottomPhase("score");
         }, 700);
       } else {
-        flashPopup(`+${hit.count} fans said it!`, "var(--good)");
+        flashPopup("On the board!", "var(--good)");
       }
       return;
     }
@@ -267,14 +265,12 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
   if (!question.answers || question.answers.length === 0)
     return <p style={{ color: "var(--muted)" }}>No survey data available.</p>;
 
-  const surveyLabel = question.survey_date ? surveyDateLabel(question.survey_date) : "survey day";
-
   return (
     <GameFrame>
       <GameFrame.Status left={<GameFrame.Label>NAME THE TOP ANSWERS</GameFrame.Label>} />
 
       <GameFrame.Prompt
-        eyebrow={`On ${surveyLabel}, we asked 100 NBA fans to name…`}
+        eyebrow={ASKED}
         title={question.prompt}
       />
 

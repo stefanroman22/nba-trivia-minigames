@@ -249,26 +249,26 @@ export const games: Game[] = [
     name: "Fan Favorites",
     seoTitle: "NBA Fan Favorites Quiz: Guess the Top Answers",
     tag: "SURVEY",
-    description: "Can you find out what other 100 NBA fans answered?",
-    seoDescription: "We asked 100 NBA fans a question. Guess their most popular answers to reveal the board before your three hearts run out. Free NBA survey trivia.",
+    description: "Guess the answers NBA fans would give first.",
+    seoDescription: "Guess the answers NBA fans are most likely to give and clear the board before your three hearts run out. Free survey-style NBA trivia in your browser.",
     intro: "Think like the crowd. The most popular answers score the board.",
     rules: [
-      { n: "1", t: "We asked 100 NBA fans a question. Their top answers are hidden on the board." },
+      { n: "1", t: "Each board hides the answers NBA fans are most likely to give." },
       { n: "2", t: "Type answers to reveal them. 3 hearts. A miss costs one." },
       { n: "3", t: "Clear the whole board for 200 points." },
     ],
     instruction: `
       <div class="space-y-2">
-        <p>Think like the crowd. We asked 100 NBA fans a question. Can you find every answer they gave?</p>
+        <p>Think like the crowd. Can you find every answer NBA fans are most likely to give?</p>
         <ul class="list-disc pl-5 text-sm text-left">
-          <li><strong>Goal:</strong> Reveal every hidden answer on the survey board.</li>
+          <li><strong>Goal:</strong> Reveal every hidden answer on the board.</li>
           <li><strong>Lives:</strong> You have 3 hearts. A guess that's not on the board costs 1.</li>
           <li><strong>Reward:</strong> Clear the whole board for 200 points.</li>
         </ul>
         <p class="text-xs italic mt-2">Press 'Play' to begin the challenge!</p>
       </div>
     `,
-    loadingMessage: "Surveying the fans...",
+    loadingMessage: "Setting up the board...",
     backgroundImage: `url('${thumb_fan_favorites.src}')`,
     urlPath: "/fan-favorites",
     pointsPerCorrect: 50,
