@@ -1,0 +1,15 @@
+{
+  "id": "i-20261223-owner-agent-clears-the-clear-cases",
+  "kind": "held",
+  "ticket": "t-20261222-owner-agent-clears-the-clear-cases",
+  "division": "team",
+  "title": "Owner agent clears the clear cases itself, security fixes included",
+  "why": "May the owner agent clear these cases without you from now on? (A, my recommendation) Ship it to dev as built. A security update that also brings in packages its finding does not name, like item 24, still comes to you. (B) Change it first, so those updates clear too: fewer questions for you, but packages nobody named can reach production unseen. Either way, security fixes keep coming to you until the private advisories card is on dev and you add one free read-only key. This card reaches production only when you promote it.",
+  "look": "branch review/owner-agent-clears-the-clear",
+  "askedAt": "2026-12-23T13:45:17.804Z",
+  "updatedAt": "2026-12-23T13:45:17.804Z",
+  "state": "open",
+  "answer": null,
+  "priority": "P1",
+  "category": "pipeline"
+}

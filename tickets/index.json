@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T13:44:49.005Z",
+  "updatedAt": "2026-12-23T13:45:17.804Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -859,20 +859,20 @@
     {
       "id": "t-20261222-owner-agent-clears-the-clear-cases",
       "title": "Owner agent clears the clear cases itself, security fixes included",
-      "status": "In progress",
+      "status": "QA",
       "priority": "P1",
       "category": "pipeline",
       "difficulty": "",
       "target": "dev",
       "source": "owner chat 2026-12-22",
-      "needsOwner": false,
+      "needsOwner": true,
       "paused": false,
       "attempts": 0,
-      "branch": "",
+      "branch": "review/owner-agent-clears-the-clear",
       "commit": "",
       "model": "opus · medium",
       "createdAt": "2026-12-22T07:39:14.474Z",
-      "updatedAt": "2026-12-23T12:31:47.960Z",
+      "updatedAt": "2026-12-23T13:45:17.804Z",
       "doneAt": ""
     },
     {
