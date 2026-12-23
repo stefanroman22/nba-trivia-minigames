@@ -1,7 +1,7 @@
 ---
 id: "t-20261221-marketing-privacy-policy-and-record-of"
 title: "[marketing] Privacy Policy and record of processing for first-party game events"
-status: "In progress"
+status: "QA"
 priority: "P2"
 category: "docs"
 difficulty: "standard"
@@ -10,11 +10,11 @@ source: "marketing fp:[mkt-events-privacy] run:20261221-1758-mkt"
 needsOwner: false
 paused: false
 attempts: 0
-branch: "review/marketing-privacy-policy-and"
-commit: ""
+branch: "team/marketing-privacy-policy-and"
+commit: "b0deae66cba2143203dac8611518d8e0b967430c"
 model: "sonnet · medium"
 createdAt: "2026-12-21T17:59:28.900Z"
-updatedAt: "2026-12-23T12:17:16.058Z"
+updatedAt: "2026-12-23T13:24:39.607Z"
 doneAt: ""
 ---
 ## Goal

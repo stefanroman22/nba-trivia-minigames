@@ -8,3 +8,4 @@
 {"at":"2026-12-23T12:33:00.189Z","by":"pipeline","kind":"comment","text":"Re-checking your approved wording on top of dev (one adjacent-line conflict resolved, approved lines unchanged); backend tests running."}
 {"at":"2026-12-23T12:52:46.369Z","by":"pipeline","kind":"comment","text":"Verify and QA pass after the rebase; code review running."}
 {"at":"2026-12-23T13:02:30.800Z","by":"pipeline","kind":"comment","text":"Code review: no blocker or major. Layout check passes on 7 viewports. Shipping to dev (post-rebase checks running)."}
+{"at":"2026-12-23T13:24:39.607Z","by":"pipeline","kind":"ship","text":"✅ on dev (b0deae6) — check https://nba-minigames-git-dev-stefanromanpers-5412s-projects.vercel.app","commit":"b0deae66cba2143203dac8611518d8e0b967430c","target":"dev"}
