@@ -1,0 +1,15 @@
+{
+  "id": "i-20261223-upgrade-check-players-stay-signed-in",
+  "kind": "held",
+  "ticket": "t-20261223-upgrade-check-players-stay-signed-in",
+  "division": "team",
+  "title": "Upgrade check: players stay signed in and matches work while a release goes out",
+  "why": "New GitHub workflow, so your call. It checks, on a test database, that a release keeps players signed in with their data and that online matches work while site, API and relay run different versions. Green from today's live version to dev; red when the signing key changes or a column is dropped. It blocks nothing yet: wiring it into the release gate is a follow-up, and a relay restart mid-match is not covered. A: put it on dev now (recommended). B: wait until it can go in with the release gate.",
+  "look": "branch review/upgrade-check-players-stay",
+  "askedAt": "2026-12-23T19:54:27.424Z",
+  "updatedAt": "2026-12-23T19:54:27.424Z",
+  "state": "open",
+  "answer": null,
+  "priority": "P1",
+  "category": "devops"
+}
