@@ -204,7 +204,8 @@ const Landpage = () => {
           </AnimatePresence>
         </section>
 
-        {/* Ad slot between the games and the leaderboard (renders nothing while ads are off). */}
+        {/* Ad slot between two sections, the games and the leaderboard (renders nothing while ads are off),
+            RULE 10.1: AdSlot owns the 150 px clearance from the tiles above and the leaderboard below. */}
         <AdSlot placement="landing" />
 
         {/* ===== ENGAGE STRIP: leaderboard + guest panel / profile ===== */}
