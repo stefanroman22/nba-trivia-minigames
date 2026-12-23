@@ -4,3 +4,4 @@
 {"at":"2026-12-22T07:37:06.690Z","by":"owner","kind":"decision","text":"","decision":"approved","note":"Yes"}
 {"at":"2026-12-22T07:39:45.078Z","by":"pipeline","kind":"comment","text":"Migration number clash: three review branches add trivia migration 0021 (correctanswerstats here, gamesession_difficulty on difficulty-t1-record-the, socialpost on instagram-reels-weekly-drafts). dev is at 0020. Whichever ships second must be renumbered and depend on the first."}
 {"at":"2026-12-22T09:49:15.567Z","by":"pipeline","kind":"ship","text":"✅ on dev (d7b7589) — check https://nba-minigames-git-dev-stefanromanpers-5412s-projects.vercel.app","commit":"d7b7589231bdfb392773ef95d277a3b2e2443a8e","target":"dev"}
+{"at":"2026-12-23T12:34:57.419Z","by":"pipeline","kind":"comment","text":"🚀 in production"}
