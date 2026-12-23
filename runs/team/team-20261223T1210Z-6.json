@@ -1,0 +1,40 @@
+{
+  "id": "team-20261223T1210Z-6",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-23T12:10:22.000Z",
+  "finishedAt": "2026-12-23T17:07:00.000Z",
+  "status": "ok",
+  "summary": "Online play and accounts: 3 cards on dev (dead room, turn clock and photos, edge-case tests), 1 held for the owner (banned players and upload limit), none failed.",
+  "counts": {
+    "shipped": 3,
+    "held": 1,
+    "failed": 0,
+    "leftTodo": 0
+  },
+  "items": [
+    {
+      "title": "Online play: relay dead room after reconnect",
+      "result": "shipped",
+      "ref": "t-20261213-online-play-relay-dead-room-after"
+    },
+    {
+      "title": "Online play: countdown from the server's remaining time; no base64 photos",
+      "result": "shipped",
+      "ref": "t-20261207-online-play-countdown-from-the-server-s"
+    },
+    {
+      "title": "Accounts: banned players out of friends, upload throttle, unban clears the weekly board",
+      "result": "held",
+      "ref": "t-20261213-accounts-banned-players-out-of-friends"
+    },
+    {
+      "title": "Online play tests: the edge cases",
+      "result": "shipped",
+      "ref": "t-20261223-online-play-tests-the-edge-cases-lost"
+    }
+  ],
+  "needsOwner": 9,
+  "url": null,
+  "notes": []
+}
