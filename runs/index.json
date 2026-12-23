@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T14:24:39.083Z",
+  "updatedAt": "2026-12-23T14:25:22.724Z",
   "divisions": {
     "checks": [
       {
@@ -1119,6 +1119,41 @@
         "notes": []
       },
       {
+        "id": "team-20261223T1341Z",
+        "division": "team",
+        "name": "team-run",
+        "startedAt": "2026-12-23T13:41:19.000Z",
+        "finishedAt": "2026-12-23T14:25:22.000Z",
+        "status": "ok",
+        "summary": "3 more shipped to dev after the owner approved them (Fan Favorites count, question levels, difficulty report); Vercel rate limit: the dev backend deploy is not up to date.",
+        "counts": {
+          "shipped": 3,
+          "held": 0,
+          "failed": 0,
+          "leftTodo": 22
+        },
+        "items": [
+          {
+            "title": "Fan Favorites: count only answers on the board, and record the new counts",
+            "result": "shipped",
+            "ref": "t-20261222-fan-favorites-count-only-answers-on-the"
+          },
+          {
+            "title": "Difficulty T4 (code part): question levels in the index for any question game",
+            "result": "shipped",
+            "ref": "t-20261207-difficulty-t4-code-part-question-levels"
+          },
+          {
+            "title": "Difficulty T5 (report only): derived levels for Who Are Ya and Career Path",
+            "result": "shipped",
+            "ref": "t-20261207-difficulty-t5-report-only-derived"
+          }
+        ],
+        "needsOwner": 0,
+        "url": null,
+        "notes": []
+      },
+      {
         "id": "team-20261223T1253Z",
         "division": "team",
         "name": "team-run",
@@ -1915,31 +1950,6 @@
             "result": "shipped",
             "ref": "t-20261207-ui-fan-favorites-giannis-antetokounmpo"
           },
-          {
-            "title": "[security] Weekly scan 2026-12-12: 38 new",
-            "result": "held",
-            "ref": "t-20261212-security-weekly-scan-2026-12-12-38-new"
-          }
-        ],
-        "needsOwner": 19,
-        "url": null,
-        "notes": []
-      },
-      {
-        "id": "team-20261212T0906Z",
-        "division": "team",
-        "name": "team-run",
-        "startedAt": "2026-12-12T09:06:31.000Z",
-        "finishedAt": "2026-12-12T09:46:45.000Z",
-        "status": "ok",
-        "summary": "1 held for the owner (weekly security fix: dependency upgrades, trivia error bodies, relay room-code oracle; relay change needs his approval), 9 left in To Do.",
-        "counts": {
-          "shipped": 0,
-          "held": 1,
-          "failed": 0,
-          "leftTodo": 9
-        },
-        "items": [
           {
             "title": "[security] Weekly scan 2026-12-12: 38 new",
             "result": "held",
