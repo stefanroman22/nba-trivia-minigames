@@ -20,10 +20,10 @@ config (site, live date, expected-noindex list) and the read budget.
 3. The per-URL Search Console slice: every inspected URL whose verdict is not `PASS`, with the fields the rules need,
    coverage only (Bash tool, from the repo root):
    ```
-   node -e 'const fs=require("fs"),p=require("path"),d=process.argv[1],j=(f)=>{try{return JSON.parse(fs.readFileSync(p.join(d,f),"utf8"))}catch{return null}};const g=j("gsc.json");if(!g){console.log("no gsc.json: Search Console did not run");process.exit(0)}const prev=(j("ledger-previous.json")||{}).urls||{},b=j("baseline.json")||{};let n=0;for(const [u,i] of Object.entries(g).sort(([a],[c])=>a.localeCompare(c))){if(i.error){console.log(u+" | error "+i.error);continue}if(i.verdict==="PASS"){n++;continue}const r=((prev[u]||{}).requests||[]).map((q)=>q.at).sort().at(-1)||"never";console.log([u,i.verdict,i.coverageState||"-",i.indexingState||"-",i.pageFetchState||"-","crawl "+(i.lastCrawlTime||"never"),"canonical "+(i.googleCanonical&&i.googleCanonical!==i.userCanonical?"google "+i.googleCanonical:"same"),"requested "+r,"ix "+((b[u]||[]).join(",")||"pass")].join(" | "))}console.log(n+" url(s) PASS (not listed)")' "<runDir>"
+   node -e 'const fs=require("fs"),p=require("path"),d=process.argv[1],j=(f)=>{try{return JSON.parse(fs.readFileSync(p.join(d,f),"utf8"))}catch{return null}};const g=j("gsc.json");if(!g){console.log("no gsc.json: Search Console did not run");process.exit(0)}const prev=(j("ledger-previous.json")||{}).urls||{},b=j("baseline.json")||{};let n=0;for(const [u,i] of Object.entries(g).sort(([a],[c])=>a.localeCompare(c))){if(i.error){console.log(u+" | error "+i.error);continue}if(i.verdict==="PASS"){n++;continue}const r=((prev[u]||{}).requests||[]).map((q)=>q.at).sort().at(-1)||"never";console.log([u,i.verdict,i.coverageState||"-",i.indexingState||"-",i.pageFetchState||"-","crawl "+(i.lastCrawlTime||"never"),"canonical "+(i.googleCanonical&&i.googleCanonical!==i.userCanonical?"google "+i.googleCanonical:"same"),"requested "+r,"ix "+((b[u]||[]).join(",")||"pass"),"link "+(i.link||"none")].join(" | "))}console.log(n+" url(s) PASS (not listed)")' "<runDir>"
    ```
    Row: `url | verdict | coverageState | indexingState | pageFetchState | crawl <lastCrawlTime> | canonical … |
-   requested <latest requests[] at> | ix <this run's failing IX ids>`.
+   requested <latest requests[] at> | ix <this run's failing IX ids> | link <the page's inspection in Search Console>`.
 4. `<runDir>/findings.json` when it exists (the run files "Set up Search Console access" there without credentials).
 
 ## The 11 steps
@@ -95,8 +95,9 @@ concrete for the failing URLs; its `files` come from `CHECKS.md` plus `reference
 - Likes: important pages a few clicks from home, natural links. Dislikes: orphan pages, bought links.
 
 ### 10. Submit the site to Google and Bing
-- What: the property verified, the sitemap submitted, one indexing request per new or changed page, Bing set up.
-- How: the owner clicks (no API for "Request indexing"): `owner` findings into `docs/seo/owner-actions.md`; the owner
+- What: the property verified, the sitemap submitted, one indexing request per page, IndexNow pinged.
+- How: the owner clicks (no API for "Request indexing"; Google's Indexing API covers only job postings and live
+  streams, never use it here): `owner` findings into `docs/seo/owner-actions.md`; the owner
   reports each click with `node scripts/seo/ledger.mjs requested <url>`. The run itself pings IndexNow (Bing and others)
   (`scripts/seo/indexnow.mjs`: until IndexNow accepts a ping, every sitemap URL; then only the URLs whose audit result changed) and lists the sitemaps; nothing for you to file.
 - Verify: no IX id. The ledger's `requests[]` (the slice's `requested`), `gsc-summary.md` `sitemaps:` (≥ 1 listed).
@@ -114,12 +115,15 @@ The rules (binding, the same text as the agent file):
 - An IX failure on a sitemap URL → `card`.
 - An IX failure on an expected-noindex page → `card`, severity `major` (the page no longer carries noindex, or
   appears in the sitemap).
-- A Search Console verdict ≠ `PASS` with a passing audit → `owner` "Request indexing" (max 10 per run, oldest
-  `lastCrawlTime` first), never for a URL with a `requests[]` entry younger than 14 days → `wait` instead.
+- A Search Console verdict ≠ `PASS` with a passing audit → `owner` "Request indexing" (all pages in ONE item of
+  `owner-actions.md`, oldest `lastCrawlTime` first), never for a URL that has a `requests[]` entry, whatever its age
+  (one request per page, ever) → `wait` 28 days instead.
 - `coverageState` "Discovered - currently not indexed" on a site younger than 60 days → `wait` 14 days.
 - "Crawled - currently not indexed" → `card` only when an IX-05/06/08 finding exists, else `wait` 28 days with the note
   "content/links".
 - Everything else → `none`.
+- Bing is never a finding or a `## Do now` item: IndexNow already reaches it. The owner-actions template lists it once,
+  as optional.
 
 Run date = the runId's `YYYYMMDD`. Young site = run date before the hub's live date + 60 days. Sitemap URL = an
 audited URL not on the expected-noindex list (the home page is one; site-wide failures are reported on it).
@@ -139,9 +143,9 @@ audited URL not on the expected-noindex list (the home page is one; site-wide fa
    `Search Console: <verdict> · <coverageState>` to that card's `current`).
 4. "Discovered - currently not indexed" on a young site → `wait` 14 days.
 5. "Crawled - currently not indexed" → `wait` 28 days, note "content/links".
-6. `requested` younger than 14 days → `wait`, recheck the request date + 14 days.
-7. Otherwise → a Request indexing candidate. Sort the candidates by `crawl` (`never` first, then oldest); the first 10
-   → `owner`; the rest → `wait` 7 days, note "over the 10-per-run request cap".
+6. `requested` is a date → `wait` 28 days, note "requested <date>": a page is asked for once, never again.
+7. Otherwise → a Request indexing candidate: `owner`, every one of them, sorted by `crawl` (`never` first, then
+   oldest). A page the owner has not requested yet stays a candidate on the next run (the same line, no new inbox item).
 
 One `GSC` finding per URL for B.3-7 (each owner action and each re-check date is per URL). Severity: `owner` `major`,
 `wait` and `none` `minor`. Nothing else is filed: a `PASS` URL with a passing audit needs no finding.
@@ -153,14 +157,14 @@ file exists: keep every finding in it unchanged, add yours after
 it, skip one whose `fingerprint` is already there, and number new ids after the highest `NNN`. Every finding:
 - `id` `SEO-<runId>-NNN` (3 digits) · `check` `IX-01`…`IX-12` or `GSC` · `severity` `blocker|major|minor`
 - `urls` absolute, non-empty · `current` (the digest's evidence lines joined with `; `, or the slice row's fields
-  except `ix`) · `expected` (the `CHECKS.md` pass rule; for `GSC` `verdict PASS, coverageState "Submitted and
+  except `ix` and `link`) · `expected` (the `CHECKS.md` pass rule; for `GSC` `verdict PASS, coverageState "Submitted and
   indexed"`, or `out of the index: on the expected-noindex list` for B.2)
 - `fingerprint` `<check>|<urls sorted, joined by ",">` exactly · `decision` `card|owner|wait|none`
 - `card` (never with `GSC`): `files` (≥ 1), `howToFix`, `acceptance` `{ "audit": "node scripts/seo/audit.mjs --only
   IX-nn --site <site>", "qa": [ … ] }` (`qa` may be `[]`; selectors in `references/card-template.md`).
 - `owner`: `owner` `{ "action": "Request indexing", "clickPath": "Search Console → property swishquest.com → URL
   inspection → paste <url> → REQUEST INDEXING" }`.
-- `wait`: `recheckAfter` `YYYY-MM-DD`; put the note ("content/links", the cap) at the end of `current`.
+- `wait`: `recheckAfter` `YYYY-MM-DD`; put the note ("content/links", "requested <date>") at the end of `current`.
 - Search Console not set up (no `gsc-summary.md` and `- gsc: never`) and no finding with owner action "Set up Search
   Console access": add it exactly as the run does: `check` `GSC`, `severity` `major`, `urls` `["<site>/"]`, `current`
   `the weekly run has no Search Console access (no Google credentials): coverage and indexing are not measured`,
@@ -198,8 +202,11 @@ finding is in the findings, else "--gsc off or the pull failed". `<n>`, `<k>`: t
 
 ### docs/seo/owner-actions.md
 Rewrite the whole file from `references/owner-actions-template.md`. Number the `owner` findings in `findings.json`
-order: `OA-<runId>-1`, `-2`, … ; the setup finding goes under `## Setup (once)` (shown only while it is in the
-findings), every other one under `## Do now`.
+order: `OA-<runId>-1`, `-2`, … , where all "Request indexing" findings share one number and one checkbox item (one line
+per page). The setup finding goes under `## Setup (once)` (shown only while it is in the findings), every other one
+under `## Do now`; the template's `## Optional (once)` holds Bing. The run opens an inbox item only for a page or an
+action he was not told about yet, judged from the `owner` findings: every `## Do now` item needs its finding, and an
+unchanged action keeps its `owner.action` word for word.
 
 ### Validate
 `node scripts/seo/board-push.mjs --run <runId> --validate-only` (or `--run-dir <runDir>`): exit 0 and

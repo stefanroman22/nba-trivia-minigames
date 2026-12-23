@@ -88,12 +88,15 @@ expands to ``team_a``, ``team_a_abbreviation`` and ``team_a_logo``.
 """
 
 import hashlib
+import http.client
 import json
 import math
 import os
 import random
 import re
 import shutil
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -142,6 +145,10 @@ STARTING_FIVE_TEAM = ("", "_logo")
 
 class PublishError(Exception):
     """Anything that must stop a publish with nothing written."""
+
+
+class SourceUnavailable(PublishError):
+    """The live publication kept failing for the whole retry budget of one read."""
 
 
 @dataclass(frozen=True)
@@ -657,6 +664,14 @@ def build_games(games, builders=None):
 
 # ------------------------------------------------------- previous publication
 
+# One read of the live publication is retried for up to RETRY_FOR seconds (a publish reads
+# thousands of small files, so one dropped connection must not abort it).
+RETRY_FOR = 120
+RETRY_DELAY = 1.0  # first wait; doubles up to RETRY_DELAY_MAX
+RETRY_DELAY_MAX = 15.0
+READ_TIMEOUT = 30
+
+
 class PreviousSource:
     """Where the live publication can be read from: a base URL or a local folder."""
 
@@ -671,37 +686,64 @@ class PreviousSource:
     def __str__(self):
         return self.base
 
-    def read(self, rel):
-        """Bytes of ``rel`` under the base; None when it doesn't exist."""
+    def read(self, rel, required=False, fresh=False):
+        """Bytes of ``rel`` under the base; None when it doesn't exist.
+
+        From a URL, a dropped connection, a timeout, a 408, a 429 and a 5xx are retried
+        for up to RETRY_FOR seconds, then raise SourceUnavailable (never None: "could not
+        read" is not "does not exist"). A 404 is the answer None at once, unless the file is
+        ``required`` (the live manifest references it): a file of a fresh deploy can
+        404 for a moment, so it is retried like the others before None. ``fresh`` asks
+        past the edge cache, as verify_game_data.py does.
+        """
         if self.is_url:
-            url = f"{self.base}/{urllib.parse.quote(rel)}"
-            req = urllib.request.Request(url, headers={"User-Agent": "nba-minigames-publisher"})
-            try:
-                with urllib.request.urlopen(req, timeout=30) as resp:
-                    return resp.read()
-            except urllib.error.HTTPError as e:
-                if e.code == 404:
-                    return None
-                raise PublishError(f"GET {url} failed: HTTP {e.code}") from e
-            except (urllib.error.URLError, TimeoutError, OSError) as e:
-                raise PublishError(f"GET {url} failed: {e}") from e
+            return self._read_url(f"{self.base}/{urllib.parse.quote(rel)}", required, fresh)
         path = os.path.join(self.base, *rel.split("/"))
         if not os.path.isfile(path):
             return None
         with open(path, "rb") as f:
             return f.read()
 
+    def _read_url(self, url, required, fresh):
+        headers = {"User-Agent": "nba-minigames-publisher"}
+        if fresh:
+            url, headers["Cache-Control"] = f"{url}?fresh={time.time_ns()}", "no-cache"
+        req = urllib.request.Request(url, headers=headers)
+        deadline = time.monotonic() + RETRY_FOR
+        delay = RETRY_DELAY
+        while True:
+            try:
+                timeout = min(READ_TIMEOUT, max(1, deadline - time.monotonic()))
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    return resp.read()
+            except urllib.error.HTTPError as e:
+                if e.code == 404 and not required:
+                    return None
+                if e.code not in (404, 408, 429) and e.code < 500:
+                    raise PublishError(f"GET {url} failed: HTTP {e.code}") from e
+                error, missing = e, e.code == 404
+            except (OSError, http.client.HTTPException) as e:  # URLError and timeouts are OSErrors
+                error, missing = e, False
+            left = deadline - time.monotonic()
+            if left <= 0:
+                if missing:
+                    return None
+                why = f"HTTP {error.code}" if isinstance(error, urllib.error.HTTPError) else error
+                raise SourceUnavailable(f"GET {url} failed for {RETRY_FOR} s: {why}") from error
+            time.sleep(min(delay, left))
+            delay = min(delay * 2, RETRY_DELAY_MAX)
 
-def load_previous(source):
+
+def load_previous(source, fresh=False):
     """(manifest, history) of the live publication; (None, []) when there is none.
 
     A missing manifest (404 / no file) means a first publish. Any other failure
     raises: publishing a subset of games blind would drop every other game from
-    the manifest.
+    the manifest. ``fresh``: the manifest as it is now, past the edge cache.
     """
     if source is None:
         return None, []
-    raw = source.read(source.manifest_name)
+    raw = source.read(source.manifest_name, fresh=fresh)
     if raw is None:
         return None, []
     try:
@@ -857,14 +899,15 @@ FETCH_WORKERS = 16
 
 def make_reader(local, source):
     """read(path) -> bytes: a freshly built file, else the previous publication
-    (memoized, so a question index is fetched once however often it is listed)."""
+    (memoized, so a question index is fetched once however often it is listed).
+    ``required``: see PreviousSource.read."""
     memo = {}
 
-    def read(path):
+    def read(path, required=False):
         if path in local:
             return local[path]
         if path not in memo:
-            memo[path] = source.read(path) if source is not None else None
+            memo[path] = source.read(path, required=required) if source is not None else None
         return memo[path]
     return read
 
@@ -877,13 +920,15 @@ def collect_files(manifest, history, builds, source, warn):
     failed fetch there aborts) plus the files of the previous KEEP_PREVIOUS
     manifests (fetched; a failure only warns). Question files are listed through
     their game's index. Fetches run in parallel: a question game carried over is
-    hundreds of small files.
+    hundreds of small files. Each read retries on its own (PreviousSource.read); once
+    a required file is lost, or the host stays down for a whole retry budget, the
+    files still in the queue are not tried, so thousands of them don't each wait.
     """
     files = {}
     for build in builds.values():
         files.update(build.files)
     read = make_reader(files, source)
-    required = manifest_files(manifest, read) - set(files)
+    required = manifest_files(manifest, lambda path: read(path, required=True)) - set(files)
     optional = set()
     for old in history[:KEEP_PREVIOUS]:
         for entry in manifest_entries(old).values():
@@ -894,25 +939,37 @@ def collect_files(manifest, history, builds, source, warn):
                 optional.update(entry_files(entry))
     optional -= set(files) | required
 
-    def fetch(path):
+    stop = threading.Event()
+    not_tried = "not tried: an earlier file failed"
+
+    def fetch(path, needed):
+        if stop.is_set():
+            return path, None, not_tried
         try:
-            data = read(path)
+            data = read(path, required=needed)
         except PublishError as e:
+            if needed or isinstance(e, SourceUnavailable):
+                stop.set()
             return path, None, str(e)
-        if data is None:
-            return path, None, "not found"
         m = HASHED_NAME.search(path)
-        if m and sha256_hex(data)[:12] != m.group(1):
-            return path, None, "content hash mismatch"
-        return path, data, None
+        if data is None:
+            why = "not found"
+        elif m and sha256_hex(data)[:12] != m.group(1):
+            why = "content hash mismatch"
+        else:
+            return path, data, None
+        if needed:
+            stop.set()
+        return path, None, why
 
     with ThreadPoolExecutor(FETCH_WORKERS) as pool:
-        fetched_required = list(pool.map(fetch, sorted(required)))
-        fetched_optional = list(pool.map(fetch, sorted(optional)))
-    for path, data, why in fetched_required:
-        if data is None:
+        fetched_required = list(pool.map(lambda p: fetch(p, True), sorted(required)))
+        lost = [(path, why) for path, data, why in fetched_required if data is None]
+        if lost:
+            path, why = next((item for item in lost if item[1] != not_tried), lost[0])
             raise PublishError(f"cannot fetch {path} from {source} ({why}); it is still in the manifest")
-        files[path] = data
+        fetched_optional = list(pool.map(lambda p: fetch(p, False), sorted(optional)))
+    files.update((path, data) for path, data, _ in fetched_required)
     for path, data, why in fetched_optional:
         if data is None:
             warn(f"skipping {path} from an older manifest ({why})")
@@ -983,6 +1040,40 @@ def publish(games, out_dir, previous=None, origins=(), builders=None, now=None,
     return report
 
 
+# ---------------------------------------------------------- names-only publish
+
+def names_only_problems(built, live, report):
+    """Why a built publish is NOT just a new question-names list ([] = it is).
+
+    The proof the unattended publish needs (CLAUDE.md "Game data": no automation
+    publishes questions). ``built`` is the manifest in the deploy folder, ``live``
+    the one served now, ``report`` publish()'s. Every data file is content-addressed
+    and a question game's entry points at an index that lists its questions' hashes,
+    so equal entries mean equal questions, answers and names.
+    """
+    if not live:
+        return ["there is no live manifest to compare with"]
+    problems = []
+    free = ("version", "published_at", "question_names")
+    old_games, new_games = live.get("games") or {}, built.get("games") or {}
+    changed = [f"games.{g}" for g in sorted(set(old_games) | set(new_games))
+               if old_games.get(g) != new_games.get(g)]
+    changed += [key for key in sorted(set(live) | set(built))
+                if key != "games" and key not in free and live.get(key) != built.get(key)]
+    if changed:
+        problems.append(f"other manifest entries would change: {', '.join(changed)}")
+    if report.get("previous_version") != live.get("version"):
+        problems.append(f"the live version moved from {report.get('previous_version')} to "
+                        f"{live.get('version')} during the build")
+    prefix = f"{NAMES_DIR}/{QNAMES_NAME}."
+    if not str(built.get("question_names") or "").startswith(prefix):
+        problems.append("the built manifest has no question-names file")
+    others = [f["path"] for f in report["changed_files"] if not f["path"].startswith(prefix)]
+    if others:
+        problems.append(f"files other than question-names would be uploaded: {', '.join(others[:5])}")
+    return problems
+
+
 # ------------------------------------------------------------ freshness check
 
 STALE_STATUSES = ("new", "changed")
@@ -995,7 +1086,7 @@ def check(games, previous=None, builders=None, now=None):
     against the live manifest. Writes nothing and never raises. Returns::
 
         {"result": "fresh" | "stale" | "unknown", "checked_at": ..., "live_version": ...,
-         "stale": [game, ...], "error": str | None,
+         "stale": [game, ...], "auto_publish": bool, "error": str | None,
          "games": [{"game", "status", "rows", "bytes"[, "error"]}, ...]}
 
     A game's status is unchanged / changed / new (as in a publish), "error" when
@@ -1004,7 +1095,7 @@ def check(games, previous=None, builders=None, now=None):
     """
     now = now or datetime.now(timezone.utc)
     report = {"result": "unknown", "checked_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-              "live_version": None, "stale": [], "error": None, "games": []}
+              "live_version": None, "stale": [], "auto_publish": False, "error": None, "games": []}
     if previous is None:
         report["error"] = "no live manifest location (set DATA_PUBLIC_BASE or pass --previous)"
         report["games"] = [{"game": g, "status": "unknown", "rows": 0, "bytes": 0} for g in games]
@@ -1036,6 +1127,10 @@ def check(games, previous=None, builders=None, now=None):
     report["stale"] = [g["game"] for g in report["games"] if g["status"] in STALE_STATUSES]
     if errors:
         report["error"] = "; ".join(f"{g}: {e}" for g, e in errors.items())
+    # The one publish the daily check may start by itself: only the derived names list
+    # is stale, with every game checked and none of them in doubt.
+    report["auto_publish"] = (report["stale"] == [QNAMES_GAME] and not errors
+                              and set(ALL_GAMES) <= set(games))
     if report["stale"]:
         report["result"] = "stale"
     else:

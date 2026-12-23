@@ -90,7 +90,7 @@ not a promotion prerequisite.
 | 6 | board tickets from `findings.json` (deduped by Source; a ticket that would hold Search Console query data is refused) → decisions into the ledger | tickets, comments | no `findings.json`; `--board dry` reads the board and writes nothing |
 | 7 | IndexNow: until IndexNow accepts a ping, every sitemap URL; then only the URLs whose audit result changed | `indexnow.json` | no `indexNowKey`, or its key file not live |
 | 8 | the history entry (`ok` or `failed`), push the store | `seo/ledger.json` on `checks-state` | `--dry-run` |
-| 9 | the technical line to the log, the run record (division `seo`, name `seo-weekly`), release the lease; an owner-actions change also opens one inbox item | the record | `--dry-run` / `--record off` / `--board dry`: the line only |
+| 9 | the technical line to the log, the run record (division `seo`, name `seo-weekly`), release the lease; a new ask in owner-actions also opens one inbox item | the record | `--dry-run` / `--record off` / `--board dry`: the line only |
 
 `--dry-run` measures everything and keeps it on the machine: no lease or ledger push, no ticket, no ping, no commit,
 no run record. A step that fails is named in the run record (status `partial`, `failed` when nothing was measured) and
@@ -142,13 +142,15 @@ On GitHub: the job's artifact `seo-weekly-<run id>-<attempt>` holds the log, `di
 ## The owner loop
 
 1. Open `docs/seo/owner-actions.md` on `dev` (or the run artifact's copy, when the push was rejected). It lists "Do
-   now" (e.g. "Request indexing" for a URL in Search Console, with the click path) and "Setup (once)".
+   now" (e.g. one "Request indexing" item with a link per page that opens its inspection in Search Console), "Setup
+   (once)" and "Optional (once)" (Bing). All the steps only the owner can do: `docs/team/OWNER_STEPS.md`.
 2. Do the clicks.
 3. Report each "Request indexing" click: `node scripts/seo/ledger.mjs requested <url>` (default note
    `URL Inspection → Request indexing`; `--note "…"` for another action). It pulls, appends to the URL's `requests[]`
-   and pushes the store; the next run then waits 14 days before it asks for that URL again. In a Claude session, say
-   you clicked and it runs the command for you.
-4. Monday's run rewrites the file: done items disappear, new ones appear. Ticking boxes is only your own note.
+   and pushes the store; no later run asks for that URL again. In a Claude session, say you clicked and it runs the
+   command for you.
+4. Monday's run rewrites the file: done items disappear, new ones appear. Ticking boxes is only your own note. The
+   inbox gets an item only when the file lists a page or an action that its previous version did not.
 
 ## The two workflows
 

@@ -15,7 +15,36 @@ name: Publish game data
 # (owner, 2026-10-30: questions come only from the prompt-driven question writer, and there is
 # no Checker); it re-materializes and retires, and retired questions leave production in the
 # run itself. Pool games still publish by hand after a data sync.
+# Called by game-data-freshness.yml (workflow_call) for one thing only: the names_only publish of the
+# derived question-names list, when that is the only stale game. The gate refuses any other call, and
+# --names-only fails the build (so nothing deploys) when anything else in the manifest would change.
+# In a called run github.event_name is the CALLER's ("schedule"), so names_only is tested first everywhere.
 on:
+  workflow_call:
+    inputs:
+      names_only:
+        description: "publish only the derived question-names list (the only thing a caller may start)"
+        required: false
+        default: false
+        type: boolean
+    secrets: # the ones this file reads; the caller passes exactly these
+      DATABASE_URL:
+        required: false
+      DJANGO_SECRET_KEY:
+        required: false
+      VERCEL_TOKEN:
+        required: false
+      VERCEL_ORG_ID:
+        required: false
+      VERCEL_DATA_PROJECT_ID:
+        required: false
+    outputs:
+      result:
+        description: "publish | nothing-to-publish (empty when the build failed)"
+        value: ${{ jobs.publish.outputs.result }}
+      version:
+        description: "the version published"
+        value: ${{ jobs.publish.outputs.version }}
   schedule:
     # Cron is UTC only. Saturday 00:00 in Paris is Friday 23:00 UTC in winter (CET) and Friday
     # 22:00 UTC in summer (CEST); both slots fire and the gate job lets through only the one
@@ -69,7 +98,14 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           SLOT: ${{ github.event.schedule }}
+          NAMES_ONLY: ${{ inputs.names_only }}
+          WORKFLOW_REF: ${{ github.workflow_ref }} # the caller's file in a called run
         run: |
+          if [ "$NAMES_ONLY" = "true" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [[ "$WORKFLOW_REF" != */.github/workflows/publish-game-data.yml@* ]]; then
+            echo "::error::Another workflow may start only the names_only publish"
+            exit 1
+          fi
           # Decided by the slot that fired, not the clock, so a delayed scheduled run still counts.
           if [ "$EVENT" != "schedule" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           offset=$(TZ=Europe/Paris date +%z)   # +0100 in winter (CET), +0200 in summer (CEST)
@@ -90,6 +126,9 @@ jobs:
     if: needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      result: ${{ steps.build.outputs.result }}
+      version: ${{ steps.build.outputs.version }}
     env:
       # Repo variable; unset on the very first run (everything is then "new").
       DATA_PUBLIC_BASE: ${{ vars.DATA_PUBLIC_BASE }}
@@ -111,14 +150,16 @@ jobs:
           DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
           # A scheduled run has no inputs: it is the weekly supply run of the question games and the
           # staged editorial games (fan-favorites, who-would-win).
-          GAMES: ${{ github.event_name == 'schedule' && 'career-path,who-are-ya,tictactoe,contexto,fan-favorites,who-would-win' || inputs.games }}
+          GAMES: ${{ inputs.names_only && 'question-names' || github.event_name == 'schedule' && 'career-path,who-are-ya,tictactoe,contexto,fan-favorites,who-would-win' || inputs.games }}
           DRY_RUN: ${{ inputs.dry_run }}
-          SKIP_MAINTAIN: ${{ inputs.skip_maintain }}
-          TRIGGER: ${{ github.event_name == 'schedule' && 'schedule' || inputs.trigger || 'manual' }}
+          NAMES_ONLY: ${{ inputs.names_only }}
+          SKIP_MAINTAIN: ${{ inputs.names_only || inputs.skip_maintain }}
+          TRIGGER: ${{ inputs.names_only && 'schedule' || github.event_name == 'schedule' && 'schedule' || inputs.trigger || 'manual' }}
         run: |
           extra=()
           if [ "$DRY_RUN" = "true" ]; then extra+=(--no-commit); fi
           if [ "$SKIP_MAINTAIN" = "true" ]; then extra+=(--skip-maintain); fi
+          if [ "$NAMES_ONLY" = "true" ]; then extra+=(--names-only); fi
           python manage.py publish_game_data_v3 --games "$GAMES" --trigger "$TRIGGER" "${extra[@]}" \
             --out "$GITHUB_WORKSPACE/build/game-data" \
             --report "$GITHUB_WORKSPACE/build/game-data-report.json"

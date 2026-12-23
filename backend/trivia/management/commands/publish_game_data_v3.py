@@ -37,12 +37,21 @@ on any maintenance/build/validation/fetch failure.
 it builds the rows read-only (no DB writes: Fan Favorites re-ranked in memory,
 question games materialized from their current rows, no maintenance), diffs them
 against the live manifest, writes only the optional --report JSON and always
-exits 0, with ``result=fresh|stale|unknown`` and ``stale=<games>`` in $GITHUB_OUTPUT.
+exits 0, with ``result=fresh|stale|unknown``, ``stale=<games>`` and
+``auto_publish=true|false`` in $GITHUB_OUTPUT. auto_publish is true only when
+question-names is the only stale game and every game was checked without an error; the
+workflow then starts one ``--names-only`` publish itself.
+
+``--names-only`` is that unattended publish: it builds question-names alone (a list
+derived from the players dataset; no maintenance, no DB writes) and, before it reports
+success, compares the built manifest with the live one. Anything but the names list
+changing, or no live manifest, deletes the folder and exits non-zero, so nothing deploys.
 """
 
 import json
 import os
 import random
+import shutil
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
@@ -85,12 +94,19 @@ class Command(BaseCommand):
                             help="JSON report path (default game-data-report.json next to --out)")
         parser.add_argument("--dry-run", action="store_true",
                             help="Build, validate and diff only; write nothing")
+        parser.add_argument("--names-only", action="store_true",
+                            help="Publish only the derived question-names list (overrides --games, no "
+                                 "maintenance) and abort if anything else in the manifest would change")
         parser.add_argument("--check-only", action="store_true",
                             help="Read-only freshness check: no DB writes, no folder; reports which "
                                  "games differ from the live manifest (JSON only with --report) and "
                                  "always exits 0")
 
     def handle(self, *args, **opts):
+        if opts["names_only"]:
+            if opts["dry_run"] or opts["check_only"]:
+                raise CommandError("--names-only checks the built folder: not with --dry-run or --check-only")
+            opts["games"], opts["skip_maintain"], opts["top_up"] = publish_v3.QNAMES_GAME, True, False
         games = [g.strip() for g in opts["games"].split(",") if g.strip()] or list(publish_v3.ALL_GAMES)
         games = publish_v3.with_question_names(games)
         if opts["check_only"]:
@@ -166,6 +182,9 @@ class Command(BaseCommand):
                 except Exception as e:  # noqa: BLE001 - report and carry on
                     self.stdout.write(self.style.WARNING(f"  warning: journal not saved: {e}"))
 
+        if opts["names_only"] and report["result"] == "publish":
+            self._prove_names_only(out_dir, previous, report)
+
         self._print_table(report)
         _github_output({"result": report["result"], "version": report["version"] or "",
                         "held_back": ",".join(held_back)})
@@ -182,6 +201,20 @@ class Command(BaseCommand):
         _github_output({"report": report_path, "out": out_dir})
         self.stdout.write(self.style.SUCCESS(
             f"Wrote {out_dir} (version {report['version']}); report {report_path}"))
+
+    def _prove_names_only(self, out_dir, previous, report):
+        """The built folder changes only question-names, or CommandError with the folder gone."""
+        try:
+            with open(os.path.join(out_dir, "manifest.json"), encoding="utf-8") as f:
+                built = json.load(f)
+            live = publish_v3.load_previous(previous, fresh=True)[0]
+            problems = publish_v3.names_only_problems(built, live, report)
+        except (OSError, ValueError, publish_v3.PublishError) as e:
+            problems = [f"could not compare with the live manifest: {e}"]
+        if problems:
+            shutil.rmtree(out_dir, ignore_errors=True)
+            raise CommandError(f"Names-only publish aborted, nothing published: {'; '.join(problems)}")
+        self.stdout.write("Names-only check: nothing but question-names differs from the live manifest")
 
     def _check(self, games, opts):
         """--check-only: never writes to the DB or the deploy folder, never fails."""
@@ -210,6 +243,7 @@ class Command(BaseCommand):
             except OSError as e:
                 self.stdout.write(self.style.WARNING(f"  warning: could not write report: {e}"))
         _github_output({"result": report["result"], "stale": stale,
+                        "auto_publish": "true" if report.get("auto_publish") else "false",
                         "live_version": report.get("live_version") or ""})
         lines = [f"### Game data freshness: {report['result']}"
                  + (f" (live version {report['live_version']})" if report.get("live_version") else ""),

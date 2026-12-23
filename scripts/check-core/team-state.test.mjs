@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { authEnv, boardClient, cli, createdId, isTicketId, needsYou, note, oneSentence, runRecord } from './lib/team-state.mjs';
+import { editor } from '../lib/board-model.mjs';
+import { dirStore } from '../lib/board-store.mjs';
+import { authEnv, boardClient, cli, closeItems, createdId, isTicketId, needsYou, note, oneSentence, runRecord } from './lib/team-state.mjs';
 
 const fake = (reply = () => ({ status: 0, stdout: '' })) => {
   const calls = [];
@@ -117,4 +119,39 @@ test('CLI run --from: the script\'s record file wins; a missing file falls back 
   args = calls.at(-1).args;
   assert.equal(flag(args, '--status'), 'failed');
   assert.equal(readFileSync(flag(args, '--summary-file'), 'utf8').trim(), 'It stopped early.');
+});
+
+test('close: the open item of that division with exactly that title is answered by the pipeline, any other stays open', () => {
+  const dir = tmp();
+  const store = dirStore(dir);
+  const add = (items) => store.update((files) => {
+    const ed = editor(files, '2026-12-23T06:30:00.000Z');
+    items.forEach((i) => ed.openItem({ kind: 'question', why: 'w', ...i }));
+    return { files: ed.done() };
+  });
+  const T = 'Game data waiting to be published';
+  add([{ division: 'data', title: T }, { division: 'data', title: `${T} today` }, { division: 'seo', title: T }, { division: 'data', title: T, ticket: 't-20261223-x' }]);
+  const open = () => editor(store.read(), '').items().filter((i) => i.state === 'open').map((i) => `${i.division}|${i.title}|${i.ticket}`).sort();
+  const lines = [];
+  const saved = process.env.BOARD_DIR;
+  process.env.BOARD_DIR = dir;
+  try {
+    const args = ['close', '--division', 'data', '--title', T, '--note', 'It is live.'];
+    assert.equal(cli(args, { log: (m) => lines.push(m), token: 'tok' }), 0);
+    assert.equal(process.env.TEAM_STATE_TOKEN, undefined, 'the token does not stay in the env');
+    assert.deepEqual(open(), [`data|${T} today|null`, `data|${T}|t-20261223-x`, `seo|${T}|null`]);
+    const [closed] = editor(store.read(), '').items().filter((i) => i.state === 'answered');
+    assert.deepEqual([closed.answer.decision, closed.answer.by, closed.answer.note], ['answer', 'pipeline', 'It is live.']);
+    assert.equal(cli(args, { log: (m) => lines.push(m) }), 0, 'nothing open: no error');
+    assert.deepEqual(lines, [`inbox: closed "${T}"`, `inbox: "${T}" is not open`]);
+    assert.equal(cli(['close', '--division', 'data', '--title', T], { err: () => {} }), 2);
+  } finally { if (saved === undefined) delete process.env.BOARD_DIR; else process.env.BOARD_DIR = saved; }
+  // what only the owner can answer stays open, whatever its title
+  for (const kind of ['decision', 'held']) {
+    const own = dirStore(tmp());
+    own.update((files) => { const ed = editor(files, '2026-12-23T06:30:00.000Z'); ed.openItem({ kind, division: 'data', title: T, why: 'w' }); return { files: ed.done() }; });
+    assert.deepEqual(closeItems({ division: 'data', title: T, note: 'n' }, { store: own }), { ok: true, closed: [] }, kind);
+    assert.deepEqual(editor(own.read(), '').items().map((i) => [i.kind, i.state]), [[kind, 'open']]);
+  }
+  assert.equal(closeItems({ division: 'data', title: T, note: 'n' }, { store: { update: () => { throw new Error('push rejected'); } } }).ok, false, 'never throws');
 });

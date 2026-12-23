@@ -45,12 +45,15 @@ Console figure or any private number: search for the topic in your own general w
 - An IX failure on a sitemap URL → `card`.
 - An IX failure on an expected-noindex page → `card`, severity `major` (the page no longer carries noindex, or
   appears in the sitemap).
-- A Search Console verdict ≠ `PASS` with a passing audit → `owner` "Request indexing" (max 10 per run, oldest
-  `lastCrawlTime` first), never for a URL with a `requests[]` entry younger than 14 days → `wait` instead.
+- A Search Console verdict ≠ `PASS` with a passing audit → `owner` "Request indexing" (all pages in ONE item of
+  `owner-actions.md`, oldest `lastCrawlTime` first), never for a URL that has a `requests[]` entry, whatever its age
+  (one request per page, ever) → `wait` 28 days instead.
 - `coverageState` "Discovered - currently not indexed" on a site younger than 60 days → `wait` 14 days.
 - "Crawled - currently not indexed" → `card` only when an IX-05/06/08 finding exists, else `wait` 28 days with the note
   "content/links".
 - Everything else → `none`.
+- Bing is never a finding or a `## Do now` item: IndexNow already reaches it. The owner-actions template lists it once,
+  as optional.
 1. An OP failure on a game page or the home page → `card`, one finding per OP id grouping its URLs, except OP-07 and
    OP-11 (`none`; OP-11 flags feed rule 3) and the PageSpeed part of OP-10 without PSI data (Coverage gaps); an OP-10
    HTML-size failure is a card.

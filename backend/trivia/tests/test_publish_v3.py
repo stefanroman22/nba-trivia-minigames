@@ -30,6 +30,7 @@ from trivia.data_pipeline.publish_v3 import (
 from trivia.data_pipeline.starting_five import is_playable_lineup
 from trivia.management.commands import build_pools_from_db
 from trivia.models import FanFavoritesQuestion, GuessLog, Mvp, PlayoffSeries, StartingFiveGame, Team
+from trivia.tests.flaky_server import flaky_server
 from trivia.tests.published_pool import published_pool
 from trivia.utils.fan_favorites import LIVE_STANDINGS_MIN_GUESSES
 
@@ -301,6 +302,78 @@ class PublishFlowTests(TestCase):
             self._publish("v1", games=["wordle"])
 
 
+class PreviousSourceRetryTests(TestCase):
+    """Reads of the live publication over HTTP: what passes by itself is retried."""
+
+    def setUp(self):
+        for name, value in (("RETRY_FOR", 20), ("RETRY_DELAY", 0.02), ("RETRY_DELAY_MAX", 0.05)):
+            p = patch.object(publish_v3, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+        env = patch.dict(os.environ, {"NO_PROXY": "*", "no_proxy": "*"})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def _read(self, steps, required=False):
+        with flaky_server({"/a.json": b"[1]"}, {"/a.json": steps}) as server:
+            try:
+                return PreviousSource(server.base).read("a.json", required=required), server.hits["/a.json"]
+            except PublishError as e:
+                return e, server.hits["/a.json"]
+
+    def test_a_dropped_connection_a_408_a_429_a_5xx_and_a_short_body_are_retried(self):
+        self.assertEqual(self._read(["drop", 200]), (b"[1]", 2))
+        self.assertEqual(self._read([500, 503, 200]), (b"[1]", 3))
+        self.assertEqual(self._read([408, 429, 200]), (b"[1]", 3))
+        self.assertEqual(self._read(["short", 200]), (b"[1]", 2))
+
+    def test_a_failure_that_stays_raises_and_is_never_none(self):
+        with patch.object(publish_v3, "RETRY_FOR", 0.3):
+            for steps in (["drop"], [500], ["short"]):
+                error, hits = self._read(steps)
+                self.assertIsInstance(error, publish_v3.SourceUnavailable, steps)
+                self.assertGreater(hits, 2)
+
+    def test_404_is_none_at_once_and_retried_only_for_a_required_file(self):
+        self.assertEqual(self._read([404, 200]), (None, 1))
+        self.assertEqual(self._read([404, 404, 200], required=True), (b"[1]", 3))
+        with patch.object(publish_v3, "RETRY_FOR", 0.2):
+            self.assertIsNone(self._read([404], required=True)[0])
+
+    def test_another_4xx_fails_at_once(self):
+        error, hits = self._read([403, 200], required=True)
+        self.assertIsInstance(error, PublishError)
+        self.assertEqual(hits, 1)
+
+    def _carry_over(self, break_file):
+        """Publish mvps over a served publication whose playoff files carry over."""
+        with tempfile.TemporaryDirectory() as tmp:
+            pools = {g: published_pool(g) for g in ("playoff", "mvps")}
+            live, out = os.path.join(tmp, "live"), os.path.join(tmp, "out")
+            publish(list(pools), live, builders=_builders(pools), now=DAY, warn=lambda m: None)
+            files = {}
+            for folder, _, names in os.walk(live):
+                for name in names:
+                    path = os.path.join(folder, name)
+                    with open(path, "rb") as f:
+                        files["/" + os.path.relpath(path, live).replace(os.sep, "/")] = f.read()
+            chunks = ["/" + p for p in _load(live, "manifest.json")["games"]["playoff"]["chunks"]]
+            pools["mvps"][0]["mvp"] = "Someone Else"
+            with flaky_server(files, {chunks[0]: break_file}) as server:
+                publish(["mvps"], out, previous=PreviousSource(server.base), builders=_builders(pools),
+                        now=DAY, warn=lambda m: None)
+                self.assertTrue(os.path.isfile(os.path.join(out, *chunks[0].split("/"))))
+                return server.hits[chunks[0]]
+
+    def test_a_carried_over_file_that_404s_or_drops_for_a_moment_is_published(self):
+        self.assertEqual(self._carry_over([404, 200]), 2)
+        self.assertEqual(self._carry_over(["drop", 200]), 2)
+
+    def test_a_carried_over_file_that_stays_missing_aborts(self):
+        with patch.object(publish_v3, "RETRY_FOR", 0.2), self.assertRaisesMessage(PublishError, "(not found)"):
+            self._carry_over([404])
+
+
 class PublishCommandTests(TestCase):
     def setUp(self):
         self.pools = _committed()
@@ -499,8 +572,9 @@ class FreshnessCheckTests(TestCase):
 
     def test_unreachable_host_for_real_is_unknown(self):
         # Port 9 (discard) on localhost: refused straight away, no network needed.
-        report = publish_v3.check(["mvps"], previous=PreviousSource("http://127.0.0.1:9"),
-                                  builders=_builders(self.pools))
+        with patch.object(publish_v3, "RETRY_FOR", 0):
+            report = publish_v3.check(["mvps"], previous=PreviousSource("http://127.0.0.1:9"),
+                                      builders=_builders(self.pools))
         self.assertEqual(report["result"], "unknown")
         self.assertEqual(report["games"][0]["status"], "unknown")
 

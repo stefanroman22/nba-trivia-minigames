@@ -250,6 +250,21 @@ content-addressed index, so an unchanged question is never re-uploaded or re-dow
 A dry run rolls every DB write back (`--no-commit`). `manage.py publish_game_data_v3
 --skip-maintain` publishes the current questions without maintenance.
 
+**Publishes that start by themselves.** The Saturday 00:00 (Paris) publish of the six question and editorial games
+(maintenance only, no new question); the publish after the monthly data refresh, when `data-refresh.yml` is enabled;
+and the names list, below. `factory-nightly.yml` and `doctor-research.yml` can start one too, but are disabled.
+
+When the freshness check (`game-data-freshness.yml`) finds `question-names` as the only stale game, every other game
+checked without an error, it calls `publish-game-data.yml` with `names_only`: that list is derived from the players
+dataset and holds no question. `--names-only` builds nothing else and fails before the deploy when any other manifest
+entry or file would change, or when there is no live manifest. When that publish succeeds, the open inbox items about
+it are closed; when it fails, one opens. Any other game the check finds stale waits for the owner
+(`docs/team/OWNER_STEPS.md`).
+
+The publisher retries a dropped connection, a timeout, a 408, a 429 or a 5xx (and a 404 on a file the live manifest
+names) for up to two minutes per read, and `backend/scripts/verify_game_data.py` does the same for the new manifest
+and files.
+
 The site (`src/utils/questions.ts`) and the relay (`multiplayer_server/src/questions.js`,
 also behind `turnGames.js`) read a question game from the data host when its manifest has it
 (`"kind": "questions"`), else from the old Supabase Storage questions store, logged once per

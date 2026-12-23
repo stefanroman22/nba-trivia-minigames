@@ -20,7 +20,8 @@
 //      when they changed and this is not --dry-run, are committed and pushed to dev (research.md only when researchGuard
 //      finds no Search Analytics figure or run query in it). A failed / skipped agent → placeholder REPORT.md and the
 //      run record says the judgement did not run; the run goes on. The agent's env holds no secret (SECRET_ENV). When
-//      owner-actions.md changed, one inbox item tells the owner to look at it (docs/team/BOARD.md, needs-you)
+//      owner-actions.md changed and the findings ask something the owner was not told about (or that can't be judged),
+//      one inbox item tells him to look at it (docs/team/BOARD.md, needs-you)
 //   6. board tickets (board-push.mjs, only with a findings.json; a ticket holding Search Console query data is refused:
 //      the board is public) → decisions mirrored into the ledger
 //   7. IndexNow for the URLs whose audit result changed → ledger.urls[url].indexnow
@@ -147,6 +148,40 @@ export function researchGuard(file, runDir) {
   return null;
 }
 
+/**
+ * What a run asks of the owner, as keys comparable between runs, from its valid findings.json (null: missing or invalid):
+ * `request <url>` per page of a "Request indexing" finding, else the finding's fingerprint and action.
+ */
+export function ownerAsks(doc) {
+  if (!doc || validateFindings(doc).length) return null;
+  const keys = doc.findings.filter((f) => f.decision === 'owner').flatMap((f) => {
+    const action = f.owner.action.replace(/\s+/g, ' ').trim().toLowerCase();
+    return isRequest(action) ? f.urls.map((u) => `request ${u}`) : [`${f.fingerprint} ${action}`];
+  });
+  return [...new Set(keys)];
+}
+const isRequest = (key) => /^request (indexing\b|https?:)/.test(key);
+
+/**
+ * Must the owner be told of this to-do list? `asks`: ownerAsks(); `told`: what earlier runs told him (null: unknown);
+ * `text`: owner-actions.md (null: missing). Only a certain "nothing new" is a no: it is a yes when the findings or the
+ * file can't be read, when an ask was never told, and when the file holds more items than the findings explain (one
+ * item for all the pages; "Optional (once)" is no to-do).
+ */
+export function mustTell(asks, told, text) {
+  if (!asks || text === null || text === undefined) return true;
+  if (asks.some((a) => !told?.includes(a))) return true;
+  const body = text.replace(/^## Optional\b.*?(?=^## |(?![^]))/gms, '');
+  const items = body.split('\n').filter((l) => /^\s*[-*+]\s+\[ \]/.test(l) || l.includes('**OA-')).length;
+  return items > asks.filter((a) => !isRequest(a)).length + (asks.some(isRequest) ? 1 : 0);
+}
+
+/** What the last run that knew it had told the owner (`ownerTold` of the ledger's history), or null. */
+export const lastTold = (ledger) => (ledger?.history ?? []).findLast((h) => Array.isArray(h.ownerTold))?.ownerTold ?? null;
+
+/** needsYou()'s result → was the inbox item written? notify.mjs exits 0 on a failed write too: only its `{ id }` line proves one. */
+export const itemWritten = (r) => Boolean(r?.ok && /"id":\s*"/.test(r.out ?? ''));
+
 /** ownerActionsChanged()'s answer → the changed repo paths (true: owner-actions.md alone, as before research.md). */
 const changedRels = (v) => (v === true ? [OWNER_ACTIONS_REL] : Array.isArray(v) ? SEO_DOC_RELS.filter((r) => v.includes(r)) : []);
 
@@ -230,7 +265,8 @@ function placeholderReport({ runId, site, why, runDir }) {
  * One weekly run (the order in the header). `o`: parseArgs() plus `home`. `deps` (all injectable): { now, log, toLog?,
  * env, config, credentials, ledgerStore: { acquire, pull, push, release }, audit, gsc, onpage, runAgent, ownerActionsFile,
  * researchFile?, ownerActionsChanged (→ the changed repo docs, or true for owner-actions.md alone), resetResearch?,
- * commitOwnerActions({ runId, rels }), boardPush, ownerItem, indexnow, record }.
+ * commitOwnerActions({ runId, rels }), boardPush, ownerItem (→ { ok }: was the inbox item written),
+ * indexnow, record }.
  * → { code, skipped, state, line } (code: 1 when any step could not do its job, else 0).
  */
 export async function runWeekly(o, deps) {
@@ -257,6 +293,7 @@ export async function runWeekly(o, deps) {
   // 0. The lease: one SEO run at a time across the PC and the cloud.
   let leaseHeld = false;
   let ledger = null;
+  let told = null; // the owner's asks he was told about (ownerAsks keys), kept in this run's history entry
   let at = 'state store';
   let line = null;
   // The finally is the one guarantee that a held lease goes, whatever throws; the inner catch lets 8-9 run after 0-7 failed.
@@ -275,6 +312,7 @@ export async function runWeekly(o, deps) {
       const previous = await d.ledgerStore.pull();
       writeJson(previousFile, previous);
       ledger = previous;
+      told = lastTold(previous);
 
       // 2. Audit against the previous run's baseline.
       at = 'audit';
@@ -327,7 +365,7 @@ export async function runWeekly(o, deps) {
       if (why) { s.judgementNeeded = true; log(`judgement needed: ${why}`); }
       else if (!/^## Research\b/m.test(readFileSync(reportFile, 'utf8'))) log('research: REPORT.md has no "## Research" section');
       if (!existsSync(reportFile)) writeFileSync(reportFile, placeholderReport({ runId, site, why, runDir }));
-      await ownerActionsStep();
+      const list = await ownerActionsStep();
 
       // The findings: the setup action when there are no credentials; their decisions into the ledger.
       let doc = null, readable = true;
@@ -340,6 +378,8 @@ export async function runWeekly(o, deps) {
         // counted from findings.json whatever the agent's exit, as ownerActions: the same findings become the tickets
         s.ideas = ideasProposed(doc.findings);
       }
+
+      if (list) await tellOwner(ownerAsks(doc), list.pushed);
 
       // 6. Board tickets.
       at = 'board';
@@ -374,7 +414,7 @@ export async function runWeekly(o, deps) {
     if (ledger) {
       ledger = structuredClone(ledger);
       Object.assign(s, coverageCounts(ledger));
-      const entry = { runId, at: new Date(started).toISOString(), status: s.failures.length ? 'failed' : 'ok', indexed: s.indexed, notIndexed: s.notIndexed, failedChecks: s.auditFails, cards: s.cards.new };
+      const entry = { runId, at: new Date(started).toISOString(), status: s.failures.length ? 'failed' : 'ok', indexed: s.indexed, notIndexed: s.notIndexed, failedChecks: s.auditFails, cards: s.cards.new, ...(told && { ownerTold: told }) };
       ledger.history = [...(ledger.history ?? []), entry].slice(-HISTORY_MAX);
       if (existsSync(runDir)) writeJson(ledgerFile, ledger);
       // Another host than the configured site (a preview, a local build): its URLs never reach the store's ledger.
@@ -428,7 +468,7 @@ export async function runWeekly(o, deps) {
   async function ownerActionsStep() {
     if (existsSync(d.ownerActionsFile)) copyFileSync(d.ownerActionsFile, path.join(runDir, 'owner-actions.md'));
     if (d.researchFile && existsSync(d.researchFile)) copyFileSync(d.researchFile, path.join(runDir, 'research.md'));
-    if (dry) return;
+    if (dry) return null;
     let changed = [];
     try { changed = changedRels(await d.ownerActionsChanged()); } catch (e) { log(`owner actions: ${firstLine(e)}`); }
     if (changed.includes(RESEARCH_REL)) {
@@ -440,7 +480,7 @@ export async function runWeekly(o, deps) {
         log(`research notes: not committed (${why})`);
       }
     }
-    if (!changed.length) return;
+    if (!changed.length) return null;
     const owner = changed.includes(OWNER_ACTIONS_REL);
     const what = owner ? (changed.length > 1 ? 'owner actions and research notes' : 'owner actions') : 'research notes';
     const rejected = owner ? REJECTED.replace('owner actions', what) : `${what}: push rejected, not committed (copy in the run dir)`;
@@ -455,11 +495,25 @@ export async function runWeekly(o, deps) {
       log(rejected);
       toLog(`  ${firstLine(e)}`);
     }
-    // the one thing the owner must look at: what changed in his to-do list (on dev, or in this run's artifact);
-    // research notes alone are no to-do: no inbox item
-    if (owner && o.board === 'live') {
-      try { await d.ownerItem({ runId, pushed }); } catch (e) { log(`owner actions: inbox item not written (${firstLine(e)})`); }
+    return owner ? { pushed } : null; // research notes alone are no to-do
+  }
+
+  /**
+   * The one thing the owner must look at: what is new in his to-do list (on dev, or in this run's artifact), as one inbox
+   * item. What he was told is recorded only once the item is written, so a failed write or --board dry asks again.
+   */
+  async function tellOwner(asks, pushed) {
+    if (!mustTell(asks, told, existsSync(d.ownerActionsFile) ? readFileSync(d.ownerActionsFile, 'utf8') : null)) {
+      told = asks;
+      log('owner actions: nothing new on the list, no inbox item');
+      return;
     }
+    if (o.board !== 'live') return;
+    let why = 'see the log';
+    try {
+      if ((await d.ownerItem({ runId, pushed }))?.ok) { told = asks ?? told; return; }
+    } catch (e) { why = firstLine(e); }
+    log(`owner actions: inbox item not written (${why}), the next run asks again`);
   }
 }
 
@@ -673,7 +727,7 @@ export function defaultDeps(o, { home, log, toLog, token }) {
     },
     commitOwnerActions: ({ runId, rels }) => commitOwnerActions({ runId, token, toLog, rels }),
     boardPush: (a) => boardStep({ ...a, log }),
-    ownerItem: (a) => needsYou(ownerActionsItem(a), { log: toLog }),
+    ownerItem: (a) => ({ ok: itemWritten(needsYou(ownerActionsItem(a), { log: toLog })) }),
     indexnow: (a) => indexnowStep({ ...a, home, log }),
     record: ({ status, summary, record }) => runRecord({ division: 'seo', name: 'seo-weekly', status, summary, record, log }),
   };

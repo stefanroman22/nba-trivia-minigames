@@ -17,9 +17,84 @@ concurrency:
 permissions:
   contents: write # the run record and the inbox item are commits on the branch team-state (scripts/notify.mjs)
 jobs:
+  # When question-names is the only stale game (auto_publish), the check starts that one publish itself: it is
+  # a list derived from the players dataset, not questions (CLAUDE.md "Game data"). The call can publish nothing
+  # else: the gate of publish-game-data.yml refuses it and --names-only aborts before the deploy. No token gets
+  # a new permission: a reusable workflow needs no `actions: write`, and this job's own token is read-only.
+  publish:
+    needs: check
+    if: needs.check.outputs.auto_publish == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/publish-game-data.yml
+    with:
+      names_only: true
+    secrets:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_DATA_PROJECT_ID: ${{ secrets.VERCEL_DATA_PROJECT_ID }}
+
+  # That run's record, and an inbox item only when the publish did not succeed.
+  publish-report:
+    needs: [check, publish]
+    if: always() && needs.check.outputs.auto_publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PUBLISHED: ${{ needs.publish.result == 'success' && needs.publish.outputs.result != '' }}
+      RESULT: ${{ needs.publish.outputs.result }}
+      VERSION: ${{ needs.publish.outputs.version }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false # as in check
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Tell the owner the publish failed
+        if: env.PUBLISHED != 'true'
+        env:
+          TEAM_STATE_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/check-core/lib/team-state.mjs needs-you --division data --kind failed \
+            --title "The player-name list could not be published by itself" \
+            --why "Only question-names was out of date, so the check started its publish, but that did not succeed. The next check tries again; to do it now, open the run to see why, then run Publish game data with games question-names and dry_run unticked." \
+            --look "$RUN_URL"
+      # The names list was the only stale game and is live now, so both questions about it are settled.
+      - name: Close the settled inbox items
+        if: env.PUBLISHED == 'true'
+        env:
+          TEAM_STATE_TOKEN: ${{ github.token }}
+        run: |
+          for title in "The player-name list could not be published by itself" "Game data waiting to be published"; do
+            node scripts/check-core/lib/team-state.mjs close --division data --title "$title" \
+              --note "Every game's live data is up to date: $RUN_URL"
+          done
+      - name: Run record of the publish
+        env:
+          TEAM_STATE_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$PUBLISHED" = true ] && [ "$RESULT" != publish ]; then
+            status=ok
+            summary="The game-data check found only the player-name list (question-names) out of date; its publish found the live list already up to date, so nothing was published."
+          elif [ "$PUBLISHED" = true ]; then
+            status=ok
+            summary="The game-data check found only the player-name list (question-names) out of date and published it by itself${VERSION:+ (live data version ${VERSION})}."
+          else
+            status=failed
+            summary="The game-data check found only the player-name list (question-names) out of date, but publishing it did not succeed."
+          fi
+          node scripts/check-core/lib/team-state.mjs run --division data --name game-data-freshness \
+            --status "$status" --summary "$summary" --count "stale=1"
+
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      auto_publish: ${{ steps.auto.outputs.publish }}
     env:
       DATA_PUBLIC_BASE: ${{ vars.DATA_PUBLIC_BASE }}
     steps:
@@ -44,12 +119,18 @@ jobs:
           DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
         run: python manage.py publish_game_data_v3 --check-only --report "$GITHUB_WORKSPACE/build/freshness-report.json"
 
+      # A manual run on another branch would publish that branch's list: only main starts a publish.
+      - name: Start the question-names publish
+        id: auto
+        if: steps.check.outputs.auto_publish == 'true' && github.ref == 'refs/heads/main'
+        run: echo "publish=true" >> "$GITHUB_OUTPUT"
+
       - name: Warn when the check could not tell
         if: steps.check.outputs.result == 'unknown'
         run: echo "::warning::Freshness check result is unknown (live manifest unreachable or a game failed to build); see the job summary."
 
       - name: Ask the owner to publish stale games
-        if: steps.check.outputs.stale != ''
+        if: steps.check.outputs.stale != '' && steps.auto.outputs.publish != 'true'
         env:
           TEAM_STATE_TOKEN: ${{ github.token }}
           STALE: ${{ steps.check.outputs.stale }}
@@ -65,7 +146,7 @@ jobs:
 
       # One record per run, also when the check step broke (then result is empty: failed).
       - name: Run record
-        if: always()
+        if: always() && steps.auto.outputs.publish != 'true' # else publish-report writes it
         env:
           TEAM_STATE_TOKEN: ${{ github.token }}
           RESULT: ${{ steps.check.outputs.result }}

@@ -9,10 +9,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { emptyLedger } from './lib/ledger.mjs';
-import { validateFindings } from './lib/findings.mjs';
+import { fingerprintOf, validateFindings } from './lib/findings.mjs';
 import { QUERY_DAYS } from './lib/onpage-checks.mjs';
 import { auditRecord, seoLine, seoRecord } from './lib/run-line.mjs';
-import { RESEARCH_REL, SECRET_ENV, agentPrompt, commitOwnerActions, onpageStep, ownerActionsItem, parseArgs, researchGuard, runWeekly, searchConsoleStep } from './run.mjs';
+import { RESEARCH_REL, SECRET_ENV, agentPrompt, commitOwnerActions, itemWritten, mustTell, onpageStep, ownerActionsItem, ownerAsks, parseArgs, researchGuard, runWeekly, searchConsoleStep } from './run.mjs';
 
 const SITE = 'https://swishquest.com';
 const NOW = Date.parse('2026-10-26T05:00:00Z');
@@ -90,7 +90,7 @@ function fakes(over = {}) {
       return { status: 'done', code: 0 };
     }),
     boardPush: rec('board', () => ({ results: [{ action: 'card', id: 'x', cardId: 't-20261026-c1', title: '[seo] IX-03 title on 1 page(s)' }, { action: 'skip', id: 'y', cardId: 't-20261020-c2', why: 'open' }] })),
-    ownerItem: rec('ownerItem'),
+    ownerItem: rec('ownerItem', () => ({ ok: true })),
     indexnow: rec('indexnow', () => ({ code: 0, record: { at: '2026-10-26T05:01:00.000Z', status: 202, count: 1, urls: [`${SITE}/trivia`], dryRun: false } })),
     record: rec('record', () => ({ ok: true })),
     ...over,
@@ -297,6 +297,91 @@ test('commitOwnerActions: only when the file changed and not on --dry-run; a rej
     assert.ok(f.calls.includes('push'));
     assert.deepEqual(f.seen.ownerItem, { runId: r.state.runId, pushed: false });
   }
+});
+
+/** owner-actions.md in the template's layout: `pages` under one Request indexing item, `other` action labels. */
+const todo = (runId, pages, other = []) => [
+  '# SEO owner actions', '', `Run \`${runId}\` · site ${SITE}.`, '', '## Do now', '',
+  ...(pages.length ? [`- [ ] **OA-${runId}-1 Request indexing.** Open each link, press REQUEST INDEXING, then run the command.`,
+    ...pages.map((p) => `      - [\`${p}\`](https://search.google.com/search-console/inspect?resource_id=sc-domain%3Aswishquest.com&id=x): NEUTRAL · unknown. \`node scripts/seo/ledger.mjs requested ${SITE}${p}\``)] : []),
+  ...other.map((l, i) => `- [ ] **OA-${runId}-${i + 2} ${l}.** Somewhere. Reason: one.`),
+  ...(pages.length || other.length ? [] : ['- none']), '', '## Optional (once)', '', '**OA-x Bing Webmaster Tools** (only here).', ''].join('\n');
+
+/** The findings.json behind todo(): one GSC finding per page, one per other action. */
+const ownerDoc = (runId, pages, other = []) => ({ runId, findings: [
+  ...pages.map((p) => ({ urls: [`${SITE}${p}`], owner: { action: 'Request indexing', clickPath: 'the link' } })),
+  ...other.map((action) => ({ urls: [`${SITE}/`], owner: { action, clickPath: 'somewhere' } })),
+].map((f, i) => {
+  const x = { id: `SEO-${runId}-${String(i + 1).padStart(3, '0')}`, check: 'GSC', severity: 'major', current: 'now', expected: 'then', decision: 'owner', ...f };
+  return { ...x, fingerprint: fingerprintOf(x) };
+}) });
+
+test('mustTell: a page or action he was not told about; never a new run id, a removed page or the optional section', () => {
+  const told = ownerAsks(ownerDoc('r1', ['/wordle', '/trivia'], ['Decide: a paid tool']));
+  assert.equal(told.length, 3);
+  const tell = (pages, other = []) => mustTell(ownerAsks(ownerDoc('r2', pages, other)), told, todo('r2', pages, other));
+  assert.equal(tell(['/trivia', '/wordle'], ['Decide: a paid tool']), false);
+  assert.equal(tell(['/wordle']), false);
+  assert.equal(tell([]), false);
+  assert.equal(tell(['/wordle', '/bingo']), true);
+  assert.equal(tell(['/wordle'], ['Set up Search Console access']), true);
+  assert.equal(mustTell(ownerAsks(ownerDoc('r2', ['/wordle'])), null, todo('r2', ['/wordle'])), true, 'not known what he was told');
+});
+
+test('mustTell: whatever cannot be read is told, not taken for "nothing new"', () => {
+  const asks = ownerAsks(ownerDoc('r1', ['/wordle']));
+  const list = todo('r2', ['/wordle']);
+  assert.equal(mustTell(asks, asks, list), false);
+  assert.equal(ownerAsks(null), null);
+  assert.equal(ownerAsks({ runId: 'r2', findings: [{ decision: 'owner' }] }), null, 'invalid findings');
+  assert.equal(mustTell(null, asks, list), true, 'no usable findings.json');
+  assert.equal(mustTell(asks, asks, null), true, 'no file');
+  // an item the findings do not explain, however it is written
+  for (const extra of ['- [ ] Renew the Google token', '* [ ] __Renew__ the token', '**OA-r2-2 Set up Search Console access.** Text.']) {
+    assert.equal(mustTell(asks, asks, list.replace('## Optional', `${extra}\n\n## Optional`)), true, extra);
+  }
+});
+
+test('itemWritten: only the item id notify.mjs prints proves the write (it exits 0 on a failure too)', () => {
+  assert.equal(itemWritten({ ok: true, out: '{"id":"i-20261223-x","kind":"question","state":"open"}' }), true);
+  assert.equal(itemWritten({ ok: true, out: '' }), false);
+  assert.equal(itemWritten({ ok: false, error: 'x' }), false);
+});
+
+test('the inbox item: once per ask, again after a failed write, a --board dry run or unreadable findings', async () => {
+  let ledger = emptyLedger();
+  const run = async (pages, { argv = [], over = {}, doc = null } = {}) => {
+    const f = fakes({ ownerActionsChanged: () => [OWNER_REL], ledgerStore: { pull: () => ledger, push: (l) => { ledger = l; return { pushed: true }; } }, ...over });
+    const agent = f.deps.runAgent;
+    f.deps.runAgent = async (a) => {
+      const r = await agent(a);
+      const id = path.basename(a.runDir);
+      writeFileSync(path.join(a.runDir, 'findings.json'), doc ?? JSON.stringify(ownerDoc(id, pages)));
+      writeFileSync(f.deps.ownerActionsFile, todo(id, pages));
+      return r;
+    };
+    await runWeekly(opts(argv), f.deps);
+    assert.equal(f.calls.filter((c) => c === 'commitOwnerActions').length, 1);
+    return { items: f.calls.filter((c) => c === 'ownerItem').length, lines: f.lines };
+  };
+  const failing = { ownerItem: async () => ({ ok: false }) };
+  assert.equal((await run(['/wordle'], { argv: ['--board', 'dry'] })).items, 0);
+  const failed = await run(['/wordle'], { over: failing });
+  assert.ok(failed.lines.some((l) => l.includes('the next run asks again')), failed.lines.join('\n'));
+  assert.equal((await run(['/wordle'])).items, 1, 'the dry run and the failed write told him nothing');
+  const same = await run(['/wordle']);
+  assert.equal(same.items, 0);
+  assert.ok(same.lines.includes('owner actions: nothing new on the list, no inbox item'));
+  assert.equal((await run(['/wordle', '/bingo'])).items, 1);
+  assert.equal((await run(['/wordle'], { doc: '{ not json' })).items, 1, 'unreadable findings');
+  assert.equal((await run(['/wordle', '/bingo'])).items, 0, 'what he was told survives a run that could not tell');
+});
+
+test('dead Google credentials: "Set up Search Console access" reaches him although the list has no line for it', async () => {
+  const f = fakes({ ownerActionsChanged: () => [OWNER_REL], credentials: () => null });
+  writeFileSync(f.deps.ownerActionsFile, todo('r2', []));
+  await runWeekly(opts(), f.deps);
+  assert.ok(f.calls.includes('ownerItem'));
 });
 
 test('ownerActionsItem: one question for the owner, linking the file on dev when it was pushed', () => {

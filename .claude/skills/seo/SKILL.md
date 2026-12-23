@@ -102,7 +102,7 @@ node scripts/seo/run.mjs --board dry --record off --agents off
 - `docs/seo/research.md` (the research notes, `seo-research`) is committed the same way and in the same commit
   (`seo: research <runId>` or `seo: owner actions and research <runId>`), only when it changed and holds no run query
   and no `<n> impressions|clicks` figure (else it is reset and the log says `research notes: not committed (…)`). Only
-  an owner-actions change opens an inbox item.
+  a page or an action he was not told about yet opens an inbox item.
 
 ## 5. The owner reports a click
 After the owner pressed "Request indexing" for a URL in Search Console:
@@ -110,8 +110,8 @@ After the owner pressed "Request indexing" for a URL in Search Console:
 node scripts/seo/ledger.mjs requested <url>
 ```
 (default note "URL Inspection → Request indexing"; `--note "…"` for another action). It pulls, appends and pushes the
-store. When the owner says in a session that they clicked, run it for them, once per URL. The next run then waits 14
-days before it asks for that URL again.
+store. When the owner says in a session that they clicked, run it for them, once per URL. No later run asks for that
+URL again.
 
 ## 6. Hand over (a session run)
 Give the owner: the absolute path of `<runDir>/REPORT.md` and its `## Summary`, the validator's line (and the dry-run's result lines when you ran one),

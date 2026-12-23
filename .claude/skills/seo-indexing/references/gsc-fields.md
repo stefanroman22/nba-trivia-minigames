@@ -59,5 +59,5 @@ The guide's §4 step 11 table, plus the strings the API returns most. "The audit
 | Redirect error / Page with redirect | a bad redirect, or a redirecting URL | the sitemap lists only the target (3, 8) | owner Request indexing | IX-02, IX-10 |
 | URL is unknown to Google | never seen | the sitemap and links (8, 9) | owner Request indexing | IX-10, IX-11 |
 
-The decision column applies the rules in order: a URL with a `requests[]` entry younger than 14 days waits whatever
-its status, and only 10 Request-indexing actions go out per run (oldest `lastCrawlTime` first).
+The decision column applies the rules in order: a URL with a `requests[]` entry waits whatever its status (one request
+per page, ever), and all Request-indexing pages share one owner item (oldest `lastCrawlTime` first).

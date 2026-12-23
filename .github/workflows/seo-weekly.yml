@@ -2,7 +2,7 @@ name: SEO weekly
 # The weekly SEO run (scripts/seo/run.mjs), Mondays 06:00 Europe/Paris, on GitHub's runner: the owner's PC can be off.
 # Full audit of https://swishquest.com, the Search Console pull, the per-URL ledger, the seo agent (claude -p,
 # CLAUDE_CODE_OAUTH_TOKEN as checks-weekly.yml), board tickets on team-state (docs/team/BOARD.md; Source `seo-check …`,
-# Target dev), IndexNow, an inbox item when the owner's to-do list changed, and one run record (division seo, name
+# Target dev), IndexNow, an inbox item when the owner's to-do list has something new, and one run record (division seo, name
 # seo-weekly; the last step writes a `failed` one when the run never got that far). Docs: docs/seo/README.md. Spec: docs/superpowers/specs/2026-10-25-seo-agent-design.md.
 #
 # Start time. GitHub's cron is UTC: 04:00 UTC is 06:00 CEST (summer) and 05:00 CET (winter); 05:00 UTC is the backup.

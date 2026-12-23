@@ -109,8 +109,9 @@ Everything you checked goes to `docs/seo/research.md` with its verdict.
 ## Money (binding)
 You file nothing that costs money. A paid tool, a paid account, an ad budget or a paid listing is an `owner` RS
 finding (`owner.action` starts with "Decide:" and names the cost as the source states it) and a `## Do now` item in
-`docs/seo/owner-actions.md`, never a `card`. A free tool that needs the owner's sign-in (Bing Webmaster Tools, a
-Search Console setting) is an `owner` finding too.
+`docs/seo/owner-actions.md`, never a `card`. A free tool that needs the owner's sign-in (a Search Console setting) is
+an `owner` finding too. Bing Webmaster Tools is not: IndexNow already reaches Bing, and the owner-actions template
+lists it once under `## Optional (once)`; never file it.
 
 ## Producing the output
 

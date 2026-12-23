@@ -7,7 +7,8 @@
 //   { dataAsOf: { audit, gsc, indexnow },
 //     urls: { [url]: { inSitemap, expectNoindex, audit: { runId, pass, fail }, gsc: { …Inspection, inspectedAt },
 //                      requests: [{ at, by, note }], indexnow: { lastPingAt, status }, decision: { runId, kind, ref, recheckAfter } } },
-//     history: [{ runId, at, status, indexed, notIndexed, failedChecks, cards }] }
+//     history: [{ runId, at, status, indexed, notIndexed, failedChecks, cards, ownerTold? }] }
+//   ownerTold: the owner's asks an inbox item told him about, as of that run (run.mjs ownerAsks keys)
 import { toBaseline } from './digest.mjs';
 import { IX_IDS } from '../audit.mjs';
 import { lastSundayMidnight, parisParts } from '../../check-core/lib/weekly-slot.mjs';

@@ -10,7 +10,7 @@
 // another child (agents). Use it with a `persist-credentials: false` checkout, so git does not send two Authorization
 // headers. Locally (the PC) no token is needed: git's own credentials push.
 //
-// notify() / runRecord() / needsYou() / note() never throw and never fail the caller (a missing or failing notify.mjs is
+// notify() / runRecord() / needsYou() / closeItems() / note() never throw and never fail the caller (a missing or failing notify.mjs is
 // logged and returned as { ok: false }); board() throws on a non-zero exit, as notion.mjs calls did.
 //
 // CLI (workflows):
@@ -22,18 +22,25 @@
 //        the fallback for a missing or unreadable file (so one call covers "the script finished" and "it did not")
 //   node scripts/check-core/lib/team-state.mjs needs-you --division <d> --kind held|failed|question|decision
 //        --title "<text>" --why "<one or two plain sentences>" [--look <url>] [--ticket <id>]
+//   node scripts/check-core/lib/team-state.mjs close --division <d> --title "<text>" --note "<why it is settled>"
+//        the open failed / question item with exactly this division and title (and no ticket) is answered by the
+//        pipeline; none: nothing. A held or decision item is never closed here
 //   node scripts/check-core/lib/team-state.mjs board <board.mjs args…>     board.mjs with the auth above
-//   Always exit 0 for run / needs-you (a record never fails a job); board passes board.mjs's exit code through.
+//   Always exit 0 for run / needs-you / close (a record never fails a job); board passes board.mjs's exit code through.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT } from './home.mjs';
+import { editor } from '../../lib/board-model.mjs';
+import { openStore } from '../../lib/board-store.mjs';
 
 export const DIVISIONS = ['testers', 'checks', 'seo', 'security', 'marketing', 'data'];
 export const RUN_STATUSES = ['ok', 'partial', 'failed', 'skipped'];
 export const INBOX_KINDS = ['held', 'failed', 'question', 'decision'];
+/** The kinds closeItems may settle: a `held` or `decision` item always waits for the owner's own answer. */
+export const CLOSABLE_KINDS = ['failed', 'question'];
 /** A board ticket id (BOARD.md "Ticket"): t-<yyyymmdd>-<slug>[-n]. A Notion page id never matches. */
 export const TICKET_ID_RE = /^t-\d{8}-[a-z0-9][a-z0-9-]*$/;
 export const isTicketId = (id) => TICKET_ID_RE.test(String(id ?? ''));
@@ -178,6 +185,34 @@ export function needsYou(item, { dir = null, log = () => {}, ...opts } = {}) {
   }
 }
 
+/** openStore() with this process's token: it reads TEAM_STATE_TOKEN from the env, where takeToken leaves none. */
+function boardStore(token) {
+  if (token) process.env.TEAM_STATE_TOKEN = token;
+  try { return openStore(); } finally { delete process.env.TEAM_STATE_TOKEN; }
+}
+
+/**
+ * Settles the open inbox item(s) of `division` titled exactly `title`: what they asked for happened without the owner.
+ * Only a `failed` or `question` item without a ticket is matched, never one of a ticket, `held` or `decision`. Answered `by: 'pipeline'`, so no intake reads it as
+ * his answer. Never throws. → { ok, closed: [ids] } or { ok: false, error }.
+ */
+export function closeItems({ division, title, note: why }, { store = null, token = held ?? takeToken(), log = () => {} } = {}) {
+  try {
+    const closed = (store ?? boardStore(token)).update((files) => {
+      const ed = editor(files, new Date().toISOString());
+      const open = ed.items().filter((i) => i.state === 'open' && !i.ticket && CLOSABLE_KINDS.includes(i.kind) && i.division === division && i.title === title);
+      if (!open.length) return { result: [] };
+      for (const i of open) ed.closeItem(i, { decision: 'answer', note: why, by: 'pipeline' });
+      return { files: ed.done(), message: `inbox: close ${division}`, result: open.map((i) => i.id) };
+    });
+    log(closed.length ? `inbox: closed "${title}"` : `inbox: "${title}" is not open`);
+    return { ok: true, closed };
+  } catch (e) {
+    log(`inbox: "${title}" not closed (${e.message})`);
+    return { ok: false, error: e.message };
+  }
+}
+
 /** A note into the division's current run record (never reaches the owner). Never throws. */
 export const note = (division, text, opts = {}) => notify(['note', '--division', division, oneSentence(text)], opts);
 
@@ -226,7 +261,12 @@ export function cli(argv, { log = console.log, err = console.error, ...opts } = 
     needsYou({ kind: o.kind || 'question', division: o.division, title: o.title, why: o.why, look: o.look || null, ticket: o.ticket || null }, { log, ...opts });
     return 0;
   }
-  err('usage: node scripts/check-core/lib/team-state.mjs run|needs-you|board …');
+  if (cmd === 'close') {
+    if (!o.division || !o.title || !o.note) { err('team-state close: --division, --title and --note are required'); return 2; }
+    closeItems({ division: o.division, title: o.title, note: o.note }, { log, ...opts });
+    return 0;
+  }
+  err('usage: node scripts/check-core/lib/team-state.mjs run|needs-you|close|board …');
   return 2;
 }
 
