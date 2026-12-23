@@ -1,0 +1,178 @@
+{
+ "source": "cc61b30^..cc61b30: ad slots behind the flag",
+ "files": [
+  "docs/GAME_DESIGN_CONSTRAINTS.md",
+  "docs/team/CODE_MAP.md",
+  "src/components/ads/AdSlot.tsx",
+  "src/configurations/ads.ts",
+  "src/views/Landpage.tsx",
+  "src/views/Trivia/MiniGame.tsx"
+ ],
+ "changes": [
+  {
+   "path": "docs/GAME_DESIGN_CONSTRAINTS.md",
+   "status": "M",
+   "special": false,
+   "before": null,
+   "after": null,
+   "added": [
+    "| 10.1 | An ad MUST be the one `<AdSlot>` of its page, on the approved map (home: between sections; game: below the whole game area), at least 150 px from every control, link and drop-down; never in the shell, a modal, the nav or the footer; no pre-roll | manual DevTools check (snippet in the rule) |",
+    "## 10. Ads",
+    "",
+    "### RULE 10.1 — Ads live only on the approved map, 150 px from every control",
+    "Ads are off until the owner switches them on (`NEXT_PUBLIC_ADS_ENABLED`); while off, `<AdSlot>` renders",
+    "nothing and costs zero pixels. The map below is the owner's decision (D9) and holds before and after the",
+    "switch. An ad is only ever `<AdSlot placement>` (`src/components/ads/AdSlot.tsx`), at one of the",
+    "`AD_PLACEMENTS` in `src/configurations/ads.ts`, and there is at most one per page:",
+    "",
+    "| Page | Allowed | Mount |",
+    "|---|---|---|",
+    "| Home (`/`) | Between two sections | `landing`: after `#games-grid`, before `#leaderboard` (`Landpage.tsx`) |",
+    "| Game (`/<game>`) | Below the end-of-game panel and below the how-to-play text | `game`: after `.game-grid`, still inside `<main>` (`MiniGame.tsx`) |",
+    "",
+    "- **150 px.** The slot's box sits at least 150 px (`AD_MIN_CLEARANCE`) from every game control, link,",
+    "  navigation item, input and drop-down above and below it, measured in document flow at scroll 0. `AdSlot`",
+    "  owns that space as its own top and bottom margin, so a page never adds or trims it. The sticky nav and",
+    "  fixed buttons (`.feedback-fab`) follow the viewport and are judged by their flow position.",
+    "- **Never inside the game.** Not in a renderer, `<GameFrame>`, `.stage-col` / `.stage-shell`, the",
+    "  result panel (`EndSequence`, `ScorePanel`, `GameResult`), between rounds, a modal, the nav or the footer",
+    "  link rows.",
+    "- **Below the game.** The how-to-play text is the instructions modal (the stage title's info button), and",
+    "  the end-of-game panel ends in place inside the stage (Rule 7.3), so \"below both\" means below the whole",
+    "  `.game-grid`: the stage, the rail and the Multiplayer card. On a phone the slot comes after the game, never",
+    "  before it.",
+    "- **No pre-roll.** Nothing ad-related stands between opening a page and playing: no interstitial, no",
+    "  overlay, no wait.",
+    "",
+    "A new placement is an owner decision: a row in the table above, an `AD_PLACEMENTS` entry, and this check",
+    "passing at every viewport.",
+    "",
+    "```tsx",
+    "❌ <GameFrame.Action><AdSlot placement=\"game\" /></GameFrame.Action>   // inside the shell, next to the controls",
+    "❌ <div style={{ marginTop: 24 }}><AdSlot placement=\"game\" /></div>    // a page-set gap under the Multiplayer buttons",
+    "✅ </div>{/* .game-grid */}",
+    "   <AdSlot placement=\"game\" />                                       // below the whole game; AdSlot owns the 150 px",
+    "```",
+    "",
+    "**Why:** games are where accidental clicks happen; an ad near a game control, a link or a drop-down",
+    "breaks the AdSense placement policy and gets the site rejected or limited",
+    "(`docs/marketing/research/2026-12-07-analytics-growth-ads.md` section 5).",
+    "**Check:** with the flag on in a local run (never committed), at 360×640, 390×844 and desktop, on `/` and",
+    "on a game page (idle and after an in-place end), at scroll 0 both gaps are ≥ 150 and the last value is `true`:",
+    "",
+    "```js",
+    "const ad = document.querySelector('aside[aria-label=\"Advertisement\"]'), a = ad.getBoundingClientRect();",
+    "const clip = (el) => { let { top, bottom } = el.getBoundingClientRect();       // a list's scrolled-out items don't count",
+    "  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement)",
+    "    if (getComputedStyle(p).overflowY !== 'visible') { const r = p.getBoundingClientRect(); top = Math.max(top, r.top); bottom = Math.min(bottom, r.bottom); }",
+    "  return { top, bottom }; };",
+    "let up = Infinity, down = Infinity;",
+    "for (const el of document.querySelectorAll('button, a, select, input, [role=button]')) {",
+    "  if (ad.contains(el) || getComputedStyle(el).position === 'fixed') continue;",
+    "  const r = clip(el); if (r.bottom <= r.top || !el.getClientRects().length) continue;",
+    "  if (r.bottom <= a.top) up = Math.min(up, a.top - r.bottom);",
+    "  else if (r.top >= a.bottom) down = Math.min(down, r.top - a.bottom);",
+    "  else up = down = -1;                                                          // beside or over the slot",
+    "}",
+    "[up, down, up >= 150 && down >= 150 && !ad.closest('.stage-col, .stage-shell, [role=dialog], nav, footer')]",
+    "```",
+    "",
+    "With the flag off, `document.querySelectorAll('aside[aria-label=\"Advertisement\"], ins.adsbygoogle').length === 0`.",
+    ""
+   ],
+   "removed": []
+  },
+  {
+   "path": "docs/team/CODE_MAP.md",
+   "status": "M",
+   "special": false,
+   "before": null,
+   "after": null,
+   "added": [
+    "- `src/components/ads/AdSlot.tsx` — one ad unit at a fixed placement (`AD_PLACEMENTS` in `configurations/ads.ts`); renders nothing while ads are off. Owns the `AD_MIN_CLEARANCE` (150 px) top and bottom margin of GAME_DESIGN_CONSTRAINTS RULE 10.1, the placement map; never add a gap around it."
+   ],
+   "removed": [
+    "- `src/components/ads/AdSlot.tsx` — one ad unit at a fixed placement (`AD_PLACEMENTS` in `configurations/ads.ts`); renders nothing while ads are off."
+   ]
+  },
+  {
+   "path": "src/components/ads/AdSlot.tsx",
+   "status": "M",
+   "special": false,
+   "before": "\"use client\";\nimport { useEffect, useRef, type CSSProperties } from \"react\";\nimport { ADS_ENABLED, ADSENSE_PUB_ID, AD_PLACEMENTS, type AdPlacement } from \"../../configurations/ads\";\n\nconst LABEL_SPACE = 24; // the \"Advertisement\" line + its gap, inside the reserved height\n\n// Space above the slot: the landing page's section rhythm (.games-section / .engage-section use 44px);\n// on a game page it sits under the game area.\nconst MARGIN_TOP: Record<AdPlacement, number> = { landing: 44, game: 24 };\n\nconst labelStyle: CSSProperties = {\n  fontSize: 11,\n  letterSpacing: 0.5,\n  textTransform: \"uppercase\",\n  color: \"var(--muted)\",\n  textAlign: \"center\",\n};\n\n/** One ad unit at a fixed placement (configurations/ads.ts AD_PLACEMENTS). Ads are off: renders nothing at\n *  all (no box, no space). When the owner switches ads on, it reserves the placement's height up front, so\n *  the page never shifts when the ad fills, and carries a visible \"Advertisement\" label. It loads no\n *  script itself (AdsLoader does, on the same routes) and only asks for an ad once a slot id is set. */\nexport default function AdSlot({ placement }: { placement: AdPlacement }) {\n  if (!ADS_ENABLED || !ADSENSE_PUB_ID) return null;\n  return <AdUnit placement={placement} />;\n}\n\nfunction AdUnit({ placement }: { placement: AdPlacement }) {\n  const { slotId, minHeight } = AD_PLACEMENTS[placement];\n  const requested = useRef(false);\n\n  useEffect(() => {\n    if (!slotId || requested.current) return;\n    requested.current = true;\n    try {\n      // Google's documented call: queue one ad request for the <ins> below (the tag takes it over when it loads).\n      (window.adsbygoogle = window.adsbygoogle || []).push({});\n    } catch {\n      // The tag reports its own errors; a failed fill leaves the reserved box empty.\n    }\n  }, [slotId]);\n\n  return (\n    <aside\n      aria-label=\"Advertisement\"\n      style={{ marginTop: MARGIN_TOP[placement], minHeight, display: \"flex\", flexDirection: \"column\", gap: 6, width: \"100%\" }}\n    >\n      <span style={labelStyle}>Advertisement</span>\n      {slotId ? (\n        <ins\n          className=\"adsbygoogle\"\n          style={{ display: \"block\", width: \"100%\", height: minHeight - LABEL_SPACE }}\n          data-ad-client={ADSENSE_PUB_ID}\n          data-ad-slot={slotId}\n        />\n      ) : null}\n    </aside>\n  );\n}\n",
+   "after": "\"use client\";\nimport { useEffect, useRef, type CSSProperties } from \"react\";\nimport { ADS_ENABLED, ADSENSE_PUB_ID, AD_MIN_CLEARANCE, AD_PLACEMENTS, type AdPlacement } from \"../../configurations/ads\";\n\nconst LABEL_SPACE = 24; // the \"Advertisement\" line + its gap, inside the reserved height\n\n// Space above and below the slot: AD_MIN_CLEARANCE (RULE 10.1) on both sides, larger than the landing page's\n// 44px section rhythm and the game page's 24px. It lives on the <aside>, which is not rendered while ads are\n// off, so the page is not one pixel taller then. Below it, a sibling's smaller top margin collapses into it.\nconst CLEARANCE: CSSProperties = { marginTop: AD_MIN_CLEARANCE, marginBottom: AD_MIN_CLEARANCE };\n\nconst labelStyle: CSSProperties = {\n  fontSize: 11,\n  letterSpacing: 0.5,\n  textTransform: \"uppercase\",\n  color: \"var(--muted)\",\n  textAlign: \"center\",\n};\n\n/** One ad unit at a fixed placement (configurations/ads.ts AD_PLACEMENTS). Ads are off: renders nothing at\n *  all (no box, no space). When the owner switches ads on, it reserves the placement's height up front, so\n *  the page never shifts when the ad fills, and carries a visible \"Advertisement\" label. It loads no\n *  script itself (AdsLoader does, on the same routes) and only asks for an ad once a slot id is set. */\nexport default function AdSlot({ placement }: { placement: AdPlacement }) {\n  if (!ADS_ENABLED || !ADSENSE_PUB_ID) return null;\n  return <AdUnit placement={placement} />;\n}\n\nfunction AdUnit({ placement }: { placement: AdPlacement }) {\n  const { slotId, minHeight } = AD_PLACEMENTS[placement];\n  const requested = useRef(false);\n\n  useEffect(() => {\n    if (!slotId || requested.current) return;\n    requested.current = true;\n    try {\n      // Google's documented call: queue one ad request for the <ins> below (the tag takes it over when it loads).\n      (window.adsbygoogle = window.adsbygoogle || []).push({});\n    } catch {\n      // The tag reports its own errors; a failed fill leaves the reserved box empty.\n    }\n  }, [slotId]);\n\n  return (\n    <aside\n      aria-label=\"Advertisement\"\n      style={{ ...CLEARANCE, minHeight, display: \"flex\", flexDirection: \"column\", gap: 6, width: \"100%\" }}\n    >\n      <span style={labelStyle}>Advertisement</span>\n      {slotId ? (\n        <ins\n          className=\"adsbygoogle\"\n          style={{ display: \"block\", width: \"100%\", height: minHeight - LABEL_SPACE }}\n          data-ad-client={ADSENSE_PUB_ID}\n          data-ad-slot={slotId}\n        />\n      ) : null}\n    </aside>\n  );\n}\n",
+   "added": [
+    "import { ADS_ENABLED, ADSENSE_PUB_ID, AD_MIN_CLEARANCE, AD_PLACEMENTS, type AdPlacement } from \"../../configurations/ads\";",
+    "// Space above and below the slot: AD_MIN_CLEARANCE (RULE 10.1) on both sides, larger than the landing page's",
+    "// 44px section rhythm and the game page's 24px. It lives on the <aside>, which is not rendered while ads are",
+    "// off, so the page is not one pixel taller then. Below it, a sibling's smaller top margin collapses into it.",
+    "const CLEARANCE: CSSProperties = { marginTop: AD_MIN_CLEARANCE, marginBottom: AD_MIN_CLEARANCE };",
+    "      style={{ ...CLEARANCE, minHeight, display: \"flex\", flexDirection: \"column\", gap: 6, width: \"100%\" }}"
+   ],
+   "removed": [
+    "import { ADS_ENABLED, ADSENSE_PUB_ID, AD_PLACEMENTS, type AdPlacement } from \"../../configurations/ads\";",
+    "// Space above the slot: the landing page's section rhythm (.games-section / .engage-section use 44px);",
+    "// on a game page it sits under the game area.",
+    "const MARGIN_TOP: Record<AdPlacement, number> = { landing: 44, game: 24 };",
+    "      style={{ marginTop: MARGIN_TOP[placement], minHeight, display: \"flex\", flexDirection: \"column\", gap: 6, width: \"100%\" }}"
+   ]
+  },
+  {
+   "path": "src/configurations/ads.ts",
+   "status": "M",
+   "special": false,
+   "before": "/** Ads switch (owner decision Q6, 2026-10-27): everything ad-related is built behind one flag that is OFF by\n *  default and OFF in production until the owner sets a launch date. Read through `process.env.NEXT_PUBLIC_*`\n *  directly so Next inlines the values at build time: the footer HTML and the <head> are final on the server.\n *  - `NEXT_PUBLIC_ADS_ENABLED`: only the exact string \"true\" switches ads on; unset or anything else is off.\n *  - `NEXT_PUBLIC_ADSENSE_PUB_ID`: the AdSense publisher id (\"ca-pub-...\"); unset = no ads.txt, no account meta. */\nexport const ADS_ENABLED = process.env.NEXT_PUBLIC_ADS_ENABLED === \"true\";\nexport const ADSENSE_PUB_ID = process.env.NEXT_PUBLIC_ADSENSE_PUB_ID ?? \"\";\n\n/** The only places an ad slot may appear (components/ads/AdSlot.tsx), and the routes AdsLoader mounts on:\n *  \"/\" and the game pages. Never above the game (.stage-col), inside the stage (.stage-shell), between\n *  rounds or over a result.\n *  - `landing`: the home page, between the games grid (#games-grid) and the leaderboard (#leaderboard).\n *  - `game`: a game page, below the whole game area (after the stage and the Multiplayer card).\n *  `slotId` is the AdSense ad unit id, from env (inlined at build time), empty until the owner creates the\n *  units; `minHeight` (px) is the box reserved while the ad loads, so nothing below it moves when it fills. */\nexport type AdPlacement = \"landing\" | \"game\";\nexport const AD_PLACEMENTS: Record<AdPlacement, { slotId: string; minHeight: number }> = {\n  landing: { slotId: process.env.NEXT_PUBLIC_ADSENSE_SLOT_LANDING ?? \"\", minHeight: 280 },\n  game: { slotId: process.env.NEXT_PUBLIC_ADSENSE_SLOT_GAME ?? \"\", minHeight: 280 },\n};\n\n/** The globals Google's ad tag and its privacy message (CMP) read. Pushing onto them before the scripts\n *  load is Google's documented pattern; the scripts take the queued values over when they arrive. */\ndeclare global {\n  interface Window {\n    adsbygoogle?: unknown[] & { requestNonPersonalizedAds?: 0 | 1 };\n    googlefc?: { callbackQueue?: Array<() => void>; showRevocationMessage?: () => void };\n  }\n}\n",
+   "after": "/** Ads switch (owner decision Q6, 2026-10-27): everything ad-related is built behind one flag that is OFF by\n *  default and OFF in production until the owner sets a launch date. Read through `process.env.NEXT_PUBLIC_*`\n *  directly so Next inlines the values at build time: the footer HTML and the <head> are final on the server.\n *  - `NEXT_PUBLIC_ADS_ENABLED`: only the exact string \"true\" switches ads on; unset or anything else is off.\n *  - `NEXT_PUBLIC_ADSENSE_PUB_ID`: the AdSense publisher id (\"ca-pub-...\"); unset = no ads.txt, no account meta. */\nexport const ADS_ENABLED = process.env.NEXT_PUBLIC_ADS_ENABLED === \"true\";\nexport const ADSENSE_PUB_ID = process.env.NEXT_PUBLIC_ADSENSE_PUB_ID ?? \"\";\n\n/** Minimum distance (px) between an ad slot's box and any control, link, input or drop-down above or below\n *  it, measured in document flow (docs/GAME_DESIGN_CONSTRAINTS.md RULE 10.1, owner decision D9). AdSlot\n *  applies it as its own top and bottom margin, so the space exists only while ads are on. */\nexport const AD_MIN_CLEARANCE = 150;\n\n/** The only places an ad slot may appear (components/ads/AdSlot.tsx), and the routes AdsLoader mounts on:\n *  \"/\" and the game pages. This is the approved placement map (RULE 10.1, owner decision D9): one slot per\n *  page, at least AD_MIN_CLEARANCE from every control, link or drop-down, never inside the game shell\n *  (.stage-col / .stage-shell), the result panel, a modal, the nav or the footer link rows, never between\n *  rounds or over a result, and nothing before a game can be played (no pre-roll, no interstitial).\n *  - `landing`: the home page, between two sections: after the games grid (#games-grid), before the\n *    leaderboard (#leaderboard).\n *  - `game`: a game page, below the whole game area (after .game-grid: the stage with its end-of-game\n *    panel, the rail and the Multiplayer card), which also puts it below the how-to-play text (the\n *    instructions modal, opened from the stage title's info button); still inside <main>, above the footer.\n *  `slotId` is the AdSense ad unit id, from env (inlined at build time), empty until the owner creates the\n *  units; `minHeight` (px) is the box reserved while the ad loads, so nothing below it moves when it fills. */\nexport type AdPlacement = \"landing\" | \"game\";\nexport const AD_PLACEMENTS: Record<AdPlacement, { slotId: string; minHeight: number }> = {\n  landing: { slotId: process.env.NEXT_PUBLIC_ADSENSE_SLOT_LANDING ?? \"\", minHeight: 280 },\n  game: { slotId: process.env.NEXT_PUBLIC_ADSENSE_SLOT_GAME ?? \"\", minHeight: 280 },\n};\n\n/** The globals Google's ad tag and its privacy message (CMP) read. Pushing onto them before the scripts\n *  load is Google's documented pattern; the scripts take the queued values over when they arrive. */\ndeclare global {\n  interface Window {\n    adsbygoogle?: unknown[] & { requestNonPersonalizedAds?: 0 | 1 };\n    googlefc?: { callbackQueue?: Array<() => void>; showRevocationMessage?: () => void };\n  }\n}\n",
+   "added": [
+    "/** Minimum distance (px) between an ad slot's box and any control, link, input or drop-down above or below",
+    " *  it, measured in document flow (docs/GAME_DESIGN_CONSTRAINTS.md RULE 10.1, owner decision D9). AdSlot",
+    " *  applies it as its own top and bottom margin, so the space exists only while ads are on. */",
+    "export const AD_MIN_CLEARANCE = 150;",
+    "",
+    " *  \"/\" and the game pages. This is the approved placement map (RULE 10.1, owner decision D9): one slot per",
+    " *  page, at least AD_MIN_CLEARANCE from every control, link or drop-down, never inside the game shell",
+    " *  (.stage-col / .stage-shell), the result panel, a modal, the nav or the footer link rows, never between",
+    " *  rounds or over a result, and nothing before a game can be played (no pre-roll, no interstitial).",
+    " *  - `landing`: the home page, between two sections: after the games grid (#games-grid), before the",
+    " *    leaderboard (#leaderboard).",
+    " *  - `game`: a game page, below the whole game area (after .game-grid: the stage with its end-of-game",
+    " *    panel, the rail and the Multiplayer card), which also puts it below the how-to-play text (the",
+    " *    instructions modal, opened from the stage title's info button); still inside <main>, above the footer."
+   ],
+   "removed": [
+    " *  \"/\" and the game pages. Never above the game (.stage-col), inside the stage (.stage-shell), between",
+    " *  rounds or over a result.",
+    " *  - `landing`: the home page, between the games grid (#games-grid) and the leaderboard (#leaderboard).",
+    " *  - `game`: a game page, below the whole game area (after the stage and the Multiplayer card)."
+   ]
+  },
+  {
+   "path": "src/views/Landpage.tsx",
+   "status": "M",
+   "special": false,
+   "before": null,
+   "after": null,
+   "added": [
+    "        {/* Ad slot between two sections, the games and the leaderboard (renders nothing while ads are off),",
+    "            RULE 10.1: AdSlot owns the 150 px clearance from the tiles above and the leaderboard below. */}"
+   ],
+   "removed": [
+    "        {/* Ad slot between the games and the leaderboard (renders nothing while ads are off). */}"
+   ]
+  },
+  {
+   "path": "src/views/Trivia/MiniGame.tsx",
+   "status": "M",
+   "special": false,
+   "before": null,
+   "after": null,
+   "added": [
+    "        {/* Ad slot (renders nothing while ads are off), RULE 10.1: below the whole game area (stage with its",
+    "            end-of-game panel, rail, Multiplayer card), never inside the stage; AdSlot owns the 150 px clearance. */}"
+   ],
+   "removed": [
+    "        {/* Ad slot (renders nothing while ads are off): below the game, never inside the stage. */}"
+   ]
+  }
+ ]
+}

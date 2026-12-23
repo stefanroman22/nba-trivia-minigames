@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -62,14 +62,18 @@ test("a held ticket the owner approved in a chat comes back with his decision; o
       t.board("claim", id, "--model", "m");
       t.board("hold-card", id, "--branch", br, "--reason", "owner-only surface");
     }
-    t.board("decide", answered, "approved");
+    t.board("decide", answered, "approved", "--note-file", t.file("n.txt", "With the offered text: A, ship it"));
+    // an item a pipeline step closed later is not what he read
+    const inbox = path.join(t.dir, "board/inbox");
+    const his = readdirSync(inbox).map((f) => JSON.parse(readFileSync(path.join(inbox, f), "utf8"))).find((i) => i.ticket === answered);
+    writeFileSync(path.join(inbox, "i-later.json"), JSON.stringify({ ...his, id: "i-later", why: "words he never saw", answer: { ...his.answer, by: "pipeline", at: "2099-01-01T00:00:00Z" } }));
     const r = t.run("scripts/team/intake.mjs", ["--remaining", "90", "--lanes", "2"]);
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stderr, new RegExp(`owner answered held ${answered}: approved`));
     const out = JSON.parse(r.stdout);
     assert.deepEqual(out.picks.map((p) => p.id), [answered]);
     // no git remote in the temp root: the held branch's work cannot be checked, which counts as work (never a rebuild)
-    assert.deepEqual(out.picks[0].held, { branch: "review/center-the-score", decision: "approved", note: "" });
+    assert.deepEqual(out.picks[0].held, { branch: "review/center-the-score", decision: "approved", note: "With the offered text: A, ship it", offered: "owner-only surface" });
     assert.equal(out.picks[0].slug, "center-the-score");
     assert.equal(out.picks[0].stage, "held-resume");
     assert.ok(existsSync(path.join(t.root, ".team/run/center-the-score/state.json")));
@@ -98,4 +102,21 @@ test("--only compares ticket ids exactly: t-…-share-2 and t-…-share2 are two
       rmSync(path.join(t.root, ".team"), { recursive: true, force: true });
     }
   } finally { t.done(); }
+});
+
+test("the offered text reaches the owner gate only when his recorded answer starts with the marker", () => {
+  const notes = [null, "ship it", "B: ship without the row", "A", "not With the offered text: x", "B: without the row\nWith the offered text: no", "with the offered text: A"];
+  for (const note of notes) {
+    const t = setup();
+    try {
+      const id = t.create("Center the score", "--category", "frontend");
+      t.board("claim", id, "--model", "m");
+      t.board("hold-card", id, "--branch", "review/center-the-score", "--reason", 'Add this row? "Your unfinished daily board"');
+      t.board("decide", id, "approved", ...(note ? ["--note-file", t.file("n.txt", note)] : []));
+      const r = t.run("scripts/team/intake.mjs", ["--remaining", "90", "--lanes", "1"]);
+      assert.equal(r.status, 0, r.stderr);
+      const { held } = JSON.parse(r.stdout).picks[0];
+      assert.deepEqual([held.decision, held.offered], ["approved", ""], String(note));
+    } finally { t.done(); }
+  }
 });

@@ -104,7 +104,12 @@ for (const c of picks) {
     // a card held before anything was built (a direction question) has nothing on its branch: his answer is in the
     // spec as "## Owner decision", and the card starts like any other
     const built = heldBranch && answer ? heldWork(heldBranch) : false;
-    const held = answer && built ? { branch: heldBranch, decision: answer.decision, note: answer.note } : null;
+    // the text he answered: the owner gate compares a privacy row with the words he was offered (class 6). Only when
+    // his recorded answer says he took the option that adds it (team-report skill); "ship it without the row" is
+    // an approval too, and then an added row must not count as his
+    let offered = "";
+    if (answer && built && /^With the offered text:/.test(answer.note || "")) { try { offered = JSON.parse(board("inbox", "--all") || "[]").filter((i) => i.kind === "held" && sameId(i.ticket, c.id) && i.state === "answered" && i.answer?.by === "owner").sort((a, b) => String(a.answer?.at).localeCompare(String(b.answer?.at))).at(-1)?.why || ""; } catch { offered = ""; } }
+    const held = answer && built ? { branch: heldBranch, decision: answer.decision, note: answer.note, offered } : null;
     writeJson(resolve(dir, "card.json"), { ...c, slug, spec, attachments, tier, budgetMin: tierBudget(tier), areas: [...areasOf(c)], laneKeys: [...laneKeys(c)], ...checkFields(c, spec, readable), ...(held ? { held } : {}) });
     // a fresh state file: a hold or an earlier attempt on this machine left its old one behind
     rmSync(resolve(dir, "state.json"), { force: true });
