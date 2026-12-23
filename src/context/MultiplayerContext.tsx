@@ -495,7 +495,10 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
     }
     // Only the token: the relay never reads a client's user object, and sending it (a profile photo
     // can be a large data URL) pushed the packet past the relay's 16 KB limit, which drops the socket.
-    socket.emit("identify", { token });
+    // The room code the screen shows goes along, so a relay that restarted can say the room is gone.
+    const s = mpRef.current;
+    const inRoom = s.code != null && s.phase !== "idle" && s.phase !== "searching" && s.phase !== "ended";
+    socket.emit("identify", inRoom ? { token, code: s.code } : { token });
   }, []);
 
   useEffect(() => {

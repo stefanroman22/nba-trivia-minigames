@@ -7,7 +7,7 @@ const path = require("node:path");
 const { spawn } = require("node:child_process");
 const { io } = require(path.join(__dirname, "..", "..", "node_modules", "socket.io-client"));
 
-const NAMES = ["Ann", "Bob", "Cat", "Dan", "Eve", "Fay", "Gus", "Hank", "Ivy", "Jay", "Kim", "Lee", "Mo", "Ned", "Oli", "Pat"];
+const NAMES = ["Ann", "Bob", "Cat", "Dan", "Eve", "Fay", "Gus", "Hank", "Ivy", "Jay", "Kim", "Lee", "Mo", "Ned", "Oli", "Pat", "Quin", "Rae", "Sam", "Tess", "Uma", "Vic"];
 const tok = (name) => `tok-${name}-`.padEnd(40, "x");
 const USERS = Object.fromEntries(NAMES.map((n, i) => [tok(n), {
   id: n.toUpperCase().padEnd(6, "0"), username: n, email: `${n}@example.com`, points: 10 + i,
@@ -1006,4 +1006,81 @@ test("an event naming a room the relay does not know (it restarted) answers room
   oli.emit("reportProgress", { code: 999999, round: 1, total: 5 });
   assert.equal(await stray, false, "a seated player was told they left");
   oli.emit("leaveMatch", { code: live.code });
+});
+
+// ---- identify naming the room the client's screen shows (a player who only waits sends nothing else) ----
+
+test("identify with a room code the relay does not know (it restarted) answers roomLeft once; junk and no code answer nothing", async () => {
+  const quin = await connect();
+  let count = 0;
+  quin.on("roomLeft", () => { count += 1; });
+  const gone = next(quin, "roomLeft");
+  quin.emit("identify", { token: tok("Quin"), code: 999999 });
+  assert.match((await gone).message, /no longer running/);
+  await wait(400);
+  assert.equal(count, 1, "roomLeft was not sent exactly once");
+
+  const silent = [{ code: "abc" }, { code: -1 }, { code: 0 }, { code: 1.5 }, { code: {} }, { code: null }, {}];
+  for (const extra of silent) {
+    const s = await connect();
+    const told = arrives(s, "roomLeft", 300);
+    s.emit("identify", { token: tok("Quin"), ...extra });
+    assert.equal(await told, false, `${JSON.stringify(extra)} got an answer`);
+  }
+});
+
+test("a seated player who reconnects and identifies with a room code resumes, whatever the code says", async () => {
+  const rae = await player("Rae");
+  let sam = await player("Sam");
+  const snap = await createRoom(rae, "name-logo", 2);
+  await join(sam, snap.code);
+
+  for (const code of [snap.code, 999999]) {
+    const back = await connect();
+    const resumed = next(back, "resumeMatch");
+    const told = arrives(back, "roomLeft", 500);
+    sam.close();
+    back.emit("identify", { token: tok("Sam"), code });
+    const r = await resumed;
+    assert.equal(r.code, snap.code);
+    assert.equal(r.phase, "lobby");
+    assert.equal(await told, false, `a seated player sending ${code} was told the room is gone`);
+    sam = back;
+  }
+  rae.emit("leaveMatch", {});
+});
+
+test("a guest removed after the lobby grace who identifies with the room's code is told once, with the away message", async () => {
+  const tess = await player("Tess");
+  const uma = await player("Uma");
+  const snap = await createRoom(tess, "name-logo", 3);
+  const hostSeen = next(tess, "friendLobbyUpdate"); // drain the join update
+  await join(uma, snap.code);
+  await hostSeen;
+  const offline = next(tess, "friendLobbyUpdate");
+  uma.close();
+  await offline;
+  const freed = next(tess, "friendLobbyUpdate");
+  assert.equal((await freed).members.length, 1); // the lobby grace (300 ms) ran out
+
+  const uma2 = await connect();
+  const told = [];
+  uma2.on("roomLeft", (d) => told.push(d.message));
+  uma2.emit("identify", { token: tok("Uma"), code: snap.code });
+  await wait(500);
+  assert.equal(told.length, 1, `roomLeft arrived ${told.length} times`);
+  assert.match(told[0], /away too long/);
+  tess.emit("leaveMatch", {});
+});
+
+test("identify with the code of a room the player left answers nothing", async () => {
+  const vic = await player("Vic");
+  const snap = await createRoom(vic, "name-logo", 2);
+  vic.emit("leaveMatch", { code: snap.code });
+  await wait(150);
+
+  const vic2 = await connect();
+  const told = arrives(vic2, "roomLeft", 400);
+  vic2.emit("identify", { token: tok("Vic"), code: snap.code });
+  assert.equal(await told, false, "a player who left was told the room is gone");
 });
