@@ -1,6 +1,6 @@
 # Record of processing (GDPR Art 30), legitimate-interests assessment, DPIA screening
 
-Verified against the code on 2026-10-07; consent rows updated 2026-10-11; rows 6a and 6b added 2026-10-15; Anthropic recipient added 2026-10-16; ads rows 14-17, recipient, LIA 3c and the DPIA decision added 2026-10-28 (ads not live: `NEXT_PUBLIC_ADS_ENABLED` off) (data audit of `backend/`, `src/`, `multiplayer_server/`). Controller and
+Verified against the code on 2026-10-07; consent rows updated 2026-10-11; rows 6a and 6b added 2026-10-15; Anthropic recipient added 2026-10-16; ads rows 14-17, recipient, LIA 3c and the DPIA decision added 2026-10-28 (ads not live: `NEXT_PUBLIC_ADS_ENABLED` off); row 18, LIA 3d and the marketing run added 2026-12-22 (game events, not collected yet) (data audit of `backend/`, `src/`, `multiplayer_server/`). Controller and
 contact: see `src/configurations/legal.ts`. No DPO appointed (see OPEN_ITEMS.md for the thresholds to watch).
 
 ## 1. Processing activities
@@ -28,10 +28,11 @@ contact: see `src/configurations/legal.ts`. No DPO appointed (see OPEN_ITEMS.md 
 | 15 | Privacy-message choice cookie (`FCCDCF`; possibly `FCNEC`), not live (flag off) | Visitors in the EEA, UK and CH, once ads are on | Remember the visitor's ad and cookie choice and prove it was given | Legal obligation | The user; Google | 13 months (`FCNEC` 1 year), earlier if changed with Privacy and cookie settings | The user's browser (set by Google's CMP) |
 | 16 | Ad measurement and fraud-prevention cookies (`__gads`, `__gpi`, `__gpi_optout`, `__eoi`, `IDE`, `id`, `DSID`, `test_cookie`, `TESTCOOKIESENABLED`), not live (flag off); list from Privacy section 11, to be checked against the live stack before launch | Visitors, once ads are on | Show and measure ads, limit repeats, prevent fraud | Consent (advertising cookies, EEA/UK/CH); fraud-only storage under limited ads is an open ePrivacy point (lawyer L1) | Google and, with consent, the minimal certified ad partner list (Q5) | 15 minutes to 13 months (24 months outside EEA/UK/CH for `IDE`, `id`) | The user's browser |
 | 17 | AdSense reports (earnings, numbers of ads shown), not live (flag off) | None: aggregate totals, not personal data | Run the site's finances | n/a | Operator | As long as useful | AdSense account |
+| 18 | Game events, not collected yet (none before `LEGAL.changeNotice.effective` in `src/configurations/legal.ts`; the table and endpoint do not exist yet and are to be built by `docs/marketing/tickets/mkt-events-backend.md`). **Hard precondition for collection, to be built by mkt-events-backend: account-linked events are in the data export (Profile → Download my data) and are deleted or unlinked when the account is deleted; until both work, nothing may be collected (OPEN_ITEMS.md section A3).** Fields: event name (pages and games opened; games started, finished, left, replayed; question milestones; daily games; shares; sign-up prompts shown, sign-up and sign-in steps; streaks; rooms; leaderboard views), game, mode, surface, guest or signed in, a random per-tab code (`sid`: kept in memory on the device, stored only with the event), country code (from Vercel's `x-vercel-ip-country`; no IP stored), arrival class (search, direct, social, share, internal; never a URL), a few per-event numbers and fixed labels (the page of `page_landed` is one of a fixed list, never a URL or path as typed), time; for signed-in players the account ID, set by the server from the session | Account holders and guests (guests: no identifier beyond the per-tab code) | Improve the games: see which games and changes work and where players drop off | Legitimate interests (LIA in section 3d) | Operator | Raw events 13 months (pruned by the weekly `prune_personal_data`, added with the table); aggregates with no link to a person without limit. On account deletion: deleted or unlinked, owner to decide | Postgres (`analytics_event`) |
 
 No special-category data is collected on purpose. No third-party analytics, tracking pixels or sale of account data.
 Ads are not live yet; when switched on (rows 14-17) they are served by Google as an independent controller. The only
-first-party usage measurement is row 6c.
+first-party usage measurements are row 6c and, once collected, the game events of row 18.
 
 ## 2. Recipients and processors
 
@@ -39,7 +40,7 @@ first-party usage measurement is row 6c.
 |---|---|---|---|---|
 | Vercel (site, API in Frankfurt `fra1`, photo-moderation service) | Processor | Global edge; API in the EU | DPA with SCCs and UK addendum, accepted via its terms: https://vercel.com/legal/dpa | Keep a dated copy of the accepted DPA |
 | Supabase (Postgres) | Processor | `eu-central-1` (Frankfurt) | DPA with SCCs, accepted via its terms: https://supabase.com/legal/dpa | Confirm region; prefer EU |
-| GitHub (Actions) | Processor: stores the code and runs scheduled jobs holding the production `DATABASE_URL` (weekly prune, Wordle word, question maintenance) | United States / global | GitHub's data protection terms | Keep a dated copy; scope secrets to what each job needs |
+| GitHub (Actions) | Processor: stores the code and runs scheduled jobs holding the production `DATABASE_URL` (weekly prune, Wordle word, question maintenance), and the weekly marketing run (`scripts/marketing/product_stats.py`), which reads rows through a read-only role (`MARKETING_DATABASE_URL`; without that secret, `DATABASE_URL` inside a read-only transaction) and writes out counts only; no identifier leaves the job | United States / global | GitHub's data protection terms | Keep a dated copy; scope secrets to what each job needs |
 | Anthropic (Claude, run by the GitHub Action `doctor-research.yml`) | Processor for the question-research step: checks reported questions. Receives the doctor cases, which hold the report notes copied onto the question (row 6b: the note text only, no user, no time; `QuestionReport` rows themselves are never exported), next to anonymous question data and anonymous counts of the wrong answers players typed (`WrongAnswerStats`, no user link). The job has no database access | United States | Anthropic's terms for the plan behind `CLAUDE_CODE_OAUTH_TOKEN` | The cases and verdicts are kept as GitHub artifacts for 1 day (`retention-days: 1`). The plan's terms may not cover processing on our behalf; the owner accepted that risk on 2026-10-18, to revisit before a public launch (OPEN_ITEMS.md section B) |
 | Developer tooling (AI-assisted tools used by the operator) | Processor-like: may be given database access for maintenance | Provider-defined | Provider terms | Restrict to non-personal tables where possible (OPEN_ITEMS) |
 | Google (sign-in) | Independent controller for its own account data | Global | Google's terms; API Services User Data Policy (Limited Use) | Verify the OAuth consent screen (branding, domains) |
@@ -71,6 +72,14 @@ first-party usage measurement is row 6c.
 - **Safeguards:** NPA for everyone (no age data exists; owner decision Q1 2026-10-27), blocked categories, no Auto ads formats that cover content.
 - **Outcome:** legitimate interests apply to delivery. **The IVT cookies and storage set without consent are an ePrivacy question, not a GDPR one, and LIA cannot fix that (lawyer point L1).**
 
+## 3d. Legitimate-interests assessment (game events, row 18; added 2026-12-22, not collected yet)
+
+- **Purpose:** improve the games: see which games are opened, started and finished, where players give up, and whether a change helped.
+- **Necessity:** finished plays alone do not show where players stop or how they arrive. A short fixed list of events with a few numbers and fixed labels is the least that answers those questions; no IP, user agent, URL, referrer or free text is stored, and no third-party tool is used. The per-tab code is needed to tell one visit with ten events from ten visits.
+- **Balance:** guests carry no identifier stored on their device and cannot be recognised on a later visit; if a guest signs in or signs up, the per-tab code can link what was done earlier in that tab to the account (stated in the policy); signed-in players' events are linked to the account, visible to the operator only and not used to decide anything about the player. Country is coarse. Players are told before collection starts (Privacy Policy sections 2 and 15, home-page notice for at least 14 days).
+- **Safeguards:** the server will accept only the known events and keys; raw events will be deleted after 13 months and only aggregates kept; no cookie or browser storage key is added (whether ePrivacy Art 5(3) still applies is a lawyer point, OPEN_ITEMS.md section D). The weekly marketing run reads rows through a read-only role and writes out counts only; no identifier leaves the job.
+- **Outcome:** legitimate interests apply. Objection: on request by email the operator deletes the account's events (by the user foreign key) and every other event that shares a `sid` with them. Nothing stops new events being recorded for that account afterwards: the same gap as row 6c, tracked in OPEN_ITEMS.md section E; the events of someone who only played as a guest are not linked to an account, so they cannot be picked out (Art 11).
+
 ## 4. DPIA screening (Art 35)
 
 | Trigger | Present? | Note |
@@ -79,12 +88,13 @@ first-party usage measurement is row 6c.
 | Children's data | Partly mitigated: the Terms say accounts are 13+, but the app checks no age (owner decision 2026-10-11, pre-launch; removed from the app 2026-10-26); no chat; no birth date asked; deletion on discovering an under-13 account | Residual: nothing stops a minor (or an under-13) from opening an account; every account is public and may add a photo |
 | User-generated photos shown publicly | Yes | Automated classifier, fail-closed, removable |
 | Profiling, automated decisions with significant effect | Limited | Strike/ban is automated but reviewable by a person on request. Ads (rows 14-16, not live): non-personalised for everyone (Q1 NPA-all), so no ad profiling by Google and its partners is requested |
-| Special categories, location, biometric | Country only (row 6c, since 2026-10-20) | No IP, city or GPS is stored; photos are not used for identification |
-| Usage analytics | First-party only (row 6c, since 2026-10-20) | Daily seconds on the site for signed-in players, operator-only, 12 months; screened 2026-10-20: no DPIA needed at this scope |
+| Special categories, location, biometric | Country only (row 6c, since 2026-10-20; row 18, once collected) | No IP, city or GPS is stored; photos are not used for identification |
+| Usage analytics | First-party only (row 6c, since 2026-10-20; row 18, not collected yet) | Daily seconds on the site for signed-in players, operator-only, 12 months; screened 2026-10-20: no DPIA needed at this scope. Game events (row 18): facts on 2026-12-22: first-party, pseudonymous for guests, 13 months, operator-only, no advertising use, no profiling; guests of any age and minors are in the audience, and ANSPDCP Decision 174/2018 Art 1(1)(d) (cited in the next row) names automated monitoring of minors' behaviour. Whether a DPIA is needed: **owner/lawyer to confirm** before collection starts (OPEN_ITEMS.md sections A3 and D) |
 | Third-party advertising | Not live yet (flag off); planned | DPIA required before ads go live: [DPIA-ADS.md](DPIA-ADS.md) (draft, pending owner review). ANSPDCP Decision 174/2018 Art 1(1)(d) names processing of minors' data by automated monitoring of behaviour, including for advertising; the audience includes guests of any age. Under NPA-all the profiling criterion drops out, but the DPIA is kept |
 
 **Conclusion:** a full DPIA is required before ads go live; it is drafted in [DPIA-ADS.md](DPIA-ADS.md) (draft, pending
-owner review; sign-off date left for the owner). For everything else this screening stands. Redo it before analytics,
+owner review; sign-off date left for the owner). For the game events (row 18) the
+conclusion is open: owner/lawyer to confirm. For everything else this screening stands. Redo it before third-party analytics,
 chat, location, an app-store release, a change of ad configuration (personalisation, new ad partners, Auto ads formats),
 or reaching a scale at which a lawyer advises a DPO/DPIA (see OPEN_ITEMS.md).
 

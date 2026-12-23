@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useNavigate } from "../hooks/useNavigate";
 import { useSelector } from "react-redux";
 import { AnimatePresence, motion } from "framer-motion";
@@ -39,7 +39,8 @@ const readHasSession = () => {
 };
 const serverHasSession = () => null;
 
-const Landpage = () => {
+/** `notice`: server-rendered bar above the hero (LegalChangeNotice), passed in so it stays a server component. */
+const Landpage = ({ notice }: { notice?: ReactNode }) => {
   const navigate = useNavigate();
   // Opacity-only swap under reduced motion; null (pre-hydration) counts as not reduced (UI-20).
   const swapVariants = useReducedMotionSafe() ? reducedFade : swap;
@@ -95,6 +96,7 @@ const Landpage = () => {
       <Navigation type="full" />
 
       <main className="page">
+        {notice}
         {/* ===== HERO ===== */}
         <section id="play" className="hero">
           <div className="hero-grain" aria-hidden="true" />
