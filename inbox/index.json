@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T18:02:57.106Z",
+  "updatedAt": "2026-12-23T18:02:59.226Z",
   "items": [
     {
       "id": "i-20261223-instagram-reels-weekly-drafts-rendered",
@@ -189,13 +189,28 @@
       "division": "team",
       "title": "Live match check: two hidden test players play each other on the live site after every release",
       "why": "Approving lets your next promotion create on the live site: one \"test player\" column and two permanent hidden accounts (LiveCheckA, LiveCheckB). They are left out of leaderboards, ranks, totals, admin, marketing numbers and friend search; nothing they play is saved. After each release and daily they play one private match; two failures put one item here. Proven on a local copy only (pass, plus 3 deliberate failures), never on GitHub or live. A: ship to dev. B: first put the \"how to go back\" line in plain words. C: no, keep checking by hand.",
-      "look": "branch review/live-match-check-two-hidden",
+      "look": "branch review/live-match-check-two-hidden · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/live-match-check-two-hidden",
       "askedAt": "2026-12-23T18:02:57.106Z",
-      "updatedAt": "2026-12-23T18:02:57.106Z",
+      "updatedAt": "2026-12-23T18:02:59.226Z",
       "state": "open",
       "answer": null,
       "priority": "P1",
-      "category": "fullstack"
+      "category": "fullstack",
+      "did": [
+        "Backend: CustomUser.is_test + migration 0017; leaderboard.real_users()/_ranked()/without_test_users() behind boards, totals, ranks, friend search, admin counts and the marketing numbers; manage.py live_test_accounts open/lock (its JSON now carries public_id).",
+        "Review M1: sign-up answers any @swishquest.invalid address exactly like a taken email (users.models.TEST_ACCOUNT_DOMAIN); when the job cannot open the accounts, run.mjs --no-accounts opens the live-match inbox item (one while it lasts, closed by the next pass) and writes a failed run record.",
+        "Review M2: record_activity, log_session, log_guesses, seen_add and multiplayer_result store nothing for a test player; product_stats.py leaves test players out of plays, active players and retention too; on a failure the spec clears the stored tokens before the contexts close.",
+        "Review M4: README, design risk 1 (and its steps 11-12) and this report no longer ask for a DB migrate by hand.",
+        "Relay: findMatch refuses a test account, read from players.get(uid).user.is_test (no second await); its test.",
+        "Friends: _get_target never finds a test player, so a friend request or block answers 404 like an unknown id.",
+        "Check: guardLive policy with an allow-list on every origin, ad networks aborted and noted; MP-LIVE-01 (12 named steps, assertClean after every step, seats compared by public id); stub relay; CHECKS.md rows.",
+        "Runner: scripts/live-match/run.mjs (--decide, play, --no-accounts) + lib/outcome.mjs; notify.mjs resolve --key.",
+        "Workflow live-match.yml: only in this repository; decide (wait/skip) before any password exists; accounts opened before npm ci; runs after every completed relay deploy; locks whenever the open step ran. dev-ci.yml and relay-deploy.yml unchanged.",
+        "Docs: docs/testers/README.md, AUTH-14, BOARD.md, CHECKS.md, the design doc."
+      ],
+      "open": [],
+      "branch": "review/live-match-check-two-hidden",
+      "rounds": 1
     },
     {
       "id": "i-20261223-online-play-countdown-from-the-server-s",
