@@ -1,7 +1,7 @@
 ---
 id: "t-20261222-show-images-of-the-screen-or-flow-with"
 title: "Show images of the screen or flow with every visual item in the report"
-status: "To Do"
+status: "In progress"
 priority: "P1"
 category: "pipeline"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "opus · medium"
 createdAt: "2026-12-22T07:39:16.754Z"
-updatedAt: "2026-12-22T07:39:16.754Z"
+updatedAt: "2026-12-23T14:05:12.235Z"
 doneAt: ""
 ---
 ## Goal
