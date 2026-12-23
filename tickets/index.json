@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T13:02:45.529Z",
+  "updatedAt": "2026-12-23T13:02:47.780Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1082,6 +1082,25 @@
       "model": "",
       "createdAt": "2026-12-23T13:02:45.529Z",
       "updatedAt": "2026-12-23T13:02:45.529Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261223-google-sign-in-tested-end-to-end",
+      "title": "Google sign-in tested end to end against a stand-in for Google",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "backend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-23",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-23T13:02:47.780Z",
+      "updatedAt": "2026-12-23T13:02:47.780Z",
       "doneAt": ""
     },
     {
