@@ -70,6 +70,9 @@ export function classifyTouched(files, diffText = "") {
   return { frontend, backend, multiplayer, scripts, docsOnly, motion, protected: isProtected, games, files: norm };
 }
 
+/** The files of a diff the owner can see on the site: everything under src/ (text counts), tests and type files aside. */
+export const visibleFiles = (files) => (files || []).filter((f) => /^src\//.test(f) && !/\.test\.[^/]+$|\.d\.ts$/.test(f));
+
 /** Verify runs `npm run check:seo` on its own when an SEO path changed but no frontend file did (for example only
  *  scripts/seo/config.json): a frontend change already runs it inside `npm run lint`. */
 export function seoCheckOnly(files) {

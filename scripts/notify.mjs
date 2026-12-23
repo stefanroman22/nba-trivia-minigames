@@ -6,22 +6,27 @@
 //   run --division <d> --name <n> --status ok|partial|failed|skipped --summary-file <file> [--record <json file>]
 //   note --division <d> <text…> | --note-file <file>     into the division's current run record; never reaches him
 //   report [--window morning|evening] [--inbox] [--now <iso>] [--no-git]   his overview as Markdown
+//   images-sent <item id>...  the pictures of these items were sent to him: the next report lists them as already sent
 //   decisions [--division <d>|all] [--peek]   inbox items he answered since the last call (the pipeline's intake)
+// needs-you and fail take the pictures for him too (docs/team/BOARD.md): "images": [{ "file", "caption" }] on an item
+// with a ticket (relative files from the JSON file), or "noImage": "<why there is none>". `report` copies them to
+// .team/attachments/<ticket>/ and prints the local paths.
 // Routine or not: an item whose title (and why) matches a rule of config notify.mute, and not its `unless`, is recorded
 // as a note instead of an inbox item.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { ROOT, STATUS, loadConfig } from "./lib/team-config.mjs";
-import { openStore } from "./lib/board-store.mjs";
-import { INBOX_KINDS, RUN_STATUSES, allItems, allRuns, allTickets, editor, isHeld, oneLine, str } from "./lib/board-model.mjs";
+import { ATTACH_ROOT, openStore, readImages } from "./lib/board-store.mjs";
+import { INBOX_KINDS, MAX_IMAGES, RUN_STATUSES, allItems, allRuns, allTickets, editor, filesDir, inboxPath, isHeld, json, oneLine, str, validId } from "./lib/board-model.mjs";
 import { inboxText, muted, reportText } from "./lib/report-format.mjs";
 import { reportSlot } from "./lib/report-window.mjs";
 import { readFeedback } from "./team/lib/guidelines.mjs";
 
 const cfg = loadConfig();
 const [cmd, ...args] = process.argv.slice(2);
-const warn = (msg) => { console.error(`notify: warning: ${msg}`); process.exit(0); };
+const say = (msg) => console.error(`notify: warning: ${msg}`);
+const warn = (msg) => { say(msg); process.exit(0); };
 const arg = (flag) => { const i = args.indexOf(flag); return i > -1 ? args[i + 1] : undefined; };
 const has = (flag) => args.includes(flag);
 const readJsonFile = (f) => { if (!f || !existsSync(f)) warn(`no such file: ${f ?? "(none)"}`); return JSON.parse(readFileSync(f, "utf8").replace(/^﻿/, "")); };
@@ -44,6 +49,15 @@ function addNote(ed, d, text) {
   ed.files[currentPath(d)] = JSON.stringify(cur, null, 2) + "\n";
 }
 
+/** The pictures of a needs-you / fail JSON; a bad one is a warning and the item goes without it. */
+function picturesOf(j, ticket) {
+  if (!j.images) return [];
+  if (!ticket) { say("images need a ticket: the item goes without them"); return []; }
+  const good = [j.images].flat().flatMap((e) => { try { return readImages([e], path.dirname(path.resolve(args[0]))); } catch (err) { say(`image left out: ${err.message}`); return []; } });
+  if (good.length > MAX_IMAGES) say(`only the first ${MAX_IMAGES} images are kept`);
+  return good.slice(0, MAX_IMAGES);
+}
+
 /** needs-you / fail: one inbox item from a JSON file (hold.mjs, owner-gate, the triage, the divisions). */
 function cmdItem(defaultKind) {
   const j = readJsonFile(args[0]);
@@ -59,7 +73,9 @@ function cmdItem(defaultKind) {
     console.log(`note (routine, notify.mute "${rule.match}"): ${title}`);
     return;
   }
+  const pictures = picturesOf(j, ticket);
   const item = write(`inbox ${d} ${kind}`, (ed) => ed.openItem({
+    images: pictures.length && ed.ticket(ticket) ? ed.addImages(ticket, pictures) : undefined, noImage: j.noImage,
     kind, ticket, division: d, title, why, look: j.look || null,
     did: j.did, open: Array.isArray(j.open) ? j.open.slice(0, 5) : undefined, branch: j.branch, priority: j.priority, category: j.category, rounds: j.rounds, key: j.key,
   }));
@@ -105,6 +121,19 @@ function cmdNote() {
   console.log("noted");
 }
 
+/** The items with their stored images copied to this machine (`path`); an image no longer on the ticket is left out. */
+function withLocalImages(files, open) {
+  return open.map((it) => {
+    if (!it.images || !validId(it.ticket)) return it;
+    const dir = path.join(ATTACH_ROOT, it.ticket);
+    const images = it.images.map((i) => ({ ...i, name: path.basename(String(i.name)) })).filter((i) => files[filesDir(it.ticket) + i.name] !== undefined).map((i) => {
+      const p = path.join(dir, i.name);
+      try { mkdirSync(dir, { recursive: true }); writeFileSync(p, Buffer.from(files[filesDir(it.ticket) + i.name])); return { ...i, path: p }; } catch { return i; }
+    });
+    return { ...it, images };
+  });
+}
+
 /** Open inbox items, plus a line for every ticket that needs him and has no open item (nothing is ever parked silently). */
 function openForOwner(files) {
   const open = allItems(files).filter((i) => i.state === "open");
@@ -130,8 +159,9 @@ function cmdReport() {
   const now = arg("--now") ? new Date(arg("--now")) : new Date();
   if (Number.isNaN(now.getTime())) warn("--now must be an ISO time");
   const files = store.read();
-  const open = openForOwner(files);
-  if (has("--inbox")) { console.log(open.length ? inboxText(open).join("\n") : "Nothing needs you."); return; }
+  const inbox = has("--inbox");
+  const open = inbox ? openForOwner(files) : withLocalImages(files, openForOwner(files));
+  if (inbox) { console.log(open.length ? inboxText(open, { files: false }).join("\n") : "Nothing needs you."); return; }
   const which = arg("--window");
   if (which && !["morning", "evening"].includes(which)) warn("--window must be morning or evening");
   const w = reportSlot(now, cfg.report || {}, which || null);
@@ -173,6 +203,16 @@ function cmdReport() {
   console.log(text);
 }
 
+function cmdImagesSent() {
+  if (!args.length) warn("images-sent <item id>... required");
+  const marked = write("images sent", (ed) => ed.items().filter((i) => args.includes(i.id) && i.images?.length).map((i) => {
+    ed.files[inboxPath(i.id)] = json({ ...i, imagesSent: [...new Set([...(i.imagesSent || []), ...i.images.map((x) => x.name)])] });
+    return i.id;
+  }));
+  for (const id of args) if (!marked.includes(id)) say(`no item ${id} with images`);
+  console.log(JSON.stringify({ sent: marked }));
+}
+
 function cmdDecisions() {
   const d = arg("--division") || "team";
   const cursorPath = "inbox/cursor.json";
@@ -199,7 +239,8 @@ const run = {
   "run": cmdRun,
   "note": cmdNote,
   "report": cmdReport,
+  "images-sent": cmdImagesSent,
   "decisions": cmdDecisions,
 }[cmd];
-if (!run) warn(`unknown command ${cmd ?? "(none)"}: needs-you, fail, run, note, report, decisions`);
+if (!run) warn(`unknown command ${cmd ?? "(none)"}: needs-you, fail, run, note, report, images-sent, decisions`);
 try { run(); } catch (e) { warn(String(e?.message || e).split("\n")[0]); }

@@ -6,20 +6,28 @@
 // it with `board.mjs decide`, and the next intake picks the ticket up with his decision.
 //   node scripts/team/hold.mjs <slug> --repo <worktree> [--why-file <file> | --why "<one line>"]
 //                                    [--kind direction] [--notes-file <agent-notes.md>]
+//                                    [--images <manifest> | --no-image <reason file>] [--base <ref>]
+// A hold about something he can see needs its pictures (--images: the images.json scripts/team/owner-shot.mjs writes) or
+// the reason none could be made (--no-image); docs/team/BOARD.md "Pictures for the owner". A review hold is about
+// something visible when the diff since --base (default state.baseSha, else origin/dev) touches src/, text included; a
+// direction hold when the card is a frontend one. Without either: exit 3, nothing committed, pushed or written.
 // Text that came from a card or an agent goes in through --why-file, never on the command line.
-// Prints { held, branch, sha, inbox }. Exit 1 when the branch could not be pushed (nothing is changed on the board
-// then) or the ticket could not be marked (the orchestrator then runs the fail procedure, stage `hold`).
+// Prints { held, branch, sha, inbox }. Exit 3 when a picture or a reason is missing or not usable (supply one and
+// run it again). Exit 1 when the branch could not be pushed (nothing is changed on the board then) or the ticket could
+// not be marked (the orchestrator then runs the fail procedure, stage `hold`).
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { ROOT, loadEnvTeam } from "../lib/team-config.mjs";
+import { readImageManifest } from "../lib/board-store.mjs";
 import { readJson, readState, runDir, writeJson, writeState } from "./lib/state.mjs";
+import { touchedFiles, visibleFiles } from "./lib/touched.mjs";
 
 loadEnvTeam();
 const argv = process.argv.slice(2);
 const slug = argv[0];
 const arg = (k, d = null) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
-if (!slug || slug.startsWith("--")) { console.error("usage: hold.mjs <slug> --repo <worktree> [--why-file <file> | --why <text>] [--kind direction] [--notes-file <file>]"); process.exit(2); }
+if (!slug || slug.startsWith("--")) { console.error("usage: hold.mjs <slug> --repo <worktree> [--why-file <file> | --why <text>] [--kind direction] [--notes-file <file>] [--images <manifest> | --no-image <reason file>] [--base <ref>]"); process.exit(2); }
 const repo = resolve(arg("--repo", ROOT));
 const git = (...a) => execFileSync("git", ["-C", repo, ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 const node = (script, ...a) => execFileSync(process.execPath, [resolve(ROOT, script), ...a], { encoding: "utf8", cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -37,6 +45,35 @@ const oneLine = (t) => String(t || "").replace(/\s+/g, " ").trim().slice(0, 600)
 const why = oneLine(whyFile && existsSync(whyFile) ? readFileSync(whyFile, "utf8") : arg("--why")) || needs.why || state.ownerGate?.why || "needs the owner";
 const kind = arg("--kind") === "direction" ? "direction" : "review";
 const branch = `review/${slug}`;
+
+// 0. the pictures he judges it by, before anything is committed, pushed or written on the board
+const pictures = picturesFor();
+function picturesFor() {
+  const stop = (msg) => { console.error(`not held yet: ${msg}. This is not a failure and nothing was changed: ${again}`); process.exit(3); };
+  const again = "run the same command again with --images <manifest> (scripts/team/owner-shot.mjs makes the pictures and the manifest) or --no-image <reason file> (one line: why none could be made)";
+  if (argv.includes("--images")) {
+    const manifest = resolve(arg("--images") || "");
+    try { readImageManifest(manifest); } catch (e) { stop(`--images ${manifest} is not usable (${e.message})`); }
+    return ["--images", manifest];
+  }
+  if (argv.includes("--no-image")) {
+    const reason = resolve(arg("--no-image") || "");
+    let text = "";
+    try { text = readFileSync(reason, "utf8").trim(); } catch { /* the same as an empty one */ }
+    if (!text) stop(`--no-image ${reason} holds no reason`);
+    return ["--no-image-file", reason];
+  }
+  if (kind === "direction") {
+    const areas = readJson(resolve(dir, "classify.json"), {})?.areas || [];
+    if (["frontend", "fullstack"].includes(card.category) || areas.some((a) => ["frontend", "ui", "games"].includes(a))) stop(`the question is about something visible on the site and has no picture of the current screen`);
+    return [];
+  }
+  const base = arg("--base") || state.baseSha || "origin/dev";
+  try { git("merge-base", base, "HEAD"); } catch { stop(`the base ${base} does not resolve in ${repo}, so what the diff shows on the site is unknown (--base <ref> names another one)`); }
+  const seen = visibleFiles(touchedFiles(repo, base));
+  if (seen.length) stop(`the diff changes what is visible on the site (${seen.slice(0, 8).join(", ")}${seen.length > 8 ? ` and ${seen.length - 8} more` : ""}) and has no picture`);
+  return [];
+}
 
 // 1. commit whatever the engines left in the worktree (they never commit themselves)
 const notesFile = arg("--notes-file");
@@ -70,7 +107,7 @@ catch (e) { console.error(`push to ${branch} failed: ${String(e.stderr || e.mess
 const model = [state.engineModel, state.engineEffort].filter(Boolean).join(" · ");
 const whyPath = resolve(dir, "hold-why.txt");
 writeFileSync(whyPath, why);
-try { node("scripts/board.mjs", "hold-card", card.id, "--branch", branch, "--note-file", whyPath, ...(kind === "direction" ? ["--kind", "direction"] : []), ...(model ? ["--model", model] : [])); }
+try { node("scripts/board.mjs", "hold-card", card.id, "--branch", branch, "--note-file", whyPath, ...(kind === "direction" ? ["--kind", "direction"] : []), ...pictures, ...(model ? ["--model", model] : [])); }
 catch (e) { console.error(`the work is on ${branch}, but the card could not be marked held: ${String(e.stderr || e.message).trim().split("\n")[0]}`); process.exit(1); }
 
 // 4. the inbox item gets the details (compare link, what was done, what is open); notify.mjs never fails

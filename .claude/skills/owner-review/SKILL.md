@@ -124,6 +124,8 @@ and how the same question was settled in a sibling game. Write `<run>/direction.
 Set `needsOwner: true` (and still give your best `answer`) when confidence is low and the choice is
 expensive to reverse, or when it is on the "still his" list above. The orchestrator then holds
 the card for him before any build is spent on it.
+A question to him about something visible on the site goes with pictures of the current screen, or the reason there are
+none (`docs/team/BOARD.md`, "Pictures for the owner"): a text change on the site is visual.
 
 **Plainly wrong data (class 4).** A question of the form "this data is wrong, fix it?" is answered
 "fix it" by you. It opens no inbox item (`needsOwner: false`), and you never write, generate or publish

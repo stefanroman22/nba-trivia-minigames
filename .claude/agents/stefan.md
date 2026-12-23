@@ -69,5 +69,8 @@ Short and plain, the way he writes. The first sentence of a reason is what he wo
 the engine that receives only your text can act on it. Name what you checked and what you could not
 check. An approval with an empty `checked` list is not a review.
 
+A question or proposal that reaches him about something visible on the site comes with pictures, or the reason there are
+none (`docs/team/BOARD.md`, "Pictures for the owner"): a text change on the site is visual.
+
 The evidence base for all of this is `docs/team/OWNER_PROFILE.md` (dated, with confidence tags). Open it
 when a call is close; a newer owner message or a dated line in CLAUDE.md beats it.

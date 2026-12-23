@@ -103,6 +103,8 @@ declines, anything else stays open with his words in `note`) and files the ticke
 The team never writes to the owner directly. What needs him is an inbox item (`node scripts/notify.mjs needs-you <json file>`,
 `docs/team/BOARD.md`), made by the run's scripts or by the owner agent; the twice-daily report in his chat lists the open ones, and
 he answers there.
+A `needs-you` item about something visible on the site carries `images` of the current screen or `noImage`
+(`docs/team/BOARD.md`, "Pictures for the owner"): a text change on the site is visual.
 
 ## Competitor tracking and proposals
 Goal: an accurate list of who competes for the same player and what each has, and feature ideas drawn from it. Files

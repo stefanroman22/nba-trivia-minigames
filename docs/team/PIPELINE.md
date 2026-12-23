@@ -604,6 +604,8 @@ proves nothing by itself. `stamp` refuses a commit that already carries a hand-t
 **Hold** (`scripts/team/hold.mjs`). The work is committed and pushed to the branch `review/<slug>`
 (never to `dev`), and in one board write the ticket's log gets the hold line, the ticket goes to QA with
 `needsOwner: true` and that branch, and an inbox item opens with why, what is open and a compare link.
+About anything visible on the site it carries pictures (`--images`) or why there are none (`--no-image`; `docs/team/BOARD.md`,
+"Pictures for the owner"): a text change on the site is visual.
 Vercel builds a preview for the branch; the link is on the branch's latest commit in GitHub. The next
 report session (or the run's own last message) shows it to him; he answers in that chat:
 - the option that adds an exact text the item offered → `approved` with a note that starts `With the offered text:`.

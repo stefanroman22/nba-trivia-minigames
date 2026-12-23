@@ -55,6 +55,8 @@ For each proposal and Backlog ticket, one of three outcomes, and nothing in betw
   `{ "kind": "question", "division": "team", "ticket": "<id>", "title": "<the question, one line>",
   "why": "<what you would do and what you are unsure about, two sentences>", "look": "<file or null>" }`
   → `node scripts/notify.mjs needs-you <file>`.
+  About something visible on the site, the JSON also takes `images` (the current screen) or `noImage` (the reason),
+  see `docs/team/BOARD.md`, "Pictures for the owner": a text change on the site is visual.
 - **No**: file it in `Backlog` with the title prefixed `[declined] ` and one comment with the reason
   (`node scripts/board.mjs comment <id> --by owner-agent "<reason>"`), so the idea is not proposed again
   and he can overrule you by answering it.
