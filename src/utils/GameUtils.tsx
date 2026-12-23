@@ -80,6 +80,44 @@ export const fetchGameData = async (endpoint : string) => {
 
 export const games: Game[] = [
   {
+    id: "tictactoe",
+    name: "NBA Tic-Tac-Toe",
+    tag: "DUEL",
+    description: "A more complex tic-tac-toe game.",
+    seoDescription: "NBA Tic-Tac-Toe: claim each square by naming a player who fits its row and column. Fill the board solo or get three in a row online. Free NBA grid trivia.",
+    intro: "Tic-tac-toe where every cell is an NBA riddle. Fill the board solo, or duel someone online.",
+    rules: [
+      { n: "1", t: "Pick a cell, then name a player who fits its row + column. Each player once." },
+      { n: "2", t: "Fill all 9 cells in 3 minutes. 30 points a cell, 300 for the full board." },
+      { n: "3", t: "Online it's a duel: 25s turns, 3 steals each, three in a row wins." },
+    ],
+    instruction: `
+      <div class="space-y-2">
+        <p>Tic-tac-toe where every cell is an NBA riddle. Fill the board before the clock runs out.</p>
+        <ul class="list-disc pl-5 text-sm text-left">
+          <li><strong>Goal:</strong> Fill all 9 cells by naming a valid player for each; a player counts once.</li>
+          <li><strong>Clock:</strong> 3 minutes for the board.</li>
+          <li><strong>Reward:</strong> 30 points per cell, 300 for a full board.</li>
+          <li><strong>Online:</strong> a duel. 25s turns, 3 steals each, three in a row wins.</li>
+        </ul>
+        <p class="text-xs italic mt-2">Press 'Play' to begin the challenge!</p>
+      </div>
+    `,
+    loadingMessage: "Chalking the duel board...",
+    backgroundImage: `url('${thumb_tictactoe.src}')`,
+    urlPath: "/tictactoe",
+    pointsPerCorrect: 30,
+    maxPoints: 300,
+    difficulties: [
+      { key: "easy", label: "Easy" },
+      { key: "medium", label: "Medium" },
+      { key: "hard", label: "Hard" },
+    ],
+    roundsLabel: "1 board · 3 min",
+    fetchData: (opts) => fetchQuestion("tictactoe", undefined, opts?.difficulty),
+    handleError: handleErrorDefault,
+  },
+  {
     id: "series-winner",
     name: "Guess the Series Winner",
     tag: "PREDICT",
@@ -432,44 +470,6 @@ export const games: Game[] = [
     maxPoints: 250,
     roundsLabel: "1 player · 8 guesses",
     fetchData: () => fetchQuestion("who-are-ya"),
-    handleError: handleErrorDefault,
-  },
-  {
-    id: "tictactoe",
-    name: "NBA Tic-Tac-Toe",
-    tag: "DUEL",
-    description: "A more complex tic-tac-toe game.",
-    seoDescription: "NBA Tic-Tac-Toe: claim each square by naming a player who fits its row and column. Fill the board solo or get three in a row online. Free NBA grid trivia.",
-    intro: "Tic-tac-toe where every cell is an NBA riddle. Fill the board solo, or duel someone online.",
-    rules: [
-      { n: "1", t: "Pick a cell, then name a player who fits its row + column. Each player once." },
-      { n: "2", t: "Fill all 9 cells in 3 minutes. 30 points a cell, 300 for the full board." },
-      { n: "3", t: "Online it's a duel: 25s turns, 3 steals each, three in a row wins." },
-    ],
-    instruction: `
-      <div class="space-y-2">
-        <p>Tic-tac-toe where every cell is an NBA riddle. Fill the board before the clock runs out.</p>
-        <ul class="list-disc pl-5 text-sm text-left">
-          <li><strong>Goal:</strong> Fill all 9 cells by naming a valid player for each; a player counts once.</li>
-          <li><strong>Clock:</strong> 3 minutes for the board.</li>
-          <li><strong>Reward:</strong> 30 points per cell, 300 for a full board.</li>
-          <li><strong>Online:</strong> a duel. 25s turns, 3 steals each, three in a row wins.</li>
-        </ul>
-        <p class="text-xs italic mt-2">Press 'Play' to begin the challenge!</p>
-      </div>
-    `,
-    loadingMessage: "Chalking the duel board...",
-    backgroundImage: `url('${thumb_tictactoe.src}')`,
-    urlPath: "/tictactoe",
-    pointsPerCorrect: 30,
-    maxPoints: 300,
-    difficulties: [
-      { key: "easy", label: "Easy" },
-      { key: "medium", label: "Medium" },
-      { key: "hard", label: "Hard" },
-    ],
-    roundsLabel: "1 board · 3 min",
-    fetchData: (opts) => fetchQuestion("tictactoe", undefined, opts?.difficulty),
     handleError: handleErrorDefault,
   },
   {
