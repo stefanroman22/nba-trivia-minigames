@@ -1,7 +1,7 @@
 ---
 id: "t-20261223-online-play-tests-the-edge-cases-lost"
 title: "Online play tests: the edge cases (lost connection, two tabs, 3+ players, host leaves)"
-status: "In progress"
+status: "QA"
 priority: "P1"
 category: "multiplayer"
 difficulty: ""
@@ -10,11 +10,11 @@ source: "owner chat 2026-12-23"
 needsOwner: false
 paused: false
 attempts: 0
-branch: ""
-commit: ""
+branch: "team/online-play-tests-the-edge"
+commit: "4df2f87e5e8589ce93c7ed82fe8f42f0b576ce36"
 model: "opus · medium"
 createdAt: "2026-12-23T13:02:45.529Z"
-updatedAt: "2026-12-23T17:03:55.660Z"
+updatedAt: "2026-12-23T17:06:09.098Z"
 doneAt: ""
 ---
 ## Goal
