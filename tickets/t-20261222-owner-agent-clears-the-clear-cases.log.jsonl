@@ -3,3 +3,4 @@
 {"at":"2026-12-23T12:31:47.960Z","by":"pipeline","kind":"claim","text":"started · opus · medium"}
 {"at":"2026-12-23T12:33:06.801Z","by":"pipeline","kind":"comment","text":"In progress: classified hard, design pass running."}
 {"at":"2026-12-23T12:57:51.685Z","by":"pipeline","kind":"comment","text":"In progress: built (gate code, docs); checks, code review and owner review next."}
+{"at":"2026-12-23T13:17:55.064Z","by":"pipeline","kind":"comment","text":"Built; checks pass. Code review asked for tighter proofs in the gate. Fix round 1 in progress."}
