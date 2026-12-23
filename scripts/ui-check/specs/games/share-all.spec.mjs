@@ -6,9 +6,9 @@
 // none of that applies here: the game is opened on its plain route and played once.
 //
 // Each test plays the game through its adapter's `partial` plan (a mix of right and wrong), closes a Rank up! modal if
-// one opens, and at the end checks the Share result button: visible (`share-missing`); in the ScorePanel row with Play
-// again and Close game (in place), or on its own full-width line under them (GameResult); under the score line; inside
-// the stage and the viewport (`share-layout`, `score-not-above`); reading `Share result` (`share-label`). Pressing it
+// one opens, and at the end checks the Share result button: visible (`share-missing`); in the ScorePanel row, left of
+// Play again and Close game (in place), or on its own full-width line under them (GameResult); under the score line;
+// inside the stage and the viewport (`share-layout`, `score-not-above`); reading `Share result` (`share-label`). Pressing it
 // swaps the label to `Copied!` and back while Play again, Close game, Share result and the score line keep their boxes
 // within 0.5px (`share-moved`). The copied text is the D5 family format for the catalogue name (`share-text`: the
 // `Swish Quest · <name> <score>` header, one bar of the right length / a 3x3 grid for Tic-Tac-Toe, a blank line, the
@@ -135,7 +135,7 @@ async function shareAllCheck({ page, audit, cap, fiber, vp }, id, name) {
   // 2. The button: with Play again and Close game, under the score line, inside the stage.
   const share = page.locator(".stage-inner button:not(.exit-link):has-text('Share result')").first();
   if (!(await share.isVisible().catch(() => false))) {
-    audit.violation('share-missing', { selector: fullScreen ? 'GameResult' : '.scorepanel-actions', measured: `no Share result button at the end of ${name}`, expected: fullScreen ? 'Share result under Play again / Close game (GameResult)' : 'Share result between Play again and Close game (ScorePanel row)' });
+    audit.violation('share-missing', { selector: fullScreen ? 'GameResult' : '.scorepanel-actions', measured: `no Share result button at the end of ${name}`, expected: fullScreen ? 'Share result under Play again / Close game (GameResult)' : 'Share result left of Play again and Close game (ScorePanel row)' });
     await audit.shot('end');
     await audit.done();
     return;
@@ -173,16 +173,16 @@ async function shareAllCheck({ page, audit, cap, fiber, vp }, id, name) {
   const g0 = await geo();
   await audit.shot('end');
   if (!g0.close || !g0.again) {
-    audit.violation('end-buttons', { selector: '.stage-inner', measured: `missing ${[!g0.again && 'Play again', !g0.close && 'Close game'].filter(Boolean).join(' + ')} beside Share result`, expected: 'Play again, Share result and Close game at the end' });
+    audit.violation('end-buttons', { selector: '.stage-inner', measured: `missing ${[!g0.again && 'Play again', !g0.close && 'Close game'].filter(Boolean).join(' + ')} beside Share result`, expected: 'Share result, Play again and Close game at the end' });
   } else if (fullScreen) {
     if (Math.abs(g0.again.top - g0.close.top) > 1) audit.violation('share-layout', { selector: 'GameResult', measured: `Play again top ${g0.again.top}px, Close game top ${g0.close.top}px`, expected: 'Play again and Close game side by side, as before' });
     if (g0.share.top < Math.max(g0.again.bottom, g0.close.bottom) - 0.5) audit.violation('share-layout', { selector: 'GameResult', measured: `Share result top ${g0.share.top}px above the row bottom ${Math.max(g0.again.bottom, g0.close.bottom)}px`, expected: 'Share result on its own line under Play again / Close game' });
     if (g0.row && (Math.abs(g0.share.left - g0.row.left) > 1 || Math.abs(g0.share.right - g0.row.right) > 1)) audit.violation('share-layout', { selector: 'GameResult', measured: `Share result spans ${g0.share.left}–${g0.share.right}px, its row ${g0.row.left}–${g0.row.right}px`, expected: 'Share result takes the full line' });
   } else {
     for (const [nm, b] of [['Play again', g0.again], ['Close game', g0.close]]) {
-      if (Math.abs(g0.share.top - b.top) > 1) audit.violation('share-layout', { selector: '.scorepanel-actions', measured: `Share result top ${g0.share.top}px, ${nm} top ${b.top}px`, expected: 'Play again, Share result and Close game on one row' });
+      if (Math.abs(g0.share.top - b.top) > 1) audit.violation('share-layout', { selector: '.scorepanel-actions', measured: `Share result top ${g0.share.top}px, ${nm} top ${b.top}px`, expected: 'Share result, Play again and Close game on one row' });
     }
-    if (!(g0.again.right <= g0.share.left + 0.5 && g0.share.right <= g0.close.left + 0.5)) audit.violation('share-layout', { selector: '.scorepanel-actions', measured: `Play again ${g0.again.left}–${g0.again.right}, Share result ${g0.share.left}–${g0.share.right}, Close game ${g0.close.left}–${g0.close.right}`, expected: 'Share result between Play again and Close game (as in the daily games)' });
+    if (!(g0.share.right <= g0.again.left + 0.5 && g0.again.right <= g0.close.left + 0.5)) audit.violation('share-layout', { selector: '.scorepanel-actions', measured: `Share result ${g0.share.left}–${g0.share.right}, Play again ${g0.again.left}–${g0.again.right}, Close game ${g0.close.left}–${g0.close.right}`, expected: 'left to right: Share result, Play again, Close game' });
   }
   const top = Math.min(...[g0.share, g0.again, g0.close].filter(Boolean).map((b) => b.top));
   if (!g0.score) audit.violation('end-score', { selector: fullScreen ? 'GameResult score' : '.scorepanel-line', measured: 'no visible score line', expected: 'score line above the end buttons (Rule 7.0)' });

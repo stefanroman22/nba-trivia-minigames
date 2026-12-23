@@ -540,7 +540,8 @@ exempted with `// game-results: online-duel` on its line (TicTacToe's online due
 
 ### RULE 7.0 — Score above the buttons, always
 `ScorePanel` is a column: the score line sits above Play again / Close game at every width, never
-beside them and never reordered by wrapping.
+beside them and never reordered by wrapping. The in-place button row reads Share result, Play again,
+Close game from left to right (Play again in the centre), and the DOM order matches.
 
 **Why:** the player reads the result, then chooses an action.
 **Check:** `scoreLine.getBoundingClientRect().bottom <= buttonRow.getBoundingClientRect().top` at 390 and 1100 px.
