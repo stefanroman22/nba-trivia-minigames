@@ -11,7 +11,8 @@ label a question, and you never fill a level's meaning with your own taste.
 
 1. Which game? Read `references/games/<slug>.md` ("Difficulty") and `references/difficulty/<slug>.md` if
    it exists.
-2. Does the game **serve** difficulty to players today? (Only Tic-Tac-Toe does, 2026-10-30.) If not, tell
+2. Does the game **serve** difficulty to players today? (Tic-Tac-Toe and Series Winner do, 2026-12-23; Series
+   Winner has no written questions, its level is computed in `src/utils/seriesDifficulty.ts`.) If not, tell
    Stefan: labels can be stored now, but players see a level switch only after a code change (the
    checklist at the end). Ask whether that code change is part of this job.
 3. Which level does he want to start with? He does not have to give all three at once.

@@ -1,5 +1,6 @@
 // Pure helpers of the owner's series labeling page (views/SeriesLabeler.tsx): the order pairings are offered in,
 // the picks kept in this browser, and the text the owner copies into the chat.
+import { isUnsure } from "./seriesDifficulty";
 import type { Difficulty, PlayoffSeries } from "../types/types";
 
 export interface SeriesPick { level: Difficulty; note?: string }
@@ -23,8 +24,8 @@ const hash = (text: string) => {
 };
 
 /**
- * Every series, one per round × decade group in turn, so the first picks already cover the whole range instead of
- * the 380 first rounds. Fixed order: the same on every visit.
+ * Every series, the ones the rule is least sure about first, then one per round × decade group in turn, so the
+ * picks cover the whole range instead of the 380 first rounds. Fixed order: the same on every visit.
  */
 export function offerOrder(rows: PlayoffSeries[]): PlayoffSeries[] {
   const groups = new Map<string, PlayoffSeries[]>();
@@ -35,7 +36,7 @@ export function offerOrder(rows: PlayoffSeries[]): PlayoffSeries[] {
   const lists = [...groups].sort(([a], [b]) => hash(a) - hash(b)).map(([, list]) => list);
   const out: PlayoffSeries[] = [];
   for (let i = 0; out.length < rows.length; i++) for (const list of lists) if (list[i]) out.push(list[i]);
-  return out;
+  return [...out.filter(isUnsure), ...out.filter((r) => !isUnsure(r))];
 }
 
 /** The text for the chat: one line per pick, `match_id E|M|H  # note`. */

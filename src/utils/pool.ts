@@ -1,7 +1,7 @@
-import type { FetchResult, GameData, MvpSeason } from "../types/types";
+import type { Difficulty, FetchResult, GameData, MvpSeason, PlayoffSeries } from "../types/types";
 import { awardQuestionId } from "./awardSeasons";
-import { POOL_GAMES, fetchGameRows, fetchNames, isConfigured, type SeenPool } from "./gameData";
-import { dealUnseen } from "./seenCore";
+import { POOL_GAMES, dealFrom, fetchGameRows, fetchNames, isConfigured, type SeenPool } from "./gameData";
+import { seriesDifficulty } from "./seriesDifficulty";
 
 // Game pools are served as static JSON from the same origin: the build copies
 // backend/trivia/data into the deployment, served by the CDN at /data/. The six
@@ -27,18 +27,29 @@ const SEEN_POOLS: Record<string, SeenPool> = {
   "who-would-win": { game: "who-would-win", idOf: idField("qid") },
 };
 
+/** Pool games with difficulties: the level of a row, computed from the row itself (no published field). */
+const LEVEL_OF: Record<string, (row: GameData) => Difficulty> = {
+  playoff: (row) => seriesDifficulty(row as PlayoffSeries),
+};
+
+function seenPool(gameKey: string, difficulty?: Difficulty): SeenPool | undefined {
+  const seen = SEEN_POOLS[gameKey];
+  const levelOf = LEVEL_OF[gameKey];
+  return seen && difficulty && levelOf ? { ...seen, inBand: (row) => levelOf(row) === difficulty } : seen;
+}
+
 /**
  * Rows from the v3 data host, or null to use the bundled copy. `rounds` undefined = whole pool.
  * Unset VITE_DATA_BASE is the normal pre-launch state and falls back silently; a configured
  * host that fails (unreachable, schema != 3, missing game/file) warns once per game.
  */
-async function v3Rows(gameKey: string, rounds?: number): Promise<GameData[] | null> {
+async function v3Rows(gameKey: string, rounds?: number, difficulty?: Difficulty): Promise<GameData[] | null> {
   if (!isConfigured() || (gameKey !== "all-players" && !POOL_GAMES.has(gameKey))) return null;
   try {
     const rows =
       gameKey === "all-players"
         ? ((await fetchNames()) as unknown as GameData[])
-        : await fetchGameRows(gameKey, rounds, Math.random, rounds == null ? undefined : SEEN_POOLS[gameKey]);
+        : await fetchGameRows(gameKey, rounds, Math.random, rounds == null ? undefined : seenPool(gameKey, difficulty));
     return rows.length ? rows : null;
   } catch (err) {
     if (!warnedFallback.has(gameKey)) {
@@ -166,12 +177,14 @@ export function sampleN<T>(pool: T[], n: number): T[] {
  * data version from the static /data/manifest.json) and sample `rounds` items locally
  * (SEEN_POOLS games: unseen ones first, no repeats until the pool is exhausted).
  * The pool is served from the CDN, so each play needs no network round-trip.
+ * `difficulty` deals from that level only, for a game in LEVEL_OF.
  */
 export async function fetchGamePool(
   gameKey: string,
   rounds: number,
+  difficulty?: Difficulty,
 ): Promise<FetchResult> {
-  const v3 = await v3Rows(gameKey, rounds);
+  const v3 = await v3Rows(gameKey, rounds, difficulty);
   if (v3) return { success: true, data: v3 };
   try {
     const pool = await loadPool(gameKey);
@@ -181,8 +194,8 @@ export async function fetchGamePool(
         error: { title: "No data available", message: "Please try again later." },
       };
     }
-    const seen = SEEN_POOLS[gameKey];
-    return { success: true, data: seen ? dealUnseen(seen.game, pool, rounds, seen.idOf) : sampleN(pool, rounds) };
+    const seen = seenPool(gameKey, difficulty);
+    return { success: true, data: seen ? dealFrom(seen, pool, rounds) : sampleN(pool, rounds) };
   } catch {
     return {
       success: false,

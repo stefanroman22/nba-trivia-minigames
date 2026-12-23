@@ -23,6 +23,8 @@
 .sl-level--medium { --lv: var(--brand); --lv-soft: var(--brand-soft); }
 .sl-level--hard { --lv: var(--bad); --lv-soft: var(--bad-soft); }
 .sl-level.is-on, .sl-mini.is-on { border-color: var(--lv); background: var(--lv-soft); color: var(--text); }
+.sl-mini.is-rule { border-color: var(--lv); color: var(--text); }
+.sl-rule { margin: 0; text-align: center; font-size: 13.5px; color: var(--muted); }
 .sl-link { min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--text); font-size: 13.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .sl-link:disabled { color: var(--muted); opacity: 0.5; cursor: default; }
 .sl-result { align-self: center; margin: -6px 0; }
