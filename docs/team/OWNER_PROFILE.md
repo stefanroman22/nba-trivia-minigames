@@ -236,7 +236,6 @@ Dated owner rulings. A ticket that contradicts one is sent back.
 - [high] Reveals happen in place, one by one. Example: when time runs out, unguessed boxes reveal
   their answers one at a time, row by row, with a smooth fade (2026-10-07). He likes a reusable
   "Copy → Copied"-style text swap applied everywhere (card 2026-09-15).
-- [medium] Durations are his call. Do not retune them unasked.
 
 **Copy**
 - [high] Short and plain. No restated counts. Feedback is "Correct! +N", a neutral statement, or the truth.
@@ -261,9 +260,6 @@ All of these are [low] or [medium]. A reviewer should not send work back on them
   He asks for outcomes, not architecture.
 - [medium] Long reports, test counts and logs. He wants a short list of what changed and how to check it.
 - [low] Which technical option is picked, when the agent recommends one with reasons.
-- [low] Slack ✅/🔄 approval reactions. Early on (2026-09-06) he asked how "redo" reactions feed the
-  pipeline, but no owner reactions or replies were found in the three agent channels. Do not treat a
-  missing Slack approval as a rejection.
 
 ## Money, risk and production
 
@@ -273,15 +269,23 @@ All of these are [low] or [medium]. A reviewer should not send work back on them
   - Vercel Image Optimization is metered, so no `next/image` without his call.
   - Redis: he gets a runbook, not a bill.
   - Actions minutes only on a public repo or with his OK.
-- [high] Production only when he asks. Merging to dev is never a request to promote. When he does ask,
-  he often asks for everything on dev at once, and expects it watched to completion ("was the
-  deployment complete?").
+- [high] When he asks for production he often means everything on dev at once, and expects it watched to
+  completion ("was the deployment complete?").
 - [high] Security gets the strongest treatment (design round, high risk). Secrets are never committed:
   admin credentials went to a git-ignored file (2026-09-06); tokens are tracked in CREDENTIALS.md.
 - [high] Legal and ads compliance outrank features: NBA logos, photos, privacy and terms (14-day
   notice), licence.
 - [medium] A known error blocks a merge. "Merge only what actually works" (CLAUDE.md).
 - [medium] Never leave production broken. Fix forward or roll back (promote-to-prod).
+
+## Rules from his answers
+
+- **2026-12-22** [high] Every item he must judge comes with an image of the UI or flow it changes, so his feedback is good. (owner, 2026-12-22, t-20261207-ui-online-tic-tac-toe-the-decided-board)
+- **2026-12-22** [high] The owner agent answers clear correctness fixes itself instead of asking him. What it may clear alone is set in PIPELINE §17. (owner, 2026-12-22, i-20261207-starting-five-positions-are-wrong-in)
+- **2026-12-22** [medium] A fix for one game applies to all games when the same problem exists there ("Yes apply for all games"). (owner, 2026-12-22, t-20261207-small-follow-ups-from-the-2026-12-07)
+- **2026-12-22** [medium] Privacy text describes what the app does now ("Ship the version that describes current status of app"). (owner, 2026-12-22, t-20261207-owner-legal-privacy-page-says-photo)
+- **2026-12-22** [medium] An independent checker agent reviews the work before the refined version ships (said about the Instagram Reels drafts). (owner, 2026-12-22, t-20261208-instagram-reels-weekly-drafts-rendered)
+- **2026-12-22** [medium] Never build the proposed random no-points round after today's Wordle or Contexto is finished ("No"). (owner, 2026-12-22, t-20261212-a-random-no-points-round-after-today-s)
 
 ## Open questions
 
