@@ -1,7 +1,7 @@
 ---
 id: "t-20261215-marketing-share-result-on-every-game-s"
 title: "[marketing] \"Share result\" on every game's end screen"
-status: "QA"
+status: "Done"
 priority: "P2"
 category: "frontend"
 difficulty: "standard"
@@ -14,8 +14,8 @@ branch: "team/marketing-share-result-on"
 commit: "57e20a8f10b576c28dc33572882aac50457189e6"
 model: "sonnet · medium"
 createdAt: "2026-12-15T05:17:16.959Z"
-updatedAt: "2026-12-23T12:36:21.587Z"
-doneAt: ""
+updatedAt: "2026-12-23T12:42:12.510Z"
+doneAt: "2026-12-23T12:42:12.510Z"
 ---
 ## Goal
 Every visible game ends with the same spoiler-free "Share result" action the daily games got, so any finished game can bring a friend back to that game. One share pattern across the app keeps the end screen consistent and multiplies the chances that a result lands in a group chat.

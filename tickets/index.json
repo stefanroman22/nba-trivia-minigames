@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T12:41:59.705Z",
+  "updatedAt": "2026-12-23T12:42:12.510Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -762,25 +762,6 @@
       "doneAt": ""
     },
     {
-      "id": "t-20261215-marketing-share-result-on-every-game-s",
-      "title": "[marketing] \"Share result\" on every game's end screen",
-      "status": "QA",
-      "priority": "P2",
-      "category": "frontend",
-      "difficulty": "standard",
-      "target": "dev",
-      "source": "marketing fp:[mkt-share-all-games] run:20261215-0516-mkt",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/marketing-share-result-on",
-      "commit": "57e20a8f10b576c28dc33572882aac50457189e6",
-      "model": "sonnet · medium",
-      "createdAt": "2026-12-15T05:17:16.959Z",
-      "updatedAt": "2026-12-23T12:36:21.587Z",
-      "doneAt": ""
-    },
-    {
       "id": "t-20261221-seo-rs-seo-geo-research-idea-generative",
       "title": "[seo] RS SEO/GEO research idea: generative-ai-scope-in-search-console-pull on 1 page(s)",
       "status": "QA",
@@ -1064,6 +1045,25 @@
       "createdAt": "2026-12-23T12:17:41.838Z",
       "updatedAt": "2026-12-23T12:17:41.838Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261215-marketing-share-result-on-every-game-s",
+      "title": "[marketing] \"Share result\" on every game's end screen",
+      "status": "Done",
+      "priority": "P2",
+      "category": "frontend",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "marketing fp:[mkt-share-all-games] run:20261215-0516-mkt",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/marketing-share-result-on",
+      "commit": "57e20a8f10b576c28dc33572882aac50457189e6",
+      "model": "sonnet · medium",
+      "createdAt": "2026-12-15T05:17:16.959Z",
+      "updatedAt": "2026-12-23T12:42:12.510Z",
+      "doneAt": "2026-12-23T12:42:12.510Z"
     },
     {
       "id": "t-20261220-check-bug-g-a11y-01-g-a11y-01-runs-axe",
