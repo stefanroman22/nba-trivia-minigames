@@ -5,11 +5,27 @@
   "division": "team",
   "title": "Upgrade check: players stay signed in and matches work while a release goes out",
   "why": "New GitHub workflow, so your call. It checks, on a test database, that a release keeps players signed in with their data and that online matches work while site, API and relay run different versions. Green from today's live version to dev; red when the signing key changes or a column is dropped. It blocks nothing yet: wiring it into the release gate is a follow-up, and a relay restart mid-match is not covered. A: put it on dev now (recommended). B: wait until it can go in with the release gate.",
-  "look": "branch review/upgrade-check-players-stay",
+  "look": "branch review/upgrade-check-players-stay · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/upgrade-check-players-stay",
   "askedAt": "2026-12-23T19:54:27.424Z",
-  "updatedAt": "2026-12-23T19:54:27.424Z",
+  "updatedAt": "2026-12-23T19:54:29.547Z",
   "state": "open",
   "answer": null,
   "priority": "P1",
-  "category": "devops"
+  "category": "devops",
+  "did": [
+    "Added scripts/upgrade-check/run.mjs with steps LC-UPG-01..06, its helpers, the manual/ci-test workflow, the CHECKS.md 'Upgrade' section, the testers README section and the npm scripts upgrade:check and test:upgrade-check.",
+    "Step 1, deployed relay version: read from `gh run list --workflow relay-deploy.yml --branch main --status success --limit 1` (run 51342760322, 2026-12-23T13:22:33Z, headSha 8099a09b, which today is also origin/main). scripts/team/relay-deploy.mjs exits 0 only after `railway up` and a /health answer from the new instance.",
+    "Step 1, endpoints: /api/login/, /api/me/, /api/token/refresh/, /api/account/export/, /api/get-users/, /trivia/wordle/daily-status/, /trivia/log-session/, relay and API health.",
+    "Review round 1: checkouts keyed by role (old/candidate/relay), so a run where they are the same commit works.",
+    "Review round 1: LC-UPG-04 also sends a session issued by the candidate to the old API (/api/me/ and refresh); a call whose login gave no session is not made and counts as failed.",
+    "Review round 1: non-local WebSockets are refused (context.routeWebSocket). Ctrl-C/SIGTERM closes the browser, stops every process including Postgres and removes the checkouts, exit 2 (with --keep: processes stop, checkouts stay).",
+    "Review round 1: docs say 'Run workflow' needs the file on main, and that the old-relay lookup misses a deploy dispatched from another branch and a Railway dashboard rollback.",
+    "Local runs of the reviewed code on PostgreSQL 16 (--pg-bin): positive green, 153 s; old = candidate = relay = origin/main green, 139 s; column negative (d5e979f1) exit 1 at LC-UPG-04 with 01-03 green, the candidate's session answered 500 by the old API; SIGINT during the builds and after LC-UPG-01: exit 2, no worktree, process or open port left.",
+    "WebSocket block tried in Chromium: the localhost socket reached a test server, the one to 127.0.0.2 did not.",
+    "Signing-key negative: exit 1 at LC-UPG-02, run before the review round and not repeated.",
+    "Unit tests 7/7 pass. catalog.mjs was ok before the review round; only prose changed in CHECKS.md since."
+  ],
+  "open": [],
+  "branch": "review/upgrade-check-players-stay",
+  "rounds": 1
 }
