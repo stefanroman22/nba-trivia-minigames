@@ -5,11 +5,26 @@
   "division": "team",
   "title": "Instagram Reels: weekly drafts rendered from code templates",
   "why": "Can the Reels generator go live (dev, then main)? It makes 3 to 5 draft videos every Friday and posts nothing. Please play the three 14-second videos first and check that your Supabase organisation is on the Free plan. Options: (A, recommended) yes: ship to dev, you promote to main, then we do one real run and check the video links; (B) change something in the videos first: say what (look, or the timing: question 3 s, countdown 5 s, answer 3 s, closing 3 s); (C) keep it on hold.",
-  "look": "branch review/instagram-reels-weekly-drafts",
+  "look": "branch review/instagram-reels-weekly-drafts · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/instagram-reels-weekly-drafts",
   "askedAt": "2026-12-23T14:37:30.173Z",
-  "updatedAt": "2026-12-23T14:37:30.173Z",
+  "updatedAt": "2026-12-23T14:37:32.621Z",
   "state": "open",
   "answer": null,
   "priority": "P2",
-  "category": "fullstack"
+  "category": "fullstack",
+  "did": [
+    "Independent check run first: 1 blocker (migration number clash) and 4 majors, all fixed: two false 1953-54 series scores (series now 1970-71 on), grey Baltimore badge, blank cover frame, text under Instagram's buttons.",
+    "Owner review round 1: title shown twice, ring crowding the cards, winner named twice, two abrupt motions; all fixed, round 2 confirms.",
+    "Final tree: 1456 backend tests pass, QA pass, code review no blocker or major.",
+    "Three sample videos were sent in the chat of the tab 'SEO 2'. They are 14 s, 1080x1920."
+  ],
+  "open": [
+    "Not verified: a real run of the job (upload, public video links); it can only run once the file is on main.",
+    "Posting times are time-zone reasoning only: no audience-hours source could be opened.",
+    "Check the Supabase organisation is on the Free plan; the storage guard watches one bucket, the free quota is per organisation.",
+    "Drafts you have not approved sit at public storage links.",
+    "The wrong 1953-54 series scores are still in the live game's data; that needs its own ticket."
+  ],
+  "branch": "review/instagram-reels-weekly-drafts",
+  "rounds": 2
 }
