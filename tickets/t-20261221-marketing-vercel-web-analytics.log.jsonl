@@ -1,2 +1,3 @@
 {"at":"2026-12-23T13:26:52.290Z","by":"pipeline","kind":"claim","text":"started · sonnet · medium"}
 {"at":"2026-12-23T13:37:08.641Z","by":"pipeline","kind":"comment","text":"Built (off unless the env var is 1); running verify and QA."}
+{"at":"2026-12-23T13:50:28.276Z","by":"pipeline","kind":"comment","text":"Review found one false sentence about blocking; fixed, re-checking."}
