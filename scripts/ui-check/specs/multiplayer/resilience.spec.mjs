@@ -6,7 +6,7 @@ import { realUserAgent } from '../../lib/game-driver.mjs';
 import { gameById } from '../../lib/guest.mjs';
 import {
   STAGE_BOX, both, finishBoth, layoutBoth, motionBoth, openPair, recordClasses, recordTexts, releasePair, resumedChip, roomWithBoth, shotBoth, shownName, startMatch, startRoom,
-  waitNotice, waitState,
+  noticeGone, waitNotice, waitState,
 } from '../../lib/mp.mjs';
 
 test.use({ userAgent: realUserAgent });
@@ -74,6 +74,7 @@ test('[MP-RES-01] the host leaves a 1v1 mid-game → the joiner sees "Match ende
     expect(await waitState(p, 'playing')).toBe('playing');
     expect(await text(L(p.page, 'multiplayer.stageTitleChip'))).toBe('ONLINE 1V1');
   });
+  await both(pair, (p) => noticeGone(p)); // "<joiner> reconnected." covers the exit line while it shows; it has to clear
   await layoutBoth(pair);
   await shotBoth(pair, 'resumed');
   // Leave: the host exits, the joiner exits "Match ended".

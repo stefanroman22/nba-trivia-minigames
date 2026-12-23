@@ -21,7 +21,16 @@ Pre-flight:
 
 1. Trigger it (`gh workflow run dev-ci.yml --ref dev`, then `gh run list --workflow dev-ci.yml` / `gh run
    watch <id>`) or confirm the owner already ran it. `main` deploys the frontend AND the backend
-   Vercel projects. `--ref dev` makes dev's promote job (with the security gate) run.
+   Vercel projects. `--ref dev` makes dev's promote job (with the security gate and the release gate) run.
+   **Release gate** (`Release gate (dev → main)`, docs/testers/README.md): after the security gate it plays login, the
+   profile, every game and online play on exactly the commit to be promoted. Red → `main` is not touched, the commit gets
+   `release-gate/functional` = failure, the owner one inbox item. Read the run's summary (it names each item) and:
+   - a check failed → the release has a bug: fix it on `dev` (ask before pushing), then promote again;
+   - "could not be checked" (a job crashed or timed out) → "Re-run failed jobs" once on that run;
+   - "main has changes dev lacks" → merge `main` into `dev` first, then promote again.
+   **Skipping it** is the owner's decision alone, for an emergency: only when he says so in this conversation, with his
+   reason, `gh workflow run dev-ci.yml --ref dev -f skip_functional_gate=true -f skip_reason="<his reason>"` from his
+   account. The reason goes in the public run record. Never propose it to get past a red gate, never use it on your own.
 2. Watch both production deployments to READY (Vercel MCP `list_deployments` / `get_deployment`,
    `get_deployment_build_logs` on failure). The backend build runs `manage.py migrate` — read it.
 3. Verify production, not just the build: fetch https://swishquest.com and the routes

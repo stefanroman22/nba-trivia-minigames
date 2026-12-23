@@ -75,6 +75,24 @@ set `VITE_SOCKET_URL` on the frontend (+ `API_BASE_URL`/`CORS_ORIGINS` on the ho
 So a push to `main` — the manual dev→main promotion, or a checker hotfix shipped with `Target = main` —
 deploys the frontend AND the backend to production. A push to `main` that changes `multiplayer_server/**` deploys the relay through `relay-deploy.yml`, except a push made with `GITHUB_TOKEN` (the dev-ci promotion): after a promotion, dispatch it by hand (`gh workflow run relay-deploy.yml --ref main`).
 
+**What a promotion goes through** (`gh workflow run dev-ci.yml --ref dev`, by the owner or `auto-promote.yml`): lint and
+gitleaks → the promotion PR → the security gate (may auto-fix `dev`) → the **release gate** on exactly the commit that was
+scanned → the push to `main`. The release gate plays login, the profile, every game and online play on a production build
+of that commit; what it runs is `scripts/release-gate/lib/selection.mjs`, how it decides is docs/testers/README.md
+"Release gate". Anything but a full pass leaves `main` as it is and opens one inbox item. When `main` holds a change `dev`
+lacks (a hotfix not merged back), the promotion stops as well, because the merge would not be what was tested: merge
+`main` into `dev` and promote again.
+
+- **Skip, emergencies only.** The owner can dispatch with `skip_functional_gate` = true and a `skip_reason` (at least 10
+  characters, written to the public run record). Refused for anyone else and for an automatic promotion.
+- **Owner action, once: make it a rule.** GitHub → Settings → Rules → the ruleset on `main` → required status checks → add
+  `release-gate/functional` next to `security/pr-scan`, after the first promotion that carries the gate. Until then only
+  the promotion is stopped by code: the hotfix flows wait for the status by procedure, and a push or merge made by hand is
+  not stopped. With the rule on, a promotion with the skip also needs the ruleset's bypass.
+- **What it cannot see:** production's settings and Postgres, real Google sign-in, the relay as deployed (the live probes
+  look at those after the deploy, read-only), game data published without a commit, and a Vercel rollback. A PR is tested at its head
+  commit, not merged with a `main` that moved since, and a commit is tested with its own copy of the checks.
+
 A manual CLI deploy uploads the **local working tree**, not a commit — such deployments show
 `gitDirty: 1` and can silently pin production to code matching no branch. Production once ran a
 weeks-old commit this way while `dev` moved on.
