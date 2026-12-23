@@ -324,6 +324,38 @@ class LiveStandingsRollupTests(TestCase):
         q.refresh_from_db()
         self.assertEqual(q.answers, before)
 
+    def test_off_board_answers_do_not_count_toward_the_threshold(self):
+        q = self._seed_question()
+        self._log("Player 0", 400)
+        self._log("Not On Board", 300)
+        self._rollup_then_prune()
+        self.assertFalse(GuessLog.objects.exists())
+        self._log("Player 0", 99, days_ago=0)
+        self._log("Another Stray", 200, days_ago=0)
+        self.assertIsNone(live_standings(q))  # 499 on the board, rolled up and raw
+        self.assertEqual(refresh_live_standings(), 0)
+        self._log("Player 0", 1, days_ago=0)
+        board = live_standings(q)
+        self.assertEqual((board[0]["answer"], board[0]["count"]), ("Player 0", 100))
+        self.assertEqual(
+            sorted(a["answer"] for a in board), [a["answer"] for a in _answers()]
+        )
+
+    def test_only_an_on_board_answer_changes_the_board(self):
+        q = self._seed_question()
+        self._log("Player 0", 400, days_ago=0)
+        self._log("Player 1", 100, days_ago=0)
+        before = live_standings(q)
+        # 100 rows: a single stray would be hidden by the rounding.
+        self._log("Not On Board", 100, days_ago=0)
+        self._log("player 2", 1, days_ago=0)  # different case: not the board's answer
+        self.assertEqual(live_standings(q), before)
+        self._log("Player 2", 1, days_ago=0)
+        old = {a["answer"]: a["count"] for a in before}
+        new = {a["answer"]: a["count"] for a in live_standings(q)}
+        self.assertEqual((old["Player 2"], new["Player 2"]), (0, 1))
+        self.assertEqual((new["Player 0"], new["Player 1"]), (80, 20))
+
 
 class FanFavoritesValidateTests(TestCase):
     def test_bundled_pool_is_valid(self):
