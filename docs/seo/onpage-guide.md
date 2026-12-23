@@ -117,7 +117,8 @@ looks for. It helps people scan and tells Google how the page is organised.
 **What to do.** Add a short, visible section under each game, written for players: how to play, the rules, how points
 work, one example round, a tip. This is the main gap today: a game page has about ten words of its own, so Google sees
 twelve near-identical pages. Google sets **no word-count target**; 150 to 300 genuinely useful words per game is
-usually enough. Keep it visible, not hidden behind tabs.
+usually enough. Keep it in the server HTML: a closed row the player opens with a click is fine (owner, 2026-12-23;
+Google allows accordions), text that is only loaded after the click is not.
 
 **Example section for /wordle**
 
