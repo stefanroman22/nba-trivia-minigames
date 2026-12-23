@@ -1,7 +1,7 @@
 ---
 id: "t-20261209-a-third-daily-game-who-are-ya-or-career"
 title: "A third daily game: Who Are Ya or Career Path, one mystery per Paris day"
-status: "To Do"
+status: "In progress"
 priority: "P2"
 category: "fullstack"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "opus · medium"
 createdAt: "2026-12-09T01:09:28.968Z"
-updatedAt: "2026-12-22T07:36:51.640Z"
+updatedAt: "2026-12-23T14:33:17.443Z"
 doneAt: ""
 ---
 ## Goal
