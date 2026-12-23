@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T02:28:41.833Z",
+  "updatedAt": "2026-12-23T02:28:59.760Z",
   "divisions": {
     "checks": [
       {
@@ -1033,6 +1033,36 @@
       }
     ],
     "team": [
+      {
+        "id": "team-20261223T0106Z",
+        "division": "team",
+        "name": "team-run",
+        "startedAt": "2026-12-23T01:06:00.000Z",
+        "finishedAt": "2026-12-23T02:32:00.000Z",
+        "status": "partial",
+        "summary": "0 shipped, 1 held for the owner (Difficulty T1, migration 0022), 1 released unfinished (daily guest streak: out of run time after review found 2 majors), 32 left in To Do.",
+        "counts": {
+          "shipped": 0,
+          "held": 1,
+          "failed": 0,
+          "leftTodo": 32
+        },
+        "items": [
+          {
+            "title": "Difficulty T1: record the level of every finished game",
+            "result": "held",
+            "ref": "t-20261207-difficulty-t1-record-the-level-of-every"
+          },
+          {
+            "title": "Daily streak for guests too (released unfinished, out of run time)",
+            "result": "held",
+            "ref": "t-20261209-daily-streak-for-guests-too-with-a"
+          }
+        ],
+        "needsOwner": 4,
+        "url": null,
+        "notes": []
+      },
       {
         "id": "team-20261222T0906Z",
         "division": "team",
