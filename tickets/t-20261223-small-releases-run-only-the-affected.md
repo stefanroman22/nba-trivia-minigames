@@ -1,7 +1,7 @@
 ---
 id: "t-20261223-small-releases-run-only-the-affected"
 title: "Small releases run only the affected checks, big ones run everything"
-status: "To Do"
+status: "In progress"
 priority: "P1"
 category: "devops"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "opus · medium"
 createdAt: "2026-12-23T13:49:55.718Z"
-updatedAt: "2026-12-23T13:49:55.718Z"
+updatedAt: "2026-12-23T16:15:41.217Z"
 doneAt: ""
 ---
 ## Goal
