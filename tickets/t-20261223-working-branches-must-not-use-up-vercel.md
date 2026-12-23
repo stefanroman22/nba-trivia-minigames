@@ -1,7 +1,7 @@
 ---
 id: "t-20261223-working-branches-must-not-use-up-vercel"
 title: "Working branches must not use up Vercel's daily deployments"
-status: "To Do"
+status: "In progress"
 priority: "P0"
 category: "devops"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "opus · medium"
 createdAt: "2026-12-23T14:26:43.691Z"
-updatedAt: "2026-12-23T14:26:43.691Z"
+updatedAt: "2026-12-23T14:28:24.724Z"
 doneAt: ""
 ---
 ## Goal
