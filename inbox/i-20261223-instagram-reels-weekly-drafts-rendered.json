@@ -1,0 +1,15 @@
+{
+  "id": "i-20261223-instagram-reels-weekly-drafts-rendered",
+  "kind": "held",
+  "ticket": "t-20261208-instagram-reels-weekly-drafts-rendered",
+  "division": "team",
+  "title": "Instagram Reels: weekly drafts rendered from code templates",
+  "why": "Can the Reels generator go live (dev, then main)? It makes 3 to 5 draft videos every Friday and posts nothing. Please play the three 14-second videos first and check that your Supabase organisation is on the Free plan. Options: (A, recommended) yes: ship to dev, you promote to main, then we do one real run and check the video links; (B) change something in the videos first: say what (look, or the timing: question 3 s, countdown 5 s, answer 3 s, closing 3 s); (C) keep it on hold.",
+  "look": "branch review/instagram-reels-weekly-drafts",
+  "askedAt": "2026-12-23T14:37:30.173Z",
+  "updatedAt": "2026-12-23T14:37:30.173Z",
+  "state": "open",
+  "answer": null,
+  "priority": "P2",
+  "category": "fullstack"
+}

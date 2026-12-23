@@ -1,20 +1,20 @@
 ---
 id: "t-20261208-instagram-reels-weekly-drafts-rendered"
 title: "Instagram Reels: weekly drafts rendered from code templates"
-status: "To Do"
+status: "QA"
 priority: "P2"
 category: "fullstack"
 difficulty: ""
 target: "dev"
 source: "owner chat 2026-12-08 (Marketing D6)"
-needsOwner: false
+needsOwner: true
 paused: false
 attempts: 0
 branch: "review/instagram-reels-weekly-drafts"
 commit: ""
 model: "opus · medium"
 createdAt: "2026-12-08T08:18:15.369Z"
-updatedAt: "2026-12-23T14:27:00.615Z"
+updatedAt: "2026-12-23T14:37:30.173Z"
 doneAt: ""
 ---
 ## Goal
