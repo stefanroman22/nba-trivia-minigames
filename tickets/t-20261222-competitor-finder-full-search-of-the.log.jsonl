@@ -3,3 +3,4 @@
 {"at":"2026-12-23T12:46:38.327Z","by":"pipeline","kind":"comment","text":"Discovery run done (35 entries). Running gates and review."}
 {"at":"2026-12-23T12:49:52.013Z","by":"pipeline","kind":"comment","text":"Review found 3 major text problems; fix round 1 running."}
 {"at":"2026-12-23T12:54:10.675Z","by":"pipeline","kind":"ship","text":"✅ on dev (780dd36) — check https://nba-minigames-git-dev-stefanromanpers-5412s-projects.vercel.app","commit":"780dd36bb209d3abe0af25100908ba3482d14edb","target":"dev"}
+{"at":"2026-12-23T12:54:12.762Z","by":"pipeline","kind":"comment","text":"Top ten closest competitors and what is worth copying: docs/marketing/competitors.md, section 'Ten closest competitors'. Facts come from search results; no site or store page could be opened from the cloud run."}
