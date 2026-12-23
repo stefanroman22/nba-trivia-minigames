@@ -10,7 +10,8 @@
 //   2. exercises the id-lookup validation directly: a claim canonicalises via
 //      an alias, a used player is rejected on a second cell, and an unknown
 //      name is rejected as not fitting, and
-//   3. drives a 3-player Imposter to the reveal (imposter caught, guesses right).
+//   3. drives a 3-player Imposter to the reveal (imposter caught, guesses right), and checks that a
+//      round settles exactly once when its last events arrive in the same tick.
 //
 // Run:  node scripts/sim_turngames.js
 const turnGames = require("../src/turnGames");
@@ -298,8 +299,10 @@ async function simTTTNames() {
 
 // ================================================================ STALEMATE
 // A-16: a duel nobody can or will finish ends as a draw instead of passing turns forever.
-//   1. four timeouts in a row (each player ran out the clock twice) -> draw; three, then a move, is not;
-//   2. a board where no square has a valid player left to place (and no steal can land) -> draw.
+//   1. four timeouts in a row (each player ran out the clock twice) -> draw that pays 0; three, then a
+//      move, is not. The same with no move at all;
+//   2. a board where no square has a valid player left to place (and no steal can land) -> draw that
+//      pays the played-out draw score.
 async function simTTTStalemate() {
   line("\n================ TIC-TAC-TOE (stalemates end) ================");
   const hold = turnGames._test.TTT_END_HOLD_MS;
@@ -316,9 +319,25 @@ async function simTTTStalemate() {
   turnGames._test.onTimeout(idle, h1);
   const idleDraw = idle.turn.state.draw === true && idle.turn.state.winnerUid === null;
   await new Promise((r) => setTimeout(r, hold + 100));
-  const idleScored = settled != null && settled.every((x) => x.score === 180 && x.outcome === "tie");
+  // Strictly 0, not null: settleMatch reads a null score as 0, so check the room's scores themselves.
+  const paidNothing = (room) =>
+    settled != null &&
+    settled.every((x) => x.score === turnGames._test.TTT_IDLE_DRAW_SCORE && x.outcome === "tie") &&
+    Object.values(room.scores).every((v) => v === 0);
+  const idleScored = paidNothing(idle);
   line(`no draw after 3 timeouts: ${notAfterThree ? "PASS" : "FAIL"}   a move resets the count: ${moveResets ? "PASS" : "FAIL"}`);
-  line(`4 timeouts in a row -> draw, settled 180/180 tie: ${idleDraw && idleScored ? "PASS" : "FAIL"}`);
+  line(`4 timeouts in a row -> draw, settled 0/0 tie: ${idleDraw && idleScored ? "PASS" : "FAIL"}`);
+
+  // Nobody moves at all.
+  const silent = makeRoom(666667, ["Rex", "Sue"], "tictactoe");
+  const h3 = makeHelpers(silent);
+  await turnGames.init(silent, h3);
+  settled = null;
+  for (let i = 0; i < 4; i++) turnGames._test.onTimeout(silent, h3);
+  const silentDraw = silent.turn.state.draw === true && silent.turn.state.winnerUid === null;
+  await new Promise((r) => setTimeout(r, hold + 100));
+  const silentScored = paidNothing(silent);
+  line(`4 timeouts with no move at all -> draw, settled 0/0 tie: ${silentDraw && silentScored ? "PASS" : "FAIL"}`);
 
   // Every square accepts one player; square 8 only the one already on square 0. Once squares 0-7 are
   // filled without a line, nobody can claim 8 and no steal can land (each square's only player is
@@ -338,9 +357,9 @@ async function simTTTStalemate() {
   const s = dead.turn.state;
   const deadDraw = beforeLast === false && s.draw === true && s.winnerUid === null && s.board[8] === null;
   await new Promise((r) => setTimeout(r, hold + 100));
-  const deadScored = settled != null && settled.every((x) => x.score === 180);
-  line(`board with no legal move left -> draw (square 8 empty): ${deadDraw && deadScored ? "PASS" : "FAIL"}`);
-  return notAfterThree && moveResets && idleDraw && idleScored && deadDraw && deadScored;
+  const deadScored = settled != null && settled.every((x) => x.score === turnGames._test.TTT_DRAW_SCORE);
+  line(`board with no legal move left -> draw (square 8 empty), played-out draw pays 180: ${deadDraw && deadScored ? "PASS" : "FAIL"}`);
+  return notAfterThree && moveResets && idleDraw && idleScored && silentDraw && silentScored && deadDraw && deadScored;
 }
 
 // ================================================================= IMPOSTER
@@ -398,12 +417,85 @@ async function simImposter() {
   return s.phase === "reveal" && settled != null;
 }
 
+// ======================================================= IMPOSTER FINALIZE ONCE
+// The last events of a round can reach the relay in the same tick: it settles once and scores once.
+//   A. the imposter is caught: the two last votes, then guess + disconnect + timeout + a direct second
+//      finalize, each batch with nothing awaited between the calls;
+//   B. the imposter survives: a second finalize right after the last vote.
+async function simImposterOnce() {
+  line("\n================ IMPOSTER (finalized once) ================");
+
+  // A room of three, in the vote phase, with counting helpers.
+  async function atVote(code, members) {
+    const room = makeRoom(code, members, "imposter");
+    const base = makeHelpers(room);
+    const count = { settles: 0, turnStates: {} };
+    const helpers = {
+      ...base,
+      toUid(uid, event, payload) {
+        if (event === "turnState") count.turnStates[uid] = (count.turnStates[uid] || 0) + 1;
+        base.toUid(uid, event, payload);
+      },
+      settleMatch(r) {
+        count.settles += 1;
+        base.settleMatch(r);
+      },
+    };
+    await turnGames.init(room, helpers);
+    const t = room.turn;
+    for (let i = 0; t.state.phase === "clue" && i < 20; i++) {
+      turnGames.handleAction(room, t.state.turnUid, { type: "clue", text: "legend" }, helpers);
+    }
+    const imposter = t.imposterUid;
+    const [c1, c2] = room.members.filter((m) => m !== imposter);
+    const vote = (uid, targetUid) => turnGames.handleAction(room, uid, { type: "vote", targetUid }, helpers);
+    return { room, helpers, count, t, imposter, c1, c2, vote };
+  }
+
+  const a = await atVote(888881, ["Ivy", "Jon", "Kim"]);
+  a.vote(a.imposter, a.c1);
+  a.vote(a.c1, a.imposter);
+  a.vote(a.c2, a.imposter);
+  const s = a.t.state;
+  const caughtOk =
+    s.phase === "reveal" && a.t.caught === true && s.scores[a.c1] === 1 && s.scores[a.c2] === 1 && a.count.settles === 0;
+  line(`caught, one point per civilian, not settled before the guess: ${caughtOk ? "PASS" : "FAIL"}`);
+
+  a.count.turnStates = {};
+  turnGames.handleAction(a.room, a.imposter, { type: "guess", playerName: a.t.mystery.full_name }, a.helpers);
+  turnGames.onDisconnect(a.room, a.imposter, a.helpers);
+  turnGames._test.onTimeout(a.room, a.helpers);
+  turnGames._test.finalizeImposter(a.room, a.helpers);
+  const settledOnceA = a.count.settles === 1;
+  const oneStateEach = a.room.members.every((m) => a.count.turnStates[m] === 1);
+  const scoredOnceA =
+    s.scores[a.imposter] === 3 &&
+    s.scores[a.c1] === 1 &&
+    s.scores[a.c2] === 1 &&
+    a.room.members.every((m) => a.room.scores[m] === s.scores[m]);
+  line(`one settle, one final turnState each, scores applied once: ${settledOnceA && oneStateEach && scoredOnceA ? "PASS" : "FAIL"}`);
+
+  const b = await atVote(888882, ["Liv", "Mo", "Nia"]);
+  b.vote(b.imposter, b.c1);
+  b.vote(b.c2, b.c1);
+  b.vote(b.c1, b.c2);
+  turnGames._test.finalizeImposter(b.room, b.helpers);
+  turnGames._test.finalizeImposter(b.room, b.helpers);
+  const survivedOk = b.count.settles === 1 && b.room.scores[b.imposter] === 2;
+  line(`survived, a second finalize does not settle again: ${survivedOk ? "PASS" : "FAIL"}`);
+
+  turnGames.clearTimers(a.room);
+  turnGames.clearTimers(b.room);
+  return caughtOk && settledOnceA && oneStateEach && scoredOnceA && survivedOk;
+}
+
 (async () => {
   const tttWin = await simTicTacToe();
   const validationOk = await simTTTValidation();
   const namesOk = await simTTTNames();
   const stalemateOk = await simTTTStalemate();
   const impDone = await simImposter();
+  const impOnce = await simImposterOnce();
   line("\n================ RESULT ================");
   line(`Tic-Tac-Toe reached a win        : ${tttWin ? "PASS" : "FAIL"}`);
   line(`Final board held before results  : ${holdOk ? "PASS" : "FAIL"}`);
@@ -411,5 +503,6 @@ async function simImposter() {
   line(`Exact names first                : ${namesOk ? "PASS" : "FAIL"}`);
   line(`Stalemates end in a draw         : ${stalemateOk ? "PASS" : "FAIL"}`);
   line(`Imposter reached reveal          : ${impDone ? "PASS" : "FAIL"}`);
-  process.exit(tttWin && holdOk && validationOk && namesOk && stalemateOk && impDone ? 0 : 1);
+  line(`Imposter finalized once          : ${impOnce ? "PASS" : "FAIL"}`);
+  process.exit(tttWin && holdOk && validationOk && namesOk && stalemateOk && impDone && impOnce ? 0 : 1);
 })();

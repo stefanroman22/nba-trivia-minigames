@@ -8,7 +8,7 @@ const path = require("node:path");
 const { spawn } = require("node:child_process");
 const { io } = require(path.join(__dirname, "..", "..", "node_modules", "socket.io-client"));
 
-const NAMES = ["Ann", "Bob", "Cat", "Dan", "Eve", "Fay", "Gus", "Hank", "Ivy", "Jay", "Tina", "Kim", "Lee", "Mo", "Ned", "Uma", "Vic", "Wes", "Quin", "Rae"];
+const NAMES = ["Ann", "Bob", "Cat", "Dan", "Eve", "Fay", "Gus", "Hank", "Ivy", "Jay", "Tina", "Kim", "Lee", "Mo", "Ned", "Uma", "Vic", "Wes", "Quin", "Rae", "Sam", "Tess"];
 const tok = (name) => `tok-${name}-`.padEnd(40, "x");
 const USERS = Object.fromEntries(NAMES.map((n, i) => [tok(n), {
   id: n.toUpperCase().padEnd(6, "0"), username: n, email: `${n}@example.com`, points: 10 + i, is_teen: n === "Tina",
@@ -174,12 +174,17 @@ test("a score sent before the reconnect's identify is kept, and scores are clamp
 test("re-identifying the same socket does not resume or tell the opponent", async () => {
   const eve = await player("Eve");
   const fay = await player("Fay");
-  await matchUp(eve, fay, "fan-favorites");
+  const { code } = await matchUp(eve, fay, "fan-favorites");
   const resumes = record(eve, "resumeMatch");
+  const left = record(eve, "roomLeft");
   const reconnects = record(fay, "opponentReconnected");
   eve.emit("identify", { token: tok("Eve") });
   await wait(400);
+  // Again with the room code the screen shows (after the first settled: a newer identify replaces one in flight).
+  eve.emit("identify", { token: tok("Eve"), code });
+  await wait(400);
   assert.equal(resumes.length, 0);
+  assert.equal(left.length, 0);
   assert.equal(reconnects.length, 0);
 });
 
@@ -373,4 +378,29 @@ test("a non-member gets the same answer for a live room code and an unused one",
   }
   assert.deepEqual(hostGot, [], "the host heard a stranger's events");
   quin.emit("leaveMatch", { code });
+});
+
+test("a stranger's identify gets the same answer for a live room code and an unused one", async () => {
+  const sam = await player("Sam");
+  const created = next(sam, "friendRoomCreated");
+  sam.emit("createFriendRoom", { game: { id: "name-logo" } });
+  const { code } = await created;
+  assert.notEqual(code, 999998);
+  const hostGot = [];
+  sam.onAny((event, payload) => hostGot.push([event, payload]));
+
+  const answersTo = async (sent) => {
+    const s = await connect();
+    const got = [];
+    s.onAny((event, payload) => got.push([event, payload]));
+    s.emit("identify", { token: tok("Tess"), code: sent });
+    await wait(400);
+    return got;
+  };
+  const live = await answersTo(code);
+  const unused = await answersTo(999998);
+  assert.deepEqual(live, unused, "a live room code was answered differently from an unused one");
+  assert.deepEqual(live, [["roomLeft", { message: "This room is no longer running." }]]);
+  assert.deepEqual(hostGot, [], "the host heard a stranger's identify");
+  sam.emit("leaveMatch", { code });
 });
