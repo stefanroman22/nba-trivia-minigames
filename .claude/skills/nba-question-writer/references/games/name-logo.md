@@ -1,5 +1,7 @@
 # Name the Logo (`name-logo`) — record-based, not written
 
+**Points:** 10 per right answer, 50 at most.
+
 One round = one current franchise's scrambled logo (`public/logos/scrambled/<team_id>.webp`); the player
 types the team.
 

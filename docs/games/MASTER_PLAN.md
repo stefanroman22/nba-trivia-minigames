@@ -18,29 +18,29 @@ Update this table whenever a game ships or its status changes.
 
 | # | Game | Status | Priority | Route | Max pts | Modes |
 |---|------|--------|----------|-------|---------|-------|
-| E1 | Guess the Series Winner | ✅ Live | — | /series-winner | 200 (10 / 20 / 40 a pick by level) | S/M/F |
-| E2 | Name the NBA Club (logos) | ✅ Live | — | /name-logo | 50 | S/M/F |
-| E3 | Guess the MVP | ✅ Live | — | /guess-mvps | 100 | S/M/F |
-| E4 | Fill in the Starting 5 | ✅ Live | — | /starting-five | 300 | S/M/F |
-| E5 | NBA Wordle | ✅ Live | — | /wordle | 500 (legacy outlier) | S/M/F |
-| W1-1 | Fan Favorites | ✅ Live (migration 0003 + 24 questions applied to Supabase 2026-07-06) | P0 (committed) | /fan-favorites | 200 | S/M/F |
+| E1 | Guess the Series Winner | ✅ Live | — | /series-winner | 10 easy, 20 medium, 40 hard per right answer, 200 at most | S/M/F |
+| E2 | Name the NBA Club (logos) | ✅ Live | — | /name-logo | 10 per right answer, 50 at most | S/M/F |
+| E3 | Guess the MVP | ✅ Live | — | /guess-mvps | 20 per right answer, 100 at most | S/M/F |
+| E4 | Fill in the Starting 5 | ✅ Live | — | /starting-five | 60 per right answer, 300 at most | S/M/F |
+| E5 | NBA Wordle | ✅ Live | — | /wordle | 500 on the first try, 100 less per extra try (online 200, 40 less) | S/M/F |
+| W1-1 | Fan Favorites | ✅ Live (migration 0003 + 24 questions applied to Supabase 2026-07-06) | P0 (committed) | /fan-favorites | The share of answers found, of 200 | S/M/F |
 | W1-2 | The Heatmap (hex grid) | ✅ Built 2026-07-06 | P0 (committed) | /heatmap | ~50/hex | S/M/F |
 | W1-3 | NBA Connections | ✅ Built 2026-07-06 | P0 (committed) | /connections | 200 | S/M/F |
-| W1-4 | Career Path Challenge | ✅ Built 2026-07-06 | P0 (committed) | /career-path | 200 − 40 per miss | S/M/F |
+| W1-4 | Career Path Challenge | ✅ Built 2026-07-06 | P0 (committed) | /career-path | 200, minus 40 per wrong guess, at least 40 when solved | S/M/F |
 | W2-1 | NBA Grid (3×3 + rarity) | ✅ Built 2026-07-06 | P1 — #1 market demand | /nba-grid | 270 | S/M/F |
-| W2-2 | Who Are Ya: NBA (de-blur guesser) | ✅ Built 2026-07-06 | P1 — #2 market demand | /who-are-ya | 250 | S/M/F |
+| W2-2 | Who Are Ya: NBA (de-blur guesser) | ✅ Built 2026-07-06 | P1 — #2 market demand | /who-are-ya | 250, minus 30 per wrong guess | S/M/F |
 | W2-3 | Higher / Lower | 📋 Wave 2 | P1 | /higher-lower | 10/streak step | S/M/F |
 | W2-4 | Top-10 Board | 📋 Wave 2 | P1 | /top-ten | 300 | S/M/F |
-| W2-5 | NBA Tic-Tac-Toe (duel) | ✅ Built 2026-07-06 | P1 — PvP gap in market | /tictactoe | solo 300 (30/cell + 30 clear) · online win 300 / draw 180 / loss 45 | S/M/F |
+| W2-5 | NBA Tic-Tac-Toe (duel) | ✅ Built 2026-07-06 | P1 — PvP gap in market | /tictactoe | 10 easy, 20 medium, 40 hard per cell, one cell extra for a full board, 400 at most (online win 300, draw 180, loss 45) | S/M/F |
 | W2-6 | Teammate Chain | 📋 Wave 2 | P2 | /teammate-chain | 250 | S/M/F |
 | W3-1 | NBA Bingo | ✅ Built 2026-07-06 | P2 | /bingo | 200 | S/M/F |
 | W3-2 | Brickless (inverse Fan Favorites) | 📋 Wave 3 | P2 | /brickless | 300 | S/M/F |
-| W3-3 | LeContexto (similarity guesser) | ✅ Built 2026-07-06 | P2 | /contexto | 350 | S/M/F |
+| W3-3 | LeContexto (similarity guesser) | ✅ Built 2026-07-06 | P2 | /contexto | 350, minus 10 per guess after the first 10, at least 100 | S/M/F |
 | W3-4 | Emoji Riddles | 📋 Wave 3 | P3 | /emoji | 150 | S/M/F |
 | W3-5 | Pixel Reveal (players + retro logos) | 📋 Wave 3 | P2 | /pixel-reveal | 150 | S/M/F |
 | W3-6 | NBA Timeline | 📋 Wave 3 | P3 | /timeline | 200 | S/M/F |
 | W3-7 | Blind Rank suite (+ Start·Bench·Cut) | 📋 Wave 3 | P2 | /blind-rank | 100 (graded) | S/M/F |
-| W3-8 | Who Would Win (votes) | ✅ Built 2026-10-02 (backend 2026-07-06; frontend rebuilt after the Next migration) | P3 | /who-would-win | 100 (10 with the majority, 5 without) | S |
+| W3-8 | Who Would Win (votes) | ✅ Built 2026-10-02 (backend 2026-07-06; frontend rebuilt after the Next migration) | P3 | /who-would-win | 10 with the majority, 5 without, 100 at most | S |
 | W3-9 | Guess the Franchise | 📋 Wave 3 | P3 | /guess-franchise | 150 | S/M/F |
 | W3-10 | SuperDraft Five | ✅ Built 2026-07-06 | P3 | /superdraft | metric-based | S/M/F |
 | W3-11 | Pack 5 (stat trumps) | ✅ Built 2026-07-06 | P3 | /pack-five | 220 | S/M/F |

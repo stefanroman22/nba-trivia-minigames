@@ -1,9 +1,14 @@
 
-import type { Game } from "../types/types";
+import type { Difficulty, Game } from "../types/types";
 import { fetchGamePool, fetchWholePool } from "./pool";
 import { playContextoDaily, playWordleDaily } from "./wordleDaily";
 import { fetchQuestion } from "./questions";
-import { SERIES_POINTS, SERIES_ROUNDS } from "./gameScoring";
+import {
+  ANSWER_POINTS, ANSWERS_PER_GAME, CAREER_PATH_COST, CAREER_PATH_MAX, CONTEXTO_COST, CONTEXTO_MAX, FAN_FAVORITES_MAX,
+  SERIES_POINTS, SERIES_ROUNDS, TTT_CELLS, TTT_POINTS, WHO_ARE_YA_COST, WHO_ARE_YA_MAX, WORDLE_SOLO_PER_GUESS,
+  tttScore, wordlePoints,
+} from "./gameScoring";
+import { WWW_MAX_POINTS, WWW_POINTS_MAJORITY, WWW_POINTS_MINORITY } from "./whoWouldWinPoints";
 import playoffSeriesBg from "../assets/Games Backrounds/playoff_series.jpg";
 import guessLogoBg from "../assets/Games Backrounds/guess_the_logo.jpg";
 import mvpBg from "../assets/Games Backrounds/mvp.jpg";
@@ -79,6 +84,15 @@ export const fetchGameData = async (endpoint : string) => {
   }
 };
 
+// The texts below never contain a points number: they are computed from utils/gameScoring.ts, so they follow a change.
+const byLevel = (p: Record<Difficulty, number>) => `${p.easy} points on Easy, ${p.medium} on Medium, ${p.hard} on Hard`;
+const WORDLE_MAX = wordlePoints(0, false);
+const levels = (p: Record<Difficulty, number>) => [
+  { key: "easy", label: "Easy", points: p.easy },
+  { key: "medium", label: "Medium", points: p.medium },
+  { key: "hard", label: "Hard", points: p.hard },
+] as const;
+
 export const games: Game[] = [
   {
     id: "tictactoe",
@@ -89,7 +103,7 @@ export const games: Game[] = [
     intro: "Tic-tac-toe where every cell is an NBA riddle. Fill the board solo, or duel someone online.",
     rules: [
       { n: "1", t: "Pick a cell, then name a player who fits its row + column. Each player once." },
-      { n: "2", t: "Fill all 9 cells in 3 minutes. 30 points a cell, 300 for the full board." },
+      { n: "2", t: `Fill all ${TTT_CELLS} cells in 3 minutes. A cell pays ${byLevel(TTT_POINTS)}. A full board pays one cell extra, up to ${tttScore(TTT_CELLS, TTT_POINTS.hard)}.` },
       { n: "3", t: "Online it's a duel: 25s turns, 3 steals each, three in a row wins." },
     ],
     instruction: `
@@ -98,7 +112,7 @@ export const games: Game[] = [
         <ul class="list-disc pl-5 text-sm text-left">
           <li><strong>Goal:</strong> Fill all 9 cells by naming a valid player for each; a player counts once.</li>
           <li><strong>Clock:</strong> 3 minutes for the board.</li>
-          <li><strong>Reward:</strong> 30 points per cell, 300 for a full board.</li>
+          <li><strong>Reward:</strong> A cell pays ${byLevel(TTT_POINTS)}. A full board pays one cell extra, up to ${tttScore(TTT_CELLS, TTT_POINTS.hard)} points.</li>
           <li><strong>Online:</strong> a duel. 25s turns, 3 steals each, three in a row wins.</li>
         </ul>
         <p class="text-xs italic mt-2">Press 'Play' to begin the challenge!</p>
@@ -107,13 +121,9 @@ export const games: Game[] = [
     loadingMessage: "Chalking the duel board...",
     backgroundImage: `url('${thumb_tictactoe.src}')`,
     urlPath: "/tictactoe",
-    pointsPerCorrect: 30,
-    maxPoints: 300,
-    difficulties: [
-      { key: "easy", label: "Easy" },
-      { key: "medium", label: "Medium" },
-      { key: "hard", label: "Hard" },
-    ],
+    pointsPerCorrect: TTT_POINTS.medium,
+    maxPoints: tttScore(TTT_CELLS, TTT_POINTS.hard),
+    difficulties: levels(TTT_POINTS),
     roundsLabel: "1 board · 3 min",
     fetchData: (opts) => fetchQuestion("tictactoe", undefined, opts?.difficulty),
     handleError: handleErrorDefault,
@@ -124,12 +134,12 @@ export const games: Game[] = [
     seoTitle: "NBA Playoff Series Quiz: Guess the Winner",
     tag: "PREDICT",
     description: "Pick the winner between two teams from a real NBA playoff series.",
-    seoDescription: "Guess the winner of real NBA playoff series. Two teams from a historic matchup, five rounds, 10 to 40 points per correct call. Free NBA trivia quiz.",
+    seoDescription: `Guess the winner of real NBA playoff series. Two teams from a historic matchup, five rounds, ${SERIES_POINTS.easy} to ${SERIES_POINTS.hard} points per correct call. Free NBA trivia quiz.`,
     intro: "Travel back through historic NBA playoff series and prove you remember who came out on top.",
     rules: [
       { n: "1", t: "Two teams from a real playoff series are shown each round." },
       { n: "2", t: "Tap the team you think won that series." },
-      { n: "3", t: "5 rounds per game. A correct call pays 10 points on Easy, 20 on Medium, 40 on Hard. Up to 200." },
+      { n: "3", t: `5 rounds per game. A correct call pays ${byLevel(SERIES_POINTS)}. Up to ${SERIES_POINTS.hard * SERIES_ROUNDS}.` },
     ],
     instruction: `
       <div class="space-y-2">
@@ -137,7 +147,7 @@ export const games: Game[] = [
         <ul class="list-disc pl-5 text-sm text-left">
           <li><strong>Goal:</strong> Select the team that won the specific playoff series displayed.</li>
           <li><strong>Format:</strong> 5 rounds per game.</li>
-          <li><strong>Reward:</strong> 10 points per correct prediction on Easy, 20 on Medium, 40 on Hard. Up to 200 points.</li>
+          <li><strong>Reward:</strong> A correct prediction pays ${byLevel(SERIES_POINTS)}. Up to ${SERIES_POINTS.hard * SERIES_ROUNDS} points.</li>
         </ul>
         <p class="text-xs italic mt-2">Press 'Play' to begin the challenge!</p>
       </div>
@@ -147,11 +157,7 @@ export const games: Game[] = [
     urlPath: "/series-winner",
     pointsPerCorrect: SERIES_POINTS.medium,
     maxPoints: SERIES_POINTS.hard * SERIES_ROUNDS,
-    difficulties: [
-      { key: "easy", label: "Easy", points: SERIES_POINTS.easy },
-      { key: "medium", label: "Medium", points: SERIES_POINTS.medium },
-      { key: "hard", label: "Hard", points: SERIES_POINTS.hard },
-    ],
+    difficulties: levels(SERIES_POINTS),
     fetchData: (opts) => fetchGamePool("playoff", SERIES_ROUNDS, opts?.difficulty),
     handleError: handleErrorDefault,
   },
@@ -161,12 +167,12 @@ export const games: Game[] = [
     seoTitle: "Guess the NBA Logo: Team Logo Quiz",
     tag: "LOGOS",
     description: "Only real fans name every logo.",
-    seoDescription: "Name the NBA franchise behind each team logo. Five rounds, 10 points per correct answer. A free NBA logo quiz you can play right in your browser.",
+    seoDescription: `Name the NBA franchise behind each team logo. Five rounds, ${ANSWER_POINTS["name-logo"]} points per correct answer. A free NBA logo quiz you can play right in your browser.`,
     intro: "How sharp is your eye for NBA branding? Name the team behind the badge.",
     rules: [
       { n: "1", t: "A team logo appears each round." },
       { n: "2", t: "Type or pick the matching franchise." },
-      { n: "3", t: "5 rounds. 10 points per correct answer." },
+      { n: "3", t: `5 rounds. ${ANSWER_POINTS["name-logo"]} points per correct answer.` },
     ],
     instruction: `
       <div class="space-y-2">
@@ -174,7 +180,7 @@ export const games: Game[] = [
         <ul class="list-disc pl-5 text-sm text-left">
           <li><strong>Goal:</strong> Correctly identify the team name associated with the logo.</li>
           <li><strong>Format:</strong> 5 rounds per game.</li>
-          <li><strong>Reward:</strong> 10 points per correct answer.</li>
+          <li><strong>Reward:</strong> ${ANSWER_POINTS["name-logo"]} points per correct answer.</li>
         </ul>
         <p class="text-xs italic mt-2">Press 'Play' to begin the challenge!</p>
       </div>
@@ -182,8 +188,8 @@ export const games: Game[] = [
     loadingMessage: "Fetching logos...",
     backgroundImage: `url('${guessLogoBg.src}')`,
     urlPath: "/name-logo",
-    pointsPerCorrect: 10,
-    maxPoints: 50,
+    pointsPerCorrect: ANSWER_POINTS["name-logo"],
+    maxPoints: ANSWER_POINTS["name-logo"] * ANSWERS_PER_GAME,
     fetchData: () => fetchGamePool("name-logo", 5),
     handleError: handleErrorDefault,
   },
@@ -193,12 +199,12 @@ export const games: Game[] = [
     seoTitle: "NBA MVP Quiz: Guess the Award Winners",
     tag: "LEGENDS",
     description: "Every season had a king. Name him.",
-    seoDescription: "Name the NBA MVP, Finals MVP or other award winner for each season shown. Five seasons, 20 points per correct answer. A free NBA awards trivia quiz.",
+    seoDescription: `Name the NBA MVP, Finals MVP or other award winner for each season shown. Five seasons, ${ANSWER_POINTS["guess-mvps"]} points per correct answer. A free NBA awards trivia quiz.`,
     intro: "Legends collect the hardware. Recall who took each award, season by season.",
     rules: [
       { n: "1", t: "A season and an award: MVP, Finals MVP, Defensive Player, Rookie or Sixth Man." },
       { n: "2", t: "Choose the player who won it that year." },
-      { n: "3", t: "5 seasons. 20 points per correct answer." },
+      { n: "3", t: `5 seasons. ${ANSWER_POINTS["guess-mvps"]} points per correct answer.` },
     ],
     instruction: `
       <div class="space-y-2">
@@ -206,7 +212,7 @@ export const games: Game[] = [
         <ul class="list-disc pl-5 text-sm text-left">
           <li><strong>Goal:</strong> Select the player who won the award shown (MVP, Finals MVP, Defensive Player, Rookie of the Year or Sixth Man) for that season.</li>
           <li><strong>Format:</strong> 5 seasons per game.</li>
-          <li><strong>Reward:</strong> 20 points per correct answer.</li>
+          <li><strong>Reward:</strong> ${ANSWER_POINTS["guess-mvps"]} points per correct answer.</li>
         </ul>
         <p class="text-xs italic mt-2">Press 'Play' to begin the challenge!</p>
       </div>
@@ -214,8 +220,8 @@ export const games: Game[] = [
     loadingMessage: "Fetching seasons...",
     backgroundImage: `url('${mvpBg.src}')`,
     urlPath: "/guess-mvps",
-    pointsPerCorrect: 20,
-    maxPoints: 100,
+    pointsPerCorrect: ANSWER_POINTS["guess-mvps"],
+    maxPoints: ANSWER_POINTS["guess-mvps"] * ANSWERS_PER_GAME,
     fetchData: () => fetchGamePool("mvps", 5),
     handleError: handleErrorDefault,
   },
@@ -225,12 +231,12 @@ export const games: Game[] = [
     seoTitle: "NBA Starting Five Quiz: Guess the Lineup",
     tag: "LINEUPS",
     description: "Remember who actually started that night.",
-    seoDescription: "Fill in the real starting five of a historic NBA game, point guard to center. Three lives, 60 points per player, 300 for the lineup. Free NBA lineup trivia.",
+    seoDescription: `Fill in the real starting five of a historic NBA game, point guard to center. Three lives, ${ANSWER_POINTS["starting-five"]} points per player, ${ANSWER_POINTS["starting-five"] * ANSWERS_PER_GAME} for the lineup. Free NBA lineup trivia.`,
     intro: "Be the coach's memory.",
     rules: [
       { n: "1", t: "A real game and its winner are shown." },
       { n: "2", t: "Fill all 5 positions (PG, SG, SF, PF, C)." },
-      { n: "3", t: "3 lives. 60 points per player, 300 for the full lineup." },
+      { n: "3", t: `3 lives. ${ANSWER_POINTS["starting-five"]} points per player, ${ANSWER_POINTS["starting-five"] * ANSWERS_PER_GAME} for the full lineup.` },
     ],
     instruction: `
       <div class="space-y-2">
@@ -239,7 +245,7 @@ export const games: Game[] = [
           <li><strong>Goal:</strong> Fill in all 5 positions (PG, SG, SF, PF, C).</li>
           <li><strong>Lives:</strong> You have 3 lives. Each wrong guess costs 1 life.</li>
           <li><strong>High Stakes:</strong> Complete the full lineup to win the round.</li>
-          <li><strong>Reward:</strong> 60 points per player, 300 for a perfect completion.</li>
+          <li><strong>Reward:</strong> ${ANSWER_POINTS["starting-five"]} points per player, ${ANSWER_POINTS["starting-five"] * ANSWERS_PER_GAME} for a perfect completion.</li>
         </ul>
         <p class="text-xs italic mt-2">Press 'Play' to begin the challenge!</p>
       </div>
@@ -247,8 +253,8 @@ export const games: Game[] = [
     loadingMessage: "Fetching NBA game...",
     backgroundImage: `url('${startingFiveBg.src}')`,
     urlPath: "/starting-five",
-    pointsPerCorrect: 60,
-    maxPoints: 300,
+    pointsPerCorrect: ANSWER_POINTS["starting-five"],
+    maxPoints: ANSWER_POINTS["starting-five"] * ANSWERS_PER_GAME,
     roundsLabel: "1 lineup · 3 lives",
     fetchData: () => fetchGamePool("starting-five", 1),
     handleError: handleErrorDefault,
@@ -263,7 +269,7 @@ export const games: Game[] = [
     rules: [
       { n: "1", t: "Green = right letter & spot, yellow = wrong spot, gray = not in name." },
       { n: "2", t: "You have 5 attempts to solve it." },
-      { n: "3", t: "First-try solve scores a 500-point jackpot." },
+      { n: "3", t: `First-try solve scores a ${WORDLE_MAX}-point jackpot.` },
     ],
     instruction: `
       <div class="space-y-2">
@@ -271,8 +277,8 @@ export const games: Game[] = [
         <ul class="list-disc pl-5 text-sm text-left">
           <li><strong>Color Clues:</strong> Green (correct spot), Yellow (wrong spot), Gray (wrong letter).</li>
           <li><strong>Challenge:</strong> You have <strong>5 attempts</strong> to solve the puzzle.</li>
-          <li><strong>Jackpot:</strong> Guess correctly on the first try to win <strong>500 points</strong>!</li>
-          <li> For each wrong attempt you get a 100 points deduction.</li>
+          <li><strong>Jackpot:</strong> Guess correctly on the first try to win <strong>${WORDLE_MAX} points</strong>!</li>
+          <li> For each wrong attempt you get a ${WORDLE_SOLO_PER_GUESS} points deduction.</li>
         </ul>
          <p class="text-xs italic mt-2">Press 'Play' to begin the challenge!</p>
       </div>
@@ -280,8 +286,8 @@ export const games: Game[] = [
     loadingMessage: "Fetching NBA game...",
     backgroundImage: `url('${wordleBg.src}')`,
     urlPath: "/wordle",
-    pointsPerCorrect: 100,
-    maxPoints: 500,
+    pointsPerCorrect: WORDLE_SOLO_PER_GUESS,
+    maxPoints: WORDLE_MAX,
     // One play per day, server-gated — see src/utils/wordleDaily.ts. Unlike
     // every other single-player game, this is NOT a locally-sampled pool.
     roundsLabel: "Daily · 5 guesses",
@@ -299,7 +305,7 @@ export const games: Game[] = [
     rules: [
       { n: "1", t: "We asked 100 NBA fans a question. Their top answers are hidden on the board." },
       { n: "2", t: "Type answers to reveal them. 3 hearts. A miss costs one." },
-      { n: "3", t: "Clear the whole board for 200 points." },
+      { n: "3", t: `Clear the whole board for ${FAN_FAVORITES_MAX} points.` },
     ],
     instruction: `
       <div class="space-y-2">
@@ -307,7 +313,7 @@ export const games: Game[] = [
         <ul class="list-disc pl-5 text-sm text-left">
           <li><strong>Goal:</strong> Reveal every hidden answer on the survey board.</li>
           <li><strong>Lives:</strong> You have 3 hearts. A guess that's not on the board costs 1.</li>
-          <li><strong>Reward:</strong> Clear the whole board for 200 points.</li>
+          <li><strong>Reward:</strong> Clear the whole board for ${FAN_FAVORITES_MAX} points.</li>
         </ul>
         <p class="text-xs italic mt-2">Press 'Play' to begin the challenge!</p>
       </div>
@@ -316,7 +322,7 @@ export const games: Game[] = [
     backgroundImage: `url('${thumb_fan_favorites.src}')`,
     urlPath: "/fan-favorites",
     pointsPerCorrect: 50,
-    maxPoints: 200,
+    maxPoints: FAN_FAVORITES_MAX,
     roundsLabel: "1 survey",
     fetchData: () => fetchGamePool("fan-favorites", 1),
     handleError: handleErrorDefault,
@@ -396,7 +402,7 @@ export const games: Game[] = [
     rules: [
       { n: "1", t: "The first team stint is revealed: years, team, GP, PPG." },
       { n: "2", t: "Each wrong guess flips the next card. Guesses = number of teams." },
-      { n: "3", t: "Score = 200, minus 40 per wrong guess. Run out and it's 0." },
+      { n: "3", t: `Score = ${CAREER_PATH_MAX}, minus ${CAREER_PATH_COST} per wrong guess. Run out and it's 0.` },
     ],
     instruction: `
       <div class="space-y-2">
@@ -404,7 +410,7 @@ export const games: Game[] = [
         <ul class="list-disc pl-5 text-sm text-left">
           <li><strong>Goal:</strong> Name the player from as few revealed stints as possible.</li>
           <li><strong>Guesses:</strong> One per team on his path. Each miss flips a card.</li>
-          <li><strong>Reward:</strong> 200 points, −40 per wrong guess.</li>
+          <li><strong>Reward:</strong> ${CAREER_PATH_MAX} points, −${CAREER_PATH_COST} per wrong guess.</li>
         </ul>
         <p class="text-xs italic mt-2">Press 'Play' to begin the challenge!</p>
       </div>
@@ -412,8 +418,8 @@ export const games: Game[] = [
     loadingMessage: "Tracing the career path...",
     backgroundImage: `url('${thumb_career_path.src}')`,
     urlPath: "/career-path",
-    pointsPerCorrect: 40,
-    maxPoints: 200,
+    pointsPerCorrect: CAREER_PATH_COST,
+    maxPoints: CAREER_PATH_MAX,
     roundsLabel: "1 career",
     fetchData: () => fetchQuestion("career-path"),
     handleError: handleErrorDefault,
@@ -460,7 +466,7 @@ export const games: Game[] = [
     rules: [
       { n: "1", t: "Guess any player. Attributes come back green (exact) or yellow (close)." },
       { n: "2", t: "Every miss sharpens the photo. 8 guesses max." },
-      { n: "3", t: "Solve early: 250 points minus 30 per wrong guess." },
+      { n: "3", t: `Solve early: ${WHO_ARE_YA_MAX} points minus ${WHO_ARE_YA_COST} per wrong guess.` },
     ],
     instruction: `
       <div class="space-y-2">
@@ -468,7 +474,7 @@ export const games: Game[] = [
         <ul class="list-disc pl-5 text-sm text-left">
           <li><strong>Clues:</strong> Team, position, age, jersey, draft. Green exact, yellow close, arrows for direction.</li>
           <li><strong>Guesses:</strong> 8 attempts.</li>
-          <li><strong>Reward:</strong> 250 points, −30 per wrong guess.</li>
+          <li><strong>Reward:</strong> ${WHO_ARE_YA_MAX} points, −${WHO_ARE_YA_COST} per wrong guess.</li>
         </ul>
         <p class="text-xs italic mt-2">Press 'Play' to begin the challenge!</p>
       </div>
@@ -476,8 +482,8 @@ export const games: Game[] = [
     loadingMessage: "Blurring the mystery player...",
     backgroundImage: `url('${thumb_who_are_ya.src}')`,
     urlPath: "/who-are-ya",
-    pointsPerCorrect: 30,
-    maxPoints: 250,
+    pointsPerCorrect: WHO_ARE_YA_COST,
+    maxPoints: WHO_ARE_YA_MAX,
     roundsLabel: "1 player · 8 guesses",
     fetchData: () => fetchQuestion("who-are-ya"),
     handleError: handleErrorDefault,
@@ -525,7 +531,7 @@ export const games: Game[] = [
     rules: [
       { n: "1", t: "Guess any player. You get a similarity rank (#1 is the answer)." },
       { n: "2", t: "Franchise, era, position, draft and stats drive the similarity." },
-      { n: "3", t: "350 points, −10 per guess past your tenth." },
+      { n: "3", t: `${CONTEXTO_MAX} points, −${CONTEXTO_COST} per guess past your tenth.` },
     ],
     instruction: `
       <div class="space-y-2">
@@ -533,7 +539,7 @@ export const games: Game[] = [
         <ul class="list-disc pl-5 text-sm text-left">
           <li><strong>Goal:</strong> Reach rank #1, the secret player.</li>
           <li><strong>Guesses:</strong> Unlimited; the rank guides you closer.</li>
-          <li><strong>Reward:</strong> 350 points, −10 per guess after the tenth.</li>
+          <li><strong>Reward:</strong> ${CONTEXTO_MAX} points, −${CONTEXTO_COST} per guess after the tenth.</li>
         </ul>
         <p class="text-xs italic mt-2">Press 'Play' to begin the challenge!</p>
       </div>
@@ -541,8 +547,8 @@ export const games: Game[] = [
     loadingMessage: "Calibrating the radar...",
     backgroundImage: `url('${thumb_contexto.src}')`,
     urlPath: "/contexto",
-    pointsPerCorrect: 10,
-    maxPoints: 350,
+    pointsPerCorrect: CONTEXTO_COST,
+    maxPoints: CONTEXTO_MAX,
     // One play per Paris day, server-gated like Wordle — see src/utils/wordleDaily.ts.
     roundsLabel: "Daily puzzle",
     fetchData: () => playContextoDaily(),
@@ -654,7 +660,7 @@ export const games: Game[] = [
     rules: [
       { n: "1", t: "Ten hypothetical matchups between legendary teams from different eras." },
       { n: "2", t: "Tap the side you think wins. Your vote joins the live community split." },
-      { n: "3", t: "Side with the crowd for 10 points, go against it for 5. Skip a matchup for 0." },
+      { n: "3", t: `Side with the crowd for ${WWW_POINTS_MAJORITY} points, go against it for ${WWW_POINTS_MINORITY}. Skip a matchup for 0.` },
     ],
     instruction: `
       <div class="space-y-2">
@@ -662,7 +668,7 @@ export const games: Game[] = [
         <ul class="list-disc pl-5 text-sm text-left">
           <li><strong>Goal:</strong> Vote for the side you think wins each of the 10 matchups.</li>
           <li><strong>Split:</strong> After every vote you see how the community voted, live.</li>
-          <li><strong>Reward:</strong> 10 points when your side has at least as many votes as the other, 5 when it has fewer. Skips earn nothing. Up to 100.</li>
+          <li><strong>Reward:</strong> ${WWW_POINTS_MAJORITY} points when your side has at least as many votes as the other, ${WWW_POINTS_MINORITY} when it has fewer. Skips earn nothing. Up to ${WWW_MAX_POINTS}.</li>
         </ul>
         <p class="text-xs italic mt-2">Press 'Play' to begin the challenge!</p>
       </div>
@@ -670,8 +676,8 @@ export const games: Game[] = [
     loadingMessage: "Setting up the matchups...",
     backgroundImage: `url('${thumb_who_would_win.src}')`,
     urlPath: "/who-would-win",
-    pointsPerCorrect: 10,
-    maxPoints: 100,
+    pointsPerCorrect: WWW_POINTS_MAJORITY,
+    maxPoints: WWW_MAX_POINTS,
     roundsLabel: "10 matchups",
     fetchData: () => fetchGamePool("who-would-win", 10),
     handleError: handleErrorDefault,

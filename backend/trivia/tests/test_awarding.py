@@ -26,23 +26,18 @@ def _at(day):
 
 
 class CapTests(SimpleTestCase):
-    def test_every_public_game_has_its_own_ceiling(self):
-        self.assertEqual(awarding.cap_for("series-winner", "single"), 200)  # 5 rounds x 40 on Hard
-        self.assertEqual(awarding.cap_for("starting-five", "single"), 300)
-        self.assertEqual(awarding.cap_for("career-path", "single"), 200)
-        self.assertEqual(awarding.cap_for("wordle", "single"), 500)
-        self.assertEqual(awarding.cap_for("who-would-win", "single"), 100)
-        self.assertEqual(awarding.cap_for("tictactoe", "match"), 300)
+    # The numbers themselves are held to the scoring code by `npm run check:game-points`.
+    def test_solo_pays_up_to_the_games_own_ceiling(self):
+        for game, cap in awarding.GAME_MAX_POINTS.items():
+            self.assertGreater(cap, 0, game)
+            self.assertEqual(awarding.cap_for(game, "single"), cap, game)
+            self.assertEqual(awarding.clamp_score(game, "single", 10**9), cap, game)
 
-    def test_owner_adjusted_ceilings_2026_10_18(self):
-        adjusted = {"name-logo": 50, "starting-five": 300, "tictactoe": 300, "contexto": 350, "who-are-ya": 250}
-        for game, cap in adjusted.items():
-            for mode in ("single", "match"):
-                self.assertEqual(awarding.cap_for(game, mode), cap, (game, mode))
-        self.assertEqual(awarding.clamp_score("contexto", "match", 10**9), 350)
-
-    def test_online_wordle_pays_less(self):
-        self.assertEqual(awarding.cap_for("wordle", "match"), 200)
+    def test_online_uses_its_own_ceiling_only_where_there_is_one(self):
+        for game, cap in awarding.GAME_MAX_POINTS.items():
+            self.assertEqual(awarding.cap_for(game, "match"), awarding.MATCH_MAX_POINTS.get(game, cap), game)
+        self.assertLess(awarding.cap_for("wordle", "match"), awarding.cap_for("wordle", "single"))
+        self.assertLess(awarding.cap_for("tictactoe", "match"), awarding.cap_for("tictactoe", "single"))
 
     def test_unknown_game_gets_the_default(self):
         self.assertEqual(awarding.cap_for("not-a-game", "single"), awarding.DEFAULT_MAX_POINTS)

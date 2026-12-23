@@ -1,5 +1,7 @@
 # NBA Tic-Tac-Toe (tictactoe)
 
+**Points:** 10 easy, 20 medium, 40 hard per cell, one cell extra for a full board, 400 at most (online win 300, draw 180, loss 45).
+
 A 3x3 board: team criteria on the rows, one criterion per column ("CLAIM THREE IN A ROW"). A cell is claimed by
 naming a player who fits both its row and its column. Played solo and PvP. One of the most wanted games: the owner
 is optimizing it by difficulty (2026-10-25, `docs/superpowers/specs/2026-10-25-tictactoe-difficulty-design.md`).

@@ -1,5 +1,5 @@
 // Adapter: Guess the MVPs (src/Game Renderers/GuessMvps.tsx). 5 award seasons, one guess each through the autocomplete
-// + Confirm; right → "Correct! +20" (advance 1.5 s), wrong → "It was <winners>" (advance 1.8 s); the last round hands
+// + Confirm; right → "Correct! +N" (advance 1.5 s), wrong → "It was <winners>" (advance 1.8 s); the last round hands
 // over to the full-screen GameResult (allowlisted).
 //
 // Right answer: ctx.pool('mvps') (single player: captured HTTP JSON, capPool). The pool is `mvps`
@@ -10,6 +10,7 @@
 // + hook 0. Wrong guess: another row's winner.
 // Note: GuessMvps has no guard against a second submit in the same round (NameLogo has one); the adapter submits
 // exactly once per round.
+import { ANSWER_POINTS } from '../../../src/utils/gameScoring.ts';
 import { L } from '../lib/pagemap.mjs';
 import { answerFrom, fiberRound, nextTurn, roundLabel, shellIsOver, typeAndConfirm, wrongFrom } from './helpers.mjs';
 
@@ -47,7 +48,7 @@ export default {
   online: true,
   lives: null,
   timerMs: null,
-  pointsPerCorrect: 20,
+  pointsPerCorrect: ANSWER_POINTS['guess-mvps'],
   scenarios: {
     perfect: true,
     wrong: true,

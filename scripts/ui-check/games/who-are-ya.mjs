@@ -1,6 +1,6 @@
 // Adapter: Who Are Ya (src/Game Renderers/WhoAreYa.tsx). A blurred headshot of a mystery player, 8 guesses; every
 // guess must be a player from the shared names list (anything else, or a repeat, costs nothing and is not used here).
-// A miss adds a feedback row of chips and sharpens the photo; a right guess scores 250 − 30 × misses ("Correct! +N",
+// A miss adds a feedback row of chips and sharpens the photo; a right guess scores by its misses (whoAreYaScore) ("Correct! +N",
 // N varies, so the answer result carries `points`); the 8th miss scores 0. Wrong copy is "Not <guessed name>." (the
 // 8th too: the ordinary wrong copy, Rule 6.3). Ends in place: reveal card + EndSequence loader (1.5 s) → ScorePanel.
 //
@@ -17,6 +17,7 @@
 // documented .waya-silhouette--none from the first frame and makes no request, noPhotoFor), or (b) the mystery's own
 // headshot request failed at the connection level on the runner (cdn.nba.com / Commons, ctx.failedRequests): then
 // the silhouette is accepted, the blur is not checkable and a note metric says so (photoEndProblem).
+import { whoAreYaScore } from '../../../src/utils/gameScoring.ts';
 import { isRunnerNetworkFailure } from '../lib/fixtures.mjs';
 import { L } from '../lib/pagemap.mjs';
 import { answerFrom, capNames, capQuestions, fiberRound, lookupIds, nextTurn, normAnswer, pickGuessId, shellIsOver, typeAndConfirm } from './helpers.mjs';
@@ -86,7 +87,7 @@ export default {
   timerMs: null,
   pointsPerCorrect: null, // varies: the answer result carries `points`
   scenarios: {
-    perfect: true, // right first guess → 250
+    perfect: true, // right first guess
     wrong: true, // eight misses → the mystery is revealed, 0 points
     partial: true, // two misses, then the right player → 190
     timeout: 'no clock in Who Are Ya',
@@ -95,7 +96,7 @@ export default {
   },
 
   expectedScore(turns) {
-    return turns.some((t) => t.correct) ? 250 - 30 * turns.filter((t) => !t.correct).length : 0;
+    return turns.some((t) => t.correct) ? whoAreYaScore(turns.filter((t) => !t.correct).length) : 0;
   },
 
   async answer(page, ctx, { correct }) {
@@ -137,7 +138,7 @@ export default {
       st.tried.add(pick.id);
       guess = shown = pick.full_name;
     }
-    const points = correct ? 250 - 30 * st.wrong : null;
+    const points = correct ? whoAreYaScore(st.wrong) : null;
     if (!correct) st.wrong++;
     await typeAndConfirm(page, guess, { confirm: L(page, 'games.confirmGuess') });
     const next = await nextTurn(page, keyOf, st.key, shellIsOver, { timeout: 20_000 });

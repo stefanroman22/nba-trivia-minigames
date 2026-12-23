@@ -14,11 +14,12 @@
 // when the picked side has at least as many votes as the other, 5 when fewer, 10 when the tally failed (a network
 // fault never costs points), 0 for a skip. The driver asserts that sum on the ScorePanel, in the log-session body
 // and as `awarded`.
+import { WWW_POINTS_MAJORITY, WWW_POINTS_MINORITY } from '../../../src/utils/whoWouldWinPoints.ts';
 import { L } from '../lib/pagemap.mjs';
 import { nextTurn, shellIsOver } from './helpers.mjs';
 
 const TALLY = /\/trivia\/who-would-win\/tally\//;
-const MAJORITY = 10, MINORITY = 5; // WWW_POINTS_MAJORITY / WWW_POINTS_MINORITY
+const MAJORITY = WWW_POINTS_MAJORITY, MINORITY = WWW_POINTS_MINORITY;
 
 /** utils/whoWouldWinPoints.ts pointsFor, mirrored: choice 'a'|'b'|null, tally {a,b} | 'error'. */
 export function pointsFor(choice, tally) {

@@ -1,8 +1,10 @@
 # Fan Favorites (`fan-favorites`)
 
+**Points:** The share of answers found, of 200.
+
 The player reads "On {survey_date}, we asked 100 NBA fans to name..." plus the prompt and types answers.
 A listed answer reveals "+{count} fans said it"; anything else costs one of 3 hearts (a repeated wrong
-guess costs nothing). Score: round(200 × found / total).
+guess costs nothing).
 
 ## At a glance
 

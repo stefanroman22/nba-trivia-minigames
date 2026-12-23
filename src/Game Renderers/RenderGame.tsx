@@ -255,6 +255,7 @@ export const renderGame = ({
         <TicTacToe
           fallback={fallback}
           gameInfo={gameData as (GridConfig | TicTacToeQuestion)[]}
+          pointsPerCorrect={pointsPerCorrect}
           onGameEnd={onGameEnd}
           onPlayAgain={onPlayAgain}
           onClose={onClose}

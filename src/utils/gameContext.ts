@@ -6,8 +6,8 @@
 import type { Game } from "../types/types";
 import {
   CAREER_PATH_COST, CAREER_PATH_MAX, CAREER_PATH_MIN, CONTEXTO_COST, CONTEXTO_FREE_GUESSES, CONTEXTO_MAX, CONTEXTO_MIN,
-  FAN_FAVORITES_MAX, TTT_CELL_POINTS, TTT_CLEAR_BONUS, TTT_SOLO_MAX, WHO_ARE_YA_COST, WHO_ARE_YA_MAX,
-  WORDLE_ONLINE_PER_GUESS, WORDLE_SOLO_PER_GUESS, wordlePoints,
+  FAN_FAVORITES_MAX, TTT_CELLS, TTT_ONLINE, TTT_POINTS, WHO_ARE_YA_COST, WHO_ARE_YA_MAX,
+  WORDLE_ONLINE_PER_GUESS, WORDLE_SOLO_PER_GUESS, tttScore, wordlePoints,
 } from "./gameScoring";
 import { NOT_ONLINE, roomBounds } from "./roomSizes";
 import { WWW_MAX_POINTS, WWW_POINTS_MAJORITY, WWW_POINTS_MINORITY } from "./whoWouldWinPoints";
@@ -43,7 +43,7 @@ const HIDDEN: DifficultyContext = { status: "undecided", how: "The game is hidde
 
 export const GAME_CONTEXT: Record<string, GameContext> = {
   tictactoe: {
-    points: `${TTT_CELL_POINTS} per cell plus ${TTT_CLEAR_BONUS} for a full board, ${TTT_SOLO_MAX} at most`,
+    points: `${TTT_POINTS.easy} easy, ${TTT_POINTS.medium} medium, ${TTT_POINTS.hard} hard per cell, one cell extra for a full board, ${tttScore(TTT_CELLS, TTT_POINTS.hard)} at most (online win ${TTT_ONLINE.win}, draw ${TTT_ONLINE.draw}, loss ${TTT_ONLINE.loss})`,
     turns: true,
     question: "A 3 by 3 board: three teams by three facts",
     source: "Question bank. New boards come from the question writer.",

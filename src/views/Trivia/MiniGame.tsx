@@ -184,8 +184,8 @@ function MiniGame({ children }: { children?: ReactNode }) {
   // Games with difficulties: the level this run's board was dealt on, sent with its score (a pick
   // changed after Play must not relabel the finished game).
   const runDifficultyRef = useRef<Difficulty | undefined>(undefined);
-  // The most this run can pay (its level's, when levels pay differently), for "/ N" and "perfect" on the result.
-  const [runMaxPoints, setRunMaxPoints] = useState(0);
+  // What this run pays per right answer and at most: its level's points, when levels pay differently.
+  const [runPays, setRunPays] = useState({ each: 0, max: 0 });
   // The guesses the running daily board starts from: a resumed run's saved ones, else none.
   const [runGuesses, setRunGuesses] = useState<string[]>([]);
   const mountedRef = useRef(false);
@@ -363,7 +363,7 @@ function MiniGame({ children }: { children?: ReactNode }) {
         setRunDay(result.day);
         // The level fetchData dealt this board on (this press's pick, not the live switch).
         runDifficultyRef.current = game.difficulties ? difficulty : undefined;
-        setRunMaxPoints(levelPoints(game, difficulty)?.max ?? game.maxPoints);
+        setRunPays(levelPoints(game, difficulty) ?? { each: game.pointsPerCorrect, max: game.maxPoints });
         setRunGuesses(resume?.guesses ?? []);
       } else {
         game.handleError(result.error ?? { title: "Something went wrong", message: "Please try again." });
@@ -677,7 +677,7 @@ function MiniGame({ children }: { children?: ReactNode }) {
               {renderGame({
                 gameId: game?.id,
                 gameData,
-                pointsPerCorrect: game?.pointsPerCorrect,
+                pointsPerCorrect: runPays.each,
                 onGameEnd: (finalScore: number, opts?: { inPlace?: boolean; review?: AnswerReview }) => {
                   // A late end from another run (switched game, Play again) is dropped; the run that Close
                   // game just retired still gets its decided result awarded, below.
@@ -730,7 +730,7 @@ function MiniGame({ children }: { children?: ReactNode }) {
         );
       case "result":
         // Wordle and Contexto are once per day: Play again would only hit the daily lock, so their result offers Close game alone.
-        return <GameResult score={score} maxPoints={runMaxPoints} onPlayAgain={isDailyLockGame(gameId) ? undefined : handleStart} onClose={handleRestart} onReport={reportable ? openReport : undefined} onShare={onShareResult} shareLabel={shareLabel} />;
+        return <GameResult score={score} maxPoints={runPays.max} onPlayAgain={isDailyLockGame(gameId) ? undefined : handleStart} onClose={handleRestart} onReport={reportable ? openReport : undefined} onShare={onShareResult} shareLabel={shareLabel} />;
     }
   };
 

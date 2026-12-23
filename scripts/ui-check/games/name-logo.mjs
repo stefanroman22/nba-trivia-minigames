@@ -1,5 +1,5 @@
 // Adapter: Name the NBA Club (src/Game Renderers/NameLogo.tsx). 5 rounds, one guess per round through the
-// autocomplete + Confirm; a right guess shows "Correct! +10" and advances after 1.5 s, a wrong one shows
+// autocomplete + Confirm; a right guess shows "Correct! +N" and advances after 1.5 s, a wrong one shows
 // "It was the <team>" and advances after 1.8 s; the last round hands over to the full-screen GameResult
 // (allowlisted).
 //
@@ -8,6 +8,7 @@
 // image: `/logos/scrambled/<team_id>.webp` (constants/teamLogos.ts scrambledLogoUrl) for the 30 current
 // franchises, else the row's own `logo` URL. Fallback: fiber — NameLogo props `seriesList` + hook 0.
 // Wrong guess: another franchise from the same pool. NameLogo ignores a second submit in a round (advanceTimer).
+import { ANSWER_POINTS } from '../../../src/utils/gameScoring.ts';
 import { L } from '../lib/pagemap.mjs';
 import { answerFrom, fiberRound, nextTurn, roundLabel, shellIsOver, typeAndConfirm, wrongFrom } from './helpers.mjs';
 
@@ -28,7 +29,7 @@ export default {
   online: true,
   lives: null,
   timerMs: null,
-  pointsPerCorrect: 10,
+  pointsPerCorrect: ANSWER_POINTS['name-logo'],
   scenarios: {
     perfect: true,
     wrong: true,

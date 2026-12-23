@@ -1,7 +1,9 @@
 # Guess the MVP (`guess-mvps`, pool `mvps`) — record-based, not written
 
+**Points:** 20 per right answer, 100 at most.
+
 One round = one award season: "Who was the Sixth Man of the Year in 2025-26?" over five awards (MVP,
-Finals MVP, DPOY, ROY, 6MOY). 20 points.
+Finals MVP, DPOY, ROY, 6MOY).
 
 ## Can the writer add questions? No.
 

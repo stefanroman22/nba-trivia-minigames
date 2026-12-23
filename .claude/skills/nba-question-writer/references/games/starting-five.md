@@ -1,7 +1,9 @@
 # Starting Five (`starting-five`) — record-based, not written
 
+**Points:** 60 per right answer, 300 at most.
+
 One round = one game's winning starting lineup (2 guards, 2 forwards, 1 center); the player names each
-starter. 60 points per player, 300 at most.
+starter.
 
 ## Can the writer add questions? Not by hand.
 

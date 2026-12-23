@@ -1,5 +1,7 @@
 # NBA Wordle (`wordle`) — record-based, not written
 
+**Points:** 500 on the first try, 100 less per extra try (online 200, 40 less).
+
 Guess a 5-letter player surname. Solo: one word per Paris day (`pick_daily_wordle`, 23:00 UTC). Online: a
 random word.
 

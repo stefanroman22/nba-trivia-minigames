@@ -21,11 +21,10 @@
 // another player is still typed); the secret is typed only when pickGuessId(resolveIds(text), secret) is the secret.
 // Misses are players ranked 20 / 80 / 400 / 5 … in the ranking whose name resolves to exactly themselves (never an ambiguous
 // name, so a miss can not turn into the secret or a namesake); never repeated.
+import { contextoScore } from '../../../src/utils/gameScoring.ts';
 import { L } from '../lib/pagemap.mjs';
 import { answerFrom, capNames, fiberRound, lookupIds, nextTurn, normAnswer, payloads, pickGuessId, shellIsOver, typeAndConfirm } from './helpers.mjs';
 
-const MAX_SCORE = 350; // src/utils/gameScoring.ts contextoScore
-const scoreFor = (guesses) => Math.max(100, MAX_SCORE - 10 * Math.max(0, guesses - 10));
 const bucket = (rank) => (rank <= 25 ? 'good' : rank <= 100 ? 'brand' : 'bad');
 /** Ranks the misses aim for (clamped to the pool): one per colour bucket first. */
 const TARGETS = [20, 80, 400, 5, 150, 40, 700, 10, 250, 60];
@@ -74,7 +73,7 @@ export default {
   labels: { giveup: 'four misses, then give up (the secret is revealed)', partial: 'three misses, then the secret' },
 
   expectedScore(turns) {
-    return turns.some((t) => t.correct) ? scoreFor(turns.length) : 0;
+    return turns.some((t) => t.correct) ? contextoScore(turns.length) : 0;
   },
 
   async answer(page, ctx, { correct }) {
@@ -120,7 +119,7 @@ export default {
     const next = await nextTurn(page, keyOf, st.key, shellIsOver, { timeout: 20_000 });
     st.key = next.key;
     return correct
-      ? { over: next.over, truth: `Got it in ${st.guesses}! +${scoreFor(st.guesses)}`, meta: { bucket: 'good' } }
+      ? { over: next.over, truth: `Got it in ${st.guesses}! +${contextoScore(st.guesses)}`, meta: { bucket: 'good' } }
       : { over: next.over, truth: `#${rank}`, meta: { bucket: bucket(rank) } };
   },
 

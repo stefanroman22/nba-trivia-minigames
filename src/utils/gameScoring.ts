@@ -1,13 +1,21 @@
 // Pure scoring rules shared by the renderers — type imports only, so scripts/test-game-scoring.mjs can load it
 // under `node --experimental-strip-types`. The backend caps each game at the same maxima
-// (backend/trivia/awarding.py GAME_MAX_POINTS). Every other place that states a game's points is listed in the
-// game-points skill (.claude/skills/game-points) and checked by `npm run check:game-points` (lint).
+// (backend/trivia/awarding.py GAME_MAX_POINTS).
+//
+// Change a game's points HERE and nowhere else. The texts players read are computed from these numbers
+// (utils/GameUtils.tsx, utils/gameContext.ts); `npm run points:sync` rewrites the copies that cannot be (the server
+// caps, the guides), and runs by itself after an edit made with Claude Code; `npm run check:game-points` (lint)
+// fails when a place still disagrees. See the game-points skill.
 import type { Difficulty, Game } from "../types/types";
 
 /** Guess the Series Winner: points per right pick, by the level of the series (utils/seriesDifficulty.ts). Solo
  *  deals one level a game; an online round mixes levels, and each series pays its own. */
 export const SERIES_POINTS: Record<Difficulty, number> = { easy: 10, medium: 20, hard: 40 };
 export const SERIES_ROUNDS = 5;
+
+/** Games that pay a fixed number per right answer and ask five a game. */
+export const ANSWER_POINTS = { "name-logo": 10, "guess-mvps": 20, "starting-five": 60 };
+export const ANSWERS_PER_GAME = 5;
 
 /** What a game pays on one level: per right answer and for a perfect game. Null when its levels all pay the same. */
 export function levelPoints(game: Pick<Game, "maxPoints" | "difficulties"> | undefined, level: Difficulty): { each: number; max: number } | null {
@@ -46,11 +54,14 @@ export function wordlePoints(attemptIndex: number, multiplayer: boolean): number
   return (WORDLE_MAX_GUESSES - attemptIndex) * (multiplayer ? WORDLE_ONLINE_PER_GUESS : WORDLE_SOLO_PER_GUESS);
 }
 
-/** Tic-Tac-Toe solo: per claimed cell, plus a bonus for clearing the board. Online scores are fixed by
- *  the relay (turnGames.js). */
-export const TTT_CELL_POINTS = 30;
-export const TTT_CLEAR_BONUS = 30;
-export const TTT_SOLO_MAX = 9 * TTT_CELL_POINTS + TTT_CLEAR_BONUS;
+/** Tic-Tac-Toe solo: points per claimed cell by the level played; a cleared board pays one cell extra. */
+export const TTT_POINTS: Record<Difficulty, number> = { easy: 10, medium: 20, hard: 40 };
+export const TTT_CELLS = 9;
+export function tttScore(cells: number, perCell: number): number {
+  return perCell * (cells + (cells === TTT_CELLS ? 1 : 0));
+}
+/** The online duel, on any level: fixed by the relay (multiplayer_server/src/turnGames.js), repeated here for the texts. */
+export const TTT_ONLINE = { win: 300, draw: 180, loss: 45 };
 
 /** LeContexto: 350 through the tenth guess, minus 10 per guess after it, floor 100. */
 export const CONTEXTO_MAX = 350;
