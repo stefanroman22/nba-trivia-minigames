@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T17:06:09.098Z",
+  "updatedAt": "2026-12-23T17:06:18.831Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1367,6 +1367,25 @@
       "model": "",
       "createdAt": "2026-12-23T16:43:40.669Z",
       "updatedAt": "2026-12-23T16:43:40.669Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261223-online-play-start-game-does-nothing-on",
+      "title": "Online play: Start game does nothing on the first device after the account opens on a second one",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "multiplayer",
+      "difficulty": "",
+      "target": "dev",
+      "source": "pipeline: t-20261223-online-play-tests-the-edge-cases-lost",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-23T17:06:18.831Z",
+      "updatedAt": "2026-12-23T17:06:18.831Z",
       "doneAt": ""
     },
     {
