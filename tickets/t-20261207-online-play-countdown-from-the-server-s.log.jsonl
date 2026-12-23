@@ -10,3 +10,4 @@
 {"at":"2026-12-23T14:08:25.210Z","by":"pipeline","kind":"comment","text":"In progress: code review found one major (a late-delivered turn state shows too much time). Fix round, then all gates again."}
 {"at":"2026-12-23T14:20:57.289Z","by":"pipeline","kind":"comment","text":"In progress: clock fix in, verify and QA passed again. Re-checking in two browsers and re-reviewing."}
 {"at":"2026-12-23T14:21:51.232Z","by":"pipeline","kind":"comment","text":"↩️ previous run died before finishing this card — back in To Do"}
+{"at":"2026-12-23T14:27:12.555Z","by":"pipeline","kind":"comment","text":"In progress: reviews clean (no blocker or major). In owner review."}
