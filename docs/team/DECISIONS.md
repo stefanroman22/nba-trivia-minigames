@@ -1604,3 +1604,21 @@ Context: new ui-check MP-* and LC-ROOMS checks only; they drive the relay but mo
 Weighed: needsDesignRound false vs true (multi-area: backend test tooling plus multiplayer).
 Decision: false; areas multiplayer only, standard, risk low, opus, sonnet plan. The card numbers its gaps and follows existing spec patterns.
 Consequences: test-only checker work is one area; a needed product or relay change is its own ticket.
+
+## 2026-12-23 — Design: how a broken release is taken off `main` (t-20261223-a-failed-check-after-a-release-restore)
+Context: after a release fails a check that stops players, the site must be back on the last good version within
+minutes; `main` requires `security/pr-scan` on every commit, history is never rewritten, and dev must keep the work.
+Decision 1, the mechanism: one new commit on `main` with the last good release's tree, pushed fast-forward through the
+security gate branch. Alternative: Vercel instant rollback. It lost because it needs a new token, does not cover the
+relay, cannot be rehearsed without production, and on the free plan reaches only the previous deployment. It is
+better in one way, named as the follow-up: git stays untouched, so the fix would be a plain hotfix.
+Decision 2, dev: the restore commit is merged into `dev` at once by a merge that keeps dev's tree. Alternative: leave the
+restore off dev until the fix ships (then restore and reapply cancel out and the back-merge is the fix alone). It lost
+because in that window any other back-merge removes the work from dev, and the promote job's merge fallback drops it
+on `main`, both without a conflict.
+Decision 3, the fix after a restore: `main` + a reapply commit + the fix, through the existing Target = main flow, so
+the gates judge the release and the fix together.
+Consequences: `promote-gate.mjs` reads the keep-merge as the owner's, so after a restore the next promotion is his by
+hand; the fix's back-merge can conflict where waiting dev work changed the release's lines (loud, the existing
+"back-merge failed" path); a release with a non-additive migration, a `.github/` change or a moved `main` is not
+restored and goes straight to the fix.
