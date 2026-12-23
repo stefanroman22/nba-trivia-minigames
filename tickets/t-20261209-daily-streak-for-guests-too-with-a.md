@@ -1,7 +1,7 @@
 ---
 id: "t-20261209-daily-streak-for-guests-too-with-a"
 title: "Daily streak for guests too, with a 'still open today' line on the home page"
-status: "In progress"
+status: "QA"
 priority: "P1"
 category: "fullstack"
 difficulty: ""
@@ -10,11 +10,11 @@ source: "marketing proposal P-01"
 needsOwner: false
 paused: false
 attempts: 0
-branch: "review/daily-streak-for-guests-too"
-commit: ""
+branch: "team/daily-streak-for-guests-too"
+commit: "aa1dd2cd5426d6da787025592c3863aeb273b653"
 model: "owner-approved held card · rebase"
 createdAt: "2026-12-09T01:09:26.569Z"
-updatedAt: "2026-12-23T14:03:00.461Z"
+updatedAt: "2026-12-23T14:06:45.499Z"
 doneAt: ""
 ---
 ## Goal
