@@ -5,11 +5,15 @@
   "division": "team",
   "title": "Fan Favorites: count only answers on the board, and record the new counts",
   "why": "Is this new row 6d in docs/legal/RECORD_OF_PROCESSING.md OK as written? \"Fan Favorites answer counts: how often each answer was logged as correct on a question (game, question ID, answer text, count); no user link | Subjects: None: anonymous counts, no user link | Purpose: Fan Favorites board standings | Lawful basis: n/a | Visible to: Operator; the boards show percentages | Retention: Kept without limit | Postgres (CorrectAnswerStats)\". Options: (A) yes, ship it as written. This is what I recommend: in normal play the game only stores the board's own answer text, never what the player typed.…",
-  "look": "branch review/fan-favorites-count-only",
+  "look": "branch review/fan-favorites-count-only · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/fan-favorites-count-only",
   "askedAt": "2026-12-23T12:57:37.609Z",
-  "updatedAt": "2026-12-23T12:57:37.609Z",
+  "updatedAt": "2026-12-23T12:57:39.606Z",
   "state": "open",
   "answer": null,
   "priority": "P2",
-  "category": "backend"
+  "category": "backend",
+  "did": "live_standings (backend/trivia/utils/fan_favorites.py) now counts only logged answers that exactly match an answer on the question's board, filtering before the total, so both the 500 threshold and the percentages use on-board guesses; stored rows are untouched and _correct_counts is unchanged. Docstrings say so. Added two tests to LiveStandingsRollupTests (both failed against the unchanged util, pass now). Added row 6d for CorrectAnswerStats to docs/legal/RECORD_OF_PROCESSING.md. Checks: (1) off-board vs on-board test: pass; (2) grep -n CorrectAnswerStats docs/legal/RECORD_OF_PROCESSING.md: one line (19); (3) off-board rows, rolled up and raw, do not count toward 500: pass; (4) test trivia.tests.test_fan_favorites trivia.tests.test_rollup with DATABASE_URL empty: 56 tests OK. Also ran test_questions_editorial and test_publish_v3: 77 tests OK. Full suite, manage.py check and the QA route assertion not run (gate 1 / gate 2).",
+  "open": [],
+  "branch": "review/fan-favorites-count-only",
+  "rounds": 1
 }
