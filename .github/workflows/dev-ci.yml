@@ -19,6 +19,11 @@ on:
         description: "Set only by auto-promote.yml: the dev commit the owner gate cleared. Leave empty to promote by hand."
         required: false
         default: ""
+      ignore_deploy_limit:
+        description: "Promote even when the Vercel deployment check stops the release. By hand only: ignored with auto_sha."
+        type: boolean
+        required: false
+        default: false
 
 # A promotion (dispatch) has its own group and is never cancelled: its security gate can run long, and a push to dev
 # must not kill it halfway through an auto-fix. Pushes and PRs still cancel their own older runs.
@@ -149,12 +154,33 @@ jobs:
             seo-gate/**/digest.md
             seo-gate/**/onpage-summary.md
 
+  # A release needs one Vercel deployment in each of the two projects. When the day's deployments are nearly used up, or
+  # Vercel already refuses them, stop here: before the PR, the security gate and the push (docs/DEPLOYMENT.md, "Which
+  # branches deploy"). A promotion always takes the branch dev, whatever ref the workflow was started from.
+  deploy-budget:
+    name: Vercel deployments left for a release?
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_BUDGET_OVERRIDE: ${{ inputs.auto_sha == '' && inputs.ignore_deploy_limit }}
+        run: node scripts/team/deploy-budget.mjs --sha dev --sha main
+
   # main requires the commit status security/pr-scan on every commit pushed to it (a ruleset, docs/security/README.md),
   # so a promotion goes PR → security gate → push: the PR gives the scan a place to comment, the gate (security.yml's
   # PR mode) scans dev's diff against main and may auto-fix dev, and the push below promotes exactly the scanned commit.
   promote-pr:
     name: Promotion PR dev → main
-    needs: [lint, security]
+    needs: [lint, security, deploy-budget]
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
@@ -253,6 +279,13 @@ jobs:
           { echo "### Owner gate, checked again before the push"; echo '```json'; cat "$RUNNER_TEMP/gate.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           [ "$(jq -r .eligible "$RUNNER_TEMP/gate.json")" = "true" ] || { echo "::error::the owner gate does not clear ${SCANNED:0:7} for production"; exit 1; }
           git worktree remove --force "$RUNNER_TEMP/main-gate"
+      # the security gate above can run long, and deployments go on meanwhile
+      - name: Vercel deployments still left for the release?
+        env:
+          SCANNED: ${{ needs.security-gate.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_BUDGET_OVERRIDE: ${{ inputs.auto_sha == '' && inputs.ignore_deploy_limit }}
+        run: node scripts/team/deploy-budget.mjs --sha "$SCANNED" --sha main
       - name: Merge dev into main and push
         env:
           SCANNED: ${{ needs.security-gate.outputs.sha }}

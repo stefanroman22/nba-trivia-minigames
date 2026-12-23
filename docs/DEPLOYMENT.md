@@ -69,11 +69,64 @@ set `VITE_SOCKET_URL` on the frontend (+ `API_BASE_URL`/`CORS_ORIGINS` on the ho
 | Service | Trigger | Notes |
 |---|---|---|
 | Frontend | push to `main` → production; push to `dev` → dev alias | Vercel git integration; `vercel.json` selects the Next.js preset |
-| Django API | push to `main` → production; other pushes → preview builds | Vercel git integration with Root Directory `backend` (verified 2026-10-15: deploys in lockstep with the frontend on every push, alias `backend-git-main-…`, runs as a PR check) |
+| Django API | push to `main` → production; push to `dev` → a build that serves nobody (the dev site uses the production backend) | Vercel git integration with Root Directory `backend` (verified 2026-10-15: deploys in lockstep with the frontend, alias `backend-git-main-…`, runs as a PR check) |
 | Multiplayer | push to `main` that changes `multiplayer_server/` → production, after the frontend (`.github/workflows/relay-deploy.yml`, since 2026-10-25); by hand: `cd multiplayer_server && railway up`, or run the workflow | Railway, not git-connected: the workflow runs `railway up` with the project token secret `RAILWAY_TOKEN`; env vars set with `railway variable set` |
 
 So a push to `main` — the manual dev→main promotion, or a checker hotfix shipped with `Target = main` —
 deploys the frontend AND the backend to production. A push to `main` that changes `multiplayer_server/**` deploys the relay through `relay-deploy.yml`, except a push made with `GITHUB_TOKEN` (the dev-ci promotion): after a promotion, dispatch it by hand (`gh workflow run relay-deploy.yml --ref main`).
+
+### Which branches deploy, and why
+
+| Branch | Vercel deployments per push | Why |
+|---|---|---|
+| `main` | 2 (`nba-minigames` and `backend`), whatever changed | production |
+| `dev` | 2, whatever changed | the dev site, and proof that both projects build before a promotion |
+| every other branch (`review/*`, `claude/*`, `team/*`, …) | 0 | the Hobby plan allows 100 deployments a day for the whole account ([limits](https://vercel.com/docs/limits)). On 2026-12-23 working branches used them up and nothing could be released |
+
+The rule is `git.deploymentEnabled` in `vercel.json` and `backend/vercel.json`: `{ "**": false, "main": true, "dev": true }`.
+The keys are minimatch patterns (`**`, because `*` does not match a name with a slash), and a branch that
+matches several rules deploys when one of them is true
+([Vercel docs](https://vercel.com/docs/project-configuration/git-configuration)). Vercel reads the file from
+the pushed commit, so **a branch cut before this change keeps costing two deployments per push until it takes
+the change from `dev`** (a hotfix branch is cut from `main`, so for those the change must be on `main` first). The state branches switch deployments off in their own commits. To look at a working
+branch, run it on localhost; nothing in the workflows or scripts uses a preview of one.
+
+**Why `dev` is not filtered by what changed.** An `ignoreCommand` would save nothing: "Canceled builds are
+counted as full deployments as they execute a build command in the build step"
+([Vercel docs](https://vercel.com/docs/project-configuration/project-settings)). 2026-12-23 shows the same: 63 of
+that day's 110 deployments were "Canceled by Ignored Build Step", and the limit was reached. (That step is
+not in this repository, so it is a setting of the two Vercel projects. That day it cancelled only working
+branches, never a push to `main`.) Vercel's automatic skip of unchanged monorepo projects needs JavaScript
+workspaces, which `backend/` is not. Neither `vercel.json` may get an `ignoreCommand`: on `main` it could skip half a release.
+
+**Acceptance, before a change of the `git` block goes to `main`.** A branch that is switched off by mistake
+fails silently: no deployment and no error. So once the change is on `dev`, its commit must show both
+`Vercel – nba-minigames` and `Vercel – backend` with state `success` and the description "Deployment has
+completed". A missing status is a fail, and so is "Canceled by Ignored Build Step", which also reads `success`.
+Promote only then, and check the same two, state and description, on the `main` commit afterwards:
+
+```bash
+gh api repos/stefanroman22/nba-trivia-minigames/commits/dev/statuses --jq '.[] | select(.context | startswith("Vercel")) | [.context, .state, .description] | @tsv'
+```
+
+**The check before a release** (`scripts/team/deploy-budget.mjs`: in `dev-ci.yml` before the promotion PR and
+again right before the push to `main`, and in `auto-promote.yml`). It stops the release with one plain line,
+also in the run's summary, before anything is pushed to `main`, when:
+- about 90 deployments or more were made in the last 24 hours. The limit is 100 a day; counting a rolling 24
+  hours is an estimate, not Vercel's own measure, and stopping at 90 is our choice. It only stops releases:
+  pushes to `dev` go on using deployments; or
+- Vercel refused `dev` or `main` ("rate limited") less than 24 hours ago, and its last answer for that project,
+  on any commit, is still a refusal. One deployment accepted in between does not count: at the limit Vercel
+  frees single slots and refuses again; or
+- GitHub could not be read, after retries.
+
+It counts the Vercel statuses on every commit pushed in the last 24 hours, cancelled builds included. The
+limit is per account, and it does not see the account's other projects, the `vercel` CLI (game data, photo
+moderation) or a redeploy from the dashboard. After a stop, start the promotion again later, or go ahead anyway
+by hand: `gh workflow run dev-ci.yml --ref dev -f ignore_deploy_limit=true`. Use `ignore_deploy_limit` only when the
+owner asks for it in the conversation: overriding while Vercel is refusing moves `main` without deploying it. An automatic promotion cannot
+override it and is not retried by itself: the next green push to `dev` asks again, or promote by hand. A hotfix merged straight into `main` does not pass this
+check, so run it first: `GH_TOKEN=$(gh auth token) GITHUB_REPOSITORY=stefanroman22/nba-trivia-minigames node scripts/team/deploy-budget.mjs --sha main`.
 
 A manual CLI deploy uploads the **local working tree**, not a commit — such deployments show
 `gitDirty: 1` and can silently pin production to code matching no branch. Production once ran a
@@ -90,8 +143,9 @@ Verify the Root Directory takes effect before trusting production to it:
 
 1. Set Root Directory to `backend` (Settings → Build and Deployment) and save.
 2. `cd backend && vercel git connect https://github.com/stefanroman22/nba-trivia-minigames`
-3. Push a throwaway branch (not `main`, which deploys to production). Any other branch produces a
-   preview build only; dev→main promotion is manual (`gh workflow run dev-ci.yml`), never automatic.
+3. Push a throwaway branch (not `main`, which deploys to production) whose own commit removes the `git`
+   block from `backend/vercel.json`: without that a working branch builds nothing. If the build is
+   "Canceled by Ignored Build Step", the project's own setting stopped it (above). Delete the branch afterwards.
 4. Read that build's log. It must clone and run `pip`/`manage.py migrate`. If it says
    `Removed N ignored files` listing `/backend/...`, or installs npm packages, the Root
    Directory is not applied — `vercel git disconnect` immediately.

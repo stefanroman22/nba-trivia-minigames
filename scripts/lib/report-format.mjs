@@ -69,7 +69,7 @@ export function reportText(r) {
   if (r.otherMain) lines.push(`Also on main: ${plural(r.otherMain, "commit")} from sessions or promotions.`);
   if (dev.length) {
     const p = r.promote || {};
-    lines.push(`On dev, not in production yet (${dev.length})${p.eligible ? ": cleared, the promotion is running or queued" : p.why ? `: waiting, ${p.why}` : ""}:`);
+    lines.push(`On dev, not in production yet (${dev.length})${p.eligible ? ": cleared, it promotes by itself unless the Auto-promote or promotion run on GitHub was stopped" : p.why ? `: waiting, ${p.why}` : ""}:`);
     lines.push(...listed(dev, (d) => `- ${d.title}`));
   }
   lines.push("");

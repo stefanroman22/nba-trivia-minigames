@@ -23,6 +23,8 @@ Pre-flight:
 1. Trigger it (`gh workflow run dev-ci.yml --ref dev`, then `gh run list --workflow dev-ci.yml` / `gh run
    watch <id>`) or confirm the owner already ran it. `main` deploys the frontend AND the backend
    Vercel projects. `--ref dev` makes dev's promote job (with the security gate) run.
+   Use its input `ignore_deploy_limit` only when the owner asks for it in the conversation: overriding while Vercel is
+   refusing moves `main` without deploying it.
 2. Watch both production deployments to READY (Vercel MCP `list_deployments` / `get_deployment`,
    `get_deployment_build_logs` on failure). The backend build runs `manage.py migrate` — read it.
 3. Verify production, not just the build: fetch https://swishquest.com and the routes

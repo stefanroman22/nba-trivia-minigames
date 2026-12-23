@@ -32,6 +32,7 @@ jobs:
     permissions:
       contents: read
       actions: write # dispatch dev-ci.yml
+      statuses: read # deploy-budget.mjs
     steps:
       - uses: actions/checkout@v5
         with:
@@ -54,8 +55,25 @@ jobs:
           [ "$(git rev-parse origin/dev)" = "$CHECKED" ] || no "dev moved past ${CHECKED:0:7}: the newer push decides"
           node scripts/team/promote-gate.mjs --base origin/main --head "$CHECKED" --github-output | tee gate.json
           { echo "### Auto-promote gate"; echo '```json'; cat gate.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - name: Start the promotion of exactly that commit
+      # Like the gate's "no", a stop (exit 1) keeps the run green and dispatches nothing. Any exit but 0 is named in a
+      # warning and in the summary, because a crash of node exits 1 too; an exit other than 1 also fails the run.
+      - name: Vercel deployments left for a release?
+        id: budget
         if: steps.gate.outputs.eligible == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECKED: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          [ -f scripts/team/deploy-budget.mjs ] || { echo "the deployment check is not on main yet: skipped"; exit 0; }
+          rc=0; node scripts/team/deploy-budget.mjs --sha "$CHECKED" --sha main || rc=$?
+          [ "$rc" -ne 0 ] || exit 0
+          echo "stopped=true" >> "$GITHUB_OUTPUT"
+          msg="No promotion was dispatched for ${CHECKED:0:7}: the Vercel deployment check exited with code $rc."
+          echo "::warning::$msg"
+          echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+          [ "$rc" -eq 1 ] || exit "$rc"
+      - name: Start the promotion of exactly that commit
+        if: steps.gate.outputs.eligible == 'true' && steps.budget.outputs.stopped != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           CHECKED: ${{ github.event.workflow_run.head_sha }}

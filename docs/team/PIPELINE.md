@@ -604,7 +604,8 @@ proves nothing by itself. `stamp` refuses a commit that already carries a hand-t
 **Hold** (`scripts/team/hold.mjs`). The work is committed and pushed to the branch `review/<slug>`
 (never to `dev`), and in one board write the ticket's log gets the hold line, the ticket goes to QA with
 `needsOwner: true` and that branch, and an inbox item opens with why, what is open and a compare link.
-Vercel builds a preview for the branch; the link is on the branch's latest commit in GitHub. The next
+`review/<slug>` gets no Vercel preview (only `main` and `dev` deploy, docs/DEPLOYMENT.md): the compare link is
+what he gets, and a live look is localhost, or `dev` after shipping. The next
 report session (or the run's own last message) shows it to him; he answers in that chat:
 - the option that adds an exact text the item offered → `approved` with a note that starts `With the offered text:`.
   Only then does intake set `held.offered`, and only then one build adds that text, word for word, before every gate,
@@ -645,6 +646,9 @@ nothing itself is skipped; a merge with its own changes (a conflict resolution, 
 If everything is cleared it dispatches the normal promotion with the commit it checked (`auto_sha`): PR,
 security gate, push to `main`, tickets to Done, then one run of the production probes five minutes later.
 If not, nothing happens and the next report says what is waiting and why.
+- Before the dispatch, before the promotion PR and again before the push to `main`, `scripts/team/deploy-budget.mjs` stops the release when
+  Vercel's daily deployments are nearly used up or already refused (docs/DEPLOYMENT.md). A stopped automatic
+  promotion is not retried by itself.
 - The promotion pushes only that commit. If `dev` moved in the meantime (a session PR, a security
   auto-fix), the promote job stops and Stefan promotes by hand. The gate runs once more, with main's copy,
   on the commit about to be pushed.
