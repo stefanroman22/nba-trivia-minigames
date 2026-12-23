@@ -1,0 +1,15 @@
+{
+  "id": "i-20261223-difficulty-t4-code-part-question-levels",
+  "kind": "held",
+  "ticket": "t-20261207-difficulty-t4-code-part-question-levels",
+  "division": "team",
+  "title": "Difficulty T4 (code part): question levels in the index for any question game",
+  "why": "Ready, but it changes the publisher (game data), so it needs your OK. Nothing changes on screen; Tic-Tac-Toe deals the level you picked. Note: after you promote it, the next Saturday publish puts the level list live by itself, no extra step. (a) Yes: ship to dev. (b) Keep it held.",
+  "look": "branch review/difficulty-t4-code-part",
+  "askedAt": "2026-12-23T13:25:28.590Z",
+  "updatedAt": "2026-12-23T13:25:28.590Z",
+  "state": "open",
+  "answer": null,
+  "priority": "P2",
+  "category": "backend"
+}
