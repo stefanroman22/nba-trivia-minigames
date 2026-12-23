@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T13:02:43.449Z",
+  "updatedAt": "2026-12-23T13:02:45.529Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1063,6 +1063,25 @@
       "model": "",
       "createdAt": "2026-12-23T13:02:43.449Z",
       "updatedAt": "2026-12-23T13:02:43.449Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261223-online-play-tests-the-edge-cases-lost",
+      "title": "Online play tests: the edge cases (lost connection, two tabs, 3+ players, host leaves)",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "multiplayer",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-23",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-23T13:02:45.529Z",
+      "updatedAt": "2026-12-23T13:02:45.529Z",
       "doneAt": ""
     },
     {
