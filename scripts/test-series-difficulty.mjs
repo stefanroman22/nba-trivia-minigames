@@ -40,6 +40,14 @@ test("Jordan's Finals and LeBron's later rounds are easy, their first rounds are
   assert.equal(level("2010-11-1610612742-1610612748", "NBA Finals"), "easy");
 });
 
+test("Kobe's seven Finals are easy, the Lakers' other series of those years are not", () => {
+  const lakers = rows.filter((r) => r.match_id.includes("1610612747") && r.season >= "1999-00" && r.season <= "2009-10");
+  const finals = lakers.filter((r) => r.round === "NBA Finals");
+  assert.equal(finals.length, 7);
+  for (const r of finals) assert.equal(seriesDifficulty(r), "easy", r.match_id);
+  for (const r of lakers) if (r.round !== "NBA Finals") assert.equal(seriesDifficulty(r), "medium", r.match_id);
+});
+
 test("a new season's series is levelled at once, without doubt", () => {
   for (const round of ["First Round", "NBA Finals"]) {
     const s = { match_id: "2026-27-1610612737-1610612738", round };

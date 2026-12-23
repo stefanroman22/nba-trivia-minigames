@@ -11,13 +11,18 @@ export interface SeriesKey { match_id: string; round: string }
 const CLEVELAND = "1610612739";
 const CHICAGO = "1610612741";
 const MIAMI = "1610612748";
+const LAKERS = "1610612747";
 
 // First season (start year) of Medium and of Easy; anything earlier is Hard. A first round fades from memory
 // sooner than a later round, so its limits are later.
 const LATER_ROUNDS = { medium: 1979, easy: 2011 };
 const FIRST_ROUND = { medium: 1985, easy: 2019 };
 
-/** Series fans know although their season alone would make them Medium. */
+/** Kobe Bryant's seven NBA Finals, 1999-00 to 2009-10: Easy because the owner said so (2026-12-23). */
+const isKobeFinals = (year: number, round: string, teams: string[]) =>
+  round === "NBA Finals" && teams.includes(LAKERS) && year >= 1999 && year <= 2009;
+
+/** Series fans know although their season alone would make them Medium, read from one pick per player. */
 function isIconic(year: number, round: string, teams: string[]): boolean {
   // Michael Jordan's six NBA Finals.
   if (round === "NBA Finals" && teams.includes(CHICAGO) && year >= 1990 && year <= 1997) return true;
@@ -34,7 +39,7 @@ const parse = ({ match_id, round }: SeriesKey) => ({
 
 export function seriesDifficulty(series: SeriesKey): Difficulty {
   const { year, teams, limits } = parse(series);
-  if (year >= limits.easy || isIconic(year, series.round, teams)) return "easy";
+  if (year >= limits.easy || isIconic(year, series.round, teams) || isKobeFinals(year, series.round, teams)) return "easy";
   return year >= limits.medium ? "medium" : "hard";
 }
 

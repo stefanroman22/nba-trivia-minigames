@@ -18,8 +18,10 @@ forgotten sooner than a later round. The result (upset, sweep, seven games) did 
 - First round, from 2019-20 (Hawks v Knicks 2020-21, Timberwolves v Nuggets 2025-26).
 - Iconic although older: Jordan's six NBA Finals (Bulls v Jazz 1997-98); LeBron from the second round on,
   Cleveland to 2009-10 and Miami 2010-11 (Celtics v Cavaliers 2009-10). Each rests on one example.
+- Kobe's seven NBA Finals, 1999-00 to 2009-10 (Lakers v Celtics 2009-10). Stefan added these himself after the
+  picks; it replaces his first Medium for that series.
 
-**Not easy:** Bucks v Celtics, first round 2017-18; Lakers v Celtics, NBA Finals 2009-10 (both medium).
+**Not easy:** Bucks v Celtics, first round 2017-18; Lakers v Spurs, Conference Finals 2000-01 (both medium).
 
 ## Medium
 
@@ -34,7 +36,7 @@ forgotten sooner than a later round. The result (upset, sweep, seven games) did 
 
 ## Where the picks leave doubt
 
-`isUnsure` marks them and `/label/series` offers them first: the iconic series, first rounds of 2018-19 and
+`isUnsure` marks them and `/label/series` offers them first: the Jordan and LeBron series, first rounds of 2018-19 and
 2019-20, and later rounds of 2010-11.
 
 ## Season limits
