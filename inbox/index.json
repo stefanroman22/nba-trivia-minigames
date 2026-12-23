@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T14:31:55.621Z",
+  "updatedAt": "2026-12-23T14:32:01.293Z",
   "items": [
     {
       "id": "i-20261223-online-play-countdown-from-the-server-s",
@@ -10,9 +10,14 @@
       "why": "Can the fixed turn clock and the lighter photos for online play go to dev? A) Yes, as it is (my recommendation). B) First show the default avatar while an opponent's photo loads, then ship. Either way it reaches players only when you promote it and the relay is deployed; until then the new site is built to keep working with the old relay.",
       "look": "branch review/online-play-countdown-from · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/online-play-countdown-from",
       "askedAt": "2026-12-23T14:27:24.424Z",
-      "updatedAt": "2026-12-23T14:27:26.668Z",
-      "state": "open",
-      "answer": null,
+      "updatedAt": "2026-12-23T14:32:01.293Z",
+      "state": "answered",
+      "answer": {
+        "decision": "approved",
+        "note": "Ship online play update\n\n[Context: report chat, 2026-12-23. Option (A): ship to dev as it is, no default avatar while a photo loads. Dev only: production and the relay deploy wait for his own word.]",
+        "at": "2026-12-23T14:32:01.293Z",
+        "by": "owner"
+      },
       "priority": "P2",
       "category": "multiplayer",
       "did": "Relay: every turnState carries remainingMs (added at send time); player objects carry photo_version instead of the inline photo. Django: the user payload carries photo_version. Client: deadlineTs is rebased to receipt time plus remainingMs, and photos are turned into /users/<id>/photo/?v=N URLs at the socket boundary; no renderer or component changes. New relay integration test and client node test. One paragraph in MULTIPLAYER_CONSTRAINTS MP-2.",
@@ -705,24 +710,6 @@
         "decision": "approved",
         "note": "Yes",
         "at": "2026-12-22T07:37:29.721Z",
-        "by": "owner"
-      }
-    },
-    {
-      "id": "i-20261214-difficulty-t4-code-part-question-levels",
-      "kind": "question",
-      "ticket": "t-20261207-difficulty-t4-code-part-question-levels",
-      "division": "team",
-      "title": "Difficulty T4: build the Easy/Medium/Hard map in the question index now?",
-      "why": "I would build it: any question game can then deal boards by level, a player who picks Easy never gets a Hard board, and no question or publish changes. I am asking because it touches the question publisher and the relay (read-only), so it waits for you on dev anyway, and the level points are still undecided: answer 'go ahead' or 'wait for the points decision'.",
-      "look": "docs/games/DIFFICULTY_PLAN.md",
-      "askedAt": "2026-12-14T01:09:15.504Z",
-      "updatedAt": "2026-12-22T07:37:27.544Z",
-      "state": "answered",
-      "answer": {
-        "decision": "approved",
-        "note": "Yes",
-        "at": "2026-12-22T07:37:27.544Z",
         "by": "owner"
       }
     }

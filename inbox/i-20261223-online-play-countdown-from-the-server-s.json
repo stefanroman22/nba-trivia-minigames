@@ -7,9 +7,14 @@
   "why": "Can the fixed turn clock and the lighter photos for online play go to dev? A) Yes, as it is (my recommendation). B) First show the default avatar while an opponent's photo loads, then ship. Either way it reaches players only when you promote it and the relay is deployed; until then the new site is built to keep working with the old relay.",
   "look": "branch review/online-play-countdown-from · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/online-play-countdown-from",
   "askedAt": "2026-12-23T14:27:24.424Z",
-  "updatedAt": "2026-12-23T14:27:26.668Z",
-  "state": "open",
-  "answer": null,
+  "updatedAt": "2026-12-23T14:32:01.293Z",
+  "state": "answered",
+  "answer": {
+    "decision": "approved",
+    "note": "Ship online play update\n\n[Context: report chat, 2026-12-23. Option (A): ship to dev as it is, no default avatar while a photo loads. Dev only: production and the relay deploy wait for his own word.]",
+    "at": "2026-12-23T14:32:01.293Z",
+    "by": "owner"
+  },
   "priority": "P2",
   "category": "multiplayer",
   "did": "Relay: every turnState carries remainingMs (added at send time); player objects carry photo_version instead of the inline photo. Django: the user payload carries photo_version. Client: deadlineTs is rebased to receipt time plus remainingMs, and photos are turned into /users/<id>/photo/?v=N URLs at the socket boundary; no renderer or component changes. New relay integration test and client node test. One paragraph in MULTIPLAYER_CONSTRAINTS MP-2.",
