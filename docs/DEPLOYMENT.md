@@ -173,9 +173,15 @@ VITE_SOCKET_URL=https://nba-multiplayer-production.up.railway.app   # set in .en
 # NEXT_PUBLIC_ADSENSE_PUB_ID=ca-pub-...   # publisher id: unset = /ads.txt is 404 and no google-adsense-account meta; the AdSense tag also needs it
 # NEXT_PUBLIC_ADSENSE_SLOT_LANDING=...    # ad unit id of the home page slot (components/ads/AdSlot.tsx); unset = the slot reserves its space but asks for no ad
 # NEXT_PUBLIC_ADSENSE_SLOT_GAME=...       # ad unit id of the game page slot; same rule
+# Page views (src/app/layout.tsx) — UNSET until the owner switches it on (docs/marketing/README.md "Owner to-dos"):
+# NEXT_PUBLIC_VERCEL_ANALYTICS=1          # only "1" mounts Vercel Web Analytics (cookieless page views); unset/anything else = off
 ```
 Both ads variables are read at build time (the footer and `<head>` are final on the server), so changing them needs a
 redeploy. Keep them unset in production until launch: the Privacy Policy describes ads as "not live yet" (docs/legal/OPEN_ITEMS.md "Before ads go live").
+`NEXT_PUBLIC_VERCEL_ANALYTICS` is also read at build time, so setting or removing it takes effect only after a redeploy.
+Set it only after the Privacy Policy text about page views is live and Web Analytics is enabled on the frontend project.
+It is free on the Hobby plan, which pauses collection at its monthly cap instead of charging; a paid plan or add-on is an
+owner money decision.
 The `VITE_*` names predate the Next.js migration and are kept on purpose: `next.config.ts`
 inlines these three into the browser bundle (Next only exposes `NEXT_PUBLIC_*` by itself).
 
