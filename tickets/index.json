@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T14:28:30.889Z",
+  "updatedAt": "2026-12-23T14:28:33.444Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1253,6 +1253,25 @@
       "model": "opus · medium",
       "createdAt": "2026-12-23T14:26:43.691Z",
       "updatedAt": "2026-12-23T14:28:24.724Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261223-board-a-ticket-can-only-be-claimed-once",
+      "title": "Board: a ticket can only be claimed once, and a working run keeps its ticket",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "pipeline",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-23",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-23T14:28:33.444Z",
+      "updatedAt": "2026-12-23T14:28:33.444Z",
       "doneAt": ""
     },
     {
