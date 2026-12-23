@@ -7,14 +7,14 @@ category: "fullstack"
 difficulty: ""
 target: "dev"
 source: "difficulty-plan 2026-12-07"
-needsOwner: true
+needsOwner: false
 paused: false
-attempts: 2
+attempts: 1
 branch: "review/difficulty-t1-record-the"
 commit: ""
 model: "sonnet · medium"
 createdAt: "2026-12-07T08:36:34.512Z"
-updatedAt: "2026-12-23T01:07:38.970Z"
+updatedAt: "2026-12-23T01:09:06.175Z"
 doneAt: ""
 ---
 ## Goal
