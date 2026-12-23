@@ -1,0 +1,15 @@
+{
+  "id": "i-20261223-daily-streak-for-guests-too-with-a-3",
+  "kind": "held",
+  "ticket": "t-20261209-daily-streak-for-guests-too-with-a",
+  "division": "team",
+  "title": "Daily streak for guests too, with a 'still open today' line on the home page",
+  "why": "You approved this today, but then dev got its own Privacy version (22 Dec), so I dropped this card's version change. The gate only accepts a yes on the exact diff, so it asks again. Legal change left: the same privacy row 'Your daily streak', now inside the 22 December version, whose 'What changed' text does not mention it. (A) Ship as is (advised; reword on release day). (B) First add: 'We also list two things kept in your browser: your unfinished daily board and, for guests, your daily streak.' (one more approval then). Answer 'approve' for A.",
+  "look": "branch review/daily-streak-for-guests-too",
+  "askedAt": "2026-12-23T13:46:16.250Z",
+  "updatedAt": "2026-12-23T13:46:16.250Z",
+  "state": "open",
+  "answer": null,
+  "priority": "P1",
+  "category": "fullstack"
+}
