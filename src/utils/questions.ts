@@ -10,7 +10,7 @@ import type {
 } from "../types/types";
 import { nameKey } from "./answerMatch";
 import {
-  QUESTION_GAMES, fetchQuestion as fetchV3Question, fetchQuestionNames, getManifest as getV3Manifest,
+  NoQuestionsInBand, QUESTION_GAMES, fetchQuestion as fetchV3Question, fetchQuestionNames, getManifest as getV3Manifest,
   hasQuestions, isConfigured as v3Configured, pickQuestion,
 } from "./gameData";
 import { SEEN_GAMES, markSeen } from "./seenCore";
@@ -24,7 +24,8 @@ function warnOnce(key: string, message: string, err?: unknown): void {
   console.warn(`[questions] ${message}`, ...(err === undefined ? [] : [err]));
 }
 
-/** The v3 question for a game, or null to use the questions store (unset host = silent). */
+/** The v3 question for a game, or null to use the questions store (unset host = silent). An empty level
+ *  throws instead: the store could deal a board of another level. */
 async function v3Question(game: string, day?: string, difficulty?: string): Promise<Question | null> {
   if (!v3Configured()) return null;
   try {
@@ -36,6 +37,7 @@ async function v3Question(game: string, day?: string, difficulty?: string): Prom
     }
     return await fetchV3Question(game, Math.random, undefined, day, difficulty);
   } catch (err) {
+    if (err instanceof NoQuestionsInBand) throw err;
     warnOnce(game, `${game}: data host unavailable, using the questions store`, err);
     return null;
   }
@@ -181,7 +183,8 @@ const UNAVAILABLE = {
 
 /** One question for a game, in the { success, data: [question] } shape MiniGame expects. `day` is a
  *  daily game's day ("YYYY-MM-DD", from the server's daily gate); without it the picker uses its own.
- *  `difficulty` deals from that band when the index labels one (gameData.pickQuestion), else from all. */
+ *  `difficulty` deals from that band only when the index has a `bands` map (an empty band fails); an older
+ *  index falls back to every question (gameData.pickQuestion). */
 export async function fetchQuestion(game: string, day?: string, difficulty?: string): Promise<FetchResult> {
   try {
     const published = await v3Question(game, day, difficulty);
