@@ -1,0 +1,15 @@
+{
+  "id": "i-20261223-a-failed-check-after-a-release-restore",
+  "kind": "held",
+  "ticket": "t-20261223-a-failed-check-after-a-release-restore",
+  "division": "team",
+  "title": "A failed check after a release: restore the site, fix it at once, release and test again",
+  "why": "This tool can push to main and it changes how fixes ship, so it is your call. After a failed check it retries once, puts the last good release back by one new commit, keeps your work on dev, files the ticket and re-checks. Nothing starts it by itself yet. Proven on a local copy only, never against GitHub or Vercel. After a restore, the next promotion is yours by hand. A: put it on dev (recommended). B: only file the ticket and start the fix, never touch main. C: no, keep rolling back by hand.",
+  "look": "branch review/a-failed-check-after-a",
+  "askedAt": "2026-12-23T19:01:16.468Z",
+  "updatedAt": "2026-12-23T19:01:16.468Z",
+  "state": "open",
+  "answer": null,
+  "priority": "P1",
+  "category": "devops"
+}
