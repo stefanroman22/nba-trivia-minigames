@@ -4,3 +4,4 @@
 {"at":"2026-12-22T07:37:39.772Z","by":"owner","kind":"decision","text":"","decision":"changes","note":"Run an indoene checker agent first and then ship it refined"}
 {"at":"2026-12-22T07:39:47.394Z","by":"pipeline","kind":"comment","text":"Before this ships, an independent reviewer that did not build it checks the rendered drafts (owner, 2026-12-22). Its migration 0021_socialpost clashes with two other approved branches that also add 0021: renumber it after them."}
 {"at":"2026-12-23T12:54:32.163Z","by":"pipeline","kind":"claim","text":"started · opus · medium"}
+{"at":"2026-12-23T12:55:05.928Z","by":"pipeline","kind":"comment","text":"Rebased onto dev. An independent checker is going through the whole feature before the refinement."}
