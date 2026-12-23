@@ -5,11 +5,15 @@
   "division": "team",
   "title": "Accounts: banned players out of friends, photo upload throttle, unban clears the weekly board",
   "why": "Can this go to dev as built, with a limit of 10 photo uploads per hour per account? Option A (my advice): yes, and the small gaps become one follow-up ticket (a clear \"too many uploads, try again later\" message, the old request row disappears, the board refreshes after the unban is saved). Option B: fix those gaps first, then ship. Option C: yes, but with another upload limit; say which number.",
-  "look": "branch review/accounts-banned-players-out",
+  "look": "branch review/accounts-banned-players-out · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/accounts-banned-players-out",
   "askedAt": "2026-12-23T15:16:12.696Z",
-  "updatedAt": "2026-12-23T15:16:12.696Z",
+  "updatedAt": "2026-12-23T15:16:14.883Z",
   "state": "open",
   "answer": null,
   "priority": "P2",
-  "category": "backend"
+  "category": "backend",
+  "did": "Design steps 1-10. friends.py: accept/decline of a banned sender's request answers the unknown-id 404; search_friends (and total) and all three friends_overview lists hide banned accounts; _hide_banned filters a cached payload. PhotoUploadRateThrottle (photo-upload 10/h, multipart only) on update_profile. leaderboard.restore(user), called by strikes.unban_user, re-records the score and drops the cached boards. Comment in migration 0016. cache.clear() in the two existing upload test classes. AUTH-9, AUTH-13, BE-19 updated. Gate 1: users+trivia 1351 tests OK (users 316), check clean, makemigrations reports no changes.",
+  "open": [],
+  "branch": "review/accounts-banned-players-out",
+  "rounds": 1
 }
