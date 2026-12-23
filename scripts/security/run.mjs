@@ -2,13 +2,17 @@
 // The security agent, two modes (docs/security/README.md):
 //
 //   weekly  full-repo scan (gitleaks over the full history, osv-scanner, Claude review) → state by fingerprint on the
-//           branch security-state (new / still open / resolved) → ONE parent board ticket (docs/team/BOARD.md, public:
-//           what to fix and where, never how to exploit it) for the team pipeline with the new findings (confidence ≥ 8,
-//           deduped, grouped by root cause and area, most severe first); none when nothing is new. A leaked credential
-//           also becomes an inbox item (only the owner can revoke it). Live mode ends with one run record (division
-//           security, name security-weekly); backlog (a test run) and dry write none.
+//           branch security-state (new / still open / resolved) → the new findings' details (confidence ≥ 8, deduped,
+//           grouped by root cause and area, most severe first: files, fix steps, acceptance, verify) into a PRIVATE
+//           draft repository security advisory (lib/advisory.mjs, token SECURITY_ADVISORY_TOKEN) → ONE parent board
+//           ticket (docs/team/BOARD.md, public: date, counts, the advisory id, the work order; no detail) for the team
+//           pipeline; none when nothing is new. No advisory (no token, the API refused) → no ticket either: the findings
+//           stay new, the run is partial and the owner gets one question. A leaked credential also becomes an inbox item
+//           (only the owner can revoke it). Live mode ends with one run record (division security, name
+//           security-weekly); backlog (a test run: the advisory is created, prefixed [test]) and dry write none.
 //     node scripts/security/run.mjs weekly --run-id <id> [--run-url <url>] [--slot <iso>] [--board live|backlog|dry]
 //          [--state-branch security-state] [--llm on|off] [--model fable] [--force]
+//          [--findings <file>]   (dry only: render { findings: [...] } from a file instead of scanning; no store)
 //
 //   pr      diff-only scan of the checked-out branch against --base, in two phases so the agents never share a process
 //           tree with a write token (security.yml runs them as separate steps):
@@ -20,8 +24,8 @@
 //            [--fix on|off] [--llm on|off] [--model opus] [--max-rounds 2]
 //     report  (env: GH_TOKEN, PUSH_TOKEN, the state store token/key, TEAM_STATE_TOKEN for gate branches) push the local
 //             auto-fix commits, set the commit status `security/pr-scan`, write the PR comment, record medium/low in the
-//             state; a pipeline gate branch (security-gate/*) gets its blocking findings (what and where, public) as a
-//             comment on its board ticket instead.
+//             state; a pipeline gate branch (security-gate/*) puts its blocking findings into a private draft advisory
+//             and comments only the count and the advisory id on its board ticket (the next attempt's brief fetches it).
 //       node scripts/security/run.mjs pr --phase report --result <file> --branch <name> [--pr <n>]
 //            [--state-branch security-state] [--gate-card]
 //   status  node scripts/security/run.mjs status --sha <sha> --state pending|success|failure|error --desc <text>
@@ -36,7 +40,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MIN_CONFIDENCE, applyIgnore, blocking, bySeverity, dedupe, normalise } from './lib/finding.mjs';
 import { claude, gitleaks, mergeBase, osv } from './lib/detect.mjs';
-import { countText, counts, fixSpec, gateComment, ownerItem, prComment, weeklyRecord, weeklyTicket, COMMENT_MARKER } from './lib/report.mjs';
+import { advisoryTokenItem, countText, counts, fixSpec, gateAdvisory, gateComment, ownerItem, prComment, weeklyAdvisories, weeklyRecord, weeklyTicket, COMMENT_MARKER } from './lib/report.mjs';
+import { SECRET_ENV, advisoryPayload, createAdvisory, takeAdvisoryToken } from './lib/advisory.mjs';
 import { STATE_BRANCH, addRun, mapTickets, markTicketed, openStore, readState, reconcile, recordPr, slotDone, writeState } from './lib/state.mjs';
 import { boardClient, isTicketId, needsYou, runRecord, takeToken } from '../check-core/lib/team-state.mjs';
 
@@ -72,8 +77,10 @@ const tmpDir = () => {
 const secret = process.env.SECURITY_STATE_KEY || null;
 // the team-state token leaves the env before anything runs (lib/team-state.mjs hands it to board.mjs / notify.mjs only)
 takeToken();
-// agents (the review, the fix) never get a GitHub / board / state credential, even where the step has one
-const AGENT_ENV = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(GH_TOKEN|GITHUB_TOKEN|TEAM_STATE_TOKEN|SECURITY_STATE_TOKEN|SECURITY_STATE_KEY|PUSH_TOKEN|ACTIONS_RUNTIME_TOKEN|ACTIONS_ID_TOKEN_REQUEST_TOKEN)$/.test(k)));
+// the advisory token too (lib/advisory.mjs hands it to its own gh child only): the review in lib/detect.mjs never has it
+const advisoryToken = takeAdvisoryToken();
+// agents (the review, the fix) never get a GitHub / board / state / advisory credential, even where the step has one
+const AGENT_ENV = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !SECRET_ENV.test(k)));
 
 /**
  * The config files the scan obeys → { dir, ignore, instructions, gitleaksConfig }. Weekly: the checkout's. PR: the merge
@@ -128,13 +135,18 @@ async function weekly() {
   const boardMode = arg('--board', 'live');
   if (!['live', 'backlog', 'dry'].includes(boardMode)) { console.error('--board live|backlog|dry'); return 2; }
   const llm = arg('--llm', 'on') === 'on';
-  const store = openStore({ branch: arg('--state-branch', STATE_BRANCH) });
-  const prev = readState(store);
+  const findingsFile = arg('--findings');
+  if (findingsFile && boardMode !== 'dry') { console.error('--findings works with --board dry only'); return 2; }
+  // --findings: a dry render of a file's findings (offline, no detector, no store)
+  const store = findingsFile ? null : openStore({ branch: arg('--state-branch', STATE_BRANCH) });
+  const prev = findingsFile ? { entries: {}, runs: [] } : readState(store);
   if (slot && slotDone(prev, slot) && !flag('--force')) { log(`slot ${slot} already ran ok: nothing to do`); output({ result: 'skipped' }); return 0; }
   if (!secret) log('WARNING: SECURITY_STATE_KEY is not set: the state keeps fingerprints only (no details)');
 
   const tmp = tmpDir();
-  const s = scan({ mode: 'weekly', llm, model: arg('--model', 'fable'), tmp, cfg: scanConfig({ mode: 'weekly', tmp }) });
+  const s = findingsFile
+    ? { findings: JSON.parse(readFileSync(path.resolve(findingsFile), 'utf8')).findings || [], dropped: 0, failed: [] }
+    : scan({ mode: 'weekly', llm, model: arg('--model', 'fable'), tmp, cfg: scanConfig({ mode: 'weekly', tmp }) });
   // Tickets that are Done while their finding is re-reported get re-ticketed (not fixed, or regressed). Entries from
   // before the board (a Notion page id) take the id of the board ticket that carries their fingerprint.
   let base = prev, doneTickets = new Set();
@@ -143,30 +155,18 @@ async function weekly() {
     ({ state: base, doneTickets } = mapTickets(prev, { isTicket: isTicketId, getCard: b.getCard, findCards: b.findCards }));
   }
   const now = Date.now();
-  const rec = reconcile(base, s.findings, { now, secret, doneTickets, stillPresent, failedTools: [...s.failed, ...(llm ? [] : ['claude'])] });
+  const rec = reconcile(base, s.findings, { now, secret, doneTickets, stillPresent, failedTools: [...s.failed, ...(llm || findingsFile ? [] : ['claude'])] });
   log(`kept ${s.findings.length} (confidence ≥ ${MIN_CONFIDENCE}; ${s.dropped} dropped) → new ${rec.fresh.length} · still open ${rec.still.length} · resolved ${rec.resolved.length}`);
 
-  let ticket = null;
   let state = rec.state;
-  if (rec.fresh.length) {
-    const t = weeklyTicket(rec.fresh, { date: new Date(now).toISOString().slice(0, 10), runUrl: arg('--run-url', ''), runId });
-    const bodyFile = path.join(tmp, 'ticket.md');
-    writeFileSync(bodyFile, t.body);
-    if (boardMode === 'dry') {
-      log(`DRY: would create "${t.title}" (${t.priority}, ${t.category}); body ${bodyFile}`);
-    } else {
-      // no attachment: the board is public; the findings in full stay encrypted in the state
-      try {
-        ticket = board().createCard({ title: t.title, priority: t.priority, category: t.category, source: t.source, target: 'dev', ...(boardMode === 'backlog' ? { status: 'Backlog' } : {}) }, bodyFile);
-        log(`ticket ${ticket} (${countText(counts(rec.fresh))})${boardMode === 'backlog' ? ' in Backlog (test run)' : ''}`);
-        state = markTicketed(state, rec.fresh.map((f) => f.fingerprint), ticket, now);
-      } catch (e) { log(`ticket not created: ${e.message.split('\n')[0]} (the findings stay new: the next run tickets them)`); }
-    }
-  } else log('nothing new: no ticket');
+  const { ticket, advisories, noAdvisory, refused } = rec.fresh.length
+    ? fileWeekly(rec.fresh, { date: new Date(now).toISOString().slice(0, 10), runUrl: arg('--run-url', ''), runId, boardMode, tmp })
+    : (log('nothing new: no ticket'), { ticket: null, advisories: [], noAdvisory: false, refused: null });
+  if (ticket) state = markTicketed(state, rec.fresh.map((f) => f.fingerprint), ticket, now);
 
   const secrets = rec.fresh.filter((f) => f.category === 'secret').length;
-  const record = weeklyRecord({ fresh: rec.fresh, still: rec.still, resolved: rec.resolved, failed: s.failed, ticket, secrets });
-  // partial: a detector failed, or the new findings got no ticket (live/backlog); the backup trigger retries the slot
+  const record = weeklyRecord({ fresh: rec.fresh, still: rec.still, resolved: rec.resolved, failed: s.failed, ticket, secrets, noAdvisory });
+  // partial: a detector failed, or the new findings got no advisory or no ticket (live/backlog); the backup trigger retries
   const unticketed = boardMode !== 'dry' && rec.fresh.length > 0 && !ticket;
   const status = s.failed.length || unticketed ? 'partial' : 'ok';
   const run = { id: runId, mode: 'weekly', at: new Date(now).toISOString(), slot: slot || null, status, failed: s.failed, new: rec.fresh.length, open: rec.still.length + rec.fresh.length, resolved: rec.resolved.length, ticket };
@@ -180,15 +180,71 @@ async function weekly() {
     }, `security-state: weekly ${runId} (${rec.fresh.length} new, ${rec.resolved.length} resolved)`);
   }
   if (boardMode === 'live') {
-    const item = ticket ? ownerItem(rec.fresh, { ticket }) : null;
-    if (item) needsYou(item, { dir: tmp, log, root: ROOT });
+    // no advisory: the token question, and a leaked credential still gets its revoke item (counts only)
+    const items = noAdvisory ? [advisoryTokenItem(rec.fresh, { refused }), ownerItem(rec.fresh, { advisories: [] })]
+      : [ticket ? ownerItem(rec.fresh, { ticket, advisories }) : null];
+    for (const item of items.filter(Boolean)) needsYou(item, { dir: tmp, log, root: ROOT });
     runRecord({ division: 'security', name: 'security-weekly', status: record.status, summary: record.summary, dir: tmp, log, root: ROOT,
       record: { startedAt: new Date(started).toISOString(), counts: record.counts, items: record.items } });
   }
   output({ result: status, ticket: ticket || '', new: rec.fresh.length });
   if (s.failed.length) log(`detector(s) failed: ${s.failed.join(', ')}: run marked partial (a backup trigger retries)`);
-  if (unticketed) log('new findings without a ticket: run marked partial (a backup trigger retries)');
+  if (unticketed) log(`new findings without a ticket${noAdvisory ? ' (no private advisory)' : ''}: run marked partial (a backup trigger retries)`);
   return status === 'ok' ? 0 : 1;
+}
+
+/**
+ * The new findings of a weekly run → private draft advisories first, then the public ticket naming them →
+ * { ticket, advisories, noAdvisory, refused }. Fails closed: an advisory that cannot be created means no ticket at all
+ * (`createCard` is never called), so no failure path puts the details on the board. Dry: prints the ticket and each
+ * advisory separately (the advisory text not in a public Actions log) and creates nothing.
+ * `create` / `createCard` are injectable (tests never reach GitHub or the board).
+ */
+export function fileWeekly(fresh, { date, runUrl = '', runId = '', boardMode, tmp, token = advisoryToken,
+  create = (payload) => createAdvisory(payload, { repo: REPO, token }), createCard = (meta, file) => board().createCard(meta, file), print = console.log }) {
+  let ticket = null, noAdvisory = false, refused = null;
+  const advisories = [];
+  // the details go into private draft advisories first; the public ticket only names them (lib/advisory.mjs)
+  const drafts = weeklyAdvisories(fresh, { date, runUrl, runId, test: boardMode === 'backlog' });
+  const bodyFile = path.join(tmp, 'ticket.md');
+  if (boardMode === 'dry') advisories.push(...drafts.map(() => ({ id: '(dry run: no advisory created)' })));
+  else {
+    try {
+      for (const d of drafts) advisories.push(create(advisoryPayload(d)));
+    } catch (e) {
+      noAdvisory = true;
+      const msg = String(e.message).split('\n')[0].slice(0, 160);
+      // a token that was set and refused by the API: its status line goes to the owner (gh's line, never the body)
+      if (token && msg.startsWith('advisory not created: ')) refused = msg.replace(/^advisory not created: /, '');
+      log(`advisory not created: ${msg} (no ticket; the findings stay new)`);
+      if (advisories.length) log(`orphan draft advisor${advisories.length === 1 ? 'y' : 'ies'} to close by hand: ${advisories.map((a) => a.id).join(', ')}`);
+    }
+  }
+  if (noAdvisory) return { ticket, advisories, noAdvisory, refused };
+  // the ticket only after every advisory exists: without one it cannot be rendered (the details have nowhere else to go)
+  const t = weeklyTicket(fresh, { date, runUrl, runId, advisories });
+  writeFileSync(bodyFile, t.body);
+  if (boardMode === 'dry') {
+    print(`security: DRY public ticket "${t.title}" (${t.priority}, ${t.category}):\n${t.body}`);
+    // an Actions log is public: there the advisory text is only written to tmp, never printed
+    const publicLog = process.env.GITHUB_ACTIONS === 'true';
+    drafts.forEach((d, i) => {
+      const file = path.join(tmp, `advisory-${i + 1}.md`);
+      writeFileSync(file, d.description);
+      print(`security: DRY advisory ${i + 1} of ${drafts.length} "${d.summary}" [${d.severity}]:`);
+      print(publicLog ? `(not printed in a public log: ${d.description.split('\n').length} lines in ${file})` : d.description);
+    });
+    return { ticket, advisories, noAdvisory, refused };
+  }
+  log(`advisor${advisories.length === 1 ? 'y' : 'ies'} ${advisories.map((a) => a.id).join(', ')} (private draft${boardMode === 'backlog' ? ', [test]' : ''})`);
+  // no attachment: the board is public; the details are in the advisory, the full findings encrypted in the state
+  try {
+    ticket = createCard({ title: t.title, priority: t.priority, category: t.category, source: t.source, target: 'dev', ...(boardMode === 'backlog' ? { status: 'Backlog' } : {}) }, bodyFile);
+    log(`ticket ${ticket} (${countText(counts(fresh))})${boardMode === 'backlog' ? ' in Backlog (test run)' : ''}`);
+  } catch (e) {
+    log(`ticket not created: ${e.message.split('\n')[0]} (the findings stay new: the next run tickets them; orphan draft advisories to close by hand: ${advisories.map((a) => a.id).join(', ')})`);
+  }
+  return { ticket, advisories, noAdvisory, refused };
 }
 
 /** weekly() that always leaves a run record in live mode: a crash writes a `failed` one (the workflow retries). */
@@ -378,12 +434,17 @@ async function prReport() {
       writeState(openStore({ branch: arg('--state-branch', STATE_BRANCH) }), (cur) => addRun(recordPr(cur, other, { secret, pr }), { id: `pr-${pr || branch}-${sha.slice(0, 7)}`, mode: 'pr', at: new Date().toISOString(), status: result, pr, new: other.length }), `security-state: PR ${pr || branch} (${other.length} not blocking)`);
     } catch (e) { log(`state not written: ${e.message}`); }
   }
-  // a pipeline gate branch: blocking findings go to its board ticket (public: what and where, no exploit path), so the
-  // next attempt can fix them
+  // a pipeline gate branch: the blocking findings go into a private draft advisory and its board ticket (public) gets
+  // only the count and the advisory id, so the next attempt's brief can fetch them
   if (flag('--gate-card') && result === 'fail') {
     const card = cardOf(tgit(['log', '-1', '--format=%B', head]));
     if (card) {
-      try { board().comment(card, gateComment(block).slice(0, 4000)); log(`findings commented on ticket ${card}`); } catch (e) { log(`ticket comment failed: ${e.message}`); }
+      let advisory = null;
+      try {
+        advisory = createAdvisory(advisoryPayload(gateAdvisory(block, { ticket: card, date: new Date().toISOString().slice(0, 10) })), { repo: REPO, token: advisoryToken });
+        log(`gate findings in private draft advisory ${advisory.id}`);
+      } catch (e) { log(`gate advisory not created: ${String(e.message).split('\n')[0].slice(0, 160)}`); }
+      try { board().comment(card, gateComment(block, { advisory })); log(`gate result commented on ticket ${card}`); } catch (e) { log(`ticket comment failed: ${e.message}`); }
     } else log('gate branch: no board ticket named in the head commit');
   }
   output({ result, sha, blocking: block.length, rounds: res.rounds });

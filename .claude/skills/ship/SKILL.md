@@ -78,8 +78,8 @@ Model text and `<ticketId>` as in the Target = dev procedure.
    an earlier attempt: `git push origin --delete security-gate/<slug>` first; never force), then
    `node scripts/security/wait-status.mjs <SHA>` (up to 60 min; security.yml scans the diff against `main`; no auto-fix
    on a gate branch). Exit 0 → step 7. Exit 1 → `git push origin --delete security-gate/<slug>` and
-   `SHIP-FAIL security gate: <its output line>` (the gate already commented the findings on the card, so the next attempt
-   has them). Exit 3 → the same with `SHIP-FAIL security gate timed out`.
+   `SHIP-FAIL security gate: <its output line>` (the gate commented the private advisory's id on the card, so the next
+   attempt's brief fetches it; when it could not create one, the comment says so and that brief holds the card for the owner). Exit 3 → the same with `SHIP-FAIL security gate timed out`.
 7. `git -C <worktree> push origin HEAD:main`, then `git push origin --delete security-gate/<slug>`. Rejected (main moved)
    → repeat steps 2–5 **once**, re-run steps 6 and 6b with the new `<SHA>`, push again; rejected again →
    `SHIP-FAIL main moved twice during ship`.
