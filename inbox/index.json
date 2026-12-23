@@ -1,6 +1,21 @@
 {
-  "updatedAt": "2026-12-23T12:29:12.709Z",
+  "updatedAt": "2026-12-23T12:31:31.555Z",
   "items": [
+    {
+      "id": "i-20261223-move-every-pipeline-agent-to-the",
+      "kind": "held",
+      "ticket": "t-20261222-move-every-pipeline-agent-to-the",
+      "division": "team",
+      "title": "Move every pipeline agent to the current models (Opus 5.6, Sonnet 5.6, Fable 5.2)",
+      "why": "The pipeline's agents are moved to Opus 5.6, Sonnet 5.6 and Fable 5.2 as you asked, and the scheduled GitHub workflows get the newer Claude Code version that knows those models. Engines now run on Opus, which uses about twice the tokens of Sonnet. Ship it to dev? It reaches production when you promote.",
+      "look": "branch review/move-every-pipeline-agent-to",
+      "askedAt": "2026-12-23T12:31:31.555Z",
+      "updatedAt": "2026-12-23T12:31:31.555Z",
+      "state": "open",
+      "answer": null,
+      "priority": "P1",
+      "category": "pipeline"
+    },
     {
       "id": "i-20261223-daily-streak-for-guests-too-with-a",
       "kind": "held",
