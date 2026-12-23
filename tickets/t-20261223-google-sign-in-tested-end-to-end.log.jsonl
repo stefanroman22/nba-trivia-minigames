@@ -1,1 +1,2 @@
 {"at":"2026-12-23T13:52:25.324Z","by":"pipeline","kind":"claim","text":"started · opus · medium"}
+{"at":"2026-12-23T13:55:28.941Z","by":"pipeline","kind":"comment","text":"Plan written; the build is running. Scope: test-only files under scripts/ and docs/."}
