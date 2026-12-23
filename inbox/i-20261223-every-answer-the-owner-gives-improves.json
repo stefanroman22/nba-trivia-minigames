@@ -1,0 +1,15 @@
+{
+  "id": "i-20261223-every-answer-the-owner-gives-improves",
+  "kind": "held",
+  "ticket": "t-20261222-every-answer-the-owner-gives-improves",
+  "division": "team",
+  "title": "Every answer the owner gives improves the guidelines automatically",
+  "why": "Your answers now turn into guideline rules every night. Ship it, and how should new rules for your own profile go in? (A) As built: you get at most one 'ship it' item a night, and nothing enters your profile without your yes. (B, my recommendation) Ship it as built now, plus a follow-up ticket so a change that only adds those filed rules goes to dev without asking you. You still see every rule in the report and can say 'drop that one'; a rule that replaces an older one, or changes what the agent may clear alone, still waits for you. In both cases it reaches production only when you release.",
+  "look": "branch review/every-answer-the-owner-gives",
+  "askedAt": "2026-12-23T14:01:33.421Z",
+  "updatedAt": "2026-12-23T14:01:33.421Z",
+  "state": "open",
+  "answer": null,
+  "priority": "P1",
+  "category": "pipeline"
+}
