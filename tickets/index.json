@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T14:26:43.691Z",
+  "updatedAt": "2026-12-23T14:27:00.615Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -460,7 +460,7 @@
     {
       "id": "t-20261208-instagram-reels-weekly-drafts-rendered",
       "title": "Instagram Reels: weekly drafts rendered from code templates",
-      "status": "In progress",
+      "status": "To Do",
       "priority": "P2",
       "category": "fullstack",
       "difficulty": "",
@@ -473,7 +473,7 @@
       "commit": "",
       "model": "opus · medium",
       "createdAt": "2026-12-08T08:18:15.369Z",
-      "updatedAt": "2026-12-23T12:54:32.163Z",
+      "updatedAt": "2026-12-23T14:27:00.615Z",
       "doneAt": ""
     },
     {
