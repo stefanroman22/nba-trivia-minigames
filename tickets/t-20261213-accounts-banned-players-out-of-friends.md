@@ -1,7 +1,7 @@
 ---
 id: "t-20261213-accounts-banned-players-out-of-friends"
 title: "Accounts: banned players out of friends, photo upload throttle, unban clears the weekly board"
-status: "To Do"
+status: "In progress"
 priority: "P2"
 category: "backend"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "opus · medium"
 createdAt: "2026-12-13T01:10:15.388Z"
-updatedAt: "2026-12-22T07:37:22.917Z"
+updatedAt: "2026-12-23T14:29:08.302Z"
 doneAt: ""
 ---
 ## Goal
