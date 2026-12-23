@@ -1,7 +1,7 @@
 ---
 id: "t-20261213-online-play-relay-dead-room-after"
 title: "Online play relay: dead room after restart, Imposter double finalize, idle draw points"
-status: "To Do"
+status: "In progress"
 priority: "P2"
 category: "multiplayer"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "opus · medium"
 createdAt: "2026-12-13T01:10:13.465Z"
-updatedAt: "2026-12-22T07:37:20.689Z"
+updatedAt: "2026-12-23T12:12:41.944Z"
 doneAt: ""
 ---
 ## Goal
