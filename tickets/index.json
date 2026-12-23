@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T14:21:57.193Z",
+  "updatedAt": "2026-12-23T14:22:25.118Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1087,7 +1087,7 @@
     {
       "id": "t-20261223-google-sign-in-tested-end-to-end",
       "title": "Google sign-in tested end to end against a stand-in for Google",
-      "status": "In progress",
+      "status": "QA",
       "priority": "P1",
       "category": "backend",
       "difficulty": "",
@@ -1096,11 +1096,11 @@
       "needsOwner": false,
       "paused": false,
       "attempts": 0,
-      "branch": "",
-      "commit": "",
+      "branch": "team/google-sign-in-tested-end-to",
+      "commit": "4d8ba77ff0d1e26cd4d7e504d60bbb8e7b6347fd",
       "model": "opus · medium",
       "createdAt": "2026-12-23T13:02:47.780Z",
-      "updatedAt": "2026-12-23T13:52:25.324Z",
+      "updatedAt": "2026-12-23T14:22:25.118Z",
       "doneAt": ""
     },
     {
