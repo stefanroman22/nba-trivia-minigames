@@ -498,3 +498,34 @@ export function queryFlags(rows, keywordMap) {
   Object.defineProperty(out, 'orphans', { value: orphans, enumerable: false });
   return out;
 }
+
+/**
+ * The one row rule of a scope-generativeAi export: an array whose every row has a string page in `keys[0]` (an empty
+ * array is valid). readGenAi (the --genai file) and the weekly run's pull (before it writes the file) both use it.
+ */
+export const isGenAiRows = (rows) => Array.isArray(rows) && rows.every((r) => Array.isArray(r?.keys) && typeof r.keys[0] === 'string' && r.keys[0] !== '');
+
+/**
+ * Which pages a Search Analytics scope-generativeAi export (gsc-client analytics() with dimensions ['page']) lists, i.e.
+ * the pages shown in AI Overviews or AI Mode: the Set of their paths as genAiKey() writes them (as queryFlags,
+ * by path, so a preview serving the production URLs matches). Only `keys[0]` is read; every figure in the rows is ignored here and never leaves this
+ * function (the export is private: callers get yes/no per page). Pure, no I/O.
+ *
+ * @param {{ keys: string[] }[]|null|undefined} rows
+ * @returns {Set<string>}
+ */
+export function genAiShownPages(rows) {
+  const shown = new Set();
+  for (const r of rows ?? []) {
+    const page = r?.keys?.[0];
+    if (typeof page === 'string' && page) shown.add(genAiKey(page));
+  }
+  return shown;
+}
+
+/** A page URL as genAiShownPages keys it: the path without a trailing slash (`/` stays `/`), the host ignored (a preview serves the production URLs). */
+export function genAiKey(url) {
+  let p;
+  try { p = new URL(url).pathname; } catch { p = String(url); }
+  return p.length > 1 ? p.replace(/\/+$/, '') : p;
+}

@@ -27,7 +27,7 @@ every sitemap URL, with the keyword map `scripts/seo/keyword-map.json`. Game pag
 `/privacy`, `/terms`; home = `/`. OP-07 applies to every sitemap URL, the others to the home page and the game pages
 ("game pages:" rules to the game pages only). "Shared" text and links are those present on every game page (the game
 menu, the header and footer); a link is its target plus its anchor text. Run:
-`node scripts/seo/onpage.mjs [--site <url>] [--run-dir <dir>] [--analytics <gsc-analytics-pq.json>] [--psi]`.
+`node scripts/seo/onpage.mjs [--site <url>] [--run-dir <dir>] [--analytics <gsc-analytics-pq.json>] [--genai <gsc-analytics-genai.json>] [--psi]`. With `--genai` (the phase 2 pull with scope generativeAi by page, private) `onpage-summary.md` gets `## AI features`: per page `AI features: shown | not shown` (a row for the page = shown), never a figure.
 
 | id | area | pass rule |
 |---|---|---|

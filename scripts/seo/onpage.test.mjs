@@ -7,8 +7,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { OP_IDS, pageSignals, sharedSets, uniqueSentences, wordCount, checkOnpage, queryFlags, QUERY_DAYS } from './lib/onpage-checks.mjs';
-import { cli, loadKeywordMap, renderQueries, runOnpage, PRIVATE_LINE } from './onpage.mjs';
+import { OP_IDS, pageSignals, sharedSets, uniqueSentences, wordCount, checkOnpage, queryFlags, genAiShownPages, QUERY_DAYS } from './lib/onpage-checks.mjs';
+import { cli, loadKeywordMap, readGenAi, renderQueries, runOnpage, PRIVATE_LINE } from './onpage.mjs';
 
 const FIXTURES = fileURLToPath(new URL('./fixtures/onpage/', import.meta.url));
 const fixture = (name) => readFileSync(path.join(FIXTURES, name), 'utf8');
@@ -456,6 +456,55 @@ test('--analytics writes the private queries-summary.md; no value or query strin
   for (const secret of [SECRET_QUERY, 'nba career path"', '4321', '9.87', '5.55', '0.0909', 'low-ctr', 'striking', 'cannibal', 'mismatch', 'orphan', 'Orphan']) {
     assert.ok(!publicText.includes(secret), `public output carries "${secret}"`);
   }
+});
+
+test('genAiShownPages: a page with a row is shown (trailing slash and host tolerant), one without is not, empty or null rows give none', () => {
+  const rows = [{ keys: [`${S}/wordle`], clicks: 7777, impressions: 8888, ctr: 0.4321 }, { keys: [`${S}/`], clicks: 1, impressions: 2, ctr: 0.5 }, { keys: ['https://preview.example/career-path/'] }, { clicks: 1 }];
+  const shown = genAiShownPages(rows);
+  assert.deepEqual([...shown].sort(), ['/', '/career-path', '/wordle']);
+  assert.equal(genAiShownPages([]).size, 0);
+  assert.equal(genAiShownPages(null).size, 0);
+  assert.equal(genAiShownPages(undefined).size, 0);
+});
+
+test('--genai: onpage-summary.md says AI features shown / not shown per page; no digit of the file reaches the summary, onpage.json or the log', async () => {
+  const dir = tmp();
+  const file = path.join(tmp(), 'gsc-analytics-genai.json');
+  writeFileSync(file, JSON.stringify([{ keys: [`${S}/wordle`], clicks: 7777, impressions: 8888, ctr: 0.4321 }]));
+  const io = capture();
+  await cli(['--site', S, '--run-dir', dir, '--genai', file], { ...io, fetcher: fakeFetcher(), env: {} });
+  const summary = readFileSync(path.join(dir, 'onpage-summary.md'), 'utf8');
+  assert.match(summary, /^## AI features \(Search Console, last 90 days\)$/m);
+  assert.ok(summary.includes(`- ${S}/wordle: AI features: shown`));
+  assert.ok(summary.includes(`- ${S}/career-path: AI features: not shown`));
+  assert.ok(summary.includes(`- ${S}/: AI features: not shown`));
+  assert.ok(!/AI features not checked/.test(summary));
+  const json = readFileSync(path.join(dir, 'onpage.json'), 'utf8');
+  assert.equal(JSON.parse(json).genAiShown[`${S}/wordle`], true);
+  assert.equal(JSON.parse(json).genAiShown[`${S}/career-path`], false);
+  const publicText = [summary, json, ...io.lines].join('\n');
+  for (const digits of ['7777', '8888', '0.4321', '4321']) assert.ok(!publicText.includes(digits), `public output carries "${digits}"`);
+
+  // Without --genai: no section, one gaps line.
+  const plain = tmp();
+  await cli(['--site', S, '--run-dir', plain], { ...capture(), fetcher: fakeFetcher(), env: {} });
+  const none = readFileSync(path.join(plain, 'onpage-summary.md'), 'utf8');
+  assert.ok(!none.includes('## AI features'));
+  assert.match(none, /AI features not checked: no --genai file \(gsc-analytics-genai\.json\)/);
+  assert.equal(JSON.parse(readFileSync(path.join(plain, 'onpage.json'), 'utf8')).genAiShown, undefined);
+});
+
+test('a bad --genai file is infra (exit 2) and its message quotes nothing of the file', async () => {
+  const bad = path.join(tmp(), 'bad.json');
+  writeFileSync(bad, '{"secret": 7777');
+  const io = capture();
+  assert.equal(await cli(['--site', S, '--run-dir', tmp(), '--genai', bad], { ...io, fetcher: fakeFetcher(), env: {} }), 2);
+  assert.ok(io.lines.some((l) => /--genai .* does not parse as JSON/.test(l)));
+  assert.ok(!io.lines.join('\n').includes('7777'));
+  assert.throws(() => readGenAi(bad), /does not parse as JSON/);
+  const wrong = path.join(tmp(), 'wrong.json');
+  writeFileSync(wrong, JSON.stringify([{ nokeys: 1 }]));
+  assert.throws(() => readGenAi(wrong), /not a generativeAi Search Analytics export/);
 });
 
 test('a bad --analytics file or an unreachable sitemap is infra (exit 2); a bad flag too', async () => {

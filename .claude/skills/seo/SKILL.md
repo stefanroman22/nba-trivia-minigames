@@ -43,12 +43,12 @@ because the scripts do the bulk work.
 - Research (`seo-research`) adds: `docs/seo/research.md` (whole), `docs/marketing/competitors.md` (the hosts list
   and the sections of the sites studied), `docs/marketing/proposals.md` (its `## P-` headings), and web pages through
   WebSearch/WebFetch: public sources only, never with a run query (or any Search Console figure) in the request.
-- Never open `results.json`, `gsc.json`, `gsc-analytics-pq.json`, `onpage.json`, `ledger.json`,
+- Never open `results.json`, `gsc.json`, `gsc-analytics-pq.json`, `gsc-analytics-genai.json`, `onpage.json`, `ledger.json`,
   `ledger-previous.json`, a CSV. The exceptions are the per-URL slice commands in `seo-indexing` and
   `seo-onpage` ("Inputs"), which print coverage fields and page signals only.
 - Never print or write a click, impression, CTR, position or query: the weekly run's stdout is a public log, and the
   repo, its branches and the run artifacts are world-readable. Search Analytics lives only, with phase 2, in the run
-  dir's `gsc-analytics-pq.json` and `queries-summary.md` (never uploaded). The board (tickets, inbox, run records) is
+  dir's `gsc-analytics-pq.json`, `gsc-analytics-genai.json` (scope generativeAi by page: onpage-summary.md only says AI features shown / not shown per page) and `queries-summary.md` (never uploaded). The board (tickets, inbox, run records) is
   public too.
 - Query data (phase 2): `queries-summary.md` is read with the Read tool, never through Bash. Its query strings and
   numbers never leave the run dir: not into `findings.json` (its cards become public board tickets, and `board-push.mjs`

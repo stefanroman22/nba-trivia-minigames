@@ -83,8 +83,8 @@ not a promotion prerequisite.
 | 0 | lock `<home>/seo/run.lock`, then the SEO lease `seo/lease.json` on the store (90 min) | the lease | another live run (lock) or holder (lease): exit 0 |
 | 1 | pull the store's ledger | `ledger-previous.json` | `--no-state`: the home's ledger only |
 | 2 | full audit of the site with the previous run's baseline | `digest.md`, `results.json`, `baseline.json` | never |
-| 3 | Search Console: inspections of the audited URLs, the sitemaps | `gsc.json`, `gsc-summary.md` (counts only); with `--areas indexing,onpage` also `gsc-analytics-pq.json` (page × query, private) | `--gsc off`, or no Google credentials (then the owner action "Set up Search Console access" is filed) |
-| 3b | on-page checks (`onpage.mjs`) in the run dir; with `--areas indexing,onpage` step 3 also pulls Search Analytics page × query | `onpage.json`, `onpage-summary.md`; `gsc-analytics-pq.json` and `queries-summary.md` (private) | without `--areas indexing,onpage` (the default) |
+| 3 | Search Console: inspections of the audited URLs, the sitemaps | `gsc.json`, `gsc-summary.md` (counts only); with `--areas indexing,onpage` also `gsc-analytics-pq.json` (page × query, private) and `gsc-analytics-genai.json` (scope generativeAi by page, private; a failed pull is `generative AI: failed (<first line>)` and does not fail the run) | `--gsc off`, or no Google credentials (then the owner action "Set up Search Console access" is filed) |
+| 3b | on-page checks (`onpage.mjs`) in the run dir; with `--areas indexing,onpage` step 3 also pulls Search Analytics page × query | `onpage.json`, `onpage-summary.md` (per page `AI features: shown` or `not shown`, never a figure); `gsc-analytics-pq.json`, `gsc-analytics-genai.json` and `queries-summary.md` (private) | without `--areas indexing,onpage` (the default) |
 | 4 | ledger merge (audit + inspections) | `ledger-summary.md` | never |
 | 5 | the `seo` agent (`claude -p --model <agent-model>`, killed after `--agent-timeout-sec`): the judgement, then the weekly research (`seo-research`, on every run, never skipped by a "nothing to judge" gate) | `findings.json` (with `RS` research ideas), `REPORT.md` (with `## Research`), `docs/seo/owner-actions.md` and `docs/seo/research.md` (both copied into the run dir; the changed ones committed and pushed to `dev` in one commit; `research.md` not when it holds a run query or a `<n> impressions\|clicks` figure) | `--agents off` or a failed preflight: a placeholder `REPORT.md`, the run record is `partial` (judgement needed) |
 | 6 | board tickets from `findings.json` (deduped by Source; a ticket that would hold Search Console query data is refused) → decisions into the ledger | tickets, comments | no `findings.json`; `--board dry` reads the board and writes nothing |
@@ -131,12 +131,12 @@ console's second line names both: `seo-run: run <runId> · site <site> · <runDi
 4. `gsc-summary.md` and `ledger-summary.md`: counts by verdict and coverage state, the data ages, what changed since
    the previous inspection, the URLs with failing IX checks.
 5. The log: every step's line, the agent's exit, push results. Search Analytics numbers are never in any of these;
-   the agent never stores them except phase 2's private run-dir files `gsc-analytics-pq.json`/`queries-summary.md`
+   the agent never stores them except phase 2's private run-dir files `gsc-analytics-pq.json`/`gsc-analytics-genai.json`/`queries-summary.md`
    (the board is public: `board-push.mjs` refuses a ticket whose text holds one of the run's queries).
 
 On GitHub: the job's artifact `seo-weekly-<run id>-<attempt>` holds the log, `digest.md`, `REPORT.md`,
 `ledger-summary.md`, `owner-actions.md` and, with phase 2, `onpage-summary.md` (never `gsc.json`,
-`gsc-analytics-pq.json` or `queries-summary.md`: the repo is public);
+`gsc-analytics-pq.json`, `gsc-analytics-genai.json` or `queries-summary.md`: the repo is public);
 `seo-audit-<run id>-<attempt>` holds `digest.md` and `results.json`, and the job summary shows the digest.
 
 ## The owner loop
@@ -182,13 +182,13 @@ section, the internal links between games, the URL shape, the images and their a
 Analytics page × query data, per-page query flags (`low-ctr`, `striking`, `mismatch`). The checks are the OP table
 in `scripts/seo/CHECKS.md` ("On-page (phase 2)"); the agent's rules for them are the `seo-onpage` skill.
 
-- On its own: `node scripts/seo/onpage.mjs --site https://swishquest.com [--run-dir <dir>] [--analytics <gsc-analytics-pq.json>] [--psi]`
+- On its own: `node scripts/seo/onpage.mjs --site https://swishquest.com [--run-dir <dir>] [--analytics <gsc-analytics-pq.json>] [--genai <gsc-analytics-genai.json>] [--psi]`
   → `onpage.json`, `onpage-summary.md` (header `# seo-onpage: run … · <f> failing checks`, one `## FAIL OP-nn` per
   failing check, `## Coverage gaps`) and, with `--analytics`, `queries-summary.md`. Exit 0 all pass, 1 a check
   failed, 2 infra.
 - In the weekly run: `node scripts/seo/run.mjs --areas indexing,onpage` (opt-in; the default `--areas indexing` is
   phase 1 exactly as before; `--areas onpage` alone is refused with exit 2: phase 2 runs on top of phase 1). The Search
-  Console step then also pulls page × query (28 days) into `gsc-analytics-pq.json`, the on-page step runs after it in
+  Console step then also pulls page × query (90 days) into `gsc-analytics-pq.json` and, with scope `generativeAi` by page only, into `gsc-analytics-genai.json` (whether a page is shown in AI Overviews or AI Mode; `onpage-summary.md` gets one `AI features: shown | not shown` line per page, no figure), the on-page step runs after it in
   the same run dir, the agent loads `seo`, `seo-indexing` and `seo-onpage`, and the technical line gets `· onpage fails <n>`
   (the failing OP checks that can be a ticket: never OP-07 or OP-11).
 - On GitHub: `seo-weekly.yml` → Run workflow → `areas`: `indexing,onpage` is the default and what the schedule runs
@@ -197,9 +197,9 @@ in `scripts/seo/CHECKS.md` ("On-page (phase 2)"); the agent's rules for them are
   `OP-nn|onpage`, the URLs in the body), P1 for OP-01, OP-02 and OP-05, P2 for the others; an OP check failing again
   after its card was Done is ordinary work, never the P0 of an IX regression. OP-07 (URL, existing URLs are never renamed) and OP-11 (measurement) are never a card.
 - **Privacy.** Query strings and Search Analytics numbers (clicks, impressions, CTR, positions) live only in
-  `gsc-analytics-pq.json` and `queries-summary.md` (first line `PRIVATE: …`) in the run dir. They never reach a ticket
+  `gsc-analytics-pq.json`, `gsc-analytics-genai.json` and `queries-summary.md` (first line `PRIVATE: …`) in the run dir. They never reach a ticket
   (the board is public; `board-push.mjs` refuses one that holds a query), the console, the log, the run record,
-  `REPORT.md`, `owner-actions.md`, the store or ledger or the workflow artifact (`onpage-summary.md`, uploaded, holds counts and page evidence only).
+  `REPORT.md`, `owner-actions.md`, the store or ledger or the workflow artifact (`onpage-summary.md`, uploaded, holds counts, page evidence and per page whether it is shown in AI features, yes/no).
 - `PSI_API_KEY` (optional; a free Google Cloud API key with the PageSpeed Insights API enabled, as a repo secret or a
   local env var): with it the on-page step passes `--psi` and OP-10 checks the mobile lab and field numbers of the
   home page and up to 3 game pages; without it, or on a 429/403, OP-10 checks the HTML size only and `onpage-summary.md`

@@ -524,6 +524,81 @@ test('--areas indexing,onpage: audit, gsc with the page × query pull, then the 
   assert.equal(r.state.onpageFails, 2);
 });
 
+test('--areas indexing,onpage: the on-page step gets genAiFile only when the gsc step wrote gsc-analytics-genai.json', async () => {
+  const { deps, seen } = fakes({
+    gsc: async (a) => {
+      writeFileSync(path.join(a.runDir, 'gsc-analytics-genai.json'), '[]\n');
+      return { inspections: Object.fromEntries(a.urls.map((u) => [u, { verdict: 'PASS', coverageState: 'Submitted and indexed', inspectedAt: '2026-10-26T05:00:00.000Z' }])) };
+    },
+  });
+  const o = opts(['--areas', 'indexing,onpage']);
+  const r = await runWeekly(o, deps);
+  const runDir = path.join(o.home, 'seo', 'runs', r.state.runId);
+  assert.equal(seen.onpage.genAiFile, path.join(runDir, 'gsc-analytics-genai.json'));
+  assert.equal(seen.onpage.analyticsFile, null);
+
+  const none = fakes();
+  await runWeekly(opts(['--areas', 'indexing,onpage']), none.deps);
+  assert.ok(!('genAiFile' in none.seen.onpage));
+});
+
+test('a generativeAi response of the wrong shape: no genai file, a fixed failed line without its figures, onpage-summary.md still written with the gaps line, the step does not fail', async () => {
+  const runDir = path.join(tmp(), '20261026-0600-seo');
+  mkdirSync(runDir, { recursive: true });
+  const client = {
+    sitemaps: async () => [],
+    inspect: async () => ({ verdict: 'PASS', coverageState: 'Submitted and indexed', inspectedAt: '2026-10-26T05:00:00.000Z' }),
+    analytics: async (a) => (a.scope ? [{ clicks: 7777, impressions: 8888 }] : []),
+  };
+  const r = await searchConsoleStep({ creds: null, urls: [`${SITE}/`], runDir, config: CONFIG, client, pageQuery: true });
+  assert.equal(r.error, null);
+  assert.deepEqual(r.genAi, { error: 'unexpected response shape' });
+  assert.ok(!existsSync(path.join(runDir, 'gsc-analytics-genai.json')));
+  const md = readFileSync(path.join(runDir, 'gsc-summary.md'), 'utf8');
+  assert.match(md, /^- generative AI: failed \(unexpected response shape\)$/m);
+  for (const v of ['7777', '8888']) assert.ok(!md.includes(v), `${v} in the summary`);
+  // An empty array is a valid answer (no page shown): the file is written.
+  const empty = tmp();
+  await searchConsoleStep({ creds: null, urls: [`${SITE}/`], runDir: empty, config: CONFIG, client: { ...client, analytics: async () => [] }, pageQuery: true });
+  assert.deepEqual(read(path.join(empty, 'gsc-analytics-genai.json')), []);
+
+  const page = (t) => `<!doctype html><html><head><title>${t}</title></head><body><main><h1>${t}</h1></main></body></html>`;
+  const bodies = {
+    '/sitemap.xml': `<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE}/</loc></url><url><loc>${SITE}/wordle</loc></url></urlset>`,
+    '/': page('Swish Quest'), '/wordle': page('Wordle'),
+  };
+  const fetcher = { get: async (u) => { const b = bodies[new URL(u).pathname]; return b ? { status: 200, headers: {}, body: b, location: null } : { status: 404, headers: {}, body: '', location: null }; } };
+  const logged = [];
+  await onpageStep({ site: SITE, runId: path.basename(runDir), runDir, analyticsFile: null, env: {}, fetcher, log: (m) => logged.push(m), toLog: (m) => logged.push(m) });
+  const summary = readFileSync(path.join(runDir, 'onpage-summary.md'), 'utf8');
+  assert.match(summary, /AI features not checked: no --genai file/);
+  assert.ok(!summary.includes('## AI features'));
+});
+
+test('--areas indexing,onpage: the log has one figure-free generative AI line (pulled / failed (<first line>)); a failed pull does not fail the run', async () => {
+  const gsc = (genAi) => async (a) => {
+    writeFileSync(path.join(a.runDir, 'gsc-analytics-pq.json'), '[]\n');
+    return { inspections: Object.fromEntries(a.urls.map((u) => [u, { verdict: 'PASS', coverageState: 'Submitted and indexed', inspectedAt: '2026-10-26T05:00:00.000Z' }])), error: null, genAi };
+  };
+  const ok = fakes({ gsc: gsc({ error: null }) });
+  const rOk = await runWeekly(opts(['--areas', 'indexing,onpage']), ok.deps);
+  assert.ok(ok.lines.includes('gsc: generative AI: pulled'), ok.lines.join('\n'));
+
+  const bad = fakes({ gsc: gsc({ error: 'analytics: 400' }) });
+  const rBad = await runWeekly(opts(['--areas', 'indexing,onpage']), bad.deps);
+  assert.ok(bad.lines.includes('gsc: generative AI: failed (analytics: 400)'), bad.lines.join('\n'));
+  assert.equal(rBad.code, rOk.code, 'the same exit code as a run whose generativeAi pull worked');
+  assert.deepEqual(rBad.state.failures, rOk.state.failures);
+  assert.ok(!/generative AI/.test(rBad.line), rBad.line);
+  assert.equal(bad.seen.push.history.at(-1).status, ok.seen.push.history.at(-1).status);
+  assert.equal(bad.seen.record.status, ok.seen.record.status);
+
+  // Phase 1 (no pageQuery, so no genAi): no generative AI line.
+  const p1 = fakes();
+  await runWeekly(opts([]), p1.deps);
+  assert.ok(!p1.lines.some((l) => /generative AI/.test(l)));
+});
+
 test('onpage fails counts only the OP ids that can be a card (not OP-07, not OP-11)', async () => {
   const only = (ids) => async ({ runId }) => ({ ...onpageResult(runId), urls: { [`${SITE}/x`]: { status: 200, path: '/x', kind: 'game', failures: ids.map((id) => ({ id, url: `${SITE}/x`, evidence: 'e' })) } } });
   for (const [ids, n] of [[['OP-07'], 0], [['OP-07', 'OP-11'], 0], [['OP-07', 'OP-10'], 1], [['OP-01', 'OP-08', 'OP-11'], 2]]) {
@@ -579,12 +654,15 @@ test('searchConsoleStep with pageQuery: gsc-analytics-pq.json (page × query); t
   };
   const r = await searchConsoleStep({ creds: null, urls: [`${SITE}/`], runDir, config: CONFIG, client, pageQuery: true });
   assert.equal(r.error, null);
-  assert.deepEqual(asked, [{ days: QUERY_DAYS, dimensions: ['page', 'query'] }]);
+  assert.deepEqual(r.genAi, { error: null });
+  assert.deepEqual(asked, [{ days: QUERY_DAYS, dimensions: ['page', 'query'] }, { days: QUERY_DAYS, dimensions: ['page'], scope: 'generativeAi' }]);
   assert.equal(QUERY_DAYS, 90);
   assert.equal(read(path.join(runDir, 'gsc-analytics-pq.json'))[0].keys[1], 'secret nba query');
   assert.ok(!existsSync(path.join(runDir, 'gsc-analytics.json')));
   const md = readFileSync(path.join(runDir, 'gsc-summary.md'), 'utf8');
   assert.match(md, /page × query: 90 days in gsc-analytics-pq\.json \(private: never uploaded\)/);
+  assert.match(md, /^- generative AI: pulled \(private: never uploaded\)$/m);
+  assert.equal(read(path.join(runDir, 'gsc-analytics-genai.json'))[0].keys[0], `${SITE}/wordle`);
   for (const v of ['31337', '4242', '0.0731', '9.25', 'secret nba query']) assert.ok(!md.includes(v), `${v} in the summary`);
 
   // Without pageQuery: no analytics call, as phase 1, and no page × query file or line.
@@ -593,12 +671,24 @@ test('searchConsoleStep with pageQuery: gsc-analytics-pq.json (page × query); t
   await searchConsoleStep({ creds: null, urls: [`${SITE}/`], runDir: plain, config: CONFIG, client });
   assert.deepEqual(asked, []);
   assert.ok(!existsSync(path.join(plain, 'gsc-analytics-pq.json')));
-  assert.ok(!readFileSync(path.join(plain, 'gsc-summary.md'), 'utf8').includes('page × query'));
+  assert.ok(!existsSync(path.join(plain, 'gsc-analytics-genai.json')));
+  const plainMd = readFileSync(path.join(plain, 'gsc-summary.md'), 'utf8');
+  assert.ok(!plainMd.includes('page × query') && !plainMd.includes('generative AI'));
 
-  // A failed page × query pull is the step's error (and a summary line), never a crash.
-  const failing = { ...client, analytics: async (a) => { if (a.dimensions) throw new Error('analytics: 403'); return []; } };
+  // A failed page × query pull is the step's error (and a summary line), never a crash; the genAi pull still runs.
+  const failing = { ...client, analytics: async (a) => { if (a.dimensions.length === 2) throw new Error('analytics: 403'); return []; } };
   const bad = await searchConsoleStep({ creds: null, urls: [`${SITE}/`], runDir: tmp(), config: CONFIG, client: failing, pageQuery: true });
   assert.equal(bad.error, 'page × query analytics: analytics: 403');
+
+  // A failed generativeAi pull is `generative AI: failed (<first line>)` in the summary and the error; gsc.json and the pq file are still written, no genai file.
+  const genDir = tmp();
+  const genFailing = { ...client, analytics: async (a) => { if (a.scope) throw new Error('analytics: 400\nsecond line 31337'); return [{ keys: [`${SITE}/wordle`, 'q'], clicks: 1, impressions: 2, ctr: 0.5, position: 3 }]; } };
+  const genBad = await searchConsoleStep({ creds: null, urls: [`${SITE}/`], runDir: genDir, config: CONFIG, client: genFailing, pageQuery: true });
+  assert.equal(genBad.error, null, 'a generativeAi failure is not the step error');
+  assert.deepEqual(genBad.genAi, { error: 'analytics: 400' });
+  assert.match(readFileSync(path.join(genDir, 'gsc-summary.md'), 'utf8'), /^- generative AI: failed \(analytics: 400\)$/m);
+  assert.ok(existsSync(path.join(genDir, 'gsc.json')) && existsSync(path.join(genDir, 'gsc-analytics-pq.json')));
+  assert.ok(!existsSync(path.join(genDir, 'gsc-analytics-genai.json')));
 });
 
 test('onpageStep runs onpage.mjs in the run dir: onpage.json back, queries-summary.md only with analytics, PSI only with a key, no query in the log', async () => {
@@ -609,16 +699,22 @@ test('onpageStep runs onpage.mjs in the run dir: onpage.json back, queries-summa
   };
   const fetcher = { get: async (u) => { const b = bodies[new URL(u).pathname]; return b ? { status: 200, headers: {}, body: b, location: null } : { status: 404, headers: {}, body: '', location: null }; } };
   const runId = '20261026-0600-seo';
-  const run = async ({ analytics = false, env = {}, fetch } = {}) => {
+  const run = async ({ analytics = false, genAi = false, env = {}, fetch } = {}) => {
     const runDir = path.join(tmp(), runId);
     let analyticsFile = null;
+    let genAiFile = null;
+    if (genAi) {
+      genAiFile = path.join(runDir, 'gsc-analytics-genai.json');
+      mkdirSync(runDir, { recursive: true });
+      writeFileSync(genAiFile, JSON.stringify([{ keys: [`${SITE}/wordle`], clicks: 7777, impressions: 8888, ctr: 0.4321 }]));
+    }
     if (analytics) {
       analyticsFile = path.join(runDir, 'gsc-analytics-pq.json');
       mkdirSync(runDir, { recursive: true });
       writeFileSync(analyticsFile, JSON.stringify([{ keys: [`${SITE}/wordle`, 'secret nba query'], clicks: 31337, impressions: 4242, ctr: 0.0731, position: 9.25 }]));
     }
     const logged = [];
-    const result = await onpageStep({ site: SITE, runId, runDir, analyticsFile, env, fetcher, fetch, log: (m) => logged.push(m), toLog: (m) => logged.push(m) });
+    const result = await onpageStep({ site: SITE, runId, runDir, analyticsFile, genAiFile, env, fetcher, fetch, log: (m) => logged.push(m), toLog: (m) => logged.push(m) });
     return { runDir, result, logged };
   };
   const plain = await run();
@@ -631,6 +727,12 @@ test('onpageStep runs onpage.mjs in the run dir: onpage.json back, queries-summa
   const withData = await run({ analytics: true });
   assert.ok(existsSync(path.join(withData.runDir, 'queries-summary.md')));
   for (const v of ['secret nba query', '31337', '4242']) assert.ok(!withData.logged.join('\n').includes(v), `${v} logged`);
+
+  const withGenAi = await run({ genAi: true });
+  const genSummary = readFileSync(path.join(withGenAi.runDir, 'onpage-summary.md'), 'utf8');
+  assert.ok(genSummary.includes(`- ${SITE}/wordle: AI features: shown`));
+  assert.ok(genSummary.includes(`- ${SITE}/contexto: AI features: not shown`));
+  for (const v of ['7777', '8888', '0.4321']) assert.ok(!(genSummary + withGenAi.logged.join('\n')).includes(v), `${v} leaked`);
 
   let psiCalls = 0;
   const keyed = await run({ env: { PSI_API_KEY: 'K-123' }, fetch: async () => { psiCalls += 1; return new Response('{}', { status: 429 }); } });

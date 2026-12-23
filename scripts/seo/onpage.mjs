@@ -3,7 +3,7 @@
 // keyword map scripts/seo/keyword-map.json; optionally PageSpeed Insights (OP-10) and a Search Analytics page × query
 // export (OP-11).
 //
-//   node scripts/seo/onpage.mjs [--site <url>] [--as <origin>] [--run-dir <dir>] [--analytics <gsc-analytics-pq.json>] [--psi]
+//   node scripts/seo/onpage.mjs [--site <url>] [--as <origin>] [--run-dir <dir>] [--analytics <gsc-analytics-pq.json>] [--genai <gsc-analytics-genai.json>] [--psi]
 //   node scripts/seo/onpage.mjs --help
 //
 // OP-11 (--analytics, the run's page × query pull over the last 90 days, QUERY_DAYS): per path the flags
@@ -16,6 +16,11 @@
 // Targeted iff (i) every query word is a word of some phrase ("nba trivia online"), or (ii) the query holds all topic
 // words of one phrase, a phrase's words minus "nba" and generic words such as quiz, game, trivia, play ("nba wordle
 // answers" via "nba wordle"). Flags, numbers and query strings go to queries-summary.md only.
+//
+// --genai (the run's Search Analytics export with scope generativeAi by page, the pages shown in AI Overviews or AI
+// Mode): onpage-summary.md gets `## AI features`, one line per page `AI features: shown | not shown` (a page is shown
+// iff the export has a row for it). Only that yes/no leaves the file: no click, impression or CTR figure reaches the
+// console, onpage.json or onpage-summary.md.
 //
 // --as <origin>: --site serves the site as <origin> (a local production build names https://swishquest.com): links on
 // <origin> are read as links on --site (as audit.mjs --as).
@@ -34,7 +39,7 @@ import { RUNS_ROOT, newRunId } from './audit.mjs';
 import { loadConfig } from './lib/config.mjs';
 import { fetcher as makeFetcher, DEFAULT_UA } from './lib/fetcher.mjs';
 import { parseSitemap } from './lib/sitemap.mjs';
-import { NON_GAME_PATHS, OP_AREAS, OP_IDS, QUERY_DAYS, checkOnpage, pageSignals, pathOf, queryFlags, sharedSets, uniqueSentences, wordCount } from './lib/onpage-checks.mjs';
+import { NON_GAME_PATHS, OP_AREAS, OP_IDS, QUERY_DAYS, checkOnpage, genAiKey, genAiShownPages, isGenAiRows, pageSignals, pathOf, queryFlags, sharedSets, uniqueSentences, wordCount } from './lib/onpage-checks.mjs';
 
 export const KEYWORD_MAP_PATH = fileURLToPath(new URL('./keyword-map.json', import.meta.url));
 export const PSI_URL = 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed';
@@ -63,6 +68,22 @@ export function readAnalytics(file) {
   const rows = Array.isArray(doc) ? doc : doc?.rows;
   if (!Array.isArray(rows) || !rows.every((r) => Array.isArray(r?.keys) && r.keys.length >= 2)) {
     throw new Error(`--analytics ${file}: not a page × query Search Analytics export (rows with keys [page, query])`);
+  }
+  return rows;
+}
+
+/**
+ * A Search Analytics scope-generativeAi export (gsc-client analytics() rows with keys [page], or `{ rows }`) → its
+ * rows. Throws without quoting the file, as readAnalytics.
+ */
+export function readGenAi(file) {
+  let doc;
+  try { doc = JSON.parse(readFileSync(file, 'utf8').replace(/^﻿/, '')); } catch (e) {
+    throw new Error(`--genai ${file}: ${e.code === 'ENOENT' ? 'no such file' : 'does not parse as JSON'}`);
+  }
+  const rows = Array.isArray(doc) ? doc : doc?.rows;
+  if (!isGenAiRows(rows)) {
+    throw new Error(`--genai ${file}: not a generativeAi Search Analytics export (rows with keys [page])`);
   }
   return rows;
 }
@@ -108,7 +129,8 @@ const kindOf = (u) => { const p = pathOf(u); return p === '/' ? 'home' : NON_GAM
  * @typedef {{ id: string, url: string, evidence: string }} Failure
  * @typedef {{ runId: string, site: string, urls: Record<string, { status: number, path: string, kind: 'home'|'game'|'other',
  *   summary: object|null, failures: Failure[] }>, gaps: string[], counts: { urls: number, pass: number, fail: number },
- *   queries: ReturnType<typeof queryFlags>|null }} OnpageResult
+ *   queries: ReturnType<typeof queryFlags>|null, genAiShown?: Record<string, boolean> }} OnpageResult
+ *   `genAiShown` (only with a --genai file): per page URL whether it has a generativeAi row, booleans only.
  *   `queries`: the OP-11 flags with their Search Analytics numbers (private: writeOnpage puts them in
  *   queries-summary.md only, never in onpage.json).
  */
@@ -117,14 +139,14 @@ const kindOf = (u) => { const p = pathOf(u); return p === '/' ? 'home' : NON_GAM
  * Runs the on-page checks. Sitemap URLs on another host than `site` (a preview listing the production URLs) are
  * fetched on `site`. A page that does not answer 200 is not judged (a Coverage gaps line: its status is IX-02's).
  * `psi`: null (not asked: one gaps line), or { key, fetch } (no key, a 429 or a 403: one gaps line; other errors one
- * line per page). `analytics`: the page × query rows, or null. `asOrigin` (--as): links on that origin are links on
+ * line per page). `analytics`: the page × query rows, or null. `genAi`: the generativeAi rows by page, or null. `asOrigin` (--as): links on that origin are links on
  * `site`.
  *
  * @param {{ site: string, fetcher: { get(url: string): Promise<object> }, keywordMap: object, analytics?: object[]|null,
- *   psi?: { key: string|null, fetch?: typeof fetch }|null, asOrigin?: string|null, runId: string }} opts
+ *   genAi?: object[]|null, psi?: { key: string|null, fetch?: typeof fetch }|null, asOrigin?: string|null, runId: string }} opts
  * @returns {Promise<OnpageResult>}
  */
-export async function runOnpage({ site, fetcher, keywordMap, analytics = null, psi = null, asOrigin = null, runId }) {
+export async function runOnpage({ site, fetcher, keywordMap, analytics = null, genAi = null, psi = null, asOrigin = null, runId }) {
   site = site.replace(/\/+$/, '');
   const siteUrl = new URL(site);
   if (asOrigin) asOrigin = new URL(asOrigin).origin;
@@ -210,8 +232,14 @@ export async function runOnpage({ site, fetcher, keywordMap, analytics = null, p
   }
 
   if (!analytics) gaps.push('OP-11 not checked: no --analytics file (gsc-analytics-pq.json)');
+  if (!genAi) gaps.push('AI features not checked: no --genai file (gsc-analytics-genai.json)');
   const fail = targets.filter((u) => urls[u].failures.length).length;
-  return { runId, site, urls, gaps, counts: { urls: targets.length, pass: targets.length - fail, fail }, queries: analytics ? queryFlags(analytics, keywordMap) : null };
+  const result = { runId, site, urls, gaps, counts: { urls: targets.length, pass: targets.length - fail, fail }, queries: analytics ? queryFlags(analytics, keywordMap) : null };
+  if (genAi) {
+    const shown = genAiShownPages(genAi);
+    result.genAiShown = Object.fromEntries(targets.map((u) => [u, shown.has(genAiKey(u))]));
+  }
+  return result;
 }
 
 /** Every failure of a result, sorted by id then url. */
@@ -224,13 +252,16 @@ export function onpageHeader(result) {
   return `seo-onpage: run ${result.runId} · site ${result.site} · ${result.counts.urls} urls · ${failing} failing checks`;
 }
 
-/** onpage-summary.md: header, one `## FAIL OP-nn <area>` per failing id with `- <url>: <evidence>`, `## Coverage gaps`. No Search Analytics data. */
+/** onpage-summary.md: header, one `## FAIL OP-nn <area>` per failing id with `- <url>: <evidence>`, `## AI features` (with a --genai file), `## Coverage gaps`. No Search Analytics figure. */
 export function renderSummary(result) {
   const lines = [`# ${onpageHeader(result)}`, ''];
   const failures = allFailures(result);
   for (const id of OP_IDS) {
     const list = failures.filter((f) => f.id === id);
     if (list.length) lines.push(`## FAIL ${id} ${OP_AREAS[id]}`, ...list.map((f) => `- ${f.url}: ${f.evidence}`), '');
+  }
+  if (result.genAiShown) {
+    lines.push(`## AI features (Search Console, last ${QUERY_DAYS} days)`, ...Object.entries(result.genAiShown).map(([u, shown]) => `- ${u}: AI features: ${shown ? 'shown' : 'not shown'}`), '');
   }
   lines.push('## Coverage gaps', ...(result.gaps.length ? result.gaps.map((g) => `- ${g}`) : ['- none']), '');
   return lines.join('\n');
@@ -299,9 +330,9 @@ export function usage() {
   return head.join('\n');
 }
 
-/** CLI flags → { site, as, runDir, analytics, psi, help }; throws on an unknown flag or a missing value. */
+/** CLI flags → { site, as, runDir, analytics, genai, psi, help }; throws on an unknown flag or a missing value. */
 export function parseArgs(argv) {
-  const opts = { site: null, as: null, runDir: null, analytics: null, psi: false, help: false };
+  const opts = { site: null, as: null, runDir: null, analytics: null, genai: null, psi: false, help: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const value = () => {
@@ -313,6 +344,7 @@ export function parseArgs(argv) {
     else if (a === '--as') opts.as = value();
     else if (a === '--run-dir') opts.runDir = value();
     else if (a === '--analytics') opts.analytics = value();
+    else if (a === '--genai') opts.genai = value();
     else if (a === '--psi') opts.psi = true;
     else if (a === '--help' || a === '-h') opts.help = true;
     else throw new Error(`unknown argument ${a}`);
@@ -335,12 +367,14 @@ function freshRunId(now = new Date()) {
 export async function cli(argv, { log = console.log, err = console.error, env = process.env, fetcher = null, fetch: fetchImpl = globalThis.fetch } = {}) {
   let opts;
   let analytics = null;
+  let genAi = null;
   try {
     opts = parseArgs(argv);
     if (opts.help) { log(usage()); return 0; }
     if (opts.site && !/^https?:$/.test(new URL(opts.site).protocol)) throw new Error(`--site ${opts.site} is not an http(s) URL`);
     if (opts.as && !/^https?:$/.test(new URL(opts.as).protocol)) throw new Error(`--as ${opts.as} is not an http(s) URL`);
     if (opts.analytics) analytics = readAnalytics(opts.analytics);
+    if (opts.genai) genAi = readGenAi(opts.genai);
   } catch (e) {
     err(`seo-onpage: ${e.message}`);
     return 2;
@@ -360,7 +394,7 @@ export async function cli(argv, { log = console.log, err = console.error, env = 
   try {
     const client = fetcher ?? makeFetcher({ ua: DEFAULT_UA, concurrency: 4, timeoutMs: 15000, redirect: 'manual' });
     const psi = opts.psi ? { key: env.PSI_API_KEY?.trim() || null, fetch: fetchImpl } : null;
-    const result = await runOnpage({ site, fetcher: client, keywordMap: loadKeywordMap(), analytics, psi, asOrigin: opts.as, runId });
+    const result = await runOnpage({ site, fetcher: client, keywordMap: loadKeywordMap(), analytics, genAi, psi, asOrigin: opts.as, runId });
     log(onpageHeader(result));
     const failures = allFailures(result);
     for (const id of OP_IDS) {
