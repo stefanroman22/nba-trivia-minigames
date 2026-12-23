@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T18:01:17.506Z",
+  "updatedAt": "2026-12-23T18:02:57.106Z",
   "items": [
     {
       "id": "i-20261223-instagram-reels-weekly-drafts-rendered",
@@ -181,6 +181,21 @@
       "open": [],
       "branch": "review/automate-the-owner-s",
       "rounds": 2
+    },
+    {
+      "id": "i-20261223-live-match-check-two-hidden-test",
+      "kind": "held",
+      "ticket": "t-20261223-live-match-check-two-hidden-test",
+      "division": "team",
+      "title": "Live match check: two hidden test players play each other on the live site after every release",
+      "why": "Approving lets your next promotion create on the live site: one \"test player\" column and two permanent hidden accounts (LiveCheckA, LiveCheckB). They are left out of leaderboards, ranks, totals, admin, marketing numbers and friend search; nothing they play is saved. After each release and daily they play one private match; two failures put one item here. Proven on a local copy only (pass, plus 3 deliberate failures), never on GitHub or live. A: ship to dev. B: first put the \"how to go back\" line in plain words. C: no, keep checking by hand.",
+      "look": "branch review/live-match-check-two-hidden",
+      "askedAt": "2026-12-23T18:02:57.106Z",
+      "updatedAt": "2026-12-23T18:02:57.106Z",
+      "state": "open",
+      "answer": null,
+      "priority": "P1",
+      "category": "fullstack"
     },
     {
       "id": "i-20261223-online-play-countdown-from-the-server-s",
