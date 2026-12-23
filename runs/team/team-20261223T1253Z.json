@@ -1,0 +1,35 @@
+{
+  "id": "team-20261223T1253Z",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-23T12:53:07.000Z",
+  "finishedAt": "2026-12-23T13:04:12.000Z",
+  "status": "ok",
+  "summary": "SEO 1 tab, second round: 3 approved held cards shipped to dev, none held or failed.",
+  "counts": {
+    "shipped": 3,
+    "held": 0,
+    "failed": 0,
+    "leftTodo": 20
+  },
+  "items": [
+    {
+      "title": "Daily games: a reload must not cost the player the day",
+      "result": "shipped",
+      "ref": "t-20261207-daily-games-a-reload-must-not-cost-the"
+    },
+    {
+      "title": "Online play relay: dead room, Imposter finalize, idle draw points",
+      "result": "shipped",
+      "ref": "t-20261213-online-play-relay-dead-room-after"
+    },
+    {
+      "title": "Move every pipeline agent to the current models",
+      "result": "shipped",
+      "ref": "t-20261222-move-every-pipeline-agent-to-the"
+    }
+  ],
+  "needsOwner": 1,
+  "url": null,
+  "notes": []
+}

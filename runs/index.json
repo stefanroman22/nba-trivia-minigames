@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T13:03:21.442Z",
+  "updatedAt": "2026-12-23T13:04:13.177Z",
   "divisions": {
     "checks": [
       {
@@ -1048,6 +1048,41 @@
     ],
     "team": [
       {
+        "id": "team-20261223T1253Z",
+        "division": "team",
+        "name": "team-run",
+        "startedAt": "2026-12-23T12:53:07.000Z",
+        "finishedAt": "2026-12-23T13:04:12.000Z",
+        "status": "ok",
+        "summary": "SEO 1 tab, second round: 3 approved held cards shipped to dev, none held or failed.",
+        "counts": {
+          "shipped": 3,
+          "held": 0,
+          "failed": 0,
+          "leftTodo": 20
+        },
+        "items": [
+          {
+            "title": "Daily games: a reload must not cost the player the day",
+            "result": "shipped",
+            "ref": "t-20261207-daily-games-a-reload-must-not-cost-the"
+          },
+          {
+            "title": "Online play relay: dead room, Imposter finalize, idle draw points",
+            "result": "shipped",
+            "ref": "t-20261213-online-play-relay-dead-room-after"
+          },
+          {
+            "title": "Move every pipeline agent to the current models",
+            "result": "shipped",
+            "ref": "t-20261222-move-every-pipeline-agent-to-the"
+          }
+        ],
+        "needsOwner": 1,
+        "url": null,
+        "notes": []
+      },
+      {
         "id": "team-20261223T1210Z",
         "division": "team",
         "name": "team-run",
@@ -1903,41 +1938,6 @@
             "text": "setup script missing in the cloud routine: deps installed in-run (infra/routine/setup.sh not applied)"
           }
         ]
-      },
-      {
-        "id": "team-20261209T0106Z",
-        "division": "team",
-        "name": "team-run",
-        "startedAt": "2026-12-09T01:06:00.000Z",
-        "finishedAt": "2026-12-09T02:28:00.000Z",
-        "status": "ok",
-        "summary": "2 shipped to dev, 1 held for the owner (migration), 13 left in To Do.",
-        "counts": {
-          "shipped": 2,
-          "held": 1,
-          "failed": 0,
-          "leftTodo": 13
-        },
-        "items": [
-          {
-            "title": "[check-bug] GM-who-are-ya-perfect: accept silhouette of a player with no free photo",
-            "result": "shipped",
-            "ref": "t-20261208-check-bug-gm-who-are-ya-perfect-who-are"
-          },
-          {
-            "title": "Difficulty T2: one difficulty switch in the game shell",
-            "result": "shipped",
-            "ref": "t-20261207-difficulty-t2-one-difficulty-switch-in"
-          },
-          {
-            "title": "Difficulty T1: record the level of every finished game",
-            "result": "held",
-            "ref": "t-20261207-difficulty-t1-record-the-level-of-every"
-          }
-        ],
-        "needsOwner": 11,
-        "url": null,
-        "notes": []
       }
     ],
     "testers": [
