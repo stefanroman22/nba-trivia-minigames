@@ -1487,7 +1487,6 @@ vs standard/sonnet. Sonnet won because the edit is not only two cron lines: the 
 grep-based done-checks need judgment about which "daily" lines (the daily smoke) are out of scope.
 Consequences: held for the owner at review (workflow files); no motion or unknown-cause bug, so no opus.
 
-<<<<<<< ours
 ## 2026-12-12 — Design: weekly security scan, 38 findings (t-20261212-security-weekly-scan-2026-12-12-38-new)
 Context: 27 npm findings are almost all transitive dev dependencies whose named fix is a major the dependent does not
 accept (ajv 8 under eslint 9, minimatch 10, glob 14, uuid 13, zod 4); the relay's roomGone() answers differently for a
@@ -1543,7 +1542,7 @@ the last ten recorded reviews first.
 Consequences: engines cost about twice as much per token. Compare `fixCycles` and run time over the first ten cards;
 if fix rounds do not drop, the owner can move the default back. The CLI pin decides which version an alias means, so
 it is raised with every model release. Detail: `docs/team/PIPELINE.md` §14.
-=======
+
 ## 2026-12-23 — Classify: Fan Favorites counts only on-board answers (t-20261222-fan-favorites-count-only-answers-on-the)
 Context: filter the live standings to the board's answer list, plus one record-of-processing line. The goal speaks of faked answers.
 Weighed: standard / risk low / no design round, against the security rule (abuse: risk high, fable design round).
@@ -1557,4 +1556,3 @@ Weighed: standard / no design round, against hard with a design round (the multi
 Decision: standard, backend + frontend + data, risk high (data pipeline), opus, sonnet plan, no design round. The design exists
 and nothing is regenerated or published; the relay already ignores unknown index keys, so multiplayer is not an area.
 Consequences: held for the owner at review if it touches `data_pipeline/`. A needed relay change stops the card.
->>>>>>> theirs
