@@ -1567,3 +1567,27 @@ Decision: false; standard, risk high (session-token reads in `Api.tsx`, consent 
 Consequences: a held card whose second area is only a paired constant needs no design round.
 Later the same day: dev gained the unpublished legal version 2026-12-22.1, so this card's own bump was dropped and the
 streak row ships inside that version.
+
+## 2026-12-15 — Design: Reel drafts are drawn by Pillow and ffmpeg, written by code templates (t-20261208-instagram-reels-weekly-drafts-rendered)
+Context: the card allows "Remotion or ffmpeg, whichever fits the repo" and speaks of an "agent step" that writes
+the script and caption; the cloud sandbox reaches neither Supabase nor the data host; nothing may cost money.
+Decision: frames are drawn in Python with Pillow (already a backend requirement; it loads the site's woff2 fonts)
+and encoded by ffmpeg; the script and caption are deterministic templates filled from data rows, with no model
+call. Model, code and command live in the `trivia` app (BE-1), storage is the existing public bucket under
+`social/`, with a size guard. Quiz rows come from the `Mvp` and `PlayoffSeries` tables, bundled pool as fallback.
+Alternatives: Remotion (React templates, but a Chromium download, a large dependency tree in the public site's
+package.json and a company licence to watch); Playwright screenshots of an HTML template (real CSS, but the
+browser is the part that keeps failing in the cloud run); a model writing captions (a paid key in a scheduled
+job, and a path for an invented fact). Close call: Playwright vs Pillow; Pillow won on running inside the Django
+tests with no browser.
+Consequences: layout and motion are hand-drawn, so richer templates cost more code than CSS would; captions
+vary only among fixed templates until the analysis ticket tunes them. Two quiz kinds ship first (MVP, series
+winner). Detail: `docs/team/designs/2026-12-15-instagram-reels-weekly-drafts.md`.
+
+## 2026-12-23 — Held card back with "check, then ship refined" (t-20261208-instagram-reels-weekly-drafts-rendered)
+Context: the built work carries a migration and a new workflow (the rubric's `hard`), but its design round is
+done and the owner's `changes` note asks only for an independent check and a refinement of the existing diff.
+Decision: `standard` with no second design round (over `hard`), `risk: high` for the migration and admin API
+entry already in the diff, engine `opus` (over `sonnet`: three owner-review rejections and open-ended findings).
+Consequences: a held card that returns with `changes` is classified by what is left to do; the diff's owner-only
+surfaces still set its risk.

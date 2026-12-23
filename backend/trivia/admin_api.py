@@ -25,6 +25,7 @@ from trivia.models import (
     Player,
     PlayoffSeries,
     StartingFiveGame,
+    SocialPost,
     SyncRun,
     Team,
     WordleDailyWord,
@@ -50,6 +51,7 @@ DB_SOURCES = {
     "feedback": {"model": Feedback, "search": ["message", "email", "display_name", "public_id"], "sync_dataset": None, "latest_field": "created_at"},
     "syncrun": {"model": SyncRun, "search": ["dataset", "status"], "sync_dataset": None, "latest_field": "created_at"},
     "wordledailyword": {"model": WordleDailyWord, "search": ["word", "date"], "sync_dataset": None, "latest_field": "date"},
+    "socialpost": {"model": SocialPost, "search": ["kind", "source_qid", "batch", "status"], "sync_dataset": None, "latest_field": "created_at"},
 }
 
 _MODES_DEFAULT = {"singleplayer": True, "multiplayer": True, "turn_based": False, "party": False}
@@ -272,7 +274,7 @@ GAME_REGISTRY = [
 ]
 
 # Cross-game datasets shown as their own card in the panel.
-SHARED_SOURCES = ["pool:players-index", "pool:all-players", "db:syncrun", "db:gamesession", "db:guesslog"]
+SHARED_SOURCES = ["pool:players-index", "pool:all-players", "db:syncrun", "db:gamesession", "db:guesslog", "db:socialpost"]
 
 
 # ---------------------------------------------------------------------------

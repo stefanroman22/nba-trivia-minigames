@@ -1,0 +1,88 @@
+name: Social drafts
+# Renders the week's Instagram Reel drafts (3-5 MP4s, 1080x1920, at most 30 s) from published game data,
+# uploads them to the public Supabase Storage bucket and creates `SocialPost` draft rows for the owner's review.
+# Nothing is posted. Friday 06:00 UTC prepares the following ISO week. A scheduled workflow runs only from the
+# default branch, so the schedule starts after the owner promotes dev to main. How it works and the storage
+# budget: docs/marketing/social.md. The job never runs `migrate`: the backend deploy does (migration 0023).
+on:
+  schedule:
+    - cron: "0 6 * * 5"   # Friday 06:00 UTC
+  workflow_dispatch:
+    inputs:
+      count:
+        description: "drafts for the week (3 to 5)"
+        required: false
+        default: "4"
+      dry_run:
+        description: "render only: no upload, no database row"
+        type: boolean
+        required: false
+        default: false
+concurrency:
+  group: social-drafts
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  drafts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install
+        run: pip install -r backend/requirements.txt -r backend/requirements-publish.txt
+      - name: Render and store the drafts
+        working-directory: backend
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SUPABASE_S3_ENDPOINT: ${{ secrets.SUPABASE_S3_ENDPOINT }}
+          SUPABASE_S3_REGION: ${{ secrets.SUPABASE_S3_REGION }}
+          SUPABASE_S3_ACCESS_KEY_ID: ${{ secrets.SUPABASE_S3_ACCESS_KEY_ID }}
+          SUPABASE_S3_SECRET_ACCESS_KEY: ${{ secrets.SUPABASE_S3_SECRET_ACCESS_KEY }}
+          SUPABASE_STORAGE_BUCKET: ${{ secrets.SUPABASE_STORAGE_BUCKET }}
+          QUESTIONS_PUBLIC_BASE: ${{ secrets.QUESTIONS_PUBLIC_BASE }}
+          DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
+          COUNT: ${{ inputs.count || '4' }}
+          DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+        run: |
+          set -o pipefail
+          mkdir -p ../social-out
+          args=(--count "$COUNT" --out ../social-out)
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          python manage.py social_drafts "${args[@]}" | tee ../social-drafts.log
+      - name: ffprobe the drafts
+        shell: bash
+        env:
+          PUBLIC_BASE: ${{ secrets.QUESTIONS_PUBLIC_BASE }}
+        run: |
+          set -o pipefail
+          ffprobe -version | head -n 1
+          # the files as rendered
+          for f in social-out/*.mp4; do
+            [ -e "$f" ] || continue
+            case "$f" in *.tmp.mp4) continue;; esac
+            echo "$f"
+            ffprobe -v error -show_entries stream=codec_type,codec_name,pix_fmt,width,height:format=duration -of compact "$f" | tee -a social-drafts.log
+          done
+          # the files as served (a dry run has no "video/mp4 200" line). The log becomes a public artifact, so it
+          # holds storage keys only: the base URL is a secret, joined here and never written to it.
+          for key in $(grep -o 'video/mp4 200 key=[^ ]*' social-drafts.log | cut -d= -f2-); do
+            echo "$key" | tee -a social-drafts.log
+            ffprobe -v error -show_entries stream=codec_type,codec_name,width,height:format=duration -of compact "${PUBLIC_BASE%/}/$key" | tee -a social-drafts.log
+          done
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: social-drafts
+          path: |
+            social-drafts.log
+            social-out/*.mp4
+          retention-days: 7
