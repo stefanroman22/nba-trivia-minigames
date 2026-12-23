@@ -606,6 +606,14 @@ export async function waitNotice(p, re, { where = 'stage', timeout = 8000 } = {}
   return null;
 }
 
+/**
+ * Every stage notice has left. In live play an info notice covers the exit line on purpose and clears after 3.2 s
+ * (Multiplayer.css .om-notice--play, MultiplayerContext CLEAR_NOTICE), so a layout scan of the playing screen right after
+ * one waits for this first. One that is still up after `timeout` fails the test.
+ */
+export const noticeGone = (p, { timeout = 6000 } = {}) =>
+  expect(L(p.page, 'multiplayer.notice'), `${p.username}: a stage notice never cleared`).toHaveCount(0, { timeout });
+
 /** Was this run's relay and Django started by ui-check (so both share the stack's relay key and 1v1 matches are credited)? */
 export function creditsEnabled() {
   const names = (readStack()?.started || []).map((s) => s.name);

@@ -212,7 +212,8 @@ Every `git` command below runs in the worktree (`git -C <worktree> …`); `gh` r
    plus "Checker hotfix (CLAUDE.md Shipping exception); a back-merge PR main → dev follows." (no AI
    attribution).
 6. `gh pr checks <n> --watch`. A failing check → fix (in the worktree), push, watch again, at most 2
-   times; still failing → leave the PR open and report it as open with the failing check.
+   times; still failing → leave the PR open and report it as open with the failing check. The `Release gate`
+   check (login, profile, every game, online play; docs/testers/README.md) blocks like any other: never merge past it.
    `gh pr view <n> --json mergeable` shows `CONFLICTING` (main moved) → `git -C <worktree> fetch
    origin main`, `git -C <worktree> rebase origin/main`, resolve, step 1 again, re-verify the fixed
    ids (`verify.mjs <ids> --run <runId> --repo <worktree> --keep-stack`, no `--mark`),
