@@ -1,20 +1,20 @@
 ---
 id: "t-20261223-board-mjs-claim-refuses-a-ticket-that"
 title: "board.mjs claim refuses a ticket that is not in To Do"
-status: "In progress"
+status: "QA"
 priority: "P1"
 category: "pipeline"
 difficulty: ""
 target: "dev"
 source: "owner chat 2026-12-23"
-needsOwner: false
+needsOwner: true
 paused: false
 attempts: 0
-branch: ""
+branch: "review/board-mjs-claim-refuses-a"
 commit: ""
 model: "sonnet · medium"
 createdAt: "2026-12-23T12:17:41.838Z"
-updatedAt: "2026-12-24T01:12:39.782Z"
+updatedAt: "2026-12-24T01:20:41.555Z"
 doneAt: ""
 ---
 ## Goal

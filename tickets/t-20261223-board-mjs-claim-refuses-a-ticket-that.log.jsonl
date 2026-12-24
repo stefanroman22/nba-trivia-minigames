@@ -1,1 +1,2 @@
 {"at":"2026-12-24T01:12:39.782Z","by":"pipeline","kind":"claim","text":"started · sonnet · medium"}
+{"at":"2026-12-24T01:20:41.555Z","by":"pipeline","kind":"hold","text":"🟡 held for the owner on review/board-mjs-claim-refuses-a: Ready and approved by the owner agent; held only because it changes the pipeline's own rules (board.mjs and the team-run skill). What it does: a second run can no longer take a ticket another run already claimed. It is refused and skips the card. Approve to ship it to dev.","branch":"review/board-mjs-claim-refuses-a"}

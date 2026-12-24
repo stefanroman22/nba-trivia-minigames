@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-24T01:16:49.647Z",
+  "updatedAt": "2026-12-24T01:20:41.555Z",
   "items": [
     {
       "id": "i-20261223-instagram-reels-weekly-drafts-rendered",
@@ -300,6 +300,21 @@
       "updatedAt": "2026-12-24T01:10:25.132Z",
       "state": "open",
       "answer": null
+    },
+    {
+      "id": "i-20261224-board-mjs-claim-refuses-a-ticket-that",
+      "kind": "held",
+      "ticket": "t-20261223-board-mjs-claim-refuses-a-ticket-that",
+      "division": "team",
+      "title": "board.mjs claim refuses a ticket that is not in To Do",
+      "why": "Ready and approved by the owner agent; held only because it changes the pipeline's own rules (board.mjs and the team-run skill). What it does: a second run can no longer take a ticket another run already claimed. It is refused and skips the card. Approve to ship it to dev.",
+      "look": "branch review/board-mjs-claim-refuses-a",
+      "askedAt": "2026-12-24T01:20:41.555Z",
+      "updatedAt": "2026-12-24T01:20:41.555Z",
+      "state": "open",
+      "answer": null,
+      "priority": "P1",
+      "category": "pipeline"
     },
     {
       "id": "i-20261223-online-play-countdown-from-the-server-s",
