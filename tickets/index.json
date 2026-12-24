@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-24T09:09:10.735Z",
+  "updatedAt": "2026-12-24T09:41:34.816Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1201,20 +1201,20 @@
     {
       "id": "t-20261223-new-rules-from-the-owner-s-answers-are",
       "title": "New rules from the owner's answers are saved without asking him",
-      "status": "In progress",
+      "status": "QA",
       "priority": "P1",
       "category": "pipeline",
       "difficulty": "",
       "target": "dev",
       "source": "owner chat 2026-12-23",
-      "needsOwner": false,
+      "needsOwner": true,
       "paused": false,
       "attempts": 0,
-      "branch": "",
+      "branch": "review/new-rules-from-the-owner-s",
       "commit": "",
       "model": "opus · medium",
       "createdAt": "2026-12-23T14:21:25.586Z",
-      "updatedAt": "2026-12-24T09:09:10.735Z",
+      "updatedAt": "2026-12-24T09:41:34.816Z",
       "doneAt": ""
     },
     {

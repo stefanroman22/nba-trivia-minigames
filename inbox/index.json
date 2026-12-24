@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-24T09:09:10.735Z",
+  "updatedAt": "2026-12-24T09:41:34.816Z",
   "items": [
     {
       "id": "i-20261223-instagram-reels-weekly-drafts-rendered",
@@ -338,6 +338,21 @@
       "open": [],
       "branch": "review/releases-are-collected",
       "rounds": 2
+    },
+    {
+      "id": "i-20261224-new-rules-from-the-owner-s-answers-are",
+      "kind": "held",
+      "ticket": "t-20261223-new-rules-from-the-owner-s-answers-are",
+      "division": "team",
+      "title": "New rules from the owner's answers are saved without asking him",
+      "why": "New rules from your answers can now be saved to dev without asking you. You see each one in the report and can say 'drop that one'. Ship it, and what should a new rule do to automatic releases? (A, my recommendation) Ship as built: after a new rule lands on dev, everything on dev waits until you release by hand. Dev already holds work that waits for your release, so this changes nothing today. (B) Ship as built, plus a follow-up ticket so that a rule saved this way no longer stops automatic releases. Rules would then also reach production without your release.",
+      "look": "branch review/new-rules-from-the-owner-s",
+      "askedAt": "2026-12-24T09:41:34.816Z",
+      "updatedAt": "2026-12-24T09:41:34.816Z",
+      "state": "open",
+      "answer": null,
+      "priority": "P1",
+      "category": "pipeline"
     },
     {
       "id": "i-20261223-online-play-countdown-from-the-server-s",
