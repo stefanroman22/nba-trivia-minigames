@@ -7,14 +7,14 @@ category: "fullstack"
 difficulty: ""
 target: "dev"
 source: "difficulty-plan 2026-12-07"
-needsOwner: false
+needsOwner: true
 paused: false
 attempts: 0
 branch: ""
 commit: ""
 model: ""
 createdAt: "2026-12-07T08:36:26.342Z"
-updatedAt: "2026-12-07T08:36:26.342Z"
+updatedAt: "2026-12-24T01:10:32.060Z"
 doneAt: ""
 ---
 ## Goal
