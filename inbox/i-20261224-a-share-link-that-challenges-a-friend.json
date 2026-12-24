@@ -1,0 +1,13 @@
+{
+  "id": "i-20261224-a-share-link-that-challenges-a-friend",
+  "kind": "question",
+  "ticket": "t-20261224-a-share-link-that-challenges-a-friend",
+  "division": "team",
+  "title": "Should a shared result let a friend play the same round and compare scores?",
+  "why": "Today the share link opens the game with a different round, so a friend cannot answer the score. I would try it on Guess the Series Winner first, with no points for the replay, and show you before other games get it. Unsure because it is a new way to share, and we do not yet know how many visits shares bring.",
+  "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/proposals.md",
+  "askedAt": "2026-12-24T01:10:20.362Z",
+  "updatedAt": "2026-12-24T01:10:20.362Z",
+  "state": "open",
+  "answer": null
+}
