@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-24T01:09:50.091Z",
+  "updatedAt": "2026-12-24T01:09:52.744Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1481,6 +1481,25 @@
       "model": "",
       "createdAt": "2026-12-24T01:09:50.091Z",
       "updatedAt": "2026-12-24T01:09:50.091Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261224-a-guest-joins-a-friend-s-tic-tac-toe",
+      "title": "A guest joins a friend's Tic-Tac-Toe room by link, without signing up",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "multiplayer",
+      "difficulty": "",
+      "target": "dev",
+      "source": "marketing proposal P-12",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-24T01:09:52.744Z",
+      "updatedAt": "2026-12-24T01:09:52.744Z",
       "doneAt": ""
     },
     {
