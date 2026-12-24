@@ -7,14 +7,14 @@ category: "multiplayer"
 difficulty: ""
 target: "dev"
 source: "marketing proposal P-12"
-needsOwner: false
+needsOwner: true
 paused: false
 attempts: 0
 branch: ""
 commit: ""
 model: ""
 createdAt: "2026-12-24T01:09:52.744Z"
-updatedAt: "2026-12-24T01:09:52.744Z"
+updatedAt: "2026-12-24T01:10:29.690Z"
 doneAt: ""
 ---
 ## Goal
