@@ -97,8 +97,8 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
     startRef.current = Date.now();
   }, [gameInfo]);
 
-  // Disabling the chosen card drops its focus, so hand it to Next; Next is disabled in turn by the next
-  // matchup, so after Next the focus goes to that matchup's first card.
+  // The chosen card and Next only turn aria-disabled (they keep the focus), so move it on to the next
+  // step: to Next after a pick, to the next matchup's first card after Next.
   useEffect(() => {
     if (picked) nextRef.current?.focus({ preventScroll: true });
     else if (focusCardRef.current) {
@@ -253,13 +253,13 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
         scoreLabel: `${score}/${WWW_MAX_POINTS}`,
       }))
     : undefined;
-  // One row in every state: only `disabled` toggles, so it never moves (Rule 6.2).
+  // One row in every state: only `softDisabled` toggles, so it never moves (Rule 6.2).
   const actionsRow = (
     <div className="www-actions">
-      <Button variant="secondary" size="md" className="www-skip" disabled={!!picked} onClick={handleSkip}>
+      <Button variant="secondary" size="md" className="www-skip" softDisabled={!!picked} onClick={handleSkip}>
         Skip
       </Button>
-      <Button ref={nextRef} size="md" className="www-next" disabled={!picked} onClick={handleNext}>
+      <Button ref={nextRef} size="md" className="www-next" softDisabled={!picked} onClick={handleNext}>
         <SwapText reserveWidth={["Next matchup", "See results"]}>{last ? "See results" : "Next matchup"}</SwapText>
       </Button>
     </div>
@@ -354,7 +354,7 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
         type="button"
         className={`www-card${isMine ? " is-mine" : ""}${picked && !isMine ? " is-other" : ""}`}
         onClick={() => handlePick(side)}
-        disabled={!!picked}
+        aria-disabled={!!picked || undefined}
         aria-pressed={isMine}
         whileHover={!picked && !reduce ? { y: -2 } : undefined}
         whileTap={!picked && !reduce ? { scale: 0.96 } : undefined}

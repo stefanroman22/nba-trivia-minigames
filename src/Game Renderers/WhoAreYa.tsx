@@ -434,7 +434,7 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) 
             )}
             <div className="waya-photo-meta">
               <Button size="sm" variant="secondary" aria-pressed={hidePhoto}
-                onClick={() => setHidePhoto((h) => !h)} disabled={finished}>
+                onClick={() => setHidePhoto((h) => !h)} softDisabled={finished}>
                 <SwapText>{hidePhoto ? "Show photo" : "Hide photo"}</SwapText>
               </Button>
             </div>
@@ -508,7 +508,7 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) 
                 customStyleSuggestion={{ fontSize: "0.8rem", maxHeight: "160px", minWidth: "100%" }}
               />
               <Button size="md" aria-label="Confirm guess" onClick={handleGuessSubmit}
-                disabled={finished || guess.trim() === ""}>
+                softDisabled={finished || guess.trim() === ""}>
                 Guess
               </Button>
             </GameFrame.InputRow>

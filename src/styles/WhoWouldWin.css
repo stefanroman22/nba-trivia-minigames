@@ -69,7 +69,7 @@
   transition: background 0.35s ease, border-color 0.35s ease, opacity 0.35s ease;
 }
 .www-card:focus-visible { outline: 2px solid var(--brand); outline-offset: -3px; } /* inset: the arena scroller clips anything outside the card */
-.www-card:disabled { cursor: default; }
+.www-card:disabled, .www-card[aria-disabled="true"] { cursor: default; }
 .www-card.is-mine { border-color: var(--brand); background: var(--brand-soft); }
 .www-card.is-other { opacity: 0.6; }
 

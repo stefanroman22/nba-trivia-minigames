@@ -162,7 +162,7 @@
   border-color: var(--brand);
   background: var(--brand-soft);
 }
-.imp-card:disabled {
+.imp-card:disabled, .imp-card[aria-disabled="true"] {
   cursor: default;
 }
 

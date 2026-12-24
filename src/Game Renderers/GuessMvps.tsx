@@ -212,7 +212,7 @@ function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd, onClose }: GuessM
                 handleGuessSubmit(guess);
               }
             }}
-            disabled={guess.trim() === ""}
+            softDisabled={guess.trim() === ""}
           >
             Confirm
           </Button>

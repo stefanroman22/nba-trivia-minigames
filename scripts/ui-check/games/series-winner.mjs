@@ -20,7 +20,7 @@ async function readRound(page) {
   return page.evaluate(() => {
     const eb = document.querySelector('.playing-wrap .gf-eyebrow');
     const btns = [...document.querySelectorAll('.playing-wrap .gf-board button')];
-    if (!eb || btns.length !== 2 || btns.some((b) => b.disabled)) return null;
+    if (!eb || btns.length !== 2 || btns.some((b) => b.disabled || b.getAttribute('aria-disabled') === 'true')) return null;
     const names = btns.map((b) => (b.querySelector('span.font-display')?.textContent || '').trim());
     const eyebrow = eb.textContent.replace(/\s+/g, ' ').trim();
     if (!eyebrow || names.some((n) => !n)) return null;

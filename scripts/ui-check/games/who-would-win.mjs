@@ -33,7 +33,7 @@ export function pointsFor(choice, tally) {
 async function readMatchup(page) {
   return page.evaluate(() => {
     const cards = [...document.querySelectorAll('.playing-wrap .www-card')];
-    if (cards.length !== 2 || cards.some((c) => c.disabled)) return null;
+    if (cards.length !== 2 || cards.some((c) => c.disabled || c.getAttribute('aria-disabled') === 'true')) return null;
     const t = document.querySelector('.playing-wrap .gf-status-left');
     const m = /(\d+)\s*\/\s*(\d+)/.exec(t ? t.textContent : '');
     const labels = cards.map((c) => (c.querySelector('.www-card-label')?.textContent || '').trim());

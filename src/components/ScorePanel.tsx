@@ -1,4 +1,5 @@
 import { Button } from "./ui";
+import { focusResult } from "../utils/keyboardFocus";
 import DailyStreakLine from "./DailyStreakLine";
 import AnimatedNumber from "./motion/AnimatedNumber";
 import SwapText from "./motion/SwapText";
@@ -52,7 +53,7 @@ export function ScoreLine({ score, label, outOf, won }: ScoreLineProps) {
 export function ScoreActions({ onPlayAgain, onClose, onShare, shareLabel = SHARE_LABEL }: ScoreActionsProps) {
   if (!onPlayAgain && !onClose && !onShare) return null;
   return (
-    <div className="scorepanel-actions">
+    <div className="scorepanel-actions" ref={focusResult}>
       {onPlayAgain && <Button size="sm" onClick={onPlayAgain}>Play again</Button>}
       {onShare && (
         // Beside Play again it is neutral like Close game, so the row keeps one orange button; alone with

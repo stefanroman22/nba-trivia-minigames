@@ -48,8 +48,8 @@
   color: var(--text);
   transition: background 0.18s ease, filter 0.15s ease, color 0.18s ease;
 }
-.hm-hex:disabled { cursor: default; }
-.hm-hex:not(:disabled):hover { filter: brightness(1.12); }
+.hm-hex:disabled, .hm-hex[aria-disabled="true"] { cursor: default; }
+.hm-hex:not(:disabled, [aria-disabled="true"]):hover { filter: brightness(1.12); }
 .hm-hex:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .hm-hex.is-active { background: var(--brand-soft); box-shadow: inset 0 0 0 2px var(--brand); }
 .hm-hex.is-claimed { background: var(--brand); }
@@ -115,9 +115,9 @@
   cursor: pointer;
   transition: color 0.2s ease, border-color 0.2s ease;
 }
-.hm-giveup:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); }
+.hm-giveup:hover:not(:disabled, [aria-disabled="true"]) { color: var(--bad); border-color: var(--bad); }
 .hm-giveup:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-.hm-giveup:disabled { opacity: 0.45; cursor: default; }
+.hm-giveup:disabled, .hm-giveup[aria-disabled="true"] { opacity: 0.45; cursor: default; }
 
 /* states */
 .hm-msg { color: var(--muted); font-size: 0.9rem; text-align: center; padding: 24px 12px; }

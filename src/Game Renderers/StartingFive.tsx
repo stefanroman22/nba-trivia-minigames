@@ -12,6 +12,7 @@ import { preloadPhotosByName, usePersonIdByName } from "../utils/playerPhotos";
 import { fetchWholePool } from "../utils/pool";
 import { foundAgain, lineupSlots, placeGuess } from "../utils/startingFive";
 import { nameKey } from "../utils/answerMatch";
+import { keyboardFocus } from "../utils/keyboardFocus";
 import { createGuessLogger } from "../utils/guessLog";
 import { boardShareText } from "../utils/shareResult";
 import { useShareButton } from "../hooks/useShareButton";
@@ -85,6 +86,9 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
   // Set the moment the game starts ending (the last life or the fifth starter): every input after
   // that is ignored, so the game ends exactly once and the score shown is the score awarded.
   const endedRef = useRef(false);
+  // Each open card's Confirm: a right guess removes its own card's input row, so a keyboard player goes on
+  // from the next open card.
+  const confirmRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   // Every pending step (popup hide, reveal, end), cleared on unmount so a closed game never reports a
   // result twice (an already decided solo run is handed over once by flushPendingEnd instead).
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -203,6 +207,13 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
         }, 1500);
       } else {
         later(() => setShowPointsAnimation(false), 1500);
+        // Only when this card's own row goes (a starter typed on another card leaves it in place). Confirm,
+        // not the input: it opens no on-screen keyboard.
+        if (match.slot === posKey && keyboardFocus()) {
+          const at = SLOTS.findIndex((s) => s.key === posKey);
+          const next = [...SLOTS.slice(at + 1), ...SLOTS.slice(0, at)].find((s) => !correctGuesses[s.key]);
+          if (next) confirmRefs.current[next.key]?.focus({ preventScroll: true });
+        }
       }
     } else {
       const newLifes = numberLifes - 1;
@@ -366,11 +377,12 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
                         customStyleSuggestion={{ fontSize: "0.78rem", maxHeight: "150px", minWidth: "max(100%, 150px)" }}
                       />
                       <Button
+                        ref={(el) => { confirmRefs.current[slot.key] = el; }}
                         block
                         size="sm"
                         aria-label={`Confirm ${slot.label}`}
                         onClick={() => handleGuessSubmit(slot.key)}
-                        disabled={!guesses[slot.key] || guesses[slot.key].trim() === ""}
+                        softDisabled={!guesses[slot.key] || guesses[slot.key].trim() === ""}
                       >
                         Confirm
                       </Button>

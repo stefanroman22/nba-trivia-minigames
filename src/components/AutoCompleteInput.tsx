@@ -124,6 +124,8 @@ export default function AutocompleteInput({
               return;
             }
             if (value.trim() !== "") {
+              // The submit may move the focus to a button; without this the same Enter would press it.
+              e.preventDefault();
               onSubmit(value);
               close();
             }

@@ -60,7 +60,7 @@
   border-color: var(--brand);
   color: #fff;
 }
-.ttt-steal:disabled {
+.ttt-steal:disabled, .ttt-steal[aria-disabled="true"] {
   opacity: 0.45;
   cursor: default;
 }
@@ -131,7 +131,7 @@
   outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
-.ttt-cell:disabled {
+.ttt-cell:disabled, .ttt-cell[aria-disabled="true"] {
   cursor: default;
 }
 .ttt-cell.is-selected {

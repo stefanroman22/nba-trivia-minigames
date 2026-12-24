@@ -16,6 +16,7 @@ import PlayerPhoto from "../components/ui/PlayerPhoto";
 import { BACKEND_ORIGIN } from "../configurations/backend";
 import { apiFetch } from "../utils/Api";
 import { sampleN } from "../utils/pool";
+import { keyboardFocus } from "../utils/keyboardFocus";
 import type { PlayerIndexEntry, OnGameEnd } from "../types/types";
 import type { AnswerReview } from "../types/review";
 import "../styles/PackFive.css";
@@ -77,6 +78,9 @@ const currentTeam = (p: PlayerIndexEntry): string => {
   return t ? t.abbr : "NBA";
 };
 
+const statButtons = (card: HTMLElement | null) =>
+  Array.from(card?.querySelectorAll<HTMLButtonElement>(".pf-stat") ?? []);
+
 function Headshot({ player }: { player: PlayerIndexEntry }) {
   return (
     <PlayerPhoto
@@ -112,6 +116,9 @@ export default function PackFive({ gameInfo, onGameEnd }: PackFiveProps) {
   // Every comparison played, for the answer review handed back with the score.
   const turnsRef = useRef<Extract<AnswerReview, { game: "pack-five" }>["turns"]>([]);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  // The card on the table, and the stat (its position) a keyboard player was on when it left.
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const focusStatRef = useRef(-1);
 
   const later = (fn: () => void, ms: number) => {
     timersRef.current.push(setTimeout(fn, ms));
@@ -183,7 +190,17 @@ export default function PackFive({ gameInfo, onGameEnd }: PackFiveProps) {
     later(() => onGameEnd?.(final, { review }), END_DELAY);
   };
 
+  // Each card is a new element, so the focused stat leaves with the old one: a keyboard player lands on the
+  // same stat of the new card.
+  useEffect(() => {
+    if (focusStatRef.current < 0) return;
+    statButtons(cardRef.current)[focusStatRef.current]?.focus({ preventScroll: true });
+    focusStatRef.current = -1;
+  }, [index]);
+
   const nextCard = () => {
+    const focused = keyboardFocus();
+    focusStatRef.current = statButtons(cardRef.current).findIndex((b) => b === focused);
     setIndex((i) => i + 1);
     setPhase("bet");
     setChosen(null);
@@ -294,6 +311,8 @@ export default function PackFive({ gameInfo, onGameEnd }: PackFiveProps) {
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.div
             key={index}
+            // Ignores the null of the card leaving: it unmounts after the new one is in.
+            ref={(el) => { if (el) cardRef.current = el; }}
             className="pf-card"
             initial={reduce ? { opacity: 0 } : { opacity: 0, x: "60%", rotateY: 10 }}
             animate={reduce ? { opacity: 1 } : { opacity: 1, x: 0, rotateY: 0 }}
@@ -319,7 +338,7 @@ export default function PackFive({ gameInfo, onGameEnd }: PackFiveProps) {
                     type="button"
                     className={`pf-stat${picked ? " is-picked" : ""}${revealTone}`}
                     onClick={() => handlePick(s.key)}
-                    disabled={phase !== "bet" || finished}
+                    aria-disabled={phase !== "bet" || finished || undefined}
                     aria-label={`Bet ${s.label}: ${s.fmt(s.get(cur))}`}
                   >
                     <span className="pf-stat-label">{s.label}</span>

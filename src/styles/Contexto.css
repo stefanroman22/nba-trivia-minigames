@@ -151,9 +151,9 @@
   cursor: pointer;
   transition: color 0.2s ease, border-color 0.2s ease;
 }
-.cx-giveup:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); }
+.cx-giveup:hover:not(:disabled, [aria-disabled="true"]) { color: var(--bad); border-color: var(--bad); }
 .cx-giveup:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-.cx-giveup:disabled { opacity: 0.45; cursor: default; }
+.cx-giveup:disabled, .cx-giveup[aria-disabled="true"] { opacity: 0.45; cursor: default; }
 
 
 /* Small phones (390x844): tighter rows, still no page scroll */

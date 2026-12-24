@@ -249,7 +249,7 @@ export default function HeatmapGame({ gameInfo, onGameEnd, onPlayAgain, onClose 
                   type="button"
                   className={`hm-hex${isClaimed ? " is-claimed" : ""}${isActive ? " is-active" : ""}`}
                   onClick={() => handleHexClick(h.id)}
-                  disabled={finished || isClaimed}
+                  aria-disabled={finished || isClaimed || undefined}
                   aria-label={`${h.criterion.label}${isClaimed ? " (claimed)" : ""}`}
                   animate={reduce ? undefined : { scale: isActive ? 1.06 : 1 }}
                   transition={{ duration: 0.12 }}
@@ -286,12 +286,12 @@ export default function HeatmapGame({ gameInfo, onGameEnd, onPlayAgain, onClose 
                 customStyleInput={{ width: "100%", height: "44px", padding: "0 12px", fontSize: "0.85rem" }}
                 customStyleSuggestion={{ fontSize: "0.8rem", maxHeight: "150px", minWidth: "100%" }}
               />
-              <Button size="md" onClick={() => handleGuessSubmit()} disabled={finished || activeId == null || guess.trim() === ""}>
+              <Button size="md" onClick={() => handleGuessSubmit()} softDisabled={finished || activeId == null || guess.trim() === ""}>
                 Guess
               </Button>
             </GameFrame.InputRow>
 
-            <button type="button" className="hm-giveup" onClick={endGame} disabled={finished}>
+            <button type="button" className="hm-giveup" onClick={endGame} aria-disabled={finished || undefined}>
               Give up
             </button>
           </div>

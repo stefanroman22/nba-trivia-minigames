@@ -442,7 +442,7 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
               size="md"
               aria-label="Confirm guess"
               onClick={handleGuessSubmit}
-              disabled={ended || guess.trim() === ""}
+              softDisabled={ended || guess.trim() === ""}
             >
               Confirm
             </Button>

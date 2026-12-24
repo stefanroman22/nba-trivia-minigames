@@ -80,7 +80,7 @@
   color: var(--brand);
   transform: translateY(-1px);
 }
-.cn-tile:disabled { cursor: default; }
+.cn-tile:disabled, .cn-tile[aria-disabled="true"] { cursor: default; }
 
 /* ===== Controls ===== */
 .cn-controls { display: flex; gap: 10px; justify-content: center; width: 100%; }

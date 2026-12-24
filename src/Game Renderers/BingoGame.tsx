@@ -311,7 +311,7 @@ function BingoGame({ gameInfo, onGameEnd }: BingoGameProps) {
                   type="button"
                   className={`bng-cell${claim ? " is-claimed" : ""}`}
                   onClick={() => handleDab(idx)}
-                  disabled={!!claim || !dealt || finished || penalty}
+                  aria-disabled={!!claim || !dealt || finished || penalty || undefined}
                   aria-pressed={!!claim}
                   aria-label={claim ? `${c.label}, claimed by ${claim.name}` : c.label}
                   animate={reduce ? undefined : { scale: claim ? [1, 1.06, 1] : 1 }}
@@ -331,7 +331,7 @@ function BingoGame({ gameInfo, onGameEnd }: BingoGameProps) {
           size="md"
           variant="secondary"
           onClick={handleSkip}
-          disabled={!dealt || finished || penalty}
+          softDisabled={!dealt || finished || penalty}
           aria-label="Skip this player (costs one deal)"
         >
           Skip

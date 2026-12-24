@@ -8,6 +8,7 @@ import { apiFetch } from "../utils/Api";
 import { fetchWholePool } from "../utils/pool";
 import { playerMatches } from "../utils/criteria";
 import { matchAnswer, normalizeAnswer } from "../utils/answerMatch";
+import { focusResult, keyboardFocus } from "../utils/keyboardFocus";
 import type { Criterion, GridConfig, OnGameEnd, PlayerIndexEntry } from "../types/types";
 import "../styles/NbaGrid.css";
 
@@ -58,6 +59,7 @@ export default function NbaGrid({ gameInfo, onGameEnd, onPlayAgain, onClose }: N
   const endedRef = useRef(false); // onGameEnd fired once
   const overRef = useRef(false); // finished reached once
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const cellRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const reduce = useReducedMotion();
 
   const config = gameInfo && gameInfo.length > 0 ? gameInfo[0] : null;
@@ -208,6 +210,12 @@ export default function NbaGrid({ gameInfo, onGameEnd, onPlayAgain, onClose }: N
     setEntry("");
   };
 
+  // The dock leaves with the input or Place still focused: a keyboard player goes back to its cell.
+  const closeDock = (key: string) => {
+    if (keyboardFocus()) cellRefs.current[key]?.focus({ preventScroll: true });
+    setActiveCell(null);
+  };
+
   const submitGuess = (rawValue?: string) => {
     if (overRef.current || phase !== "playing" || !activeCell || !config) return;
     const { r, c } = activeCell;
@@ -246,7 +254,7 @@ export default function NbaGrid({ gameInfo, onGameEnd, onPlayAgain, onClose }: N
       const next = { ...solved, [key]: { name: matched.full_name } };
       setSolved(next);
       solvedRef.current = next;
-      setActiveCell(null);
+      closeDock(key);
       if (Object.keys(next).length === 9) {
         flash("Immaculate! +30", "var(--good)");
         later(finish, 750);
@@ -261,7 +269,7 @@ export default function NbaGrid({ gameInfo, onGameEnd, onPlayAgain, onClose }: N
     setGuessesLeft(left);
     flash("Doesn't fit that cell", "var(--bad)");
     if (left <= 0) {
-      setActiveCell(null);
+      closeDock(key);
       later(finish, 750);
     }
   };
@@ -378,6 +386,7 @@ export default function NbaGrid({ gameInfo, onGameEnd, onPlayAgain, onClose }: N
               return (
                 <button
                   key={key}
+                  ref={(el) => { cellRefs.current[key] = el; }}
                   type="button"
                   className={cls}
                   onClick={() => (finished ? setDetailCell({ r, c }) : openCell(r, c))}
@@ -440,7 +449,7 @@ export default function NbaGrid({ gameInfo, onGameEnd, onPlayAgain, onClose }: N
                 )}
               </div>
               {(onPlayAgain || onClose) && (
-                <div className="ng-detail-actions">
+                <div className="ng-detail-actions" ref={focusResult}>
                   {onPlayAgain && <Button size="sm" onClick={onPlayAgain}>Play again</Button>}
                   {onClose && <Button size="sm" variant="secondary" onClick={onClose}>Close game</Button>}
                 </div>
@@ -467,7 +476,7 @@ export default function NbaGrid({ gameInfo, onGameEnd, onPlayAgain, onClose }: N
                   onSubmit={(v) => submitGuess(v)}
                   customStyleInput={{ width: "100%", maxWidth: "100%", height: "44px", fontSize: "0.9rem" }}
                 />
-                <Button size="sm" onClick={() => submitGuess()} disabled={entry.trim() === ""}>
+                <Button size="sm" onClick={() => submitGuess()} softDisabled={entry.trim() === ""}>
                   Place
                 </Button>
               </GameFrame.InputRow>

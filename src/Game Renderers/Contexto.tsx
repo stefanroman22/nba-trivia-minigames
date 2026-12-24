@@ -425,7 +425,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
                   size="md"
                   aria-label="Submit guess"
                   onClick={() => handleGuess(guess)}
-                  disabled={won || gaveUp || guess.trim() === ""}
+                  softDisabled={won || gaveUp || guess.trim() === ""}
                 >
                   Guess
                 </Button>
@@ -435,7 +435,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
                 type="button"
                 className="cx-giveup"
                 onClick={handleGiveUp}
-                disabled={won || gaveUp}
+                aria-disabled={won || gaveUp || undefined}
               >
                 Give up
               </button>

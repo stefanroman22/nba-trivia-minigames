@@ -298,7 +298,7 @@ function NameLogo({ seriesList, pointsPerCorrect, onGameEnd, allTeams, onClose }
                 handleGuessSubmit(guess);
               }
             }}
-            disabled={guess.trim() === ""}
+            softDisabled={guess.trim() === ""}
           >
             Confirm
           </Button>
