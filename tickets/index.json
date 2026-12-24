@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-24T01:10:00.384Z",
+  "updatedAt": "2026-12-24T01:10:02.748Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1557,6 +1557,25 @@
       "model": "",
       "createdAt": "2026-12-24T01:10:00.384Z",
       "updatedAt": "2026-12-24T01:10:00.384Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261224-declined-a-friend-league-joined-by-a",
+      "title": "[declined] A friend league joined by a code, scored on the week's dailies",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "fullstack",
+      "difficulty": "",
+      "target": "dev",
+      "source": "marketing proposal P-16",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-24T01:10:02.748Z",
+      "updatedAt": "2026-12-24T01:10:02.748Z",
       "doneAt": ""
     },
     {
