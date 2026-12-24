@@ -15,6 +15,7 @@ test.afterEach(async () => { await releasePair(); });
 const SW = gameById('series-winner');
 const GRACE_MS = 30_000;
 const CHIP = '.stage-inner .om-stage .om-playbar .om-chip';
+const NOTICE = '.stage-inner .om .om-notice';
 const text = (loc) => loc.first().textContent({ timeout: 3000 }).then((t) => (t || '').replace(/\s+/g, ' ').trim(), () => null);
 
 test('[MP-RES-01] the host leaves a 1v1 mid-game → the joiner sees "Match ended" / "Your opponent left the match." with Find new match / Exit game; a reload mid-match resumes within the grace window; a friend-room host\'s Stop match takes both back to the lobby', async ({ mp }) => {
@@ -47,7 +48,7 @@ test('[MP-RES-01] the host leaves a 1v1 mid-game → the joiner sees "Match ende
   const code = host.cap.frames('matchFound', { dir: 'in' }).pop()?.code;
   const jName = shownName(joiner, 'match');
   let resumeMs = null;
-  const notices = await recordTexts(host.page, '.stage-inner .om .om-notice', async () => {
+  const notices = await recordTexts(host.page, NOTICE, async () => {
     // The chip's state is asserted on its class (`om-chip is-${state}`, set synchronously from oppStatus), not on its
     // label: the label is a mode=wait SwapText, so a short offline window may never paint "Reconnecting".
     const chip = await recordClasses(host.page, CHIP, async () => {
@@ -56,6 +57,7 @@ test('[MP-RES-01] the host leaves a 1v1 mid-game → the joiner sees "Match ende
       await expect(L(joiner.page, 'multiplayer.gameRoot')).toBeVisible({ timeout: GRACE_MS });
       resumeMs = Date.now() - t0;
       await waitNotice(host, /reconnected\.$/, { timeout: 10_000 });
+      await host.audit.shot('reconnected-notice');
     }, { tail: 300 });
     if (!resumedChip(chip.states)) host.audit.violation('resume', { selector: '.om-chip', measured: `opponent chip states ${chip.states.join(' → ') || '(none)'}`, expected: 'is-offline while the joiner is away, then is-playing again' });
     // End state on the label: "Playing" once the SwapText has finished its swap.
@@ -74,6 +76,11 @@ test('[MP-RES-01] the host leaves a 1v1 mid-game → the joiner sees "Match ende
     expect(await waitState(p, 'playing')).toBe('playing');
     expect(await text(L(p.page, 'multiplayer.stageTitleChip'))).toBe('ONLINE 1V1');
   });
+  // The in-play notice covers the exit line by design (Multiplayer.css .om-notice--play) and leaves after 3.2 s: scan
+  // the resting screen, once it has gone. A notice that never leaves, or an Exit game that stays covered, fails here.
+  await expect(host.page.locator(NOTICE), 'the "reconnected." notice leaves by itself').toHaveCount(0, { timeout: 6000 });
+  await expect(L(host.page, 'multiplayer.exitGameLink')).toBeVisible();
+  await L(host.page, 'multiplayer.exitGameLink').click({ trial: true, timeout: 3000 });
   await layoutBoth(pair);
   await shotBoth(pair, 'resumed');
   // Leave: the host exits, the joiner exits "Match ended".
