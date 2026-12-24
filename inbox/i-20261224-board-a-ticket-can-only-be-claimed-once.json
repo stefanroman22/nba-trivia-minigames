@@ -1,0 +1,15 @@
+{
+  "id": "i-20261224-board-a-ticket-can-only-be-claimed-once",
+  "kind": "held",
+  "ticket": "t-20261223-board-a-ticket-can-only-be-claimed-once",
+  "division": "team",
+  "title": "Board: a ticket can only be claimed once, and a working run keeps its ticket",
+  "why": "Can the new rule \"one run per ticket\" for the team pipeline go to dev? I recommend yes: it stops two runs from building the same ticket, and nothing changes for players.",
+  "look": "branch review/board-a-ticket-can-only-be",
+  "askedAt": "2026-12-24T09:57:18.782Z",
+  "updatedAt": "2026-12-24T09:57:18.782Z",
+  "state": "open",
+  "answer": null,
+  "priority": "P1",
+  "category": "pipeline"
+}

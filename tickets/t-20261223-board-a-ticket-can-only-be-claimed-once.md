@@ -1,20 +1,20 @@
 ---
 id: "t-20261223-board-a-ticket-can-only-be-claimed-once"
 title: "Board: a ticket can only be claimed once, and a working run keeps its ticket"
-status: "In progress"
+status: "QA"
 priority: "P1"
 category: "pipeline"
 difficulty: ""
 target: "dev"
 source: "owner chat 2026-12-23"
-needsOwner: false
+needsOwner: true
 paused: false
 attempts: 0
-branch: ""
+branch: "review/board-a-ticket-can-only-be"
 commit: ""
 model: "opus · medium"
 createdAt: "2026-12-23T14:28:33.444Z"
-updatedAt: "2026-12-24T09:44:06.044Z"
+updatedAt: "2026-12-24T09:57:18.782Z"
 doneAt: ""
 ---
 ## Goal

@@ -1,2 +1,3 @@
 {"at":"2026-12-24T09:44:06.044Z","by":"pipeline","kind":"claim","text":"started · opus · medium"}
 {"at":"2026-12-24T09:50:13.313Z","by":"pipeline","kind":"comment","text":"Built; checks running."}
+{"at":"2026-12-24T09:57:18.782Z","by":"pipeline","kind":"hold","text":"🟡 held for the owner on review/board-a-ticket-can-only-be: Can the new rule \"one run per ticket\" for the team pipeline go to dev? I recommend yes: it stops two runs from building the same ticket, and nothing changes for players.","branch":"review/board-a-ticket-can-only-be"}
