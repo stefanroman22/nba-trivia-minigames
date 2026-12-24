@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-24T09:59:08.538Z",
+  "updatedAt": "2026-12-24T09:59:18.836Z",
   "items": [
     {
       "id": "i-20261223-instagram-reels-weekly-drafts-rendered",
@@ -376,6 +376,20 @@
       "open": [],
       "branch": "review/board-a-ticket-can-only-be",
       "rounds": 2
+    },
+    {
+      "id": "i-20261224-keyboard-focus-is-lost-when-confirm-or",
+      "kind": "failed",
+      "ticket": "t-20261207-keyboard-focus-is-lost-when-confirm-or",
+      "division": "team",
+      "title": "Keyboard: focus is lost when Confirm or a choice button disables itself",
+      "why": "You said Retry on 22 Dec. It ran twice on 24 Dec and stopped both times on our test script; no fault in the game change was found so far. The script gives 17 games only 4 minutes per screen size, and counts the hidden games' normal 404 pages as errors. Keyboard play, code review and the look of the buttons are still unchecked. What do you want? (a) Recommended: we ticket a fix to the test script (skip hidden games, more time when more games are tested). When it is on dev you promote dev to main, because dev now holds work that does not promote by itself. Then this card goes back to To Do and …",
+      "look": null,
+      "askedAt": "2026-12-24T09:59:18.836Z",
+      "updatedAt": "2026-12-24T09:59:18.836Z",
+      "state": "open",
+      "answer": null,
+      "category": "frontend"
     },
     {
       "id": "i-20261223-online-play-countdown-from-the-server-s",
