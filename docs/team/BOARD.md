@@ -46,6 +46,8 @@ runs/index.json            the latest 30 runs per division, newest first
 | `paused` | `true` or `false` |
 | `attempts` | number |
 | `branch`, `commit`, `model` | text, empty until known |
+| `holder` | the token of the claim that holds the ticket; only while it is `In progress` (any other status removes it) |
+| `heartbeatAt` | ISO 8601 UTC, the holder's last sign of life (`claim`, then `touch`); kept and removed with `holder` |
 | `createdAt`, `updatedAt` | ISO 8601 UTC |
 | `doneAt` | ISO 8601 UTC, set when the status becomes `Done` (shipped), empty before |
 
@@ -78,6 +80,25 @@ the same decision word as the ticket's log line.
 ```
 `items` holds at most 40 entries. `runs/index.json` is `{ "updatedAt": ISO, "divisions": { "<division>": [records] } }`.
 
+### One run per ticket
+
+Every run writes as `pipeline`, so a run is known by its claim token, not by its name.
+
+- `claim <id> [--model <text>] [--token <token>]` takes a ticket from `To Do` to `In progress` and prints
+  `claimed <token>`. The run keeps the token (team-run: `claimToken` in the card's `state.json`). In any other status it is
+  refused, except with `--token` of the claim that already holds the ticket (a run resuming its own card).
+- `touch <id> --token <token>` is the heartbeat: it sets `heartbeatAt`. It is refused when the ticket is not `In progress` or
+  another claim holds it, so it is also the check a run makes before it ships, holds, fails or releases the ticket.
+- `sweep <id> --max-age <minutes>` puts a dead run's ticket back in `To Do` with a log line. It is refused unless the
+  ticket is `In progress` and `heartbeatAt` (`updatedAt` on a ticket without one) is older than that.
+  `scripts/team/intake.mjs` runs it on every ticket older than `maxRunMinutes`.
+- Only `claim` and `touch` with the token count as a sign of life. A `comment`, `set-props` or anything else, by anyone,
+  does not keep a dead run's ticket alive.
+- Refused means exit 4 and nothing written. The check runs on the freshly fetched board inside the compare-and-swap
+  loop, again after every rejected push, so of two claims at the same moment one wins and the other gets exit 4.
+- The token is not a secret (this branch is public): it tells runs apart, it does not keep anyone out.
+- `list-in-progress` prints `holder` and, as `lastEditedTime`, the time the sweep looks at.
+
 ## Commands
 
 `node scripts/board.mjs <command>` replaces `scripts/notion.mjs`. Same commands, arguments and printed
@@ -87,6 +108,8 @@ JSON as before, with a ticket id where a Notion page id was: `list-todo`, `list-
 `set-status <id> <status>`, `set-props <id> ...`, `comment <id> <text>`, `list-comments <id>`,
 `create-card "<title>" ...`, `archive-card <id>`, `find-cards ...`, `find-by-commit ...`. New:
 
+- `touch <id> --token <token>` and `sweep <id> --max-age <minutes>`, and `claim` prints a token and can be refused: see
+  "One run per ticket" above.
 - `create-card` takes the ticket text with `--body-file <file>` (never on the command line) and prints `{ id }`.
   Every front matter key is also a flag (`--status`, `--priority`, `--category`, `--difficulty`, `--target`,
   `--source`, `--needs-owner`, `--paused`, `--attempts`, `--branch`, `--commit`, `--model`, `--created-at`,
@@ -121,7 +144,8 @@ JSON as before, with a ticket id where a Notion page id was: `list-todo`, `list-
   `--no-needs-human` closes it.
 - Dropped with Notion and Slack: `release-card` (now `decide`), `list-awaiting-feedback`, `clear-slack-ts`,
   `setup`, `migrate`.
-- Exit codes: 0 done, 1 store error or not found, 2 usage error, 3 paused.
+- Exit codes: 0 done, 1 store error or not found, 2 usage error, 3 paused, 4 refused (`claim`, `touch`, `sweep`: nothing
+  was written).
 - `attach <id> <file>`: copies a file into `tickets/<id>.files/`; `get-card` lists them as `files`, and
   `get-spec` copies them next to the brief (what the Notion `Attachments` property was). A ticket that must not
   exist without its file (a checker ticket and its findings.json) is filed with `create-card --attach` instead,

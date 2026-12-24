@@ -7,6 +7,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { claimTicket, editor, readLog, readTicket, sweepTicket, touchTicket } from "./board-model.mjs";
 import { dirStore, gitStore, README } from "./board-store.mjs";
 
 const tmp = () => mkdtempSync(path.join(os.tmpdir(), "board-store-test-"));
@@ -76,6 +77,47 @@ test("git store: two writers on one branch, the second push is rejected and retr
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("git store: two claims at the same moment give one winner; a heartbeat that lands first beats the sweep", () => {
+  const dir = tmp();
+  try {
+    const remote = path.join(dir, "remote.git");
+    git(dir, "init", "-q", "--bare", remote);
+    const store = (name) => {
+      const c = path.join(dir, name);
+      git(dir, "init", "-q", c);
+      git(c, "remote", "add", "origin", remote);
+      return gitStore({ cwd: c, branch: "team-state-test" });
+    };
+    const a = store("a"), b = store("b");
+    const id = "t-20261224-race";
+    const put = (s, now, fn) => s.update((files) => { const ed = editor(files, now); fn(ed); return { files: ed.done(), message: "w" }; });
+    put(a, "2026-12-24T08:00:00.000Z", (ed) => ed.put(id, { title: "Race", status: "To Do", createdAt: ed.now }, "## Goal\nx\n"));
+
+    // both read To Do; B's claim is pushed first, so A's push is rejected and its check runs again on B's board
+    let calls = 0;
+    assert.throws(() => put(a, "2026-12-24T09:00:00.000Z", (ed) => {
+      calls += 1;
+      claimTicket(ed, id, { token: "token-a" });
+      if (calls === 1) put(b, "2026-12-24T09:00:00.000Z", (e) => claimTicket(e, id, { token: "token-b" }));
+    }), { code: "REFUSED" });
+    assert.equal(calls, 2);
+    let files = b.read();
+    assert.equal(readTicket(files, id).meta.holder, "token-b");
+    assert.equal(readLog(files, id).filter((l) => l.kind === "claim").length, 1);
+
+    // the sweep saw a dead run; its heartbeat is pushed before the sweep is
+    calls = 0;
+    assert.throws(() => put(a, "2026-12-24T11:00:00.000Z", (ed) => {
+      calls += 1;
+      sweepTicket(ed, id, { maxAgeMin: 90 });
+      if (calls === 1) put(b, "2026-12-24T10:59:59.000Z", (e) => touchTicket(e, id, { token: "token-b" }));
+    }), { code: "REFUSED" });
+    assert.equal(calls, 2);
+    files = b.read();
+    assert.deepEqual([readTicket(files, id).meta.status, readTicket(files, id).meta.holder], ["In progress", "token-b"]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("git store: 10 board.mjs writes at once from one checkout and its worktree (one .git) all land, each once", async () => {
   const dir = tmp();
   try {
@@ -121,5 +163,11 @@ test("git store: 10 board.mjs writes at once from one checkout and its worktree 
     // one commit per write, fast-forward only
     assert.equal(git(remote, "rev-list", "--count", "team-state-test"), String(N + 1));
     assert.equal(git(remote, "rev-list", "--merges", "--count", "team-state-test"), "0");
+
+    // four runs claim it at once: one wins, the others exit 4
+    const claims = await Promise.all(Array.from({ length: 4 }, (_, i) => runIn(i % 2 ? lane : root, ["claim", id])));
+    assert.deepEqual(claims.map((r) => r.code).sort(), [0, 4, 4, 4], claims.map((r) => r.err).join(" | "));
+    const now = readTicket(gitStore({ cwd: root, branch: "team-state-test" }).read(), id).meta;
+    assert.equal(`claimed ${now.holder}`, claims.find((r) => r.code === 0).out);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

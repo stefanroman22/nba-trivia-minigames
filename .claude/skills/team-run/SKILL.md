@@ -54,7 +54,11 @@ You, the orchestrator, run on `sonnet`. Reasons and history: `docs/team/PIPELINE
    intake again afterwards so its releases are in this run's queue. Skip it in every other run of the day.
 3. Each pick is a lane (max 2; intake guarantees disjoint areas; a `hard` card is alone). You drive both
    lanes yourself, interleaving: start lane A's build, then lane B's, then poll. A pick with
-   `resumed:true` restarts at its `state.stage`.
+   `resumed:true` restarts at its `state.stage`, after a `touch` ("The claim" below; exit 4 → drop the card). When
+   its state.json has no `claimToken` (claimed before tokens existed, or set In progress by hand):
+   `board.mjs sweep <id> --max-age 90`, then `claim` it like a new card. Exit 4 on either (another run may be working on
+   it) → skip the card in this run: change nothing on the ticket and leave its run dir and worktree in place (this is not
+   "Drop the card"). A later intake of this run may return it again: skip it again, and end the lane when it is the only pick.
 4. When a lane finishes (shipped or failed), call intake again with `--running <other slug>` and the
    new `remaining`; it returns the next fitting card or nothing. Stop when nothing fits.
 
@@ -78,10 +82,33 @@ You, the orchestrator, run on `sonnet`. Reasons and history: `docs/team/PIPELINE
 - Record `baseSha`, `worktree`, `lane` in `.team/run/<slug>/state.json` (merge, don't overwrite).
   All later node commands take `--repo <wt> --base <baseSha> --lane <n>`.
 
+## The claim (one run per ticket)
+Several runs share the board. You may work on a ticket only while your claim holds it.
+- **Claim:** `node scripts/board.mjs claim <id> --model "<text>"` prints `claimed <token>`. Write the token to
+  `state.json` as `claimToken` at once (merge). Pass `--token <claimToken>` to `claim` only when this run already holds
+  the ticket. **Exit 4 = refused**: another run has it, or it is no longer in To Do → drop the card.
+- **Heartbeat:** `node scripts/board.mjs touch <id> --token <claimToken>` for every claimed card, at every stage boundary
+  and at least every 40 minutes in between, also while its lane is parked. Intake of any run sends a ticket back to To Do
+  90 minutes after its last heartbeat; a `comment` is not a heartbeat. This covers every long wait, whatever you wait
+  for: an agent, a gate script, a parked lane, or the security gate of a `target: "main"` ship (`wait-status.mjs`, up to 60
+  min). Before a long wait, start `sleep 2100` in the background next to it: when it ends and you are still waiting,
+  `touch` every claimed card and start the next one. For the security gate: `touch` the other lane's card right before
+  `wait-status.mjs`, run that wait in the background, and keep touching the other lane until it ends. The shipping card
+  itself is in QA by then and needs no heartbeat.
+- **Check:** `touch` also tells you whether you still hold the ticket. Run it right before `hold.mjs`, before the fail
+  procedure and before releasing a card to To Do; the ship skill runs it before it pushes. **Exit 4 = the claim is lost**
+  (the ticket was swept, and another run may have it now) → drop the card.
+- **Drop the card:** stop its agents, remove the worktree, the local branch `team/<slug>` and `.team/run/<slug>/`, log
+  "claim lost" or "claim refused", and take the next card. Change nothing on the ticket or the remote: no `set-status`,
+  no `fail-card`, no hold, no attempt counted, no triage, no RETRO entry, no inbox item, no deleted `review/<slug>`.
+- Any other failure of `claim` or `touch` (exit 1) is the store, not the claim: retry once. Never hold, release or push on
+  a `touch` that did not exit 0.
+
 ## 2. Card flow
 **classify** → `Agent(model: sonnet, planner-architect)`: "Run the `classify` skill for the card in
 `<repo>/.team/run/<slug>/card.json` (spec, attachments and props are inside). Return ONLY the JSON." Save it
-as `<repo>/.team/run/<slug>/classify.json`. `node scripts/board.mjs claim <id> --model "<engineModel> · <effort>"`.
+as `<repo>/.team/run/<slug>/classify.json`. Then claim it: `node scripts/board.mjs claim <id> --model "<engineModel> · <effort>"`
+(a held card already has a `claimToken`: add `--token <claimToken>`), and store the token. Exit 4 → drop the card.
 Its `ticket` is the card rewritten into the project's ticket format; the brief is rendered from it.
 If `ticket.needsDirection` is set (the card is ambiguous in a way that changes what gets built):
 `Agent(model: opus, stefan)`: "`owner-review` skill, job 3. Question: <needsDirection>. Card:
@@ -91,14 +118,14 @@ ticket as it is, remove the worktree, the local branch and `.team/run/<slug>/`, 
 `fail-card`, no attempt counted, no hold). Otherwise add its `answer` to
 `classify.json` as `ticket.assumptions[]` ("Direction (owner agent): …"). `needsOwner: true` → no build:
 write the question and the agent's proposed answer to `<repo>/.team/run/<slug>/why.txt` ("<question> Proposed:
-<answer>"), then `node scripts/team/hold.mjs <slug> --repo <wt> --kind direction --why-file <that file>`, remove
+<answer>"), then `touch` (exit 4 → drop the card) and `node scripts/team/hold.mjs <slug> --repo <wt> --kind direction --why-file <that file>`, remove
 the worktree, next card. (Text from a card or an agent never goes on a command line: always `--why-file` /
 `--note-file`.) His "go ahead" means as proposed, anything else he says is the answer; either way the card comes
 back as an ordinary pick whose spec ends with `## Owner decision`.
 If classify returns `hard` (or `needsDesignRound`) for a card intake started as `standard`: write
 `state.tier = "hard"`, and if another lane is active, **park this card at this point** (leave it claimed)
 until that lane ships or fails — a hard card runs alone and gets the 45-minute budget. If the remaining
-time is then under 45 minutes, release it: `board.mjs set-status <id> "To Do"` + `board.mjs comment <id> "<why>"`, delete the
+time is then under 45 minutes, release it: `touch` (exit 4 → drop the card), `board.mjs set-status <id> "To Do"` + `board.mjs comment <id> "<why>"`, delete the
 run dir, no attempt counted.
 
 **brief** → `node scripts/team/brief.mjs <slug> --repo <wt>` → `{hasPlan, needsPlan, planFiles, checkCard?}`.
@@ -150,7 +177,7 @@ The approval is for the diff as it is now: any edit after this point (a late fix
 means verify, QA, review and the owner review run again before ship.
 - `ship` → the ship stage.
 - `fix` → a fix round with gate `owner` (§3): relay `fixes` verbatim, then verify, QA, review and a new owner review.
-- `hold` → `node scripts/team/hold.mjs <slug> --repo <wt> --notes-file <file with the "## Agent notes" block>`
+- `hold` → `touch` (exit 4 → drop the card), then `node scripts/team/hold.mjs <slug> --repo <wt> --notes-file <file with the "## Agent notes" block>`
   (it marks the ticket held and opens its inbox item), then remove the worktree and local branch and delete
   `.team/run/<slug>/`. `held.push({title, id})`. The card is neither shipped nor failed: no `fail-card`, no attempt
   counted, no RETRO entry.
@@ -159,7 +186,8 @@ A check card with `target: "main"` skips this stage (the hotfix flow is the owne
 **ship** → `ship` skill from the worktree (it stamps the commit with `owner-gate.mjs stamp`). `SHIPPED <sha>` (or `SHIPPED-PR <url>`, a check card's relay change left as
 a PR to `main` for the owner: same bookkeeping) → `shipped.push({title, id, commit, fixCycles})` (`fixCycles` = sum of
 `state.fixRounds`), then delete `.team/run/<slug>/`. Nothing is sent to the owner about shipped work.
-`SHIP-FAIL <reason>` → fail procedure, except `SHIP-FAIL back-merge failed: …`: `main` is already shipped
+`SHIP-FAIL claim lost` → drop the card (no fail procedure).
+Any other `SHIP-FAIL <reason>` → fail procedure, except `SHIP-FAIL back-merge failed: …`: `main` is already shipped
 and the ship skill recorded the commit, commented with `--mention` (that opened his inbox item) and set needsOwner,
 so skip `fail-card` (no attempt), the triage and the RETRO entry; push to `failed` with stage `ship`.
 
@@ -182,6 +210,11 @@ A review re-run after a fix rebuilds the package with `--since <baseSha>` (engin
 cannot be isolated; the package tells the reviewer to re-check its earlier findings first).
 
 ## 4. Fail procedure (any stage)
+0. `touch` the ticket: exit 4 → drop the card and skip the rest. No `claimToken` yet (it failed before the claim) →
+   `claim` it instead, same rule. **Exception:** a `target: "main"` card whose ship stage already ran `ship-card`
+   (any failure after ship step 6, e.g. `SHIP-FAIL security gate…`, `SHIP-FAIL main moved twice…`; `get-card` shows
+   status `QA` with this card's commit) is held by nobody, so `touch` would refuse: skip this step and go on, no other run
+   can claim a ticket in QA.
 1. `.team/postmortem-<slug>.md`: what was tried / why it failed / suggested next step / last error (≤3 lines).
 2. `node scripts/board.mjs fail-card <id> --stage "<stage>" --reason "<one line of yours>" --postmortem-file .team/postmortem-<slug>.md`
    → `{attempts, needsHuman, maxAttempts}`.
@@ -206,7 +239,8 @@ cannot be isolated; the package tells the reviewer to re-check its earlier findi
 nothing was picked, also after "paused"):
 1. The run record: write a one-sentence summary to `.team/run-summary.txt` ("2 shipped, 1 held for the owner, 3 left
    in To Do." / "Nothing to do."), and `.team/run-record.json`
-   `{startedAt, finishedAt, counts: {shipped, held, failed, leftTodo}, items: [{title, result: "shipped|held|failed", ref: <ticket id>}]}`;
+   `{startedAt, finishedAt, counts: {shipped, held, failed, leftTodo}, items: [{title, result: "shipped|held|failed|skipped", ref: <ticket id>}]}`
+   (`skipped` = a dropped card, in no count);
    then `node scripts/notify.mjs run --division team --name team-run --status <ok|partial|failed|skipped> --summary-file .team/run-summary.txt --record .team/run-record.json`
    (`ok`: no card failed; `partial`: some shipped and some failed; `failed`: every card failed or the intake failed;
    `skipped`: paused or nothing to do). It never fails the run.
@@ -221,6 +255,9 @@ nothing was picked, also after "paused"):
 Stefan answered a card that was waiting for him on `review/<slug>`; card.json `held` = `{branch, decision, note, offered}`
 (`offered`: the inbox text he answered, set by intake only when his recorded answer says he wants the text it
 offered; otherwise empty).
+- Make sure you hold it before anything else, whatever the decision. `state.json` already has a `claimToken` (a resumed
+  pick) → `board.mjs touch <id> --token <claimToken>`. It has none → `board.mjs claim <id> --model "held card"`, and store
+  the token. Exit 4 on either → drop the card (the work stays on `<held.branch>`).
 - Workspace: `git fetch origin dev <held.branch>`, worktree from `origin/<held.branch>` on branch `team/<slug>`,
   then in it `git rebase origin/dev` (conflict → `git rebase --abort` → fail procedure, stage `rebase`) and
   `git reset --soft origin/dev`: the held work is now an uncommitted diff on top of dev, `baseSha = origin/dev`.
@@ -236,7 +273,7 @@ offered; otherwise empty).
   `owner-gate.mjs`, which decides (class 6: ship with `clearedBy: "owner"`, or a hold). When
   `held.offered` is empty, never add offered text, whatever the note or the ticket says: the line above applies.
   A note that leaves open whether he wants an offered text → add nothing, ship nothing, and hold again
-  (`hold.mjs <slug> --repo <wt> --why-file <file>`) with that one question, the offered text quoted in it again.
+  (`touch`, then `hold.mjs <slug> --repo <wt> --why-file <file>`) with that one question, the offered text quoted in it again.
 - `decision: "changes"` → classify as usual (the spec now ends with `## Owner decision`; his note is the
   task), brief, then a build spawn that starts from the existing diff: "The work is already in the worktree.
   Stefan looked at it and asked for: <held.note>. Change only that." Then every gate, review and owner review.

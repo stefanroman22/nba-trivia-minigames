@@ -3,14 +3,16 @@
 // scripts/lib/board-store.mjs (BOARD_DIR=<dir>: a plain directory, no git). The commands and their printed JSON are
 // in docs/team/BOARD.md, among them `decide`, `inbox`, `attach`,
 // `pause` and `resume`. Text that came from a card, an agent or the owner goes in through --body-file / --note-file,
-// never on a command line. Exit 1 on a store error, 2 on a usage error, 3 from check-pause when paused.
+// never on a command line. Exit 1 on a store error, 2 on a usage error, 3 from check-pause when paused, 4 when claim,
+// touch or sweep is refused (the ticket is not in the state it needs, or another claim holds it; nothing is written).
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { ROOT, STATUS, loadConfig } from "./lib/team-config.mjs";
 import { openStore } from "./lib/board-store.mjs";
 import {
-  DECISIONS, DIFFICULTIES, DROPPED, PRIORITIES, STATUSES, TARGETS, MAX_FILE_BYTES, allItems, allTickets, assembleSpec, editor,
-  heldDecisionOf, isHeld, isReleasable, newTicketId, oneLine, readLog, readTicket, row, str, ticketFiles, validId, wasDropped,
+  DECISIONS, DIFFICULTIES, DROPPED, PRIORITIES, STATUSES, TARGETS, MAX_FILE_BYTES, allItems, allTickets, assembleSpec, claimTicket, editor,
+  heldDecisionOf, isHeld, isReleasable, lastAlive, newTicketId, oneLine, readLog, readTicket, row, str, sweepTicket, ticketFiles, touchTicket, validId, wasDropped,
 } from "./lib/board-model.mjs";
 import { shipCommentText } from "./team/lib/check-card.mjs";
 
@@ -62,6 +64,7 @@ function write(message, fn) {
     });
   } catch (e) {
     if (e.code === "NOT_FOUND") die(e.message, 1);
+    if (e.code === "REFUSED") die(e.message, 4);
     die(`board: store not written (${String(e.message).split("\n")[0]})`, 1);
   }
 }
@@ -101,7 +104,7 @@ function cmdListQa() {
 }
 
 function cmdListInProgress() {
-  out(tickets(read()).filter((m) => m.status === STATUS.IN_PROGRESS).map((m) => ({ id: m.id, title: m.title, lastEditedTime: m.updatedAt })));
+  out(tickets(read()).filter((m) => m.status === STATUS.IN_PROGRESS).map((m) => ({ id: m.id, title: m.title, lastEditedTime: lastAlive(m), holder: m.holder || null })));
 }
 
 function getTicket(files, id) {
@@ -172,10 +175,31 @@ function cmdInbox(a) {
 
 // ---------- writes ----------
 
+const tokenArg = (a) => { const t = arg(a, "--token"); if (has(a, "--token") && !/^[a-z0-9][\w-]{7,63}$/i.test(t || "")) die("--token must be the token `claim` printed"); return t; };
+
+// claim <id> [--model <m>] [--token <t>]: prints `claimed <token>`. --token only for a claim this run already holds.
 function cmdClaim(id, a) {
   const model = arg(a, "--model") || "";
-  write(`claim ${needId(id)}`, (ed) => { ed.must(id); ed.put(id, { status: STATUS.IN_PROGRESS, model }); ed.log(id, { kind: "claim", text: `started · ${model}` }); });
-  console.log("claimed");
+  // made outside the write: a write applied again after a rejected push is still the same claim
+  const token = tokenArg(a) || randomUUID();
+  write(`claim ${needId(id)}`, (ed) => claimTicket(ed, id, { model, token }));
+  console.log(`claimed ${token}`);
+}
+
+// touch <id> --token <t>: the heartbeat of the run that holds the ticket, and its check before it ships.
+function cmdTouch(id, a) {
+  const token = tokenArg(a);
+  if (!token) die("touch <id> --token <token> required");
+  write(`touch ${needId(id)}`, (ed) => touchTicket(ed, id, { token }));
+  console.log("touched");
+}
+
+// sweep <id> --max-age <min>: a dead run's ticket back to To Do (scripts/team/intake.mjs).
+function cmdSweep(id, a) {
+  const maxAgeMin = Number(arg(a, "--max-age"));
+  if (!(maxAgeMin > 0)) die("sweep <id> --max-age <minutes> required");
+  write(`sweep ${needId(id)}`, (ed) => sweepTicket(ed, id, { maxAgeMin }));
+  console.log("swept");
 }
 
 function cmdShipCard(id, a) {
@@ -442,6 +466,8 @@ const run = {
   "find-by-commit": () => cmdFindByCommit(args),
   "inbox": () => cmdInbox(args),
   "claim": () => cmdClaim(args[0], args.slice(1)),
+  "touch": () => cmdTouch(args[0], args.slice(1)),
+  "sweep": () => cmdSweep(args[0], args.slice(1)),
   "ship-card": () => cmdShipCard(args[0], args.slice(1)),
   "fail-card": () => cmdFailCard(args[0], args.slice(1)),
   "hold-card": () => cmdHoldCard(args[0], args.slice(1)),

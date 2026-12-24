@@ -13,7 +13,7 @@ export const DROPPED = "dropped";
 export const RUN_STATUSES = ["ok", "partial", "failed", "skipped"];
 export const MAX_FILE_BYTES = 1 << 20;
 const KEY_ORDER = ["id", "title", "status", "priority", "category", "difficulty", "target", "source", "needsOwner", "paused",
-  "attempts", "branch", "commit", "model", "createdAt", "updatedAt", "doneAt"];
+  "attempts", "branch", "commit", "model", "holder", "heartbeatAt", "createdAt", "updatedAt", "doneAt"];
 const ANSWERED_KEPT = 30;
 const RUNS_INDEXED = 30;
 const RUNS_KEPT = 200;
@@ -60,14 +60,15 @@ export function serializeTicket(meta, body) {
   return `---\n${keys.map((k) => `${k}: ${JSON.stringify(meta[k] ?? "")}`).join("\n")}\n---\n${String(body || "").replace(/\s+$/, "")}\n`;
 }
 
-/** Defaults for a ticket's front matter (every key BOARD.md names). */
+/** Defaults for a ticket's front matter (every key BOARD.md names; holder and heartbeatAt only while a run holds it). */
 export function normalizeMeta(m) {
   return {
     id: m.id, title: String(m.title || ""), status: STATUSES.includes(m.status) ? m.status : STATUS.TODO,
     priority: PRIORITIES.includes(m.priority) ? m.priority : "P2", category: m.category || "backend",
     difficulty: DIFFICULTIES.includes(m.difficulty) ? m.difficulty : "", target: m.target === "main" ? "main" : "dev",
     source: m.source || "", needsOwner: m.needsOwner === true, paused: m.paused === true, attempts: Number(m.attempts) || 0,
-    branch: m.branch || "", commit: m.commit || "", model: m.model || "", createdAt: m.createdAt || "", updatedAt: m.updatedAt || m.createdAt || "",
+    branch: m.branch || "", commit: m.commit || "", model: m.model || "",
+    ...(m.holder ? { holder: String(m.holder) } : {}), ...(m.heartbeatAt ? { heartbeatAt: m.heartbeatAt } : {}), createdAt: m.createdAt || "", updatedAt: m.updatedAt || m.createdAt || "",
     doneAt: m.doneAt || "", ...(m.archived ? { archived: true } : {}),
   };
 }
@@ -125,11 +126,13 @@ export function editor(filesIn, now) {
       if (!t) throw Object.assign(new Error(`no ticket ${id}`), { code: "NOT_FOUND" });
       return t;
     },
-    /** Write a ticket's front matter (merged) and optionally its body. Becoming Done sets doneAt. */
+    /** Write a ticket's front matter (merged) and optionally its body. Becoming Done sets doneAt; a ticket that is not
+     *  In progress is held by no run, so whatever moves it out also ends the claim. */
     put(id, patch, body) {
       const cur = readTicket(files, id);
       const meta = normalizeMeta({ ...(cur?.meta || {}), ...patch, id });
       if (meta.status === STATUS.DONE && !meta.doneAt) meta.doneAt = patch.doneAt || now;
+      if (meta.status !== STATUS.IN_PROGRESS) { delete meta.holder; delete meta.heartbeatAt; }
       if (!("updatedAt" in patch)) meta.updatedAt = now;
       files[ticketPath(id)] = serializeTicket(meta, body === undefined ? cur?.body || "" : body);
       return meta;
@@ -182,6 +185,42 @@ export function editor(filesIn, now) {
 
 const safeName = (name) => String(name || "file").split(/[\\/]/).pop().replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+/, "").slice(0, 100) || "file";
 export const oneLine = (t, max = 600) => { const s = String(t ?? "").replace(/\s+/g, " ").trim(); return s.length > max ? `${s.slice(0, max - 1)}…` : s; };
+
+// ---------- claims ----------
+// Every run writes as `pipeline`, so a claim is identified by its token (`holder`), never by a name. These run inside
+// the store's compare-and-swap loop: the check is made again on what is on the board now each time a push is rejected.
+
+/** Nothing is written; scripts/board.mjs exits 4. */
+const refuse = (msg) => { throw Object.assign(new Error(msg), { code: "REFUSED" }); };
+const holds = (meta, token) => meta.status === STATUS.IN_PROGRESS && Boolean(token) && meta.holder === token;
+/** The time the stale sweep looks at: the holder's last heartbeat; updatedAt for a ticket nobody claimed with a token. */
+export const lastAlive = (meta) => meta.heartbeatAt || meta.updatedAt;
+
+/** To Do → In progress, held by `token`. A ticket `token` already holds passes too (a run resuming its own card). */
+export function claimTicket(ed, id, { model = "", token }) {
+  const { meta } = ed.must(id);
+  const resumed = holds(meta, token);
+  if (!resumed && meta.status !== STATUS.TODO) refuse(`claim refused: ${id} is ${meta.status}, not ${STATUS.TODO}`);
+  ed.put(id, { status: STATUS.IN_PROGRESS, holder: token, heartbeatAt: ed.now, ...(model || !resumed ? { model } : {}) });
+  ed.log(id, { kind: "claim", text: `${resumed ? "resumed" : "started"} · ${model}` });
+}
+
+/** The holder's heartbeat, and its check that it still holds the ticket. */
+export function touchTicket(ed, id, { token }) {
+  const { meta } = ed.must(id);
+  if (!holds(meta, token)) refuse(`touch refused: ${id} is ${meta.status} and not held by this claim`);
+  ed.put(id, { heartbeatAt: ed.now });
+}
+
+/** In progress → To Do when its run gave no sign of life for maxAgeMin minutes. */
+export function sweepTicket(ed, id, { maxAgeMin }) {
+  const { meta } = ed.must(id);
+  if (meta.status !== STATUS.IN_PROGRESS) refuse(`sweep refused: ${id} is ${meta.status}, not ${STATUS.IN_PROGRESS}`);
+  const age = Date.parse(ed.now) - Date.parse(lastAlive(meta));
+  if (!(age > maxAgeMin * 60_000)) refuse(`sweep refused: ${id} was alive at ${lastAlive(meta) || "an unknown time"}`);
+  ed.put(id, { status: STATUS.TODO });
+  ed.log(id, { kind: "comment", text: "↩️ previous run died before finishing this card — back in To Do" });
+}
 
 // ---------- inbox ----------
 

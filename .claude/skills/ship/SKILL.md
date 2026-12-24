@@ -8,7 +8,14 @@ description: Commit the task, rebase on dev, fast-forward push to dev (no PR), u
 Result contract: end with exactly one line — `SHIPPED <full sha>`, `SHIPPED-PR <pr url>` (a Target = main
 relay change, left as a PR for the owner) or `SHIP-FAIL <one-line reason>`.
 The orchestrator turns `SHIP-FAIL` into the fail procedure (except `SHIP-FAIL back-merge failed: …`, after
-which `main` is already shipped); never set the ticket's status here on failure.
+which `main` is already shipped, and `SHIP-FAIL claim lost`, after which it drops the card); never set the ticket's status
+here on failure.
+
+**Claim check** (named in the steps below): `node scripts/board.mjs touch <ticketId> --token <claimToken>`, with
+`claimToken` from `<repo>/.team/run/<slug>/state.json`. Exit 0 → this run still holds the ticket. Exit 4 → it was swept and
+another run may have it: push nothing, change nothing on the board, end with `SHIP-FAIL claim lost`. Any other exit →
+retry once, then `SHIP-FAIL board not reachable`. Never push the card's commit without an exit 0. Never run it after
+`ship-card`: the ticket is then in QA, held by nobody, and `touch` would refuse.
 
 ## Pre-flight (SHIP-FAIL if any fails)
 1. `git -C <worktree> status --porcelain` shows only intended files. **Never stage `__pycache__`/`*.pyc`.**
@@ -46,8 +53,8 @@ Read `target` from `<repo>/.team/run/<slug>/card.json`. `"main"` (a check card, 
    re-run the static checks only — `npm run lint`, `npx tsc --noEmit`, `npm run build`, and
    `cd backend && .venv/<bin>/python manage.py test` when `backend/` changed. Any failure →
    `SHIP-FAIL post-rebase check failed: <which>`. Browser QA is not repeated.
-5. Push fast-forward: `git -C <worktree> push origin HEAD:dev`. Rejected (non-fast-forward)
-   → repeat steps 2–4 **once**; rejected again → `SHIP-FAIL dev moved twice during ship`.
+5. Claim check, then immediately push fast-forward: `git -C <worktree> push origin HEAD:dev`. Rejected (non-fast-forward)
+   → repeat steps 2–4 **once**, then the claim check and the push again; rejected again → `SHIP-FAIL dev moved twice during ship`.
    `--force` and `--force-with-lease` are forbidden.
 6. `SHA=$(git -C <worktree> rev-parse HEAD)`.
 7. Board: `node scripts/board.mjs ship-card <ticketId> --commit <SHA> --branch team/<slug> --model "<model text>"`.
@@ -70,14 +77,16 @@ Model text and `<ticketId>` as in the Target = dev procedure.
 4. Post-rebase static checks — same rule as step 4 above, with `origin/main` in place of `origin/dev`.
 5. `SHA=$(git -C <worktree> rev-parse HEAD)`. **Relay rule:** if `git -C <worktree> diff --name-only <SHA>^..<SHA>`
    lists any `multiplayer_server/` file → **Relay PR** below; never push such a card to `main` yourself.
-6. Board, BEFORE the push: `node scripts/board.mjs ship-card <ticketId> --commit <SHA> --branch team/<slug> --target main --model "<model text>"`.
+6. Claim check (the first time only: a repeat from step 7 comes after `ship-card`), then the board, BEFORE the push: `node scripts/board.mjs ship-card <ticketId> --commit <SHA> --branch team/<slug> --target main --model "<model text>"`.
    Why first: `main-sync.yml` fires on the push to `main` and marks Done only the cards it finds in QA with a
    commit on `main`; a card moved to QA after the push would wait for the next push to `main`.
 6b. Security gate — `main` accepts a commit only with the status `security/pr-scan` = success on it (a ruleset,
    docs/security/README.md): `git -C <worktree> push origin HEAD:refs/heads/security-gate/<slug>` (a stale remote one from
    an earlier attempt: `git push origin --delete security-gate/<slug>` first; never force), then
    `node scripts/security/wait-status.mjs <SHA>` (up to 60 min; security.yml scans the diff against `main`; no auto-fix
-   on a gate branch). Exit 0 → step 7. Exit 1 → `git push origin --delete security-gate/<slug>` and
+   on a gate branch). Another lane is active → `touch` its card (its own `claimToken`) right before this wait, run the wait
+   in the background, and `touch` that card again at least every 40 minutes until it ends (exit 4 there → that lane drops
+   its card). This card is in QA by now and needs no heartbeat. Exit 0 → step 7. Exit 1 → `git push origin --delete security-gate/<slug>` and
    `SHIP-FAIL security gate: <its output line>` (the gate already commented the findings on the card, so the next attempt
    has them). Exit 3 → the same with `SHIP-FAIL security gate timed out`.
 7. `git -C <worktree> push origin HEAD:main`, then `git push origin --delete security-gate/<slug>`. Rejected (main moved)
@@ -119,7 +128,7 @@ Model text and `<ticketId>` as in the Target = dev procedure.
 The relay runs on Railway (billed) and a relay change reaches production only through the owner's merge: such a
 card ships as an **unmerged PR to `main`**. Merging it deploys the relay by itself (`.github/workflows/relay-deploy.yml`:
 after the production frontend of the commit, then `railway up`, a /health check and a report on the card).
-1. `git -C <worktree> push -u origin HEAD:team/<slug>` (a stale remote `team/<slug>` from an earlier attempt:
+1. Claim check, then `git -C <worktree> push -u origin HEAD:team/<slug>` (a stale remote `team/<slug>` from an earlier attempt:
    `git push origin --delete team/<slug>` first; never force).
 2. `gh pr create --base main --head team/<slug> --title "<type>: <task title>" --body "Check ticket: <ticket id>
    relay change: merge this PR with a merge commit (not squash/rebase); the merge deploys the relay by itself (relay-deploy.yml). A squash or rebase rewrites the SHA: then set the card Done by hand."` → `<url>`.

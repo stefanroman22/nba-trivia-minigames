@@ -66,8 +66,12 @@ double quotes inside a title argument (they get stripped); use single quotes.
 
 - **Backlog** — draft; the pipeline ignores it.
 - **To Do** — queued; the next run claims it (unless `needsOwner` or `paused` is set on it).
-- **In progress** — a run owns it. If a run dies mid-task the ticket stays here and the next run
-  resumes it from `.team/run/<slug>/state.json` (intake detects the existing run dir).
+- **In progress** — one run owns it, by its claim token (`holder`; BOARD.md, "One run per ticket"). A second
+  claim is refused (exit 4) and that run skips the ticket. The owning run sends a heartbeat (`board.mjs touch`) at
+  least every 40 minutes; a comment is not one. If a run dies mid-task the ticket stays here and the next run on the same
+  machine resumes it from `.team/run/<slug>/state.json` when that run dir's `claimToken` still holds the ticket. Any other
+  run's intake sends it back to To Do 90 minutes (`maxRunMinutes`) after the last heartbeat. A run that lost its ticket
+  that way notices before it ships, holds or fails it (`touch` exits 4) and drops the card without changing the ticket.
 - **QA** — its commit is on `dev` (and on the dev Vercel site), waiting for promotion to `main`
   (automatic when everything on `dev` was cleared, §17; otherwise yours).
   **QA with `needsOwner: true` and a `branch` of `review/<slug>`** — held for you: finished work that is
@@ -198,7 +202,9 @@ step 6b) before pushing `main`. PRs to `main` (ui-fix, relay) get the gate like 
 - **Lockfile stuck** (`team-run already running` but no run is actually happening):
   delete `.team/run.lock`, then retry.
 - **Ticket stuck In progress with no run dir** (`.team/run/<slug>/` is gone): the run that claimed
-  it died or was killed. `node scripts/board.mjs set-status <id> "To Do"`.
+  it died or was killed. Do nothing: the first intake more than 90 minutes after its last heartbeat (`heartbeatAt` on the
+  ticket) sweeps it back to To Do. Sooner, when you are sure the run is dead: `node scripts/board.mjs set-status <id> "To Do"`.
+  A run that was alive after all is refused at its next `touch` and stops.
 - **Scheduled run appears to have done nothing**: `node scripts/board.mjs check-pause` (a pause
   stops every run), then the newest file in `.team/logs/` (remember it's UTF-16LE), the team run
   records (`runs/team/` on `team-state`, or the report), and the active `gh` account (§8a).
