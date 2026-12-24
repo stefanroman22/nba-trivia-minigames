@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-24T01:33:08.777Z",
+  "updatedAt": "2026-12-24T01:34:22.911Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1201,7 +1201,7 @@
     {
       "id": "t-20261223-new-rules-from-the-owner-s-answers-are",
       "title": "New rules from the owner's answers are saved without asking him",
-      "status": "To Do",
+      "status": "In progress",
       "priority": "P1",
       "category": "pipeline",
       "difficulty": "",
@@ -1212,9 +1212,9 @@
       "attempts": 0,
       "branch": "",
       "commit": "",
-      "model": "",
+      "model": "opus · medium",
       "createdAt": "2026-12-23T14:21:25.586Z",
-      "updatedAt": "2026-12-23T14:21:25.586Z",
+      "updatedAt": "2026-12-24T01:34:22.911Z",
       "doneAt": ""
     },
     {
