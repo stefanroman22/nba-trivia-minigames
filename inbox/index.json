@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-24T01:22:18.618Z",
+  "updatedAt": "2026-12-24T01:32:57.019Z",
   "items": [
     {
       "id": "i-20261223-instagram-reels-weekly-drafts-rendered",
@@ -319,6 +319,21 @@
       "open": [],
       "branch": "review/board-mjs-claim-refuses-a",
       "rounds": 1
+    },
+    {
+      "id": "i-20261224-releases-are-collected-approved-work",
+      "kind": "held",
+      "ticket": "t-20261223-releases-are-collected-approved-work",
+      "division": "team",
+      "title": "Releases are collected: approved work waits on dev until the owner releases it",
+      "why": "Ready and approved by the owner agent; held only because it changes the pipeline's own rules. It switches automatic promotion off and the report shows how many changes wait on dev and since when. Note: main still says \"approved\", so \"off\" works only once a release carries this change; if your next release leaves it out, automatic promotion can start again.",
+      "look": "branch review/releases-are-collected",
+      "askedAt": "2026-12-24T01:32:57.019Z",
+      "updatedAt": "2026-12-24T01:32:57.019Z",
+      "state": "open",
+      "answer": null,
+      "priority": "P1",
+      "category": "pipeline"
     },
     {
       "id": "i-20261223-online-play-countdown-from-the-server-s",
