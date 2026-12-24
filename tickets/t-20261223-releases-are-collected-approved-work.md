@@ -1,7 +1,7 @@
 ---
 id: "t-20261223-releases-are-collected-approved-work"
 title: "Releases are collected: approved work waits on dev until the owner releases it"
-status: "To Do"
+status: "In progress"
 priority: "P1"
 category: "pipeline"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "sonnet · medium"
 createdAt: "2026-12-23T13:29:58.498Z"
-updatedAt: "2026-12-23T13:29:58.498Z"
+updatedAt: "2026-12-24T01:22:18.618Z"
 doneAt: ""
 ---
 ## Goal
