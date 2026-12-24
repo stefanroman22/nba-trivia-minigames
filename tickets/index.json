@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-24T01:09:52.744Z",
+  "updatedAt": "2026-12-24T01:09:55.724Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1500,6 +1500,25 @@
       "model": "",
       "createdAt": "2026-12-24T01:09:52.744Z",
       "updatedAt": "2026-12-24T01:09:52.744Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261224-declined-superdraft-back-with-a-season",
+      "title": "[declined] SuperDraft back with a season-record ending",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "frontend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "marketing proposal P-13",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-24T01:09:55.724Z",
+      "updatedAt": "2026-12-24T01:09:55.724Z",
       "doneAt": ""
     },
     {
