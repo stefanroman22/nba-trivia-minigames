@@ -389,5 +389,21 @@
     "decision": "skip:open",
     "run": "20261220-0717-live",
     "at": "2026-12-20T07:22:50.960Z"
+  },
+  "check-bug|env|series-winner-points-from-harness-tree": {
+    "key": "598531b78ae3",
+    "card": "t-20261224-check-bug-gm-series-winner-perfect-mp",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261224-1030",
+    "at": "2026-12-24T10:36:32.620Z"
+  },
+  "check-bug|env|series-points-harness-ahead-of-app": {
+    "key": "935021da537d",
+    "card": "t-20261224-check-bug-gm-series-winner-perfect-mp",
+    "status": "To Do",
+    "decision": "skip:open",
+    "run": "20261224-1030",
+    "at": "2026-12-24T10:36:32.620Z"
   }
 }
