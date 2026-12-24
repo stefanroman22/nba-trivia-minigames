@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-24T01:32:57.019Z",
+  "updatedAt": "2026-12-24T01:32:58.950Z",
   "items": [
     {
       "id": "i-20261223-instagram-reels-weekly-drafts-rendered",
@@ -327,13 +327,17 @@
       "division": "team",
       "title": "Releases are collected: approved work waits on dev until the owner releases it",
       "why": "Ready and approved by the owner agent; held only because it changes the pipeline's own rules. It switches automatic promotion off and the report shows how many changes wait on dev and since when. Note: main still says \"approved\", so \"off\" works only once a release carries this change; if your next release leaves it out, automatic promotion can start again.",
-      "look": "branch review/releases-are-collected",
+      "look": "branch review/releases-are-collected · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/releases-are-collected",
       "askedAt": "2026-12-24T01:32:57.019Z",
-      "updatedAt": "2026-12-24T01:32:57.019Z",
+      "updatedAt": "2026-12-24T01:32:58.950Z",
       "state": "open",
       "answer": null,
       "priority": "P1",
-      "category": "pipeline"
+      "category": "pipeline",
+      "did": "Set ownerGate.autoPromote to \"off\". Recorded the rule (\"ship\" = dev; production is a release only the owner starts, full checks once per release; \"off\" takes effect only with the next release that carries it to main) in CLAUDE.md, PIPELINE.md (opening, sections 2, 4, 10, 12, 17), OWNER_PROFILE.md, DECISIONS.md, and corrected the owner-review, ship and team-report skills and the stefan and code-reviewer agents. The report's production part now gives the number of changes waiting on dev (tickets plus commits without a ticket) and the date of the oldest (waitingOnDev in report-format.mjs); it also shows when only ticketless commits wait. Done-when: promote-gate --base origin/main --head HEAD -> eligible false, why 'auto-promote is \"off\"' (pass); all-cleared range with mode off asserted in owner-rules.test.mjs (pass); git grep -n autoPromote shows no document saying approved work is promoted automatically (pass; code comments and past DECISIONS entries remain); report test with count and oldest date in notify.test.mjs (pass); node --test owner-rules + promote-gate (+ notify) 25/25, all team/lib/board tests 169/169; check-constraint-ids passes; read-only live 'notify.mjs report' prints '(32, the oldest since Wed 23 Dec)' with '13 commits without a ticket'. Lint, typecheck and build not run. Review fix (major): the headline now carries the oldest date too ('N on dev (oldest Mon 7 Dec)'), because on a day when nothing needs him the team-report skill sends only that line; the headline assertion in notify.test.mjs requires it (25/25 pass; live report headline checked). Owner review fixes: (1) the recorded rule no longer says 'full checks once per release' (supersedes that wording above) in CLAUDE.md, PIPELINE.md (opening and section 17), OWNER_PROFILE.md and DECISIONS.md: the release checks run once per release, not once per change; a small isolated release needs only the checks its changes can affect, a big or unclear one runs everything (owner, 2026-12-23); PIPELINE section 17 and DECISIONS.md add that this is not wired in yet (docs/testers/RELEASE_SELECTION.md). git grep 'full checks' over CLAUDE.md, docs/team and .claude returns nothing and the DECISIONS entry was checked by eye. (2) With the gate's mode 'off' the report's 'On dev' line says 'waiting for your release'; with the switch on it still shows the gate's why; promote-gate.mjs unchanged; notify.test.mjs covers both. 25/25 tests and check-constraint-ids pass; read-only live report checked.",
+      "open": [],
+      "branch": "review/releases-are-collected",
+      "rounds": 2
     },
     {
       "id": "i-20261223-online-play-countdown-from-the-server-s",
