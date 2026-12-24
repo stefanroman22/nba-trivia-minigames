@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-24T01:09:58.073Z",
+  "updatedAt": "2026-12-24T01:10:00.384Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1538,6 +1538,25 @@
       "model": "",
       "createdAt": "2026-12-24T01:09:58.073Z",
       "updatedAt": "2026-12-24T01:09:58.073Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261224-declined-personal-stats-on-the-daily",
+      "title": "[declined] Personal stats on the daily end screen",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "frontend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "marketing proposal P-15",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-24T01:10:00.384Z",
+      "updatedAt": "2026-12-24T01:10:00.384Z",
       "doneAt": ""
     },
     {
