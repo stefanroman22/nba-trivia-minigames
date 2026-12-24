@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-24T10:13:36.097Z",
+  "updatedAt": "2026-12-24T10:36:33.205Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1576,6 +1576,25 @@
       "model": "",
       "createdAt": "2026-12-24T01:10:02.748Z",
       "updatedAt": "2026-12-24T01:10:02.748Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261224-check-bug-gm-series-winner-perfect-mp",
+      "title": "[check-bug] GM-series-winner-perfect, MP-RESULT-01: Series Winner adapter takes its expected points from the …",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "pipeline",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "check-bug fp:598531b78ae3 cb:GM-series-winner-perfect; cb:MP-RESULT-01; checker:ui run:20261224-1030",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-24T10:36:33.205Z",
+      "updatedAt": "2026-12-24T10:36:33.205Z",
       "doneAt": ""
     },
     {
