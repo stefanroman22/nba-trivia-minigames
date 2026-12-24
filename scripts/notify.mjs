@@ -15,7 +15,7 @@ import path from "node:path";
 import { ROOT, STATUS, loadConfig } from "./lib/team-config.mjs";
 import { openStore } from "./lib/board-store.mjs";
 import { INBOX_KINDS, RUN_STATUSES, allItems, allRuns, allTickets, editor, isHeld, oneLine, str } from "./lib/board-model.mjs";
-import { inboxText, muted, reportText } from "./lib/report-format.mjs";
+import { inboxText, muted, reportText, waitingOnDev } from "./lib/report-format.mjs";
 import { reportSlot } from "./lib/report-window.mjs";
 import { readFeedback } from "./team/lib/guidelines.mjs";
 
@@ -156,9 +156,16 @@ function cmdReport() {
     } catch (e) { warnings.push(`git log of main (${String(e.message).split("\n")[0].slice(0, 120)})`); }
   }
   const onDev = metas.filter((m) => m.status === STATUS.QA && m.commit && !isHeld(m)).map((m) => ({ id: m.id, title: m.title }));
-  let promote = null;
-  if (onDev.length && !has("--no-git")) {
-    try { git("fetch", "--quiet", "origin", "main", "dev"); promote = JSON.parse(execFileSync(process.execPath, [path.join(ROOT, "scripts/team/promote-gate.mjs")], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 120_000 })); }
+  let waiting = null, promote = null;
+  if (!has("--no-git")) {
+    try {
+      git("fetch", "--quiet", "origin", "main", "dev");
+      const commits = git("log", "origin/main..origin/dev", "--no-merges", "--format=%H%x1f%cI").split("\n").filter(Boolean).map((l) => l.split("\x1f")).map(([sha, at]) => ({ sha, at }));
+      waiting = waitingOnDev(commits, metas.map((m) => m.commit), cfg.report?.timeZone);
+    } catch (e) { warnings.push(`git log of dev (${String(e.message).split("\n")[0].slice(0, 120)})`); }
+  }
+  if (waiting && (onDev.length || waiting.other)) {
+    try { promote = JSON.parse(execFileSync(process.execPath, [path.join(ROOT, "scripts/team/promote-gate.mjs")], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 120_000 })); }
     catch { warnings.push("the promote gate"); }
   }
   const runs = allRuns(files).map((r) => r.rec).filter((r) => inWin(r.finishedAt || r.startedAt));
@@ -169,7 +176,7 @@ function cmdReport() {
     backlog: metas.filter((m) => m.status === STATUS.BACKLOG).length,
   };
   const rules = readFeedback(files).rules.filter((r) => inWin(r.at)).map((r) => ({ ...r, state: ruleState(metas.find((m) => m.id === r.ticket)) }));
-  const { text } = reportText({ window: { label: w.label, startLabel: prev.label }, open, rules, inProduction, onDev, promote, otherMain, runs, queue, warnings });
+  const { text } = reportText({ window: { label: w.label, startLabel: prev.label }, open, rules, inProduction, onDev, waiting, promote, otherMain, runs, queue, warnings });
   console.log(text);
 }
 

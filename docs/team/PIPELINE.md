@@ -6,9 +6,8 @@ An autonomous coding pipeline: tickets go on the board (the branch `team-state` 
 `docs/team/BOARD.md`), and unattended agent runs pick them up, build them (intake → classify → brief →
 [plan, hard only] → build → verify → QA → review → owner review), and push each finished one straight
 to `dev` — no PR. An owner agent reviews every finished ticket the way Stefan would; what it approves
-may be promoted to production without him, and what it cannot clear in three reviews is held for him
-(§17). The mechanical steps are scripts under `scripts/team/` (intake, brief, verify, qa,
-review-package); agents do classify, planning, building and reviewing, work from one generated brief
+ships to `dev`, and what it cannot clear in three reviews is held for him (§17). The mechanical steps
+are scripts under `scripts/team/` (intake, brief, verify, qa, review-package); agents do classify, planning, building and reviewing, work from one generated brief
 per ticket (`.team/run/<slug>/brief.md`) instead of re-reading the constraint docs, and a failed gate
 resumes the same engine instead of spawning a new one. Up to two tickets with disjoint areas run at
 once. Design: `designs/2026-10-03-pipeline-v2-loop-architecture.md`.
@@ -16,6 +15,12 @@ once. Design: `designs/2026-10-03-pipeline-v2-loop-architecture.md`.
 Tickets come from Stefan in a chat (the `tickets` skill writes them to the prompt standard) or from the
 owner agent. He hears from the pipeline in a chat too: twice a day a scheduled session reports what
 shipped and lists every open inbox item, and he answers there (§12).
+
+**Shipping is not releasing (owner, 2026-12-23).** "Ship" means to `dev`. Production is a separate,
+collected release that only Stefan starts. The release checks run once per release, not once per
+change: a small isolated release needs only the checks its changes can affect, a big or unclear one runs
+everything (owner, 2026-12-23). Nothing reaches production by itself: `ownerGate.autoPromote` is `"off"`. The gate reads that switch from `main`, so
+"off" takes effect only with the next release that carries it (§17).
 
 **SEO rules before dev** (`docs/seo/README.md` "Before dev"). When a plan file is an SEO path
 (`scripts/seo/lib/seo-paths.mjs`: pages, layouts, sitemap, robots, `GameUtils.tsx`, the SEO config…), the brief quotes
@@ -34,17 +39,17 @@ in the text. The board is public: nothing private goes on it (BOARD.md).
 
 The next run (02:00 and 10:00, or `npm run team`) claims To Do tickets, works them, and pushes each
 finished one to `dev`; the ticket moves to **QA**. You are not told about it: the owner agent already
-reviewed it. When every commit on `dev` was cleared that way, `dev` is promoted to `main` by itself
-and the tickets move to **Done** (§17). A ticket the owner agent could not clear is held on a branch
+reviewed it. It waits on `dev` with the rest until you start a release ("promote" in a chat, "Promote
+dev to main" in the Actions tab, or `gh workflow run dev-ci.yml`); the released tickets then move to
+**Done** (§17). A ticket the owner agent could not clear is held on a branch
 and becomes an inbox item. At 07:30 and 17:30 Europe/Amsterdam a scheduled chat session (the
 `team-report` skill) tells you what shipped, which divisions ran, and every open inbox item with one
 line on how to answer it; you answer in that chat in your own words, and the session records each
 answer with `board.mjs decide`. A run that holds a ticket also ends its own session with the same
-lines. You can still promote by hand at any time ("Promote dev to main" in the Actions tab, or
-`gh workflow run dev-ci.yml`); that is also the way to release commits the owner agent did not review
-(session work, owner-only surfaces). `node scripts/board.mjs pause` is the global kill switch
-(`resume` undoes it), and `ownerGate.autoPromote: "off"` in `.claude/team/config.json` stops automatic
-promotion alone.
+lines. A release takes everything on `dev`, commits the owner agent did not review included (session
+work, owner-only surfaces); the report says how many changes wait and since when. `node
+scripts/board.mjs pause` is the global kill switch (`resume` undoes it); `ownerGate.autoPromote` in
+`.claude/team/config.json` is the switch for automatic promotion, `"off"` since 2026-12-23.
 
 **Queue order.** A run takes `P0` tickets first, then `P1`, then `P2`, oldest `createdAt` first within
 a priority. When order matters (one ticket depends on another), put them in different priorities.
@@ -68,8 +73,7 @@ double quotes inside a title argument (they get stripped); use single quotes.
 - **To Do** — queued; the next run claims it (unless `needsOwner` or `paused` is set on it).
 - **In progress** — a run owns it. If a run dies mid-task the ticket stays here and the next run
   resumes it from `.team/run/<slug>/state.json` (intake detects the existing run dir).
-- **QA** — its commit is on `dev` (and on the dev Vercel site), waiting for promotion to `main`
-  (automatic when everything on `dev` was cleared, §17; otherwise yours).
+- **QA** — its commit is on `dev` (and on the dev Vercel site), waiting for your release (§17).
   **QA with `needsOwner: true` and a `branch` of `review/<slug>`** — held for you: finished work that is
   on that branch and not on `dev`, with an open inbox item. Your answer in the report chat moves it on.
 - **Done** — its commit is on `main` (production); `doneAt` says when. Only the promote job of
@@ -172,15 +176,16 @@ right. `dev-ci.yml` (lint + gitleaks) runs on every push and every PR into `dev`
 non-blocking (nothing rolls back).
 **Into `main`:** a push to `dev` never promotes by itself, for anyone — not the pipeline, not an
 interactive Claude session, not a human. `dev-ci.yml`'s `promote` job only runs on a
-`workflow_dispatch`: by hand ("Run workflow" in the Actions tab, or `gh workflow run dev-ci.yml`), or
-by `auto-promote.yml` when every commit `main` lacks carries a valid owner-review trailer (§17). An
+`workflow_dispatch`: by hand ("Run workflow" in the Actions tab, or `gh workflow run dev-ci.yml`).
+`auto-promote.yml` can dispatch it too, when every commit `main` lacks carries a valid owner-review
+trailer, but that is switched off since 2026-12-23 (§17). An
 agent pushes `dev` to `main` directly only when explicitly asked to in that conversation. On push to
 `main`, `main-sync.yml` moves every QA ticket whose commit is now in `main` to Done. A prompt-injected
 task can at most reach `dev` with a change to an owner-only surface: the gate that reads trailers runs
 from `main` and never promotes such a change by itself, whoever the trailer names (the owner's approval
-is a line on the board, which anything with push access could write). On other surfaces a commit is
-promoted when `owner-gate.mjs stamp` wrote a trailer for that exact diff, which is the same trust the
-agent's own review already has.
+is a line on the board, which anything with push access could write). On other surfaces, with the
+switch on, a commit is promoted when `owner-gate.mjs stamp` wrote a trailer for that exact diff, which
+is the same trust the agent's own review already has.
 One-off tasks that must follow the next promotion (migrations, relay deploy, ruleset) are listed in `docs/team/NEXT_PROMOTION.md`; the promote-to-prod skill runs them after production is verified.
 **The owner's answer.** Nothing reads an approval from free text. `board.mjs decide` is the only writer
 of a `decision` log line, it is refused inside a pipeline run (`TEAM_PIPELINE_RUN=1`), and a decision
@@ -235,7 +240,8 @@ with push access. A task that starts a fresh session each time cannot do this jo
 clone and read the board, but it has no push access, so `decide` cannot record his answers. The chat
 sends a push notification only when something needs him. The `team-report` skill runs `node scripts/notify.mjs report`: what shipped since the last
 report (`doneAt`, and `origin/main` history), which divisions ran and how (run records), what is on
-`dev` and not yet in production with the promote gate's reason, then every open inbox item with one
+`dev` and not yet in production (how many changes, commits without a ticket included, the date of the
+oldest one, and the promote gate's reason), then every open inbox item with one
 line on how to answer. When nothing needs him the session says so in one line. The slot and window
 come from config `report.at` and `report.timeZone` (`scripts/lib/report-window.mjs`, DST-correct, 15
 minutes' grace), so a late or repeated session reports the same window.
@@ -480,12 +486,23 @@ usual fix rounds, and ends with `DIRECT-DONE`/`DIRECT-FAIL`. It never commits, p
 board or the inbox: `scripts/security/run.mjs` commits, pushes and re-scans (2 rounds per PR at most).
 docs/security/README.md.
 
-## 17. Owner gate, holds and automatic promotion
+## 17. Owner gate, holds and releases
 
 **Owner, 2026-12-07.** Stefan asked for an agent that stands in for him: it reviews every ticket the
 pipeline finishes, what it approves goes to production, what it rejects goes back with the reason,
 and only a ticket it could not clear in three reviews reaches him. This section is how that works and
 where its limits are.
+
+**Owner, 2026-12-23.** "Pushing prod does not equal shipping." Approved work collects on `dev` and one
+release goes out when he says so. The release checks run once per release, not once per change: a small
+isolated release needs only the checks its changes can affect, a big or unclear one runs everything
+(owner, 2026-12-23). That selection is not wired in yet (`docs/testers/RELEASE_SELECTION.md`). This
+replaces the part of
+2026-12-07 that sent approved work to production: the review still decides what reaches `dev`, and
+`ownerGate.autoPromote` is `"off"`. The gate reads the switch from `main`, so "off" takes effect only
+with the next release that carries it. What this section says about automatic promotion describes the
+switch at `"approved"`; the gate and its classes stay, so he can turn it on again. Checker fixes with
+`Target = main` keep their own flow (§15).
 
 **The flow.** After code review, the orchestrator spawns the `stefan` agent (`.claude/agents/stefan.md`,
 skill `owner-review`, Opus). It judges the product from the brief's "Done when" checks, the QA
@@ -498,7 +515,7 @@ round cap, the owner-only surfaces and what clears them never depend on a prompt
 | Verdict | Condition | What happens |
 |---|---|---|
 | approve | the diff touches no owner-only surface | ship to `dev`; the commit is stamped `Owner-Review: agent <patch id>` |
-| approve | a class (below) clears every owner-only file | ship to `dev`, stamped `Owner-Review: agent`; promoted automatically only for class 1, otherwise he promotes it |
+| approve | a class (below) clears every owner-only file | ship to `dev`, stamped `Owner-Review: agent`; he releases it (with the switch on, class 1 alone would be promoted automatically) |
 | approve | he approved it ("approved", not "change this") and only other files, a migration number or the offered row changed since (class 6) | ship to `dev`, stamped `Owner-Review: owner`; he promotes it |
 | approve | an owner-only file that nothing clears | **hold** |
 | approve | the diff sets the ads flag or writes a publisher id, on any path | **hold** |
@@ -529,7 +546,7 @@ security fixes included. A class is decided from the diff by the script
 and it does not replace the agent's `approve`. One rule clears the whole card or none does; anything the
 script cannot prove is held.
 
-| Class | Cleared | Proof | Promoted automatically |
+| Class | Cleared | Proof | Promoted automatically with the switch on |
 |---|---|---|---|
 | 1 `security-fix` | dependency and lockfile updates within the same major version; a named `.py` file of the game-data code; an existing workflow's action pinned to a vouched-for sha or a permission narrowed | a private advisory younger than 30 days names the file. Direct dependencies keep their major, nothing goes back, no new package the advisory does not name, no new install script; lockfile entries come from registry.npmjs.org with a sha512 | yes |
 | 2 `ads-off` | `src/configurations/ads.ts`, `src/components/ads/`, `src/components/Ads*.tsx`, the consent button (not `ads.txt`, not the root layout) | the flag and publisher id still read the environment, `AdSlot` still starts by returning nothing while ads are off, both names are used only in the known forms, no ad network added | no: his promote |
@@ -590,7 +607,8 @@ output, so a finding provoked by text in the repository can name a file; the nev
 workflow rule and the reviews bound it. (c) Whoever can push can write the board, so class 6 is worth
 `dev` only, like his own approval. (d) `ads-off` cannot prove that no code loads the ad tag by a new path;
 that rests on the reviews and on his promote. (e) A class 2, 3 or
-false-positive commit on `dev` stops automatic promotion of everything after it until he promotes.
+false-positive commit on `dev` would, with the switch on, stop automatic promotion of everything after it
+until he promotes.
 
 **The approval is tied to the diff.** `owner-gate.mjs` records the patch id of the diff it cleared
 (`git patch-id --stable` with no context lines, `scripts/team/lib/patch-id.mjs`; a rebase does not change
@@ -633,9 +651,11 @@ on its branch. Its inbox item is of kind `question` and says so; "go ahead" mean
 other answer is recorded as his answer, and the ticket then starts like any other with the answer in
 its spec.
 
-**Automatic promotion** (`scripts/team/promote-gate.mjs`, `.github/workflows/auto-promote.yml`). When
-"Dev CI and Promote" finishes green for a push to `dev`, the workflow asks whether every commit `main`
-lacks was cleared: a valid `Owner-Review:` trailer (commits that touch only docs are exempt). A commit on
+**Automatic promotion, switched off since 2026-12-23** (`scripts/team/promote-gate.mjs`,
+`.github/workflows/auto-promote.yml`). With `ownerGate.autoPromote: "off"` the gate answers
+`eligible: false`, `auto-promote is "off"`, whatever `dev` holds, and nothing is dispatched. With
+`"approved"`, when "Dev CI and Promote" finishes green for a push to `dev`, the workflow asks whether
+every commit `main` lacks was cleared: a valid `Owner-Review:` trailer (commits that touch only docs are exempt). A commit on
 an owner-only surface passes only with an `agent` trailer and when the gate proves class 1 again from the
 commit's own diff and the advisory named in the trailer; with another class, an `owner` trailer or without
 that proof, Stefan promotes it by hand. A commit that sets the ads flag or writes a publisher id blocks on
@@ -668,9 +688,8 @@ decision that is Stefan's.
 **What this does not do.** Stefan reviews by playing on his phone and judges motion and feel. The agent
 sees screenshots, the motion reviewer's findings and code. It can check spacing, consistency, repeated
 information, "applied to every game" and the Done-when checks; it cannot feel a transition. A change
-that is correct on paper and wrong in the hand can therefore reach production. Three things bound that:
-the owner-only list with its script-proven classes, the production probes after every promotion, and the
-fact that a hand promotion
-or `autoPromote: "off"` restores the old behaviour at once. The weekly direction review counts every
-approved ticket that later came back as a bug or with changes; that count is the measure of whether to
-keep this switched on.
+that is correct on paper and wrong in the hand can therefore reach `dev`, and production with his next
+release. Three things bound that: the owner-only list with its script-proven classes, the production
+probes after every promotion, and the fact that nothing is released until he starts it. The weekly
+direction review counts every approved ticket that later came back as a bug or with changes; that count
+is the measure of whether to switch automatic promotion on again.

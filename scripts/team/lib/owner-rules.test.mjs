@@ -130,7 +130,8 @@ test("a trailer clears a commit only when it is the single one and names the com
 
 test("auto-promote needs every commit cleared", () => {
   assert.equal(promotable([c("a1", "agent", ui)], { mode: "approved" }).eligible, true);
-  assert.equal(promotable([c("a1", "agent", ui)], { mode: "off" }).eligible, false);
+  const off = promotable([c("a1", "agent", ui), c("b2", "agent", ui)], { mode: "off" });
+  assert.deepEqual([off.eligible, off.why, off.blocking], [false, 'auto-promote is "off"', []], "switched off: even a range where every commit is cleared");
   assert.equal(promotable([c("a1", "agent", ui)]).eligible, false);
   assert.equal(promotable([], { mode: "approved" }).eligible, false);
   const mixed = promotable([c("a1", "agent", ui), c("b2", null, ["src/app/page.tsx"])], { mode: "approved" });

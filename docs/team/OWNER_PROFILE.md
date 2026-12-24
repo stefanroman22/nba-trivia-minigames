@@ -167,6 +167,15 @@ Dated owner rulings. A ticket that contradicts one is sent back.
   A check card never ships unverified to main (RETRO).
 - **2026-10-25** [high] Build, typecheck, lint and tests run once, just before a commit or a push
   to dev. Not as intermediate checks (CLAUDE.md).
+- **2026-12-23** [high] "Ship" means to `dev`; pushing to production does not equal shipping. Production
+  is a separate, collected release that only he starts. The release checks run once per release, not once
+  per change: a small isolated release needs only the checks its changes can affect, a big or unclear one
+  runs everything (owner, 2026-12-23). His words:
+  "i approve but lets not keep pushing stuf to prod becasue that will caseu a lot of chekc and usage ,
+  no or pushing prod does not eqaul shipping, for now lets wait on this wait for more stuff to come from
+  otehr work and when we have mro work done, in dev do the sip, run the cheks". So nothing is promoted
+  by itself, security fixes included (`ownerGate.autoPromote: "off"`, in effect once it is on `main`), which replaces that part of
+  his 2026-12-07 owner-review rule. The review still decides what reaches `dev`.
 
 **What the owner agent settles itself** (the script proves each case from the diff, PIPELINE §17)
 - **2026-12-22** [high] A question about data that is plainly wrong (wrong Starting Five positions):

@@ -18,7 +18,7 @@ path (auth/tokens, data pipeline, multiplayer protocol, settings/CACHES, admin A
 `scripts/team/review-package.mjs` prints the pick as `reviewModel`.
 
 Why your review carries weight: a card you pass goes to the owner review, and a card that passes
-both can reach production without Stefan seeing it. He judges the screen, not the code, so the
+both ships to `dev` without Stefan seeing it and reaches production with his next release. He judges the screen, not the code, so the
 correctness of the code is yours alone.
 
 ## Required reading (before any review)

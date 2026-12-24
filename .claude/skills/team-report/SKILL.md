@@ -56,8 +56,7 @@ For each item he addressed:
 
    `approved` may go without a note when he said nothing else and the item offered no text; every other answer needs his words in the file.
 4. Reply with one line per recorded answer: `<number>. <title>: <what happens next>` (approved → "ships to dev at the
-   next run after the gates pass again", and when the item says it touches an owner-only surface (legal, ads, auth, a
-   migration, the relay, CI, game data, motion timings) add "it reaches production when you promote"; changes → "back
+   next run after the gates pass again; it reaches production with your next release"; changes → "back
    in the queue with your note"; backlog → "parked in Backlog"; an answer without a ticket → "recorded for
    <division>"). `decide` prints the ticket's new status and a follow-up
    ticket id when his change was to work that is already shipped.
@@ -87,8 +86,8 @@ includes it, even under "Nothing needs you".
 
 ## Boundaries
 - Read-only on code; nothing is committed, pushed or merged from this chat. An inbox answer never promotes by itself:
-  a ticket he approves ships to `dev` at the next run, and from there it follows the owner gate (`docs/team/PIPELINE.md`
-  §17): work on an owner-only surface reaches production only on his explicit ask ("promote", "ship it to prod"),
-  handled by the `promote-to-prod` skill in a coding session.
+  a ticket he approves ships to `dev` at the next run and waits there with the rest: production is a release only his
+  explicit ask starts ("promote", "ship it to prod"; `docs/team/PIPELINE.md` §17), handled by the `promote-to-prod`
+  skill in a coding session.
 - Money, secrets and legal stay his: if an answer implies a cost, record his words and say plainly that the cost is
   his decision before anything is built.

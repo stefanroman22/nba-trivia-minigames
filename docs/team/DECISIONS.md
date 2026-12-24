@@ -1604,3 +1604,15 @@ Context: new ui-check MP-* and LC-ROOMS checks only; they drive the relay but mo
 Weighed: needsDesignRound false vs true (multi-area: backend test tooling plus multiplayer).
 Decision: false; areas multiplayer only, standard, risk low, opus, sonnet plan. The card numbers its gaps and follows existing spec patterns.
 Consequences: test-only checker work is one area; a needed product or relay change is its own ticket.
+
+## 2026-12-23 — Releases are collected: approved work waits on dev until the owner releases it
+Context: `auto-promote.yml` released again minutes after the owner's own release, because every new commit on `dev`
+carried an owner-review trailer. Owner: "lets not keep pushing stuf to prod ... pushing prod does not eqaul shipping".
+Decision: "ship" means to `dev`; production is a separate, collected release that only he starts. The release
+checks run once per release, not once per change: a small isolated release needs only the checks its changes can
+affect, a big or unclear one runs everything (owner, 2026-12-23); that selection is not wired in yet
+(`docs/testers/RELEASE_SELECTION.md`). `ownerGate.autoPromote` is `"off"`; this replaces the automatic promotion of
+2026-12-07. The owner review and its trailers stay and still decide what reaches `dev`; `Target = main` checker fixes
+keep their own flow; the gate, its classes and `auto-promote.yml` stay, switched off.
+Consequences: the gate reads the switch from `main`, so "off" takes effect only with the next release that carries it.
+The report says how many changes wait on `dev`, commits without a ticket included, and since when.

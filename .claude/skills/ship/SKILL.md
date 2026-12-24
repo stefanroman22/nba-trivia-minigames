@@ -38,7 +38,8 @@ Read `target` from `<repo>/.team/run/<slug>/card.json`. `"main"` (a check card, 
 3. `git -C <worktree> rebase origin/dev`. Conflict → `git rebase --abort` → `SHIP-FAIL rebase conflict with dev: <files>`.
 3b. Stamp: `node scripts/team/owner-gate.mjs stamp <slug> --repo <worktree>`. It checks that the commit is the
    diff the owner review cleared and amends it with the trailer `Owner-Review: <agent|owner> <patch id>`, which
-   is what lets `dev` be promoted without Stefan (`scripts/team/promote-gate.mjs`). `ok: false` →
+   `scripts/team/promote-gate.mjs` reads (automatic promotion is switched off, owner 2026-12-23: what ships to
+   `dev` waits there for his release). `ok: false` →
    `SHIP-FAIL owner stamp: <its why>`; never type the trailer yourself, it would clear nothing. After a repeat
    of steps 2–4 (step 5) the commit keeps its trailer: do not stamp twice.
    A check card with `target: "main"` has no owner review, no stamp and no trailer.

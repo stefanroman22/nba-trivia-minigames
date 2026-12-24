@@ -6,7 +6,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { reportText, answerHint, muted } from "./lib/report-format.mjs";
+import { reportText, answerHint, muted, waitingOnDev } from "./lib/report-format.mjs";
 import { reportSlot } from "./lib/report-window.mjs";
 
 const NOTIFY = fileURLToPath(new URL("./notify.mjs", import.meta.url));
@@ -111,6 +111,28 @@ test("notify never fails a run: bad input and an unwritable store are warnings w
       assert.match(r.stderr, /^notify: warning: /);
     }
   } finally { t.done(); }
+});
+
+test("report: the production part says how many changes wait on dev and since when", () => {
+  const commits = [
+    { sha: "bbbbbbbbbbbbbbbb", at: "2026-12-09T10:00:00+00:00" },
+    { sha: "aaaaaaaaaaaaaaaa", at: "2026-12-07T23:30:00+00:00" }, // Tuesday in Amsterdam
+    { sha: "cccccccccccccccc", at: "2026-12-08T12:00:00+00:00" },
+  ];
+  const waiting = waitingOnDev(commits, ["BBBBBBBBBBBB", "", undefined], "Europe/Amsterdam");
+  assert.deepEqual(waiting, { other: 2, since: "Tue 8 Dec" });
+  assert.deepEqual(waitingOnDev([], ["bbbbbbbbbbbb"]), { other: 0, since: null });
+  const base = { window: { label: "x" }, open: [], runs: [], promote: { eligible: false, mode: "off", why: 'auto-promote is "off"' } };
+  const { headline, text } = reportText({ ...base, onDev: [{ title: "A card", id: "t-1" }], waiting });
+  assert.match(headline, /0 in production, 3 on dev \(oldest Tue 8 Dec\),/); // on a quiet day the headline is all he reads
+  assert.match(text, /On dev, not in production yet \(3, the oldest since Tue 8 Dec\): waiting for your release:\n- A card\n- 2 commits without a ticket/);
+  assert.doesNotMatch(text, /auto-promote/);
+  // switched on, the gate's reason is what he needs
+  const held = { eligible: false, mode: "approved", why: "1 commit(s) on dev were not cleared for production" };
+  assert.match(reportText({ ...base, promote: held, onDev: [], waiting }).text, /: waiting, 1 commit\(s\) on dev were not cleared for production:/);
+  // session work alone still shows: it waits for the same release
+  assert.match(reportText({ ...base, onDev: [], waiting: { other: 1, since: "Tue 8 Dec" } }).text, /\(1, the oldest since Tue 8 Dec\).*\n- 1 commit without a ticket/);
+  assert.doesNotMatch(reportText({ ...base, onDev: [], waiting: { other: 0, since: null } }).text, /On dev/);
 });
 
 test("report helpers: slots, hints, mute rules", () => {

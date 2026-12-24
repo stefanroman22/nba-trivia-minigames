@@ -74,19 +74,24 @@ This covers every PR to `dev` or `main`, follow-up fixes included, and the skill
 then stop and report what is ready to go where. (The unattended team pipeline and the weekly
 checker run keep their own documented flows: they have no owner in the loop.)
 
+**"Ship" means to `dev`; a release is the owner's (owner, 2026-12-23).** Production is a separate,
+collected release that only he starts ("promote", "ship it to prod", or the "Promote dev to main"
+workflow): approved work gathers on `dev` until then. The release checks run once per release, not once
+per change: a small isolated release needs only the checks its changes can affect, a big or unclear one
+runs everything. Nothing is promoted to `main` by itself: `ownerGate.autoPromote` in `.claude/team/config.json` is `"off"`. The
+gate reads that switch from `main`, so "off" takes effect only with the next release that carries it.
+This replaces the automatic promotion of his 2026-12-07 rule; the gate, its clearing classes and
+`auto-promote.yml` stay in place, switched off, so he can turn them on again. The report says how many
+changes wait on `dev` and since when.
+
 **Exception — the owner review (owner, 2026-12-07).** In the unattended team pipeline an owner
 agent (`stefan`) reviews every finished card. A card it approves ships to `dev` with the commit
-trailer `Owner-Review: agent <patch id>`, and when every commit `main` lacks carries such a trailer, `dev` is
-promoted to `main` automatically (`auto-promote.yml`). A card it cannot clear in three
-reviews, or that touches an owner-only surface (legal, ads, auth, migrations, the relay, CI, game
+trailer `Owner-Review: agent <patch id>`; that review decides what reaches `dev`, not what reaches
+production. A card it cannot clear in three reviews, or that touches an owner-only surface (legal, ads, auth, migrations, the relay, CI, game
 data, motion timings) that no class of `docs/team/PIPELINE.md` §17 clears (owner, 2026-12-22: clear
 cases, security fixes included, proven from the diff by the script), is held on `review/<slug>` for the
-owner. Of the cleared classes only class 1, security fixes, then reaches `main` automatically; the others
-ship to `dev` and wait for his promote. Once he
-approves a held card, it ships to `dev`, and such a held change to an owner-only surface reaches
-`main` only when he promotes by hand. Never add that trailer by hand, and
-never in a session with the owner: session work has no trailer, so it waits for the owner's promote
-as before. Switch: `ownerGate.autoPromote` in `.claude/team/config.json`. `docs/team/PIPELINE.md` §17.
+owner. A cleared card, and a held card once he approves it, ships to `dev` and waits for his release.
+Never add that trailer by hand, and never in a session with the owner. `docs/team/PIPELINE.md` §17.
 
 When the owner asks for `dev`:
 1. Push the feature branch, open the PR to `dev` (`gh pr create --base dev`), and wait
@@ -100,8 +105,8 @@ Promotion to `main`/production only happens when the owner explicitly asks for i
 conversation (e.g. "promote this", "ship it to prod", "push dev to main") or runs the "Promote dev
 to main" workflow themselves. `.github/workflows/dev-ci.yml`'s promote job runs **only** on a
 `workflow_dispatch` (`gh workflow run dev-ci.yml` or "Run workflow" in the Actions tab). A push or
-PR merge into `dev` does not promote by itself; the one automatic dispatcher is `auto-promote.yml`,
-and only for a `dev` whose every new commit the owner review cleared (see the exception above).
+PR merge into `dev` does not promote by itself, and the one automatic dispatcher, `auto-promote.yml`,
+is switched off (see above).
 
 Once promotion is explicitly requested, follow the `promote-to-prod` skill
 (`.claude/skills/promote-to-prod/SKILL.md`) — trigger, watch both deploys, verify production,
@@ -146,7 +151,7 @@ common way a new or edited game ends up inconsistent with the rest of the app.
 | `src/utils/gameContext.ts` | asking what a game is: who can play, points, question source, whether it has or suits levels (`npm run -s difficulty -- context`); a new game needs an entry |
 | `docs/games/MASTER_PLAN.md` | adding a new game or checking what's already shipped/planned |
 | `.claude/README.md` | changing the coding-agent model/effort profile |
-| `docs/team/PIPELINE.md` | operating or debugging the autonomous team pipeline (§12 board, inbox and reports, §14 models, §17 owner gate and auto-promotion) |
+| `docs/team/PIPELINE.md` | operating or debugging the autonomous team pipeline (§12 board, inbox and reports, §14 models, §17 owner gate, holds and releases) |
 | `docs/team/BOARD.md` | reading or writing a ticket, an inbox item or a run record (`scripts/board.mjs`, `scripts/notify.mjs`, the `team-state` branch) |
 | `docs/team/PROMPT_STANDARD.md` | writing a card, a ticket, a brief or a prompt for another agent |
 | `docs/team/OWNER_PROFILE.md` | judging whether the owner would accept a change (the owner agent's evidence base) |

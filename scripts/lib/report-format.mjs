@@ -1,5 +1,6 @@
 // What the owner reads (docs/team/BOARD.md "How the owner is reached"), as plain Markdown. Pure, no I/O.
-//   reportText({ window, open, rules, inProduction, onDev, promote, otherMain, runs, queue }) → { headline, text }
+//   reportText({ window, open, rules, inProduction, onDev, waiting, promote, otherMain, runs, queue }) → { headline, text }
+//   waitingOnDev(commits, ticketCommits, timeZone) → { other, since }: what waits on dev for the next release
 //   inboxText(open) → Markdown lines, one numbered entry per open inbox item with how to answer it
 //   answerHint(item) → one line: how he answers this item in his own words
 //   muted(line, rules) → the config notify.mute rule that makes `line` routine (a note), or null
@@ -12,6 +13,24 @@ const listed = (items, line) => {
   return out;
 };
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * What waits on dev for his next release beyond the board's tickets, and since when.
+ * @param {Array<{ sha: string, at: string }>} commits origin/main..origin/dev without merges; at: ISO commit time
+ * @param {string[]} ticketCommits the commits the board's tickets shipped
+ * @param {string} [timeZone]
+ * @returns {{ other: number, since: string|null }} other: commits no ticket shipped; since: day of the oldest, "Mon 7 Dec"
+ */
+export function waitingOnDev(commits, ticketCommits, timeZone = "Europe/Amsterdam") {
+  const list = commits || [];
+  const known = (ticketCommits || []).filter(Boolean).map((c) => c.toLowerCase().slice(0, 12));
+  const other = list.filter((c) => !known.some((k) => c.sha.toLowerCase().startsWith(k))).length;
+  const oldest = Math.min(...list.map((c) => Date.parse(c.at)).filter(Number.isFinite));
+  const since = Number.isFinite(oldest)
+    ? new Intl.DateTimeFormat("en-GB", { timeZone, weekday: "short", day: "numeric", month: "short" }).format(oldest).replace(",", "")
+    : null;
+  return { other, since };
+}
 
 /** How he answers an item, in his words. The session that shows it turns his answer into `board.mjs decide`. */
 export function answerHint(item) {
@@ -48,6 +67,7 @@ export function inboxText(open) {
  * @param {object[]} [r.rules] [{ rule, file, state, ticket }] guideline rules filed from his answers in the window
  * @param {object[]} r.inProduction [{ title, id?, commit? }] reached main in the window
  * @param {object[]} r.onDev [{ title, id }] shipped to dev, not on main yet
+ * @param {{ other: number, since: string|null }|null} [r.waiting] waitingOnDev(); null when git was not read
  * @param {{ eligible?: boolean, why?: string }|null} r.promote the promote gate's answer
  * @param {number} r.otherMain commits on main in the window that belong to no ticket (session work)
  * @param {object[]} r.runs run records of the window, newest first
@@ -56,7 +76,8 @@ export function inboxText(open) {
  */
 export function reportText(r) {
   const open = r.open || [], prod = r.inProduction || [], dev = r.onDev || [], runs = r.runs || [];
-  const facts = [`${prod.length} in production`, `${dev.length} on dev`, plural(runs.length, "run")].join(", ");
+  const other = r.waiting?.other || 0, waiting = dev.length + other;
+  const facts = [`${prod.length} in production`, `${waiting} on dev${r.waiting?.since ? ` (oldest ${r.waiting.since})` : ""}`, plural(runs.length, "run")].join(", ");
   const headline = open.length
     ? `**${plural(open.length, "thing needs", "things need")} you.** ${facts} since ${r.window.startLabel || "the last report"}.`
     : `**Nothing needs you.** ${facts} since ${r.window.startLabel || "the last report"}.`;
@@ -67,10 +88,12 @@ export function reportText(r) {
   lines.push(prod.length ? `In production (${prod.length}):` : "Nothing reached production.");
   lines.push(...listed(prod, (p) => `- ${p.title}${p.commit ? ` (${sha7(p.commit)})` : ""}`));
   if (r.otherMain) lines.push(`Also on main: ${plural(r.otherMain, "commit")} from sessions or promotions.`);
-  if (dev.length) {
+  if (waiting) {
     const p = r.promote || {};
-    lines.push(`On dev, not in production yet (${dev.length})${p.eligible ? ": cleared, the promotion is running or queued" : p.why ? `: waiting, ${p.why}` : ""}:`);
+    const count = `${waiting}${r.waiting?.since ? `, the oldest since ${r.waiting.since}` : ""}`;
+    lines.push(`On dev, not in production yet (${count})${p.eligible ? ": cleared, the promotion is running or queued" : p.mode === "off" ? ": waiting for your release" : p.why ? `: waiting, ${p.why}` : ""}:`);
     lines.push(...listed(dev, (d) => `- ${d.title}`));
+    if (other) lines.push(`- ${plural(other, "commit")} without a ticket`);
   }
   lines.push("");
   lines.push("## Runs");

@@ -16,9 +16,12 @@ work, and `scripts/team/owner-gate.mjs` decides from the diff whether a class be
 his list. You cannot clear a file by saying so, and you need not predict the script. Your agent file's
 "never yours to decide" list names the decisions that stay his.
 
+Clearing is for `dev` only (owner, 2026-12-23): production is a release he starts, and
+`ownerGate.autoPromote` is `"off"` (in effect once that is on `main`, `docs/team/PIPELINE.md` §17).
+
 | Class | What is cleared | Who decides it | Reaches production without him |
 |---|---|---|---|
-| 1 | A security fix with a named finding and a named fix: dependency and lockfile updates within the same major version, and fixes confined to the files the finding names | the script, from a private security advisory of the last 30 days; no advisory it can read means held | yes, the only class that does |
+| 1 | A security fix with a named finding and a named fix: dependency and lockfile updates within the same major version, and fixes confined to the files the finding names | the script, from a private security advisory of the last 30 days; no advisory it can read means held | no: `dev`, then his release (the only class that would, with the switch on) |
 | 2 | Code on an ads path while ads stay switched off, with no publisher id, flag default or legal text changed | the script | no: it goes to `dev` and waits for his promote |
 | 3 | Read-only scripts, and a comment or schedule line of an existing scheduled check (no new secret, no wider permission, no deploy step, never the workflows that feed or run the gate) | the script | no: `dev`, then his promote |
 | 4 | Data that is plainly wrong: your answer is "fix it", never a question to him | you (job 3) | no code path: the data is changed in a question-writer session |
