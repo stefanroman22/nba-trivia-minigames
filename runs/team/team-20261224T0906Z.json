@@ -1,0 +1,45 @@
+{
+  "id": "team-20261224T0906Z",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-24T09:06:30.000Z",
+  "finishedAt": "2026-12-24T10:13:33.489Z",
+  "status": "partial",
+  "summary": "1 shipped to dev, 2 held for the owner, 1 failed and sent to the owner (keyboard focus, blocked by the QA script), 8 left in To Do.",
+  "counts": {
+    "shipped": 1,
+    "held": 2,
+    "failed": 1,
+    "leftTodo": 8
+  },
+  "items": [
+    {
+      "title": "New rules from the owner's answers are saved without asking him",
+      "result": "held",
+      "ref": "t-20261223-new-rules-from-the-owner-s-answers-are"
+    },
+    {
+      "title": "Board: a ticket can only be claimed once, and a working run keeps its ticket",
+      "result": "held",
+      "ref": "t-20261223-board-a-ticket-can-only-be-claimed-once"
+    },
+    {
+      "title": "Keyboard: focus is lost when Confirm or a choice button disables itself",
+      "result": "failed",
+      "ref": "t-20261207-keyboard-focus-is-lost-when-confirm-or"
+    },
+    {
+      "title": "Online play: the reconnected notice covers Exit game, so MP-RES-01 is red on dev",
+      "result": "shipped",
+      "ref": "t-20261223-online-play-the-reconnected-notice"
+    }
+  ],
+  "needsOwner": 20,
+  "url": null,
+  "notes": [
+    {
+      "at": "2026-12-24T02:33:38.827Z",
+      "text": "team-run 2026-12-24: the cloud checkout is at main, behind dev, so this run used main's pipeline scripts and skills and the owner-direction rule-filing step (step 0) did not run; dependencies were installed in-run (no setup script); branch review/performance-player-index-out could not be deleted (git push --delete disconnects) and is stale; keyboard work is kept on team/keyboard-focus-is-lost-when."
+    }
+  ]
+}
