@@ -1,7 +1,7 @@
 ---
 id: "t-20261223-wordle-1v1-enter-does-nothing-right"
 title: "Wordle 1v1: Enter does nothing right after pressing Play"
-status: "Backlog"
+status: "To Do"
 priority: "P2"
 category: "Bug"
 difficulty: ""
@@ -14,7 +14,7 @@ branch: ""
 commit: ""
 model: ""
 createdAt: "2026-12-23T19:54:51.958Z"
-updatedAt: "2026-12-23T19:54:51.958Z"
+updatedAt: "2026-12-24T01:10:53.460Z"
 doneAt: ""
 ---
 ## Goal
