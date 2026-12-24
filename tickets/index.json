@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-24T01:09:55.724Z",
+  "updatedAt": "2026-12-24T01:09:58.073Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1519,6 +1519,25 @@
       "model": "",
       "createdAt": "2026-12-24T01:09:55.724Z",
       "updatedAt": "2026-12-24T01:09:55.724Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261224-declined-a-leaderboard-for-today-s-daily",
+      "title": "[declined] A leaderboard for today's daily",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "fullstack",
+      "difficulty": "",
+      "target": "dev",
+      "source": "marketing proposal P-14",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-24T01:09:58.073Z",
+      "updatedAt": "2026-12-24T01:09:58.073Z",
       "doneAt": ""
     },
     {
