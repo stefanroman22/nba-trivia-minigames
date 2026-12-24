@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-24T01:06:51.183Z",
+  "updatedAt": "2026-12-24T01:09:50.091Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1462,6 +1462,25 @@
       "model": "",
       "createdAt": "2026-12-23T19:54:51.958Z",
       "updatedAt": "2026-12-23T19:54:51.958Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261224-a-share-link-that-challenges-a-friend",
+      "title": "A share link that challenges a friend on the same round, first on Guess the Series Winner",
+      "status": "Backlog",
+      "priority": "P2",
+      "category": "fullstack",
+      "difficulty": "",
+      "target": "dev",
+      "source": "marketing proposal P-11",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-24T01:09:50.091Z",
+      "updatedAt": "2026-12-24T01:09:50.091Z",
       "doneAt": ""
     },
     {
