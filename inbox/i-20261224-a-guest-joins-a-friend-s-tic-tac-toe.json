@@ -1,0 +1,13 @@
+{
+  "id": "i-20261224-a-guest-joins-a-friend-s-tic-tac-toe",
+  "kind": "question",
+  "ticket": "t-20261224-a-guest-joins-a-friend-s-tic-tac-toe",
+  "division": "team",
+  "title": "May a guest join a friend's Tic-Tac-Toe room with just a nickname, no account?",
+  "why": "Today a friend who gets your invite must log in before playing. I would let guests join a friend's room only, with no points for the guest. Unsure because it changes sign-in and the online-play server, which are yours, and guests could bring abuse. The finished work would come back to you before it ships.",
+  "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/marketing/proposals.md",
+  "askedAt": "2026-12-24T01:10:22.895Z",
+  "updatedAt": "2026-12-24T01:10:22.895Z",
+  "state": "open",
+  "answer": null
+}
