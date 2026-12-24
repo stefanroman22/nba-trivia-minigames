@@ -1,0 +1,8 @@
+{
+  "notes": [
+    {
+      "at": "2026-12-24T02:33:38.827Z",
+      "text": "team-run 2026-12-24: the cloud checkout is at main, behind dev, so this run used main's pipeline scripts and skills and the owner-direction rule-filing step (step 0) did not run; dependencies were installed in-run (no setup script); branch review/performance-player-index-out could not be deleted (git push --delete disconnects) and is stale; keyboard work is kept on team/keyboard-focus-is-lost-when."
+    }
+  ]
+}
