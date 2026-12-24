@@ -5,11 +5,15 @@
   "division": "team",
   "title": "Board: a ticket can only be claimed once, and a working run keeps its ticket",
   "why": "Can the new rule \"one run per ticket\" for the team pipeline go to dev? I recommend yes: it stops two runs from building the same ticket, and nothing changes for players.",
-  "look": "branch review/board-a-ticket-can-only-be",
+  "look": "branch review/board-a-ticket-can-only-be · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/board-a-ticket-can-only-be",
   "askedAt": "2026-12-24T09:57:18.782Z",
-  "updatedAt": "2026-12-24T09:57:18.782Z",
+  "updatedAt": "2026-12-24T09:57:20.718Z",
   "state": "open",
   "answer": null,
   "priority": "P1",
-  "category": "pipeline"
+  "category": "pipeline",
+  "did": "A claim now writes a token on the ticket (`holder`, `heartbeatAt`), and `claim` is refused with exit 4 unless the ticket is in To Do or that same token already holds it. New `touch` (heartbeat and pre-ship check) and `sweep` commands run their check inside the compare-and-swap write; intake uses `sweep`, and resumes a local run dir only while its token still holds the ticket. The team-run and ship skills, BOARD.md and PIPELINE.md describe the claim, the heartbeat at least every 40 minutes, and dropping a lost card without changing its ticket. The heartbeat rule covers every long wait, the security gate wait included. Checked: `node --test scripts/board.test.mjs scripts/team/intake.test.mjs scripts/lib/board-store.test.mjs` passes 27 of 27. The skill steps are text I read through; no pipeline run has exercised them.",
+  "open": [],
+  "branch": "review/board-a-ticket-can-only-be",
+  "rounds": 2
 }
