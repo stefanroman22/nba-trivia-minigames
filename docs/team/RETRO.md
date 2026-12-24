@@ -127,3 +127,9 @@ FAIL UIC-20261025-0128-001 — check MP-MATCH-01 @ mp@pairA: console `console.er
 - Why it failed: qa.mjs, not an identified fault in the diff. A shared-UI change makes it audit all 17 games, and each of the 3 ui-audit passes hit the 240 s limit; its route smoke also visits hidden games, which answer 404. The same signature as 2026-12-14, which was blamed on the proxy. The listed failures are capped at 30, so the last routes are not confirmed. No code review or owner review ran (run time used up).
 - Suggested next step: first make qa.mjs skip hidden games and give ui-audit a time limit that scales with the number of games; then take the branch above (do not rebuild), run the 5 flow assertions, review and ship. Without that fix the next attempt fails the same way.
 - Last error: ui-audit desktop/laptop/mobile timed out after 240s; /bingo @390: no <main> rendered, 404.
+
+## keyboard-focus-is-lost-when — 2026-12-24 (cloud routine, second run of the day, failed at QA: gate limits)
+- Tried: the kept build (origin/team/keyboard-focus-is-lost-when, 2d004ae) applied unchanged onto today's dev. Lint, typegen, tsc, build and script tests pass.
+- Why it failed: scripts/team/qa.mjs, not a fault found in the diff. A shared-UI change makes it audit all 17 touched games and each ui-audit pass is cut at 240 s; its route smoke also visits hidden games, which answer 404 by design. The visible routes listed before the 30-line cut-off passed. The keyboard flow checks, code review and owner review have not run.
+- Suggested next step: make qa.mjs skip hidden games and give ui-audit a time limit that grows with the number of games (the routine runs the main branch's copy, so it must be released to main), then verify, QA and review the kept branch without rebuilding it.
+- Last error: ui-audit desktop/laptop/mobile timed out after 240s; /bingo @390: no <main> rendered, 404.
