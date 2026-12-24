@@ -1,7 +1,7 @@
 ---
 id: "t-20261223-new-rules-from-the-owner-s-answers-are"
 title: "New rules from the owner's answers are saved without asking him"
-status: "In progress"
+status: "To Do"
 priority: "P1"
 category: "pipeline"
 difficulty: ""
@@ -14,7 +14,7 @@ branch: ""
 commit: ""
 model: "opus · medium"
 createdAt: "2026-12-23T14:21:25.586Z"
-updatedAt: "2026-12-24T01:34:22.911Z"
+updatedAt: "2026-12-24T02:28:41.498Z"
 doneAt: ""
 ---
 ## Goal
