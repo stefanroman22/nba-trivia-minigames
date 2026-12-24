@@ -21,7 +21,7 @@ const APPROVE = { verdict: "approve", reasons: [], checked: ["tests"] };
 function setup(card = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "owner-gate-"));
   const [root, repo] = [path.join(dir, "root"), path.join(dir, "repo")];
-  for (const p of ["scripts/lib", "scripts/team", "scripts/seo/lib/seo-paths.mjs", ".claude/team/config.json"]) {
+  for (const p of ["scripts/lib", "scripts/team", "scripts/check-core/lib", "scripts/seo/lib/seo-paths.mjs", ".claude/team/config.json"]) {
     mkdirSync(path.dirname(path.join(root, p)), { recursive: true });
     cpSync(path.join(HERE, p), path.join(root, p), { recursive: true });
   }
@@ -37,11 +37,11 @@ function setup(card = {}) {
   const setCard = (more) => run("card.json", JSON.stringify({ id: "t-1", title: "A card", spec: "", target: "dev", ...more }));
   setCard(card);
   const gate = (args, env = {}) => {
-    const r = spawnSync(process.execPath, [path.join(root, "scripts/team/owner-gate.mjs"), ...args, "--repo", repo], { encoding: "utf8", env: { ...process.env, SECURITY_ADVISORY_READ_TOKEN: "read-only", ...env } });
+    const r = spawnSync(process.execPath, [path.join(root, "scripts/team/owner-gate.mjs"), ...args, "--repo", repo], { encoding: "utf8", env: { ...process.env, SECURITY_ADVISORY_READ_TOKEN: "read-only", BOARD_DIR: path.join(dir, "no-board"), ...env } });
     assert.ok(r.stdout.trim(), r.stderr);
     return JSON.parse(r.stdout);
   };
-  return { repo, git, write, commit, review, gate, card: setCard, done: () => rmSync(dir, { recursive: true, force: true }) };
+  return { dir, repo, git, write, commit, review, gate, card: setCard, done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
 const lockOf = (n) => fixture(n).changes.find((c) => c.path === "package-lock.json");
@@ -190,5 +190,57 @@ test("a card without an owner-only file ships as before", () => {
     t.review(APPROVE);
     const out = t.gate(["card", "--base", base]);
     assert.deepEqual([out.action, out.clearedBy, out.promotable, out.classes], ["ship", "agent", true, []]);
+  } finally { t.done(); }
+});
+
+/** The rules ticket on a board of its own: his answer on t-a, the ticket t-1 with one rule filed from it. */
+function rulesBoard(dir, { source = "owner feedback 2026-12-24", drops = [] } = {}) {
+  const at = "2026-12-23T10:00:00.000Z", file = "docs/team/PROMPT_STANDARD.md";
+  const filed = [{ rule: "Every screenshot shows the phone layout.", file, confidence: "high", date: "2026-12-23", id: "t-a", ref: `t-a@${at}` }];
+  const put = (rel, text) => { const f = path.join(dir, "board", rel); mkdirSync(path.dirname(f), { recursive: true }); writeFileSync(f, text); };
+  const ticket = (id, more) => put(`tickets/${id}.md`, `---\nid: "${id}"\ntitle: "T"\nstatus: "In progress"\n${more}---\n## Goal\nx\n`);
+  ticket("t-a", "");
+  put("tickets/t-a.log.jsonl", `${JSON.stringify({ at, by: "owner", kind: "decision", decision: "approved", note: "Ship it, and always show me the phone" })}\n`);
+  ticket("t-1", `source: "${source}"\n`);
+  put("tickets/t-1.files/guidelines.json", JSON.stringify(filed));
+  put("inbox/feedback.json", JSON.stringify({ cursor: at, rules: [], drops }));
+  return { env: { BOARD_DIR: path.join(dir, "board") }, file, put, filed, line: `- **2026-12-23** [high] ${filed[0].rule} (owner, 2026-12-23, t-a)\n` };
+}
+
+test("the ticket with rules from his answers ships to dev alone when its diff is what the board filed; one more line is held", async () => {
+  const t = setup(); // card.json without a source: the board itself says which ticket this is
+  try {
+    const b = rulesBoard(t.dir);
+    const text = "# Prompt standard\n\n- State the goal first.\n";
+    t.write(b.file, text);
+    const base = t.commit("base");
+    const good = `${text}\n## Rules from his answers\n\n${b.line}`;
+    const gate = (after, env = b.env) => { t.write(b.file, after); t.review(APPROVE); return t.gate(["card", "--base", base], env); };
+    const held = (out, why) => { assert.deepEqual([out.action, out.clearedBy, out.promotable], ["hold", null, false]); assert.match(out.why, why); };
+
+    held(gate(`${good}- One more line.\n`), /the rules change is not proved: .*PROMPT_STANDARD\.md holds more, less or other text/);
+    held(gate(good.replace("- State the goal first.\n", "")), /other text/);
+
+    // a card.json that names the ticket and a board that cannot be read, or a board that is gone: nothing is proved
+    held(gate(good, {}), /could not be read from the board/);
+    t.card({ source: "owner feedback 2026-12-24" });
+    held(gate(good, {}), /could not be read from the board/);
+    b.put("tickets/t-1.files/guidelines.json", "{ not json");
+    held(gate(good), /could not be read from the board/);
+    b.put("tickets/t-1.files/guidelines.json", JSON.stringify(b.filed));
+    t.card({});
+
+    // he dropped it while the ticket waited: the same diff is not what is left to write
+    b.put("inbox/feedback.json", JSON.stringify({ drops: [{ ref: b.filed[0].ref, rule: b.filed[0].rule, file: b.file, at: "2026-12-24T08:00:00.000Z", note: "drop", ticket: null }] }));
+    held(gate(good), /not a file a filed rule names/);
+    b.put("inbox/feedback.json", "{}");
+
+    const out = gate(good);
+    assert.deepEqual([out.action, out.clearedBy, out.promotable, out.classes], ["ship", "agent", false, [`owner-rules: ${b.file}`]], out.why);
+    t.commit("docs: a rule");
+    assert.equal(t.gate(["stamp", "card", "--onto", base]).ok, true);
+    const r = promotable(await commitsBetween(t.repo, base, "HEAD", { readScope: async () => null }), { mode: "approved" });
+    assert.equal(r.eligible, false);
+    assert.match(r.blocking[0].why, /a rule from the owner's answers/);
   } finally { t.done(); }
 });

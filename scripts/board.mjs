@@ -10,9 +10,10 @@ import { ROOT, STATUS, loadConfig } from "./lib/team-config.mjs";
 import { openStore } from "./lib/board-store.mjs";
 import {
   DECISIONS, DIFFICULTIES, DROPPED, PRIORITIES, STATUSES, TARGETS, MAX_FILE_BYTES, allItems, allTickets, assembleSpec, editor,
-  heldDecisionOf, isHeld, isReleasable, newTicketId, oneLine, readLog, readTicket, row, str, ticketFiles, validId, wasDropped,
+  heldDecisionOf, isHeld, isReleasable, json, newTicketId, oneLine, readLog, readTicket, row, str, ticketFiles, validId, wasDropped,
 } from "./lib/board-model.mjs";
 import { shipCommentText } from "./team/lib/check-card.mjs";
+import { FEEDBACK_PATH, readFeedback } from "./team/lib/guidelines.mjs";
 
 const cfg = loadConfig();
 const MAX_ATTEMPTS = Number(cfg.maxAttempts ?? 2);
@@ -372,6 +373,7 @@ function setPause(paused, a) {
 }
 
 // decide <ticket or inbox id> approved|changes|answer --note-file <file> [--backlog]
+// decide <rules ticket id> answer --note-file <file> --drop-rule <ref>: he drops one guideline rule (dropRule below)
 // The owner's answer, given in a chat (the team-report skill). The only writer of a `decision` line, which is the only
 // thing the pipeline reads as his approval (held-decision). Refused inside a pipeline run (TEAM_PIPELINE_RUN=1).
 function cmdDecide(id, decision, a) {
@@ -380,6 +382,7 @@ function cmdDecide(id, decision, a) {
   oneOf(decision, DECISIONS, "the decision");
   const note = noteOf(a, true);
   if (decision !== "approved" && !note) die("--note-file with his words is required for changes and answer");
+  if (has(a, "--drop-rule")) return dropRule(id, decision, note, a);
   const toBacklog = has(a, "--backlog");
   const res = write(`decide ${id} ${decision}`, (ed) => {
     const answer = { decision, note, by: "owner" };
@@ -395,6 +398,23 @@ function cmdDecide(id, decision, a) {
     return decideTicket(ed, id, decision, note, toBacklog);
   });
   out(res);
+}
+
+/** His "drop that one": the decision line and the drop, which the next `owner-feedback.mjs file` turns into a removal.
+ *  The rules ticket keeps its status and its inbox item, and no follow-up ticket is filed. */
+function dropRule(id, decision, note, a) {
+  const ref = arg(a, "--drop-rule");
+  if (decision !== "answer" || !ref || ref.startsWith("--") || has(a, "--backlog")) die("decide <rules ticket id> answer --note-file <file> --drop-rule <ref> (without --backlog)");
+  out(write(`decide ${id} drop a rule`, (ed) => {
+    ed.must(id);
+    const feedback = readFeedback(ed.files);
+    const filed = feedback.rules.find((r) => r.ref === ref && r.ticket === id);
+    if (!filed) throw Object.assign(new Error(`no rule ${ref} was filed on ${id}`), { code: "NOT_FOUND" });
+    ed.log(id, { kind: "decision", by: "owner", decision: "answer", note, dropRule: ref });
+    if (!feedback.drops.some((d) => d.ref === ref)) feedback.drops.push({ ref, rule: filed.rule, file: filed.file, at: ed.now, note, ticket: null });
+    ed.files[FEEDBACK_PATH] = json(feedback);
+    return { ticket: id, decision: "answer", droppedRule: ref };
+  }));
 }
 
 function decideTicket(ed, id, decision, note, toBacklog) {

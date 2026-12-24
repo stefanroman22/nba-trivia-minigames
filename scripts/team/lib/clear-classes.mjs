@@ -1,16 +1,21 @@
 // The clearing classes of the owner gate (docs/team/PIPELINE.md §17): when may a change to an owner-only surface ship
-// on the owner agent's approval alone? Pure functions of the diff (lib/diff-read.mjs) and of the private draft security
-// advisory a card names (lib/finding-scope.mjs), a record the gate trusts. Nothing here reads a verdict, a ticket, the
-// run directory or a build report. Every rule is a list of what is allowed: what it cannot prove is held.
+// on the owner agent's approval alone? Pure functions of the diff (lib/diff-read.mjs) and of the records the gate trusts:
+// the private draft security advisory a card names (lib/finding-scope.mjs) and, for owner-rules, his answers on the
+// board. Nothing here reads a verdict, a ticket's text, the run directory or a build report. Every rule is a list of what
+// is allowed: what it cannot prove is held.
 //
 //   security-fix    a pin moved within its major version, or a Python file of the data code, named by the advisory; a
 //                   workflow whose actions are pinned or whose permissions got narrower, named by the advisory
 //   ads-off         code on an ads path while the ads flag and the publisher id stay read from the environment
 //   inert-workflow  comment lines of an existing workflow and the time of a schedule it already has
 //   fixture-mute    a scanner value the advisory places in a test fixture, muted in .security/ignore.json with a reason
+//   owner-rules     the night's rules ticket: the guideline files are, byte for byte, what lib/guidelines.mjs writes for
+//                   the rules filed on the board, each from a recorded answer of his (ownerRules(); the whole diff, not
+//                   one file, and only for that ticket)
 //
 // sameAsApproved() is the sixth class: the change Stefan already approved, rebased, renumbered or with the row he was
 // offered. It clears for dev only. Of the others only security-fix reaches main without him.
+import { insertRule, entriesOf, isTarget, removeRule, RULE_MARK_RX, ruleProblem, sameRule } from "./guidelines.mjs";
 import { NEVER_CLEARED, ownerOnlyHits } from "./owner-rules.mjs";
 
 /** @typedef {import("./diff-read.mjs").FileChange} FileChange */
@@ -22,6 +27,7 @@ export const CLEAR_CLASSES = [
   { id: "ads-off", n: 2, promote: false },
   { id: "inert-workflow", n: 3, promote: false },
   { id: "fixture-mute", n: 1, promote: false },
+  { id: "owner-rules", n: 7, promote: false },
 ];
 
 /** Paths whose secret-looking values are made up. */
@@ -500,4 +506,139 @@ export function sameAsApproved({ approved, now, offered = "" }) {
   const gone = owned(approved).find((c) => !used.has(c.path) && !used.has(c.path.replace(/\/\d{4}_/, "/_")));
   if (gone) return { ok: false, files: [], why: `${gone.path} was in the change Stefan approved and is gone` };
   return files.length ? { ok: true, files, why: "" } : { ok: false, files: [], why: "nothing to compare" };
+}
+
+// ---------- class 7: rules from his recorded answers ----------
+
+/** What a rule may not be about without him. Tested on subjectText(): wide on purpose, a needless hold costs him one
+ *  inbox item and a missed one changes what the agents do about it unasked. */
+export const HELD_SUBJECTS = [
+  { id: "money", why: "money", re: /[$€£]|\b(?:money|costs?|costing|costly|paid|pay(?:s|ing|ments?)?|pric(?:es?|ed|ing)|bill(?:s|ed|ing)?|budgets?|spen(?:ds?|ding|t)|fees?|charg(?:es?|ed|ing)|euros?|dollars?|subscri(?:bes?|bed|bing|ptions?)|plan upgrades?|upgrad(?:es?|ed|ing) (?:the |a |our |his )?(?:\w+ )?plan|free tiers?|purchas(?:es?|ed|ing)|buy(?:s|ing)?|bought|revenue|ads?|adsense|advert\w*|paywall\w*|sponsor\w*|donat\w*|moneti[sz]\w*|premium|affiliat\w*)\b/i },
+  { id: "sign-in", why: "sign-in, accounts or permissions", re: /\b(?:sign(?:s|ed|ing)?[ -]?(?:in|up|out)(?:to)?|log(?:s|ged|ging)?[ -]?(?:in|out)(?:s|to)?|auth\w*|pass(?:words?|codes?|keys?)|sessions?|oauth|accounts?|ban(?:s|ned|ning)?|permissions?)\b/i },
+  { id: "legal", why: "legal text", re: /\b(?:legal\w*|laws?|privacy|personal data|terms|consent\w*|gdpr|cookies?|licen[cs]\w*|copyright\w*|trademarks?|credits?|polic(?:y|ies))\b/i },
+  { id: "secrets", why: "secrets", re: /(?<!\w)\.env\b|\b(?:secrets?|credentials?|tokens?|api ?keys?|keys?)\b/i },
+  { id: "releases", why: "production releases", re: /\b(?:production|prod|releas(?:es?|ed|ing)|promot(?:es?|ed|ing|ions?)|deploy\w*|hotfix\w*|roll(?:s|ed|ing)?[ -]?backs?|(?:to|on|into) (?:the )?main|main branch|live|ship(?:s|ped|ping)?|merg(?:es?|ed|ing)|publish\w*|push(?:es|ed|ing)?|launch\w*)\b/i },
+  { id: "gate", why: "what the agents may clear without him", re: /\b(?:approv\w*|clear(?:s|ed|ing|ance)?|hold(?:s|ing)?|held|gates?|owner[ -]only|owner[ -]agent|owner[ -]review|review(?:s|ed|ing|ers?)?|auto[ -]?promot\w*|trailers?|unattended|autonomous\w*|automatic(?:ally)?|agents? (?:may|can)|decid(?:es?|ed|ing)|decisions?|ask(?:s|ed|ing)?|wait(?:s|ing)? (?:for|on) (?:him|his|stefan|the owner)|skip(?:s|ped|ping)?|escalat\w*|sign(?:s|ed|ing)?[ -]?offs?|check(?:s|ed|ing)? with|confirm\w*|tell(?:s|ing)?|told|notif(?:y|ies|ied|ying|ications?)|says? yes|second look|without (?:him|his|stefan|the owner)|by (?:itself|themselves)|(?:itself|themselves)|on (?:its|their) own|alone)\b/i },
+  { id: "surface", why: "the database, the relay, CI, dependencies, game data or motion timing", re: /\b(?:migrat\w*|databases?|sql|schemas?|relay|multiplayer server|socket server|workflows?|ci|github actions?|pipelines?|dependenc\w*|lockfiles?|(?:question|game|player) (?:data|banks?|pools?)|(?:new|add|write|generate|publish)(?:s|ing)? questions?|timings?|durations?|\d+ ?ms|milliseconds?|security)\b/i },
+  { id: "owner", why: "what the owner is not told, shown or asked", re: /^(?=.*\b(?:stefan|owner|he|him|his|himself)\b)(?=.*(?:\b(?:no|not|never|without|nothing|nobody|none|cannot|stop|avoid|instead|unless|needless|only)\b|n['’]t\b))/i },
+];
+
+/** A rule as it reads: no markdown marks, one kind of dash and space, nothing invisible inside a word. */
+const subjectText = (t) => String(t).normalize("NFKC").replace(/\p{Cf}/gu, "").replace(/\p{Pd}/gu, "-").replace(/[`*~]/g, "").replace(/[_\s]+/g, " ");
+
+/** The first subject of HELD_SUBJECTS a rule is about, or null. @returns {{ id: string, why: string } | null} */
+export function heldSubject(rule) {
+  const hit = HELD_SUBJECTS.find((s) => s.re.test(subjectText(rule)));
+  return hit ? { id: hit.id, why: hit.why } : null;
+}
+
+/** Words that say nothing about a rule's subject. The ones that turn a rule round (never, always, not) are here, so
+ *  that "always X" and "never X" count as the same subject. */
+const STOP_WORDS = new Set(("never always not only every must should from with that this when then they them have into more than does each before after "
+  + "without while also which their there what been will same owner rule inferred").split(" "));
+/** The words of a rule or of a doc's entry, without the tag and the marker insertRule puts around it. */
+function subjectWords(text) {
+  const t = subjectText(String(text).replace(RULE_MARK_RX, "").replace(/\[(?:high|medium|low)\]/g, " ")).toLowerCase();
+  const words = (t.match(/\p{L}{4,}/gu) || []).filter((w) => !STOP_WORDS.has(w)).map((w) => w.replace(/s$/, ""));
+  return new Set(words.filter((w) => !STOP_WORDS.has(w)));
+}
+
+/**
+ * Do two rules speak about the same thing? Whether they agree cannot be told from the words, so the gate holds both.
+ * At least 60 % of the shorter one's words are in the other, and at least 3 of them (all of them when it has fewer).
+ */
+export function sameSubject(a, b) {
+  const [x, y] = [subjectWords(a), subjectWords(b)].sort((p, q) => p.size - q.size);
+  const shared = [...x].filter((w) => y.has(w)).length;
+  return x.size > 0 && shared >= Math.min(3, x.size) && shared >= 0.6 * x.size;
+}
+
+/**
+ * Files where a line with the marker of a rule from his answers was added or removed, on any path: such a commit stays
+ * on dev until Stefan promotes it.
+ * @param {FileChange[]|null|undefined} changes
+ * @returns {Array<{ id: string, why: string, files: string[] }>}
+ */
+export function ruleLineHits(changes) {
+  const files = (changes || []).filter((c) => [...c.added, ...c.removed].some((l) => RULE_MARK_RX.test(l))).map((c) => c.path);
+  return files.length ? [{ id: "owner-rule", why: "adds or removes a rule from the owner's answers", files }] : [];
+}
+
+/** Is this removed line one insertRule wrote for the rule `r`? */
+function lineOf(r, line) {
+  const l = line.trim(), rule = r.rule.trim(), mark = `(owner, ${r.date}, ${r.id})`;
+  return l.endsWith(`${rule} ${mark}`) || l === `- **${r.date}** [${r.confidence}] ${mark}` || (l.startsWith("### ") && l.endsWith(rule));
+}
+
+/**
+ * Is the diff of the rules ticket exactly the rules filed on it, and is each of them one that needs no yes of his?
+ * Recomputed, never read from the diff's own words: `filed`, `answers` and `drops` come from the board.
+ * @param {{ changes: FileChange[], filed: object[]|null, answers: Array<{ ref: string, at: string, note: string }>, drops: Array<{ ref: string, rule: string, file: string }> }} o
+ *   filed: the ticket's guidelines.json. answers: allAnswers(). drops: the rules he dropped.
+ * @returns {{ ok: boolean, why: string, files: string[] }} why: the first point that is not proved
+ */
+export function ownerRules({ changes, filed, answers, drops }) {
+  const held = (why) => ({ ok: false, why, files: [] });
+  // 1. the ticket's rules can be read and each may be written at all
+  if (!Array.isArray(filed) || !filed.length) return held("the filed rules could not be read from the board");
+  for (const r of filed) {
+    const problem = r && typeof r === "object" && typeof r.file === "string" ? ruleProblem(r) : "a filed entry is not a rule";
+    if (problem) return held(problem);
+  }
+  const named = (r) => `"${r.rule.trim()}"`;
+  // 2. nothing that stands is replaced
+  const swap = filed.find((r) => r.replaces || r.removes);
+  if (swap) return held(`${named(swap)} replaces a rule that stands`);
+  // 3. each rule names the recorded answer it came from, each removal the drop he recorded
+  for (const r of filed) {
+    if (r.id !== String(r.ref).split("@")[0]) return held(`${named(r)} does not carry the id of its answer`);
+    // the promote gate knows a rule by this marker: one it would not see could reach production unasked
+    if (!RULE_MARK_RX.test(`(owner, ${r.date}, ${r.id})`)) return held(`${named(r)} has a date or an id that makes no readable marker`);
+    if (r.drop) {
+      if (!drops.some((d) => d.ref === r.ref && sameRule(d, r))) return held(`no recorded drop of ${named(r)}`);
+      continue;
+    }
+    const answer = answers.find((a) => a.ref === r.ref && a.note);
+    if (!answer) return held(`${named(r)} names no recorded answer of the owner`);
+    if (r.date !== answer.at.slice(0, 10)) return held(`${named(r)} does not carry the date of its answer`);
+  }
+  // 4. what `owner-feedback.mjs write` applies: a rule dropped while the ticket waited is left out
+  const live = filed.filter((r) => r.drop || !drops.some((d) => d.ref === r.ref));
+  const adds = live.filter((r) => !r.drop);
+  for (const r of adds) {
+    const subject = heldSubject(r.rule);
+    if (subject) return held(`${named(r)} is about ${subject.why}`);
+    if (drops.some((d) => sameRule(d, r))) return held(`${named(r)} is a rule the owner dropped before`);
+  }
+  // 5. no rule about the same thing stands or comes with it: it could contradict this one
+  for (const [i, r] of adds.entries()) {
+    if (!subjectWords(r.rule).size) return held(`${named(r)} has too few words to compare with the rules that stand`);
+    const before = changes.find((c) => c.path === r.file)?.before;
+    const standing = typeof before === "string" ? entriesOf(before, r.file).find((e) => sameSubject(r.rule, e)) : undefined;
+    if (standing) return held(`${named(r)} may contradict or repeat a rule of ${r.file}: "${standing.slice(0, 200)}"`);
+    const other = adds.slice(i + 1).find((x) => sameSubject(r.rule, x.rule));
+    if (other) return held(`${named(r)} and ${named(other)} are about the same thing`);
+  }
+  // 6. the diff edits the files those rules name, all of them, and no other
+  for (const c of changes) {
+    if (!isTarget(c.path) || !live.some((r) => r.file === c.path)) return held(`${c.path} is not a file a filed rule names`);
+    if (!isEdit(c)) return held(`${c.path} is not an edit that can be read`);
+  }
+  const missing = live.find((r) => !changes.some((c) => c.path === r.file));
+  if (missing || !live.length) return held(missing ? `${named(missing)} is filed for ${missing.file}, which did not change` : "no filed rule is left to write");
+  for (const c of changes) {
+    // 7. the new text is what the writer makes of the old one, to the byte
+    const own = live.filter((r) => r.file === c.path);
+    let text = c.before;
+    for (const r of own) {
+      const next = (r.drop ? removeRule : insertRule)(text, r);
+      if (r.drop && next === text) return held(`the dropped rule ${named(r)} is not in ${c.path} exactly once`);
+      text = next;
+    }
+    if (text !== c.after) return held(`${c.path} holds more, less or other text than the filed rules`);
+    // 8. and no line went that is not of a rule he dropped
+    const gone = c.removed.find((l) => l.trim() && !own.some((r) => r.drop && lineOf(r, l)));
+    if (gone !== undefined) return held(`${c.path} loses a line that is not of a dropped rule: "${gone.trim().slice(0, 200)}"`);
+  }
+  return { ok: true, why: "", files: changes.map((c) => c.path) };
 }

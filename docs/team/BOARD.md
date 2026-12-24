@@ -23,8 +23,9 @@ tickets/index.json         { "updatedAt": ISO, "tickets": [front matter] }, rebu
                            for the admin page; the commands read the ticket files, never this index
 inbox/<id>.json            one thing that needs the owner
 inbox/index.json           { "updatedAt": ISO, "items": [open items, plus the last 30 answered] }
-inbox/feedback.json        { "cursor": ISO, "rules": [the last 100 filed] }: which of his answers became guideline
-                           rules (scripts/team/owner-feedback.mjs, the daily step of the owner-direction skill)
+inbox/feedback.json        { "cursor": ISO, "rules": [the last 100 filed], "drops": [rules he dropped] }: which of
+                           his answers became guideline rules (scripts/team/owner-feedback.mjs, the daily step of
+                           the owner-direction skill; shape below)
 runs/<division>/<id>.json  one run of one division
 runs/index.json            the latest 30 runs per division, newest first
 ```
@@ -66,6 +67,14 @@ A `comment` is never written as `by: "owner"` (`--by owner` is refused): only `d
 `answer` becomes `{ "decision": "approved|changes|answer|dropped", "note": "...", "at": "ISO" }`; when `decide` closes it,
 the same decision word as the ticket's log line.
 
+### Rules from his answers (`inbox/feedback.json`)
+
+`{ "cursor": ISO, "rules": [{ "at", "rule", "file", "ticket", "ref" }], "drops": [{ "ref", "rule", "file", "at", "note", "ticket" }] }`.
+`ref` is the answer the rule came from: `<ticket id>@<ISO>` or an inbox id. A drop's `ticket` is the rules ticket that
+removes it, `"none"` when the rule is in no doc on `dev` (or its ticket never shipped), `null` while pending. The rules ticket carries `guidelines.json`
+(`[{ rule, file, confidence, date, id, ref, replaces?, removes?, drop? }]`; `drop: true` marks a removal), which the
+owner gate reads for class `owner-rules` (`docs/team/PIPELINE.md` §17).
+
 ### Run record
 
 ```json
@@ -105,6 +114,11 @@ JSON as before, with a ticket id where a Notion page id was: `list-todo`, `list-
   `Done` files a follow-up ticket with his words and prints its id as `followUp`. An inbox id with no ticket
   just closes that item (as `dropped` with `--backlog`). `--note-file` is required for `changes` and `answer`.
   It is refused inside a pipeline run (`TEAM_PIPELINE_RUN=1`, which `scripts/team-run.ps1` sets).
+- `decide <rules ticket id> answer --note-file <file> --drop-rule <ref>`: he drops one guideline rule. `<ref>` must
+  stand in `inbox/feedback.json` `rules` for that ticket, else exit 1 and nothing is written. Writes a `decision` line
+  with `dropRule` and adds the drop. It changes no status, closes no inbox item and files no follow-up ticket; that
+  line is neither an answer to the ticket nor one to read rules from. Refused inside a pipeline run like every
+  `decide`; not with `--backlog`.
 - `inbox [--all]`: the open inbox items as JSON.
 - `pause [--note-file <file>]` / `resume`: the global pause, kept in `control.json` (`{ paused, at, note }`);
   `check-pause` prints `PAUSED` and exits 3 while it is set. A ticket with `paused: true` is left out of

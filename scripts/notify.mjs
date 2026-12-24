@@ -17,7 +17,7 @@ import { openStore } from "./lib/board-store.mjs";
 import { INBOX_KINDS, RUN_STATUSES, allItems, allRuns, allTickets, editor, isHeld, oneLine, str } from "./lib/board-model.mjs";
 import { inboxText, muted, reportText } from "./lib/report-format.mjs";
 import { reportSlot } from "./lib/report-window.mjs";
-import { readFeedback } from "./team/lib/guidelines.mjs";
+import { allAnswers, readFeedback } from "./team/lib/guidelines.mjs";
 
 const cfg = loadConfig();
 const [cmd, ...args] = process.argv.slice(2);
@@ -120,7 +120,7 @@ function openForOwner(files) {
 function ruleState(m) {
   if (m?.needsOwner) return "held for you";
   if (m?.status === STATUS.DONE) return "in production";
-  if (m?.status === STATUS.QA) return "on dev";
+  if (m?.status === STATUS.QA) return "on dev, waits for your release";
   return m?.status === STATUS.BACKLOG ? "parked" : "queued";
 }
 
@@ -168,7 +168,12 @@ function cmdReport() {
     held: metas.filter((m) => m.needsOwner && [STATUS.TODO, STATUS.QA].includes(m.status)).length,
     backlog: metas.filter((m) => m.status === STATUS.BACKLOG).length,
   };
-  const rules = readFeedback(files).rules.filter((r) => inWin(r.at)).map((r) => ({ ...r, state: ruleState(metas.find((m) => m.id === r.ticket)) }));
+  const feedback = readFeedback(files);
+  const said = new Map(allAnswers(files).map((a) => [a.ref, a.note]));
+  const dropped = new Set(feedback.drops.map((d) => d.ref));
+  const rules = feedback.rules.filter((r) => inWin(r.at)).map((r) => ({
+    ...r, note: said.get(r.ref) || "", state: dropped.has(r.ref) ? "dropped" : ruleState(metas.find((m) => m.id === r.ticket)),
+  }));
   const { text } = reportText({ window: { label: w.label, startLabel: prev.label }, open, rules, inProduction, onDev, promote, otherMain, runs, queue, warnings });
   console.log(text);
 }

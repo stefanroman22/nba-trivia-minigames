@@ -246,8 +246,9 @@ export function heldDecisionOf(log) {
   return answer;
 }
 
-/** The last `decision` line of a log says he dropped the ticket (`decide … --backlog`). */
-export const wasDropped = (log) => [...(log || [])].reverse().find((l) => l.kind === "decision")?.decision === DROPPED;
+/** The last `decision` line of a log says he dropped the ticket (`decide … --backlog`). A line that drops one rule
+ *  (`decide … --drop-rule`) says nothing about the ticket. */
+export const wasDropped = (log) => [...(log || [])].reverse().find((l) => l.kind === "decision" && !l.dropRule)?.decision === DROPPED;
 
 const RELEASE_BLOCKERS = new Set(["decision", "triage", "fail", "hold"]);
 /**
@@ -285,6 +286,7 @@ export function assembleSpec({ body, log, files: attached = [], local }) {
   for (const f of attached) if (!used.has(f.name)) out.push(fileLine(f.name, IMAGE_RX.test(f.name)));
   for (const l of log || []) {
     const day = String(l.at || "").slice(0, 10);
+    if (l.kind === "decision" && l.dropRule) continue; // about one rule, not about this ticket
     // a drop is why the ticket was parked, not an instruction for the build that releases it again
     if (l.kind === "decision" && l.decision !== DROPPED) { out.push(`## Owner decision (${day})`, `${l.decision}${l.note ? ` — ${l.note}` : ""}`); continue; }
     if (l.kind === "decision") continue;

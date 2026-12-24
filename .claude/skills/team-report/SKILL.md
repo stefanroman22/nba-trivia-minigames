@@ -45,6 +45,15 @@ For each item he addressed:
    | "drop it", "not now", "park it" | any item on a ticket | `answer` plus `--backlog` |
    | yes | a decision without a ticket (e.g. `Marketing D5: …`) | `approved` |
    | no / a condition / "seen" / any other answer | an item without a ticket (a decision, a division's failure) | `answer` |
+   | "drop that rule", "drop that one" | a line under "Rules added from your answers" | `answer` plus `--drop-rule <ref>` (below) |
+
+   **Dropping a rule.** Each line under "Rules added from your answers" ends with `drop: <ref>`, and the ticket id
+   stands in its brackets. A line in state `dropped` is already recorded. Write his words to the file and run exactly:
+   `node scripts/board.mjs decide <rules ticket id> answer --note-file <file> --drop-rule <ref>`
+   It records the drop and nothing else: the ticket keeps its status and its inbox item, so it is no answer to a held
+   rules ticket (record that separately, if he gave one). If you cannot tell which rule he means, ask him. Reply line:
+   "recorded: the next run removes it (or never adds it), and that answer does not produce it again; a rule already
+   in production leaves it when you promote".
 
    **An item that offered exact extra text.** The script adds the text only on a marked note, so the note decides:
    - with the text: the note's first line starts exactly `With the offered text:`, followed by his words;
@@ -74,8 +83,9 @@ branch `team-state` by hand.
 
 Turning his answers into guideline rules is not this chat's job: the daily step of the `owner-direction` skill reads
 what `decide` recorded and files each rule that holds beyond its ticket, so record the answer and write no rule here.
-The report lists those rules under "Rules added from your answers": when that section is there, your final message
-includes it, even under "Nothing needs you".
+The report lists those rules under "Rules added from your answers", one line each with its file, the words of his it
+came from and the ref that drops it: when that section is there, your final message includes it, even under "Nothing
+needs you".
 
 ## 3. Other things he may say here
 - New work ("also, the share card is ugly"): the `tickets` skill files it.

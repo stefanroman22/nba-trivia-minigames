@@ -3,7 +3,8 @@
 // Yes only when .claude/team/config.json ownerGate.autoPromote is "approved" and every commit main lacks was cleared:
 // it carries an `Owner-Review:` trailer whose patch id is the commit's own (or it touches only docs). A cleared commit
 // on an owner-only surface must also prove its clearing class again, here, from its own diff (lib/clear-classes.mjs)
-// and from the private advisory its `Security-Advisory:` trailer names. One commit
+// and from the private advisory its `Security-Advisory:` trailer names. A commit that adds or removes a rule from the
+// owner's answers (a line ending in `(owner, <date>, <id>)`) waits for his promote on any path. One commit
 // without that (a PR merged in a session with the owner, a change to an owner-only surface, a merge that changed
 // something itself) keeps everything on dev until Stefan promotes by hand, which is the kill switch too.
 // Prints { eligible, why, mode, head, commits, blocking[] }; with --github-output also writes eligible=<bool>,

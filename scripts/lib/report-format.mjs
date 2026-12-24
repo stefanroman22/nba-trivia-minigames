@@ -31,6 +31,11 @@ export const itemText = (s, max = 240) => {
   return one.length > max ? `${one.slice(0, max - 1)}…` : one;
 };
 
+/** One rule from his answers: where it went, the words it came from and, unless he dropped it, the ref that drops it. */
+const ruleLine = (x) => `- ${itemText(x.rule, 400)} → ${itemText(x.file)} (${itemText(x.state)} · ${itemText(x.ticket)})`
+  + (x.note ? ` · from "${itemText(x.note, 140)}"` : "")
+  + (x.ref && x.state !== "dropped" ? ` · drop: ${itemText(x.ref)}` : "");
+
 export function inboxText(open) {
   const lines = [];
   (open || []).forEach((it, n) => {
@@ -45,7 +50,8 @@ export function inboxText(open) {
  * @param {object} r
  * @param {{ label: string, startLabel?: string }} r.window
  * @param {object[]} r.open open inbox items (and synthesised ones for tickets that need him without an item)
- * @param {object[]} [r.rules] [{ rule, file, state, ticket }] guideline rules filed from his answers in the window
+ * @param {object[]} [r.rules] [{ rule, file, state, ticket, ref?, note? }] guideline rules filed from his answers in the
+ *   window; note: his words the rule came from
  * @param {object[]} r.inProduction [{ title, id?, commit? }] reached main in the window
  * @param {object[]} r.onDev [{ title, id }] shipped to dev, not on main yet
  * @param {{ eligible?: boolean, why?: string }|null} r.promote the promote gate's answer
@@ -62,7 +68,7 @@ export function reportText(r) {
     : `**Nothing needs you.** ${facts} since ${r.window.startLabel || "the last report"}.`;
   const lines = [headline, ""];
   if (open.length) lines.push(`## Needs you (${open.length})`, ...inboxText(open), "");
-  if (r.rules?.length) lines.push("## Rules added from your answers", ...r.rules.map((x) => `- ${itemText(x.rule, 400)} → ${itemText(x.file)} (${itemText(x.state)} · ${itemText(x.ticket)})`), "");
+  if (r.rules?.length) lines.push("## Rules added from your answers", ...r.rules.map(ruleLine), "");
   lines.push(`## Shipped (${r.window.startLabel ? `${r.window.startLabel} to ` : ""}${r.window.label})`);
   lines.push(prod.length ? `In production (${prod.length}):` : "Nothing reached production.");
   lines.push(...listed(prod, (p) => `- ${p.title}${p.commit ? ` (${sha7(p.commit)})` : ""}`));

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { insertRule } from "./guidelines.mjs";
 import { OWNER_ONLY, contentHits, ownerOnlyHits, readVerdict, decide, promotable, clearedBy, trailerLine } from "./owner-rules.mjs";
 
 const ui = ["src/Game Renderers/Wordle.tsx", "src/components/ScorePanel.tsx"];
@@ -162,4 +163,74 @@ test("owner-only surfaces need Stefan's trailer, in docs too", () => {
   assert.equal(promotable([c("l5", "owner", ["src/views/Landpage.tsx"])], { mode: "approved" }).eligible, true);
   assert.equal(promotable([c("l3", null, ["docs/legal/OPEN_ITEMS.md"])], { mode: "approved" }).eligible, false);
   assert.equal(promotable([c("l4", null, ["docs/team/OWNER_PROFILE.md"])], { mode: "approved" }).eligible, false);
+});
+
+// ---------- the ticket with rules from his answers ----------
+
+const STANDARD = "docs/team/PROMPT_STANDARD.md", OWN = "docs/team/OWNER_PROFILE.md";
+const TEXT = "# A guideline file\n\n- State the goal first.\n";
+const filed = (file) => ({ rule: "Every screenshot shows the phone layout.", file, confidence: "high", date: "2026-12-23", id: "t-a", ref: "t-a@2026-12-23T10:00:00.000Z" });
+const LINE = `- **2026-12-23** [high] ${filed(STANDARD).rule} (owner, 2026-12-23, t-a)`;
+const ruleChange = (file, more = "") => {
+  const after = insertRule(TEXT, filed(file)) + more;
+  return { path: file, status: "M", special: false, before: TEXT, after, added: after.slice(TEXT.length).split("\n").slice(0, -1), removed: [] };
+};
+const board = (file) => ({ filed: [filed(file)], answers: [{ ref: filed(file).ref, at: "2026-12-23T10:00:00.000Z", note: "his words" }], drops: [] });
+const ruled = (file, o = {}) => decide({ files: [file], verdict: approve, round: 1, changes: [ruleChange(file)], rules: board(file), ...o });
+
+test("the rules ticket ships to dev only, when its change is proved", () => {
+  for (const file of [OWN, STANDARD]) {
+    const d = ruled(file);
+    assert.deepEqual([d.action, d.trailer, d.promotable, d.why, d.classes], ["ship", "agent", false, "approved by the owner review; cleared as owner-rules", [{ file, class: "owner-rules" }]]);
+  }
+});
+
+test("the rules ticket is held when a point is not proved, also on a file that is not owner-only", () => {
+  const why = (d, rx) => { assert.deepEqual([d.action, d.trailer, d.promotable], ["hold", null, false]); assert.match(d.why, rx); };
+  for (const file of [OWN, STANDARD]) {
+    why(ruled(file, { changes: [ruleChange(file, "- One more.\n")] }), /^ready, but the rules change is not proved: .*other text/);
+    why(ruled(file, { rules: { ...board(file), filed: null } }), /could not be read from the board/);
+    why(ruled(file, { rules: { ...board(file), answers: [] } }), /no recorded answer/);
+    why(ruled(file, { changes: null }), /diff could not be read/);
+    why(ruled(file, { files: [file, "src/x.ts"] }), /src\/x\.ts is touched but not in the diff/);
+    why(ruled(file, { checkCard: true }), /production/);
+  }
+});
+
+test("a rules change whose lines the promote gate would not recognise never ships", () => {
+  // the diff that was read shows no marker line, whatever its texts say
+  const d = ruled(STANDARD, { changes: [{ ...ruleChange(STANDARD), added: ["- a line without a marker"] }] });
+  assert.deepEqual([d.action, d.promotable], ["hold", false]);
+  assert.match(d.why, /no line the promote gate knows as a rule/);
+});
+
+test("the owner agent can only add a hold to a proved rules change", () => {
+  assert.deepEqual([ruled(STANDARD, { verdict: { verdict: "needs-owner", question: "Is this what he meant?" } })].map((d) => [d.action, d.why]), [["hold", "Is this what he meant?"]]);
+  assert.equal(ruled(STANDARD, { verdict: null }).action, "hold");
+  assert.equal(ruled(STANDARD, { verdict: reject }).action, "fix");
+  // his own yes ships what the script cannot prove, to dev
+  const his = ruled(STANDARD, { verdict: null, ownerDecision: "approved", rules: { ...board(STANDARD), filed: null } });
+  assert.deepEqual([his.action, his.trailer, his.promotable], ["ship", "owner", false]);
+});
+
+test("without the rules ticket the profile is still held, and another card's rule line ships to dev only", () => {
+  assert.equal(ruled(OWN, { rules: null }).action, "hold");
+  const d = ruled(STANDARD, { rules: null });
+  assert.deepEqual([d.action, d.trailer, d.promotable, d.classes], ["ship", "agent", false, []]);
+});
+
+test("a commit that adds or removes a rule from his answers never promotes by itself, whoever cleared it", () => {
+  const why = "adds or removes a rule from the owner's answers: Stefan promotes it by hand";
+  for (const file of [STANDARD, OWN]) for (const who of ["agent", "owner", null]) for (const lines of [{ added: [LINE], removed: [] }, { added: [], removed: [LINE] }]) {
+    const r = promotable([c("r1", who, [file], { changes: [{ path: file, ...lines }] })], { mode: "approved" });
+    assert.equal(r.eligible, false);
+    assert.deepEqual(r.blocking.map((b) => b.why), [why]);
+  }
+  // an ordinary edit of the same file is judged as before; a merge that changed it itself was not read
+  assert.equal(promotable([c("r2", "agent", [STANDARD], { changes: [{ path: STANDARD, added: ["- A line."], removed: [] }] })], { mode: "approved" }).eligible, true);
+  assert.equal(promotable([c("r3", null, [STANDARD], { parents: 2, patchId: null })], { mode: "approved" }).eligible, false);
+});
+
+test("the scripts that write and prove the rules are owner-only", () => {
+  for (const f of ["scripts/team/lib/guidelines.mjs", "scripts/team/owner-feedback.mjs"]) assert.deepEqual(ownerOnlyHits([f]).map((h) => h.id), ["gate"], f);
 });

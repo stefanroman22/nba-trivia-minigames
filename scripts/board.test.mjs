@@ -246,6 +246,46 @@ test("find-cards --releasable: plain Backlog tickets the owner agent may release
   } finally { b.done(); }
 });
 
+test("decide --drop-rule records his drop of one rule and nothing else: no follow-up, not inside a run, not for an unknown ref", () => {
+  const b = setup();
+  try {
+    const id = b.create("Add a rule from the owner's answers", "--source", "owner feedback 2026-12-24");
+    const other = b.create("Another ticket");
+    b.ok("ship-card", id, "--commit", "abcdef1234567");
+    const ref = "t-20261220-share@2026-12-23T10:00:00.000Z";
+    const rule = { rule: "Short copy.", file: "docs/team/OWNER_PROFILE.md" };
+    const feedbackPath = path.join(b.env.BOARD_DIR, "inbox/feedback.json");
+    mkdirSync(path.dirname(feedbackPath), { recursive: true });
+    writeFileSync(feedbackPath, JSON.stringify({ cursor: "2026-12-23T11:00:00.000Z", rules: [{ at: "2026-12-23T12:00:00.000Z", ...rule, ticket: id, ref }] }));
+    const note = b.file("d.txt", "drop that one");
+    const decide = (ticket, word, dropped, ...more) => ["decide", ticket, word, "--note-file", note, "--drop-rule", dropped, ...more];
+    const logFile = path.join(b.env.BOARD_DIR, `tickets/${id}.log.jsonl`);
+    const before = [readFileSync(feedbackPath, "utf8"), readFileSync(logFile, "utf8")];
+
+    const inRun = b.run(decide(id, "answer", ref), { TEAM_PIPELINE_RUN: "1" });
+    assert.equal(inRun.status, 1);
+    assert.match(inRun.stderr, /never run inside a pipeline run/);
+    for (const args of [decide(id, "answer", "t-20261220-none@2026-12-23T10:00:00.000Z"), decide(other, "answer", ref)]) {
+      const r = b.run(args);
+      assert.equal(r.status, 1);
+      assert.match(r.stderr, /no rule .* was filed on/);
+    }
+    assert.equal(b.run(decide(id, "changes", ref)).status, 2);
+    assert.equal(b.run(decide(id, "answer", ref, "--backlog")).status, 2);
+    assert.deepEqual([readFileSync(feedbackPath, "utf8"), readFileSync(logFile, "utf8")], before, "a refusal writes nothing");
+
+    assert.deepEqual(b.j(...decide(id, "answer", ref)), { ticket: id, decision: "answer", droppedRule: ref });
+    const line = JSON.parse(readFileSync(logFile, "utf8").trim().split("\n").at(-1));
+    assert.deepEqual([line.kind, line.by, line.decision, line.note, line.dropRule], ["decision", "owner", "answer", "drop that one", ref]);
+    const drops = b.board("inbox/feedback.json").drops;
+    assert.deepEqual(drops, [{ ref, ...rule, at: line.at, note: "drop that one", ticket: null }]);
+    assert.equal(b.j("get-card", id).status, "QA");
+    assert.equal(b.board("tickets/index.json").tickets.length, 2, "no follow-up ticket");
+    b.ok(...decide(id, "answer", ref));
+    assert.equal(b.board("inbox/feedback.json").drops.length, 1, "a second time adds no second drop");
+  } finally { b.done(); }
+});
+
 test("decide: changes on shipped work files a follow-up; an item without a ticket is just answered", () => {
   const b = setup();
   try {

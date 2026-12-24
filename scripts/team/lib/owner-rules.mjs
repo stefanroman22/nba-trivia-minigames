@@ -7,7 +7,8 @@
 // A card rejected in its last round, or approved while its diff touches an owner-only surface that no clearing class
 // covers (lib/clear-classes.mjs), is held too: its work stays on the branch `review/<slug>` and one inbox item tells
 // him (scripts/notify.mjs, docs/team/BOARD.md). A class is proved from the diff, never from what an agent says about it.
-import { CLEAR_CLASSES, classClears, isTestPath, sameAsApproved } from "./clear-classes.mjs";
+import { CLEAR_CLASSES, classClears, isTestPath, ownerRules, ruleLineHits, sameAsApproved } from "./clear-classes.mjs";
+import { isTarget } from "./guidelines.mjs";
 
 /** Surfaces the agent clears only when a class proves the change (NEVER_CLEARED: not even then). `re` sees
  *  repo-relative paths with forward slashes. The list errs on the side of a hold: a path here costs Stefan one inbox
@@ -18,7 +19,7 @@ export const OWNER_ONLY = [
   { id: "auth", why: "sign-in, sessions, bans or permissions", re: /^(backend\/users\/(?!tests?[/_])(views|urls|models|identity|strikes|admin_users_api|admin)\.py$|backend\/users\/(?!tests?[/_]).*(auth|token|session|permission|password|oauth|throttl|ban)|backend\/[^/]+\/(settings|urls|throttles|wsgi|asgi)\.py$|backend\/trivia\/admin_(api|urls)\.py$|src\/utils\/Api\.tsx$|src\/app\/providers\.tsx$|src\/components\/LogInSignUp\.tsx$)/i },
   { id: "migration", why: "a database migration", re: /^backend\/[^/]+\/migrations\/\d/ },
   { id: "relay", why: "the multiplayer relay (billed host, live rooms)", re: /^multiplayer_server\/(?!test\/|scripts\/|README)/ },
-  { id: "gate", why: "the pipeline's own rules", re: /^(scripts\/security\/|\.security\/|\.gitleaks\.toml$|\.claude\/settings\.json$|\.claude\/team\/config\.json$|\.claude\/agents\/(stefan|code-reviewer)\.md$|\.claude\/skills\/(owner-review|owner-direction|owner-feedback|ship|team-run|team-report)\/|docs\/team\/OWNER_PROFILE\.md$|scripts\/team\/(lib\/(owner-rules|clear-classes|diff-read|finding-scope|patch-id|touched|state)|promote-gate|owner-gate|hold|intake)\.mjs$|scripts\/lib\/(team-config|board-store|board-model)\.mjs$|scripts\/(board|notify)\.mjs$|scripts\/check-core\/lib\/state-store\.mjs$|CLAUDE\.md$)/ },
+  { id: "gate", why: "the pipeline's own rules", re: /^(scripts\/security\/|\.security\/|\.gitleaks\.toml$|\.claude\/settings\.json$|\.claude\/team\/config\.json$|\.claude\/agents\/(stefan|code-reviewer)\.md$|\.claude\/skills\/(owner-review|owner-direction|owner-feedback|ship|team-run|team-report)\/|docs\/team\/OWNER_PROFILE\.md$|scripts\/team\/(lib\/(owner-rules|clear-classes|diff-read|finding-scope|patch-id|touched|state|guidelines)|promote-gate|owner-gate|owner-feedback|hold|intake)\.mjs$|scripts\/lib\/(team-config|board-store|board-model)\.mjs$|scripts\/(board|notify)\.mjs$|scripts\/check-core\/lib\/state-store\.mjs$|CLAUDE\.md$)/ },
   { id: "deps", why: "dependency pins", re: /^(package-lock\.json$|backend\/requirements[^/]*\.txt$)/ },
   { id: "ci", why: "CI or deploys", re: /^(\.github\/|infra\/|moderation_service\/|(backend\/)?vercel\.json$|next\.config\.)/ },
   { id: "game-data", why: "question or game data (the question writer's rule)", re: /^(backend\/trivia\/(data|data_static|dynamic_data|data_pipeline)\/|backend\/trivia\/questions\/specs\/|public\/data\/)/ },
@@ -88,22 +89,25 @@ const UNTESTED_MIN_CHECKED = 3; // screens or games proven before the rest may b
 /**
  * What happens to a card after an owner review.
  * @param {{ files: string[], verdict: object|null, round: number, maxRounds?: number, ownerDecision?: string|null,
- *   changes?: object[]|null, scope?: object|null, approved?: object[]|null, offered?: string, checkCard?: boolean }} o
+ *   changes?: object[]|null, scope?: object|null, approved?: object[]|null, offered?: string, checkCard?: boolean,
+ *   rules?: { filed: object[]|null, answers: object[], drops: object[] }|null }} o
  *   round: this review's number, starting at 1. ownerDecision: "approved" when Stefan himself cleared a held card.
  *   changes: the diff (lib/diff-read.mjs, with the text of the owner-only files); without it no class clears anything.
  *   scope: the private advisories the card names (lib/finding-scope.mjs). approved, offered: the diff he was shown on
- *   review/<slug> and the inbox text he answered. checkCard: a check card with Target = main.
+ *   review/<slug> and the inbox text he answered. checkCard: a check card with Target = main. rules: not null when this
+ *   card is the ticket with rules from the owner's answers: what the board holds for it (ownerRules()).
  * @returns {{ action: "ship"|"fix"|"hold", trailer: "agent"|"owner"|null, promotable: boolean, why: string, fixes: string[], hits: object[], classes: Array<{ file: string, class: string }>, advisories: string[] }}
  *   trailer: who clears the commit; scripts/team/owner-gate.mjs turns it into the trailer line with the diff's patch id
  */
-export function decide({ files, verdict, round, maxRounds = 3, ownerDecision = null, changes = null, scope = null, approved = null, offered = "", checkCard = false }) {
+export function decide({ files, verdict, round, maxRounds = 3, ownerDecision = null, changes = null, scope = null, approved = null, offered = "", checkCard = false, rules = null }) {
   // both readings of the diff count: a path only one of them saw is still judged
   const hits = ownerOnlyHits([...new Set([...norm(files), ...norm((changes || []).map((c) => c.path))])]);
   const result = (action, trailer, promotable, why, more = {}) => ({ action, trailer, promotable, why, fixes: [], hits, classes: [], advisories: [], ...more });
   const hold = (why, more) => result("hold", null, false, why, more);
   // his approval ships to dev; a change to a surface only he clears then waits there for his own promote (promotable())
   const on = contentHits(changes);
-  const his = hits.length + on.length > 0;
+  const ruled = ruleLineHits(changes);
+  const his = hits.length + on.length + ruled.length > 0;
   if (ownerDecision === "approved") return result("ship", "owner", !his, his ? "approved by Stefan; it reaches production when he promotes" : "approved by Stefan");
   const v = readVerdict(verdict);
   // no verdict means the review did not happen: never ship on that
@@ -121,7 +125,21 @@ export function decide({ files, verdict, round, maxRounds = 3, ownerDecision = n
     if (checkCard) return hold(`${not} and it is a check card for production`);
     if (v.checked.length < UNTESTED_MIN_CHECKED) return hold(`${not} and fewer than ${UNTESTED_MIN_CHECKED} other screens were proven`);
   }
-  if (!hits.length) return result("ship", "agent", true, "approved by the owner review");
+  // the rules ticket is proved as a whole or held as a whole, whatever its paths are
+  if (rules) {
+    const unproved = (why) => hold(`ready, but the rules change is not proved: ${why}`);
+    if (!changes) return unproved("the diff could not be read");
+    if (checkCard) return unproved("it would go to production");
+    const unread = norm(files).find((f) => !changes.some((c) => c.path === f));
+    if (unread) return unproved(`${unread} is touched but not in the diff that was read`);
+    const proof = ownerRules({ ...rules, changes });
+    if (!proof.ok) return unproved(proof.why);
+    // a file whose rule line the promote gate would not recognise does not ship: nothing would keep it off production
+    const unmarked = proof.files.find((f) => !ruled.some((h) => h.files.includes(f)));
+    if (unmarked) return unproved(`${unmarked} has no line the promote gate knows as a rule`);
+    return result("ship", "agent", false, "approved by the owner review; cleared as owner-rules", { classes: proof.files.map((file) => ({ file, class: "owner-rules" })) });
+  }
+  if (!hits.length) return result("ship", "agent", !ruled.length, "approved by the owner review");
   const touches = (list) => `ready, but it changes ${list.map((h) => h.why).join(" and ")}`;
   if (!changes) return hold(touches(hits));
   // one rule clears the whole card or none does: either all of it is what Stefan approved, or classes cover all of it
@@ -136,7 +154,7 @@ export function decide({ files, verdict, round, maxRounds = 3, ownerDecision = n
     return hold(touches(hits.filter((h) => ids.has(h.id))) + (proof ? `: ${proof.file}: ${proof.why}` : ""));
   }
   const classes = c.cleared.map(({ file, class: id }) => ({ file, class: id }));
-  return result("ship", "agent", promotes(classes), `approved by the owner review; cleared as ${[...new Set(classes.map((x) => x.class))].join(", ")}`, { classes, advisories: scope?.ids ?? [] });
+  return result("ship", "agent", promotes(classes) && !ruled.length, `approved by the owner review; cleared as ${[...new Set(classes.map((x) => x.class))].join(", ")}`, { classes, advisories: scope?.ids ?? [] });
 }
 
 /** Do all the classes that cleared a change let it reach production (CLEAR_CLASSES `promote`)? */
@@ -145,7 +163,8 @@ const promotes = (classes) => classes.every((x) => CLEAR_CLASSES.find((k) => k.i
 /**
  * May dev be promoted to main without Stefan? Every commit that main lacks must be cleared (clearedBy), or touch only
  * docs. One that touches an owner-only surface passes only when the agent cleared it and a class proves it again here,
- * from the commit's own diff: the trailer never carries the proof. Everything else there waits for his own promote.
+ * from the commit's own diff: the trailer never carries the proof. Everything else there waits for his own promote, and
+ * so does a commit that adds or removes a rule from his answers (ruleLineHits()), whoever cleared it.
  * A merge commit that changes nothing of its own (`files` empty: git's remerge diff) is skipped, since what it brings
  * in is judged commit by commit; a merge with changes of its own (a conflict resolution, an edit made inside the
  * merge) is an ordinary commit here and needs clearing like any other.
@@ -164,6 +183,11 @@ export function promotable(commits, { mode = "off" } = {}) {
     const hits = ownerOnlyHits(files);
     const on = contentHits(c.changes);
     if (on.length) { blocking.push({ sha: c.sha, subject: c.subject, why: `${on[0].why}: Stefan promotes it by hand` }); continue; }
+    // a rule from his answers waits for him on any path; a guideline file whose lines were not read (a merge that changed
+    // it itself) may hold one
+    const ruled = ruleLineHits(c.changes);
+    if (!c.changes && files.some(isTarget)) ruled.push({ why: "changes a guideline file inside a merge" });
+    if (ruled.length) { blocking.push({ sha: c.sha, subject: c.subject, why: `${ruled[0].why}: Stefan promotes it by hand` }); continue; }
     // Stefan's own trailer never promotes such a surface: his approval is a line on a board anyone with push access
     // can write, so it is good for dev and not for production. He promotes these by hand ("promote" in a chat, or the
     // workflow), which no pipeline session can do for him.

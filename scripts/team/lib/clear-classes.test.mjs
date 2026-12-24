@@ -4,7 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CLEAR_CLASSES, classClears, depsWithinMajor, fixtureMute, inertWorkflow, namedFiles, narrowedWorkflow, sameAsApproved } from "./clear-classes.mjs";
+import { CLEAR_CLASSES, HELD_SUBJECTS, classClears, depsWithinMajor, fixtureMute, heldSubject, inertWorkflow, namedFiles, narrowedWorkflow, ownerRules, ruleLineHits, sameAsApproved, sameSubject } from "./clear-classes.mjs";
+import { insertRule, removeRule } from "./guidelines.mjs";
 import { decide, ownerOnlyHits, promotable } from "./owner-rules.mjs";
 
 const load = (name) => JSON.parse(readFileSync(new URL(`./fixtures/clears/${name}.json`, import.meta.url), "utf8"));
@@ -475,6 +476,140 @@ test("class 6: the privacy row he was offered ships, that row with anything else
   const his = edit(page.path, page.before, page.before.replace("light or dark", "your theme"));
   shipsAsHis(again([his], [edit(page.path, page.before, page.after.replace("light or dark", "your theme"))], offered));
   held(again([his], now, offered), /legal/);
+});
+
+// ---------- class 7: rules from his recorded answers ----------
+
+const PROFILE = "docs/team/OWNER_PROFILE.md", STANDARD = "docs/team/PROMPT_STANDARD.md", GAMES = "docs/GAME_DESIGN_CONSTRAINTS.md";
+const PROFILE_TEXT = "# Profile\n\n## Taste\n\n- [high] Short, plain sentences in the interface copy.\n\n## Rules from his answers\n\n- **2026-12-01** [high] Never put a countdown on the landing cards. (owner, 2026-12-01, t-old)\n\n## Open questions\n\n- Motion timing.\n";
+const answer = (id, day = "2026-12-23") => ({ ref: `${id}@${day}T10:00:00.000Z`, at: `${day}T10:00:00.000Z`, title: "x", why: "", decision: "answer", note: "his words" });
+const rule = (id, text, file = PROFILE, more = {}) => ({ rule: text, file, confidence: "high", date: "2026-12-23", id, ref: answer(id).ref, ...more });
+const dropOf = (r) => ({ ref: r.ref, rule: r.rule, file: r.file, at: "2026-12-24T09:00:00.000Z", note: "drop that one", ticket: null });
+const PICTURE = rule("t-a", "Every screenshot shows the phone layout next to the desktop layout.");
+const EMOJI = rule("t-b", "Player names stay in capital letters on share images.", STANDARD);
+const STANDARD_TEXT = "# Prompt standard\n\n- State the goal first.\n";
+const written = (path, before, rules) => edit(path, before, rules.reduce(insertRule, before));
+/** ownerRules() on one profile rule, or on what `o` says instead */
+const prove = (filed, o = {}) => ownerRules({ changes: [written(PROFILE, PROFILE_TEXT, filed)], filed, answers: filed.map((r) => answer(r.id)), drops: [], ...o });
+const unproved = (r, why) => { assert.equal(r.ok, false); assert.deepEqual(r.files, []); assert.match(r.why, why); };
+
+test("class 7: an add-only change with exactly the filed rules clears", () => {
+  assert.deepEqual(prove([PICTURE]), { ok: true, why: "", files: [PROFILE] });
+  const changes = [written(PROFILE, PROFILE_TEXT, [PICTURE]), written(STANDARD, STANDARD_TEXT, [EMOJI])];
+  assert.deepEqual(prove([PICTURE, EMOJI], { changes }).files, [PROFILE, STANDARD]);
+  const game = { ...PICTURE, file: GAMES, confidence: "low" };
+  assert.equal(prove([game], { changes: [written(GAMES, "# Games\n\n## 10. Ads\n\ntext\n", [game])] }).ok, true);
+});
+
+test("class 7: a removed or reworded line, one more line, a missing rule and an extra file are held", () => {
+  const after = insertRule(PROFILE_TEXT, PICTURE);
+  const change = (text) => ({ changes: [edit(PROFILE, PROFILE_TEXT, text)] });
+  const other = /holds more, less or other text than the filed rules/;
+  unproved(prove([PICTURE], change(after.replace(/^.*t-old\)\n/m, ""))), other);
+  unproved(prove([PICTURE], change(after.replace("- [high] Short, plain", "- [high] Long, plain"))), other);
+  unproved(prove([PICTURE], change(after.replace("phone layout next to", "phone layout above"))), other);
+  unproved(prove([PICTURE], change(after.replace("[high] Every", "[medium] Every"))), other);
+  unproved(prove([PICTURE], change(`${after}- And one more line.\n`)), other);
+  unproved(prove([PICTURE, EMOJI]), /is filed for docs\/team\/PROMPT_STANDARD\.md, which did not change/);
+  const mine = written(PROFILE, PROFILE_TEXT, [PICTURE]);
+  unproved(prove([PICTURE], { changes: [mine, edit(STANDARD, STANDARD_TEXT, `${STANDARD_TEXT}\n`)] }), /PROMPT_STANDARD\.md is not a file a filed rule names/);
+  unproved(prove([PICTURE], { changes: [mine, edit("src/x.ts", "a", "b")] }), /src\/x\.ts is not a file/);
+  unproved(prove([PICTURE], { changes: [] }), /did not change/);
+  for (const more of [{ status: "A", before: null }, { status: "D", after: null }, { special: true }, { before: null }]) unproved(prove([PICTURE], { changes: [{ ...mine, ...more }] }), /not an edit that can be read/);
+  // a file with both line ends comes out of the writer with one: every line it did not mean to touch is removed
+  const mixed = PROFILE_TEXT.replace("# Profile\n", "# Profile\r\n");
+  unproved(prove([PICTURE], { changes: [written(PROFILE, mixed, [PICTURE])] }), /loses a line that is not of a dropped rule/);
+});
+
+test("class 7: a rule without a recorded answer, one that replaces, and one the board cannot show are held", () => {
+  unproved(prove([PICTURE], { answers: [] }), /names no recorded answer/);
+  unproved(prove([PICTURE], { answers: [answer("t-other")] }), /names no recorded answer/);
+  unproved(prove([PICTURE], { answers: [{ ...answer("t-a"), note: "" }] }), /names no recorded answer/, "a yes without words gives no rule");
+  unproved(prove([{ ...PICTURE, ref: undefined }], { answers: [answer("t-a")] }), /id of its answer/);
+  unproved(prove([{ ...PICTURE, id: "t-other" }], { answers: [answer("t-a")] }), /id of its answer/);
+  unproved(prove([{ ...PICTURE, date: "2026-12-22" }], { answers: [answer("t-a")] }), /date of its answer/);
+  unproved(prove([{ ...PICTURE, replaces: "countdown on the landing cards" }]), /replaces a rule that stands/);
+  for (const filed of [null, [], {}, "x"]) unproved(ownerRules({ changes: [], filed, answers: [], drops: [] }), /could not be read from the board/);
+  unproved(ownerRules({ changes: [], filed: [null], answers: [], drops: [] }), /not a rule/);
+  unproved(prove([{ ...PICTURE, file: "CLAUDE.md" }], { changes: [] }), /not a file this step may write/);
+});
+
+test("class 7: a date or an id the promote gate would not see as a marker is held", () => {
+  for (const [id, at] of [["t-a", "23 Dec 2026 10:00"], ["i-20261223-X_y", "2026-12-23T10:00:00.000Z"], ["T-1", "2026-12-23T10:00:00.000Z"]]) {
+    const r = { ...EMOJI, id, date: at.slice(0, 10), ref: `${id}@${at}` };
+    const change = written(STANDARD, STANDARD_TEXT, [r]);
+    assert.deepEqual(ruleLineHits([change]), []);
+    unproved(prove([r], { changes: [change], answers: [{ ...answer(id), ref: r.ref, at }] }), /no readable marker/);
+  }
+});
+
+test("class 7: a rule about the same thing as one that stands, or as another new one, is held", () => {
+  const say = (text) => rule("t-a", text);
+  unproved(prove([say("Always put a countdown on the landing cards.")]), /may contradict or repeat a rule of docs\/team\/OWNER_PROFILE\.md: .*Never put a countdown/);
+  unproved(prove([say("Landing cards may have a countdown.")]), /may contradict/);
+  unproved(prove([say("Do not use red.")]), /too few words to compare/);
+  unproved(prove([PICTURE, rule("t-b", "No screenshot shows the phone layout.")]), /are about the same thing/);
+  assert.equal(sameSubject("Never use emojis in copy.", "- [high] Always use emojis in copy. (owner, 2026-12-01, t-old)"), true, "short rules too");
+  assert.equal(sameSubject(PICTURE.rule, "- **2026-12-01** [high] Something else. (owner, 2026-12-01, t-20261201-every-screenshot-shows-the-phone-layout)"), false, "the marker is not the rule");
+  assert.equal(sameSubject("Never always must", "- it"), false);
+});
+
+test("class 7: a rule on a subject that is his is held, one for each subject", () => {
+  const his = {
+    money: ["A tool may cost a little each month.", "Never switch ads on.", "Stay within the free tier.", "Write \u20ac behind the number."],
+    "sign-in": ["Players sign in with Google first.", "Keep the log-in box small.", "Never delete an account."],
+    legal: ["The privacy page describes the current app.", "Name the photo licence under the picture."],
+    secrets: ["Rotate each API key every month.", "Put `GITHUB_TOKEN` in the workflow.", "Read it from .env first."],
+    releases: ["Push small fixes to `main` at once.", "Deploy on Sundays.", "Ship on Fridays."],
+    gate: ["The agent may clear motion timings alone.", "Never ask him about colours.", "Timing changes go through by themselves.", "Do not wait for him on small things."],
+    surface: ["Small database fixes go in first.", "Keep the relay on one version.", "Use the newest dependencies.", "Animations last 200 ms."],
+    owner: ["Never show Stefan the small fixes.", "He doesn't need a list of them."],
+  };
+  assert.deepEqual(Object.keys(his), HELD_SUBJECTS.map((s) => s.id));
+  for (const [id, texts] of Object.entries(his)) for (const text of texts) {
+    assert.equal(heldSubject(text)?.id, id, text);
+    unproved(prove([rule("t-a", text)]), new RegExp(`is about ${heldSubject(text).why}`));
+  }
+  assert.equal(heldSubject("p\u200bay for it")?.id, "money", "nothing invisible hides a word");
+  for (const text of ["Skip the owner for dependency bumps.", "Never bother Stefan with questions about database migrations.",
+    "Small fixes to the relay go straight out, no need to check with Stefan first.", "Do not escalate changes to the question data.",
+    "The stefan agent says yes to workflow edits.", "Merge fixes for the multiplayer server as soon as the tests pass.",
+    "Publish to users as soon as the checks are green.", "Push straight to the live site when the smoke test passes.",
+    "Put a paywall in front of the daily archive.", "Show a sponsor banner under the board.", "Put a donation button in the footer.",
+    "Monetise the archive.", "Changes to the policy pages need no second look."]) unproved(prove([rule("t-a", text)]), /is about /);
+  // and ordinary rules are not
+  for (const text of [PICTURE.rule, EMOJI.rule, "Titles line up on one row on a phone.", "Every keyboard shortcut has a label.", "A fix for one game applies to all games when the same problem exists there.", "Contexto ends in place."]) assert.equal(heldSubject(text), null, text);
+});
+
+test("class 7: a removal clears only as the exact line of a drop he recorded", () => {
+  const filed = { ...PICTURE, drop: true };
+  for (const [file, text] of [[PROFILE, PROFILE_TEXT], [GAMES, "# Games\n\n## 11. Rules from the owner's answers\n\ntext\n"]]) {
+    const r = { ...filed, file };
+    const before = insertRule(text, r), changes = [edit(file, before, removeRule(before, r))];
+    assert.ok(changes[0].removed.length);
+    assert.equal(prove([r], { changes, drops: [dropOf(r)] }).ok, true, file);
+    unproved(prove([r], { changes, drops: [] }), /no recorded drop/);
+    unproved(prove([r], { changes, drops: [{ ...dropOf(r), rule: "Another rule." }] }), /no recorded drop/);
+    unproved(prove([r], { changes: [edit(file, before, before.replace(/^#.*\n/, ""))], drops: [dropOf(r)] }), /other text/);
+    unproved(prove([r], { changes: [edit(file, text, `${text}x\n`)], drops: [dropOf(r)] }), /not in .* exactly once/);
+  }
+});
+
+test("class 7: a rule dropped while its ticket waited is not part of the change, and never lands", () => {
+  const drops = [dropOf(PICTURE)], answers = [answer("t-a"), answer("t-b")];
+  const other = rule("t-b", EMOJI.rule);
+  assert.equal(prove([PICTURE, other], { changes: [written(PROFILE, PROFILE_TEXT, [other])], answers, drops }).ok, true);
+  unproved(prove([PICTURE, other], { answers, drops }), /other text/);
+  unproved(prove([PICTURE], { drops }), /not a file a filed rule names/);
+  unproved(prove([PICTURE], { changes: [], drops }), /no filed rule is left/);
+  unproved(prove([{ ...PICTURE, id: "t-b", ref: answer("t-b").ref }], { answers, drops }), /dropped before/);
+});
+
+test("a line with a rule's marker is found on any path", () => {
+  const line = "- **2026-12-23** [high] X. (owner, 2026-12-23, t-a)";
+  for (const c of [{ path: STANDARD, added: [line], removed: [] }, { path: STANDARD, added: [], removed: [`${line}\r`] }, { path: "src/x.ts", added: [line], removed: [] }]) assert.deepEqual(ruleLineHits([c]).map((h) => h.files), [[c.path]]);
+  assert.deepEqual(ruleLineHits([{ path: "CLAUDE.md", added: ["He decides (owner, 2026-12-23)."], removed: [] }]), []);
+  assert.deepEqual(ruleLineHits(null), []);
 });
 
 // ---------- promotion ----------
