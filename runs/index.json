@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-24T10:36:33.205Z",
+  "updatedAt": "2026-12-24T10:36:38.882Z",
   "divisions": {
     "checks": [
       {
@@ -2038,6 +2038,36 @@
       }
     ],
     "testers": [
+      {
+        "id": "testers-20261224T1029Z",
+        "division": "testers",
+        "name": "smoke-daily",
+        "startedAt": "2026-12-24T10:29:07.008Z",
+        "finishedAt": "2026-12-24T10:36:38.618Z",
+        "status": "ok",
+        "summary": "The daily smoke test found 2 failing checks.",
+        "counts": {
+          "failing": 2,
+          "filed": 0,
+          "known": 0,
+          "passingAgain": 0
+        },
+        "items": [
+          {
+            "title": "GM-series-winner-perfect",
+            "result": "failed",
+            "ref": ""
+          },
+          {
+            "title": "MP-RESULT-01",
+            "result": "failed",
+            "ref": ""
+          }
+        ],
+        "needsOwner": 0,
+        "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/51565667477",
+        "notes": []
+      },
       {
         "id": "testers-20261223T1244Z",
         "division": "testers",
