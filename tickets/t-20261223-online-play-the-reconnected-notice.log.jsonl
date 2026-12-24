@@ -1,1 +1,2 @@
 {"at":"2026-12-24T01:10:46.434Z","by":"owner-agent","kind":"comment","text":"Released 2026-12-24. Lead for the engine: scripts/ui-check/CHECKS.md on dev says the layout scan of MP-RES-01 runs while the notice covers Exit game for about 3 seconds. Confirm on a screenshot first. If the check is at fault, scan after the notice is gone and leave the occluded rule as it is."}
+{"at":"2026-12-24T09:59:08.538Z","by":"pipeline","kind":"claim","text":"started · opus · medium"}
