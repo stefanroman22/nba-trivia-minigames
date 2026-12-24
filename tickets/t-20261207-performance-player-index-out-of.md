@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-performance-player-index-out-of"
 title: "Performance: player index out of localStorage, preconnect, socket only on game pages, small rail thumbnails"
-status: "To Do"
+status: "In progress"
 priority: "P2"
 category: "frontend"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: "review/performance-player-index-out"
 commit: ""
-model: "sonnet · medium"
+model: "held · approved"
 createdAt: "2026-12-07T08:35:57.737Z"
-updatedAt: "2026-12-22T07:37:25.230Z"
+updatedAt: "2026-12-24T01:12:42.416Z"
 doneAt: ""
 ---
 ## Goal
