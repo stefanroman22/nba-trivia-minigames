@@ -1,7 +1,7 @@
 ---
 id: "t-20261223-online-play-the-reconnected-notice"
 title: "Online play: the reconnected notice covers Exit game, so MP-RES-01 is red on dev"
-status: "In progress"
+status: "QA"
 priority: "P1"
 category: "multiplayer"
 difficulty: ""
@@ -10,11 +10,11 @@ source: "pipeline: t-20261223-online-play-tests-the-edge-cases-lost"
 needsOwner: false
 paused: false
 attempts: 0
-branch: ""
-commit: ""
+branch: "team/online-play-the-reconnected"
+commit: "f3b45ff06417cb0901015d52567942cdd209f2cb"
 model: "opus · medium"
 createdAt: "2026-12-23T17:06:22.336Z"
-updatedAt: "2026-12-24T09:59:08.538Z"
+updatedAt: "2026-12-24T10:13:17.806Z"
 doneAt: ""
 ---
 ## Goal
