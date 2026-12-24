@@ -1,9 +1,5 @@
 {
-  "lease": {
-    "holder": "smoke-cloud-51565667477-1",
-    "since": "2026-12-24T10:29:07.017Z",
-    "until": "2026-12-24T13:29:07.017Z"
-  },
+  "lease": null,
   "runs": [
     {
       "holder": "smoke-cloud-47957240327-1",
@@ -478,8 +474,49 @@
       "where": "github-actions",
       "scheduled": true,
       "startedAt": "2026-12-24T10:29:07.017Z",
-      "status": "running"
+      "status": "ok",
+      "endedAt": "2026-12-24T10:36:36.783Z",
+      "summary": {
+        "checkers": {
+          "logic": {
+            "id": "20261224-1029-logic",
+            "code": 0,
+            "failing": []
+          },
+          "ui": {
+            "id": "20261224-1030",
+            "code": 1,
+            "failing": [
+              "GM-series-winner-perfect",
+              "MP-RESULT-01"
+            ]
+          }
+        },
+        "known": 0,
+        "cards": {
+          "ui": {
+            "new": 0,
+            "regression": 0,
+            "skipped": 0,
+            "errors": 0
+          }
+        },
+        "cleared": 0
+      }
     }
   ],
-  "open": {}
+  "open": {
+    "GM-series-winner-perfect": {
+      "card": "t-20261224-check-bug-gm-series-winner-perfect-mp",
+      "since": "2026-12-24T10:36:34.887Z",
+      "lastSeen": "2026-12-24T10:36:34.887Z",
+      "run": "20261224-1030"
+    },
+    "MP-RESULT-01": {
+      "card": "t-20261224-check-bug-gm-series-winner-perfect-mp",
+      "since": "2026-12-24T10:36:34.887Z",
+      "lastSeen": "2026-12-24T10:36:34.887Z",
+      "run": "20261224-1030"
+    }
+  }
 }
