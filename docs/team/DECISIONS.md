@@ -1604,3 +1604,18 @@ Context: new ui-check MP-* and LC-ROOMS checks only; they drive the relay but mo
 Weighed: needsDesignRound false vs true (multi-area: backend test tooling plus multiplayer).
 Decision: false; areas multiplayer only, standard, risk low, opus, sonnet plan. The card numbers its gaps and follows existing spec patterns.
 Consequences: test-only checker work is one area; a needed product or relay change is its own ticket.
+
+## 2026-12-24 — Design: rules from the owner's answers clear without him (t-20261223-new-rules-from-the-owner-s-answers-are)
+Context: the nightly rules ticket was held every time because the owner profile and the agent guidelines are
+owner-only. He chose "Save automatically". Design: `docs/team/designs/2026-12-24-new-rules-from-the-owner-s.md`.
+Decision 1, the proof: the gate recomputes each doc from the rules filed on the board with the writer's own functions
+and asks for byte equality. Alternative: match the added diff lines against the filed rule texts. It lost because a
+line match needs its own rules for blank lines, numbering and position, and each of those is a way in.
+Decision 2, production: the promote gate blocks any commit whose diff adds or removes a line with the rule marker
+`(owner, <date>, <id>)`. Alternative: make every guideline target owner-only by path. It lost because it would hold
+every other change to the game design doc and the agent files, which the card leaves as they are.
+Decision 3, contradiction and sensitive subjects: a word list on the rule text, and a hold for any rule that shares
+its subject with an entry standing in the same file. Alternative: let the owner agent say whether a rule contradicts
+one. It lost because the card wants the proof in a script; the agent's verdict can still add a hold.
+Consequences: the word tests are not a proof (a rule in other words, or against a rule in another file, passes); the
+board is the trust root, so the class is dev only; a drop is a `decide --drop-rule` line, never an agent's edit.
