@@ -1,0 +1,13 @@
+{
+  "id": "i-20261224-difficulty-t10a-admin-readout-of-plays",
+  "kind": "question",
+  "ticket": "t-20261207-difficulty-t10a-admin-readout-of-plays",
+  "division": "team",
+  "title": "Show plays, finished games and average score per level on the admin game cards?",
+  "why": "It tells you whether Easy is really easier than Hard. I would build it: only admins see it and it costs nothing. I ask because it changes the admin API, which is yours to clear. The numbers start only after your next release, because the level of a game is not recorded on the live site yet.",
+  "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/dev/docs/games/DIFFICULTY_PLAN.md",
+  "askedAt": "2026-12-24T01:10:25.132Z",
+  "updatedAt": "2026-12-24T01:10:25.132Z",
+  "state": "open",
+  "answer": null
+}
