@@ -86,6 +86,36 @@ test("claim, ship, mark-done; set-status Done sets doneAt", () => {
   } finally { b.done(); }
 });
 
+test("claim takes a To Do ticket once: the second is refused and changes nothing", () => {
+  const b = setup();
+  try {
+    const id = b.create("Take me once");
+    assert.equal(b.ok("claim", id, "--model", "first"), "claimed");
+    const card = b.j("get-card", id), log = b.j("list-comments", id);
+    const r = b.run(["claim", id, "--model", "second"]);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /claim refused:/);
+    assert.match(r.stderr, /In progress/);
+    assert.deepEqual(b.j("get-card", id), card);
+    assert.deepEqual(b.j("list-comments", id), log);
+  } finally { b.done(); }
+});
+
+test("claim on a QA or Done ticket is refused and changes nothing", () => {
+  const b = setup();
+  try {
+    for (const status of ["QA", "Done"]) {
+      const id = b.create(`Already ${status}`, "--status", status);
+      const card = b.j("get-card", id), log = b.j("list-comments", id);
+      const r = b.run(["claim", id, "--model", "late"]);
+      assert.equal(r.status, 1, status);
+      assert.match(r.stderr, new RegExp(`claim refused: .* is ${status}, not To Do`));
+      assert.deepEqual(b.j("get-card", id), card);
+      assert.deepEqual(b.j("list-comments", id), log);
+    }
+  } finally { b.done(); }
+});
+
 test("fail-card counts attempts up to maxAttempts, triage retry gives one more, backlog parks quietly", () => {
   const b = setup();
   try {

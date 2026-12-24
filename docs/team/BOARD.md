@@ -92,6 +92,9 @@ JSON as before, with a ticket id where a Notion page id was: `list-todo`, `list-
   `--source`, `--needs-owner`, `--paused`, `--attempts`, `--branch`, `--commit`, `--model`, `--created-at`,
   `--updated-at`, `--done-at`), so a ticket can be filed in any state; `--attach <file>` (repeatable) attaches
   files in the same write. A `Done` ticket without `--done-at` gets its `createdAt`.
+- `claim <id> --model <text>`: sets the ticket `In progress` with that model text and prints `claimed`. It only
+  takes a `To Do` ticket; any other status exits 1 with `claim refused: <id> is <status>, not To Do` and writes
+  nothing. The check is made inside the write, so of two runs claiming at once only one gets `claimed`.
 - `decide <ticket or inbox id> approved|changes|answer --note-file <file> [--backlog]`: the owner's answer,
   given in a chat. Writes the `decision` log line, returns a held ticket to `To Do` with `attempts: 0` (what
   `release-card` did) and closes its inbox items with the same decision word. On a held ticket `answer` is

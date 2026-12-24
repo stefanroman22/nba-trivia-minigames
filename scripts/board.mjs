@@ -3,7 +3,7 @@
 // scripts/lib/board-store.mjs (BOARD_DIR=<dir>: a plain directory, no git). The commands and their printed JSON are
 // in docs/team/BOARD.md, among them `decide`, `inbox`, `attach`,
 // `pause` and `resume`. Text that came from a card, an agent or the owner goes in through --body-file / --note-file,
-// never on a command line. Exit 1 on a store error, 2 on a usage error, 3 from check-pause when paused.
+// never on a command line. Exit 1 on a store error or a refused claim, 2 on a usage error, 3 from check-pause when paused.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { ROOT, STATUS, loadConfig } from "./lib/team-config.mjs";
@@ -61,7 +61,7 @@ function write(message, fn) {
       return { files: ed.done(), message: `board: ${message}`, result };
     });
   } catch (e) {
-    if (e.code === "NOT_FOUND") die(e.message, 1);
+    if (e.code === "NOT_FOUND" || e.code === "REFUSED") die(e.message, 1);
     die(`board: store not written (${String(e.message).split("\n")[0]})`, 1);
   }
 }
@@ -174,7 +174,13 @@ function cmdInbox(a) {
 
 function cmdClaim(id, a) {
   const model = arg(a, "--model") || "";
-  write(`claim ${needId(id)}`, (ed) => { ed.must(id); ed.put(id, { status: STATUS.IN_PROGRESS, model }); ed.log(id, { kind: "claim", text: `started · ${model}` }); });
+  write(`claim ${needId(id)}`, (ed) => {
+    // checked inside the write: after a rejected push it runs again on the other run's board, so only one run claims
+    const { status } = ed.must(id).meta;
+    if (status !== STATUS.TODO) throw Object.assign(new Error(`claim refused: ${id} is ${status}, not ${STATUS.TODO}`), { code: "REFUSED" });
+    ed.put(id, { status: STATUS.IN_PROGRESS, model });
+    ed.log(id, { kind: "claim", text: `started · ${model}` });
+  });
   console.log("claimed");
 }
 

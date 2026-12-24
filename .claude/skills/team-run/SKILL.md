@@ -82,7 +82,18 @@ You, the orchestrator, run on `sonnet`. Reasons and history: `docs/team/PIPELINE
 **classify** → `Agent(model: sonnet, planner-architect)`: "Run the `classify` skill for the card in
 `<repo>/.team/run/<slug>/card.json` (spec, attachments and props are inside). Return ONLY the JSON." Save it
 as `<repo>/.team/run/<slug>/classify.json`. `node scripts/board.mjs claim <id> --model "<engineModel> · <effort>"`.
-Its `ticket` is the card rewritten into the project's ticket format; the brief is rendered from it.
+The claim only takes a To Do ticket, so of two runs working the board at once one gets it. It prints `claimed`, and
+nothing is built without that line, except on a resume:
+- `resumed:true` → do not claim. The ticket is already In progress from this run's earlier claim, so a claim would be
+  refused and the card wrongly skipped as taken.
+- Exit 1 with `claim refused:` → the ticket left To Do after intake (usually another run took it): skip the card. Do
+  nothing further of the card flow (no direction question, brief, hold or build). Remove what this run made for it:
+  the worktree, the local branch `team/<slug>` and `.team/run/<slug>/` (a later intake would resume a run dir left
+  behind as this run's own card). Leave a remote `review/<slug>` branch alone. Write nothing to the board: no
+  `fail-card`, no attempt counted, no RETRO entry. Then call intake for the next card (§0.4).
+- Any other claim error is a board error, not a taken card: this skip does not apply to it.
+
+The `ticket` in `classify.json` is the card rewritten into the project's ticket format; the brief is rendered from it.
 If `ticket.needsDirection` is set (the card is ambiguous in a way that changes what gets built):
 `Agent(model: opus, stefan)`: "`owner-review` skill, job 3. Question: <needsDirection>. Card:
 `<repo>/.team/run/<slug>/card.json`. Write `<repo>/.team/run/<slug>/direction.json`."
@@ -221,6 +232,11 @@ nothing was picked, also after "paused"):
 Stefan answered a card that was waiting for him on `review/<slug>`; card.json `held` = `{branch, decision, note, offered}`
 (`offered`: the inbox text he answered, set by intake only when his recorded answer says he wants the text it
 offered; otherwise empty).
+- Claim: `decision: "approved"` (with or without `held.offered`) skips classify, where the claim normally is, so claim
+  as the first action, before the workspace: `node scripts/board.mjs claim <id> --model "<model>"`, with the `model`
+  that `node scripts/board.mjs get-card <id>` prints (a claim without `--model` empties it). The rules of the claim in §2
+  apply: not when `resumed:true`, and `claim refused:` means skip the card. This is the card's only claim, also when it
+  continues into review. `decision: "changes"` is claimed once, after its classify.
 - Workspace: `git fetch origin dev <held.branch>`, worktree from `origin/<held.branch>` on branch `team/<slug>`,
   then in it `git rebase origin/dev` (conflict → `git rebase --abort` → fail procedure, stage `rebase`) and
   `git reset --soft origin/dev`: the held work is now an uncommitted diff on top of dev, `baseSha = origin/dev`.
