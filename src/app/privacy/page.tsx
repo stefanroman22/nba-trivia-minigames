@@ -288,7 +288,8 @@ export default function PrivacyPage() {
           ["Your unfinished daily Wordle or LeContexto board (nba-mg:daily-board:…)", "Finish today's game after a reload or a lost connection", "Until the game ends or the day changes"],
           ["Your daily streak (sq:daily-streak): the last day you finished a daily game and how many days in a row", "Show your day counter on this device, as a guest", "Until you clear it"],
           ["Your theme (nba3via-theme), the profile or friends tab you last used (sq:profile-view) and the position of the game strip (sq:rail-strip-x, this tab only)", "Remember settings you chose", "Until you clear them; the strip position until you close the tab"],
-          ["Cached game data, player pools and questions (gamedata:…, pool:…, questions:…)", "Start games quickly and play offline", "Until the data is updated"],
+          ["Cached game data and questions (gamedata:…, questions:…) and player pools (in the browser's IndexedDB, database nba-pool-cache)", "Start games quickly and play offline", "Until the data is updated"],
+          ["When you were last in an online room (mp:resumeAt)", "Bring you back into a live online room after a reload", "6 minutes at most; removed when you leave the room"],
           ["Questions you have already been shown (seen:…)", "So you don't get the same question twice", "Until you clear them"],
           ["Points you scored as a guest (sq:guest-points, this tab only)", "Add them to a new account if you sign up in the same visit", "Until you close the tab"],
         ]}

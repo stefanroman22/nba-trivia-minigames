@@ -37,7 +37,49 @@ import { turnReview } from "../utils/turnReview";
 
 /** Who "you" are in a turn game's review (the matchResult handler reads it from the signed-in user). */
 type ReviewSelf = { uid: string; name: string; photo?: string | null };
-import { games } from "../utils/GameUtils";
+import { games, visibleGames } from "../utils/GameUtils";
+
+// ---- When the provider holds a socket. Signed-in visitors connect on a game page (the routes
+//      app/[game]/page.tsx serves) and anywhere they are in a room, a search or a friend-room
+//      request, or may still resume one (the resume marker below). Every other page opens none;
+//      readyOnline() still connects on demand for Play 1v1 from anywhere. ----
+const GAME_PATHS = new Set(visibleGames.filter((g) => g.id !== "coming-soon").map((g) => g.urlPath));
+
+// A timestamp in localStorage while a room or match is live (re-stamped when the page is hidden or
+// unloaded), removed when the player is back to idle. A reload or a cold start on any page within
+// the relay's lobby grace (LOBBY_GRACE_MS, 5 min, MP-7) reconnects so resumeMatch can bring them back.
+const RESUME_KEY = "mp:resumeAt";
+const RESUME_FRESH_MS = 6 * 60 * 1000;
+
+function stampResumeMarker(): void {
+  try { localStorage.setItem(RESUME_KEY, String(Date.now())); } catch { /* storage unavailable */ }
+}
+function clearResumeMarker(): void {
+  try { localStorage.removeItem(RESUME_KEY); } catch { /* storage unavailable */ }
+}
+/** How long the resume marker stays fresh, in ms (0 = none or stale). */
+function resumeMarkerLeftMs(): number {
+  try {
+    const at = Number(localStorage.getItem(RESUME_KEY));
+    const left = RESUME_FRESH_MS - (Date.now() - at);
+    return at > 0 && left > 0 ? left : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** The one rule for whether this visitor should hold a socket connection right now. */
+function socketWanted({ signedIn, pathname, phase, pending, resumable }: {
+  signedIn: boolean;
+  pathname: string | null;
+  phase: Phase;
+  /** A friend-room create/join request is on its way (phase is still idle). */
+  pending: boolean;
+  /** A fresh resume marker: the player may still have a room to come back to. */
+  resumable: boolean;
+}): boolean {
+  return signedIn && (GAME_PATHS.has(pathname ?? "") || phase !== "idle" || pending || resumable);
+}
 
 type Phase = "idle" | "searching" | "lobby" | "intro" | "playing" | "waiting" | "results" | "ended";
 type Outcome = "win" | "loss" | "tie";
@@ -511,17 +553,64 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const identify = () => { void identifyNow(); };
-    identify();
+    // Announce now only on a live connection: an emit on a closed socket is buffered and would go
+    // out again next to the `connect` listener's own identify.
+    if (socket.connected) identify();
     socket.on("connect", identify);
     return () => { socket.off("connect", identify); };
   }, [user?.id, identifyNow]);
 
-  // ---- Connection: only signed-in visitors can play online, so only they hold a socket. ----
+  // ---- Resume marker: stamped while a room or match is live (and when the page is hidden or
+  //      unloaded), cleared when the player returns to idle. Initial state is idle, so only a
+  //      return from a live phase clears it: a reload mid-match keeps it for the reconnect. ----
+  const prevPhaseRef = useRef<Phase>(mp.phase);
+  useEffect(() => {
+    const prev = prevPhaseRef.current;
+    prevPhaseRef.current = mp.phase;
+    if (mp.phase === "idle") {
+      if (prev !== "idle") clearResumeMarker();
+      return;
+    }
+    stampResumeMarker();
+    const onHide = () => { if (document.visibilityState === "hidden") stampResumeMarker(); };
+    window.addEventListener("pagehide", stampResumeMarker);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("pagehide", stampResumeMarker);
+      document.removeEventListener("visibilitychange", onHide);
+    };
+  }, [mp.phase]);
+
+  // Read at call time (effects and event listeners), so the rule sees the latest route and phase.
+  const pathRef = useRef(pathname);
+  pathRef.current = pathname;
+  const isSocketWanted = useCallback((): boolean => socketWanted({
+    signedIn: Boolean(userRef.current?.id),
+    pathname: pathRef.current,
+    phase: mpRef.current.phase,
+    pending: mpRef.current.friendPending !== null,
+    resumable: resumeMarkerLeftMs() > 0,
+  }), []);
+
+  // ---- Connection: only signed-in visitors can play online, so only they hold a socket, and only
+  //      where it is needed (socketWanted above). ----
   useEffect(() => {
     if (!socketConfigured) return;
-    if (user?.id) socket.connect();
-    else socket.disconnect();
-  }, [user?.id]);
+    const check = () => {
+      if (isSocketWanted()) {
+        if (!socket.connected) socket.connect();
+      } else if (socket.active) {
+        socket.disconnect(); // connected, connecting or reconnecting: close it
+      }
+    };
+    check();
+    // Look again once the resume marker goes stale, so a room the relay already closed does not
+    // keep the socket open on a page that otherwise needs none.
+    const left = resumeMarkerLeftMs();
+    if (!left) return;
+    const timer = window.setTimeout(check, left + 1000);
+    return () => window.clearTimeout(timer);
+  }, [user?.id, pathname, mp.phase, mp.friendPending, isSocketWanted]);
 
   // A tab the browser froze or throttled while hidden (Memory/Energy Saver, extensions) misses the
   // server's heartbeat and gets dropped. Reconnect as soon as the player is back (tab shown, window
@@ -529,7 +618,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!socketConfigured || !user?.id) return;
     const revive = () => {
-      if (document.visibilityState === "visible" && !socket.connected) socket.connect();
+      if (document.visibilityState === "visible" && !socket.connected && isSocketWanted()) socket.connect();
     };
     document.addEventListener("visibilitychange", revive);
     window.addEventListener("focus", revive);
@@ -539,7 +628,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("focus", revive);
       window.removeEventListener("online", revive);
     };
-  }, [user?.id]);
+  }, [user?.id, isSocketWanted]);
 
   // ---- Back online while searching: the server dropped us from the queue when the connection
   //      went (a frozen background tab, a network blip) but the screen still says "searching", so

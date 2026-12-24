@@ -20,7 +20,8 @@ export const socketConfigured = Boolean(SOCKET_URL);
 // touches the socket only from effects/handlers, which run in the browser, so
 // the server-side value is never dereferenced.
 // No auto-connect: only signed-in visitors can play online, so MultiplayerProvider
-// connects on sign-in and disconnects on sign-out (guests hold no connection).
+// connects signed-in visitors where online play needs it (socketWanted: game pages, a live or
+// resumable room) and disconnects elsewhere and on sign-out (guests hold no connection).
 const socket: Socket =
   typeof window === "undefined"
     ? (null as unknown as Socket)

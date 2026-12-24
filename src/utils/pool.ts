@@ -84,33 +84,135 @@ async function getVersion(): Promise<string> {
   return versionPromise;
 }
 
-// Drop any cached pools for this game whose version != the current one, so
-// localStorage doesn't grow unbounded as the data is refreshed weekly.
-function pruneOldVersions(gameKey: string, keep: string): void {
-  const prefix = `pool:${gameKey}:`;
-  for (let i = localStorage.length - 1; i >= 0; i--) {
-    const k = localStorage.key(i);
-    if (k && k.startsWith(prefix) && k !== `${prefix}${keep}`) {
-      localStorage.removeItem(k);
-    }
+// Persistent pool cache in IndexedDB: one database, one object store, key "<gameKey>:<version>",
+// value the parsed pool array. IndexedDB has no ~5 MB localStorage quota, so the 4.1 MB
+// players-index fits on Safari too. Every call resolves (null / false / no-op) when IndexedDB is
+// missing (SSR), blocked (private mode, disabled site data) or fails; it never throws or rejects.
+const IDB_NAME = "nba-pool-cache";
+const IDB_STORE = "pools";
+// A stalled open (seen on some Safari versions) must not hold the game back: after this the pool
+// comes from the network and the in-memory cache serves the session.
+const IDB_OPEN_TIMEOUT_MS = 1500;
+let dbPromise: Promise<IDBDatabase | null> | null = null;
+
+function openPoolDb(): Promise<IDBDatabase | null> {
+  if (!dbPromise) {
+    dbPromise = new Promise<IDBDatabase | null>((resolve) => {
+      let settled = false;
+      const settle = (db: IDBDatabase | null) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(db);
+      };
+      const timer = setTimeout(() => settle(null), IDB_OPEN_TIMEOUT_MS);
+      try {
+        if (typeof indexedDB === "undefined") return settle(null);
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          if (!req.result.objectStoreNames.contains(IDB_STORE)) req.result.createObjectStore(IDB_STORE);
+        };
+        req.onsuccess = () => {
+          const db = req.result;
+          if (settled) {
+            db.close(); // opened after the timeout: this session already went on without it
+            return;
+          }
+          // Another tab upgrading the database: let it, and reopen on the next call.
+          db.onversionchange = () => {
+            db.close();
+            dbPromise = null;
+          };
+          settle(db);
+        };
+        req.onerror = () => settle(null);
+        req.onblocked = () => settle(null);
+      } catch {
+        settle(null);
+      }
+    });
   }
+  return dbPromise;
+}
+
+/** One request in its own transaction; resolves its result once the transaction completes, else null. */
+async function idbRequest<T>(
+  mode: IDBTransactionMode,
+  make: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T | null> {
+  const db = await openPoolDb();
+  if (!db) return null;
+  return new Promise<T | null>((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, mode);
+      const req = make(tx.objectStore(IDB_STORE));
+      let result: T | null = null;
+      req.onsuccess = () => {
+        result = req.result;
+      };
+      tx.oncomplete = () => resolve(result);
+      tx.onerror = () => resolve(null);
+      tx.onabort = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function idbGet(key: string): Promise<GameData[] | null> {
+  const value = await idbRequest<unknown>("readonly", (s) => s.get(key));
+  return Array.isArray(value) ? (value as GameData[]) : null;
+}
+
+/** True once the value is durably written. */
+async function idbPut(key: string, value: GameData[]): Promise<boolean> {
+  return (await idbRequest("readwrite", (s) => s.put(value, key))) !== null;
+}
+
+async function idbKeysWithPrefix(prefix: string): Promise<string[]> {
+  const keys = await idbRequest("readonly", (s) => s.getAllKeys(IDBKeyRange.bound(prefix, `${prefix}￿`)));
+  return (keys ?? []).filter((k): k is string => typeof k === "string");
+}
+
+async function idbDelete(key: string): Promise<void> {
+  await idbRequest("readwrite", (s) => s.delete(key));
+}
+
+// Pools used to be cached in localStorage under "pool:<gameKey>:<version>". After the first
+// successful IndexedDB write, drop those copies once so existing users get their quota back.
+let legacyCleared = false;
+function clearLegacyLocalStorage(): void {
+  if (legacyCleared) return;
+  legacyCleared = true;
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith("pool:")) localStorage.removeItem(k);
+    }
+  } catch {
+    // localStorage unavailable: nothing to clean up
+  }
+}
+
+// Drop any cached pools for this game whose version != the current one, so
+// IndexedDB doesn't grow unbounded as the data is refreshed weekly.
+async function pruneOldVersions(gameKey: string, keep: string): Promise<void> {
+  const keys = await idbKeysWithPrefix(`${gameKey}:`);
+  await Promise.all(keys.filter((k) => k !== `${gameKey}:${keep}`).map(idbDelete));
 }
 
 // Return any cached pool for a game (we prune to at most one version). Used as a
 // graceful-staleness fallback when the manifest can't be fetched.
-function cachedPool(gameKey: string): GameData[] | null {
-  const prefix = `pool:${gameKey}:`;
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i);
-    if (k && k.startsWith(prefix)) {
-      try {
-        return JSON.parse(localStorage.getItem(k) as string) as GameData[];
-      } catch {
-        localStorage.removeItem(k);
-      }
-    }
-  }
-  return null;
+async function cachedPool(gameKey: string): Promise<GameData[] | null> {
+  const [key] = await idbKeysWithPrefix(`${gameKey}:`);
+  return key ? idbGet(key) : null;
+}
+
+// Write the fetched pool to IndexedDB, then clean up legacy and outdated copies. Never rejects.
+async function persistPool(gameKey: string, version: string, pool: GameData[]): Promise<void> {
+  if (!(await idbPut(`${gameKey}:${version}`, pool))) return;
+  clearLegacyLocalStorage();
+  await pruneOldVersions(gameKey, version);
 }
 
 async function loadPool(gameKey: string): Promise<GameData[]> {
@@ -119,7 +221,7 @@ async function loadPool(gameKey: string): Promise<GameData[]> {
     version = await getVersion();
   } catch (err) {
     // Manifest unreachable — serve the last cached pool for this game if we have one.
-    const stale = cachedPool(gameKey);
+    const stale = await cachedPool(gameKey);
     if (stale) return stale;
     throw err;
   }
@@ -128,16 +230,10 @@ async function loadPool(gameKey: string): Promise<GameData[]> {
   const inMem = memCache.get(cacheKey);
   if (inMem) return inMem;
 
-  const lsKey = `pool:${cacheKey}`;
-  const stored = localStorage.getItem(lsKey);
+  const stored = await idbGet(cacheKey);
   if (stored) {
-    try {
-      const parsed = JSON.parse(stored) as GameData[];
-      memCache.set(cacheKey, parsed);
-      return parsed;
-    } catch {
-      localStorage.removeItem(lsKey); // drop a corrupt entry and fall through to a refetch
-    }
+    memCache.set(cacheKey, stored);
+    return stored;
   }
 
   const res = await fetch(`${DATA_BASE}/${gameKey}.json`);
@@ -146,12 +242,8 @@ async function loadPool(gameKey: string): Promise<GameData[]> {
   const body = (await res.json()) as GameData[] | { pool?: GameData[] };
   const pool = Array.isArray(body) ? body : body.pool ?? [];
   memCache.set(cacheKey, pool);
-  try {
-    localStorage.setItem(lsKey, JSON.stringify(pool));
-    pruneOldVersions(gameKey, version);
-  } catch {
-    // localStorage quota exceeded / unavailable — the in-memory cache still serves this session.
-  }
+  // Not awaited: the in-memory cache serves this session whether or not the write lands.
+  void persistPool(gameKey, version, pool);
   return pool;
 }
 
@@ -173,7 +265,7 @@ export function sampleN<T>(pool: T[], n: number): T[] {
 }
 
 /**
- * Fetch a game's whole pool once (cached in memory + localStorage, keyed by the
+ * Fetch a game's whole pool once (cached in memory + IndexedDB, keyed by the
  * data version from the static /data/manifest.json) and sample `rounds` items locally
  * (SEEN_POOLS games: unseen ones first, no repeats until the pool is exhausted).
  * The pool is served from the CDN, so each play needs no network round-trip.
