@@ -5,11 +5,15 @@
   "division": "team",
   "title": "board.mjs claim refuses a ticket that is not in To Do",
   "why": "Ready and approved by the owner agent; held only because it changes the pipeline's own rules (board.mjs and the team-run skill). What it does: a second run can no longer take a ticket another run already claimed. It is refused and skips the card. Approve to ship it to dev.",
-  "look": "branch review/board-mjs-claim-refuses-a",
+  "look": "branch review/board-mjs-claim-refuses-a · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/board-mjs-claim-refuses-a",
   "askedAt": "2026-12-24T01:20:41.555Z",
-  "updatedAt": "2026-12-24T01:20:41.555Z",
+  "updatedAt": "2026-12-24T01:20:43.878Z",
   "state": "open",
   "answer": null,
   "priority": "P1",
-  "category": "pipeline"
+  "category": "pipeline",
+  "did": "Plan steps 1-6. (1) scripts/board.test.mjs: two new tests, which failed, alone, before the code change. (2) scripts/board.mjs: cmdClaim checks status !== To Do inside the write callback and throws code REFUSED ('claim refused: <id> is <status>, not To Do') before any put or log; write() exits 1 with that message; header comment names a refused claim under exit 1; no needsOwner/paused check. (3-4, by the other engine) .claude/skills/team-run/SKILL.md: a refused claim skips the card, a resumed card is not claimed again, an approved held card claims before its workspace. (5) docs/team/BOARD.md: a claim entry under Commands. (6) Done when: the second claim on a To Do ticket exits 1 with model text and log unchanged (test passes); claim on a QA and a Done ticket exits 1 (test passes); node --test scripts/board.test.mjs scripts/team/intake.test.mjs: 19 pass, 0 fail, no existing test edited; SKILL.md states the skip and both the resumed and approved held cases (checked by reading its diff); git status lists only the four files.",
+  "open": [],
+  "branch": "review/board-mjs-claim-refuses-a",
+  "rounds": 1
 }
