@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-24T02:33:02.126Z",
+  "updatedAt": "2026-12-24T02:33:36.713Z",
   "divisions": {
     "checks": [
       {
@@ -1064,6 +1064,46 @@
     ],
     "team": [
       {
+        "id": "team-20261224T0106Z",
+        "division": "team",
+        "name": "team-run",
+        "startedAt": "2026-12-24T01:06:00.000Z",
+        "finishedAt": "2026-12-24T02:33:36.000Z",
+        "status": "partial",
+        "summary": "1 shipped to dev, 2 held for the owner, 1 failed at QA (all-games change hits the gate's time limit and hidden-game 404s), 12 left in To Do.",
+        "counts": {
+          "shipped": 1,
+          "held": 2,
+          "failed": 1,
+          "leftTodo": 12
+        },
+        "items": [
+          {
+            "title": "Performance: player index out of localStorage, preconnect, socket only on game pages, small rail thumbnails",
+            "result": "shipped",
+            "ref": "t-20261207-performance-player-index-out-of"
+          },
+          {
+            "title": "board.mjs claim refuses a ticket that is not in To Do",
+            "result": "held",
+            "ref": "t-20261223-board-mjs-claim-refuses-a-ticket-that"
+          },
+          {
+            "title": "Releases are collected: approved work waits on dev until the owner releases it",
+            "result": "held",
+            "ref": "t-20261223-releases-are-collected-approved-work"
+          },
+          {
+            "title": "Keyboard: focus is lost when Confirm or a choice button disables itself",
+            "result": "failed",
+            "ref": "t-20261207-keyboard-focus-is-lost-when-confirm-or"
+          }
+        ],
+        "needsOwner": 17,
+        "url": null,
+        "notes": []
+      },
+      {
         "id": "team-20261223T1426Z",
         "division": "team",
         "name": "team-run",
@@ -1990,31 +2030,6 @@
             "text": "setup script missing: deps installed in-run; symlinked node_modules breaks the Turbopack build in worktrees, so use a real npm ci per worktree"
           }
         ]
-      },
-      {
-        "id": "team-20261215T0906Z",
-        "division": "team",
-        "name": "team-run",
-        "startedAt": "2026-12-15T09:06:27.000Z",
-        "finishedAt": "2026-12-15T10:31:43.188Z",
-        "status": "ok",
-        "summary": "Team run: 1 card held for the owner (Instagram Reels generator), 4 left in To Do.",
-        "counts": {
-          "shipped": 0,
-          "held": 1,
-          "failed": 0,
-          "leftTodo": 4
-        },
-        "items": [
-          {
-            "title": "Instagram Reels: weekly drafts rendered from code templates",
-            "result": "held",
-            "ref": "t-20261208-instagram-reels-weekly-drafts-rendered"
-          }
-        ],
-        "needsOwner": 29,
-        "url": null,
-        "notes": []
       }
     ],
     "testers": [
