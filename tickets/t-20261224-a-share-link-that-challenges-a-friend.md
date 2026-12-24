@@ -7,14 +7,14 @@ category: "fullstack"
 difficulty: ""
 target: "dev"
 source: "marketing proposal P-11"
-needsOwner: false
+needsOwner: true
 paused: false
 attempts: 0
 branch: ""
 commit: ""
 model: ""
 createdAt: "2026-12-24T01:09:50.091Z"
-updatedAt: "2026-12-24T01:09:50.091Z"
+updatedAt: "2026-12-24T01:10:27.417Z"
 doneAt: ""
 ---
 ## Goal
