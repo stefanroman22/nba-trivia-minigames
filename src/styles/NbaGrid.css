@@ -10,7 +10,6 @@
    the Finish button while pinning the status label to the shell border. */
 
 /* ---- states ---- */
-.ng-state { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .ng-state-msg { font-size: 14px; color: var(--muted); text-align: center; line-height: 1.5; }
 
 /* ---- status row content (lives in <GameFrame.Status>) ---- */
@@ -24,9 +23,6 @@
 .ng-meter-num { font-size: 12.5px; color: var(--muted); font-weight: 700; }
 .ng-meter.is-low .ng-meter-num { color: var(--bad); }
 .ng-solved { font-size: 13px; color: var(--brand); font-weight: 700; }
-
-/* the score itself is <GameFrame.Score>; this is only its "out of" suffix */
-.ng-score-max { font-size: 12.5px; color: var(--muted); font-weight: 600; }
 
 /* ---- board ---- */
 .ng-board {
@@ -56,14 +52,15 @@
 }
 
 .ng-cell {
+  container-type: inline-size;   /* .ng-cell-name sizes against it */
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 1px;
   text-align: center;
   min-height: 44px;
-  padding: 4px 3px;
+  padding: 0 3px;   /* mark + a three-line name fit the row's height */
   min-width: 0;
   font-family: inherit;
   color: var(--muted);
@@ -94,25 +91,29 @@
 
 .ng-cell-plus { font-size: clamp(16px, 2.4dvh, 20px); color: var(--muted); line-height: 1; }
 .ng-cell:hover:not(.is-solved):not(.is-missed) .ng-cell-plus { color: var(--brand); }
-.ng-check { width: clamp(12px, 1.8dvh, 15px); height: clamp(12px, 1.8dvh, 15px); color: var(--brand); flex: none; }
+/* The check, then the pick share: one fixed-height row, so the swap moves nothing. */
+.ng-cell-mark { display: flex; align-items: center; justify-content: center; height: clamp(12px, 1.8dvh, 15px); flex: none; }
+.ng-cell-pct { display: block; font-size: 11px; line-height: 1; font-weight: 700; color: var(--brand); }
+.ng-check { display: block; width: clamp(12px, 1.8dvh, 15px); height: clamp(12px, 1.8dvh, 15px); color: var(--brand); flex: none; }
 .ng-cell-name {
   display: -webkit-box;
   -webkit-line-clamp: 3;
   line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: clamp(8.5px, 1.35dvh, 10.5px);
+  /* Smaller only when the longest part of the name (--ng-part letters; 0.4em each + 2.7em covers every
+     name in the player list) would not fit the cell: a name breaks at spaces and hyphens, never inside a word. */
+  font-size: min(clamp(8.5px, 1.35dvh, 10.5px), calc(100cqi / (var(--ng-part, 1) * 0.4 + 2.7)));
   line-height: 1.08;
   font-weight: 700;
   word-break: break-word;
 }
 
-/* ---- bottom region (dock / hint / summary) — stable min-height, no shift.
-   flex:1 + overflow-y:auto (Rule 4.1): this is the fill/scroll child so the
-   board never gets pinned to the top with a dead gap before Exit. width:100%
-   because <GameFrame.Action> centres its children rather than stretching them. */
-/* Sizes to its content — it holds a hint line + a button, not a scroll region.
-   `flex:1 + overflow-y:auto` here is what produced the dead space. */
+/* ---- bottom region (dock / hint, then <EndSequence>'s loader and score) ----
+   The slot keeps the dock's height (hint line 18 + gap 8 + field 44) in every state of play, so
+   opening or closing a cell never resizes the stage (Rule 6.2). width:100% because
+   <GameFrame.Action> centres its children rather than stretching them. */
+.gf:has(.ng-board) .endseq { min-height: 70px; align-items: center; }
 .ng-bottom {
   width: 100%;
   display: flex;
@@ -149,27 +150,30 @@
 /* align-items:center so the shared GameFrame.InputRow (max-width 440px) centres
    under the hint instead of hugging the left edge. */
 .ng-dock { display: flex; flex-direction: column; align-items: center; gap: 8px; justify-content: center; }
-.ng-dock-hint { font-size: 12px; color: var(--text); text-align: center; font-weight: 600; }
+.ng-dock-hint { font-size: 12px; line-height: 18px; color: var(--text); text-align: center; font-weight: 600; }
 .ng-dock-hint .ng-x { color: var(--brand); }
 /* the guess row now comes from GameFrame.InputRow (ui.css .gf-inputrow) */
 
-.ng-detail {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: center;
-  gap: 4px;
-  text-align: center;
-}
+/* The tapped cell's detail, above the score. The slot keeps one height for every cell: three
+   lines, plus one on a phone, where the example names can wrap. */
+.ng-detail-slot { width: 100%; min-height: 48px; margin-bottom: 8px; text-align: center; line-height: 16px; }
+.ng-detail { width: 100%; }
+.ng-detail > span { display: block; }
 .ng-detail-head { font-size: 11.5px; font-weight: 700; color: var(--text); }
-.ng-detail-pick { font-size: 11.5px; color: var(--muted); }
-.ng-detail-pick .ng-pick { color: var(--good); font-weight: 700; }
-.ng-detail-pick .ng-miss { color: var(--muted); font-style: italic; }
-.ng-detail-ex { font-size: 10.5px; color: var(--muted); line-height: 1.25; }
-.ng-detail-rarity { font-size: 10.5px; color: var(--text); margin-bottom: 2px; }
-.ng-detail-rarity .tnum { color: var(--brand); font-weight: 700; }
-.ng-detail-actions { display: flex; gap: 10px; justify-content: center; margin-top: 2px; }
+.ng-detail-pick { min-height: 16px; font-size: 11.5px; color: var(--muted); }   /* kept when there is no share to show */
+.ng-detail-pick .ng-miss { font-style: italic; }
+.ng-detail-ex { font-size: 10.5px; color: var(--muted); }
+
+/* 4px under the score, like the daily games' streak line (ui.css .dstreak-end). */
+.ng-rarity-total { margin-top: -8px; font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.ng-rarity-total .tnum { color: var(--text); font-weight: 700; }
 
 @media (max-width: 480px) {
   .ng-board { gap: 4px; }
+  .ng-detail-slot { min-height: 64px; }
+  /* The height of the end state less the Close game link that leaves with it, so the stage is as tall in
+     play as at the end and the page below it settles where it was (CLS). */
+  .gf:has(.ng-board) .endseq { min-height: 127px; }
+  /* No rarity total (the tally did not load): its line, 19.5 - 8 + the panel's 12 gap, stays reserved. */
+  .ng-detail-slot + .scorepanel:not(:has(.ng-rarity-total)) .scorepanel-line { margin-bottom: 23.5px; }
 }

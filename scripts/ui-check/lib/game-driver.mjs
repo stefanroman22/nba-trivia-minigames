@@ -748,7 +748,8 @@ export async function afterEnd(audit, adapter, { closeFromEnd = false } = {}) {
       return { ended: !!document.querySelector('.playing-wrap .scorepanel, .playing-wrap .scorepanel-actions'), label: t ? t.textContent.replace(/\s+/g, ' ').trim() : null };
     });
     // Only a round counter ("ROUND 2/5") can say which round it is; games without one just must not show an end state.
-    if (r.ended || (r.label && /\d\s*\/\s*\d/.test(r.label) && !/\b1\s*\//.test(r.label))) {
+    // Rounds start at 1, so "0/9" is a progress count (NBA Grid's solved cells), not a round.
+    if (r.ended || (r.label && /(^|\D)0*[1-9]\d*\s*\/\s*\d/.test(r.label) && !/\b1\s*\//.test(r.label))) {
       audit.violation('replay', { selector: '.playing-wrap', measured: `after Play again: ${JSON.stringify(r)}`, expected: 'a fresh game at round 1' });
     }
     await page.waitForTimeout(800);

@@ -680,6 +680,7 @@ Deliberate and reviewed — do not "fix" these. A game may break a rule only wit
 | Starting Five, Who Are Ya, TicTacToe, Contexto | a perfect game above the 100–200 aim (300 / 250 / 300 / 350) | 9.1 | owner-set values, progression spec §1 "Amended 2026-10-18" | 2026-10-20 |
 | Career Path | no `loader` beat (`input → score`); result line in `Status`, career/answer toggle in `Prompt`, actions alone in `Action` | 7.3 | the reveal is player-driven, so nothing is calculated; the owner's bound is that no button waits more than 400 ms; every slot keeps its play-time height (Rule 6.2) | 2026-10 |
 | Heatmap | `.endseq` min-height 100 px (`.gf:has(.hm-controls)`); Give up on its own line under the input row | 6.2, 4.8 | its Give up + input row is taller than the default end slot; same pattern as Contexto | 2026-10 |
+| NBA Grid | `.endseq` min-height 70 px, 127 px up to 480 px wide (`.gf:has(.ng-board)`) | 6.2 | its hint and input dock share one height; on phones the stage is as tall in play as at the end, so the page below it settles where it was | 2026-12-25 |
 | SuperDraft | bespoke `.sd-result` panel | 8.1 | it has a Share action with no shared equivalent; it ends in place, so there is one end screen | ≤ 2026-10 |
 | Imposter | custom explainer screen | 2.1 | multiplayer-only rules screen inside the room, not the shell idle | ≤ 2026-10 |
 | Wordle, Contexto | `ScorePanel` without Play again | 7.3 | once per day solo: a replay POSTs `daily-play` and hits the 423 lock | 2026-10 |

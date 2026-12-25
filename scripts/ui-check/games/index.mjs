@@ -53,6 +53,7 @@ import whoAreYa from './who-are-ya.mjs';
 import wordle from './wordle.mjs';
 import contexto from './contexto.mjs';
 import tictactoe from './tictactoe.mjs';
+import nbaGrid from './nba-grid.mjs';
 
 export const ADAPTERS = {
   'series-winner': seriesWinner,
@@ -66,6 +67,7 @@ export const ADAPTERS = {
   wordle,
   contexto,
   tictactoe,
+  'nba-grid': nbaGrid,
 };
 
 /** The adapter for a catalogue id, or null when none exists yet. */

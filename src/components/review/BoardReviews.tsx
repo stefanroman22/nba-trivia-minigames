@@ -1,5 +1,6 @@
 // Answer reviews for the board and mystery-player games. Each one redraws the game's own board
 // (its exported pieces and CSS classes) read-only, with the answers filled in.
+import type { CSSProperties } from "react";
 import TeamBadge from "../ui/TeamBadge";
 import TeamNameGradient from "../ui/TeamNameGradient";
 import PlayerPhoto from "../ui/PlayerPhoto";
@@ -11,6 +12,7 @@ import { RevealHeadshot, stintYears } from "../../Game Renderers/CareerPath";
 import { WayaRowBody } from "../../Game Renderers/WhoAreYa";
 import { rankColor } from "../../Game Renderers/Contexto";
 import { ImposterReveal } from "../../Game Renderers/ImposterGame";
+import { longestPart } from "../../utils/nameFit";
 import { teamNickname } from "../../utils/teamBadge";
 import { ReviewPick, ReviewRound, ReviewSummary } from "./ReviewParts";
 import type { AnswerReview } from "../../types/review";
@@ -202,9 +204,11 @@ export function NbaGridReview({ review }: { review: Of<"nba-grid"> }) {
                   aria-label={`${rowLabel} and ${review.cols[c]}: ${cell.pick ?? (cell.examples[0] ? `e.g. ${cell.examples[0]}` : "no answer")}`}
                 >
                   {cell.pick ? (
-                    <>{CHECK}<span className="ng-cell-name">{cell.pick}</span></>
+                    <>{CHECK}<span className="ng-cell-name" style={{ "--ng-part": longestPart(cell.pick) } as CSSProperties}>{cell.pick}</span></>
                   ) : (
-                    <span className="ar-example">{cell.examples[0] ? `e.g. ${cell.examples[0]}` : "—"}</span>
+                    <span className="ar-example" style={{ "--ng-part": longestPart(cell.examples[0] ?? "") } as CSSProperties}>
+                      {cell.examples[0] ? `e.g. ${cell.examples[0]}` : "—"}
+                    </span>
                   )}
                 </div>
               );
