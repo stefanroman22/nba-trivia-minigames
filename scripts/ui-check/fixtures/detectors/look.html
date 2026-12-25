@@ -9,6 +9,9 @@ button{height:48px;padding:0 12px;font:inherit}
 <section id="bad-covered-part"><button style="width:200px">Confirm</button><div style="position:absolute;left:150px;top:0;width:80px;height:48px;background:#c33"></div></section>
 <section id="good-covered-part"><button style="width:200px">Confirm</button><div style="position:absolute;left:210px;top:0;width:80px;height:48px;background:#c33"></div></section>
 <section id="bad-text-covered"><p style="margin:0">A line of text that is covered</p><div style="position:absolute;left:60px;top:0;width:120px;height:24px;background:#c33"></div></section>
+<style>.reach { position:absolute;left:2px;top:30px;width:20px;height:20px;background:#555;border:0;padding:0 } .reach::after { content:"";position:absolute;inset:-28px } .reach.is-drawn::after { background:#c33 }</style>
+<section id="bad-text-covered-after"><p style="margin:0">A line of text under a drawn after</p><button class="reach is-drawn" aria-label="More"></button></section>
+<section id="good-text-covered-after"><p style="margin:0">A line of text under a tap area</p><button class="reach" aria-label="More"></button></section>
 <section id="good-text-covered"><p style="margin:0">A line of text that is free</p><div style="position:absolute;left:60px;top:30px;width:120px;height:24px;background:#c33"></div></section>
 <section id="bad-text-over-text"><p style="margin:0">Your score 50</p><p style="margin:-14px 0 0">Report a problem</p></section>
 <section id="good-text-over-text"><p style="margin:0">Your score 50</p><p style="margin:0">Report a problem</p></section>

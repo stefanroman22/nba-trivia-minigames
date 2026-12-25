@@ -14,7 +14,7 @@ const open = (audit, name) => audit.goto(pathToFileURL(path.join(FX, name)).href
 const rulesOf = (vs) => [...new Set(vs.map((v) => v.rule))];
 
 /** Rule → its sections in look.html, when they are not named after the rule. */
-const SECTIONS = { 'row-uneven': ['row-uneven', 'row-parts'] };
+const SECTIONS = { 'row-uneven': ['row-uneven', 'row-parts'], 'text-covered': ['text-covered', 'text-covered-after'] };
 
 test('[ST-LOOK] every look rule fires on its deliberate mistake and is quiet on the good version', async ({ audit }) => {
   await open(audit, 'look.html');

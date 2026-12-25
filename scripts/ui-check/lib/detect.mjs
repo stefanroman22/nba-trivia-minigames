@@ -264,8 +264,15 @@ export function coverScan({ roots, texts, ignored = () => false, layersOnly = fa
       if (x < 0 || x > vw || y < 0 || y > vh) continue;
       const hit = document.elementFromPoint(x, y);
       if (allowed(hit, el, x, y)) continue;
-      let solid = false; // the hit itself, or the box it sits in, hides what is under it
-      for (let p = hit; p && !p.contains(el); p = p.parentElement) if (paints(p) > 0.5) { solid = true; break; }
+      // The hit itself, or the box it sits in, hides what is under it. A tap area (an empty, unpainted ::after that reaches
+      // past its button) takes the tap there but hides nothing.
+      const drawnAt = (p) => {
+        const b = p.getBoundingClientRect();
+        if (x >= b.left && x <= b.right && y >= b.top && y <= b.bottom) return paints(p) > 0.5;
+        return ['::before', '::after'].some((q) => { const cs = getComputedStyle(p, q); return cs.content !== 'none' && (alphaOf(cs.backgroundColor) > 0.5 || cs.backgroundImage !== 'none' || !/^"\s*"$/.test(cs.content)); });
+      };
+      let solid = false;
+      for (let p = hit; p && !p.contains(el); p = p.parentElement) if (drawnAt(p)) { solid = true; break; }
       if (!solid) continue;
       bad++; by ||= hit;
     }
