@@ -5,11 +5,15 @@
   "division": "team",
   "title": "Small follow-ups from the 2026-12-07 review (batch)",
   "why": "Can this batch ship, including the new guest limit for the daily games? Each guest device gets 20 tries an hour per daily game, and one address (a school, a mobile carrier) gets 120 an hour per game for guests whose device is known; today everyone behind one address shares 20. Options: (a) yes, ship all of it (my recommendation; no paid service is added); (b) ship only the game changes and leave the guest limit and the cache setting as they are now; (c) ship it with another number per address, and tell me which.",
-  "look": "branch review/small-follow-ups-from-the",
+  "look": "branch review/small-follow-ups-from-the · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/small-follow-ups-from-the",
   "askedAt": "2026-12-25T10:10:02.227Z",
-  "updatedAt": "2026-12-25T10:10:02.227Z",
+  "updatedAt": "2026-12-25T10:10:04.353Z",
   "state": "open",
   "answer": null,
   "priority": "P2",
-  "category": "fullstack"
+  "category": "fullstack",
+  "did": "Repeat guess costs nothing and shows the neutral 'Already tried': Starting Five (judgeGuess + tried set, one popup timer), Wordle (one feedback timer) and NBA Grid (per cell). Guest daily-play throttle keyed by hashed device id (20/hour) under a per-IP ceiling (120/hour per game); account or IP otherwise. Unknown name reads 'Not in our player pool' in Tic-Tac-Toe, NBA Grid, Heatmap, the Tic-Tac-Toe checker and its note. RenderGame passes multiplayer to Who Are Ya and Contexto, which now use !multiplayer for solo; both callers checked (MiniGame passes onClose and no multiplayer, OnlineMatch the reverse). Who Are Ya feedback moved unchanged to src/utils/whoAreYa.ts with a node test; CODE_MAP updated. Changed scripts/ui-check/games/wordle.mjs (not in the design): the driver typed the same wrong word on every miss, which no longer uses a row and failed 16 Wordle checks. Each miss now takes a different word; no assertion or threshold changed. Checks: test:answer-accept 24/24; test:who-are-ya 2/2; trivia.tests.test_daily_gate 21/21; the copy grep returns nothing; one 1500 ms popup timer in StartingFive.tsx. ui-check (dev, all 7 viewports, --only the five game id groups): first run 71 passed, 16 failed (all Wordle, the driver above), 139 skipped; after the driver fix the GM-wordle-* rerun gave 25 passed, 0 failed, exit 0. The other four groups had no failure in the first run and were not rerun (their code did not change since). Played by hand at 390x844 as a guest: the Starting Five flow, the Wordle flow including reload and resume, and the Tic-Tac-Toe unknown name all behaved as written. Not verified: /heatmap answers 404 (hidden game), so the Heatmap half of QA assertion 3 cannot run and its copy is checked by grep only; NBA Grid is hidden, so it is covered by the cellGuessKey node test and by reading; the online Wordle repeat was not played; lint, typecheck, build and the full 'manage.py test users trivia' are left to gate 1. Review fix (major, one address could evict other throttle counters on the database cache tier): settings.py sets MAX_ENTRIES 20,000 on the DatabaseCache tier (was Django's default 300; one address can hold 242 keys an hour), pinned by a test that reads the tier's config in a fresh interpreter without a Postgres server and requires room for 50 such addresses. DailyPlayThrottleTests 9/9 after the fix.",
+  "open": [],
+  "branch": "review/small-follow-ups-from-the",
+  "rounds": 1
 }
