@@ -227,10 +227,9 @@
   .fp-body--lobby > .fp-actions--row ~ .btn-ghost { justify-self: stretch; }
 }
 
-/* Phones: "Match finished" fits the half-width Play 1v1 button (121px at 320). */
-@media (max-width: 480px) {
-  .mp-panel .mp-row > .btn { padding: 0 6px; }
-}
+/* The two choice buttons share the row equally: about 122px each at 320 and in the desktop aside. Their longest
+   label, "Play with a friend", fits inside that without .btn's letter-spacing and with 6px at the sides. */
+.mp-panel .mp-row > .btn { padding: 0 6px; letter-spacing: 0; }
 
 /* ---- Touch: 44px tap areas in the Multiplayer card, same looks (MP-19) ----
    An invisible ::after (measured from inside the 1px border) grows each control into free space around it. */
