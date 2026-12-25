@@ -49,7 +49,7 @@ export function partsInPage(state) {
       put('answer field height', h(field));
       put('answer field text size', fs(field));
       // "Guess the player…" and "Guess the team…" are one pattern: the noun belongs to the game.
-      if (field.placeholder) put('answer field hint', field.placeholder.replace(/\bthe (player|team|club|answer|winner)\b/i, 'the <noun>'));
+      if (field.placeholder) put('answer field hint', field.placeholder.replace(/\b(?:the|an?) (?:player|team|club|answer|winner)\b/i, 'the <noun>'));
       let host = field.parentElement, btn = null;
       while (host && host !== wrap && !(btn = first('button.btn', host))) host = host.parentElement;
       if (btn) {
