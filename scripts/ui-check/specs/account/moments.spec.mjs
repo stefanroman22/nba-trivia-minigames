@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { test, expect, L } from '../../lib/fixtures.mjs';
 import { LOCAL_LOAD } from '../../lib/guest.mjs';
 import { apiCall, removePhoto } from '../../lib/account.mjs';
-import { swaps } from '../../lib/moments.mjs';
+import { inPage } from '../../lib/detect.mjs';
+import { pointsWritten, swaps } from '../../lib/moments.mjs';
 
 const AVATAR = fileURLToPath(new URL('../../fixtures/upload/avatar.png', import.meta.url));
 
@@ -30,6 +31,32 @@ test.describe(() => {
     } finally {
       await removePhoto(audit, request, session.username);
     }
+    await audit.done();
+  });
+});
+
+test.describe('in a Dutch browser', () => {
+  test.use({ locale: 'nl-NL' });
+  test.skip(({ vpId }) => !['phone-390', 'desktop-1366'].includes(vpId), 'one phone and one computer size');
+  test('[AC-POINTS-01] points read the same everywhere ("12,345"), whatever the language of the browser', async ({ page, audit }) => {
+    test.setTimeout(60_000);
+    const VALUE = 12_345;
+    const raise = (x) => { if (Array.isArray(x)) x.forEach(raise); else if (x && typeof x === 'object') for (const k of Object.keys(x)) { if (k === 'points' && typeof x[k] === 'number') x[k] = VALUE; else raise(x[k]); } return x; };
+    await page.route(/\/api\/(me|leaderboard[^?]*)\/?(\?|$)/, async (route) => {
+      if (route.request().method() !== 'GET') { await route.fallback(); return; }
+      const res = await route.fetch();
+      await route.fulfill({ response: res, json: raise(await res.json().catch(() => ({}))) });
+    });
+    for (const [path, waitFor] of [['/', '#leaderboard .lb-card'], ['/profile', 'section.ps-hero']]) {
+      await audit.goto(path, { waitFor });
+      await page.waitForTimeout(1500); // numbers that count up
+      if (path === '/') await L(page, 'common.navUserChip').click().then(() => page.waitForTimeout(500));
+      const { good, bad } = await page.evaluate(inPage(pointsWritten, { value: VALUE }));
+      expect(good + bad.length, `the raised points show on ${path}`).toBeGreaterThan(0);
+      for (const at of new Map(bad.map((b) => [b.selector, b])).values()) audit.violation('points-format', { selector: at.selector, measured: `"${at.written}"`, expected: '"12,345", as in the games list' });
+      await audit.shot(path === '/' ? 'home' : 'profile');
+    }
+    await audit.console({ allow: LOCAL_LOAD });
     await audit.done();
   });
 });

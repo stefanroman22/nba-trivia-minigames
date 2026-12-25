@@ -159,7 +159,10 @@ const once = (page, rule, v) => {
   flagged.get(audit).add(rule);
   audit.violation(rule, v);
 };
-const LIST = '[role="listbox"]';
+export const LIST = '[role="listbox"]';
+const left = new WeakSet();
+/** From now on typeAndConfirm leaves an open list alone on this page instead of closing it for the next step. */
+export const leaveList = (page) => left.add(page);
 
 /**
  * Type a guess and press the submit button the way a person does: tap the field, type, tap the button, and never press
@@ -196,7 +199,7 @@ export async function typeAndConfirm(page, text, { input = L(page, 'games.comboI
   const closed = await list.waitFor({ state: 'hidden', timeout: 700 }).then(() => true, () => false);
   if (closed) return;
   once(page, 'list-stays-open', { selector: LIST, measured: 'the suggestion list is still open 700 ms after the guess was submitted', expected: 'the list closes on submit' });
-  await input.press('Escape', { timeout: 1000 }).catch(() => {});
+  if (!left.has(page)) await input.press('Escape', { timeout: 1000 }).catch(() => {});
 }
 
 /** RegExp matching exactly `text` (trimmed), for Playwright `hasText`. */

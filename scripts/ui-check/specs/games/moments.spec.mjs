@@ -2,7 +2,8 @@
 import { test, expect } from '../../lib/fixtures.mjs';
 import { adapterFor } from '../../games/index.mjs';
 import { newCtx, playTurns, realUserAgent, startGame } from '../../lib/game-driver.mjs';
-import { colourRead, colourStart, liveOnes, offCentre, tooEarly } from '../../lib/moments.mjs';
+import { leaveList, LIST } from '../../games/helpers.mjs';
+import { colourRead, colourStart, liveOnes, offCentre, overlap, tooEarly } from '../../lib/moments.mjs';
 import { inPage } from '../../lib/detect.mjs';
 
 test.use({ persona: 'guest', userAgent: realUserAgent });
@@ -33,6 +34,31 @@ test.describe(() => {
             await audit.shot(`${id}-reveal-${right ? 'right' : 'wrong'}`);
           } });
           await expect.poll(() => page.evaluate(liveOnes, [FIELD]), { message: `${id}: the field is on again in the next round`, timeout: 5000 }).toEqual([FIELD]);
+        }
+      });
+    }
+    await audit.done();
+  });
+
+  test('[GM-LIST-01] a wrong answer: the suggestion list does not lie on the message and is gone in the next round', async ({ page, audit, cap, fiber, vp }) => {
+    test.setTimeout(300_000);
+    leaveList(page);
+    for (const id of ['tictactoe', 'name-logo', 'guess-mvps', 'starting-five', 'fan-favorites', 'career-path', 'who-are-ya', 'contexto']) {
+      await test.step(id, async () => {
+        const adapter = adapterFor(id);
+        await audit.goto(adapter.path, { waitFor: '.stage-col .idle' });
+        await startGame(page);
+        let hit = null;
+        await playTurns(page, adapter, newCtx({ cap, fiber, vp, audit: null }, 'wrong'), { plan: () => false, stopAfter: 1, onFirstFeedback: async () => {
+          await page.waitForTimeout(300);
+          hit = await page.evaluate(overlap, { part: '.feedback-slot > *', other: LIST });
+          await audit.shot(`${id}-wrong`);
+        } });
+        if (hit > 0.05) audit.violation('message-covered', { selector: LIST, measured: `${id}: the list lies on ${Math.round(hit * 100)}% of the message after a wrong answer`, expected: 'the message is free' });
+        await page.waitForTimeout(400);
+        if (await page.locator(LIST).filter({ visible: true }).count()) {
+          audit.violation('list-next-round', { selector: LIST, measured: `${id}: the list of the last guess is still open when the player can go on`, expected: 'closed on submit' });
+          await audit.shot(`${id}-next`);
         }
       });
     }

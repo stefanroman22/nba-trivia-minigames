@@ -561,7 +561,7 @@ count. `ScoreLine`/`ScorePanel` enforces it: `label` renders only when `won` is 
 suite flags `loss-label`. With nothing to say, pass no `label` at all (Rule 4.2a).
 
 **Why:** the board already shows the count; repeating it competes with the reveal.
-**Check:** `loss-label` in ui-check; read the `ScorePanel`/`ScoreLine` props and the result copy for digits or loss words.
+**Check:** `loss-label` and `end-colour` in ui-check; read the `ScorePanel`/`ScoreLine` props and the result copy for digits or loss words.
 
 ### RULE 7.2 — Never animate a reveal the player has already earned
 The end-of-game stagger applies only to answers the player never got; solved items are already face
@@ -697,7 +697,8 @@ It opens where there is room (above the field when the keyboard takes the space 
 suggestion, never covers the submit button, and closes when the guess is submitted.
 
 **Why:** with the keyboard open, eight games showed no suggestion at all, and the list stayed open over the result.
-**Check:** ui-check `list-out-of-view`, `list-covers`, `list-stays-open` in `GM-<game>-look` at `--vp keyboard-390`.
+**Check:** ui-check `list-out-of-view`, `list-covers`, `list-stays-open` in `GM-<game>-look` at `--vp keyboard-390`;
+`message-covered` and `list-next-round` in `GM-LIST-01`.
 
 ### RULE 11.5 — The answer is shown before anything else moves on
 While the answer is on the screen the field and the submit button are disabled; they come back with the next round. A Wordle

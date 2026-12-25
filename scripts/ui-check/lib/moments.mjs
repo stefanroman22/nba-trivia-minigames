@@ -118,5 +118,42 @@ export const offCentre = ({ part, box }) => {
   return b ? Math.round(Math.abs(mid(p) - mid(b)) * 10) / 10 : null;
 };
 
+/** In page: how much of the shown `part` (0 to 1) lies under or over a shown `other`; null when `part` is not there. */
+export const overlap = ({ part, other }) => {
+  const box = (sel) => [...document.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height);
+  const p = box(part)[0];
+  if (!p) return null;
+  return Math.max(0, ...box(other).map((o) => (Math.max(0, Math.min(p.right, o.right) - Math.max(p.left, o.left)) * Math.max(0, Math.min(p.bottom, o.bottom) - Math.max(p.top, o.top))) / (p.width * p.height)));
+};
+
+/** In page: of the shown `selector` elements, those without any `want` ('green' or 'red') in the text, border and fill colours
+ *  of the element and what is in it (GAME_DESIGN 7.1: got is green, missed is red). Brand orange is neither. */
+export function wrongHue({ selector, want }) {
+  const hue = (c) => {
+    const n = (c.match(/[\d.]+/g) || []).map(Number), [r, g, b] = n;
+    if (n.length < 3 || n[3] === 0 || Math.max(r, g, b) - Math.min(r, g, b) < 60) return null;
+    const mx = Math.max(r, g, b), d = mx - Math.min(r, g, b);
+    const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return (h * 60 + 360) % 360;
+  };
+  const is = { green: (h) => h > 90 && h < 170, red: (h) => h > 340 || h < 12 }[want];
+  return [...document.querySelectorAll(selector)].filter((el) => el.getClientRects().length).filter((el) => {
+    const colours = [el, ...el.querySelectorAll('*')].flatMap((x) => { const s = getComputedStyle(x); return [s.color, parseFloat(s.borderTopWidth) ? s.borderTopColor : '', s.backgroundColor]; });
+    return !colours.map(hue).some((h) => h !== null && is(h));
+  }).length;
+}
+
+/** In page: the ways `value` (a number from 1,000 up) is written, other than "12,345". */
+export function pointsWritten({ value }) {
+  const good = value.toLocaleString('en-US'), any = new RegExp(`(?<!\\d)${String(value).replace(/\B(?=(\d{3})+$)/g, "[.,'’\\s]?")}(?!\\d)`, 'g');
+  const out = [], seen = { good: 0 }, walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walk.nextNode());) {
+    const el = n.parentElement;
+    if (!el || el.closest('script, style, noscript') || !el.getClientRects().length) continue;
+    for (const [m] of n.nodeValue.matchAll(any)) { if (m === good) seen.good++; else out.push({ written: m, selector: cssPath(el) }); }
+  }
+  return { good: seen.good, bad: out };
+}
+
 /** What the side card may not say once the match is over. */
 export const STILL_RUNNING = /in progress|in a match/i;

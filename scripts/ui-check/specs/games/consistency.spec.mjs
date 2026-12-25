@@ -8,7 +8,7 @@ import { newCtx, playTurns, realUserAgent, startGame, waitOver } from '../../lib
 import { capture } from '../../lib/capture.mjs';
 import { fiberReader } from '../../lib/fiber.mjs';
 import { contextOptions } from '../../lib/viewports.mjs';
-import { oddOnes, partsInPage } from '../../lib/consistency.mjs';
+import { oddOnes, partsInPage, pointsIn } from '../../lib/consistency.mjs';
 
 // Logged out, a browser context per game: a guest's daily Wordle and Contexto are keyed by a fresh device id.
 test.use({ persona: 'guest', userAgent: realUserAgent });
@@ -38,7 +38,9 @@ test.describe(() => {
           await measure('playing');
           const ctx = newCtx({ cap, fiber, vp, audit: null }, 'partial');
           const misses = adapter.partialMisses ?? (adapter.lives ? Math.max(1, adapter.lives - 1) : 1);
-          await playTurns(page, adapter, ctx, { plan: (t) => t >= misses, onFirstFeedback: async (right) => { if (!right) { await page.waitForTimeout(250); await measure('wrong'); } } });
+          const { turns } = await playTurns(page, adapter, ctx, { plan: (t) => t >= misses, onFirstFeedback: async (right) => { if (!right) { await page.waitForTimeout(250); await measure('wrong'); } } });
+          const right = turns.filter((t) => t.correct).map((t) => pointsIn(t.feedback && t.feedback.text)).find(Boolean);
+          if (right) parts['right answer: how the points are written'] = right;
           await waitOver(page, adapter);
           await page.waitForTimeout(2000); // the score counts up and the buttons fade in
           await measure('end');

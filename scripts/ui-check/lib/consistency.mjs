@@ -13,6 +13,9 @@ export const CONSISTENCY_EXCEPTIONS = [
   { game: 'contexto', part: 'end: buttons', why: 'one player a day, so there is no Play again (same row)' },
 ];
 
+/** "Correct! +20" → "+N": how a right answer's message writes its points; null when it names none. */
+export const pointsIn = (text) => { const m = /\+\d.*$/.exec(String(text || '').trim()); return m ? m[0].replace(/\d[\d.,]*/g, 'N') : null; };
+
 /** Runs in the page. */
 export function partsInPage(state) {
   const out = {};
@@ -77,6 +80,7 @@ export function partsInPage(state) {
     }
     // The points: the biggest number on the end screen (the clock and the round counter are smaller).
     const num = first('.scorepanel-line .tnum', root) || [...root.querySelectorAll('.tnum')].filter(shown).sort((a, b) => fs(b) - fs(a))[0];
+    if (num) put('how the points are written', words(num.closest('.scorepanel-pts') || num.parentElement).replace(/\d[\d.,]*/g, 'N'));
     if (num) put(place ? 'score text size (in place)' : 'score text size (screen of its own)', fs(num));
   }
   return out;

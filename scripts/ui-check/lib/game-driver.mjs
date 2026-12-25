@@ -23,6 +23,7 @@ import { recordFrames, fadeSummary } from './guest.mjs';
 import { mintTokens } from './accounts.mjs';
 import { deleteAccountApi, runDigits } from './account.mjs';
 import { capPool } from '../games/helpers.mjs';
+import { wrongHue } from './moments.mjs';
 import { MODES } from './stack.mjs';
 import { CENTRE_TOL, measureInPage, offCentre } from '../../lib/game-shell.mjs';
 import { activePorts } from '../../check-core/lib/ports.mjs';
@@ -575,6 +576,10 @@ export async function checkEnd(audit, adapter, ctx, { turns, over, sessionLog, l
     }
   } else if (inPlace) {
     audit.violation('answer-hidden', { selector: adapter.id, measured: 'adapter has no endReveal', expected: 'an in-place game\'s adapter checks that the answers stay visible at the end (Rule 7.3)' });
+  }
+  for (const [mark, want] of adapter.endMarks ? [['got', 'green'], ['missed', 'red']] : []) {
+    const n = await page.evaluate(wrongHue, { selector: adapter.endMarks[mark], want });
+    if (n) audit.violation('end-colour', { selector: adapter.endMarks[mark], measured: `${n} answers the player ${mark} without any ${want}`, expected: 'got is green, missed is red (Rule 7.1)' });
   }
   // Rule 6.2: the stage never resized while playing (end-of-game phase change excepted).
   if (resize) {

@@ -4,8 +4,8 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { test, expect } from '../../lib/fixtures.mjs';
 import { LOOK_RULES } from '../../lib/detect-look.mjs';
-import { oddOnes } from '../../lib/consistency.mjs';
-import { STILL_RUNNING, colourRead, colourStart, contrast, glides, liveOnes, offCentre, swaps, tooEarly } from '../../lib/moments.mjs';
+import { oddOnes, pointsIn } from '../../lib/consistency.mjs';
+import { STILL_RUNNING, colourRead, colourStart, contrast, glides, liveOnes, offCentre, overlap, pointsWritten, swaps, tooEarly, wrongHue } from '../../lib/moments.mjs';
 import { inPage } from '../../lib/detect.mjs';
 import { typeAndConfirm } from '../../games/helpers.mjs';
 
@@ -106,5 +106,11 @@ test('[ST-MOMENT] text that snaps in, white on orange, a live field, a key befor
   expect(tooEarly(await page.evaluate(colourRead)).map((r) => r.name)).toEqual(['A']);
   expect(await page.evaluate(offCentre, { part: '#mid', box: '.card' })).toBeLessThanOrEqual(2);
   expect(await page.evaluate(offCentre, { part: '#left', box: '.card' })).toBeGreaterThan(2);
+  expect(await page.evaluate(overlap, { part: '#under', other: '#over' })).toBeGreaterThan(0.4);
+  expect(await page.evaluate(overlap, { part: '#mid', other: '#over' })).toBe(0);
+  for (const [selector, want, n] of [['.got', 'green', 1], ['.missed', 'red', 1]]) expect(await page.evaluate(wrongHue, { selector, want })).toBe(n);
+  const written = await page.evaluate(inPage(pointsWritten, { value: 12345 }));
+  expect([written.good, written.bad.map((b) => b.written)]).toEqual([1, ['12345', '12.345']]);
+  expect(['Correct! +20', '+34 fans said it!', 'It was Kobe'].map(pointsIn)).toEqual(['+N', '+N fans said it!', null]);
   expect(['Private match in progress.', 'In a match', 'Play again or pick a game'].map((t) => STILL_RUNNING.test(t))).toEqual([true, true, false]);
 });

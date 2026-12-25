@@ -6,6 +6,9 @@
 <div id="tiles"><i class="t"></i><i class="t"></i></div><div id="keys"><i class="k"></i><i class="k"></i></div>
 <div class="card"><span id="mid" style="display:inline-block">Counting</span></div><div class="card"><span id="left" style="display:block;width:80px">Counting</span></div>
 <div id="jump" style="height:40px">Jump</div><div id="smooth" style="height:40px;transition:height .3s">Smooth</div>
+<div style="position:relative;height:60px"><p id="under" style="margin:0;height:40px;width:200px">It was Kobe</p><ul id="over" style="position:absolute;top:20px;left:0;margin:0;width:200px;height:40px;background:#222"></ul></div>
+<p class="got" style="color:#2fc762">got</p><p class="got" style="color:#ff6a1a">got</p><p class="missed" style="color:#ff4d4d">missed</p><p class="missed" style="color:#999">missed</p>
+<p>12,345 pts</p><p>12345</p><p>12.345 pts, player 912345</p>
 </main><script>
 for(const id of ['jump','smooth'])document.getElementById(id).onclick=e=>{e.target.style.height='200px'};
 document.querySelector('#snap').onclick=e=>{e.target.textContent='After'};
