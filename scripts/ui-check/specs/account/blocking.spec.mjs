@@ -250,15 +250,28 @@ test.describe('animation waits', () => {
     await openLogin(page, vp);
     await L(page, 'account.loginId').fill(who.username);
     await L(page, 'account.password').fill(who.password);
-    await L(page, 'account.submit').click();
-    await expect(L(page, 'account.successTitle')).toBeVisible({ timeout: 15_000 });
-    // From the moment the success message shows (the server has answered) until the nav avatar can be pressed.
-    const ms = Math.round(await page.evaluate(({ predicate }) => new Promise((resolve, reject) => {
-      const t0 = performance.now();
+    // Watched from inside the page, from before the click: the message is up for less time than Playwright takes between
+    // two looks, so a look from outside could miss it, or start the clock late.
+    await page.evaluate(({ predicate }) => {
       const ok = new Function(`return (${predicate});`);
-      const tick = () => { if (ok()) resolve(performance.now() - t0); else if (performance.now() - t0 > 10000) reject(new Error('never usable')); else requestAnimationFrame(tick); };
-      tick();
-    }), { predicate: interactable('nav.nav3 button.nav3-user') }));
+      const shown = () => { const el = document.querySelector('.modal-panel .auth-success-title'); return !!el && el.getClientRects().length > 0; };
+      window.__loginWait = new Promise((resolve, reject) => {
+        const start = performance.now();
+        let t0 = null;
+        const tick = () => {
+          const now = performance.now();
+          if (t0 === null && shown()) t0 = now;
+          if (t0 !== null && ok()) resolve(now - t0);
+          else if (now - start > 25_000) reject(new Error(t0 === null ? 'the success message never showed' : 'the nav avatar never became usable'));
+          else requestAnimationFrame(tick);
+        };
+        tick();
+      });
+      window.__loginWait.catch(() => {}); // read below
+    }, { predicate: interactable('nav.nav3 button.nav3-user') });
+    await L(page, 'account.submit').click();
+    // From the first frame of the success message (the server has answered) until the nav avatar can be pressed.
+    const ms = Math.round(await page.evaluate(() => window.__loginWait));
     audit.metrics.push({ kind: 'timing', label: 'log in success -> nav avatar usable', value: ms, unit: 'ms', budget: WAIT_MS, route: audit.route });
     if (ms > WAIT_MS) audit.violation('slow-action', { selector: 'log in success -> nav avatar usable', measured: `${ms}ms (success pane hold + modal exit)`, expected: `<= ${WAIT_MS}ms` });
     await audit.console({ allow: [...LOCAL_LOAD, ...HASHING] });
