@@ -40,11 +40,13 @@ test('[MP-LOOK-01] friend room from code to results: what each player needs next
 
   await L(host.page, 'multiplayer.startBtn').click();
   pair.type = 'friend';
-  await both(pair, async (p) => {
-    // "Match found" stays for a few seconds: scan it with long names once its cards are in.
+  // "Match found" stays for a few seconds: scan it with long names once its cards are in, on both at once.
+  await Promise.all([host, joiner].map(async (p) => {
     await waitState(p, 'intro');
     await p.page.waitForTimeout(500);
     await scanLongest(p.audit, LONG.cards, '.stage-inner');
+  }));
+  await both(pair, async (p) => {
     await waitState(p, 'playing', 30_000);
     await expect(L(p.page, 'multiplayer.gameRoot')).toBeVisible({ timeout: 30_000 });
     await p.page.waitForTimeout(900);
