@@ -73,6 +73,7 @@ const popup = (page) => page.evaluate(() => {
 export default {
   id: 'tictactoe',
   path: '/tictactoe',
+  longest: [{ selector: '.playing-wrap .ttt-cell-name', text: 'Shai Gilgeous-Alexander' }],
   online: true,
   lives: null,
   partialMisses: 2, // `partial`: two misses on the board, then the whole board

@@ -5,6 +5,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { test, expect } from '../../lib/fixtures.mjs';
 import { LOOK_RULES } from '../../lib/detect-look.mjs';
 import { oddOnes } from '../../lib/consistency.mjs';
+import { STILL_RUNNING, colourRead, colourStart, contrast, glides, liveOnes, offCentre, swaps, tooEarly } from '../../lib/moments.mjs';
+import { inPage } from '../../lib/detect.mjs';
 import { typeAndConfirm } from '../../games/helpers.mjs';
 
 const FX = fileURLToPath(new URL('../../fixtures/detectors/', import.meta.url));
@@ -82,4 +84,27 @@ test('[ST-SAME] the odd game out is named; 1 px, an approved exception and a par
   rows[2].parts['playing: submit height'] = 40;
   expect(oddOnes(rows, []).map((o) => o.part)).toEqual(['playing: submit label', 'playing: submit height']);
   expect(oddOnes(rows, [{ game: 'd', part: 'playing: submit label', why: 'x' }]).map((o) => o.games)).toEqual([['c']]);
+});
+
+test('[ST-MOMENT] text that snaps in, white on orange, a live field, a key before its tile, a line off the centre; quiet on the same done right', async ({ page, audit }) => {
+  await open(audit, 'moments.html');
+  const count = (rule) => audit.violations.filter((v) => v.rule === rule).length;
+  await swaps(audit, 'fade', 'main', () => page.locator('#fade').click());
+  expect(count('text-snap')).toBe(0);
+  await swaps(audit, 'snap', 'main', () => page.locator('#snap').click());
+  expect(count('text-snap')).toBe(1);
+  await glides(audit, 'smooth', '#smooth', () => page.locator('#smooth').click());
+  expect(count('height-jump')).toBe(0);
+  await glides(audit, 'jump', '#jump', () => page.locator('#jump').click());
+  expect(count('height-jump')).toBe(1);
+  expect((await contrast(audit, '#pale')).map((v) => v.rule)).toEqual(['contrast']);
+  expect(await contrast(audit, '#dark')).toEqual([]);
+  expect(await page.evaluate(liveOnes, ['#on input', '#on button', '#off input', '#off button'])).toEqual(['#on input', '#on button']);
+  await page.evaluate(inPage(colourStart, { tiles: '.t', keys: '.k', pairs: [{ name: 'A', tile: 0, key: 0 }, { name: 'B', tile: 1, key: 1 }] }));
+  await page.locator('#tiles').click();
+  await page.waitForTimeout(1100);
+  expect(tooEarly(await page.evaluate(colourRead)).map((r) => r.name)).toEqual(['A']);
+  expect(await page.evaluate(offCentre, { part: '#mid', box: '.card' })).toBeLessThanOrEqual(2);
+  expect(await page.evaluate(offCentre, { part: '#left', box: '.card' })).toBeGreaterThan(2);
+  expect(['Private match in progress.', 'In a match', 'Play again or pick a game'].map((t) => STILL_RUNNING.test(t))).toEqual([true, true, false]);
 });

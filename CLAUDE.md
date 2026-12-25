@@ -28,7 +28,7 @@ runs Logic Check, then UI check, on `main` and pushes both checkers' cards; thei
 on the branch `checks-state` (never merge it). After a manual skill run: `node scripts/check-core/state.mjs sync`.
 Any UI fix asked for in chat goes through the `frontend-engine` agent and is then proven with the matching
 ui-check checks on every viewport (7 full sizes, plus 5 look sizes for the checks tagged for them: `node scripts/ui-check/run.mjs --only "<ids from scripts/ui-check/CHECKS.md>" --vp all --mode dev`),
-and every changed screen is looked at on five sizes (`node scripts/ui-check/look.mjs --at /<route>`, UI-30 to UI-36);
+and every changed screen is looked at on five sizes (`node scripts/ui-check/look.mjs --at /<route>`, UI-30 to UI-37);
 if it is an existing finding, use `ui-fix <id>` instead (it does both plus review).
 
 ## Show the owner before anything ships (owner, 2026-12-23)

@@ -239,7 +239,7 @@ Dated owner rulings. A ticket that contradicts one is sent back.
 
 **UI**
 - [high] Layout is judged strictly: "UI UX needs to be very good, no overlay, no section unshown, no breakage in pages.
-  Perfect alignment." Rules UI-30 to UI-36, GAME_DESIGN 11.1. No reason given. (owner, 2026-12-25, 18 problem groups the checks had passed)
+  Perfect alignment." Rules UI-30 to UI-37, GAME_DESIGN 11.1. No reason given. (owner, 2026-12-25, 18 problem groups the checks had passed)
 - [high] Every frontend ticket is looked at on various screens before it is finished, by the pipeline and by the
   frontend agent (`scripts/ui-check/look.mjs`, gate 2). (owner, 2026-12-25, asked for a responsive check)
 - [high] Moving between pages is part of the look: where a new page starts, where Back lands, one transition

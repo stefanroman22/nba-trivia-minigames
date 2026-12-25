@@ -358,7 +358,11 @@ export async function checkFeedbackInView(audit, adapter, correct) {
  */
 export async function scanPlaying(audit, adapter) {
   await audit.layout({ scope: 'section.stage-col' });
-  if (!adapter.longest) return;
+  if (adapter.longest) await scanLongest(audit, adapter.longest, 'section.stage-col');
+}
+
+/** The layout scan of `scope` with other texts in it for a moment: `longest` is [{ selector, text }]. */
+export async function scanLongest(audit, longest, scope) {
   const swap = (list) => audit.page.evaluate((items) => items.map(({ selector, text }) => {
     const el = [...document.querySelectorAll(selector)].find((e) => e.getClientRects().length);
     if (!el) return null;
@@ -369,14 +373,14 @@ export async function scanPlaying(audit, adapter) {
     if (best) best.nodeValue = text;
     return was;
   }), list);
-  const was = await swap(adapter.longest);
+  const was = await swap(longest);
   const before = audit.violations.length;
   try {
     await audit.page.waitForTimeout(350); // a box that glides to its new height
-    await audit.layout({ scope: 'section.stage-col', rules: ['overflow-x', 'clipped', 'card-spill', 'text-over-text', 'row-uneven', 'word-broken', 'squeezed'] });
-    for (const v of audit.violations.slice(before)) v.note = `with the longest name, "${adapter.longest[0].text}"${v.note ? `; ${v.note}` : ''}`;
+    await audit.layout({ scope, rules: ['overflow-x', 'clipped', 'card-spill', 'text-over-text', 'row-uneven', 'word-broken', 'squeezed', 'line-gap'] });
+    for (const v of audit.violations.slice(before)) v.note = `with the longest name, "${longest[0].text}"${v.note ? `; ${v.note}` : ''}`;
   } finally {
-    await swap(adapter.longest.map((x, i) => ({ ...x, text: was[i] })).filter((x) => x.text != null));
+    await swap(longest.map((x, i) => ({ ...x, text: was[i] })).filter((x) => x.text != null));
     await audit.page.waitForTimeout(350);
   }
 }
@@ -718,7 +722,7 @@ async function playScenario({ page, audit, cap, fiber, vp }, adapter, scenario, 
   let result = { turns: [], over: false };
   const plan = planFor(adapter, scenario);
   const onFirstFeedback = async (correct) => { await checkFeedbackInView(audit, adapter, correct); await audit.shot('feedback'); };
-  const onSecondTurn = () => audit.layout({ scope: 'section.stage-col' });
+  const onSecondTurn = () => scanPlaying(audit, adapter);
   const added = await audit.motion(async () => {
     if (scenario === 'timeout') {
       // `timeoutAfter` turns first (adapter.timeoutPlan: right?), then the clock runs out.

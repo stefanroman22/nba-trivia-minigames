@@ -708,7 +708,7 @@ pick-one-of-a-list control is `Select` from `src/components/ui` (`src/components
 ## How a screen looks at every size (owner, 2026-12-25)
 
 Stefan's words: "UI UX needs to be very good, no overlay, no section unshown, no breakage in pages. Perfect alignment."
-UI-30 to UI-36 are that wish as rules (numbers 25 to 29 are free). They hold for every page, window and game. One command
+UI-30 to UI-37 are that wish as rules (numbers 25 to 29 are free). They hold for every page, window and game. One command
 measures the ones a script can see, on a running app, at the five hand-over sizes (320×568, 390×664, 844×390, 820×1180,
 1366×657):
 
@@ -788,6 +788,16 @@ a sentence is exempt. Other exceptions are listed with their reason in `scripts/
 one is the owner's decision.
 
 **Check:** `look.mjs` prints no `tap-target-touch`.
+
+## Rule UI-37: A change is seen happening, and says what is true now
+
+- New text, results and labels come in over several frames, and a box glides to its new height (`SwapText`, `AutoHeight`).
+- A button whose request runs shows it within 100 ms and ignores a second tap: Download and Remove photo as much as Save.
+- A card never says something runs that has ended (the side card on online results).
+- Text on a coloured button reads at 4.5:1 or more.
+
+**Check:** `node scripts/ui-check/run.mjs --only G-SWAP-01,AC-SWAP-01,AC-BLOCK-04,AC-LOOK-01,MP-RESULT-02 --vp phone-390,desktop-1366 --mode prod`
+reports no `text-snap`, `height-jump`, `no-busy-state`, `double-submit`, `contrast` or `results`.
 
 ---
 

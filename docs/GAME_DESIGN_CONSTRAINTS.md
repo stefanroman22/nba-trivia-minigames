@@ -50,6 +50,7 @@ without a rendered screenshot. History and rationale for these rules live in `do
 | 11.2 | What the player needs next MUST be on the screen after Play, a wrong answer, the end, Play again and a match start | ui-check `out-of-view` |
 | 11.3 | The same part MUST look and read the same in every game | ui-check `inconsistent` (`GM-SAME-01`) |
 | 11.4 | The suggestion list MUST be on the screen, MUST NOT cover the submit button and MUST close on submit | ui-check `list-out-of-view`, `list-covers`, `list-stays-open` |
+| 11.5 | During the reveal the field and submit MUST be disabled, and a Wordle key MUST NOT be coloured before its tile | ui-check `live-during-reveal`, `key-before-tile`, `off-centre` |
 
 "Review" means the code reviewer checks it by reading; "manual" means a DevTools snippet given in the
 rule. Neither is automated — treat them as the rules most likely to regress.
@@ -666,7 +667,7 @@ With the flag off, `document.querySelectorAll('aside[aria-label="Advertisement"]
 ## 11. Every size, every state, every game the same (owner, 2026-12-25)
 
 His words: "no overlay, no section unshown, no breakage in pages. Perfect alignment", and "we must not have games that are
-not consistent". The rules for pages are UI-30 to UI-36 in `docs/constraints/UI_SHELL_CONSTRAINTS.md`; they hold inside games too.
+not consistent". The rules for pages are UI-30 to UI-37 in `docs/constraints/UI_SHELL_CONSTRAINTS.md`; they hold inside games too.
 
 ### RULE 11.1 — Every state holds at the five hand-over sizes
 Idle, playing, after a right and a wrong answer, the end and Play again, at 320×568, 390×664, 844×390, 820×1180 and
@@ -697,6 +698,15 @@ suggestion, never covers the submit button, and closes when the guess is submitt
 
 **Why:** with the keyboard open, eight games showed no suggestion at all, and the list stayed open over the result.
 **Check:** ui-check `list-out-of-view`, `list-covers`, `list-stays-open` in `GM-<game>-look` at `--vp keyboard-390`.
+
+### RULE 11.5 — The answer is shown before anything else moves on
+While the answer is on the screen the field and the submit button are disabled; they come back with the next round. A Wordle
+key takes its colour only after the tile of that letter has turned. A waiting line ("Counting votes…") sits on the centre
+line of its card, like the text above it.
+
+**Why:** a coloured key gives the word away before the tiles do, and a live field during the reveal takes a guess for a
+round that is over.
+**Check:** ui-check `live-during-reveal` (`GM-REVEAL-01`), `key-before-tile` (`GM-KEYS-01`), `off-centre` (`GM-COUNT-01`).
 
 ---
 

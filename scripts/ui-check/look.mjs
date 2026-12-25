@@ -104,7 +104,7 @@ export async function look({ url, at, sizes, out, clicks = [], play = true }) {
         await driver.playTurns(page, adapter, ctx, { plan: (t) => t >= misses, onFirstFeedback: async (right) => {
           await driver.checkFeedbackInView(audit, adapter, right);
           if (out) await page.screenshot({ path: path.join(out, `${game.id}-${size}-answer.jpg`), type: 'jpeg', quality: 70, scale: 'css' });
-        }, onSecondTurn: () => { collect('answer'); return see('second turn'); } });
+        }, onSecondTurn: () => { collect('answer'); return see('second turn', () => driver.scanPlaying(audit, adapter)); } });
         collect('answer');
         await driver.waitOver(page, adapter);
         await page.waitForTimeout(2000); // the score counts up and the buttons fade in

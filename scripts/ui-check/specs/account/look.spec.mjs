@@ -2,6 +2,7 @@
 // and the profile page with its forms. Read-only: nothing is saved.
 import { test, expect, L } from '../../lib/fixtures.mjs';
 import { LOCAL_LOAD } from '../../lib/guest.mjs';
+import { contrast } from '../../lib/moments.mjs';
 
 /** A friend, a request, a sent request and a blocked player with the longest name the app allows (20 characters), answered
  *  here instead of by the backend: a test account has short names and often no friends at all. */
@@ -10,6 +11,7 @@ const row = (n) => ({ id: `LOOK0${n}`, username: LONG, points: 12_345, rank: 'Ha
 async function longFriends(page) {
   const answer = (body) => (route) => (route.request().method() === 'GET' ? route.fulfill({ json: body, headers: { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true' } }) : route.fallback());
   await page.route('**/friends-overview/', answer({ incoming_requests: [{ request_id: 1, ...row(1) }], outgoing_requests: [{ request_id: 2, ...row(2) }], blocked_users: [row(3)] }));
+  await page.route('**/search-users/**', answer({ results: [{ ...row(6), relationship: 'none' }] }));
   await page.route('**/search-friends/**', answer({ results: [row(4), row(5)], total: 2 }));
 }
 
@@ -30,7 +32,14 @@ test('[AC-LOOK-01] @sizes signed-in landing: layout, a walk down the page, every
       if (name !== 'find') await expect(L(page, 'account.frRows').first()).toContainText(LONG);
       await audit.layout({ scope: '#leaderboard' });
       await audit.shot(`tab-${name}`, L(page, 'account.profileCard'));
-      if (name === 'find') await audit.form();
+      if (name === 'find') {
+        await audit.form();
+        await L(page, 'account.frSearch').fill(LONG);
+        await expect(L(page, 'account.frRows').first()).toContainText('Add', { timeout: 5000 });
+        await page.waitForTimeout(400);
+        await audit.shot('tab-find-result', L(page, 'account.profileCard'));
+      }
+      await contrast(audit, '#leaderboard .fr-actions');
     });
   }
   await audit.console({ allow: LOCAL_LOAD });

@@ -11,7 +11,6 @@ export const TOL = 1;
 export const CONSISTENCY_EXCEPTIONS = [
   { game: 'wordle', part: 'end: buttons', why: 'one word a day, so there is no Play again (GAME_DESIGN_CONSTRAINTS, accepted deviations)' },
   { game: 'contexto', part: 'end: buttons', why: 'one player a day, so there is no Play again (same row)' },
-  { game: 'starting-five', part: 'playing: answer field and button', why: 'five fields, one per position card, each with its button under it (one card is narrower than the shared row)' },
 ];
 
 /** Runs in the page. */

@@ -1,0 +1,77 @@
+// Games suite: what a game does in the seconds after an answer. Logged out: nothing is saved for an account.
+import { test, expect } from '../../lib/fixtures.mjs';
+import { adapterFor } from '../../games/index.mjs';
+import { newCtx, playTurns, realUserAgent, startGame } from '../../lib/game-driver.mjs';
+import { colourRead, colourStart, liveOnes, offCentre, tooEarly } from '../../lib/moments.mjs';
+import { inPage } from '../../lib/detect.mjs';
+
+test.use({ persona: 'guest', userAgent: realUserAgent });
+const WIDTHS = ['phone-390', 'desktop-1366'];
+const FIELD = '.playing-wrap .gf-inputrow input', SUBMIT = '.playing-wrap .gf-inputrow-actions .btn-primary';
+
+test.describe(() => {
+  test.skip(({ vpId }) => !WIDTHS.includes(vpId), 'one phone and one computer size: what happens does not depend on the size');
+
+  test('[GM-REVEAL-01] while the answer shows, the field and the submit button take nothing; the next round they do again', async ({ page, audit, cap, fiber, vp }) => {
+    test.setTimeout(120_000);
+    for (const id of ['guess-mvps', 'name-logo']) {
+      await test.step(id, async () => {
+        const adapter = adapterFor(id);
+        await audit.goto(adapter.path, { waitFor: '.stage-col .idle' });
+        await startGame(page);
+        const ctx = newCtx({ cap, fiber, vp, audit: null }, 'partial');
+        for (const right of [false, true]) {
+          await playTurns(page, adapter, ctx, { plan: () => right, stopAfter: 1, onFirstFeedback: async () => {
+            await page.waitForTimeout(250);
+            const live = await page.evaluate(liveOnes, [FIELD, SUBMIT]);
+            // The button is also off when the field is empty, so a letter is typed as a person would.
+            if (live.includes(FIELD)) {
+              await page.locator(FIELD).first().pressSequentially('a', { timeout: 1000 }).catch(() => {});
+              const after = await page.evaluate(liveOnes, [FIELD, SUBMIT]);
+              audit.violation('live-during-reveal', { selector: FIELD, measured: `after a ${right ? 'right' : 'wrong'} answer, with the answer on the screen, the field takes input${after.includes(SUBMIT) ? ' and the submit button can be tapped' : ''}`, expected: 'both off until the next round' });
+            }
+            await audit.shot(`${id}-reveal-${right ? 'right' : 'wrong'}`);
+          } });
+          await expect.poll(() => page.evaluate(liveOnes, [FIELD]), { message: `${id}: the field is on again in the next round`, timeout: 5000 }).toEqual([FIELD]);
+        }
+      });
+    }
+    await audit.done();
+  });
+
+  test('[GM-KEYS-01] a Wordle key gets its colour after the tile of that letter has turned, not before', async ({ page, audit }) => {
+    test.setTimeout(60_000);
+    await audit.goto('/wordle', { waitFor: '.stage-col .idle' });
+    await startGame(page);
+    await page.waitForTimeout(600);
+    const word = 'ABOUT', TILES = '.wordle-board .line:first-child .tile', KEYS = '.wk .wk-key';
+    await page.keyboard.type(word, { delay: 40 });
+    await page.waitForTimeout(400);
+    const labels = await page.locator(KEYS).evaluateAll((ks) => ks.map((k) => k.textContent.trim()));
+    await page.evaluate(inPage(colourStart, { tiles: TILES, keys: KEYS, pairs: [...word].map((name, tile) => ({ name, tile, key: labels.indexOf(name) })) }));
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(3000);
+    const rows = await page.evaluate(colourRead);
+    expect(rows.filter((r) => r.tile !== null && r.key !== null).length, `letters with a coloured tile and key: ${JSON.stringify(rows)}`).toBeGreaterThan(2);
+    const early = tooEarly(rows);
+    if (early.length) audit.violation('key-before-tile', { selector: '.wk-key', measured: early.map((r) => `${r.name}: key at ${r.key} ms, tile at ${r.tile} ms`).join('; '), expected: 'a key is coloured once its tile has turned' });
+    await audit.shot('keys');
+    await audit.done();
+  });
+});
+
+test('[GM-COUNT-01] @sizes Who Would Win: "Counting votes…" sits on the centre line of the picked card', async ({ page, audit, vp }) => {
+  test.skip(!vp.look && !WIDTHS.includes(vp.id), 'the look sizes, one phone and one computer');
+  test.setTimeout(60_000);
+  await page.route('**/who-would-win/tally/**', async (route) => { await new Promise((r) => setTimeout(r, 2500)); await route.continue().catch(() => {}); });
+  await audit.goto('/who-would-win', { waitFor: '.stage-col .idle' });
+  await startGame(page);
+  await page.locator('.playing-wrap .www-card').first().click();
+  await page.locator('.www-split-state').first().waitFor({ timeout: 5000 });
+  await page.waitForTimeout(400);
+  const off = await page.evaluate(offCentre, { part: '.www-split-state', box: '.www-card' });
+  expect(off, 'the line and its card are there').not.toBeNull();
+  if (off > 2) audit.violation('off-centre', { selector: '.www-split-state', measured: `"Counting votes…" ${off}px off the centre of its card`, expected: 'within 2px, like the text above it' });
+  await audit.shot('counting');
+  await audit.done();
+});

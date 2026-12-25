@@ -1,6 +1,7 @@
 // Account suite: every submit in the suite blocks a second submit. Each server answer is held back 1.5 s
 // (page.route) so the busy window is long enough to see; the button must show it within 100 ms of the
 // click, and a second click while it is busy must not send a second request.
+import { fileURLToPath } from 'node:url';
 import { test, expect, L, createAudit, seedContext } from '../../lib/fixtures.mjs';
 import { contextOptions } from '../../lib/viewports.mjs';
 import { mintTokens, credentials, soloUsername } from '../../lib/accounts.mjs';
@@ -9,7 +10,7 @@ import { HASHING, apiCall, clearFriendship, openSignupTab, fillSignup, throwaway
 
 const HOLD_MS = 1500;
 /** The 1.5 s answers are held back by this test on purpose, so the generic 1 s slow-api rule does not apply to them. */
-const HELD = [/^slow POST \S+\/api\/(update-profile|send-friend-request|account\/delete|login|signup)\/$/];
+const HELD = [/^slow (POST|GET) \S+\/api\/(update-profile|send-friend-request|account\/(delete|export|remove-photo)|login|signup)\/$/];
 const BUSY_MS = 100;
 
 /**
@@ -43,9 +44,9 @@ async function submitGuard(audit, { label, button, busy, urlRe, method = 'POST' 
   const onRequest = (r) => { if (r.method() === method && urlRe.test(r.url())) sent.push(r.url()); };
   page.on('request', onRequest);
   await page.route(urlRe, async (route) => {
-    if (route.request().method() !== method) { await route.continue(); return; }
+    if (route.request().method() !== method) { await route.fallback(); return; }
     await new Promise((r) => setTimeout(r, HOLD_MS));
-    await route.continue().catch(() => {});
+    await route.fallback().catch(() => {});
   });
   try {
     await routeLatency(audit, `${label}: busy after click`, () => button.click(), busy, BUSY_MS);
@@ -188,6 +189,32 @@ test('[AC-BLOCK-01] @perf every submit disables or shows its busy label within 1
     if (throwaway) await deleteThrowaway(audit, request, throwaway);
   }
   await audit.done();
+});
+
+test.describe(() => {
+  test.skip(({ vpId }) => !['phone-390', 'desktop-1366'].includes(vpId), 'one phone and one computer size');
+  test('[AC-BLOCK-04] Download my data and Remove photo show that they are working and ignore a second tap', async ({ page, audit, request, session }) => {
+    test.setTimeout(120_000);
+    // Answered here: the backend allows ten exports an hour per account, and what counts is what the button does meanwhile.
+    await page.route(/\/api\/account\/export\/$/, (route) => (route.request().method() === 'GET' ? route.fulfill({ json: {}, headers: { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true' } }) : route.fallback()));
+    const busy = (sel, label) => `(() => { const b = document.querySelector(${JSON.stringify(sel)}); return !b || b.disabled || b.getAttribute('aria-busy') === 'true' || b.textContent.trim() !== '${label}'; })()`;
+    // A button that never shows it is working is a finding, not a check that breaks off: routeLatency throws after 15 s.
+    const guard = async (o) => { await submitGuard(audit, o).catch((e) => { if (!/content never appeared/.test(String(e))) throw e; audit.violation('no-busy-state', { selector: o.label, measured: 'the button looks the same while the request runs', expected: `off, or another label, within ${BUSY_MS} ms` }); }); };
+    try {
+      await audit.goto('/profile', { waitFor: 'section.ps-hero' });
+      await L(page, 'account.psPhotoInput').setInputFiles(fileURLToPath(new URL('../../fixtures/upload/avatar.png', import.meta.url)));
+      await expect(L(page, 'account.psPhotoRemove')).toBeVisible({ timeout: 20_000 });
+      await page.locator('.ps-row:has(#ps-photo) .ps-link-btn--muted').evaluate((b) => b.setAttribute('data-check', 'remove'));
+      await L(page, 'account.psDownload').evaluate((b) => b.setAttribute('data-check', 'download'));
+      await guard({ label: 'Download my data', button: L(page, 'account.psDownload'), method: 'GET', urlRe: /\/api\/account\/export\/$/, busy: busy('[data-check="download"]', 'Download') });
+      await guard({ label: 'Remove photo', button: L(page, 'account.psPhotoRemove'), urlRe: /\/api\/account\/remove-photo\/$/, busy: busy('[data-check="remove"]', 'Remove') });
+      await expect(L(page, 'account.psPhotoState')).toContainText('No photo', { timeout: 10_000 });
+      await audit.console({ allow: [...LOCAL_LOAD, ...HELD] });
+    } finally {
+      await removePhoto(audit, request, session.username);
+    }
+    await audit.done();
+  });
 });
 
 // ---------------------------------------------------------------------------------------------------
