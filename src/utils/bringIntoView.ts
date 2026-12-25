@@ -43,7 +43,7 @@ export function deltaFor(span: Span, band: Span, anchor: "top" | "bottom"): numb
   return span.top < band.top ? toTop : toBottom;
 }
 
-/** Smooth; at once under reduced motion ("instant": "auto" would follow `html { scroll-behavior: smooth }`). */
+/** Smooth; at once under reduced motion ("instant" names it: "auto" would follow the page's scroll-behavior, unset now, UI-25). */
 function scrollByY(delta: number) {
   if (Math.abs(delta) < 1) return;
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

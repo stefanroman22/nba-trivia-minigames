@@ -553,8 +553,9 @@ function MiniGame({ children }: { children?: ReactNode }) {
   const dailyPending = isDailyLockGame(gameId) && dailyStatus === undefined;
 
   // A daily run in progress (its play is already recorded; the board is saved after each guess and can be
-  // finished today): every way out asks first (Close game below, and useRoomGuard's confirmLeave behind
-  // the Back arrow, the logo and the Games link) and the browser warns before a reload or closing the tab.
+  // finished today): Close game below, and useRoomGuard's confirmLeave behind the Back arrow, the logo and
+  // the Games link, ask first, and the browser warns before a reload or closing the tab. The footer links and
+  // the browser's Back do not ask: the saved board stays, so nothing is lost.
   const dailyRunGame = isDailyLockGame(gameId) && (stage === "loading" || stage === "playing") && !endedInPlace ? gameId : null;
   useEffect(() => {
     if (!dailyRunGame) return;

@@ -73,13 +73,16 @@
   transition: color 0.2s, border-color 0.2s, background 0.2s, opacity 0.2s;
   white-space: nowrap;
 }
-.fr-btn:hover:not(:disabled) { color: var(--text); border-color: var(--line2); }
+@media (hover: hover) { .fr-btn:hover:not(:disabled) { color: var(--text); border-color: var(--line2); } }
+.fr-btn:active:not(:disabled) { color: var(--text); border-color: var(--line2); }
 .fr-btn:disabled { opacity: 0.6; cursor: default; }
 /* Dark on orange, as .btn-primary (6.4:1; white is 2.9:1). Fades less while busy: "Sending…" stays 4.5:1. */
 .fr-btn-primary { background: var(--brand); border-color: var(--brand); color: #201005; }
-.fr-btn-primary:hover:not(:disabled) { color: #201005; border-color: var(--brand); filter: brightness(1.06); }
+@media (hover: hover) { .fr-btn-primary:hover:not(:disabled) { color: #201005; border-color: var(--brand); filter: brightness(1.06); } }
+.fr-btn-primary:active:not(:disabled) { color: #201005; border-color: var(--brand); filter: brightness(1.06); }
 .fr-btn-primary:disabled { opacity: 0.85; }
-.fr-btn-danger:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); }
+@media (hover: hover) { .fr-btn-danger:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); } }
+.fr-btn-danger:active:not(:disabled) { color: var(--bad); border-color: var(--bad); }
 
 .fr-status { font-size: 11.5px; color: var(--muted); font-weight: 600; white-space: nowrap; }
 

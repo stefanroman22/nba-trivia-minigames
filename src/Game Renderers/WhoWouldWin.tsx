@@ -72,6 +72,9 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
   // Set by Next: once the next matchup is on screen its first card takes the focus Next leaves behind.
   const focusCardRef = useRef(false);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  // The finished result while the final loader runs: leaving in that window (Close game) still hands the
+  // points to the shell (flushPendingEnd, on unmount).
+  const pendingEndRef = useRef<(() => void) | null>(null);
   const reduce = useReducedMotion();
   const { shareLabel, share } = useShareButton();
 
@@ -85,10 +88,18 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
     timersRef.current = [];
   };
 
+  // A game already finished is not abandoned: its end-call runs now instead of being dropped.
+  const flushPendingEnd = () => {
+    const end = pendingEndRef.current;
+    pendingEndRef.current = null;
+    end?.();
+  };
+
   // Fresh state whenever a new matchup set loads (e.g. play-again).
   useEffect(() => {
     sessionRef.current += 1;
     clearTimers();
+    pendingEndRef.current = null;
     setIdx(0);
     setPicked(null);
     setPicks([]);
@@ -116,6 +127,7 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
     return () => {
       sessionRef.current += 1;
       clearTimers();
+      flushPendingEnd();
     };
   }, []);
 
@@ -159,23 +171,17 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
   };
 
   // GAME END CONTRACT: exactly once, in place. The loader waits for any vote
-  // still in flight (bounded by the tally timeout) with a 1.5s floor; then the
-  // score is computed from the tallies as they stand and frozen.
+  // still in flight (bounded by the tally timeout) with a 1.5s floor; then, or
+  // when the player closes the game first, the score is computed from the tallies
+  // as they stand (a missing one counts as the majority) and frozen.
   const startEnd = (finalPicks: PickRecord[]) => {
     if (endedRef.current) return;
     setPhase("loader");
     const sess = sessionRef.current;
-    const votesSettled = Promise.race([
-      Promise.all([...pendingVotesRef.current]),
-      new Promise<void>((resolve) => later(resolve, TALLY_TIMEOUT_MS)),
-    ]);
-    const floor = new Promise<void>((resolve) => later(resolve, END_LOADER_MS));
-    void Promise.all([votesSettled, floor]).then(() => {
-      if (sess !== sessionRef.current || endedRef.current) return;
+    const end = () => {
+      if (endedRef.current) return;
       endedRef.current = true;
-      const frozen = talliesRef.current;
-      setEndTallies(frozen);
-      onGameEnd?.(totalScore(finalPicks, frozen), {
+      onGameEnd?.(totalScore(finalPicks, talliesRef.current), {
         inPlace: true,
         review: {
           game: "who-would-win",
@@ -187,6 +193,20 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
           })),
         },
       });
+    };
+    // Solo only (the shell passes onClose; an online match does not): there, leaving
+    // the match or the host's restart must not submit a round that is gone.
+    pendingEndRef.current = onClose ? end : null;
+    const votesSettled = Promise.race([
+      Promise.all([...pendingVotesRef.current]),
+      new Promise<void>((resolve) => later(resolve, TALLY_TIMEOUT_MS)),
+    ]);
+    const floor = new Promise<void>((resolve) => later(resolve, END_LOADER_MS));
+    void Promise.all([votesSettled, floor]).then(() => {
+      if (sess !== sessionRef.current || endedRef.current) return;
+      pendingEndRef.current = null;
+      setEndTallies(talliesRef.current);
+      end();
       setPhase("score");
     });
   };

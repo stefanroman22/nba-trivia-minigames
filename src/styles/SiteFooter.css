@@ -26,14 +26,17 @@
 .site-footer-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
 .site-footer-col:first-of-type ul { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; }
 .site-footer a { color: var(--muted); text-decoration: none; transition: color 0.15s ease; }
-.site-footer a:hover, .site-footer a:focus-visible { color: var(--text); }
+@media (hover: hover) { .site-footer a:hover { color: var(--text); } }
+.site-footer a:active, .site-footer a:focus-visible { color: var(--text); }
 /* "Privacy and cookie settings" (ads on only): a button that reads exactly like the links next to it. */
 .site-footer-btn { padding: 0; border: 0; background: none; font: inherit; line-height: inherit; text-align: left; color: var(--muted); cursor: pointer; transition: color 0.15s ease; }
-.site-footer-btn:hover, .site-footer-btn:focus-visible { color: var(--text); }
+@media (hover: hover) { .site-footer-btn:hover { color: var(--text); } }
+.site-footer-btn:active, .site-footer-btn:focus-visible { color: var(--text); }
 /* "Feedback" (components/FeedbackButton): under the note, or at the right of the site name in the compact footer.
    Brighter and underlined, because it stands alone next to plain text. */
 .site-footer-feedback { margin-top: 12px; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; transition: color 0.15s ease; }
-.site-footer-feedback:hover, .site-footer-feedback:focus-visible { color: var(--brand); }
+@media (hover: hover) { .site-footer-feedback:hover { color: var(--brand); } }
+.site-footer-feedback:active, .site-footer-feedback:focus-visible { color: var(--brand); }
 @media (pointer: coarse) { .site-footer-feedback { min-width: 44px; min-height: 44px; margin-top: 2px; } }
 @media (max-width: 760px), (max-height: 500px) {
   .site-footer-brand { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; }

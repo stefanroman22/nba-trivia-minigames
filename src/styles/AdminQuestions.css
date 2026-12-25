@@ -82,7 +82,8 @@
   cursor: pointer;
   transition: color 0.2s;
 }
-.aq-seg-item:hover:not(.is-active) { color: var(--text); }
+@media (hover: hover) { .aq-seg-item:hover:not(.is-active) { color: var(--text); } }
+.aq-seg-item:active:not(.is-active) { color: var(--text); }
 .aq-seg .aq-seg-item.is-active { color: #111; font-weight: 700; }
 .aq-seg--easy.is-faint { --seg-thumb-bg: var(--good-soft); }
 .aq-seg--easy.is-faint .aq-seg-item.is-active { color: var(--good); }

@@ -34,7 +34,8 @@
   text-align: left;
   cursor: pointer;
 }
-.au-row-head:hover { background: var(--surface2); }
+@media (hover: hover) { .au-row-head:hover { background: var(--surface2); } }
+.au-row-head:active { background: var(--surface2); }
 
 .au-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .au-who-text { display: flex; flex-direction: column; min-width: 0; }
@@ -60,7 +61,8 @@
 .au-actions { margin-top: 14px; }
 .au-action { margin-left: 0; }
 .au-ban.is-danger { color: var(--bad); border-color: var(--bad); }
-.au-ban.is-danger:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); background: var(--bad-soft); }
+@media (hover: hover) { .au-ban.is-danger:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); background: var(--bad-soft); } }
+.au-ban.is-danger:active:not(:disabled) { color: var(--bad); border-color: var(--bad); background: var(--bad-soft); }
 .au-inline-error { padding: 5px 10px; font-size: 12px; }
 .au-banned { color: var(--bad); }
 .au-panel-chart { margin-top: 16px; }

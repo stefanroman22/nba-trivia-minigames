@@ -452,7 +452,8 @@ shared parts scroll the page for every game, all through `src/utils/bringIntoVie
 | the keyboard closes (an answer was sent) | the whole game again, or its result, as in the rows above | `GameFrame` |
 
 It scrolls the least that shows the thing, not at all when it is visible, smoothly (at once under reduced motion), and
-drops a pending scroll the moment the player scrolls or types. A game never calls `scrollIntoView`,
+drops a pending scroll the moment the player scrolls or types. An online round follows the same table; the screens
+around it (intro, waiting, results) and the match's notices are `useInView.ts`'s (MULTIPLAYER_CONSTRAINTS MP-17). A game never calls `scrollIntoView`,
 `scrollTo` or `scrollBy` on the page.
 
 **Why:** on a phone the board ended under the fold, the answer under the keyboard, and the result nobody saw.
@@ -713,7 +714,7 @@ switch. An ad is only ever `<AdSlot placement>` (`src/components/ads/AdSlot.tsx`
 | Page | Allowed | Mount |
 |---|---|---|
 | Home (`/`) | Between two sections | `landing`: after `#games-grid`, before `#leaderboard` (`Landpage.tsx`) |
-| Game (`/<game>`) | Below the end-of-game panel and below the how-to-play text | `game`: after `.game-grid`, still inside `<main>` (`MiniGame.tsx`) |
+| Game (`/<game>`) | Below the end-of-game panel and below the how-to-play text | `game`: after `.game-layout`, still inside `<main>` (`MiniGame.tsx`) |
 
 - **150 px.** The slot's box sits at least 150 px (`AD_MIN_CLEARANCE`) from every game control, link,
   navigation item, input and drop-down above and below it, measured in document flow at scroll 0. `AdSlot`
@@ -724,7 +725,7 @@ switch. An ad is only ever `<AdSlot placement>` (`src/components/ads/AdSlot.tsx`
   link rows.
 - **Below the game.** The how-to-play text is the instructions modal (the stage title's info button), and
   the end-of-game panel ends in place inside the stage (Rule 7.3), so "below both" means below the whole
-  `.game-grid`: the stage, the rail and the Multiplayer card. On a phone the slot comes after the game, never
+  `.game-layout`: the stage, the rail and the Multiplayer card. On a phone the slot comes after the game, never
   before it.
 - **No pre-roll.** Nothing ad-related stands between opening a page and playing: no interstitial, no
   overlay, no wait.
@@ -735,7 +736,7 @@ passing at every viewport.
 ```tsx
 ❌ <GameFrame.Action><AdSlot placement="game" /></GameFrame.Action>   // inside the shell, next to the controls
 ❌ <div style={{ marginTop: 24 }}><AdSlot placement="game" /></div>    // a page-set gap under the Multiplayer buttons
-✅ </div>{/* .game-grid */}
+✅ </div>{/* .game-layout */}
    <AdSlot placement="game" />                                       // below the whole game; AdSlot owns the 150 px
 ```
 

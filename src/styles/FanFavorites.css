@@ -2,7 +2,7 @@
 /* The root, status row, prompt and answer row come from <GameFrame> (ui.css);
    do not re-add a .ff-wrap/.ff-head here. The sizes below follow the board's own width: a sidebar or an online
    match makes it narrower than the screen says. */
-.gf-board:has(.ff-board) { container-type: inline-size; }
+.gf-board:has(.ff-board) { container: ff-board / inline-size; }
 .ff-board {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -74,44 +74,45 @@
 
 /* The live board (.gf-board; the answer review reuses the slot and lets it grow): the slot height is fixed, so a
    reveal never moves a row (Rule 6.2), and the board's text steps its size down until its longest answer fits two
-   lines (--em: that answer's width in two lines, utils/nameFit.ts; Rule 4.11). */
+   lines (--em: that answer's width in two lines, utils/nameFit.ts; Rule 4.11). Each answer is a container too, for
+   that cqi, so the width rules below ask for the board by name. */
 .gf-board .ff-slot { height: 44px; min-height: 0; padding-block: 0; }
 .gf-board .ff-answer { container-type: inline-size; }
 .ff-answer-text { display: block; font-size: min(13px, calc(100cqi / var(--em))); }
 
 /* Narrow boards, and 11 to 17 answers: tighter rows. */
-@container (max-width: 519px) {
+@container ff-board (max-width: 519px) {
   .gf-board .ff-board { gap: 6px; }
   .gf-board .ff-slot { padding-inline: 7px; gap: 6px; }
   .gf-board .ff-board.is-long { gap: 5px 6px; }
   .gf-board .ff-board.is-long .ff-slot { height: 37px; }
 }
 /* A phone held upright: 17 answers make nine rows, so each gives up what its two lines of text do not need. */
-@container (max-width: 429px) {
+@container ff-board (max-width: 429px) {
   .gf-board .ff-board.is-long { gap: 4px 6px; }
   .gf-board .ff-board.is-long .ff-slot { height: 32px; }
   .gf-board .ff-board.is-long .ff-answer-text { font-size: min(12px, calc(100cqi / var(--em))); line-height: 1.1; }
 }
 /* A long board takes a third column where three answers fit beside each other; a sideways phone gives it to every board. */
-@container (min-width: 430px) {
+@container ff-board (min-width: 430px) {
   .gf-board .ff-board.is-long { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-height: 480px) {
   .gf-board .ff-board, .gf-board .ff-board.is-long { gap: 4px 6px; }
   .gf-board .ff-slot, .gf-board .ff-board.is-long .ff-slot { height: 32px; }
   .gf-board .ff-answer-text { font-size: min(12px, calc(100cqi / var(--em))); line-height: 1.1; }
-  @container (min-width: 430px) {
+  @container ff-board (min-width: 430px) {
     .gf-board .ff-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
 }
 /* Columns under ~150px (two on a small phone, three on a mid-size board): rank and count drop their pills, which leaves
    "Antetokounmpo" and "Oklahoma City" a readable size. */
-@container (max-width: 305px) {
+@container ff-board (max-width: 305px) {
   .gf-board .ff-slot { padding-inline: 5px; gap: 4px; }
   .gf-board .ff-slot .ff-rank { width: 13px; background: none; border-color: transparent; }
   .gf-board .ff-count { min-width: 15px; padding: 0; background: none; }
 }
-@container (min-width: 430px) and (max-width: 519px) {
+@container ff-board (min-width: 430px) and (max-width: 519px) {
   .gf-board .ff-slot .ff-rank { width: 13px; background: none; border-color: transparent; }
   .gf-board .ff-count { min-width: 15px; padding: 0; background: none; }
 }

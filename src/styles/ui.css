@@ -565,11 +565,6 @@
 .progress { height: 5px; border-radius: 5px; background: var(--surface3); overflow: hidden; }
 .progress > span { display: block; height: 100%; background: linear-gradient(90deg, var(--brand), var(--brand2)); border-radius: 5px; transition: width 0.4s var(--ease-out); }
 
-/* ---------- Leaderboard rows ---------- */
-.lb-row { display: flex; align-items: center; gap: 11px; padding: 9px 12px; border-radius: 10px; transition: background 0.15s ease; }
-@media (hover: hover) { .lb-row:hover { background: var(--surface2); } }
-.lb-row.is-self { background: var(--brand-soft); border: 1px solid var(--brand); }
-
 /* ---------- Responsive helpers ---------- */
 @media (max-width: 480px) { .hide-xs { display: none !important; } }
 @media (max-width: 640px) { .hide-sm { display: none !important; } }

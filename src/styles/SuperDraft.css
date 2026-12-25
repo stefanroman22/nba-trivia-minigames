@@ -228,9 +228,10 @@
   cursor: pointer;
   transition: filter 0.2s;
 }
-.sd-share:hover {
-  filter: brightness(1.08);
+@media (hover: hover) {
+  .sd-share:hover { filter: brightness(1.08); }
 }
+.sd-share:active { filter: brightness(1.08); }
 /* Play again + Close game — full-width row beneath the grade (spec §7). */
 .sd-result-actions {
   width: 100%;

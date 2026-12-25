@@ -22,11 +22,13 @@
   white-space: nowrap;
   transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease;
 }
-.fb-pill:hover { color: var(--text); background: var(--surface3); }
+@media (hover: hover) { .fb-pill:hover { color: var(--text); background: var(--surface3); } }
+.fb-pill:active { color: var(--text); background: var(--surface3); }
 .fb-pill.is-active { border-color: var(--brand); color: var(--brand); background: var(--brand-soft); }
 .fb-pill-sm { padding: 5px 11px; font-size: 12px; }
 .fb-clear { color: var(--bad); border-color: transparent; background: none; }
-.fb-clear:hover { color: var(--bad); background: var(--bad-soft); }
+@media (hover: hover) { .fb-clear:hover { color: var(--bad); background: var(--bad-soft); } }
+.fb-clear:active { color: var(--bad); background: var(--bad-soft); }
 
 .fb-select,
 .fb-num {
@@ -76,9 +78,10 @@
   cursor: pointer;
   padding: 2px 0;
 }
-.fb-crumb:hover { text-decoration: underline; }
+@media (hover: hover) { .fb-crumb:hover { text-decoration: underline; } }
+.fb-crumb:active { text-decoration: underline; }
 .fb-crumb.is-current { color: var(--muted); cursor: default; }
-.fb-crumb.is-current:hover { text-decoration: none; }
+.fb-crumb.is-current:hover, .fb-crumb.is-current:active { text-decoration: none; }
 
 /* Refetch holds the previous render rather than flashing a skeleton. */
 .fb-content { display: flex; flex-direction: column; gap: 14px; transition: opacity 0.18s ease; }
@@ -153,7 +156,8 @@
   text-align: left;
   cursor: pointer;
 }
-.fb-row-head:hover { background: var(--surface2); }
+@media (hover: hover) { .fb-row-head:hover { background: var(--surface2); } }
+.fb-row-head:active { background: var(--surface2); }
 
 .fb-stars-inline { display: inline-flex; gap: 1px; }
 
@@ -211,7 +215,8 @@
 }
 .fb-detail-value { font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
 .fb-mail { color: var(--brand); text-decoration: none; }
-.fb-mail:hover { text-decoration: underline; }
+@media (hover: hover) { .fb-mail:hover { text-decoration: underline; } }
+.fb-mail:active { text-decoration: underline; }
 
 .fb-row-actions { display: flex; align-items: center; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
 .fb-row-actions .admin-browse { margin-left: 0; }

@@ -150,9 +150,15 @@
   cursor: pointer;
   border-color: var(--line2);
 }
-.imp-card.is-votable:hover {
+@media (hover: hover) {
+  .imp-card.is-votable:hover {
+    border-color: var(--brand);
+    transform: translateY(-2px);
+  }
+}
+.imp-card.is-votable:active {
   border-color: var(--brand);
-  transform: translateY(-2px);
+  transform: none;
 }
 .imp-card.is-votable:focus-visible {
   outline: 2px solid var(--brand);

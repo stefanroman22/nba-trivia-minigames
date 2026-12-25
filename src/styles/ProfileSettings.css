@@ -72,14 +72,17 @@
   transition: color 0.15s ease, text-decoration-color 0.15s ease, opacity 0.15s ease;
 }
 /* Text-only clickable: hover shifts to a clearly lighter colour and underlines. */
-.ps-link-btn:hover:not(:disabled) { color: var(--brand2); text-decoration-color: currentColor; }
+@media (hover: hover) { .ps-link-btn:hover:not(:disabled) { color: var(--brand2); text-decoration-color: currentColor; } }
+.ps-link-btn:active:not(:disabled) { color: var(--brand2); text-decoration-color: currentColor; }
 /* A label that swaps in a reserved width (SwapText) stays on the column's right edge. */
 .ps-link-btn > span { justify-items: end !important; }
 .ps-link-btn:disabled { opacity: 0.6; cursor: default; }
 .ps-link-btn--muted { color: var(--muted); }
-.ps-link-btn--muted:hover:not(:disabled) { color: var(--text); }
+@media (hover: hover) { .ps-link-btn--muted:hover:not(:disabled) { color: var(--text); } }
+.ps-link-btn--muted:active:not(:disabled) { color: var(--text); }
 .ps-link-btn--danger { color: var(--bad); }
-.ps-link-btn--danger:hover:not(:disabled) { color: color-mix(in srgb, var(--bad) 70%, white); }
+@media (hover: hover) { .ps-link-btn--danger:hover:not(:disabled) { color: color-mix(in srgb, var(--bad) 70%, white); } }
+.ps-link-btn--danger:active:not(:disabled) { color: color-mix(in srgb, var(--bad) 70%, white); }
 
 /* Username checklist (components/PasswordRules) under the field while a new name is typed. */
 .ps-note-slot .pw-rules { padding: 0 2px 12px; }
