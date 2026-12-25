@@ -1,0 +1,8 @@
+{
+  "notes": [
+    {
+      "at": "2026-12-25T10:16:48.388Z",
+      "text": "Cloud run without the setup script: deps installed in-run. Gate 1 needs backend/requirements-pipeline.txt (pandas, nba_api) on Python 3.12; infra/routine/setup.sh installs only requirements.txt. Repo Playwright expects a newer-than-installed browser path; mapped with PLAYWRIGHT_BROWSERS_PATH. qa.mjs still fails on hidden games' 404s (/heatmap, /nba-grid)."
+    }
+  ]
+}
