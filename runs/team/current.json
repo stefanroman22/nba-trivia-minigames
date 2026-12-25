@@ -1,8 +1,0 @@
-{
-  "notes": [
-    {
-      "at": "2026-12-24T10:13:36.097Z",
-      "text": "Follow-ups seen 2026-12-24: verify.mjs does not run scripts/team/*.test.mjs or scripts/*.test.mjs; two marketing script tests fail on unchanged dev; the routine setup script is not installed (deps installed in-run)."
-    }
-  ]
-}

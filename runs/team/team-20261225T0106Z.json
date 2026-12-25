@@ -1,0 +1,45 @@
+{
+  "id": "team-20261225T0106Z",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-25T01:06:19.000Z",
+  "finishedAt": "2026-12-25T02:38:55.000Z",
+  "status": "partial",
+  "summary": "3 shipped to dev, 1 failed on a rebase conflict (retries next run), 1 parked as claimed by a question-writer session, 5 left in To Do.",
+  "counts": {
+    "shipped": 3,
+    "held": 0,
+    "failed": 1,
+    "leftTodo": 5
+  },
+  "items": [
+    {
+      "title": "Series Winner checks take expected points from the app under test",
+      "result": "shipped",
+      "ref": "t-20261224-check-bug-gm-series-winner-perfect-mp"
+    },
+    {
+      "title": "Delete the four retired question-factory workflows",
+      "result": "shipped",
+      "ref": "t-20261208-delete-the-four-retired-question"
+    },
+    {
+      "title": "Bring NBA Grid back with a rarity score (still hidden)",
+      "result": "shipped",
+      "ref": "t-20261209-bring-nba-grid-back-with-a-rarity-score"
+    },
+    {
+      "title": "Run the game-data freshness check weekly and the live logic probes twice a day",
+      "result": "failed",
+      "ref": "t-20261208-run-the-game-data-freshness-check"
+    }
+  ],
+  "needsOwner": 21,
+  "url": null,
+  "notes": [
+    {
+      "at": "2026-12-24T10:13:36.097Z",
+      "text": "Follow-ups seen 2026-12-24: verify.mjs does not run scripts/team/*.test.mjs or scripts/*.test.mjs; two marketing script tests fail on unchanged dev; the routine setup script is not installed (deps installed in-run)."
+    }
+  ]
+}
