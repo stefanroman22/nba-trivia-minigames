@@ -10,11 +10,11 @@ source: "owner chat 2026-12-08"
 needsOwner: true
 paused: false
 attempts: 2
-branch: "review/run-the-game-data-freshness"
+branch: ""
 commit: ""
 model: "sonnet · medium"
 createdAt: "2026-12-08T08:00:32.209Z"
-updatedAt: "2026-12-25T10:10:43.919Z"
+updatedAt: "2026-12-25T10:11:52.436Z"
 doneAt: ""
 ---
 ## Goal
