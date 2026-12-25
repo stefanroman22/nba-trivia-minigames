@@ -58,8 +58,8 @@
    NOT flex:1 — the 3x3 is a fixed-size, non-scrolling board, so this is a
    content game (Rule 4.1) and the rows carry their own dvh-scaled height
    instead of stretching into whatever is left of the stage.
-   --ttt-crit-fs is the label font. It follows the width alone: every whole word of a label must fit its column
-   ("International" is 6.1 x the font, "Timberwolves" 6.5 x). */
+   --ttt-crit-fs is the label font, the same for both axes. It follows the width alone: every whole word of a label
+   must fit its column ("International" is 6.1 x the font, "Timberwolves" 6.5 x). */
 .ttt-grid {
   --ttt-crit-fs: clamp(10px, 2.85vw, 12px);
   display: grid;
@@ -90,7 +90,7 @@
   font-size: var(--ttt-crit-fs);
   font-weight: 700;
   line-height: 1.15;
-  color: var(--muted);
+  color: var(--text);
   text-wrap: balance;
   overflow-wrap: break-word; /* a last resort: every known label fits word by word */
 }
@@ -156,18 +156,26 @@
 }
 
 /* A block, so its own line height counts (as an inline span the parent's 1.5 set the lines apart). The size follows
-   the square's width, and steps down only when the name's longest part (--ttt-part letters; 0.31em each + 3.56em covers
-   every name in the player list) would not fit it: a name breaks at spaces and hyphens, never inside a word. */
+   the square's width, and steps down, to 10px, when the name's widest part (--ttt-em) would not fit it with 1px of air on
+   each side. Where 10px is still too wide (a dozen surnames, at 320px) that line's letters move closer. A name breaks at
+   spaces and hyphens, never inside a word. */
 .ttt-cell-name {
   display: block;
-  font-size: min(clamp(10px, 13cqi, var(--ttt-name-max, 13px)), calc(100cqi / (var(--ttt-part, 1) * 0.31 + 3.56)));
+  font-size: max(10px, min(13cqi, var(--ttt-name-max, 13px), calc((100cqi - 2px) / var(--ttt-em, 1))));
   font-weight: 700;
   line-height: 1.15;
   text-align: center;
 }
-.ttt-cell-last { display: block; }
-/* The squares are at their lowest here (48px): three lines ("Shai / Gilgeous- / Alexander") still fit. */
+.ttt-cell-last {
+  display: block;
+  letter-spacing: min(0px, calc((100cqi - var(--ttt-em, 1) * 10px) / var(--ttt-letters, 1)));
+}
+/* The squares are at their lowest here: three lines ("Shai / Gilgeous- / Alexander") still fit. */
 @media (max-height: 599px) { .ttt-cell { --ttt-name-max: 12px; } }
+/* A phone held sideways: the lowest squares a thumb can take, so the board and its answer row share the screen. */
+@media (max-height: 480px) {
+  .ttt-grid { grid-template-rows: minmax(34px, auto) repeat(3, minmax(0, 44px)); gap: 5px; }
+}
 /* SwapText's wrapper inside a cell: never wider than the cell. */
 .ttt-cell-swap {
   min-width: 0;
@@ -218,20 +226,29 @@
 .ttt-state-title { font-weight: 700; color: var(--text); }
 .ttt-state-msg { font-size: 0.85rem; color: var(--muted); }
 
-/* Phones: four columns leave a long surname 6 to 8px of type. Each team's label becomes a thin bar over its own three
-   squares, so the squares and the column labels get a third of the card and names stay readable. */
+/* Phones: the same grid, x axis on top and y axis on the left (owner, 2026-12-25). The board takes the card's side
+   padding, down to 4px, and the label column is as wide as its widest text: "Oklahoma City" (6.95 x the font), from
+   350px down "Timberwolves" (6.5 x). What is left goes to the squares: a 10px "International" fits at 320px. */
 @media (max-width: 480px) {
   .ttt-grid {
-    --ttt-crit-fs: 11px;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-rows: minmax(35px, auto) repeat(3, auto minmax(0, clamp(48px, 9dvh, 88px)));
-    gap: 4px;
+    grid-template-columns: calc(var(--ttt-crit-fs) * 6.95 + 4px) repeat(3, minmax(0, 1fr));
+    gap: clamp(3px, 1vw, 5px);
   }
-  .ttt-corner { display: none; }
-  .ttt-crit { padding: 4px 6px; }
-  .ttt-crit--row {
-    grid-column: 1 / -1;
-    margin-top: 4px;
-    padding: 2px 6px;
+  .gf .ttt-grid {
+    width: auto;
+    margin-inline: calc(4px - var(--stage-pad));
   }
+  .ttt-crit { padding: 3px 4px; }
+  .ttt-crit--row { padding-inline: 1px; }
+  .ttt-cell { padding: 0; }
+  .ttt-cell.is-theirs { padding: 1px; outline-offset: -2px; }
+}
+@media (max-width: 350px) {
+  .ttt-grid {
+    grid-template-columns: calc(var(--ttt-crit-fs) * 6.5 + 4px) repeat(3, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .gf .ttt-grid { margin-inline: calc(3px - var(--stage-pad)); }
+  .ttt-crit { padding-inline: 1px; }
+  .ttt-cell.is-theirs { padding: 0; outline-width: 1px; outline-offset: 0; } /* the inner line moves into the gap */
 }

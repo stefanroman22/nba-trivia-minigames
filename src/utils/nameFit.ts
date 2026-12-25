@@ -9,6 +9,12 @@ const letterEm = (c: string) =>
   /[mMW]/.test(c) ? 0.87 : c === "w" ? 0.74 : /[ilIj.,'’í]/.test(c) ? 0.29 : /[rtf\s-]/.test(c) ? 0.42 : c !== c.toLowerCase() ? 0.68 : 0.59;
 const widthEm = (s: string) => [...s].reduce((sum, c) => sum + letterEm(c), 0);
 
+/** The name's widest unbreakable part: its width in em (at least 1) and its number of letters. */
+export function widestPart(name: string): { em: number; letters: number } {
+  const parts = (name.match(/[^\s-]+-?/g) ?? [name]).map((w) => ({ em: Math.max(1, Math.ceil(widthEm(w) * 100) / 100), letters: w.length }));
+  return parts.reduce((a, b) => (b.em > a.em ? b : a));
+}
+
 /** The widest line, in em, of the best break into at most two lines (at a space or after a hyphen). */
 export function twoLineEm(name: string): number {
   let best = widthEm(name);

@@ -20,7 +20,7 @@ import { tttReview } from "../utils/turnReview";
 import { popIn } from "../motion/variants";
 import { TTT_CELL_POINTS as CELL_POINTS, TTT_SOLO_MAX } from "../utils/gameScoring";
 import { boardShareText } from "../utils/shareResult";
-import { longestPart } from "../utils/nameFit";
+import { widestPart } from "../utils/nameFit";
 import { FEEDBACK, PLACEHOLDER, WIN_LABEL } from "../constants/messages";
 import { useShareButton } from "../hooks/useShareButton";
 import "../styles/TicTacToe.css";
@@ -99,12 +99,13 @@ interface TttBoardProps {
   animateClaim: boolean;
 }
 
-/** A player in a square: the first name on its own line, the rest under it. The type steps down for a long part
+/** A player in a square: the first name on its own line, the rest under it. The type steps down for a wide part
  *  ("Antetokounmpo"), so a name never breaks inside a word (TicTacToe.css .ttt-cell-name). */
 function CellName({ name }: { name: string }) {
   const cut = name.indexOf(" ");
+  const { em, letters } = widestPart(name);
   return (
-    <span className="ttt-cell-name" style={{ "--ttt-part": longestPart(name) } as CSSProperties}>
+    <span className="ttt-cell-name" style={{ "--ttt-em": em, "--ttt-letters": letters } as CSSProperties}>
       {cut < 0 ? name : <>{name.slice(0, cut)} <span className="ttt-cell-last">{name.slice(cut + 1)}</span></>}
     </span>
   );

@@ -55,6 +55,7 @@ without a rendered screenshot. History and rationale for these rules live in `do
 | 11.3 | The same part MUST look and read the same in every game | ui-check `inconsistent` (`GM-SAME-01`) |
 | 11.4 | The suggestion list MUST be on the screen, MUST NOT cover the submit button and MUST close on submit | ui-check `list-out-of-view`, `list-covers`, `list-stays-open` |
 | 11.5 | During the reveal the field and submit MUST be disabled, and a Wordle key MUST NOT be coloured before its tile | ui-check `live-during-reveal`, `key-before-tile`, `off-centre` |
+| 11.6 | Tic-Tac-Toe MUST keep its column names on top and its team names on the left, and Wordle its keyboard below the tiles, at every size | manual check (in the rule) |
 
 "Review" means the code reviewer checks it by reading; "manual" means a DevTools snippet given in the
 rule. Neither is automated — treat them as the rules most likely to regress.
@@ -171,7 +172,7 @@ included: `.stage-inner`, `.playing-wrap` and `.gf--fill` take their content's h
 inside. Every game grows and the page scrolls; this needs no deviations entry. A game's own `dvh` sizes keep a floor
 that stays legible there.
 A game whose board and input together are taller than that screen puts them side by side from 560 px of width (Who Are Ya,
-LeContexto, Wordle's keyboard beside its tiles): the player answers without scrolling.
+LeContexto): the player answers without scrolling. Wordle never does: its keyboard stays below the tiles and both get lower (Rule 11.6).
 
 **Why:** a page scroll is a small cost; content outside the shell border or a squashed photo is broken.
 **Check:** `exit.bottom <= shell.bottom` (`ui:audit` `shellContainsGame`) at every viewport.
@@ -393,7 +394,7 @@ Every component in the frame sits on the frame's centre line, judged by its **vi
 not its box. A reserved width (a count-up, a text swap) is either symmetric or sized to the value it
 ends on, so the line is stable while it changes and dead centre when it lands. The status row (left
 label, right score, Rule 4.2a) is the only left/right element. On a low, wide screen a board may put its
-parts beside each other (Wordle's tiles and keyboard): together they are one block, centred on the frame,
+parts beside each other (Who Are Ya, LeContexto): together they are one block, centred on the frame,
 and what stands inside a part is centred on that part.
 
 ```tsx
@@ -466,6 +467,7 @@ On touch (`@media (pointer: coarse)`) every control takes a press of at least 44
 (the info button, `Close game`, `Report a problem`) keeps its box and grows its press area with `::after` and a negative inset,
 so no distance moves (Rule 4.2). Two press areas never overlap: `Close game` reaches 8 px up (4 px in a
 fill game) and the rest down. Keys and board cells too many to be 44 px wide on a phone (a keyboard) get the height.
+Exception: on a phone held sideways Wordle's keys are 36 px high, so the tiles and the keyboard share the screen (Rule 11.6).
 
 **Why:** a missed tap next to `Close game` ends the run.
 **Check:** `document.elementFromPoint` 21 px from a control's centre, up, down, left and right, returns that control.
@@ -814,6 +816,20 @@ line of its card, like the text above it.
 round that is over.
 **Check:** ui-check `live-during-reveal` (`GM-REVEAL-01`), `key-before-tile` (`GM-KEYS-01`), `off-centre` (`GM-COUNT-01`).
 
+### RULE 11.6 — Two boards keep their shape at every size (owner, 2026-12-25)
+- **Tic-Tac-Toe always has an x axis and a y axis:** column names on top, team names in a column on the left, a 4-column
+  grid, solo, online and in the answer review. Team names never move above or inside their row. Both axes have one look
+  (`var(--text)`, bold, 10 to 12 px).
+- **Wordle's keyboard is always below the tiles**, never beside them.
+
+They give way in size only, never in layout. Tic-Tac-Toe on a phone: the board takes the card's side padding down to 3 or 4 px, the left
+column is as wide as its widest text, type steps down to 10 px and wraps between words, squares stay at least 44 px high
+and wide. Wordle on a phone held sideways: 36 px keys as wide as the frame, and tiles that take the height that is left (`Wordle.css`).
+
+**Why:** "we should always have x axis an y axis", "keep keyboard below the container always".
+**Check:** at 320×568, 390×664, 844×390 and 667×375: each `.ttt-crit--row` ends left of its squares and no word has two client
+rects; `.wk` starts below `.wordle-board`, and at 844×390 and 667×375 `.gf-status` to `.wk` is on the screen at once.
+
 ---
 
 ## Accepted deviations
@@ -832,6 +848,7 @@ Deliberate and reviewed — do not "fix" these. A game may break a rule only wit
 | Who Would Win | no per-matchup popup; points (10 with the crowd, 5 against, 0 for Skip) show in the Score slot and the split bar | 6.1 | there is no right answer to flash; the crowd split is the feedback | 2026-10 |
 | Who Would Win | taller than a short phone; the page scrolls, the board never scrolls inside | 1.1 | two cards with their split cannot be squeezed further (Rule 1.2) | 2026-12-25 |
 | Who Would Win | `ScorePanel` has no label | 7.1 | the recap rows already carry the outcome | 2026-10 |
+| TicTacToe | up to 480 px wide the board reaches 10 or 11 px into the card's side padding (`.gf .ttt-grid`) | 0, 4.5 | the left column and three squares need the width to keep every word whole (Rule 11.6) | 2026-12-25 |
 | TicTacToe | solo `maxPoints` 300 = 9 cells × `pointsPerCorrect` 30 + a 30 board-clear bonus (`TTT_CLEAR_BONUS`); online pays the relay's fixed 300 / 180 / 45 | 9.1 | a cleared board earns a round 300; a partial board is 30 × cells | 2026-10-18 |
 | Contexto | `pointsPerCorrect` 10 is the cost per guess past the tenth, not a per-answer reward; `maxPoints` 350 (floor 100) | 9.1 | one open-ended solve; owner-set scale (`contextoScore` in `src/utils/gameScoring.ts`) | 2026-10-20 |
 | Starting Five, Who Are Ya, TicTacToe, Contexto | a perfect game above the 100–200 aim (300 / 250 / 300 / 350) | 9.1 | owner-set values, progression spec §1 "Amended 2026-10-18" | 2026-10-20 |

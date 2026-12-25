@@ -130,7 +130,7 @@
 /* Bingo: rows grow to fit a full name (the card is read here, not played against a clock). */
 .ar .bng-grid { grid-template-rows: none; grid-auto-rows: minmax(clamp(52px, 9dvh, 76px), auto); }
 .ar .bng-cell { padding: 6px 3px; container-type: inline-size; }
-/* --ar-part: the name's longest part (TicTacToe.css sizes its names the same way), so no name breaks inside a word. */
+/* --ar-part: the name's longest part (0.31em a letter + 3.56em covers every player), so no name breaks inside a word. */
 .ar .bng-cell-claimer { font-size: min(9.5px, calc(100cqi / (var(--ar-part, 1) * 0.31 + 3.56))); white-space: normal; overflow: visible; line-height: 1.15; }
 
 /* Career Path: the answer pane above the full, face-up rail. */

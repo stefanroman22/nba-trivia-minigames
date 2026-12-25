@@ -172,12 +172,17 @@
   /* keep ENTER/DEL from overflowing their narrower keys */
   .wk-key--wide { font-size: 10px; flex: 1.7 1 0; }
 }
-/* Sideways phones (Rule 1.2): the keyboard stands beside the tiles, so ENTER is on the screen with the row it sends. */
+/* A phone held sideways: the keyboard stays under the tiles (owner, 2026-12-25), so both get lower and share the screen.
+   The keys are 36px; the five tile rows take the height that is left: 126px is the top bar (64), the status row (24) and
+   its gap (8), the gaps between the tiles (12), above (6) and inside (8) the keyboard, and 4px of air. */
 @media (max-height: 480px) and (min-width: 560px) {
-  .gf-board:has(.wk) { flex-direction: row; align-items: center; justify-content: center; gap: 14px; }
-  .gf-board:has(.wk) .tile { width: 34px; height: 34px; border-radius: 8px; font-size: 20px; }
-  .gf-board > .wk-stack { flex: 1 1 0; width: auto; min-width: 0; }
-  .wk-row { gap: 4px; }
-  .wk-key { height: 46px; }
-  .wk-key--wide { font-size: 10px; }
+  .gf-board:has(.wk) { --wk-key-h: 36px; gap: 6px; }
+  .gf-board:has(.wk) .wordle-board, .gf-board:has(.wk) .line { gap: 3px; }
+  .gf-board:has(.wk) .tile {
+    --tile: clamp(22px, calc((100dvh - 126px - 3 * var(--wk-key-h)) / 5), 36px);
+    width: var(--tile); height: var(--tile); border-radius: 7px; font-size: calc(var(--tile) * 0.6);
+  }
+  .wk, .wk-stack { max-width: none; }
+  .wk, .wk-row { gap: 4px; }
+  .wk-key { height: var(--wk-key-h); }
 }
