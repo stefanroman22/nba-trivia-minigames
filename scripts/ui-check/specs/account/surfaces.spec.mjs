@@ -37,7 +37,7 @@ test('[AC-SURF-01] @perf signed-in landing: profile card, Profile and Friends ta
     const hero = L(page, 'account.heroPoints');
     await hero.scrollIntoViewIfNeeded();
     await expect(hero).toBeVisible();
-    await expect(hero).toContainText(String(session.user.points));
+    await expect(hero).toContainText(session.user.points.toLocaleString('en-US')); // 1,780 as on the profile card
     await audit.layout({ scope: '#play' });
     await audit.shot('hero-points');
     await card.scrollIntoViewIfNeeded();

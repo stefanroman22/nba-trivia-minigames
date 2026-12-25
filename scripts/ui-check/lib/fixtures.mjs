@@ -308,8 +308,16 @@ export async function createAudit(page, testInfo, { project = testInfo.project.n
       }
       const picked = (own) => (rules && rules.length ? rules.filter(own) : null);
       const basic = picked((r) => !LOOK_RULES.includes(r)), look = picked((r) => LOOK_RULES.includes(r));
+      const measure = (rules) => page.evaluate(inPage(layoutScan, { scope, ignore, rules, touch, touchOk: TOUCH_EXCEPTIONS }));
+      let own = !basic || basic.length ? await measure(basic) : [];
+      // A touch area is tried on the live page, so a box still moving around it cuts it for a moment: only what is still
+      // too small half a second later counts.
+      if (settle && own.some((v) => v.rule === 'tap-target-touch')) {
+        await page.waitForTimeout(500);
+        own = [...own.filter((v) => v.rule !== 'tap-target-touch'), ...await measure(['tap-target-touch'])];
+      }
       const found = [
-        ...(!basic || basic.length ? await page.evaluate(inPage(layoutScan, { scope, ignore, rules: basic, touch, touchOk: TOUCH_EXCEPTIONS })) : []),
+        ...own,
         ...(!look || look.length ? await page.evaluate(inPage(lookScan, { scope, ignore, rules: look })) : []),
       ];
       noteRoute(route());
