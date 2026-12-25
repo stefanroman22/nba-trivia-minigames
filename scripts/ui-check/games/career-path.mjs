@@ -1,7 +1,7 @@
 // Adapter: Career Path (src/Game Renderers/CareerPath.tsx). One mystery player; a rail of career cards (one per team
 // stint), the first face-up; ONE name guess per card: every miss flips the next card, the guess after the last card
 // ends the game with 0. A right guess scores 200 − 40 × misses (floor 40). Right → "Correct! +N" (N varies with the misses,
-// so the answer result carries `points`), wrong → "Not him." (the last miss too: the ordinary copy, Rule 6.3). Ends in place with NO loader and NO ScorePanel: the result line sits in the status row, Play again /
+// so the answer result carries `points`), wrong → "Not him" (the last miss too: the ordinary copy, Rule 6.3). Ends in place with NO loader and NO ScorePanel: the result line sits in the status row, Play again /
 // Close game alone in the action slot (a documented deviation, constraints doc; the driver reads both).
 //
 // Right answer: the question payload `{ schema, game: 'career-path', qid, player }` the page received (capQuestions:

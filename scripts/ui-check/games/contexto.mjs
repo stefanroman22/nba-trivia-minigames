@@ -10,8 +10,8 @@
 // 20/h (account, or IP for guests). So every scenario runs as its own brand-new account (`freshAccount: true`), like
 // Wordle. Online Contexto (the relay deals the round) has no lock.
 //
-// Feedback copy (accepted deviation: no `Correct! +N`): a miss pops `#<rank>` in good (≤ 25) / brand (≤ 100) / bad
-// colour, the solve `Got it in N! +score` in good, a give-up `It was <name>` in bad. The driver's Rule 6.0 text check is
+// Feedback copy: a miss pops `#<rank>` in good (≤ 25) / brand (≤ 100) / bad colour (accepted deviation: the rank is
+// the answer), the solve `Correct! +<score>` in good, a give-up `It was <name>` in bad. The driver's Rule 6.0 text check is
 // replaced by `feedback.copy` below (the game's own copy).
 //
 // Right answer: the question payload `{ schema, game: 'contexto', qid, day, secret, ranking: [[person_id, rank], …] }`
@@ -54,7 +54,7 @@ export default {
   freshAccount: true, // every scenario is its own account + fresh device id (once-per-day gate)
   feedback: {
     selector: '.feedback-slot > *',
-    // (turn, record, colours) → problems. `truth` of a miss is `#<rank>`, of the solve `Got it in N! +score`; `meta.bucket` its colour.
+    // (turn, record, colours) → problems. `truth` of a miss is `#<rank>`, of the solve `Correct! +<score>`; `meta.bucket` its colour.
     copy: (t, r, colors) => {
       const problems = [];
       if (r.text !== t.truth) problems.push(`"${r.text}" instead of "${t.truth}"`);
@@ -120,7 +120,7 @@ export default {
     const next = await nextTurn(page, keyOf, st.key, shellIsOver, { timeout: 20_000 });
     st.key = next.key;
     return correct
-      ? { over: next.over, truth: `Got it in ${st.guesses}! +${scoreFor(st.guesses)}`, meta: { bucket: 'good' } }
+      ? { over: next.over, truth: `Correct! +${scoreFor(st.guesses)}`, meta: { bucket: 'good' } }
       : { over: next.over, truth: `#${rank}`, meta: { bucket: bucket(rank) } };
   },
 

@@ -1,8 +1,7 @@
-import { useState, useEffect, useMemo, useRef } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useState, useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { motion } from "framer-motion";
 import AutocompleteInput from "../components/AutoCompleteInput";
 import SubmitGuessPopup from "../components/SubmitGuessPopUp";
-import AutoHeight from "../components/motion/AutoHeight";
 import EndSequence, { type EndSequencePhase } from "../components/EndSequence";
 import ScorePanel from "../components/ScorePanel";
 import { Button, GameFrame, Spinner } from "../components/ui";
@@ -12,9 +11,14 @@ import { preloadPhotosByName, usePersonIdByName } from "../utils/playerPhotos";
 import { fetchWholePool } from "../utils/pool";
 import { foundAgain, lineupSlots, placeGuess } from "../utils/startingFive";
 import { nameKey } from "../utils/answerMatch";
+import { twoLineEm } from "../utils/nameFit";
 import { createGuessLogger } from "../utils/guessLog";
 import { boardShareText } from "../utils/shareResult";
 import { useShareButton } from "../hooks/useShareButton";
+import { useReducedMotionSafe } from "../hooks/useReducedMotionSafe";
+import { FEEDBACK, PLACEHOLDER, WIN_LABEL } from "../constants/messages";
+import { fadeInUp, reducedFade } from "../motion/variants";
+import SwapText from "../components/motion/SwapText";
 import type { StartingFiveGame, StartingFivePlayer, OnGameEnd } from "../types/types";
 import type { AnswerReview } from "../types/review";
 import "../styles/StartingFive.css";
@@ -63,7 +67,7 @@ export function RevealedFace({ name }: { name: string }) {
 }
 
 function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose }: StartingFiveProps) {
-  const [guesses, setGuesses] = useState<Record<string, string>>({});
+  const [guess, setGuess] = useState("");
   const [correctGuesses, setCorrectGuesses] = useState<Record<string, string>>({});
   const [lostReveal, setLostReveal] = useState<Record<string, string>>({});
   // End-state: the lineup stays on screen while the bottom slot swaps
@@ -77,7 +81,9 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
   const knownKeys = useMemo(() => (allPlayers.length ? new Set(allPlayers.map(nameKey)) : null), [allPlayers]);
   const [numberLifes, setNumberLifes] = useState(3);
   const [popUpInfo, setPopUpInfo] = useState({ Text: "", Color: "" });
-  const reduce = useReducedMotion();
+  const [popKey, setPopKey] = useState(0);
+  const popTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reduce = useReducedMotionSafe();
   const { shareLabel, share } = useShareButton();
   // Every guess, sent to the guess log on game end / unmount; timed from when the lineup is shown.
   const [guessLog] = useState(() => createGuessLogger("starting-five"));
@@ -85,7 +91,7 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
   // Set the moment the game starts ending (the last life or the fifth starter): every input after
   // that is ignored, so the game ends exactly once and the score shown is the score awarded.
   const endedRef = useRef(false);
-  // Every pending step (popup hide, reveal, end), cleared on unmount so a closed game never reports a
+  // Every pending step (reveal, end), cleared on unmount so a closed game never reports a
   // result twice (an already decided solo run is handed over once by flushPendingEnd instead).
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const later = (fn: () => void, ms: number) => { timersRef.current.push(setTimeout(fn, ms)); };
@@ -102,6 +108,7 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
 
   useEffect(() => () => {
     timersRef.current.forEach(clearTimeout);
+    if (popTimerRef.current) clearTimeout(popTimerRef.current);
     flushPendingEnd();
     guessLog.flush();
   }, [guessLog]);
@@ -125,7 +132,7 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
     timersRef.current = [];
     pendingEndRef.current = null;
     endedRef.current = false;
-    setGuesses({});
+    setGuess("");
     setCorrectGuesses({});
     setLostReveal({});
     setEndState(null);
@@ -152,27 +159,32 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
         }
       : undefined;
 
-  const handleGuessSubmit = (posKey: string) => {
+  const flashPopup = (text: string, color: string) => {
+    setPopUpInfo({ Text: text, Color: color });
+    setPopKey((k) => k + 1);
+    setShowPointsAnimation(true);
+    // One hide timer: a newer message restarts its 1.5 s instead of being hidden by the older timer.
+    if (popTimerRef.current) clearTimeout(popTimerRef.current);
+    popTimerRef.current = setTimeout(() => setShowPointsAnimation(false), 1500);
+  };
+
+  const handleGuessSubmit = () => {
     if (endedRef.current || !currentGame?.starting_5) return;
-    const playerName = guesses[posKey];
+    const playerName = guess.trim();
+    setGuess("");
     if (!playerName) return;
 
-    // Any starter still to find is right: on his own family's card he fills it, on another card he goes
-    // to his card at the reveal (the typed card's input is cleared below).
-    const match = placeGuess(currentGame.starting_5, posKey, playerName, correctGuesses, knownKeys);
+    const match = placeGuess(currentGame.starting_5, playerName, correctGuesses, knownKeys);
 
-    // A starter already found, typed again on any card: neutral, and it keeps the life (Rule 6.0).
+    // A starter already found, typed again: neutral, and it keeps the life (Rule 6.0).
     if (!match && foundAgain(playerName, correctGuesses, knownKeys)) {
-      setPopUpInfo({ Text: "Already found", Color: "var(--muted)" });
-      setShowPointsAnimation(true);
-      later(() => setShowPointsAnimation(false), 1500);
-      setGuesses((prev) => ({ ...prev, [posKey]: "" }));
+      flashPopup(FEEDBACK.alreadyFound, "var(--muted)");
       return;
     }
 
     guessLog.add({
       question_id: currentGame.game_id,
-      answer: playerName.trim(),
+      answer: playerName,
       correct: !!match,
       elapsed_ms: Date.now() - startRef.current,
     });
@@ -180,13 +192,11 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
     if (match) {
       setCorrectGuesses((prev) => ({ ...prev, [match.slot]: match.name }));
       setScore((prev) => prev + pointsPerCorrect);
-      setPopUpInfo({ Text: `Correct! +${pointsPerCorrect}`, Color: "var(--good)" });
-      setShowPointsAnimation(true);
+      flashPopup(FEEDBACK.correct(pointsPerCorrect), "var(--good)");
 
       if (Object.keys(correctGuesses).length + 1 === 5) {
         endedRef.current = true;
         guessLog.flush();
-        later(() => setShowPointsAnimation(false), 1500);
         // Win → in-place (Rule 7.3): the completed lineup stays in view while the
         // bottom slot runs loader → score.
         setBottomPhase("loader");
@@ -201,16 +211,13 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
           setEndState({ score: maxPoints, won: true });
           setBottomPhase("score");
         }, 1500);
-      } else {
-        later(() => setShowPointsAnimation(false), 1500);
       }
     } else {
       const newLifes = numberLifes - 1;
       setNumberLifes(newLifes);
 
       if (newLifes <= 0) {
-        // The cards not yet revealed still show their inputs for the stagger below: from here on
-        // they are inert and handleGuessSubmit ignores them, so this is the game's only end.
+        // From here on handleGuessSubmit ignores the row while it fades out, so this is the game's only end.
         endedRef.current = true;
         guessLog.flush();
         // Build the full correct lineup (the found players where they were found),
@@ -244,13 +251,9 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
           setBottomPhase("score");
         }, finishedAt);
       } else {
-        setPopUpInfo({ Text: "Not in this lineup", Color: "var(--bad)" });
-        setShowPointsAnimation(true);
-        later(() => setShowPointsAnimation(false), 1500);
+        flashPopup(FEEDBACK.notInLineup, "var(--bad)");
       }
     }
-
-    setGuesses((prev) => ({ ...prev, [posKey]: "" }));
   };
 
   // Spoiler-free share (solo only: the shell passes onClose; an online match does not): which of the
@@ -261,6 +264,9 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
 
   if (!currentGame) return <Spinner label="Loading lineup…" />;
   if (!currentGame.starting_5) return <p style={{ color: "var(--muted)" }}>No lineup data available.</p>;
+
+  // The longest name's width: it sets one text size for the five names (StartingFive.css).
+  const nameEm = Math.max(...currentGame.starting_5.map((p) => twoLineEm(p.name)));
 
   const teamBlock = (name: string) => {
     const isWinner = currentGame.winning_team === name;
@@ -275,7 +281,8 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
   return (
     <GameFrame>
       <GameFrame.Status
-        left={<GameFrame.Label>FILL THE LINEUP</GameFrame.Label>}
+        left={<GameFrame.Label>FOUND <SwapText className="tnum">{Object.keys(correctGuesses).length}</SwapText><span className="tnum">/{SLOTS.length}</span></GameFrame.Label>}
+        center={<GameFrame.Lives left={numberLifes} />}
         right={<GameFrame.Score value={score} />}
       />
 
@@ -294,36 +301,19 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
         {teamBlock(currentGame.team_b)}
       </div>
 
-      {/* Lives */}
-      <div className="s5-lives" role="img" aria-label={`${numberLifes} lives left`}>
-        {[...Array(3)].map((_, i) => {
-          const alive = i < numberLifes;
-          return (
-            <motion.svg
-              key={i}
-              width="20" height="20" viewBox="0 0 24 24"
-              animate={reduce ? undefined : { scale: alive ? 1 : 0.82, rotate: alive ? 0 : [0, -14, 12, -6, 0] }}
-              transition={{ duration: 0.45 }}
-              fill={alive ? "var(--bad)" : "none"}
-              stroke={alive ? "var(--bad)" : "var(--line2)"}
-              strokeWidth="2"
-              style={{ opacity: alive ? 1 : 0.55 }}
-            >
-              <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z" />
-            </motion.svg>
-          );
-        })}
-      </div>
-
-      {/* Player cards */}
-      <div className="s5-cards">
+      {/* Player cards: position, silhouette, then the player. The answer row under them fills the card of a typed starter. */}
+      <div className="s5-cards" style={{ "--em": nameEm } as CSSProperties}>
         {SLOTS.map((slot) => {
           const correct = correctGuesses[slot.key];
           const revealedName = correct || lostReveal[slot.key];
           const flipped = !!revealedName;
           return (
             <div key={slot.key} className={`s5-card${correct ? " is-correct" : revealedName ? " is-revealed" : ""}`}>
-              <span className="s5-card-pos">{slot.label}</span>
+              {/* The full label where the card has room for it, else its short form (StartingFive.css). */}
+              <span className="s5-card-pos">
+                <span className="s5-pos-full">{slot.label}</span>
+                <span className="s5-pos-short" aria-hidden="true">{slot.key}</span>
+              </span>
 
               <div className="s5-card-stage">
                 <div className={`s5-flip${flipped ? " is-flipped" : ""}`}>
@@ -333,87 +323,64 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
               </div>
 
               <div className="s5-card-foot">
-                <AnimatePresence mode="wait">
-                  {revealedName ? (
-                    <motion.span
-                      key="name"
-                      className="s5-card-name"
-                      initial={reduce ? false : { opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.3, delay: 0.25 }}
-                    >
-                      {revealedName}
-                    </motion.span>
-                  ) : (
-                    <motion.div
-                      key="input"
-                      className="s5-card-input"
-                      initial={reduce ? false : { opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={reduce ? undefined : { opacity: 0 }}
-                      // Once the game is ending the inputs still on screen (until their card
-                      // reveals) take no focus or input; inert changes nothing visually.
-                      inert={bottomPhase !== "input"}
-                    >
-                      <AutocompleteInput
-                        placeholder="Player…"
-                        value={guesses[slot.key] || ""}
-                        setValue={(val: string) => setGuesses((prev) => ({ ...prev, [slot.key]: val }))}
-                        suggestions={allPlayers}
-                        maxResults={8}
-                        onSubmit={() => handleGuessSubmit(slot.key)}
-                        customStyleInput={{ width: "100%", height: "38px", padding: "0 clamp(5px, 1.8vw, 12px)", fontSize: "clamp(0.68rem, 2.1vw, 0.82rem)" }}
-                        customStyleSuggestion={{ fontSize: "0.78rem", maxHeight: "150px", minWidth: "max(100%, 150px)" }}
-                      />
-                      <Button
-                        block
-                        size="sm"
-                        aria-label={`Confirm ${slot.label}`}
-                        onClick={() => handleGuessSubmit(slot.key)}
-                        disabled={!guesses[slot.key] || guesses[slot.key].trim() === ""}
-                      >
-                        Confirm
-                      </Button>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                {revealedName && (
+                  <motion.span
+                    className="s5-card-name"
+                    variants={reduce ? reducedFade : fadeInUp}
+                    initial="hidden"
+                    animate="visible"
+                  >
+                    {revealedName}
+                  </motion.span>
+                )}
               </div>
             </div>
           );
         })}
       </div>
-
       </GameFrame.Board>
 
-      {/* Loader → score, in place beneath the lineup (shared answers-shown pattern).
-          The submission controls live inside each card, so this slot holds nothing
-          until the end sequence starts — GameFrame.Action renders nothing while
-          empty, so no space is reserved during play. */}
       <GameFrame.Action>
-        {bottomPhase !== "input" && (
-          <AutoHeight style={{ width: "100%" }}>
-            <EndSequence
-              phase={bottomPhase}
-              input={null}
-              score={
-                // No found-count label — the green/red player names already say who
-                // was got and who wasn't.
-                <ScorePanel
-                  score={endState?.score ?? 0}
-                  outOf={maxPoints}
-                  won={endState?.won}
-                  onPlayAgain={onPlayAgain}
-                  onClose={onClose}
-                  onShare={onShare}
-                  shareLabel={shareLabel}
-                />
-              }
+        {/* Answer row, then loader, then score, in place under the lineup (Rule 7.3) */}
+        <EndSequence
+          phase={bottomPhase}
+          input={
+            <GameFrame.InputRow>
+              <AutocompleteInput
+                placeholder={PLACEHOLDER.player}
+                value={guess}
+                setValue={setGuess}
+                suggestions={allPlayers}
+                maxResults={8}
+                onSubmit={handleGuessSubmit}
+                locked={bottomPhase !== "input"}
+              />
+              <Button
+                size="md"
+                aria-label="Confirm guess"
+                onClick={handleGuessSubmit}
+                disabled={bottomPhase !== "input" || guess.trim() === ""}
+              >
+                Confirm
+              </Button>
+            </GameFrame.InputRow>
+          }
+          score={
+            <ScorePanel
+              score={endState?.score ?? 0}
+              outOf={maxPoints}
+              label={WIN_LABEL.board}
+              won={endState?.won}
+              onPlayAgain={onPlayAgain}
+              onClose={onClose}
+              onShare={onShare}
+              shareLabel={shareLabel}
             />
-          </AutoHeight>
-        )}
+          }
+        />
       </GameFrame.Action>
 
-      <SubmitGuessPopup show={showPointsAnimation} text={popUpInfo.Text} color={popUpInfo.Color} />
+      <SubmitGuessPopup show={showPointsAnimation} text={popUpInfo.Text} color={popUpInfo.Color} popKey={popKey} />
     </GameFrame>
   );
 }

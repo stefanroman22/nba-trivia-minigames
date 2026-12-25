@@ -113,6 +113,21 @@ test('[ST-TAP] tap-target fires on a crowded <24px target only; spaced and inlin
   expect(await touch('#touch38')).toEqual(['38×38px']);
   expect(await touch('#inline')).toEqual([]);
   expect(audit.violations[0].expected).toBe('≥ 44×44px on touch');
+  // A small text with a 44 px area passes only where a finger gets that area: not when a parent cuts it off or a
+  // neighbour lies on top of it (the walk rounds up by a pixel).
+  const small = (id, wrap, over = '') => audit.page.evaluate(([i, w, o]) => {
+    const d = document.createElement('div');
+    d.id = i;
+    d.innerHTML = `<style>#${i}{position:relative;margin:60px;padding:14px 0;height:46px;${w}}#${i} button{all:unset;position:relative;display:block;width:80px;height:18px}#${i} button::after{content:"";position:absolute;inset:-13px 0}</style><button>Close game</button>${o}`;
+    document.body.prepend(d);
+    scrollTo(0, 0);
+  }, [id, wrap, over]);
+  await small('area', '');
+  expect(await touch('#area')).toEqual([]);
+  await small('cut', 'padding:0;height:18px;overflow:hidden');
+  expect(await touch('#cut')).toEqual(['81×19px']);
+  await small('under', '', '<div style="position:absolute;left:0;top:32px;width:80px;height:14px;background:#444"></div>');
+  expect(await touch('#under')).toEqual(['81×31px']);
 
   // Not on a non-touch viewport.
   const desk = await createAudit(await context.newPage(), testInfo, { vp: VIEWPORTS['desktop-1366'] });
@@ -137,6 +152,14 @@ test('[ST-CLIPPED] clipped fires on text cut by overflow:hidden, not on sr-only 
 
 test('[ST-CENTRE] off-centre fires on a field pushed aside by its buttons, score-line ink pushed right by its number box and a visible off-centre card; quiet when centred', async ({ page, audit }) => {
   const fake = { id: 'fixture' };
+  // Up to 365 px wide field and button are one block (Rule 4.8): full width passes, a block pushed aside does not.
+  await page.setViewportSize({ width: 360, height: 740 });
+  await audit.goto(fx('centre.html') + '?mode=bad', { waitFor: 'main' });
+  const row = async () => offCentre((await page.evaluate(measureInPage)).centre).map((c) => c.what).filter((w) => w.includes('inputrow'));
+  expect(await row()).toEqual([]);
+  await page.addStyleTag({ content: '.gf-inputrow { padding-right: 40px; }' });
+  expect(await row()).toEqual(['.gf-inputrow field and button']);
+  await page.setViewportSize({ width: 390, height: 740 });
   await audit.goto(fx('centre.html') + '?mode=bad', { waitFor: 'main' });
   const bad = await page.evaluate(measureInPage);
   expect(bad.mounted).toBe(true);
@@ -172,6 +195,19 @@ test('[ST-CENTRE] off-centre fires on a field pushed aside by its buttons, score
   expect(good.centre.some((c) => c.what.includes('ghost'))).toBe(false); // effective opacity 0.03: skipped
   expect(shellFailures({ id: 'fixture', ...good }).filter((f) => f.endsWith(' off centre — Rule 4.7'))).toEqual([]);
   await checkEndCentre(audit, fake);
+
+  // Two parts beside each other are one block: centred together they pass, the pair pushed aside or a line off the centre
+  // of its own part does not.
+  const pair = (left, inner) => page.evaluate(([l, i]) => {
+    const b = document.querySelector('.gf-board');
+    b.innerHTML = '<div class="tiles"></div><div class="side"><div class="scorepanel-line">300 pts</div></div>';
+    b.style.cssText = 'flex-direction:row;justify-content:center;gap:0';
+    b.children[0].style.cssText = `width:100px;height:60px;margin-left:${l}px`;
+    b.children[1].style.cssText = `width:180px;height:60px;display:flex;justify-content:${i}`;
+  }, [left, inner]).then(() => page.evaluate(measureInPage)).then((m) => offCentre(m.centre).map((c) => c.what));
+  expect(await pair(0, 'center')).toEqual([]);
+  expect(await pair(40, 'center')).toEqual(['.gf-board > div.tiles + div.side']);
+  expect(await pair(0, 'flex-start')).toEqual(['.scorepanel-line']);
   await audit.done();
 });
 

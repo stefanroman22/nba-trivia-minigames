@@ -1,14 +1,14 @@
 // Adapter: Fill in the Starting 5 (src/Game Renderers/StartingFive.tsx). One real game; five position cards
-// (PG, SG, SF, PF, C), each with its own autocomplete + Confirm; 3 lives. Right → "Correct! +60" in the card;
+// (PG, SG, SF, PF, C) and one answer row under them; a typed starter fills his own card; 3 lives. Right → "Correct! +60";
 // wrong → "Not in this lineup" and one heart; the third wrong guess shows no popup (Rule 6.3) and reveals the
 // lineup. Five found → 300 (no lineup bonus). Both ends are in place (EndSequence loader → ScorePanel), not allowlisted.
 //
 // Right answer: ctx.pool('starting-five') (single player: captured HTTP JSON, capPool; fetchGamePool("starting-five", 1):
 // /data/starting-five.json in dev, manifest-v3 chunks in prod). Rows { team_a, team_b, final_score, game_date,
 // winning_team, starting_5: [{ name, position }] } with position G / F / C (the board is 2 G + 2 F + 1 C). The game is
-// identified from the scoreboard (both team names + final score, date disambiguates); the card to fill is the first
-// one not yet found, and the answer is a lineup player of that card's position family (PG/SG → G, SF/PF → F, C → C)
-// not yet used. Fallback: fiber — StartingFive props `gameInfo`. Wrong guess: a player from another game's
+// identified from the scoreboard (both team names + final score, date disambiguates); the
+// answer is a lineup player not yet used, and the card he fills must be one of his position family (PG/SG → G,
+// SF/PF → F, C → C). Fallback: fiber — StartingFive props `gameInfo`. Wrong guess: a player from another game's
 // lineup whose normalised name matches nobody in this lineup, never repeated.
 import { L } from '../lib/pagemap.mjs';
 import { answerFrom, fiberRound, nextTurn, normAnswer, shellIsOver, syntheticNames, typeAndConfirm } from './helpers.mjs';
@@ -30,7 +30,7 @@ const readBoard = (page) => page.evaluate(() => {
 /** found cards | hearts left; null once the game is ending (5 found or 0 hearts) so nextTurn waits for the end. */
 async function readState(page) {
   const s = await page.evaluate(() => {
-    const lives = /(\d+)\s*lives left/.exec(document.querySelector('.playing-wrap .s5-lives')?.getAttribute('aria-label') || '');
+    const lives = /(\d+)\s*lives left/.exec(document.querySelector('.playing-wrap .gf-lives')?.getAttribute('aria-label') || '');
     const cards = [...document.querySelectorAll('.playing-wrap .s5-card')];
     return { lives: lives ? +lives[1] : null, found: cards.filter((c) => c.classList.contains('is-correct')).length, cards: cards.length };
   });
@@ -52,7 +52,6 @@ export default {
   id: 'starting-five',
   path: '/starting-five',
   longest: [{ selector: '.playing-wrap .s5-team:first-child .s5-team-name', text: 'Portland Trail Blazers' }, { selector: '.playing-wrap .s5-team:last-child .s5-team-name', text: 'Miami Heat' }],
-  next: [{ selector: '.playing-wrap .s5-card:not(.is-correct) input', what: 'the first answer field' }, { selector: '.playing-wrap .s5-card:not(.is-correct) .btn', what: 'its submit button' }],
   online: true,
   lives: 3,
   timerMs: null,
@@ -91,23 +90,12 @@ export default {
       st.used = new Set();
       st.tried = new Set();
     }
-    // The first card still waiting for a player.
-    const cards = L(page, 'games.s5Cards');
-    const n = await cards.count();
-    let card = null, slot = null;
-    for (let i = 0; i < n && !card; i++) {
-      const c = cards.nth(i);
-      const cls = (await c.getAttribute('class', { timeout: 1000 })) || '';
-      if (!/is-correct|is-revealed/.test(cls)) { card = c; slot = (await c.locator('.s5-card-pos').textContent({ timeout: 1000 })).trim(); }
-    }
-    if (!card) throw new Error('starting-five: no card is waiting for a player');
     const lives = Number(/(\d+)\s*lives left/.exec(await L(page, 'games.s5Lives').getAttribute('aria-label', { timeout: 1000 }))?.[1]);
 
     let name;
     if (correct) {
-      const want = FAMILY[slot];
-      const p = st.lineup.find((x) => family(x.position) === want && !st.used.has(x.name));
-      if (!p) throw new Error(`starting-five: no unused ${want} in the lineup for the ${slot} card`);
+      const p = st.lineup.find((x) => !st.used.has(x.name));
+      if (!p) throw new Error('starting-five: every starter is already found');
       name = p.name;
       st.used.add(name);
     } else {
@@ -118,7 +106,7 @@ export default {
       if (!name) throw new Error('starting-five: no guaranteed-wrong name available');
       st.tried.add(normAnswer(name));
     }
-    await typeAndConfirm(page, name, { input: card.locator('input[role="combobox"]'), confirm: card.getByRole('button', { name: /^Confirm/ }) });
+    await typeAndConfirm(page, name, { confirm: L(page, 'games.confirmGuess') });
     const next = await nextTurn(page, keyOf, st.key, shellIsOver);
     st.key = next.key;
     // The miss that spends the last heart shows no popup (Rule 6.3).
@@ -135,6 +123,7 @@ export default {
     const shown = await page.evaluate(() => [...document.querySelectorAll('.playing-wrap .s5-card')].map((c) => ({
       name: (c.querySelector('.s5-card-name')?.textContent || '').trim(),
       cls: c.className,
+      pos: (c.querySelector('.s5-pos-full')?.textContent || '').trim(),
       visible: !!c.querySelector('.s5-card-name') && c.querySelector('.s5-card-name').getBoundingClientRect().height > 0,
     })));
     if (shown.length !== 5) problems.push(`${shown.length} player cards at the end`);
@@ -142,6 +131,10 @@ export default {
     if (missing.length) problems.push(`${missing.length} of 5 cards show no player name at the end`);
     if (lineup.length && !missing.length && JSON.stringify(shown.map((c) => normAnswer(c.name)).sort()) !== JSON.stringify(lineup)) {
       problems.push(`cards show ${shown.map((c) => c.name).join(', ')}, the lineup was ${ctx.state.lineup.map((x) => x.name).join(', ')}`);
+    }
+    for (const c of shown) {
+      const p = c.name && (ctx.state.lineup || []).find((x) => normAnswer(x.name) === normAnswer(c.name));
+      if (p && family(p.position) !== FAMILY[c.pos]) problems.push(`${c.name} (${p.position}) stands on the ${c.pos} card`);
     }
     const right = turns.filter((t) => t.correct).length;
     const found = shown.filter((c) => /is-correct/.test(c.cls)).length, revealed = shown.filter((c) => /is-revealed/.test(c.cls)).length;

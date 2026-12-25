@@ -2,19 +2,20 @@
 /* The root, status row and action row come from <GameFrame> (ui.css) — this file
    only styles the board. Do not re-add a .waya-wrap here.
 
-   Board stack: photo card + reveal card + the scrolling feed. This is a FILL
-   game (Rule 4.1): .waya-feed is flex:1/overflow-y:auto, so the board genuinely
-   scrolls internally and must be allowed to consume the stage height. */
+   Board stack: photo card, then the trail (reveal card + guess list). A content
+   game (Rule 4.1): the trail has a fixed height of whole rows. The board and the
+   list are both containers named waya, as wide as each other, so the rows and the
+   trail that holds them switch layout at the same width (also in the answer review,
+   which draws the list alone). */
 .waya-board {
   width: 100%;
-  flex: 1 1 auto;
-  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  --waya-gap: clamp(8px, 1.4dvh, 14px);
-  gap: var(--waya-gap);
+  gap: clamp(8px, 1.4svh, 14px);
 }
+.waya-board,
+.waya-feed { container: waya / inline-size; }
 
 /* ===== Photo card — fixed frame, blur changes never shift layout ===== */
 .waya-photo-card {
@@ -23,7 +24,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: clamp(8px, 1.2dvh, 12px);
+  padding: 8px;
   background: var(--surface2);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -33,7 +34,8 @@
 .waya-silhouette {
   display: block;
   width: 100%;
-  height: clamp(120px, 22dvh, 190px); /* fixed height: img and silhouette swap without shift */
+  /* Fixed height: img and silhouette swap without shift. svh: it must not resize while the browser's bars slide. */
+  height: clamp(104px, 40svh - 124px, 190px);
   /* contain, not cover: headshot framing varies by era (legend scans have the
      head much larger), so any cover-crop of this wide strip beheads someone.
      The PNGs are transparent on the same dark surface, so letterboxing is
@@ -52,63 +54,70 @@
    instead of claiming its own row under the image. */
 .waya-photo-meta {
   position: absolute;
-  top: clamp(12px, 1.8dvh, 16px);
-  right: clamp(12px, 1.8dvh, 16px);
+  top: 14px;
+  right: 14px;
   z-index: 2;
   display: flex;
   align-items: center;
   pointer-events: none; /* only the button itself is interactive */
 }
-/* Compact corner toggle (deliberately under the 44px target — it's a low-stakes
-   secondary control). Secondary buttons are transparent — give this one a solid
-   backdrop so it stays legible floating over the (blurred) photo. */
+/* Compact corner toggle with a 44px-tall press (::after, Rule 4.10). Secondary buttons are
+   transparent — give this one a solid backdrop so it stays legible over the (blurred) photo. */
 .waya-photo-meta .btn {
   height: 30px;
   padding: 0 10px;
   font-size: 11.5px;
   pointer-events: auto;
   background: var(--surface2);
-  backdrop-filter: blur(4px);
+  position: relative;
 }
+.waya-photo-meta .btn::after { content: ""; position: absolute; inset: -8px -1px; }
 
-/* ===== Trail: reveal card + feed in ONE fixed-height box (RULE 6.2) =====
-   Mounted from the start at the feed's play-time height and never resized, so the
-   stage stays constant from Play through the game-ending guess: when the reveal
-   card mounts it takes its height from the feed (AutoHeight glides it open, the
-   feed shrinks and scrolls inside itself) instead of growing the stage. */
+/* ===== Trail: reveal card + guess list in ONE fixed-height box (RULE 6.2) =====
+   Exactly --waya-rows whole rows tall from Play to the end, so no row is ever cut in
+   half and the stage never resizes. The reveal card of the game-ending guess is one
+   row tall: AutoHeight glides it open and the list shows one row fewer. */
 .waya-trail {
+  --waya-row: 100px;
+  --waya-rows: 2;
+  --waya-row-gap: 6px;
   flex: none;
-  width: 100%;
-  height: clamp(140px, 30dvh, 280px);
+  height: calc(var(--waya-rows) * (var(--waya-row) + var(--waya-row-gap)) - var(--waya-row-gap));
   display: flex;
   flex-direction: column;
 }
+@media (min-height: 900px) { .waya-trail { --waya-rows: 3; } }
+@container waya (min-width: 460px) {
+  .waya-trail { --waya-row: 68px; --waya-rows: 3; }
+  @media (min-height: 800px) { .waya-trail { --waya-rows: 4; } }
+}
 .waya-reveal-slot { flex: none; }
 .waya-trail > .waya-feed { flex: 1 1 0; min-height: 0; }
-/* The board gap between reveal and feed lives inside the glided box, so no gap is
-   reserved above the feed while there is no reveal. */
-.waya-reveal-wrap { padding-bottom: var(--waya-gap); }
+.waya-trail .waya-row,
+.waya-trail .waya-reveal { height: var(--waya-row); }
+.waya-reveal-wrap { padding-bottom: var(--waya-row-gap); }
 
 /* ===== Reveal card ===== */
 .waya-reveal {
   flex: none;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 2px;
   padding: 8px 12px;
   text-align: center;
+  text-wrap: balance;
   background: var(--surface2);
   border: 1px solid var(--bad);
   border-radius: var(--radius);
 }
 .waya-reveal.is-won { border-color: var(--good); }
-.waya-reveal-name { font-size: clamp(15px, 2.2dvh, 19px); color: var(--text); }
-.waya-reveal-sub { font-size: clamp(10.5px, 1.5dvh, 12px); color: var(--muted); }
+.waya-reveal-name { font-size: clamp(16px, 2.2svh, 19px); line-height: 1.2; color: var(--text); }
+.waya-reveal-sub { font-size: 12px; line-height: 1.3; color: var(--muted); }
 
-/* ===== Feedback list — the ONLY scrolling region ===== */
-/* In the game it fills .waya-trail (RULE 6.2): mounted from the start and never
-   resizes as rows arrive, so the stage stays constant; a long trail scrolls inside
-   itself. The answer review reuses .waya-feed outside a trail and sizes to its rows. */
+/* ===== Guess list — the ONLY scrolling region =====
+   Newest on top; it rests on whole rows (snap). The answer review reuses .waya-feed
+   outside a trail and sizes to its rows. */
 .waya-feed {
   position: relative;
   width: 100%;
@@ -116,8 +125,10 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding-right: 2px;
   overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  overflow-anchor: none;
+  scrollbar-width: thin;
 }
 .waya-feed-empty {
   position: absolute;
@@ -133,39 +144,48 @@
 }
 .waya-row {
   flex: none;
+  scroll-snap-align: start;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 5px;
-  padding: 7px 9px;
+  padding: 6px 8px;
   background: var(--surface2);
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
 .waya-row.is-correct { border-color: var(--good); }
-.waya-row-name { font-size: clamp(11.5px, 1.7dvh, 13px); font-weight: 700; color: var(--text); }
+.waya-row-name { font-size: 13px; line-height: 16px; font-weight: 700; color: var(--text); }
 
-/* Chips: 7 per row on one wrapping line; states = green hit / ORANGE close / neutral miss */
-.waya-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+/* Chips, all one width: 4 over 3 (the 3 centred) on a phone, 7 across when they fit;
+   states = green hit / ORANGE close / neutral miss */
+.waya-chips { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
 .waya-chip {
-  display: inline-flex;
+  grid-column: span 2;
+  min-width: 0;
+  display: flex;
   flex-direction: column;
   align-items: center;
-  min-width: 42px;
-  padding: 3px 6px;
+  justify-content: center;
+  height: 30px;
   border-radius: 8px;
   background: var(--surface3);
   border: 1px solid var(--line2);
 }
-.waya-chip-label { font-size: 8.5px; letter-spacing: 0.4px; text-transform: uppercase; color: var(--muted); }
-.waya-chip-val { font-size: 11px; font-weight: 700; color: var(--text); }
+.waya-chip:nth-child(5) { grid-column: 2 / span 2; }
+.waya-chip-label { font-size: 8.5px; line-height: 11px; letter-spacing: 0.4px; text-transform: uppercase; color: var(--muted); }
+.waya-chip-val { font-size: clamp(10px, 4cqi, 12px); line-height: 14px; white-space: nowrap; font-weight: 700; color: var(--text); }
+@container waya (min-width: 460px) {
+  .waya-chips { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .waya-chip, .waya-chip:nth-child(5) { grid-column: auto; }
+  .waya-chip-val { font-size: clamp(10.5px, 2.3cqi, 12px); }
+}
 .waya-chip.is-hit   { background: var(--good-soft); border-color: var(--good); }
 .waya-chip.is-hit .waya-chip-val { color: var(--good); }
 .waya-chip.is-close { background: var(--brand-soft); border-color: var(--brand); }
 .waya-chip.is-close .waya-chip-val { color: var(--brand); }
 .waya-chip.is-miss  { opacity: 0.75; }
 .waya-chip.is-na    { opacity: 0.5; }
-
-/* Input row now comes from GameFrame.InputRow (ui.css .gf-inputrow) */
 
 /* ===== Loading / error / empty states ===== */
 .waya-state {
@@ -179,10 +199,13 @@
 .waya-state-title { font-weight: 700; color: var(--text); }
 .waya-state-msg { font-size: 0.85rem; color: var(--muted); }
 
-/* Small phones (390x844): tighter rows so everything fits, feed scrolls.
-   Photo frame height is NOT reduced here (Rule 4.3) — the feed's own
-   flex:1/overflow-y:auto absorbs the remaining space instead. */
-@media (max-width: 480px) {
-  .waya-row { padding: 6px 8px; }
-  .waya-chip { min-width: 40px; }
+/* Sideways phones: the photo beside the guesses, so both are on screen with the answer row. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .waya-board { flex-direction: row; }
+  .waya-photo-card { flex: 0 0 38%; }
+  .waya-photo, .waya-silhouette { flex: 1 1 0; height: auto; min-height: 0; }
+  .waya-photo-meta { position: static; justify-content: center; }
+  .waya-trail { flex: 1 1 0; min-width: 0; --waya-row: 88px; --waya-rows: 2; }
+  .waya-trail .waya-row { gap: 3px; padding-block: 3px; }
+  .waya-trail .waya-chip { height: 28px; }
 }

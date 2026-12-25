@@ -1,7 +1,10 @@
-import { Children, useLayoutEffect, useRef, type ReactNode } from "react";
+import { Children, useEffect, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import { motion } from "framer-motion";
 import AnimatedNumber from "../motion/AnimatedNumber";
-import { durations } from "../../motion/tokens";
+import { useReducedMotionSafe } from "../../hooks/useReducedMotionSafe";
+import { durations, easing } from "../../motion/tokens";
 import { stageEnter } from "../../motion/variants";
+import { bringGameIntoView, showGameAfterKeyboard } from "../../utils/bringIntoView";
 
 /** True when a slot was given nothing renderable. `Children.toArray` already
  *  drops null/undefined/booleans, so an empty result means "nothing to show". */
@@ -57,11 +60,17 @@ function GameFrame({ fill = false, children }: GameFrameProps) {
     });
     return () => enter.cancel();
   }, []);
+  // Rule 4.9: a game that just mounted (start, Play again, an online round) is brought into view, once.
+  useEffect(() => (ref.current ? bringGameIntoView(ref.current) : undefined), []);
+  // ...and again when the phone keyboard closes after an answer.
+  useEffect(() => (ref.current ? showGameAfterKeyboard(ref.current) : undefined), []);
   return <div ref={ref} className={`gf${fill ? " gf--fill" : ""}`}>{children}</div>;
 }
 
 /**
- * Top row: a muted label on the left, the score group on the right.
+ * Top row, three fixed places (Rule 4.2c): `left` = progress (`ROUND 1/5`), `center` = lives
+ * (`GameFrame.Lives`) or a clock, `right` = the number (`GameFrame.Score`). The center item sits on the
+ * frame's centre line whatever the sides measure, and nothing in the row wraps.
  *
  * Empty slots are NOT rendered. That matters for alignment: a lone left label
  * centres itself, while a lone right group stays right-aligned (see the
@@ -69,14 +78,41 @@ function GameFrame({ fill = false, children }: GameFrameProps) {
  * zero-width element plus the row's 14px gap, which pins the lone label to the
  * left edge and offsets any centring attempt by half the gap.
  */
-function Status({ left, right }: { left?: ReactNode; right?: ReactNode }) {
+function Status({ left, center, right }: { left?: ReactNode; center?: ReactNode; right?: ReactNode }) {
   const hasLeft = !isEmpty(left);
+  const hasCenter = !isEmpty(center);
   const hasRight = !isEmpty(right);
   return (
-    <div className="gf-status">
+    <div className={`gf-status${hasCenter ? " gf-status--three" : ""}`}>
       {hasLeft && <span className="gf-status-left">{left}</span>}
+      {hasCenter && <span className="gf-status-center">{center}</span>}
       {hasRight && <span className="gf-status-right">{right}</span>}
     </div>
+  );
+}
+
+/** The hearts of a game with lives, for `Status`'s `center`. A lost one empties with a short wobble
+ *  (none under reduced motion). */
+function Lives({ left, max = 3 }: { left: number; max?: number }) {
+  const reduce = useReducedMotionSafe();
+  return (
+    <span className="gf-lives" role="img" aria-label={`${left} lives left`}>
+      {Array.from({ length: max }, (_, i) => {
+        const alive = i < left;
+        return (
+          <motion.svg
+            key={i}
+            className={`gf-life${alive ? "" : " is-lost"}`}
+            width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"
+            initial={false}
+            animate={reduce ? undefined : { scale: alive ? 1 : 0.82, rotate: alive ? 0 : [0, -14, 12, -6, 0] }}
+            transition={{ duration: durations.slow, ease: easing.out }}
+          >
+            <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z" />
+          </motion.svg>
+        );
+      })}
+    </span>
   );
 }
 
@@ -147,6 +183,9 @@ function InputRow({ children }: { children: ReactNode }) {
   const [field, ...actions] = Children.toArray(children);
   const rowRef = useRef<HTMLDivElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
+  // A mouse press on Confirm leaves the focus in the field, so a desktop player types straight on. On touch the
+  // field lets go as usual and the keyboard makes room for the answer.
+  const keepFocus = (e: MouseEvent) => { if (!window.matchMedia("(pointer: coarse)").matches) e.preventDefault(); };
   useLayoutEffect(() => {
     const row = rowRef.current;
     const box = actionsRef.current;
@@ -161,12 +200,13 @@ function InputRow({ children }: { children: ReactNode }) {
   return (
     <div className="gf-inputrow" ref={rowRef}>
       {field}
-      {actions.length > 0 && <div className="gf-inputrow-actions" ref={actionsRef}>{actions}</div>}
+      {actions.length > 0 && <div className="gf-inputrow-actions" ref={actionsRef} onMouseDown={keepFocus}>{actions}</div>}
     </div>
   );
 }
 
 GameFrame.Status = Status;
+GameFrame.Lives = Lives;
 GameFrame.Score = Score;
 GameFrame.Label = Label;
 GameFrame.Prompt = Prompt;

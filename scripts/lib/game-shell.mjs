@@ -111,11 +111,18 @@ export function measureInPage() {
     const tag = (el) => el.tagName.toLowerCase() + [...el.classList].slice(0, 2).map((c) => `.${c}`).join('');
     const out = [];
     const seen = new Set();
+    const board = gf.querySelector(':scope > .gf-board');
+    // Rule 4.7: on a low, wide screen a board may put its parts beside each other (Wordle's tiles and keyboard). Together
+    // they are one block, centred on the frame; what stands inside such a part is centred on that part.
+    const parts = board ? [...board.children].filter((c) => boxOf(c)) : [];
+    const beside = (a, b) => { const x = r(a), y = r(b); return Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1 && (x.right <= y.left + 1 || y.right <= x.left + 1); };
+    const columns = parts.filter((c) => parts.some((d) => d !== c && beside(c, d)));
+    const midFor = (el) => { const c = columns.find((k) => k !== el && k.contains(el)); return c ? (r(c).left + r(c).right) / 2 : mid; };
     const add = (el, what, ink) => {
       if (!el || seen.has(el)) return;
       seen.add(el);
       const b = ink ? inkOf(el) : boxOf(el);
-      if (b) out.push({ what, by: ink ? 'ink' : 'box', off: +((b.left + b.right) / 2 - mid).toFixed(1) });
+      if (b) out.push({ what, by: ink ? 'ink' : 'box', off: +((b.left + b.right) / 2 - midFor(el)).toFixed(1) });
     };
     const outsideStatus = (el) => !el.closest('.gf-status');
     const prompt = gf.querySelector(':scope > .gf-prompt');
@@ -125,13 +132,22 @@ export function measureInPage() {
     for (const el of [...gf.querySelectorAll('.scorepanel-actions')].filter(outsideStatus)) add(el, '.scorepanel-actions', false);
     for (const row of gf.querySelectorAll('.gf-inputrow')) {
       const field = row.firstElementChild;
-      add(field && (field.matches('input') ? field : field.querySelector('input')), '.gf-inputrow input', false);
+      const input = field && (field.matches('input') ? field : field.querySelector('input'));
+      const side = row.querySelector('.gf-inputrow-actions');
+      // Rule 4.8: up to 365 px of viewport width field and button are one block across the card, centred together.
+      if (input && side && innerWidth <= 365) {
+        const [f, a] = [boxOf(input), boxOf(side)];
+        if (f && a) out.push({ what: '.gf-inputrow field and button', by: 'box', off: +((Math.min(f.left, a.left) + Math.max(f.right, a.right)) / 2 - mid).toFixed(1) });
+      } else add(input, '.gf-inputrow input', false);
       seen.add(row);
     }
-    const board = gf.querySelector(':scope > .gf-board');
+    if (columns.length) {
+      const [left, right] = [Math.min(...columns.map((c) => r(c).left)), Math.max(...columns.map((c) => r(c).right))];
+      out.push({ what: `.gf-board > ${columns.map(tag).join(' + ')}`, by: 'box', off: +((left + right) / 2 - mid).toFixed(1) });
+    }
     if (board) {
       const bw = r(board).width;
-      for (const c of board.children) if (r(c).width < bw - 1) add(c, `.gf-board > ${tag(c)}`, false);
+      for (const c of board.children) if (r(c).width < bw - 1 && !columns.includes(c)) add(c, `.gf-board > ${tag(c)}`, false);
     }
     const action = gf.querySelector(':scope > .gf-action');
     if (action) {

@@ -150,6 +150,32 @@ export async function shellIsOver(page) {
   });
 }
 
+/**
+ * endReveal of a rounds game that ends on `<RoundRecap>` (Series Winner, Name the Logo, Award Winner): one visible row
+ * per round, in play order, each naming that round's right answer and marked right / wrong as it was played.
+ */
+export async function recapReveal(page, ctx, turns) {
+  const rows = await page.evaluate(() => [...document.querySelectorAll('.playing-wrap .recap-row')].map((el) => {
+    const box = el.getBoundingClientRect();
+    return {
+      visible: box.height > 0 && getComputedStyle(el).visibility !== 'hidden',
+      answer: (el.querySelector('.recap-answer')?.textContent || '').replace(/^(Right|Wrong): /, '').trim(),
+      right: el.classList.contains('is-right'),
+      wrong: el.classList.contains('is-wrong'),
+    };
+  }));
+  const problems = [];
+  if (rows.length !== turns.length) problems.push(`${rows.length} recap rows for ${turns.length} rounds`);
+  rows.forEach((r, i) => {
+    const t = turns[i];
+    if (!t) return;
+    if (!r.visible) problems.push(`recap row ${i + 1} is not visible`);
+    if (t.truth != null && !r.answer.includes(String(t.truth))) problems.push(`recap row ${i + 1} reads "${r.answer}", the right answer was "${t.truth}"`);
+    if (r.right !== !!t.correct || r.wrong !== !t.correct) problems.push(`recap row ${i + 1} is not marked ${t.correct ? 'right' : 'wrong'}`);
+  });
+  return problems;
+}
+
 const flagged = new WeakMap(); // audit → the once-per-test problems already recorded
 const once = (page, rule, v) => {
   const audit = auditOf(page);

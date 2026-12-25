@@ -1,7 +1,7 @@
 // Adapter: Name the NBA Club (src/Game Renderers/NameLogo.tsx). 5 rounds, one guess per round through the
 // autocomplete + Confirm; a right guess shows "Correct! +10" and advances after 1.5 s, a wrong one shows
-// "It was the <team>" and advances after 1.8 s; the last round hands over to the full-screen GameResult
-// (allowlisted).
+// "It was the <team>" and advances after 1.8 s; after the last round the game ends in place (RoundRecap +
+// ScorePanel).
 //
 // Right answer: ctx.pool('name-logo') (single player: captured HTTP JSON, capPool). The pool is `name-logo`
 // (fetchGamePool("name-logo", 5)): /data/name-logo.json in dev, the manifest-v3 single file in prod; rows { team_id, full_name, logo }. The round is identified by the puzzle
@@ -9,7 +9,7 @@
 // franchises, else the row's own `logo` URL. Fallback: fiber — NameLogo props `seriesList` + hook 0.
 // Wrong guess: another franchise from the same pool. NameLogo ignores a second submit in a round (advanceTimer).
 import { L } from '../lib/pagemap.mjs';
-import { answerFrom, fiberRound, nextTurn, roundLabel, shellIsOver, typeAndConfirm, wrongFrom } from './helpers.mjs';
+import { answerFrom, fiberRound, nextTurn, recapReveal, roundLabel, shellIsOver, typeAndConfirm, wrongFrom } from './helpers.mjs';
 
 const POOL = 'name-logo';
 
@@ -66,4 +66,5 @@ export default {
   },
 
   isOver: shellIsOver,
+  endReveal: recapReveal,
 };

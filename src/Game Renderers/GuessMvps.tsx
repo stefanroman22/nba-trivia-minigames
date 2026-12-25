@@ -1,4 +1,8 @@
 import { Fragment, useState, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import EndSequence from "../components/EndSequence";
+import RoundRecap from "../components/RoundRecap";
+import ScorePanel from "../components/ScorePanel";
 import SwapText from "../components/motion/SwapText";
 import AutocompleteInput from "../components/AutoCompleteInput";
 import SubmitGuessPopup from "../components/SubmitGuessPopUp";
@@ -10,17 +14,24 @@ import { acceptedAnswers, awardPrompt, awardQuestionId, idsHitWinner, promptRese
 import { useNames } from "../hooks/useNames";
 import { buildNameLookup } from "../utils/questions";
 import { createGuessLogger } from "../utils/guessLog";
+import { roundsShareText } from "../utils/shareResult";
+import { useShareButton } from "../hooks/useShareButton";
+import { FEEDBACK, PLACEHOLDER } from "../constants/messages";
+import { fadeIn } from "../motion/variants";
 import type { MvpSeason, OnGameEnd } from "../types/types";
-import "../styles/NameLogo.css";
+import type { AnswerReview } from "../types/review";
 
 interface GuessMvpsProps {
   seasonsList: MvpSeason[];
   pointsPerCorrect: number;
   onGameEnd: OnGameEnd;
-  /** Passed by the solo shell only (online leaves it undefined): marks a solo run, whose decided result is
-   *  flushed on unmount (Close game during the last reveal). */
+  onPlayAgain?: () => void;
+  /** Passed by the solo shell only (online leaves it undefined): marks a solo run, which ends in place and whose
+   *  decided result is flushed on unmount (Close game during the last reveal). */
   onClose?: () => void;
 }
+
+type Rounds = Extract<AnswerReview, { game: "guess-mvps" }>["rounds"];
 
 // The reserved (hidden) twin carries the widest possible season: digits are proportional ("1971-72" is far
 // narrower than "2008-09"), so with the real season the reserve itself could wrap to a different number of
@@ -34,20 +45,26 @@ const noBreakSeason = (text: string): ReactNode =>
     i % 2 ? <span key={i} style={{ whiteSpace: "nowrap" }}>{part}</span> : <Fragment key={i}>{part}</Fragment>
   );
 
-function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd, onClose }: GuessMvpsProps) {
+function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd, onPlayAgain, onClose }: GuessMvpsProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [guess, setGuess] = useState("");
   const [showAnswer, setShowAnswer] = useState(false);
   const [showPointsAnimation, setShowPointsAnimation] = useState(false);
   const [score, setScore] = useState(0);
+  // Solo only: every round as played, set once the last reveal is over. The recap then takes the board's place
+  // (an online match moves on to its own screen).
+  const [ended, setEnded] = useState<Rounds | null>(null);
+  // The last board has faded out: only then does the result come in, with the final board and in the same step.
+  const [boardGone, setBoardGone] = useState(false);
+  const { shareLabel, share } = useShareButton();
   const [allPlayers, setAllPlayers] = useState<string[]>([]);
   // Each round's guess and verdict, for the answer review handed back with the score.
   const picksRef = useRef<{ pick: string; correct: boolean }[]>([]);
   // Every answer, sent to the guess log on game end / unmount; the clock restarts each round.
   const [guessLog] = useState(() => createGuessLogger("guess-mvps"));
   const roundStartRef = useRef(Date.now());
-  // A round is judged once: set by its first submit, cleared when the next round starts, so a submit during the
-  // reveal (retyping the revealed answer, a double Enter) adds no points and schedules no second advance.
+  // A round is judged once: set by its first submit, cleared when the next round starts, so a second submit (a
+  // double Enter) adds no points and schedules no second advance.
   const lockedRef = useRef(false);
   // The running total, so the last round's end call reads the score it was given exactly once.
   const scoreRef = useRef(0);
@@ -95,21 +112,18 @@ function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd, onClose }: GuessM
   }, []);
 
 
+  const playedRounds = (): Rounds => seasonsList.map((s, i) => ({
+    season: s.season,
+    award: s.award,
+    mvp: winnersText(s),
+    pick: picksRef.current[i]?.pick ?? null,
+    correct: !!picksRef.current[i]?.correct,
+  }));
+
   // The one end-call, from the timer (moveToNext) or from the unmount flush: the score and picks are final by
   // the time either runs, so both hand over the same result.
   const endNow = () => {
-    if (onGameEnd) onGameEnd(scoreRef.current, {
-      review: {
-        game: "guess-mvps",
-        rounds: seasonsList.map((s, i) => ({
-          season: s.season,
-          award: s.award,
-          mvp: winnersText(s),
-          pick: picksRef.current[i]?.pick ?? null,
-          correct: !!picksRef.current[i]?.correct,
-        })),
-      },
-    });
+    onGameEnd?.(scoreRef.current, { inPlace: true, review: { game: "guess-mvps", rounds: playedRounds() } });
   };
 
   const handleGuessSubmit = (playerName : string) => {
@@ -169,12 +183,39 @@ function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd, onClose }: GuessM
       setCurrentIndex((prev) => prev + 1);
     } else {
       pendingEndRef.current = null;
+      if (onClose) setEnded(playedRounds());
       endNow();
     }
   };
 
   if (!currentSeason) return null;
 
+  const revealed = showAnswer || showPointsAnimation;
+  // The season stands in the question itself; only an old row, whose question has none, shows it above.
+  const question = awardPrompt(currentSeason);
+  const board = (
+    <motion.div key="board" variants={fadeIn} exit="exit" style={{ width: "100%" }}>
+      <GameFrame.Prompt
+        eyebrow={question.includes(currentSeason.season) ? undefined : <SwapText className="tnum">{currentSeason.season}</SwapText>}
+        title={<SwapText swapKey={question} reserveWidth={[noBreakSeason(promptReserve(currentSeason).replace(currentSeason.season, RESERVE_SEASON))]}>{noBreakSeason(question)}</SwapText>}
+      />
+    </motion.div>
+  );
+
+  const recap = ended && (
+    <RoundRecap
+      key="recap"
+      label="Your rounds"
+      rows={ended.map((r, i) => ({
+        key: `${i}-${r.season}`,
+        question: `${r.season} ${r.award ?? "MVP"}`,
+        answer: r.mvp,
+        note: r.correct ? undefined : `You said ${r.pick}`,
+        points: r.correct ? pointsPerCorrect : 0,
+        state: r.correct ? "right" : "wrong",
+      }))}
+    />
+  );
 
   return (
     <GameFrame>
@@ -182,46 +223,59 @@ function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd, onClose }: GuessM
         left={<GameFrame.Label>ROUND <SwapText className="tnum">{currentIndex + 1}</SwapText><span className="tnum">/{seasonsList.length}</span></GameFrame.Label>}
         right={<GameFrame.Score value={score} />}
       />
-      <ProgressBar value={currentIndex + (showAnswer || showPointsAnimation ? 1 : 0)} max={seasonsList.length} />
+      <ProgressBar value={currentIndex + (revealed || ended ? 1 : 0)} max={seasonsList.length} />
 
       <GameFrame.Board>
-      {/* The season and the row's question ("Who was the {award} in {season}?") swap between rounds. */}
-      <GameFrame.Prompt
-        eyebrow={<SwapText className="tnum">{currentSeason.season}</SwapText>}
-        title={<SwapText swapKey={awardPrompt(currentSeason)} reserveWidth={[noBreakSeason(promptReserve(currentSeason).replace(currentSeason.season, RESERVE_SEASON))]}>{noBreakSeason(awardPrompt(currentSeason))}</SwapText>}
-      />
+        <AnimatePresence mode="wait" initial={false} onExitComplete={() => setBoardGone(true)}>
+          {recap ?? board}
+        </AnimatePresence>
       </GameFrame.Board>
 
-      {/* Autocomplete Input and Confirm Button */}
-      <GameFrame.Action>
-        <GameFrame.InputRow>
-          <AutocompleteInput
-            placeholder="Guess the Player..."
-            value={guess}
-            setValue={setGuess}
-            suggestions={allPlayers}
-            maxResults={8}
-            onSubmit={handleGuessSubmit}
-            customStyleInput={{ width: "100%" }}
-          />
+      {/* Keyed: the result is new content, not the answer row moved down by the longer final board. */}
+      <GameFrame.Action key={boardGone ? "result" : "answer"}>
+        <EndSequence
+          phase={!ended ? "input" : boardGone ? "score" : "leaving"}
+          input={
+            <GameFrame.InputRow>
+              <AutocompleteInput
+                placeholder={PLACEHOLDER.winner}
+                value={guess}
+                setValue={setGuess}
+                suggestions={allPlayers}
+                maxResults={8}
+                onSubmit={handleGuessSubmit}
+                locked={revealed}
+              />
 
-          <Button
-            size="md"
-            onClick={() => {
-              if (guess.trim() !== "") {
-                handleGuessSubmit(guess);
-              }
-            }}
-            disabled={guess.trim() === ""}
-          >
-            Confirm
-          </Button>
-        </GameFrame.InputRow>
+              <Button
+                size="md"
+                aria-label="Confirm guess"
+                onClick={() => handleGuessSubmit(guess)}
+                disabled={revealed || guess.trim() === ""}
+              >
+                Confirm
+              </Button>
+            </GameFrame.InputRow>
+          }
+          score={
+            <ScorePanel
+              score={score}
+              outOf={pointsPerCorrect * seasonsList.length}
+              onPlayAgain={onPlayAgain}
+              onClose={onClose}
+              onShare={ended ? () => share(roundsShareText({
+                game: "guess-mvps",
+                marks: ended.map((r) => (r.correct ? "hit" : "miss")),
+              })) : undefined}
+              shareLabel={shareLabel}
+            />
+          }
+        />
       </GameFrame.Action>
 
       <SubmitGuessPopup
-        show={showPointsAnimation || showAnswer}
-        text={showAnswer ? `It was ${winnersText(currentSeason) || "Unknown"}` : `Correct! +${pointsPerCorrect}`}
+        show={revealed}
+        text={showAnswer ? FEEDBACK.was(winnersText(currentSeason)) : FEEDBACK.correct(pointsPerCorrect)}
         color={showAnswer ? "var(--bad)" : "var(--good)"}
       />
     </GameFrame>

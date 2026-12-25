@@ -3,7 +3,7 @@ import { test, expect } from '../../lib/fixtures.mjs';
 import { adapterFor } from '../../games/index.mjs';
 import { newCtx, playTurns, realUserAgent, startGame } from '../../lib/game-driver.mjs';
 import { leaveList, LIST } from '../../games/helpers.mjs';
-import { colourRead, colourStart, liveOnes, offCentre, overlap, tooEarly } from '../../lib/moments.mjs';
+import { colourRead, colourStart, liveOnes, messageRead, messageStart, offCentre, overlap, tooEarly } from '../../lib/moments.mjs';
 import { inPage } from '../../lib/detect.mjs';
 
 test.use({ persona: 'guest', userAgent: realUserAgent });
@@ -65,8 +65,8 @@ test.describe(() => {
     await audit.done();
   });
 
-  test('[GM-KEYS-01] a Wordle key gets its colour after the tile of that letter has turned, not before', async ({ page, audit }) => {
-    test.setTimeout(60_000);
+  test('[GM-KEYS-01] a Wordle key gets its colour after the tile of that letter has turned, and "Correct!" comes after the last tile', async ({ page, audit, cap, fiber, vp }) => {
+    test.setTimeout(90_000);
     await audit.goto('/wordle', { waitFor: '.stage-col .idle' });
     await startGame(page);
     await page.waitForTimeout(600);
@@ -82,6 +82,16 @@ test.describe(() => {
     const early = tooEarly(rows);
     if (early.length) audit.violation('key-before-tile', { selector: '.wk-key', measured: early.map((r) => `${r.name}: key at ${r.key} ms, tile at ${r.tile} ms`).join('; '), expected: 'a key is coloured once its tile has turned' });
     await audit.shot('keys');
+    // Second row, the right word: the message may not say so before the tiles do.
+    const adapter = adapterFor('wordle'), ctx = newCtx({ cap, fiber, vp, audit }, 'partial');
+    await page.evaluate(inPage(messageStart, { tiles: '.wordle-board .line:nth-child(2) .tile', message: '.feedback-slot > *' }));
+    await playTurns(page, adapter, ctx, { plan: () => true });
+    await page.waitForTimeout(1500);
+    const when = await page.evaluate(messageRead);
+    expect(when.tile, 'the last tile of the right word turned').not.toBeNull();
+    expect(when.message, 'the message of a right answer').not.toBeNull();
+    if (when.message < when.tile - 50) audit.violation('message-before-tile', { selector: '.feedback-slot', measured: `"Correct!" at ${when.message} ms, the last tile at ${when.tile} ms`, expected: 'the message comes once the last tile has turned' });
+    await audit.shot('correct');
     await audit.done();
   });
 });

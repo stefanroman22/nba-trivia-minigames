@@ -6,7 +6,7 @@ import SwapText from "./motion/SwapText";
 export interface ScoreLineProps {
   /** Final score (the big number). */
   score: number;
-  /** Optional win state lead-in, e.g. "Board cleared!", "That's him!" — shown only on a win (`won`), so a loss can never carry one (Rule 6.3),
+  /** Optional win state lead-in, e.g. `WIN_LABEL` ("Got it!", "Board cleared!") — shown only on a win (`won`), so a loss can never carry one (Rule 6.3),
    *  and never a count of correct items (the board already shows them; GAME_DESIGN_CONSTRAINTS Rule 7.1). */
   label?: string;
   /** Optional "/N" cap shown after the score. */
@@ -39,10 +39,10 @@ export function ScoreLine({ score, label, outOf, won }: ScoreLineProps) {
         </span>
       )}
       <span className="scorepanel-pts tnum">
-        <span className="scorepanel-num" data-final={score.toLocaleString()}>
+        <span className="scorepanel-num" data-final={score.toLocaleString("en-US")}>
           <span className="scorepanel-num-live"><AnimatedNumber value={score} /></span>
         </span>
-        {outOf != null ? `/${outOf.toLocaleString()}` : ""} pts
+        {outOf != null ? `/${outOf.toLocaleString("en-US")}` : ""} pts
       </span>
     </div>
   );

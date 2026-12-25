@@ -1,22 +1,23 @@
 /* ===== LeContexto — similarity radar (prefix: cx-) ===== */
 /* The root, status row and action row come from <GameFrame> (ui.css) — do not
-   re-add a .cx-wrap/.cx-head here. This is a FILL game: the guess list
-   (.cx-list, flex:1 1 auto + overflow-y:auto) is a genuine internal scroller, so
-   the root is <GameFrame fill> and the board grows to the stage height
-   (Rule 4.1). The board stacks the #1 secret card above the scrolling list, so
-   it needs a gap of its own (.gf-board is gapless by default). */
+   re-add a .cx-wrap/.cx-head here. A content game (Rule 4.1) whose board stacks the
+   #1 secret card above a guess list of fixed height, so it needs a gap of its own
+   (.gf-board is gapless by default). */
 .gf-board:has(.cx-list) { gap: 8px; }
 
-/* End sequence (Rule 7.3): reserve the input phase's height (46px input row +
-   10px gap + 44px Give up) so the swap to loader / ScorePanel never shrinks the
-   action slot (Rule 6.2). */
-.gf:has(.cx-list) .endseq { min-height: 100px; }
+/* End sequence (Rule 7.3): the play controls and the result (score, streak line, buttons)
+   share one height, so nothing moves at the end (Rule 6.2). On touch the buttons are 44px. */
+.gf:has(.cx-list) { --cx-end: 100px; }
+@media (pointer: coarse) { .gf:has(.cx-list) { --cx-end: 106px; } }
+.gf:has(.cx-list) .endseq { min-height: var(--cx-end); }
+/* Give up sits at the foot of the slot, midway between the answer row and Close game. */
 .cx-controls {
   width: 100%;
+  height: var(--cx-end);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
 }
 
 /* Unplayable-round state, inside GameFrame.Board (same as Who Are Ya's .waya-state) */
@@ -31,16 +32,15 @@
 .cx-state-title { font-weight: 700; color: var(--text); }
 .cx-state-msg { font-size: 0.85rem; color: var(--muted); }
 
-/* Guess list — the ONLY scroll region */
-/* Fixed play-time height (Rule 6.2): the empty prompt and every guess row live inside the
-   same box, so the stage never resizes as guesses are added; a long trail scrolls inside it. */
+/* Guess list — the ONLY scroll region. Fixed play-time height (Rule 6.2), rounded down to whole
+   44px rows + 6px gaps so no row is cut in half: the empty prompt and every guess live inside
+   the same box, a long trail scrolls in it. */
 .cx-list {
   /* Containing block for the empty prompt while AnimatePresence popLayout fades it out. */
   position: relative;
   min-height: 0;
-  /* Old cap (clamp(180px, 42dvh, 420px)) minus the #1 secret card + its gap
-     (~68px), so adding the card costs the 390x844 budget nothing (Rule 1.1). */
-  height: clamp(112px, calc(42dvh - 68px), 352px);
+  height: clamp(144px, calc(42svh - 68px), 344px);
+  height: calc(round(down, clamp(150px, 42svh - 62px, 350px), 50px) - 6px);
   flex: none;
   width: 100%;
   overflow-y: auto;
@@ -48,13 +48,14 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding-right: 2px;
+  scrollbar-width: thin;
 }
 .cx-empty {
   margin: auto;
   text-align: center;
   color: var(--muted);
-  padding: 24px 12px;
+  padding: 0 12px;
+  text-wrap: balance;
 }
 .cx-empty-title { font-size: 0.95rem; color: var(--text); margin-bottom: 4px; }
 .cx-empty-sub { font-size: 0.8rem; }
@@ -63,15 +64,17 @@
 .cx-row,
 .cx-reveal {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(70px, 34%) auto;
+  /* The rank column is as wide as the longest rank (#4900), so the bars and the ranks each line up. */
+  grid-template-columns: minmax(0, 1fr) 34% 44px;
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  padding: 6px 10px;
+  padding: 5px 10px;
   background: var(--surface2);
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
+.cx-row { flex: none; }
 /* #1 secret card — always mounted; the end reveal only swaps its content. The
    photo box is fixed-size, so silhouette -> headshot never changes its height. */
 .cx-reveal {
@@ -99,17 +102,16 @@
 }
 .cx-reveal-photo svg { fill: var(--line2); }
 .cx-reveal-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.cx-reveal-label { font-size: 0.7rem; color: var(--muted); letter-spacing: 0.3px; }
+.cx-reveal-label { font-size: 11px; line-height: 13px; color: var(--muted); letter-spacing: 0.3px; }
 .cx-row-name {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: clamp(12px, 1.7dvh, 14px);
+  font-size: clamp(13px, 1.7svh, 14px);
+  line-height: 16px;   /* a long name takes two lines, which is the 44px row */
+  text-wrap: balance;
   font-weight: 700;
   color: var(--text);
 }
-.cx-row-rank { flex: none; font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.cx-row-rank { text-align: right; font-size: 0.85rem; font-weight: 700; color: var(--muted); }
 
 .cx-bar-track {
   height: 9px;
@@ -135,13 +137,12 @@
 .cx-reveal.is-good .cx-row-name,
 .cx-reveal.is-good .cx-row-rank { color: var(--good); }
 
-/* Input row now comes from GameFrame.InputRow (ui.css .gf-inputrow) */
-
+/* A quiet 34px pill, centred under the field, with a 44px-tall press (::after, Rule 4.10). */
 .cx-giveup {
+  position: relative;
   flex: none;
-  align-self: center;
-  min-height: 44px;
-  padding: 4px 18px;
+  height: 34px;
+  padding: 0 18px;
   font: inherit;
   font-size: 0.82rem;
   color: var(--muted);
@@ -151,13 +152,21 @@
   cursor: pointer;
   transition: color 0.2s ease, border-color 0.2s ease;
 }
+.cx-giveup::after { content: ""; position: absolute; inset: -6px -1px; }
 .cx-giveup:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); }
 .cx-giveup:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .cx-giveup:disabled { opacity: 0.45; cursor: default; }
 
-
-/* Small phones (390x844): tighter rows, still no page scroll */
+/* Sideways phones: the secret card stands beside the list, so both are on screen with the answer row. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .gf-board:has(.cx-list) { flex-direction: row; align-items: stretch; }
+  .gf-board > .cx-reveal { display: flex; flex-direction: column; justify-content: center; gap: 2px; flex: 0 0 34%; width: auto; padding-block: 2px; text-align: center; }
+  .gf-board > .cx-list { flex: 1 1 0; width: auto; min-width: 0; height: 126px; }
+  .gf-board > .cx-list .cx-row { min-height: 38px; padding-block: 2px; }
+}
 @media (max-width: 480px) {
-  .cx-row, .cx-reveal { min-height: 42px; padding: 5px 8px; gap: 6px; }
+  .cx-row { grid-template-columns: minmax(0, 1fr) 24% 44px; }
+  .cx-row, .cx-reveal { padding: 5px 8px; gap: 6px; }
   .cx-reveal { gap: 8px; }
+  .cx-row-name { font-size: 13px; }
 }

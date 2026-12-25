@@ -128,6 +128,7 @@ export const renderGame = ({
           buttonTeamStyle={buttonTeamStyle}
           getContrastColor={getContrastColor}
           onGameEnd={onGameEnd}
+          onPlayAgain={onPlayAgain}
           onClose={onClose}
         />
       );
@@ -139,6 +140,7 @@ export const renderGame = ({
           seriesList={gameData as NbaTeamLogo[]}
           pointsPerCorrect={pointsPerCorrect}
           onGameEnd={onGameEnd}
+          onPlayAgain={onPlayAgain}
           onClose={onClose}
           allTeams={nbaTeams}
         />
@@ -151,6 +153,7 @@ export const renderGame = ({
           seasonsList={gameData as MvpSeason[]}
           pointsPerCorrect={pointsPerCorrect}
           onGameEnd={onGameEnd}
+          onPlayAgain={onPlayAgain}
           onClose={onClose}
         />
       );

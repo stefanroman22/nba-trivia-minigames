@@ -16,7 +16,7 @@
   gap: 12px;
   min-width: 0;
 }
-.ar-game { font-size: 15px; color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ar-game { font-size: 15px; line-height: 1.2; color: var(--text); min-width: 0; text-wrap: balance; }
 .ar-score { flex: none; font-size: 13px; font-weight: 700; color: var(--brand); font-variant-numeric: tabular-nums; }
 .ar-score span { color: var(--muted); font-weight: 600; }
 
@@ -76,7 +76,7 @@
   max-width: 100%;
   padding: 4px 10px 4px 5px;
   border: 1px solid var(--line2);
-  border-radius: 999px;
+  border-radius: 16px;
   font-size: 12.5px;
   font-weight: 700;
   color: var(--muted);
@@ -85,7 +85,7 @@
 .ar-team.is-winner { border-color: var(--good); background: var(--good-soft); color: var(--text); }
 .ar-team.is-winner .tnum { color: var(--good); }
 .ar-team.is-wrong { border-color: var(--bad); background: var(--bad-soft); }
-.ar-team-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ar-team-name { min-width: 0; line-height: 1.2; }
 
 /* ---- Boards: the game's own board, centred, never wider than the panel ---- */
 .ar-board { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; min-width: 0; }
@@ -100,22 +100,19 @@
 .ar .cx-list { height: auto; }
 .ar .waya-feed { width: 100%; }
 
-/* Starting 5: five across at every width (the review has no inputs to make room for). */
-.ar .s5-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.ar .s5-card:last-child:nth-child(odd) { grid-column: auto; justify-self: stretch; width: auto; }
-.ar .s5-card-name { font-size: 12px; padding-top: 4px; }
-/* Position labels wrap instead of ellipsising ("Shooting Guard" is wider than a phone column);
-   every card reserves the two-line height so the five cards stay level (Rule 4.4). */
-.ar .s5-card-pos { white-space: normal; overflow: visible; text-overflow: clip; text-wrap: balance; line-height: 1.2; min-height: 2.4em; display: flex; align-items: flex-end; justify-content: center; }
-@media (max-width: 560px) {
-  .ar .s5-cards { gap: 5px; }
-  .ar .s5-card-name { font-size: 10.5px; }
-  .ar .s5-card-pos { font-size: 8.5px; letter-spacing: 0.4px; }
-  .ar .s5-face { border-radius: 10px; }
+/* Starting 5: five across; on phones three and two like the live board (StartingFive.css), so names stay readable. */
+.ar .s5-cards { gap: 8px; }
+@media (max-width: 479px) {
+  .ar .s5-cards { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px 4px; }
+  .ar .s5-card { grid-column: span 2; margin-inline: 2px; }
+  .ar .s5-card:nth-child(4) { grid-column: 2 / span 2; }
 }
 
-/* Fan Favorites: answers you didn't name stay fully readable (muted text, not a faded slot). */
-.ar .ff-slot.is-missed { opacity: 1; }
+/* Fan Favorites: one answer per row on phones, where a half-width slot has no room for a long name. */
+@media (max-width: 479px) {
+  .ar .ff-board { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .ar .ff-slot { min-height: 38px; }
+}
 
 /* Board cells that are shown, not played: no pointer, no hover lift. */
 .ar .ng-cell,
@@ -132,12 +129,22 @@
 .ar .bng-cell:not(.is-claimed) { opacity: 1; }
 /* Bingo: rows grow to fit a full name (the card is read here, not played against a clock). */
 .ar .bng-grid { grid-template-rows: none; grid-auto-rows: minmax(clamp(52px, 9dvh, 76px), auto); }
-.ar .bng-cell { padding: 6px 5px; }
-.ar .bng-cell-claimer { white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.15; }
+.ar .bng-cell { padding: 6px 3px; container-type: inline-size; }
+/* --ar-part: the name's longest part (TicTacToe.css sizes its names the same way), so no name breaks inside a word. */
+.ar .bng-cell-claimer { font-size: min(9.5px, calc(100cqi / (var(--ar-part, 1) * 0.31 + 3.56))); white-space: normal; overflow: visible; line-height: 1.15; }
 
 /* Career Path: the answer pane above the full, face-up rail. */
 .ar .cp-answer { padding: 4px 0 0; }
-.ar .cp-rail { padding-bottom: 6px; }
+/* The rail wraps here: the whole career is read at once, no stop hides past the edge. */
+.ar .cp-rail { flex-wrap: wrap; justify-content: center; overflow: visible; padding-bottom: 0; }
+.ar .cp-rail > .cp-card { width: calc((100% - 20px) / 3); min-width: 108px; max-width: 140px; aspect-ratio: 5 / 8; margin-inline: 0; }
+/* Set sizes: the card's own ones follow the screen's height, and a tall narrow phone would overfill this small card. */
+.ar .cp-face { gap: 5px; padding: 8px 4px; }
+.ar .cp-card-years,
+.ar .cp-card-team { font-size: 11px; }
+.ar .cp-card-logo { width: 44px; height: 44px; }
+.ar .cp-card-stats { gap: 7px; }
+.ar .cp-stat { font-size: 10.5px; white-space: nowrap; }
 
 /* Guess chips (Career Path, Wordle-style lists). */
 .ar-chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -155,10 +162,14 @@
 
 /* Superdraft: the pool's best pick under each slot's own pick. */
 .ar .sd-slots { overflow: visible; flex: none; }
+.ar .sd-slot-head { flex-wrap: wrap; row-gap: 2px; }
+.ar .sd-slot-pick { white-space: normal; line-height: 1.2; }
 .ar-best { font-size: 11.5px; color: var(--muted); line-height: 1.35; overflow-wrap: anywhere; }
 .ar-best b { color: var(--good); font-weight: 700; }
 
-/* Imposter: clue log under the reveal. */
+/* Imposter: clue log under the reveal; a long player name wraps, its tag under it. */
+.ar .imp-score-name { flex-wrap: wrap; row-gap: 2px; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.ar .imp-score-row .imp-av { flex: none; }
 .ar-clues { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .ar-clue { display: flex; gap: 8px; font-size: 12.5px; line-height: 1.4; color: var(--muted); min-width: 0; }
 .ar-clue b { flex: none; color: var(--text); font-weight: 700; }

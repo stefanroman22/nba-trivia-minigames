@@ -7,6 +7,7 @@ import SwapText from '../components/motion/SwapText';
 import { GameFrame } from '../components/ui';
 import { createGuessLogger } from '../utils/guessLog';
 import { gradeGuess, shareResult, wordleShareText } from '../utils/shareResult';
+import { FEEDBACK, WIN_LABEL } from '../constants/messages';
 import type { OnGameEnd } from '../types/types';
 import { WORDLE_MAX_GUESSES as MAX_GUESSES, wordlePoints } from '../utils/gameScoring';
 import { clearDailyBoard, updateDailyGuesses } from '../utils/dailyResume';
@@ -185,7 +186,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
     if (day) updateDailyGuesses("wordle", day, played);
     if (solved) {
       const points = wordlePoints(firstNullIndex, !!multiplayer);
-      setFeedback({ text: `Correct! +${points}`, color: "var(--good)" });
+      setFeedback({ text: FEEDBACK.correct(points), color: "var(--good)" });
       endGame(points, true, played);
     } else if (firstNullIndex === MAX_GUESSES - 1) {
       // No popup: the answer stays on screen in the status label once the game ends.
@@ -234,9 +235,10 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
       }
     : undefined;
 
-  // Best-known status for each letter, for keyboard coloring.
+  // Best-known grade of each letter, and the tile it came from: its key takes the colour after that tile has turned.
   const letterStatuses = computeLetterStatuses(guesses, submitted, solution);
   const activeRow = guesses.findIndex((g) => g === null);
+  const guessesLeft = guesses.filter((g) => g === null).length;
   const ended = bottomPhase !== "input";
   // Screen readers: what no popup says. A miss speaks its graded row and a loss reveals the word here;
   // a win is spoken once, by the shell's feedback slot ("Correct! +N"), so this stays empty then.
@@ -255,9 +257,10 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
       <GameFrame.Status
         left={
           <GameFrame.Label>
-            <SwapText>{endState ? `ANSWER: ${solution}` : "GUESS THE PLAYER’S LAST NAME"}</SwapText>
+            <SwapText>{endState ? `ANSWER: ${solution}` : "NAME THE PLAYER"}</SwapText>
           </GameFrame.Label>
         }
+        right={<GameFrame.Score label="GUESSES LEFT" value={guessesLeft} from={guessesLeft} />}
       />
 
       <GameFrame.Board>
@@ -287,11 +290,12 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
           <div className="wk-row" key={r}>
             {row.map((key) => {
               const wide = key === "ENTER" || key === "DEL";
-              const status = letterStatuses[key] || "";
+              const { grade: status = "", tile = 0 } = letterStatuses[key] ?? {};
               return (
                 <button
                   key={key}
                   className={`wk-key${wide ? " wk-key--wide" : ""}${status ? ` ${status}` : ""}`}
+                  style={{ '--i': tile } as CSSProperties}
                   onClick={() => handleKey(key)}
                   type="button"
                   aria-label={key === "DEL" ? "Delete" : key === "ENTER" ? "Enter" : status ? `${key}, ${GRADE_TEXT[status]}` : key}
@@ -313,7 +317,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
             <ScorePanel
               score={endState?.score ?? 0}
               outOf={wordlePoints(0, !!multiplayer)}
-              label={endState?.won ? "Solved!" : undefined}
+              label={endState?.won ? WIN_LABEL.answer : undefined}
               won={endState?.won}
               onClose={onClose}
               onShare={onShare}
@@ -341,15 +345,15 @@ function computeLetterStatuses(
   guesses: Array<string | null>,
   submitted: boolean[],
   solution: string
-): Record<string, string> {
-  const out: Record<string, string> = {};
+): Record<string, { grade: string; tile: number }> {
+  const out: Record<string, { grade: string; tile: number }> = {};
   guesses.forEach((guess, idx) => {
     if (!submitted[idx] || !guess) return;
     const grade = gradeGuess(guess, solution);
     for (let i = 0; i < WORD_LENGTH; i++) {
       const ch = guess[i];
       if (!ch) continue;
-      if (!out[ch] || RANK[grade[i]] > RANK[out[ch]]) out[ch] = grade[i];
+      if (!out[ch] || RANK[grade[i]] > RANK[out[ch].grade]) out[ch] = { grade: grade[i], tile: i };
     }
   });
   return out;

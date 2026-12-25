@@ -1,7 +1,7 @@
 // Games suite, timing: answer → feedback on screen within 150 ms, and no long animation frame while answering,
 // one test per game with an adapter (`[GM-LATENCY-<game>]`, so one game's finding does not hide the others). @perf: runs
 // in run.mjs's single-worker pass (in the 4-worker scenario pass the same numbers are recorded as notes only). Three turns
-// per game (right, wrong, right, or the adapter's latencyPlan), then Close game. Series Winner (full-screen GameResult),
+// per game (right, wrong, right, or the adapter's latencyPlan), then Close game. Series Winner,
 // Who Would Win, Career Path, Who Are Ya, Wordle and Contexto (in place) are played to the end so the end transitions are measured too.
 // A first scored game (the fresh Wordle / Contexto accounts) opens the Rank up! modal over the end screen: after the measured
 // window the spec closes it with Keep playing (the driver's closeRankUp) before Close game, whose click times out in 10 s.

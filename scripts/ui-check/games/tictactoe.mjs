@@ -1,10 +1,11 @@
 // Adapter: NBA Tic-Tac-Toe, solo (src/Game Renderers/TicTacToe.tsx). A 3×3 board with team rows × criteria columns:
 // pick a cell, name a player who fits both its row and its column. 30 points per cell plus a 30 board-clear bonus
-// (300 for the board), each player usable once, a 180 s clock. Right → `Correct! +30` (the ninth cell
-// `Board cleared! +300`), a player who does not fit → `<Name> doesn't fit` (bad), an unknown name → `Not in our player index` (muted), a reused player →
-// `<Name> already used` (muted). Nothing costs a life: the game ends on a full board or when the clock hits 0
-// (`Time!`, bad). Ends in place with NO loader (Career Path split): the final board stays (unsolved cells are revealed
-// one by one), the ScoreLine sits in the status row, Play again / Close game in the action slot.
+// (300 for the board), each player usable once, a 180 s clock. Right → `Correct! +30` (the ninth cell `Correct! +60`: it
+// also pays the bonus), a player who does not fit → `Not a fit here` (bad; `Already tried` when named again there, not driven),
+// an unknown name → `Player not found` (muted), a player already on the board → `Already found` (muted). Nothing costs a
+// life: the game ends on a full board or when the clock hits 0 (no message, Rule 6.3). Ends in place with NO loader: the
+// final board stays (unsolved cells are revealed one by one), the status row keeps `FILLED n/9`, the clock and the score,
+// and the ScorePanel takes the action slot.
 //
 // Right answers: the question payload `{ schema, game: 'tictactoe', qid, rows, cols, valid: [9 × person_id[]] }` the
 // page received (dev questions store / prod manifest-v3 host) — the payload whose criteria labels equal the ones on the
@@ -12,22 +13,30 @@
 // (augmenting paths) over players whose name, typed into their cell, makes the game claim them: the game's own rule
 // (TicTacToe.tsx handleSoloSubmit) over the captured autocomplete list, resolveIds then the namesake who fits the cell
 // and is unused (two Eddie Johnsons: the one who fits wins). Fallback: fiber — TicTacToe props `gameInfo[0]`. No
-// matching of nine → noTruth(). Misses: a player outside `valid[cell]` whose name means no player who fits it ("doesn't
-// fit"), a synthetic name ("Not in our player index"), a solved player in another cell whose name claims only him
-// ("already used"): all guaranteed by the data, never guessed.
+// matching of nine → noTruth(). Misses: a player outside `valid[cell]` whose name means no player who fits it ("Not a
+// fit here"), a synthetic name ("Player not found"), a solved player in another cell whose name claims only him
+// ("Already found"): all guaranteed by the data, never guessed.
 import { L } from '../lib/pagemap.mjs';
 import { answerFrom, capNames, fiberRound, lookupIds, noTruth, shellIsOver, syntheticNames, typeAndConfirm } from './helpers.mjs';
 
 const CELL_POINTS = 30;
 const CLEAR_BONUS = 30;
+/** What each kind of turn shows (src/constants/messages.ts FEEDBACK) and its colour token. */
+const COPY = {
+  right: ['Correct! +30', 'good'],
+  last: [`Correct! +${CELL_POINTS + CLEAR_BONUS}`, 'good'],
+  fit: ['Not a fit here', 'bad'],
+  index: ['Player not found', 'muted'],
+  used: ['Already found', 'muted'],
+};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** The kinds of miss, in the order a `timeout` run gives them. */
 const MISS_KINDS = ['fit', 'index', 'used'];
 
 /**
  * TicTacToe.tsx handleSoloSubmit: the id a typed name claims in a cell, from its resolveIds `ids` (lookupIds): the
- * namesake who fits the cell (`valid`) and is not used yet, else the first one ("doesn't fit" / "already used"), else
- * null ("Not in our player index"). The relay (turnGames.js) picks the same id for a claim that fits and is free.
+ * namesake who fits the cell (`valid`) and is not used yet, else the first one ("Not a fit here" / "Already found"), else
+ * null ("Player not found"). The relay (turnGames.js) picks the same id for a claim that fits and is free.
  */
 const claimOf = (ids, valid, used) => ids.find((x) => valid.includes(x) && !used.has(x)) ?? ids[0] ?? null;
 
@@ -79,6 +88,8 @@ export default {
   partialMisses: 2, // `partial`: two misses on the board, then the whole board
   timerMs: 180_000,
   next: [{ selector: '.playing-wrap .ttt-cell', what: 'the first square' }, { selector: '.playing-wrap .gf-inputrow input', what: 'the answer field', after: 'wrong' }],
+  // Its field is live only once a square is picked: GM-SAME-01 compares it in that state.
+  ready: (page) => L(page, 'games.tttCells').first().click(),
   timeoutAfter: 5, // `timeout`: right, right, then one miss of each kind, then the clock runs out
   timeoutPlan: (t) => t < 2,
   pointsPerCorrect: CELL_POINTS,
@@ -87,19 +98,19 @@ export default {
     // (turn, record, colours) → problems. meta: { kind: 'right' | 'last' | 'fit' | 'index' | 'used', name }.
     copy: (t, r, colors) => {
       const k = t.meta && t.meta.kind;
-      const want = { right: ['Correct! +30', colors.good], last: ['Board cleared! +300', colors.good], fit: [`${t.meta && t.meta.name} doesn't fit`, colors.bad], index: ['Not in our player index', colors.muted], used: [`${t.meta && t.meta.name} already used`, colors.muted] }[k];
+      const want = COPY[k];
       if (!want) return [`unknown turn kind ${k}`];
       const problems = [];
       if (r.text !== want[0]) problems.push(`"${r.text}" instead of "${want[0]}"`);
-      if (r.color !== want[1]) problems.push(`${r.color} instead of ${want[1]}`);
+      if (r.color !== colors[want[1]]) problems.push(`${r.color} instead of ${colors[want[1]]}`);
       return problems;
     },
   },
   scenarios: {
-    perfect: true, // nine valid players, one per cell → Board cleared! 300
+    perfect: true, // nine valid players, one per cell → 300, "Board cleared!" on the score line
     wrong: 'a wrong name costs nothing and nothing else can lose: the game ends only on a full board or the clock, so misses are driven inside `timeout` (a miss of each kind) and `partial`',
-    partial: true, // two misses ("doesn't fit", "Not in our player index"), then the whole board → 300
-    timeout: true, // two cells solved, one miss of each kind, then the clock runs out (page.clock) → Time! with 60
+    partial: true, // two misses ("Not a fit here", "Player not found"), then the whole board → 300
+    timeout: true, // two cells solved, one miss of each kind, then the clock runs out (page.clock) → 60
     giveup: 'Tic-Tac-Toe has no give-up control (only Close game, which abandons without an end state)',
     'daily-lock': 'not a daily game (any number of plays per day)',
   },
@@ -196,7 +207,7 @@ export default {
         while (Date.now() < over && !(await shellIsOver(page))) await sleep(100);
       }
     } else {
-      const want = kind === 'fit' ? `${display} doesn't fit` : kind === 'index' ? 'Not in our player index' : `${display} already used`;
+      const want = COPY[kind][0];
       const until = Date.now() + 5000;
       while (Date.now() < until && (await popup(page))?.text !== want) await sleep(80);
     }
@@ -205,7 +216,7 @@ export default {
 
   isOver: shellIsOver,
 
-  /** Clock out: still running with time left right before the jump; 181 s later (Date shifted) `Time!` (bad) is shown. */
+  /** Clock out: still running with time left right before the jump; 181 s later (Date shifted) the game is over, and nothing announces it (Rule 6.3). */
   async timeout(page, ctx) {
     const clock = (await L(page, 'games.tttClock').first().textContent({ timeout: 2000 }).catch(() => '')) || '';
     const m = /^(\d+):(\d\d)$/.exec(clock.trim());
@@ -216,18 +227,11 @@ export default {
     // a 180 s jump every exit/enter animation (SwapText, EndSequence, the popup) would wait 180 s of real time.
     await page.clock.setSystemTime((await page.evaluate(() => Date.now())) + 180_000 + 1000);
     const until = Date.now() + 8000;
-    let pop = null;
-    while (Date.now() < until) {
-      pop = await popup(page);
-      if (pop && pop.text === 'Time!') break;
-      await sleep(80);
-    }
-    if (!pop || pop.text !== 'Time!') {
-      ctx.audit.violation('feedback-missing', { selector: '.feedback-slot > *', measured: `no "Time!" popup after the clock ran out (saw ${JSON.stringify(pop && pop.text)})`, expected: 'the clock running out ends the game with "Time!" (bad colour)' });
-    } else {
-      const bad = await page.evaluate(() => { const s = document.createElement('span'); s.style.color = 'var(--bad)'; document.body.appendChild(s); const c = getComputedStyle(s).color; s.remove(); return c; });
-      if (pop.color !== bad) ctx.audit.violation('feedback-color', { selector: '.feedback-slot > *', measured: `${pop.color} on Time!`, expected: `var(--bad) ${bad}` });
-    }
+    while (Date.now() < until && !(await shellIsOver(page))) await sleep(80);
+    if (!(await shellIsOver(page))) ctx.audit.violation('never-ended', { selector: '.ttt-clock', measured: 'still playing 8 s after the clock ran out', expected: 'the clock running out ends the game' });
+    const pop = await popup(page);
+    // The last miss may still be inside its own 1.4 s (hidden by the shell, Rule 6.4): only another text is a violation.
+    if (pop && !Object.values(COPY).some(([text]) => text === pop.text)) ctx.audit.violation('feedback-copy', { selector: '.feedback-slot > *', measured: `"${pop.text}" shows after the clock ran out`, expected: 'no message: the clock stands at 0:00 and the missed answers appear' });
   },
 
   /**
@@ -304,7 +308,7 @@ export default {
       if (st.overBefore) problems.push('the game was already over before the clock was run out');
       if (!(st.clockBefore > 5)) problems.push(`the clock showed ${st.clockBefore}s right before it was run out, expected more than 5`);
     }
-    // The reveal fills one unsolved cell every 380 ms after a 500 ms beat: wait for all nine names.
+    // The reveal fills one unsolved cell every 260 ms after a 300 ms beat: wait for all nine names.
     let cells = await readCells(page);
     for (let i = 0; i < 40 && !cells.every((c) => c.name); i++) { await sleep(250); cells = await readCells(page); }
     const solved = turns.filter((t) => t.correct).length;
@@ -319,7 +323,7 @@ export default {
       label: (document.querySelector('.playing-wrap .gf-status-left .gf-label, .playing-wrap .gf-status-left')?.textContent || '').replace(/\s+/g, ' ').trim(),
       clock: (document.querySelector('.playing-wrap .ttt-clock')?.textContent || '').trim(),
     }));
-    if (!/FINAL BOARD/.test(end.label)) problems.push(`the status label reads "${end.label}", expected FINAL BOARD`);
+    if (end.label !== `FILLED ${solved}/9`) problems.push(`the status label reads "${end.label}", expected "FILLED ${solved}/9"`);
     if (timedOut && end.clock !== '0:00') problems.push(`the clock reads ${end.clock} after the time ran out, expected 0:00`);
     return problems;
   },
