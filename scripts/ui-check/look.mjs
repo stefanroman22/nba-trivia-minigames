@@ -79,6 +79,7 @@ export async function look({ url, at, sizes, out, clicks = [], play = true }) {
     const audit = await createAudit(page, { title: `[LOOK] ${route} ${size}`, project: { name: `look@${size}`, use: {} }, attach: async () => {} }, { vp });
     let status = null;
     page.on('response', (r) => { if (r.request().isNavigationRequest() && r.frame() === page.mainFrame()) status = r.status(); });
+    page.on('pageerror', (e) => errors.push(`${route} ${size}: the page threw ${String((e && e.message) || e).split('\n')[0].slice(0, 200)}`));
     let taken = 0;
     const collect = (state) => {
       for (const w of audit.warnings.splice(0)) notes.add(`${w.rule} · ${route} · ${w.selector}: ${w.measured}`);

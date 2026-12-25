@@ -156,6 +156,8 @@ const testShots = (testInfo) => {
  */
 export async function createAudit(page, testInfo, { project = testInfo.project.name, vp = null, label = null } = {}) {
   await page.addInitScript(PROBE_SCRIPT);
+  // The badge `next dev` lays over the bottom left corner is not the app's. What it would tell is on the console, which is checked.
+  await page.addInitScript(() => { const s = new CSSStyleSheet(); s.replaceSync('nextjs-portal { display: none !important; }'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; });
   const checkId = checkIdOf(testInfo.title) || 'NOID';
   const fileLabel = label || (vp ? vp.id : null);
   const fileProject = fileLabel && !project.endsWith(`@${fileLabel}`) ? `${project}-${fileLabel}` : project;
