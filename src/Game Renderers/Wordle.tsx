@@ -262,7 +262,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
       <GameFrame.Status
         left={
           <GameFrame.Label>
-            <SwapText>{endState ? `ANSWER: ${solution}` : "NAME THE PLAYER"}</SwapText>
+            <SwapText>{endState ? `ANSWER: ${solution}` : "PLAYER'S LAST NAME"}</SwapText>
           </GameFrame.Label>
         }
         right={<GameFrame.Score label="GUESSES LEFT" value={guessesLeft} from={guessesLeft} />}

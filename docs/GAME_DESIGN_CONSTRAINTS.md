@@ -324,7 +324,8 @@ or a clock, `right` the number (`<GameFrame.Score>`). Never put one of them anyw
 | Starting Five | `FOUND n/5` | hearts | `SCORE` |
 | Fan Favorites | `FOUND n/N` | hearts | `SCORE` |
 | Tic-Tac-Toe | `FILLED n/9` | clock | `SCORE` |
-| Career Path, Who Are Ya, Wordle | `NAME THE PLAYER` | – | `GUESSES LEFT n` |
+| Career Path, Who Are Ya | `NAME THE PLAYER` | – | `GUESSES LEFT n` |
+| Wordle (its board takes only a last name, so the label says it; 18 characters, measured to fit at 320 px) | `PLAYER'S LAST NAME` | – | `GUESSES LEFT n` |
 | Contexto | `NAME THE PLAYER` | – | `GUESSES n` |
 
 The centre item sits on the frame's centre line whatever the sides measure. Nothing in the row wraps: a label is at
