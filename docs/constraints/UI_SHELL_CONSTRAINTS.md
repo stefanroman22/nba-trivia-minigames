@@ -301,8 +301,7 @@ is live (rendered by `ModalHost` for `login`) and imports `FontAwesomeIcon` (`fa
 
 ## Rule UI-12: Fixed/sticky chrome uses the existing z-index scale — don't pick an arbitrary number
 
-Observed shell scale, low to high: `.feedback-fab` (`LandPage.css`) `35` < `.nav3` (`Navigation.css`)
-`40` < `.modal-backdrop` (`Modal.css`) `60` < `.drawer-panel` (`Navigation.css`) `70`. A new
+Observed shell scale, low to high: `.nav3` (`Navigation.css`) `40` < `.modal-backdrop` (`Modal.css`) `60` < `.drawer-panel` (`Navigation.css`) `70`. A new
 page-level fixed/sticky element slots into this scale, and is built as UI-26 says. Local stacking inside a card (`.gtile-*` 0–2,
 `.seg-label` 1, `.feedback-slot` 5 in `MiniGame.css`, `.games-search svg` 1) is a separate concern.
 Existing outliers, not to be copied: `EnvBadge.tsx` `9999` (dev-only badge), the confetti layer in
@@ -312,8 +311,8 @@ Existing outliers, not to be copied: `EnvBadge.tsx` `9999` (dev-only badge), the
 ❌ WRONG — an arbitrary high value for a new floating element
 .new-banner { position: fixed; z-index: 999; }
 
-✅ RIGHT — src/styles/LandPage.css, sits below the sticky nav
-.feedback-fab { position: fixed; right: 18px; bottom: 18px; z-index: 35; }
+✅ RIGHT — src/styles/Modal.css, a level of the scale
+.modal-backdrop { position: fixed; inset: 0; z-index: 60; }
 ```
 
 ## Rule UI-13: Reuse the existing breakpoint set — don't invent new pixel values
@@ -321,8 +320,7 @@ Existing outliers, not to be copied: `EnvBadge.tsx` `9999` (dev-only badge), the
 Shell breakpoints: `480px` / `640px` / `900px` (`ui.css` `.hide-xs`/`.hide-sm`/`.hide-md`;
 `LandPage.css` reflows at `640px` and `900px`), `560px` (`Modal.css` bottom-sheet dock), and
 `819px`/`820px` + `1199px`/`1200px` (`MiniGame.css` rail/aside layout; `ui.css` `--stage-max` at
-`819px`), and `1600px` for the floating feedback button alone (`LandPage.css`, UI-26: from there up the 1460px page
-leaves a gutter wide enough for it). Per-game CSS files add their own (`400`, `480`, `620`, `760`) — that is game territory,
+`819px`). Per-game CSS files add their own (`400`, `480`, `620`, `760`) — that is game territory,
 not a shell precedent.
 
 ```css
@@ -755,9 +753,8 @@ Never call `Swal.fire` outside `Alerts.tsx`, `history.pushState` / `history.back
   readable: a blur fades out near its own edge, so a bar's blur sits on a `::before` taller than the bar and clipped back
   to it (`.nav3::before` in `Navigation.css`). Dimming layers (`.modal-backdrop`, the swal container) need no fallback.
   An endless animation on the page (the hero glow) pauses while a window is open: every frame of it re-blurs the screen.
-- **The floating feedback button** (`.feedback-fab`) shows only where the page has a side gutter for it (1600px and up),
-  so it never sits on text or a control. Below that it is `display: none` (not focusable): "Feedback" in the nav or
-  menu and the "Share feedback" band open the same form.
+- **No floating buttons.** Feedback lives in the page: "Feedback" in the nav or menu, the "Share feedback" band on home,
+  and "Feedback" in the footer of every page (`FeedbackButton`). All open the same form.
 - **The footer is lower than the screen minus the 64px bar** (504px at 320x568). A taller one pushes the sticky bar out
   at the end of the page, because the bar's container ends where the footer starts. Compact layout: `SiteFooter.css`.
 
@@ -841,9 +838,8 @@ Press Escape: the backdrop must disappear and focus return to the trigger.
 **3. Z-index scale (Rule UI-12).** With a modal open on `/`:
 ```js
 const z = s => { const e = document.querySelector(s); return e && +getComputedStyle(e).zIndex; };
-({ fab: z('.feedback-fab'), nav: z('.nav3'), modal: z('.modal-backdrop') }); // 35, 40, 60
+({ nav: z('.nav3'), modal: z('.modal-backdrop') }); // 40, 60
 ```
-The button itself is `display: none` below 1600px (UI-26).
 At ≤900px viewport tap the hamburger: `z('.drawer-panel')` → `70`.
 
 **4. Breakpoints (Rules UI-13, UI-15).** Resize to 899px then 901px:

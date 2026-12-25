@@ -5,6 +5,7 @@ import { LEGAL } from "../configurations/legal";
 import { ADS_ENABLED, ADSENSE_PUB_ID } from "../configurations/ads";
 import AppLink from "./AppLink";
 import { LayoutFade } from "./motion/PageFade";
+import FeedbackButton from "./FeedbackButton";
 import PrivacySettingsButton from "./PrivacySettingsButton";
 import "../styles/SiteFooter.css";
 
@@ -21,6 +22,7 @@ export default function SiteFooter() {
           <p className="site-footer-note">
             Free NBA trivia games. Not affiliated with or endorsed by the NBA or any team.
           </p>
+          <FeedbackButton />
         </div>
         <nav className="site-footer-col" aria-label="Games">
           <p className="site-footer-head">Games</p>

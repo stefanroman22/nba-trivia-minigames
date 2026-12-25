@@ -610,8 +610,8 @@ switch. An ad is only ever `<AdSlot placement>` (`src/components/ads/AdSlot.tsx`
 
 - **150 px.** The slot's box sits at least 150 px (`AD_MIN_CLEARANCE`) from every game control, link,
   navigation item, input and drop-down above and below it, measured in document flow at scroll 0. `AdSlot`
-  owns that space as its own top and bottom margin, so a page never adds or trims it. The sticky nav and
-  fixed buttons (`.feedback-fab`) follow the viewport and are judged by their flow position.
+  owns that space as its own top and bottom margin, so a page never adds or trims it. The sticky nav
+  follows the viewport and is judged by its flow position.
 - **Never inside the game.** Not in a renderer, `<GameFrame>`, `.stage-col` / `.stage-shell`, the
   result panel (`EndSequence`, `ScorePanel`, `GameResult`), between rounds, a modal, the nav or the footer
   link rows.

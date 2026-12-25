@@ -338,7 +338,7 @@ body:has(.modal-backdrop) .hero-grain { animation-play-state: paused; }
 .ld-link:hover .chev { transform: translateX(2px); }
 @media (prefers-reduced-motion: reduce) { .pc-stat-btn .chev, .ld-link .chev { transition: none; } .pc-stat-btn:hover .chev, .ld-link:hover .chev { transform: none; } }
 
-/* ===== Feedback band + floating button ===== */
+/* ===== Feedback band ===== */
 .feedback-section { margin-top: 24px; }
 .feedback-band {
   display: flex;
@@ -376,29 +376,6 @@ body:has(.modal-backdrop) .hero-grain { animation-play-state: paused; }
 }
 .feedback-band-btn:hover { background: var(--brand); color: #201005; box-shadow: 0 10px 24px -8px var(--brand); }
 @media (prefers-reduced-motion: no-preference) { .feedback-band-btn:hover { transform: translateY(-2px); } }
-
-.feedback-fab {
-  position: fixed;
-  right: 18px;
-  bottom: 18px;
-  z-index: 35;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  border: none;
-  background: var(--brand);
-  color: #fff;
-  cursor: pointer;
-  box-shadow: 0 14px 30px -8px var(--brand);
-  transition: transform 0.2s;
-}
-.feedback-fab:hover { transform: translateY(-2px) scale(1.04); }
-/* Only where the page (1460px wide at most) leaves a gutter wide enough for it, so it never covers text or a
-   control (UI-26). Narrower: "Feedback" in the nav or menu, and the "Share feedback" band. */
-@media (min-width: 1600px) { .feedback-fab { display: flex; } }
 
 @media (max-width: 640px) {
   .games-search { max-width: none; width: 100%; }

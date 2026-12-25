@@ -30,6 +30,16 @@
 /* "Privacy and cookie settings" (ads on only): a button that reads exactly like the links next to it. */
 .site-footer-btn { padding: 0; border: 0; background: none; font: inherit; line-height: inherit; text-align: left; color: var(--muted); cursor: pointer; transition: color 0.15s ease; }
 .site-footer-btn:hover, .site-footer-btn:focus-visible { color: var(--text); }
+/* "Feedback" (components/FeedbackButton): under the note, or at the right of the site name in the compact footer.
+   Brighter and underlined, because it stands alone next to plain text. */
+.site-footer-feedback { margin-top: 12px; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; transition: color 0.15s ease; }
+.site-footer-feedback:hover, .site-footer-feedback:focus-visible { color: var(--brand); }
+@media (pointer: coarse) { .site-footer-feedback { min-width: 44px; min-height: 44px; margin-top: 2px; } }
+@media (max-width: 760px), (max-height: 500px) {
+  .site-footer-brand { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; }
+  .site-footer-note { grid-column: 1 / -1; }
+  .site-footer-feedback { grid-area: 1 / 2; align-self: center; margin: -10px 0; }
+}
 .site-footer-copy { max-width: 1180px; margin: 28px auto 0; font-size: 12px; }
 
 /* Compact, for phones and any short window: the footer stays lower than the screen minus the 64px bar, because the

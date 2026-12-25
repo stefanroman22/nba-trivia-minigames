@@ -170,7 +170,7 @@ html, body {
 }
 
 /* Reserve the scrollbar gutter so locking body scroll (modals / menus) doesn't
-   reflow the page and shift fixed elements like the feedback button. */
+   reflow the page and shift fixed elements. */
 html {
   scrollbar-gutter: stable;
 }
