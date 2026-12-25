@@ -857,7 +857,7 @@ A small floating button counts too: give it a place of its own in the page (UI-2
 
 ## Rule UI-32: Moving between pages feels the same everywhere
 
-- A new page starts at its top. Back and Forward return to within 50 px of where the person was.
+- A new page starts at its top. Back and Forward return to where the person was (within 3 px, UI-25).
 - Every kind of link (card, menu, footer, brand) plays the same single fade (UI-14, UI-17), with no visible jump.
 - With a window open, Back closes the window and the page behind it stays.
 

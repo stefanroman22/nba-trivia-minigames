@@ -3,7 +3,8 @@
 //   docs-only diff → pass (skipped) · games touched → ui-audit --only <ids> at 3 viewports
 //   routes touched → smoke at 390×844 and 1100×900 (loads, no console/page errors, screenshot)
 //   frontend diff (not a check card) → the layout scan on every touched route and audited game at small phone, phone,
-//   phone sideways, tablet and computer, a game in every state (scripts/ui-check/look.mjs); each finding is a failure
+//   phone sideways, tablet and computer, a game in every state (scripts/ui-check/look.mjs); each finding the base commit
+//   does not have is a failure (with findings the lane then serves the base for a second look at those routes)
 //   brief `## QA assertions` → {route, selector, expect} checks; {verify: <findings.json>} (check cards) →
 //   scripts/ui-check/verify.mjs --from on the lane after the smoke, every FAIL line a failure (never skipped)
 //   SEO path touched + production build → scripts/seo/audit.mjs + onpage.mjs --as https://swishquest.com before the
@@ -19,11 +20,12 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ROOT, loadConfig } from "../lib/team-config.mjs";
 import { classifyTouched, touchedFiles } from "./lib/touched.mjs";
-import { loadQaMap, lookRoutes, parseLook, resolveQa } from "./lib/qa-map.mjs";
+import { loadQaMap, lookRoutes, newLookFindings, parseLook, resolveQa } from "./lib/qa-map.mjs";
 import { runDir, readJson, readState, writeState } from "./lib/state.mjs";
 import { verifyPlan, verifyArgs, parseVerifyOutput } from "./lib/check-card.mjs";
 import { seoGate } from "./lib/seo-gate.mjs";
 import { checkSettingsEnv, excludeSqliteSidecars } from "../check-core/lib/stack.mjs";
+import { ensureCheckout, removeCheckout } from "../check-core/lib/checkout.mjs";
 
 process.chdir(ROOT); // qa-browser.mjs resolves .team/qa against cwd — pin it to the main checkout
 if (process.env.TEAM_CLOUD === "1" && !process.env.PLAYWRIGHT_BROWSERS_PATH) process.env.PLAYWRIGHT_BROWSERS_PATH = "/opt/pw-browsers"; // where infra/routine/setup.sh installed Chromium
@@ -82,7 +84,7 @@ function start(label, cmd, args, opts = {}) {
   let tail = "";
   child.stdout.on("data", (d) => { tail = (tail + d).slice(-2000); });
   child.stderr.on("data", (d) => { tail = (tail + d).slice(-2000); });
-  child.on("exit", (code) => { if (code && !stopping) notes.push(`${label} exited early (code ${code}): ${tail.split("\n").filter(Boolean).slice(-3).join(" | ").slice(0, 300)}`); });
+  child.on("exit", (code) => { if (code && !stopping && !child.stopped) notes.push(`${label} exited early (code ${code}): ${tail.split("\n").filter(Boolean).slice(-3).join(" | ").slice(0, 300)}`); });
   children.push({ label, child });
   return child;
 }
@@ -92,6 +94,14 @@ function stopAll() {
   for (const { child } of children) {
     try { if (win) spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" }); else process.kill(-child.pid, "SIGTERM"); } catch { /* already gone */ }
   }
+}
+async function stopOne(label, port) {
+  const at = children.findIndex((c) => c.label === label);
+  if (at < 0) return;
+  const [{ child }] = children.splice(at, 1);
+  child.stopped = true;
+  try { if (win) spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" }); else process.kill(-child.pid, "SIGTERM"); } catch { /* already gone */ }
+  for (let i = 0; i < 40 && !(await portFree(port)); i++) await new Promise((r) => setTimeout(r, 250));
 }
 let laneCleanup = null; // set once the lane's checker processes may exist (check cards)
 process.on("exit", stopAll);
@@ -262,10 +272,35 @@ try {
     const targets = lookRoutes(plan, games);
     log(`look ${targets.join(",") || "-"}`);
     if (targets.length) {
-      const r = await runAsync(process.execPath, [resolve(ROOT, "scripts/ui-check/look.mjs"), "--url", baseUrl, "--at", targets.join(","), "--out", resolve(qaDir, "look")], { timeoutMs: 15 * 60000 });
+      mkdirSync(qaDir, { recursive: true });
+      const lookAt = (routes, name, extra = []) => {
+        rmSync(resolve(qaDir, `${name}.json`), { force: true });
+        return runAsync(process.execPath, [resolve(ROOT, "scripts/ui-check/look.mjs"), "--url", baseUrl, "--at", routes.join(","), "--json", resolve(qaDir, `${name}.json`), ...extra], { timeoutMs: 15 * 60000 });
+      };
+      const r = await lookAt(targets, "look", ["--out", resolve(qaDir, "look")]);
       const l = parseLook(r.stdout, r.stderr, r.status);
       log(`look exit ${r.status}: ${l.failures.length} failure line(s)`);
-      failures.push(...l.failures);
+      const now = readJson(resolve(qaDir, "look.json"), null);
+      if (!now?.findings?.length) failures.push(...l.failures);
+      else {
+        // Was it there before? The same look at the base commit, served on this lane's web port instead of the card's build.
+        let before = null;
+        try {
+          const co = await ensureCheckout(spawnSync("git", ["rev-parse", base], { cwd: repo, encoding: "utf8" }).stdout.trim(), { fetch: false });
+          try {
+            await stopOne("next", ports.vite);
+            spawnSync(process.execPath, [resolve(co.repo, "scripts/copy-data.mjs")], { cwd: co.repo, stdio: "ignore" });
+            start("next", process.execPath, [resolve(co.repo, "node_modules/next/dist/bin/next"), "dev", "-p", String(ports.vite)], { cwd: co.repo, env: feEnv });
+            await waitForServer(baseUrl, 120000);
+            const b = await lookAt([...new Set(now.findings.map((f) => f.route))], "look-base");
+            log(`look at the base exit ${b.status}`);
+            before = readJson(resolve(qaDir, "look-base.json"), null);
+          } finally { await stopOne("next", ports.vite); if (co.created) await removeCheckout(co.ref); }
+        } catch (e) { notes.push(`the base could not be looked at, so every look finding counts as new: ${String(e.message || e).split("\n")[0].slice(0, 200)}`); }
+        const split = newLookFindings(now, before);
+        failures.push(...split.fresh, ...now.errors.map((e) => `look: ERROR ${e}`));
+        notes.push(...split.old);
+      }
       notes.push(...l.notes);
     }
   }

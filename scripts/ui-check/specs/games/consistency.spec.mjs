@@ -8,7 +8,7 @@ import { newCtx, playTurns, realUserAgent, startGame, waitOver } from '../../lib
 import { capture } from '../../lib/capture.mjs';
 import { fiberReader } from '../../lib/fiber.mjs';
 import { contextOptions } from '../../lib/viewports.mjs';
-import { oddOnes, partsInPage, pointsIn } from '../../lib/consistency.mjs';
+import { missingParts, oddOnes, partsInPage, pointsIn } from '../../lib/consistency.mjs';
 
 // Logged out, a browser context per game: a guest's daily Wordle and Contexto are keyed by a fresh device id.
 test.use({ persona: 'guest', userAgent: realUserAgent });
@@ -18,7 +18,7 @@ test.describe(() => {
   test.skip(({ vpId }) => !WIDTHS.includes(vpId), 'one phone and one computer size: the parts scale the same way in between');
   test('[GM-SAME-01] the same part is the same in every game: title, status row, answer field, submit, message, end', async ({ browser, audit, vp, userAgent, baseURL }) => {
     test.setTimeout(420_000);
-    const rows = [];
+    const rows = [], failed = new Set();
     const queue = playableGames().filter((g) => adapterFor(g.id));
     const work = async () => {
       for (let g; (g = queue.shift());) {
@@ -48,6 +48,7 @@ test.describe(() => {
           await page.waitForTimeout(2000); // the score counts up and the buttons fade in
           await measure('end');
         } catch (e) {
+          failed.add(g.id);
           audit.violation('consistency-unmeasured', { selector: g.id, measured: limited + String(e.message).split('\n')[0].slice(0, 200), expected: 'the game is played to its end and measured' });
         }
         await context.close();
@@ -55,6 +56,7 @@ test.describe(() => {
       }
     };
     await Promise.all([work(), work(), work()]);
+    for (const m of missingParts(rows.filter((r) => !failed.has(r.id)))) audit.violation('inconsistent', { selector: m.part, measured: `${m.games.join(', ')}: not there`, expected: 'every game has it (EVERY_GAME, lib/consistency.mjs)' });
     for (const o of oddOnes(rows)) {
       audit.violation('inconsistent', { selector: o.part, measured: `${o.games.join(', ')}: ${JSON.stringify(o.value)}`, expected: `${JSON.stringify(o.standard)}, as in ${o.share}` });
     }

@@ -532,7 +532,7 @@ export async function ensureStack(mode = 'prod', { repo = ROOT, ports = PORT_SET
     if (prev && !started.length && known.length === prevStarted.length && sameMeta(prev, meta)) return;
     updateStack(ports, meta, [...known, ...started]);
   };
-  const reuse = (what, port) => log(`${what} :${port} already up — reusing${ours(port) ? ' (started by ui-check)' : ` (not ours: never stopped${sameDir(repo, ROOT) ? '' : `; its code may not be ${repo}`})`}`);
+  const reuse = (what, port) => log(`${what} :${port} already up — reusing${ours(port) ? ' (started by ui-check)' : ` (not ours: never stopped; make sure it runs the code of ${repo})`}`);
 
   if (mode === 'prod') {
     const owner = busyBuildOwner(prevRaw, repo, ports);

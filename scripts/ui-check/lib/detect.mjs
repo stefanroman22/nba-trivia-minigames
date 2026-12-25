@@ -404,6 +404,15 @@ export function layoutScan({ scope = null, ignore = [], rules = null, touch = fa
       const [l, r, u, b] = [walk(-1, 0, tw), walk(1, 0, tw), walk(0, -1, th), walk(0, 1, th)];
       return [l, r, u, b].includes(null) ? null : [l + r, u + b];
     };
+    // Not on the screen where the page stands: brought to the middle for the measurement, and everything put back at once.
+    const reachScrolled = (t, tw, th) => {
+      const at = [[document.scrollingElement, document.scrollingElement.scrollLeft, document.scrollingElement.scrollTop]];
+      for (let p = t.el.parentElement; p; p = p.parentElement) if (p.scrollHeight > p.clientHeight || p.scrollWidth > p.clientWidth) at.push([p, p.scrollLeft, p.scrollTop]);
+      t.el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      const got = reach({ el: t.el, r: boxOf(t.el) }, tw, th);
+      for (const [p, left, top] of at) p.scrollTo({ left, top, behavior: 'instant' });
+      return got;
+    };
     const inScan = new Set(interactive);
     const kinds = new Map();
     for (const t of targets) {
@@ -421,10 +430,12 @@ export function layoutScan({ scope = null, ignore = [], rules = null, touch = fa
         if (ps.content === 'none' || ps.position !== 'absolute' || ps.pointerEvents === 'none') continue;
         tw = Math.max(tw, parseFloat(ps.width) || 0); th = Math.max(th, parseFloat(ps.height) || 0);
       }
-      if (tw > w || th > h) [tw, th] = reach(t, tw, th) || [tw, th];
+      const enlarged = tw > w || th > h;
+      if (enlarged) [tw, th] = reach(t, tw, th) || reachScrolled(t, tw, th) || [tw, th];
       const ex = touchOk.find((x) => t.el.matches(x.selector));
       const [minW, minH] = ex ? [ex.w, ex.h] : [44, 44];
-      if (tw >= minW - 1.5 && th >= minH - 1.5) continue; // 1 px of the walk above, 0.5 px of rounding
+      const slack = enlarged ? 1.5 : 0.5; // 0.5 px of rounding, and 1 px of the walk above where it was walked
+      if (tw >= minW - slack && th >= minH - slack) continue;
       const kind = `${t.el.tagName}.${[...t.el.classList].filter((c) => !/^is-/.test(c)).join('.')}|${Math.round(th)}`; // one line per kind of control, not one per key or chip
       const n = kinds.get(kind) || 0;
       kinds.set(kind, n + 1);

@@ -29,14 +29,16 @@ export function textStart({ container }) {
   requestAnimationFrame(tick);
 }
 
-/** `text-snap`: `go` puts new text in `container` at full strength in one frame instead of fading it in. */
-export async function swaps(audit, label, container, go, { settle = 700, ignore = null } = {}) {
+/** `text-snap`: `go` puts new text in `container` at full strength in one frame instead of fading it in. `none`: the step may
+ *  bring no new text (a search that only takes cards away); otherwise no new text is `not-measured`. */
+export async function swaps(audit, label, container, go, { settle = 700, ignore = null, none = false } = {}) {
   const { page } = audit;
   await page.evaluate(inPage(textStart, { container }));
   await go();
   await page.waitForTimeout(settle);
   const news = await page.evaluate(() => { window.__uicText.stop = true; return window.__uicText.news; });
   const snapped = news.filter((n) => n.opacity > 0.6 && !(ignore && ignore.test(n.text)));
+  if (!news.length && !none) audit.violation('not-measured', { selector: container, measured: `${label}: no new text came in`, expected: 'the step changes what is written there' });
   if (snapped.length) audit.violation('text-snap', { selector: snapped[0].selector, measured: `${label}: ${snapped.slice(0, 3).map((n) => `"${n.text}"`).join(', ')} there in one frame (${snapped.length} of ${news.length} new texts)`, expected: 'new text fades or slides in over several frames' });
   return news;
 }
@@ -53,6 +55,7 @@ export async function glides(audit, label, selector, go) {
   await go();
   await page.waitForTimeout(700);
   const h = await page.evaluate(() => { window.__uicTall.stop = true; return window.__uicTall.h; });
+  if (!h.length) { audit.violation('not-measured', { selector, measured: `${label}: the box is not there`, expected: 'its height is followed' }); return { from: null, to: null, between: 0 }; }
   const from = h[0], to = h[h.length - 1];
   const between = new Set(h.filter((v) => v > Math.min(from, to) + 4 && v < Math.max(from, to) - 4)).size;
   if (Math.abs(to - from) > 40 && between < 1) audit.violation('height-jump', { selector, measured: `${label}: ${from} → ${to}px in one frame`, expected: 'the box glides to its new height' });
@@ -84,6 +87,7 @@ export function contrastScan({ scope, min = 4.5 }) {
   return out;
 }
 export async function contrast(audit, scope) {
+  if (!(await audit.page.locator(scope).filter({ visible: true }).count())) { audit.violation('not-measured', { selector: scope, measured: 'not on the screen', expected: 'its contrast is measured' }); return []; }
   const found = await audit.page.evaluate(inPage(contrastScan, { scope }));
   const kinds = new Set();
   for (const { rule, ...v } of found) { const k = v.measured.replace(/^"[^"]*" /, '') + v.selector.split(' > ').pop().replace(/:nth-of-type\(\d+\)/g, ''); if (!kinds.has(k)) { kinds.add(k); audit.violation(rule, v); } }

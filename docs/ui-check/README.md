@@ -65,7 +65,7 @@ thousands of tokens, not millions.
 | merge judge files into REPORT.md | `npm run ui:report -- --run <runId> --validate` |
 | harness self-test (no app server) | `npm run ui:selftest` |
 | catalogue check | `node scripts/ui-check/catalog.mjs` |
-| look at changed screens on five sizes | `node scripts/ui-check/look.mjs --at /wordle,/privacy --out <dir>` (exit 1: findings; the pictures are for looking at) |
+| look at changed screens on five sizes | `node scripts/ui-check/look.mjs --at wordle,privacy --out <dir>` (exit 1: findings; the pictures are for looking at) |
 | stop a kept stack | `node scripts/ui-check/run.mjs --stop` (checker ports; a lane: `--stop --ports …`) |
 | where are the runs | `node scripts/ui-check/run.mjs --where` |
 

@@ -26,8 +26,9 @@ check against the lane's build as swishquest.com before the browser starts: IX f
 
 **The look of changed screens** (owner, 2026-12-25). On a frontend diff that is not a check card, gate 2 also runs
 `scripts/ui-check/look.mjs` on every touched route and audited game at small phone, phone, phone sideways, tablet and computer;
-a game is measured idle, playing, after a wrong answer and at the end. Every finding is a QA failure (`look: …`), pictures are
-in `.team/qa/<slug>/look/`. It sees the logged-out app only: `/admin` is skipped, `/profile` shows its guest view.
+a game is measured idle, playing, after a wrong answer and at the end. With findings the lane then serves
+the base commit and looks at those routes again: what was there before the card is a note for the reviewer, what is new is a QA
+failure (`look: …`). Pictures are in `.team/qa/<slug>/look/`. It sees the logged-out app only: `/admin` is skipped, `/profile` shows its guest view.
 
 ## 2. Daily use
 

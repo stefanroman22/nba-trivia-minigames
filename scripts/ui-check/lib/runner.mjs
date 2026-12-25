@@ -21,6 +21,25 @@ export function grepFor(only) {
   return `\\[(${ids.join('|')})\\]`;
 }
 
+/**
+ * What was asked for and did not run → { never: ids without any result ('any check' when nothing ran at all), sizes: "<id> at
+ * <sizes>" of a check that ran at some of the asked projects only }. `only` ids may hold a `*`: then one match is enough.
+ */
+export function notRun(results, { only = null, projects = [] } = {}) {
+  const real = results.filter((r) => !/^stack-/.test(r.project) && r.status !== 'skipped'); // a skip measured nothing
+  if (!only) return { never: real.length ? [] : ['any check'], sizes: [] };
+  const never = [], sizes = [];
+  for (const id of list(only)) {
+    const re = new RegExp(`^${id.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[\\w.-]*')}$`);
+    const mine = real.filter((r) => re.test(r.checkId || ''));
+    if (!mine.length) { never.push(id); continue; }
+    const suites = new Set(mine.map((r) => r.project.split('@')[0]));
+    const missed = projects.filter((p) => suites.has(p.split('@')[0]) && !mine.some((r) => r.project === p)).map((p) => p.split('@')[1]);
+    if (missed.length) sizes.push(`${id} at ${missed.join(', ')}`);
+  }
+  return { never, sizes };
+}
+
 // The running Playwright child, so an interrupt can take it down with the stack.
 let child = null;
 

@@ -23,7 +23,7 @@ import { recordFrames, fadeSummary } from './guest.mjs';
 import { mintTokens } from './accounts.mjs';
 import { deleteAccountApi, runDigits } from './account.mjs';
 import { capPool } from '../games/helpers.mjs';
-import { wrongHue } from './moments.mjs';
+import { overlap, wrongHue } from './moments.mjs';
 import { MODES } from './stack.mjs';
 import { CENTRE_TOL, measureInPage, offCentre } from '../../lib/game-shell.mjs';
 import { activePorts } from '../../check-core/lib/ports.mjs';
@@ -344,6 +344,8 @@ const ANSWER_ROW = [{ selector: '.playing-wrap .gf-inputrow input', what: 'the a
  * ([{ selector, what, part?, after? }]; `after: 'wrong'` = only once a guess was made, e.g. a field that opens then).
  */
 export const nextNeeds = (adapter, { afterWrong = false } = {}) => (adapter.next || ANSWER_ROW).filter((n) => !n.after || afterWrong).map(({ after, ...n }) => n);
+/** What a message may not lie on. The board itself is not in it: some games show the message over it (Rule 6.4). */
+const CONTROLS = '.playing-wrap .gf-inputrow input, .playing-wrap .gf-inputrow button, .playing-wrap .scorepanel-actions button, .playing-wrap .exit-link';
 /** The start of a game, a wrong answer, Play again: what comes next is on the screen without scrolling. */
 export async function checkFeedbackInView(audit, adapter, correct) {
   const fb = feedbackOf(adapter);
@@ -352,6 +354,8 @@ export async function checkFeedbackInView(audit, adapter, correct) {
   // An answer that ends the game at once (Career Path) is told by the result line: the shell hides the popup (Rule 6.4).
   const told = await audit.page.evaluate((sel) => ![...document.querySelectorAll(sel)].some((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden') && !!document.querySelector('.playing-wrap .scorepanel-line'), fb.selector);
   await audit.inView(what, [told ? { selector: '.playing-wrap .scorepanel-line', what: 'the result line', part: 0.9 } : { selector: fb.selector, what: 'the message', part: 0.9 }], { typing: true });
+  const under = told ? null : await audit.page.evaluate(overlap, { part: fb.selector, other: CONTROLS });
+  if (under > 0.05) audit.violation('message-over-control', { selector: fb.selector, measured: `${what} ${Math.round(under * 100)}% of the message lies on a button or field`, expected: 'the message has room of its own' });
   // A right answer may bring the next round, so only a miss leaves the same field to go on with.
   if (!correct && !adapter.nextAfterWrong) await audit.inView(what, nextNeeds(adapter, { afterWrong: true }), { typing: true });
 }
@@ -360,12 +364,18 @@ export async function checkFeedbackInView(audit, adapter, correct) {
  * The layout scan while playing, then once more with the longest name the data has in the adapter's `longest` places
  * ([{ selector, text }]): a round drawn at random rarely has it, and the layout has to hold for it too.
  */
-export async function scanPlaying(audit, adapter) {
+export async function scanPlaying(audit, adapter, ctx = null, { late = false } = {}) {
+  const st = ctx ? ctx.state : {};
+  if (late && (!adapter.longest || st.longestSeen)) return; // only for the names that were not on the board before
   await audit.layout({ scope: 'section.stage-col' });
-  if (adapter.longest) await scanLongest(audit, adapter.longest, 'section.stage-col');
+  if (adapter.longest && await scanLongest(audit, adapter.longest, 'section.stage-col')) st.longestSeen = true;
+}
+/** `not-measured`: the adapter names a longest text, and the place for it was never on the screen while scanning. */
+export function checkScanned(audit, adapter, ctx, turns) {
+  if (adapter.longest && turns.some((t) => t.correct) && !ctx.state.longestSeen) audit.violation('not-measured', { selector: adapter.longest[0].selector, measured: 'nothing there to put the longest name in, before or after a right answer', expected: 'the layout is also scanned with the longest name' });
 }
 
-/** The layout scan of `scope` with other texts in it for a moment: `longest` is [{ selector, text, nth = 0 }]. */
+/** The layout scan of `scope` with other texts in it for a moment: `longest` is [{ selector, text, nth = 0 }]. → were all places there? */
 export async function scanLongest(audit, longest, scope) {
   const swap = (list) => audit.page.evaluate((items) => items.map(({ selector, text, nth = 0 }) => {
     const el = [...document.querySelectorAll(selector)].filter((e) => e.getClientRects().length)[nth];
@@ -389,6 +399,7 @@ export async function scanLongest(audit, longest, scope) {
     await audit.page.waitForTimeout(350);
     await audit.page.evaluate(() => { if (window.__gmRO) window.__gmRO.paused = false; });
   }
+  return was.every((x) => x != null);
 }
 
 const feedbackGone = (page, selector) => page.waitForFunction((s) => ![...document.querySelectorAll(s)].some((e) => e.getBoundingClientRect().height > 0), selector, { timeout: 3000 }).then(() => true, () => false);
@@ -396,9 +407,10 @@ const feedbackGone = (page, selector) => page.waitForFunction((s) => ![...docume
 /**
  * Play turns until the adapter says over (≤ MAX_TURNS). Records per turn: {correct, truth, feedback:{latency,
  * text, color, texts}}. `stopAfter` ends the loop early (latency test, give-up). `onFirstFeedback` runs once while
- * the first feedback is on screen (the feedback shot), `onSecondTurn` once it is gone: the board with one answer on it.
+ * the first feedback is on screen (the feedback shot), `onSecondTurn` once it is gone: the board with one answer on it, `onAfterRight` the
+ * same after the first right answer (a name that only a right answer puts on the board).
  */
-export async function playTurns(page, adapter, ctx, { plan, stopAfter = MAX_TURNS, onFirstFeedback, onSecondTurn } = {}) {
+export async function playTurns(page, adapter, ctx, { plan, stopAfter = MAX_TURNS, onFirstFeedback, onSecondTurn, onAfterRight } = {}) {
   const fb = feedbackOf(adapter);
   const turns = [];
   let over = false;
@@ -410,10 +422,12 @@ export async function playTurns(page, adapter, ctx, { plan, stopAfter = MAX_TURN
       ctx.audit.metrics.push({ kind: 'note', label: 'previous feedback still visible after 3 s', value: t + 1, unit: 'turn', route: ctx.audit.route });
     }
     if (t === 1 && onSecondTurn) await onSecondTurn();
+    if (onAfterRight && !turns.some((x) => x.wasSeen) && turns.length && turns[turns.length - 1].correct) { turns[turns.length - 1].wasSeen = true; await onAfterRight(); }
     await page.evaluate(armFeedback, { selector: fb.selector, turn: t });
     const shot = t === 0 && onFirstFeedback
-      ? page.waitForFunction(() => window.__gmFb && window.__gmFb.at !== null, null, { timeout: 10_000 }).then(() => onFirstFeedback(correct)).catch(() => null)
+      ? page.waitForFunction(() => window.__gmFb && window.__gmFb.at !== null, null, { timeout: 10_000 }).then(() => true, () => false).then((seen) => { ctx.state.firstMessage = seen; return seen ? onFirstFeedback(correct) : null; })
       : null;
+    if (shot) shot.catch(() => {}); // it may fail while the answer is still being given: thrown at the await below
     const res = await adapter.answer(page, ctx, { correct });
     if (shot) await shot;
     const rec = await page.evaluate(readFeedback);
@@ -728,29 +742,30 @@ async function playScenario({ page, audit, cap, fiber, vp }, adapter, scenario, 
   await watchStage(page);
   await watchEndOverlay(page);
   await audit.shot('playing');
-  await scanPlaying(audit, adapter);
+  await scanPlaying(audit, adapter, ctx);
 
   let result = { turns: [], over: false };
   const plan = planFor(adapter, scenario);
   const onFirstFeedback = async (correct) => { await checkFeedbackInView(audit, adapter, correct); await audit.shot('feedback'); };
-  const onSecondTurn = () => scanPlaying(audit, adapter);
+  const onSecondTurn = () => scanPlaying(audit, adapter, ctx), onAfterRight = () => scanPlaying(audit, adapter, ctx, { late: true });
   const added = await audit.motion(async () => {
     if (scenario === 'timeout') {
       // `timeoutAfter` turns first (adapter.timeoutPlan: right?), then the clock runs out.
-      if (adapter.timeoutAfter) result = await playTurns(page, adapter, ctx, { plan: adapter.timeoutPlan || plan, stopAfter: adapter.timeoutAfter, onFirstFeedback, onSecondTurn });
+      if (adapter.timeoutAfter) result = await playTurns(page, adapter, ctx, { plan: adapter.timeoutPlan || plan, stopAfter: adapter.timeoutAfter, onFirstFeedback, onSecondTurn, onAfterRight });
       await adapter.timeout(page, ctx);
       result.over = await waitOver(page, adapter);
     } else if (scenario === 'giveup' || (scenario === 'daily-lock' && adapter.lives == null && adapter.giveUp)) {
       // A daily game whose misses never end it (Contexto) finishes its daily-lock play the only way it can lose: Give up.
-      result = await playTurns(page, adapter, ctx, { plan, stopAfter: adapter.giveUpAfter ?? 1, onFirstFeedback, onSecondTurn });
+      result = await playTurns(page, adapter, ctx, { plan, stopAfter: adapter.giveUpAfter ?? 1, onFirstFeedback, onSecondTurn, onAfterRight });
       if (!result.over) { await adapter.giveUp(page, ctx); result.over = await waitOver(page, adapter); }
     } else {
-      result = await playTurns(page, adapter, ctx, { plan, onFirstFeedback, onSecondTurn });
+      result = await playTurns(page, adapter, ctx, { plan, onFirstFeedback, onSecondTurn, onAfterRight });
     }
   }, { watch: ['.stage-shell', '.playing-wrap'], settleMs: 800 });
   demoteLoaf(audit, added);
 
   await checkTurns(audit, adapter, result.turns, { scenario });
+  checkScanned(audit, adapter, ctx, result.turns);
   const known = scenario === 'perfect' || scenario === 'wrong' || scenario === 'partial' || (scenario === 'timeout' && !!adapter.timeoutAfter && !!adapter.expectedScore);
   await checkEnd(audit, adapter, ctx, { ...result, sessionLog, logged: logSession, scoreKnown: known });
   if (ctx.state.sources) audit.metrics.push({ kind: 'note', label: 'answer source', value: JSON.stringify(ctx.state.sources), unit: '', route: audit.route });

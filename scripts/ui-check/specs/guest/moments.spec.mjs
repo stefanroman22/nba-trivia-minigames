@@ -12,8 +12,8 @@ test.describe(() => {
     const search = L(page, 'guest.gamesSearch');
     await search.scrollIntoViewIfNeeded();
     await page.waitForTimeout(900); // the entrance of the section
-    const step = (label, text) => swaps(audit, label, '#games-grid', () => glides(audit, label, '#games-grid', () => search.fill(text)), { ignore: /^zzzzqx$/ });
-    await step('search narrows the grid', 'wordle');
+    const step = (label, text, none = false) => swaps(audit, label, '#games-grid', () => glides(audit, label, '#games-grid', () => search.fill(text)), { ignore: /^zzzzqx$/, none });
+    await step('search narrows the grid', 'wordle', true);
     await step('search cleared', '');
     await step('search without a match', 'zzzzqx');
     await step('search cleared after no match', '');

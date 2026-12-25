@@ -8,25 +8,31 @@
 //     [--click "<selector>"]...   then click this, scan again (once per --click, in order: a window, a tab, a menu)
 //     [--no-play]                 games: the idle screen only (default: idle, playing, a wrong answer, the end)
 //
+//     [--json <file>]             the findings as data too ({ rule, route, selector, … }), for scripts/team/qa.mjs
+//   In Git Bash write the routes without the first slash (--at wordle,privacy; / alone is `home`): it turns /wordle into a Windows path.
+//
 // Prints one line per finding: rule · route · size · state · selector: measured (expected). Exit 0 clean, 1 findings,
 // 2 usage or a screen that could not be opened. The full audit stays `run.mjs`; this is its quick look at a few screens.
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export function parseArgs(argv) {
-  const o = { url: 'http://localhost:5173', at: [], sizes: null, out: null, clicks: [], play: true };
+  const o = { url: 'http://localhost:5173', at: [], sizes: null, out: null, clicks: [], play: true, json: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i], next = () => { if (argv[i + 1] == null) throw new Error(`${a} needs a value`); return argv[++i]; };
     if (a === '--url') o.url = next().replace(/\/$/, '');
-    else if (a === '--at') o.at.push(...next().split(',').map((s) => s.trim()).filter(Boolean).map((s) => (s.startsWith('/') ? s : `/${s}`)));
+    else if (a === '--at') o.at.push(...next().split(',').map((s) => s.trim()).filter(Boolean).map((s) => (s === 'home' ? '/' : s.startsWith('/') ? s : `/${s}`)));
     else if (a === '--sizes') o.sizes = next().split(',').map((s) => s.trim()).filter(Boolean);
     else if (a === '--out') o.out = next();
     else if (a === '--click') o.clicks.push(next());
     else if (a === '--no-play') o.play = false;
+    else if (a === '--json') o.json = next();
     else throw new Error(`unknown option ${a}`);
   }
   if (!o.at.length) throw new Error('--at <route>[,<route>] is required');
+  const path = o.at.find((r) => r.includes(':'));
+  if (path) throw new Error(`"${path}" is a file path, not a route (Git Bash rewrites /wordle): write --at wordle`);
   return o;
 }
 
@@ -44,6 +50,8 @@ export function groupFindings(list) {
 export const lineOf = (g) => `${g.rule} · ${g.route} · ${g.where.slice(0, 6).join(', ')}${g.where.length > 6 ? ` +${g.where.length - 6}` : ''} · ${g.selector}: ${g.measured} (expected ${g.expected})`;
 
 export async function look({ url, at, sizes, out, clicks = [], play = true }) {
+  // Its crops belong to this look, never to a run of the audit: a run id of its own keeps `latest` and the kept runs alone.
+  process.env.UI_CHECK_RUN ||= `../look/${Date.now()}`;
   const { chromium } = await import('@playwright/test');
   const { createAudit } = await import('./lib/fixtures.mjs');
   const { VIEWPORTS, HANDOVER, contextOptions } = await import('./lib/viewports.mjs');
@@ -57,7 +65,7 @@ export async function look({ url, at, sizes, out, clicks = [], play = true }) {
   for (const id of ids) if (!VIEWPORTS[id]) throw new Error(`unknown size "${id}" (known: ${Object.keys(VIEWPORTS).join(', ')})`);
   if (out) mkdirSync(out, { recursive: true });
 
-  const findings = [], errors = [], shots = [];
+  const findings = [], errors = [], shots = [], notes = new Set();
   const jobs = at.flatMap((route) => ids.map((size) => ({ route, size })));
   const { pickChannel } = await import('./lib/browser-channel.mjs');
   const browser = await chromium.launch({ channel: pickChannel() });
@@ -69,8 +77,11 @@ export async function look({ url, at, sizes, out, clicks = [], play = true }) {
     const page = await context.newPage();
     const cap = capture(page), fiber = fiberReader(page);
     const audit = await createAudit(page, { title: `[LOOK] ${route} ${size}`, project: { name: `look@${size}`, use: {} }, attach: async () => {} }, { vp });
+    let status = null;
+    page.on('response', (r) => { if (r.request().isNavigationRequest() && r.frame() === page.mainFrame()) status = r.status(); });
     let taken = 0;
     const collect = (state) => {
+      for (const w of audit.warnings.splice(0)) notes.add(`${w.rule} · ${route} · ${w.selector}: ${w.measured}`);
       for (const v of audit.violations.slice(taken)) findings.push({ ...v, route, size, state });
       taken = audit.violations.length;
     };
@@ -86,6 +97,7 @@ export async function look({ url, at, sizes, out, clicks = [], play = true }) {
     try {
       const game = playableGames().find((g) => g.path === route), adapter = game && adapterFor(game.id);
       await audit.goto(route, { waitFor: game ? '.stage-col .idle' : 'main, .page, .app-shell' });
+      if (status >= 400) throw new Error(`HTTP ${status}: there is no such page`);
       if (game) await audit.inView('on opening the game', [{ selector: '.stage-col .idle button.btn-lg', what: 'Play' }]);
       await see('open');
       await audit.scrollCover();
@@ -98,13 +110,15 @@ export async function look({ url, at, sizes, out, clicks = [], play = true }) {
       if (adapter && play && !clicks.length) {
         await driver.startGame(page);
         await audit.inView('after Play', driver.nextNeeds(adapter));
-        await see('playing', () => driver.scanPlaying(audit, adapter));
         const ctx = driver.newCtx({ cap, fiber, vp, audit }, 'partial');
+        await see('playing', () => driver.scanPlaying(audit, adapter, ctx));
         const misses = adapter.partialMisses ?? (adapter.lives ? Math.max(1, adapter.lives - 1) : 1);
-        await driver.playTurns(page, adapter, ctx, { plan: (t) => t >= misses, onFirstFeedback: async (right) => {
+        const { turns } = await driver.playTurns(page, adapter, ctx, { plan: (t) => t >= misses, onFirstFeedback: async (right) => {
           await driver.checkFeedbackInView(audit, adapter, right);
           if (out) await page.screenshot({ path: path.join(out, `${game.id}-${size}-answer.jpg`), type: 'jpeg', quality: 70, scale: 'css' });
-        }, onSecondTurn: () => { collect('answer'); return see('second turn', () => driver.scanPlaying(audit, adapter)); } });
+        }, onSecondTurn: () => { collect('answer'); return see('second turn', () => driver.scanPlaying(audit, adapter, ctx)); }, onAfterRight: () => driver.scanPlaying(audit, adapter, ctx, { late: true }) });
+        driver.checkScanned(audit, adapter, ctx, turns);
+        await driver.checkTurns(audit, adapter, turns, { copyRules: false }); // an answer without any message
         collect('answer');
         await driver.waitOver(page, adapter);
         await page.waitForTimeout(2000); // the score counts up and the buttons fade in
@@ -118,14 +132,16 @@ export async function look({ url, at, sizes, out, clicks = [], play = true }) {
   };
   const work = async () => { for (let j; (j = jobs.shift());) await screen(j); };
   try { await Promise.all([work(), work(), work()]); } finally { await browser.close(); }
-  return { findings: groupFindings(findings), errors, shots };
+  return { findings: groupFindings(findings), errors, shots, notes: [...notes] };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   let o;
   try { o = parseArgs(process.argv.slice(2)); } catch (e) { console.error(`look.mjs: ${e.message}`); process.exit(2); }
   try {
-    const { findings, errors, shots } = await look(o);
+    const { findings, errors, shots, notes } = await look(o);
+    if (o.json) writeFileSync(o.json, JSON.stringify({ findings, errors }));
+    for (const n of notes.slice(0, 10)) console.log(`NOTE ${n}`);
     for (const f of findings) console.log(lineOf(f));
     for (const e of errors) console.log(`ERROR ${e}`);
     console.log(`LOOK: ${findings.length} finding(s), ${errors.length} error(s), ${shots.length} picture(s)${o.out ? ` in ${o.out}` : ''}`);

@@ -112,11 +112,11 @@ export function measureInPage() {
     const out = [];
     const seen = new Set();
     const board = gf.querySelector(':scope > .gf-board');
-    // Rule 4.7: on a low, wide screen a board may put its parts beside each other (Wordle's tiles and keyboard). Together
+    // Rule 4.7: on a low, wide screen (up to 480 px high, Rule 1.2) a board may put its parts beside each other (Wordle's tiles and keyboard). Together
     // they are one block, centred on the frame; what stands inside such a part is centred on that part.
     const parts = board ? [...board.children].filter((c) => boxOf(c)) : [];
     const beside = (a, b) => { const x = r(a), y = r(b); return Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1 && (x.right <= y.left + 1 || y.right <= x.left + 1); };
-    const columns = parts.filter((c) => parts.some((d) => d !== c && beside(c, d)));
+    const columns = innerHeight > 480 ? [] : parts.filter((c) => parts.some((d) => d !== c && beside(c, d)));
     const midFor = (el) => { const c = columns.find((k) => k !== el && k.contains(el)); return c ? (r(c).left + r(c).right) / 2 : mid; };
     const add = (el, what, ink) => {
       if (!el || seen.has(el)) return;

@@ -2,13 +2,15 @@
 // keyboard open) the field you type in and the button that sends it can both be reached.
 import { test, expect, L } from '../../lib/fixtures.mjs';
 import { openLogin, LOCAL_LOAD } from '../../lib/guest.mjs';
+import { tap } from '../../lib/person.mjs';
 
 /** Tap each field, then bring the send button up: both must be whole on the screen, not under anything. */
-async function reach(audit, name, fields, button) {
+async function reach(audit, name, fields, button, least = 1) {
   const { page } = audit;
+  expect(await fields.count(), `${name}: fields to fill in`).toBeGreaterThanOrEqual(least);
   for (let i = 0; i < await fields.count(); i++) {
     const f = fields.nth(i);
-    await f.click();
+    await tap(f); // scrolls no further than a person has to
     await page.waitForTimeout(150);
     await onScreen(audit, f, `${name}: field ${i + 1}, after a tap`);
   }
@@ -41,7 +43,7 @@ test('[G-FORM-01] @sizes @keys log-in, sign-up, feedback and search: field size,
       await page.waitForTimeout(700);
       await audit.form();
       await audit.layout({ scope: '.modal-panel' });
-      await reach(audit, name, inputs, L(page, 'account.submit'));
+      await reach(audit, name, inputs, L(page, 'account.submit'), 2);
       await audit.shot(name.replace(' ', '-'));
     });
   }

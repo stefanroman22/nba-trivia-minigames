@@ -786,7 +786,7 @@ starts; the message and the field after a wrong answer; the score at the end. Sc
 **Check:** ui-check `out-of-view` in `GM-<game>-*` and `MP-LOOK-01`.
 
 ### RULE 11.3 — The same part is the same in every game
-Title, status row, answer field (height, text size, hint "Guess the …"), submit label and height, wrong-answer message, end buttons
+Title, status row, answer field (height, text size, hint from `PLACEHOLDER`, Rule 4.8), submit label and height, wrong-answer message, end buttons
 (Play again · Share result · Close game), end screen. A board game is compared with Wordle. Use the shared part (Rule 8.1), never
 a size of its own.
 

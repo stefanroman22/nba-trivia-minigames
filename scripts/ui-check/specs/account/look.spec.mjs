@@ -37,6 +37,7 @@ test('[AC-LOOK-01] @sizes signed-in landing: layout, a walk down the page, every
         await L(page, 'account.frSearch').fill(LONG);
         await expect(L(page, 'account.frRows').first()).toContainText('Add', { timeout: 5000 });
         await page.waitForTimeout(400);
+        await audit.layout({ scope: '#leaderboard' });
         await audit.shot('tab-find-result', L(page, 'account.profileCard'));
       }
       await contrast(audit, '#leaderboard .fr-actions');
@@ -53,6 +54,11 @@ test('[AC-LOOK-02] @sizes @keys profile page: layout, a walk down the page, the 
   await audit.layout();
   await audit.scrollCover();
   await audit.shot('profile');
+  await L(page, 'account.psUsernameBtn').click();
+  await page.waitForTimeout(600);
+  await audit.form();
+  await audit.layout({ scope: 'main.ps-page' });
+  await audit.shot('username-open');
   await L(page, 'account.psDeleteToggle').click();
   await expect(L(page, 'account.psDeletePanel')).toBeVisible();
   await page.waitForTimeout(600);

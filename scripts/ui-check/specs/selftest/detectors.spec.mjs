@@ -196,7 +196,7 @@ test('[ST-CENTRE] off-centre fires on a field pushed aside by its buttons, score
   expect(shellFailures({ id: 'fixture', ...good }).filter((f) => f.endsWith(' off centre — Rule 4.7'))).toEqual([]);
   await checkEndCentre(audit, fake);
 
-  // Two parts beside each other are one block: centred together they pass, the pair pushed aside or a line off the centre
+  // Two parts beside each other on a low screen (up to 480 px, Rule 1.2) are one block: centred together they pass, the pair pushed aside or a line off the centre
   // of its own part does not.
   const pair = (left, inner) => page.evaluate(([l, i]) => {
     const b = document.querySelector('.gf-board');
@@ -205,6 +205,8 @@ test('[ST-CENTRE] off-centre fires on a field pushed aside by its buttons, score
     b.children[0].style.cssText = `width:100px;height:60px;margin-left:${l}px`;
     b.children[1].style.cssText = `width:180px;height:60px;display:flex;justify-content:${i}`;
   }, [left, inner]).then(() => page.evaluate(measureInPage)).then((m) => offCentre(m.centre).map((c) => c.what));
+  expect(await pair(0, 'center'), 'on a tall screen each part is centred by itself').toContain('.gf-board > div.tiles');
+  await page.setViewportSize({ width: 844, height: 390 });
   expect(await pair(0, 'center')).toEqual([]);
   expect(await pair(40, 'center')).toEqual(['.gf-board > div.tiles + div.side']);
   expect(await pair(0, 'flex-start')).toEqual(['.scorepanel-line']);

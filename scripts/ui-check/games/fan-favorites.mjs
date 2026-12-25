@@ -1,10 +1,11 @@
 // Adapter: Fan Favorites (src/Game Renderers/FanFavorites.tsx). One survey ("Name a player who…"), 6-17 hidden answers
-// on a board, free-text autocomplete + Confirm, 3 hearts. A hit reveals its slot with its fan count ("Correct!"), a miss shows
+// on a board, free-text autocomplete + Confirm, 3 hearts. A hit reveals its slot with its fan count ("+34 fans said it!"), a miss shows
 // "Not on the board" and costs a heart (the third also reveals the board, popup included: it reuses the ordinary
 // wrong copy, Rule 6.3). Clearing the board scores 200, otherwise round(200 × found / total).
 // Ends in place (EndSequence loader → ScorePanel); not allowlisted.
 //
-// The correct popup is `Correct!` without points (Rule 6.0: a find pays nothing of its own). `feedback.copy: 'wrong'` therefore checks the copy and colour of misses only.
+// The message of a hit is `+N fans said it!`: a find pays no fixed amount of its own (Rule 6.0). `feedback.copy` checks the
+// words and the colour of both.
 //
 // Right answer: ctx.pool('fan-favorites') (single player: captured HTTP JSON, capPool; fetchGamePool("fan-favorites", 1):
 // /data/fan-favorites.json in dev, manifest-v3 chunks in prod). Rows { qid, prompt, category, answers: [{ answer,

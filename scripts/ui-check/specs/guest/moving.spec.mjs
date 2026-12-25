@@ -3,7 +3,7 @@
 import { test, expect, L } from '../../lib/fixtures.mjs';
 import { chipsMode, drawerMode, gameById, openDrawer, openLogin, playableGames, railTarget, tileFor, valleys, LOCAL_LOAD } from '../../lib/guest.mjs';
 
-const NEAR = 50; // Back / Forward land this close to where you were
+const NEAR = 3; // Back / Forward land this close to where you were (UI-25)
 const JUMP = 8; // px the page may move while it is still (or already) visible
 
 /** Record scroll position, path and page opacity on every frame of `go`, plus `tail` ms. */
@@ -158,7 +158,7 @@ test('[G-RAIL-01] @sizes the game you are on shows in the list of games, and the
   if (!chips) {
     const { head, rows } = await page.evaluate(() => ({ head: document.querySelector('aside.rail').innerText.split('\n').slice(0, 3).join(' '), rows: [...document.querySelectorAll('aside.rail .rail-item:not([disabled])')].length }));
     const n = +(/\b(\d+)\b/.exec(head) || [])[1];
-    if (n && n !== playableGames().length) audit.violation('wrong-count', { selector: 'aside.rail', measured: `the list says ${n} games, ${playableGames().length} can be played (${rows} enabled)`, expected: `${playableGames().length}` });
+    if (n !== playableGames().length || rows !== n) audit.violation('wrong-count', { selector: 'aside.rail', measured: `the list says ${Number.isNaN(n) ? 'no number' : `${n} games`}, ${playableGames().length} can be played (${rows} enabled)`, expected: `${playableGames().length}` });
   }
   await audit.console({ allow: LOCAL_LOAD });
   await audit.done();

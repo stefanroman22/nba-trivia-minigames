@@ -40,7 +40,7 @@ ba-ui-check`; else `<repo>/.ui-check`. `node scripts/ui-check/run.mjs --where` p
 - `typeAndConfirm` (games/helpers.mjs) types like a person, without Escape, and reports `list-out-of-view`, `list-covers` and
   `list-stays-open`. Clicks go through `tap` (lib/person.mjs), which scrolls only as far as needed.
 - What is only true for a moment (`lib/moments.mjs`; UI-37, GAME_DESIGN 11.5): `text-snap`, `height-jump`, `contrast`, `live-during-reveal`,
-  `key-before-tile`, `off-centre`, `no-busy-state`, `points-format`, `message-covered`, `list-next-round`, and at the end of a game with
+  `key-before-tile`, `off-centre`, `no-busy-state`, `points-format`, `message-covered`, `list-next-round`, `not-measured` (what a check is about was not there to measure: never a pass), and at the end of a game with
   `endMarks` in its adapter `end-colour` (got is green, missed is red; GAME_DESIGN 7.1). `checkResults()` (lib/mp.mjs) also reads the side card on every online result.
 - Soft rules are recorded as warnings and never fail a test (`SOFT_RULES` in `lib/fixtures.mjs`), listed in the digest under
   `## Warnings`.

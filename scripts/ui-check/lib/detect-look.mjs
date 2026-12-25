@@ -289,7 +289,7 @@ export function lookScan({ scope = null, ignore = [], rules = null } = {}) {
       if (want('line-gap') && pitch > fs * 2) { add('line-gap', t.el, `lines ${px(pitch)} apart at ${px(fs)} text`, 'lines at most twice the text size apart', null, t.el.getBoundingClientRect()); continue; }
       const text = t.node.nodeValue.replace(/\s+/g, ' ').trim(), host = t.el.closest('button, .btn, .chip, .gf-status, [role="tab"]');
       // One long name that goes on after its own hyphen (Gilgeous-/Alexander) is no label of a few words.
-      if (want('label-wraps') && host && !/^[^\s-]+(-[^\s-]+)+$/.test(text) && text.length <= 24 && host.getBoundingClientRect().height < 90 && (host.innerText || '').replace(/\s+/g, ' ').trim().length <= 48) add('label-wraps', t.el, `"${text}" on ${tops.length} lines`, 'a short label on one line', null, t.el.getBoundingClientRect());
+      if (want('label-wraps') && host && !/^\p{Lu}[^\s-]{3,}-\p{Lu}[^\s-]{3,}$/u.test(text) && text.length <= 24 && host.getBoundingClientRect().height < 90 && (host.innerText || '').replace(/\s+/g, ' ').trim().length <= 48) add('label-wraps', t.el, `"${text}" on ${tops.length} lines`, 'a short label on one line', null, t.el.getBoundingClientRect());
     }
   }
 
@@ -324,12 +324,24 @@ export async function scrollCover({ step = 80, ignore = [], max = 160 } = {}) {
   const ignored = (el) => (ignore || []).some((s) => { try { return !!el.closest(s); } catch { return false; } });
   const found = new Map();
   const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
-  let steps = 0;
-  for (let y = 0; steps < max; y += step, steps++) {
+  // A very long page is walked in bigger steps, never left half unseen.
+  step = Math.max(step, Math.ceil((de.scrollHeight - de.clientHeight) / max));
+  let nextFull = 0;
+  for (let y = 0; ; y += step) {
     window.scrollTo({ top: y, behavior: 'instant' });
     await frame();
     const vh = de.clientHeight, vw = de.clientWidth;
     const texts = textBoxes(document.body, { inView: true });
+    // Once per screenful also what lies over something without being sticky: a badge, a negative margin.
+    const last = y + vh >= de.scrollHeight;
+    if (y >= nextFull || last) {
+      nextFull = y + vh * 0.7;
+      for (const c of coverScan({ roots: [document.body], texts, ignored })) {
+        const key = `${c.rule}|${cssPath(c.el)}`;
+        if (layerOf(c.by) || layerOf(c.el) || found.has(key)) continue;
+        found.set(key, { n: 1, y: Math.round(window.scrollY), rule: c.rule, selector: cssPath(c.el), measured: `${c.measured} at scroll position ${Math.round(window.scrollY)}px`, expected: c.expected, note: c.note });
+      }
+    }
     for (const c of coverScan({ roots: [document.body], texts, ignored, layersOnly: true })) {
       const key = `${cssPath(c.el)}|${cssPath(c.by)}`;
       const at = found.get(key);
@@ -345,13 +357,14 @@ export async function scrollCover({ step = 80, ignore = [], max = 160 } = {}) {
       const layers = [cs, ...['::before', '::after'].map((q) => getComputedStyle(bar, q)).filter((q) => q.content !== 'none' && q.position === 'absolute' && q.display !== 'none'
         && parseFloat(q.width) >= b.width - 2 && parseFloat(q.height) >= b.height - 4 && parseFloat(q.opacity) > 0.9)];
       const a = Math.max(...layers.map((q) => alphaOf(q.backgroundColor)));
-      const blur = layers.some((q) => q.backdropFilter && q.backdropFilter !== 'none');
+      // A blur that hides text: 6 px or more, under a background that is not nearly clear itself.
+      const blur = a >= 0.5 && layers.some((q) => parseFloat((/blur\(([\d.]+)/.exec(q.backdropFilter || '') || [])[1]) >= 6);
       if (a >= 0.94 || blur || cs.backgroundImage !== 'none' && a === 0) continue;
       const under = texts.find((t) => !bar.contains(t.el) && t.r.top < b.bottom - 4 && t.r.bottom > b.top + 4 && !ignored(t.el));
       const key = `bar|${cssPath(bar)}`;
-      if (under && !found.has(key)) found.set(key, { n: 1, y: Math.round(window.scrollY), rule: 'see-through-bar', selector: cssPath(bar), measured: `"${under.text.slice(0, 40)}" reads through the bar at scroll position ${Math.round(window.scrollY)}px (background ${Math.round(a * 100)}% opaque, no blur)`, expected: 'a solid bar, or one that blurs what is under it' });
+      if (under && !found.has(key)) found.set(key, { n: 1, y: Math.round(window.scrollY), rule: 'see-through-bar', selector: cssPath(bar), measured: `"${under.text.slice(0, 40)}" reads through the bar at scroll position ${Math.round(window.scrollY)}px (background ${Math.round(a * 100)}% opaque, no blur that hides it)`, expected: 'a solid bar, or one that blurs what is under it' });
     }
-    if (y + vh >= de.scrollHeight) break;
+    if (last) break;
   }
   window.scrollTo({ top: from, behavior: 'instant' });
   await frame();
@@ -376,9 +389,10 @@ export function inViewScan({ needs, when }) {
     if (!el) { out.push({ rule: 'out-of-view', selector, measured: `${when}: ${what} is not there`, expected: `${what} on the screen` }); continue; }
     const r = el.getBoundingClientRect();
     const seen = Math.min(r.bottom, vh) - Math.max(r.top, top);
-    if (seen >= Math.min(r.height, vh - top) * part - 1.5) continue;
+    const across = Math.min(r.right, vw) - Math.max(r.left, 0);
+    if (seen >= Math.min(r.height, vh - top) * part - 1.5 && across >= Math.min(r.width, vw) * part - 1.5) continue;
     const ci = clipInfo(el);
-    out.push({ rule: 'out-of-view', selector: cssPath(el), measured: `${when}: ${what} at y ${Math.round(r.top)}–${Math.round(r.bottom)} of ${vh}${top ? ` (bar to ${Math.round(top)})` : ''}`, expected: `${what} on the screen without scrolling`, rect: ci.rect ? { x: r.left, y: r.top, w: r.width, h: r.height } : null });
+    out.push({ rule: 'out-of-view', selector: cssPath(el), measured: `${when}: ${what} at ${across < Math.min(r.width, vw) * part - 1.5 ? `x ${Math.round(r.left)}–${Math.round(r.right)} of ${vw}, ` : ''}y ${Math.round(r.top)}–${Math.round(r.bottom)} of ${vh}${top ? ` (bar to ${Math.round(top)})` : ''}`, expected: `${what} on the screen without scrolling`, rect: ci.rect ? { x: r.left, y: r.top, w: r.width, h: r.height } : null });
   }
   return out;
 }

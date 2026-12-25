@@ -3,7 +3,7 @@
 //   partsInPage(state)  runs in the page (audit page.evaluate) → { '<part>': value }   state: idle | playing | wrong | end
 //   oddOnes(rows, exceptions) → [{ part, value, standard, games }]   rows: [{ id, parts }]
 // A game that rightly differs is listed in CONSISTENCY_EXCEPTIONS with its reason; a part a game does not have (Wordle has
-// no answer field) is simply not measured. Numbers are px and may differ by TOL.
+// no answer field) is not compared, unless every game must have it (EVERY_GAME: then its absence is the finding). Numbers are px and may differ by TOL.
 
 export const TOL = 1;
 
@@ -11,8 +11,15 @@ export const TOL = 1;
 export const CONSISTENCY_EXCEPTIONS = [
   { game: 'wordle', part: 'end: buttons', why: 'one word a day, so there is no Play again (GAME_DESIGN_CONSTRAINTS, accepted deviations)' },
   { game: 'contexto', part: 'end: buttons', why: 'one player a day, so there is no Play again (same row)' },
-  { game: 'fan-favorites', part: 'right answer: how the points are written', why: '"+34 fans said it!" tells the player where the points come from, which is what the game is about (kept by the coordinating session, 2026-12-25; the owner has not confirmed it yet)' },
+  // Not confirmed by the owner yet (asked 2026-12-25); without his yes the game writes its points like the others.
+  { game: 'fan-favorites', part: 'right answer: how the points are written', why: '"+34 fans said it!" tells the player where the points come from, which is what the game is about' },
 ];
+
+/** Every game has these; a part that disappears is a difference too, not a part that is left out. */
+export const EVERY_GAME = ['idle: title size', 'idle: Play label', 'playing: title size', 'playing: status row left text size', 'playing: status row right text size', 'playing: exit label',
+  'wrong: message text size', 'end: kind of end screen', 'end: buttons', 'end: how the points are written'];
+/** { game, part, why }: a part the game does not have by design. */
+export const WITHOUT_PART = [];
 
 /** "Correct! +20" → "+N": how a right answer's message writes its points; null when it names none. */
 export const pointsIn = (text) => { const m = /\+\d.*$/.exec(String(text || '').trim()); return m ? m[0].replace(/\d[\d.,]*/g, 'N') : null; };
@@ -88,6 +95,11 @@ export function partsInPage(state) {
     if (num) put(place ? 'score text size (in place)' : 'score text size (screen of its own)', fs(num));
   }
   return out;
+}
+
+/** `parts` of EVERY_GAME a game does not show → [{ part, games }]. */
+export function missingParts(rows, { every = EVERY_GAME, without = WITHOUT_PART } = {}) {
+  return every.map((part) => ({ part, games: rows.filter((r) => !(part in r.parts) && !without.some((x) => x.game === r.id && x.part === part)).map((r) => r.id) })).filter((m) => m.games.length);
 }
 
 /** The odd ones out per part. A part fewer than 3 games have is not compared; without a majority every value is listed. */

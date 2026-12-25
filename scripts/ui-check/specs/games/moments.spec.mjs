@@ -26,13 +26,15 @@ test.describe(() => {
             await page.waitForTimeout(250);
             const live = await page.evaluate(liveOnes, [FIELD, SUBMIT]);
             // The button is also off when the field is empty, so a letter is typed as a person would.
-            if (live.includes(FIELD)) {
-              await page.locator(FIELD).first().pressSequentially('a', { timeout: 1000 }).catch(() => {});
-              const after = await page.evaluate(liveOnes, [FIELD, SUBMIT]);
-              audit.violation('live-during-reveal', { selector: FIELD, measured: `after a ${right ? 'right' : 'wrong'} answer, with the answer on the screen, the field takes input${after.includes(SUBMIT) ? ' and the submit button can be tapped' : ''}`, expected: 'both off until the next round' });
+            if (live.length) {
+              if (live.includes(FIELD)) await page.locator(FIELD).first().pressSequentially('a', { timeout: 1000 }).catch(() => {});
+              const after = [...new Set([...live, ...await page.evaluate(liveOnes, [FIELD, SUBMIT])])];
+              const what = [after.includes(FIELD) && 'the field takes input', after.includes(SUBMIT) && 'the submit button can be tapped'].filter(Boolean).join(' and ');
+              audit.violation('live-during-reveal', { selector: after[0], measured: `after a ${right ? 'right' : 'wrong'} answer, with the answer on the screen, ${what}`, expected: 'both off until the next round' });
             }
             await audit.shot(`${id}-reveal-${right ? 'right' : 'wrong'}`);
           } });
+          expect(ctx.state.firstMessage, `${id}: the answer is shown after a ${right ? 'right' : 'wrong'} answer`).toBe(true);
           await expect.poll(() => page.evaluate(liveOnes, [FIELD]), { message: `${id}: the field is on again in the next round`, timeout: 5000 }).toEqual([FIELD]);
         }
       });
@@ -54,6 +56,7 @@ test.describe(() => {
           hit = await page.evaluate(overlap, { part: '.feedback-slot > *', other: LIST });
           await audit.shot(`${id}-wrong`);
         } });
+        expect(hit, `${id}: a message after a wrong answer`).not.toBeNull();
         if (hit > 0.05) audit.violation('message-covered', { selector: LIST, measured: `${id}: the list lies on ${Math.round(hit * 100)}% of the message after a wrong answer`, expected: 'the message is free' });
         await page.waitForTimeout(400);
         if (await page.locator(LIST).filter({ visible: true }).count()) {

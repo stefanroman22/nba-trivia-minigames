@@ -31,7 +31,7 @@ import { codeState, ensureStack, stopStack } from './lib/stack.mjs';
 import { ensureCheckout } from '../check-core/lib/checkout.mjs';
 import { PORT_SETS, formatPorts, parsePorts } from '../check-core/lib/ports.mjs';
 import { JPEG } from './lib/evidence.mjs';
-import { UIC, grepFor, installEmergencyStop, playwright } from './lib/runner.mjs';
+import { UIC, grepFor, installEmergencyStop, notRun, playwright } from './lib/runner.mjs';
 import { blockedChecks, grepInvertFor, inSelection, recordDeferrals } from '../check-core/lib/blocked.mjs';
 
 const SUITES = ['guest', 'account', 'games', 'multiplayer'];
@@ -291,7 +291,13 @@ async function main() {
     // A failed stack-setup is infrastructure (nothing under test ran): exit 2, so the nightly skips the judges.
     const setup = results.find((r) => /^stack-/.test(r.project) && isFail(r));
     if (setup) { console.error(`ui-check: ${setup.project} failed: ${String(setup.error || '').split('\n')[0]}`); exit = 2; }
-    else if (results.some(isFail)) exit = Math.max(exit, 1);
+    else {
+      if (results.some(isFail)) exit = Math.max(exit, 1);
+      // Asked for but never run: a wrong id, or a size that check has no test for. Never a silent pass.
+      const { never, sizes } = notRun(results, { only: opts.only, projects: [...projects, ...mpProjects] });
+      for (const s of sizes) console.log(`ui-check: NOT RUN ${s}`);
+      if (never.length) { console.error(`ui-check: no test ran for ${never.join(', ')} — a wrong id, or a check without a test at --vp ${opts.vp}`); exit = exit || 2; } // failures (1) keep their own exit: the judges still have to read them
+    }
     try {
       const sheets = await contactSheets(results);
       if (sheets.length) console.log(`ui-check: ${sheets.length} contact sheet(s) in ${path.join(runDir(), 'sheets')}`);

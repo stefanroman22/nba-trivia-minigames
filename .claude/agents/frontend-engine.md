@@ -113,6 +113,9 @@ write the build report or say you are done:
    A game is played to its end by itself. For another state add `--click "<selector>"`, once per step (open the window, pick
    the tab). For a state it cannot reach (signed in, online play) run the matching check on those sizes:
    `node scripts/ui-check/run.mjs --only "<ids from scripts/ui-check/CHECKS.md>" --vp phone-320,phone-390,sideways-844,tablet-820,desktop-1366 --mode dev`.
+   In a pipeline task add `--repo <your worktree> --ports django=<port>,socket=<port>,web=<port>` with your lane's ports: without them it
+   uses whatever already runs on 8000/4000/5173, which is another checkout. Read its first lines: "not ours" or "NOT RUN" means that
+   screen or size was not checked, and you may not report it as looked at. Not every check has a test for every size.
 3. Open the pictures yourself (Read tool), every one of a changed state. The scan does not see an ugly gap, a colour that says
    the wrong thing or a line that reads badly. Ask: is anything covered, cut, crowded or out of line? Is what the person needs
    next on the screen?

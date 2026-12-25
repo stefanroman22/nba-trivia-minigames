@@ -48,11 +48,12 @@ export const isExternalNetworkError = (text, resourceUrl, pageUrl) => {
   if (!RUNNER_NETWORK_ERRORS.test(String(text)) || !resourceUrl || ownHost(pageUrl, resourceUrl)) return false;
   try { const h = new URL(resourceUrl).hostname; return EXTERNAL_ASSET_HOSTS.some((re) => re.test(h)); } catch { return false; }
 };
-/** A picture on a third-party host the check runner cannot reach is the runner's network too: a warning, not `image-broken`. */
-const runnerImage = (v) => {
+/** A picture on a third-party host the check runner cannot reach is the runner's network too: a warning, not `image-broken`.
+ *  Only when this very address failed to connect (`unreached`): one the host answers with an error stays a broken picture. */
+const runnerImage = (unreached) => (v) => {
   if (v.rule !== 'image-broken') return v;
   const m = /(https?:\/\/\S+)/.exec(v.measured);
-  try { return EXTERNAL_ASSET_HOSTS.some((re) => re.test(new URL(m[1]).hostname)) ? { ...v, rule: 'external-network' } : v; } catch { return v; }
+  try { return [...unreached].some((u) => u.startsWith(m[1])) && EXTERNAL_ASSET_HOSTS.some((re) => re.test(new URL(m[1]).hostname)) ? { ...v, rule: 'external-network' } : v; } catch { return v; }
 };
 /** Console noise only React's DEV build prints (a dependency touching element.ref); the prod build never does, so it is
  *  ignored only outside UI_CHECK_MODE=prod — prod audits stay strict, dev-mode fix loops are not blocked by it. */
@@ -177,6 +178,8 @@ export async function createAudit(page, testInfo, { project = testInfo.project.n
   const route = () => routeOf(page.url());
   const noteRoute = (r) => { if (r && !routes.includes(r)) routes.push(r); };
 
+  const unreached = new Set(); // addresses the runner's network could not connect to
+  page.on('requestfailed', (req) => { if (isRunnerNetworkFailure(req.failure() && req.failure().errorText)) unreached.add(req.url()); });
   page.on('console', (m) => {
     if (m.type() !== 'error') return;
     const text = m.text(), at = (m.location() || {}).url || '';
@@ -308,7 +311,7 @@ export async function createAudit(page, testInfo, { project = testInfo.project.n
         ...(!look || look.length ? await page.evaluate(inPage(lookScan, { scope, ignore, rules: look })) : []),
       ];
       noteRoute(route());
-      return recordAll(found.map(runnerImage));
+      return recordAll(found.map(runnerImage(unreached)));
     },
 
     /**

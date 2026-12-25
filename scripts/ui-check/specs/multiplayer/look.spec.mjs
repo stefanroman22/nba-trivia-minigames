@@ -17,6 +17,8 @@ const CARD = 'aside.game-aside ';
 const longNames = (selector) => ['Basketball_\u200BFanatic20', 'Triple\u200BDouble\u200BMachine1'].map((text, nth) => ({ selector, text, nth }));
 const LONG = { seats: longNames(`${CARD}.fp-seat-name`), cards: longNames('.stage-inner .om-pc-name') };
 
+const long = async (p, names, scope) => { if (!(await scanLongest(p.audit, names, scope))) p.audit.violation('not-measured', { selector: names[0].selector, measured: 'not both names there', expected: 'the screen is also scanned with the longest names' }); };
+
 test('[MP-LOOK-01] friend room from code to results: what each player needs next is on the screen, every screen laid out well', async ({ mp }) => {
   test.setTimeout(300_000);
   const g = gameById('name-logo'), adapter = adapterFor(g.id);
@@ -37,7 +39,7 @@ test('[MP-LOOK-01] friend room from code to results: what each player needs next
   await layoutBoth(pair);
   await both(pair, (p) => p.audit.scrollCover());
   await shotBoth(pair, 'lobby');
-  await both(pair, (p) => scanLongest(p.audit, LONG.seats, 'aside.game-aside'));
+  await both(pair, (p) => long(p, LONG.seats, 'aside.game-aside'));
 
   await L(host.page, 'multiplayer.startBtn').click();
   pair.type = 'friend';
@@ -45,7 +47,7 @@ test('[MP-LOOK-01] friend room from code to results: what each player needs next
   await Promise.all([host, joiner].map(async (p) => {
     await waitState(p, 'intro');
     await p.page.waitForTimeout(500);
-    await scanLongest(p.audit, LONG.cards, '.stage-inner');
+    await long(p, LONG.cards, '.stage-inner');
   }));
   await both(pair, async (p) => {
     await waitState(p, 'playing', 30_000);
@@ -69,7 +71,7 @@ test('[MP-LOOK-01] friend room from code to results: what each player needs next
   await checkResults(pair, { host: { outcome: 'win', score: h.expected }, joiner: { outcome: 'loss', score: j.expected } });
   await layoutBoth(pair);
   await shotBoth(pair, 'results');
-  await both(pair, (p) => scanLongest(p.audit, LONG.cards, '.stage-inner'));
+  await both(pair, (p) => long(p, LONG.cards, '.stage-inner'));
   await reviewRoundTrip(host, h.expected);
   await finishBoth(pair);
 });

@@ -44,6 +44,18 @@ export function parseLook(stdout, stderr, status) {
 }
 
 /**
+ * Findings the screen already had before the card (the same look at the base commit) are notes for the reviewer, only new ones
+ * fail: a card is not held, or failed as "no progress", for what it did not touch. `now` / `before`: look.mjs --json. No
+ * `before` (the base could not be looked at) → everything counts as new.
+ */
+export function newLookFindings(now, before) {
+  const key = (f) => [f.rule, f.route, String(f.selector).replace(/:nth-of-type\(\d+\)/g, "")].join("|");
+  const old = new Set(((before && before.findings) || []).map(key));
+  const line = (f) => `look: ${f.rule} · ${f.route} · ${f.where.slice(0, 6).join(", ")} · ${f.selector}: ${f.measured} (expected ${f.expected})`.slice(0, 400);
+  return { fresh: now.findings.filter((f) => !old.has(key(f))).map(line), old: now.findings.filter((f) => old.has(key(f))).map((f) => `already there before this card: ${line(f)}`) };
+}
+
+/**
  * @returns {{ games: string[]|'*', routes: string[], backend: boolean, unmapped: string[] }}
  */
 export function resolveQa(files, map) {

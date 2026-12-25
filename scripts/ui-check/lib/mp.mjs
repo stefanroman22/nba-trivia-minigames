@@ -589,6 +589,7 @@ export async function checkResults(pair, want) {
     const p = pair[role], r = read[role], w = want[role], other = role === 'host' ? 'joiner' : 'host';
     const o = read[other];
     const bad = (measured, expected, selector = '.om-stage--results') => p.audit.violation('results', { selector, measured, expected });
+    if (!r.side) bad('no Multiplayer card, or an empty one', 'the card says where the match stands', 'aside.game-aside');
     if (STILL_RUNNING.test(r.side)) bad(`the side card says "${r.side.slice(0, 80)}" on the results`, 'nothing about a match that is still running', 'aside.game-aside');
     if (r.headline !== HEADLINE[w.outcome]) bad(`headline "${r.headline}"`, `"${HEADLINE[w.outcome]}" (${w.outcome})`);
     if (!new RegExp(`\\bis-${w.outcome}\\b`).test(r.headlineClass || '')) bad(`headline class "${r.headlineClass}"`, `is-${w.outcome}`);
@@ -634,7 +635,7 @@ export async function reviewRoundTrip(p, wantScore, { longest = null } = {}) {
   const score = ((await L(page, 'multiplayer.reviewScore').innerText({ timeout: 2000 }).catch(() => '')) || '').replace(/[^\d]/g, '');
   if (wantScore != null && score !== String(wantScore)) p.audit.violation('review', { selector: '.ar-score', measured: `review says "Your score ${score}"`, expected: `Your score ${wantScore}` });
   await p.audit.layout({ scope: '.modal-panel' });
-  if (longest) await scanLongest(p.audit, longest, '.modal-panel');
+  if (longest && !(await scanLongest(p.audit, longest, '.modal-panel'))) p.audit.violation('not-measured', { selector: longest[0].selector, measured: 'not in the review', expected: 'the review is also scanned with the longest names' });
   await p.audit.shot('review');
   await L(page, 'guest.modalClose').click();
   await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0, { timeout: 5000 });
