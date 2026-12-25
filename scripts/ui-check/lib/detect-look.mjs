@@ -270,7 +270,8 @@ export function lookScan({ scope = null, ignore = [], rules = null } = {}) {
       ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
       const spacing = parseFloat(cs.letterSpacing) || 0;
       const need = ctx.measureText(el.placeholder).width + spacing * el.placeholder.length;
-      const have = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      // From offsetWidth: Chromium leaves an input's padding out of its clientWidth.
+      const have = el.offsetWidth - ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((n, k) => n + (parseFloat(cs[k]) || 0), 0);
       if (el.tagName === 'INPUT' && need > have + 1) add('placeholder-cut', el, `"${el.placeholder}" needs ${Math.round(need)}px, the field has ${Math.round(have)}px`, 'the whole hint fits its field', null, el.getBoundingClientRect());
     }
   }

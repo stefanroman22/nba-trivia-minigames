@@ -12,8 +12,9 @@ test.afterEach(async () => { await releasePair(); });
 
 const CARD = 'aside.game-aside ';
 
-/** The longest user names the sign-up form accepts (20 letters), on both players of a screen for a moment. */
-const longNames = (selector) => ['Basketball_Fanatic20', 'TripleDoubleMachine1'].map((text, nth) => ({ selector, text, nth }));
+/** The longest user names the sign-up form accepts (20 letters), on both players of a screen for a moment. The zero-width
+ *  spaces stand where PlayerName puts its <wbr>: the scan writes one text node. */
+const longNames = (selector) => ['Basketball_\u200BFanatic20', 'Triple\u200BDouble\u200BMachine1'].map((text, nth) => ({ selector, text, nth }));
 const LONG = { seats: longNames(`${CARD}.fp-seat-name`), cards: longNames('.stage-inner .om-pc-name') };
 
 test('[MP-LOOK-01] friend room from code to results: what each player needs next is on the screen, every screen laid out well', async ({ mp }) => {
