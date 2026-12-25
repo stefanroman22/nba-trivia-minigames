@@ -133,3 +133,9 @@ FAIL UIC-20261025-0128-001 — check MP-MATCH-01 @ mp@pairA: console `console.er
 - Why it failed: scripts/team/qa.mjs, not a fault found in the diff. A shared-UI change makes it audit all 17 touched games and each ui-audit pass is cut at 240 s; its route smoke also visits hidden games, which answer 404 by design. The visible routes listed before the 30-line cut-off passed. The keyboard flow checks, code review and owner review have not run.
 - Suggested next step: make qa.mjs skip hidden games and give ui-audit a time limit that grows with the number of games (the routine runs the main branch's copy, so it must be released to main), then verify, QA and review the kept branch without rebuilding it.
 - Last error: ui-audit desktop/laptop/mobile timed out after 240s; /bingo @390: no <main> rendered, 404.
+
+# Post-mortem: Run the game-data freshness check weekly and the live logic probes twice a day
+- Tried: rebasing the held branch review/run-the-game-data-freshness onto dev before adding the backup cron he asked for.
+- Failed: merge conflict in docs/DEPLOYMENT.md. dev moved since the hold (fd7b3aaca removed the retired question workflows and edited the same doc).
+- Suggested next step: redo the held change on current dev (take dev's docs/DEPLOYMENT.md, re-apply the freshness row), then add the backup Monday cron (for example 30 12 * * 1).
+- Last error: CONFLICT (content): Merge conflict in docs/DEPLOYMENT.md
