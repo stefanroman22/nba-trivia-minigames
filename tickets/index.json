@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-25T01:08:58.893Z",
+  "updatedAt": "2026-12-25T01:10:24.629Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1581,7 +1581,7 @@
     {
       "id": "t-20261224-check-bug-gm-series-winner-perfect-mp",
       "title": "[check-bug] GM-series-winner-perfect, MP-RESULT-01: Series Winner adapter takes its expected points from the …",
-      "status": "To Do",
+      "status": "In progress",
       "priority": "P1",
       "category": "pipeline",
       "difficulty": "standard",
@@ -1592,9 +1592,9 @@
       "attempts": 0,
       "branch": "",
       "commit": "",
-      "model": "",
+      "model": "sonnet · medium",
       "createdAt": "2026-12-24T10:36:33.205Z",
-      "updatedAt": "2026-12-24T10:36:33.205Z",
+      "updatedAt": "2026-12-25T01:10:24.629Z",
       "doneAt": ""
     },
     {
