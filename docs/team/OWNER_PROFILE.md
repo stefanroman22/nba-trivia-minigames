@@ -250,6 +250,13 @@ Dated owner rulings. A ticket that contradicts one is sent back.
   (UI-32). (owner, 2026-12-25, asked for a check on transitions and scrolling)
 - [high] "We must not have games that are not consistent": the same part looks and reads the same in every game (GAME_DESIGN
   11.3, `GM-SAME-01`). (owner, 2026-12-25)
+- [high] A board keeps its shape at every size and gives way in size only: Tic-Tac-Toe "should always have x axis an y axis"
+  (team names left, categories on top), Wordle's keyboard "below the container always" (GAME_DESIGN 11.6).
+  (owner, 2026-12-25, rejected team bars on phones and a keyboard beside the tiles, then confirmed the new look)
+- [medium] No empty space inside a board: Starting Five had "too much space between players, compact it a bit".
+  (owner, 2026-12-25, confirmed the new look)
+- [medium] The main button is centred: "make button play again centred not left"; Share result left of it, Close game right.
+  (owner, 2026-12-25, confirmed the new look; `GM-SHARE-ALL` checks it)
 - [high] "Simple, professional, minimalist and smooth" is the standard he states himself (2026-09-06).
 - [high] Everything centred on one line. Equal spacing. A fixed frame that never jumps.
 - [high] One accent colour; neutral for secondary actions (Skip is not orange).
