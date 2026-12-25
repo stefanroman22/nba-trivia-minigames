@@ -7,7 +7,7 @@
 .game-grid {
   display: grid;
   gap: 18px;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
 }
 /* Stacked layout: useHoldHeightAfterRoom pins a min-height after a room/match ends and gives it back

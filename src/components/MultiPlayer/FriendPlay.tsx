@@ -11,6 +11,7 @@ import { roomBounds } from "../../utils/roomSizes";
 import { Button } from "../ui";
 import SwapText from "../motion/SwapText";
 import CodeInput from "./CodeInput";
+import PlayerName from "./PlayerName";
 import defaultAvatar from "../../assets/default.png";
 import type { RootState } from "../../store";
 import type { Game } from "../../types/types";
@@ -189,11 +190,13 @@ export default function FriendPlay({ game, blocked = false, collapsed = false, o
                 />
                 <span className="fp-seat-col">
                   <span className="fp-seat-name" title={`${m.username} #${m.id}`}>
-                    {m.username}{isMe ? " (you)" : ""}
+                    <PlayerName name={m.username} />{isMe ? " (you)" : ""}
                   </span>
-                  <span className="fp-seat-id tnum">#{m.id}</span>
+                  <span className="fp-seat-sub">
+                    <span className="fp-seat-id tnum">#{m.id}</span>
+                    {m.isHost && <span className="fp-host-chip">HOST</span>}
+                  </span>
                 </span>
-                {m.isHost && <span className="fp-host-chip">HOST</span>}
                 <span className={`fp-dot${m.online ? "" : " is-off"}`} aria-label={m.online ? "Online" : "Reconnecting"} />
               </motion.div>
             );

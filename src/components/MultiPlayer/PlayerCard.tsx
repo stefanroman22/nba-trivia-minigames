@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import defaultAvatar from "../../assets/default.png";
 import AnimatedNumber from "../motion/AnimatedNumber";
+import PlayerName from "./PlayerName";
 
 type CardState = "idle" | "playing" | "finished" | "offline";
 
@@ -52,7 +53,7 @@ export default function PlayerCard({
         )}
       </div>
 
-      <span className="om-pc-name" title={tag ? `${name} #${tag}` : name}>{name || "Player"}</span>
+      <span className="om-pc-name" title={tag ? `${name} #${tag}` : name}><PlayerName name={name || "Player"} /></span>
       {tag && <span className="om-pc-tag tnum">#{tag}</span>}
       <span className="om-pc-side">{side}</span>
       {sub && <span className="om-pc-sub">{sub}</span>}

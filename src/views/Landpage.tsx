@@ -188,6 +188,8 @@ const Landpage = ({ notice }: { notice?: ReactNode }) => {
             <motion.div key="empty" className="games-empty" variants={swapVariants} initial="hidden" animate="visible" exit="exit">No games match “<strong style={{ color: "var(--text)" }}>{query}</strong>”. Try another keyword.</motion.div>
           ) : (
             <motion.div key="grid" className="games-grid3" data-keep-scroll="games" layoutScroll variants={swapVariants} initial="hidden" animate="visible" exit="exit">
+              {/* Its own AnimatePresence: the outer initial={false} would also stop a tile that comes back later from fading in. */}
+              <AnimatePresence mode="popLayout" initial={false}>
               {filtered.map((game, index) => {
                 // Today's daily game (Wordle, Contexto) already played: grey tile + "Next Wordle in …" countdown.
                 const daily = dailyCards.card(game.id);
@@ -213,6 +215,7 @@ const Landpage = ({ notice }: { notice?: ReactNode }) => {
                   </motion.div>
                 );
               })}
+              </AnimatePresence>
             </motion.div>
           )}
           </AnimatePresence>

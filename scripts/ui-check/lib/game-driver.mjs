@@ -348,7 +348,9 @@ export async function checkFeedbackInView(audit, adapter, correct) {
   const fb = feedbackOf(adapter);
   const what = correct ? 'after a right answer' : 'after a wrong answer';
   await audit.page.waitForFunction((sel) => [...document.querySelectorAll(sel)].some((e) => { let o = 1; for (let n = e; n; n = n.parentElement) o *= +getComputedStyle(n).opacity; return o > 0.9; }), fb.selector, { timeout: 700 }).catch(() => {}); // its entrance
-  await audit.inView(what, [{ selector: fb.selector, what: 'the message', part: 0.9 }], { typing: true });
+  // An answer that ends the game at once (Career Path) is told by the result line: the shell hides the popup (Rule 6.4).
+  const told = await audit.page.evaluate((sel) => ![...document.querySelectorAll(sel)].some((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden') && !!document.querySelector('.playing-wrap .scorepanel-line'), fb.selector);
+  await audit.inView(what, [told ? { selector: '.playing-wrap .scorepanel-line', what: 'the result line', part: 0.9 } : { selector: fb.selector, what: 'the message', part: 0.9 }], { typing: true });
   // A right answer may bring the next round, so only a miss leaves the same field to go on with.
   if (!correct && !adapter.nextAfterWrong) await audit.inView(what, nextNeeds(adapter, { afterWrong: true }), { typing: true });
 }

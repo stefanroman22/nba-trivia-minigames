@@ -125,7 +125,7 @@
   gap: 10px;
 }
 @media (max-width: 900px) {
-  .fb-charts { grid-template-columns: 1fr; }
+  .fb-charts { grid-template-columns: minmax(0, 1fr); }
 }
 .fb-chart-card { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 4px; }
 .fb-chart-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
