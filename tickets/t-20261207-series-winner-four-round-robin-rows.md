@@ -8,13 +8,13 @@ difficulty: ""
 target: "dev"
 source: "site-review 2026-12-07 C-15"
 needsOwner: false
-paused: false
+paused: true
 attempts: 0
 branch: ""
 commit: ""
 model: ""
 createdAt: "2026-12-07T08:36:24.385Z"
-updatedAt: "2026-12-22T07:39:07.114Z"
+updatedAt: "2026-12-25T01:30:04.042Z"
 doneAt: ""
 ---
 ## Goal
