@@ -7,14 +7,14 @@ category: "devops"
 difficulty: ""
 target: "dev"
 source: "owner chat 2026-12-08"
-needsOwner: true
+needsOwner: false
 paused: false
-attempts: 2
+attempts: 1
 branch: ""
 commit: ""
 model: "sonnet · medium"
 createdAt: "2026-12-08T08:00:32.209Z"
-updatedAt: "2026-12-25T10:11:52.436Z"
+updatedAt: "2026-12-25T10:11:54.513Z"
 doneAt: ""
 ---
 ## Goal
