@@ -22,6 +22,9 @@
 //     giveUpAfter, timeoutAfter, timeoutPlan(turn) → right?   // turns played before Give up / before the clock is run out
 //     freshAccount,                     // true | ['daily-lock', …]: run those scenarios as a brand-new throwaway
 //                                       //   account (per-account state such as Wordle's daily play) [none]
+//     next: [{ selector, what, part?, after? }],   // what the player needs on the screen to go on [answer field and submit]
+//     typed,                            // false: no answer is typed on the phone's keyboard (no keyboard-390 run) [true]
+//     longest: [{ selector, text }],    // the longest name the data can put there, beside the shortest; the playing scan runs with it too
 //     labels: { <scenario>: 'title' },  // test-title wording per scenario [the generic wording]
 //     latencyPlan,                      // optional (turn) → right?  for GM-LATENCY-<game> [right, wrong, right]
 //     expectedScore(turns, ctx) → number|null,         // [right answers × pointsPerCorrect]

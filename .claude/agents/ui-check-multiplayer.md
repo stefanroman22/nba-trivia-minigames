@@ -1,6 +1,6 @@
 ---
 name: ui-check-multiplayer
-description: Judge for the ui-check multiplayer suite (MP- checks, two logged-in players on four viewport pairs). Turns one run's multiplayer digest section, contact sheets and notes into confirmed findings in <runDir>/findings/multiplayer.json. Dispatched by the ui-check skill with the run dir. Read-only on app source.
+description: Judge for the ui-check multiplayer suite (MP- checks, two logged-in players on four viewport pairs, plus two look pairs for MP-LOOK-01). Turns one run's multiplayer digest section, contact sheets and notes into confirmed findings in <runDir>/findings/multiplayer.json. Dispatched by the ui-check skill with the run dir. Read-only on app source.
 model: opus
 effort: medium
 color: purple
@@ -169,7 +169,7 @@ and none may error.
 - `where.selector`: the digest's selector **verbatim** for a digest line (fingerprint =
   `rule|route|selector`, so the same defect seen by two suites merges); otherwise the short selector
   you probed. `where.route`, `where.state` (phase, and which player), `where.viewports`: the pairs
-  (`pairA`…`pairD`) or single viewports the digest names.
+  (`pairA`…`pairF`) or single viewports the digest names.
 - `persona`: `pair`. `suite`: `multiplayer`. `category`: layout, motion, a11y, perf, copy, visual,
   flow, data or security.
 - `evidence`: `checkId`, `metrics` (string or `{label, value, unit?, vp?}`), `shots` (paths relative to runDir, as in the digest).

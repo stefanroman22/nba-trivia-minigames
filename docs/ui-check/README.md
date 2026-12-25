@@ -14,7 +14,8 @@ against the live site); nothing here is paid.
 ## How it fits together
 
 ```
- run.mjs ── Playwright: guest · account · games · multiplayer suites × 7 viewports
+ run.mjs ── Playwright: guest · account · games · multiplayer suites × 7 viewports, plus the
+   │          @sizes / @keys checks × 5 look sizes (320, sideways, 820, 1024, keyboard open)
    │          (detectors on every page: overflow, snap, cls, occluded, tap-target, console, a11y …)
    ▼
  <runDir>/results.json, shots/ (JPEG crops), sheets/ (one contact sheet per failing check)
@@ -64,11 +65,12 @@ thousands of tokens, not millions.
 | merge judge files into REPORT.md | `npm run ui:report -- --run <runId> --validate` |
 | harness self-test (no app server) | `npm run ui:selftest` |
 | catalogue check | `node scripts/ui-check/catalog.mjs` |
+| look at changed screens on five sizes | `node scripts/ui-check/look.mjs --at /wordle,/privacy --out <dir>` (exit 1: findings; the pictures are for looking at) |
 | stop a kept stack | `node scripts/ui-check/run.mjs --stop` (checker ports; a lane: `--stop --ports …`) |
 | where are the runs | `node scripts/ui-check/run.mjs --where` |
 
 `run.mjs` flags: `--suite guest,account,games,multiplayer|all`, `--vp <ids>|core|all` (mp pairs as
-`pairA`…`pairD`), `--only ID,ID` (`*` inside an id: `GM-wordle-*`), `--mode prod|dev`,
+`pairA`…`pairF`), `--only ID,ID` (`*` inside an id: `GM-wordle-*`), `--mode prod|dev`,
 `--ref main|dev|.|<sha>` (the app code under test, see Modes), `--repo <dir>`, `--ports django=…,socket=…,web=…`,
 `--keep-stack`, `--headed`, `--skip-slow` (leaves out `@slow` real-time waits such as
 MP-TIMEOUT-01), `--live [url]` (see Prod code and the live site), `--stop`, `--where`. It exits 1 when any check failed, which is the normal input for the judges.

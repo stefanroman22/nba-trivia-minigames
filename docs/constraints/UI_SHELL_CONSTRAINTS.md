@@ -705,6 +705,90 @@ pick-one-of-a-list control is `Select` from `src/components/ui` (`src/components
 
 ---
 
+## How a screen looks at every size (owner, 2026-12-25)
+
+Stefan's words: "UI UX needs to be very good, no overlay, no section unshown, no breakage in pages. Perfect alignment."
+UI-30 to UI-36 are that wish as rules (numbers 25 to 29 are free). They hold for every page, window and game. One command
+measures the ones a script can see, on a running app, at the five hand-over sizes (320×568, 390×664, 844×390, 820×1180,
+1366×657):
+
+```bash
+node scripts/ui-check/look.mjs --at /profile,/wordle --url http://localhost:5173 --out <folder for the pictures>
+```
+
+It prints one line per finding, named after the rule in brackets below. The full audit is `scripts/ui-check/run.mjs`.
+
+## Rule UI-30: Nothing is covered, cut, squeezed or spilled, at any size
+
+No part of a control lies under something else, no text lies on other text, content stays inside its card, a box is never
+pressed to almost nothing, a word is never split over two lines, a button's label and a field's hint fit on one line.
+
+```css
+❌ WRONG — the board may shrink to 6 px on a phone held sideways, and the row runs on over the next card
+.arena { flex: 1; min-height: 0; }   .actions { flex-wrap: nowrap; }
+✅ RIGHT — the page grows and scrolls; the row takes a second line
+.arena { flex: 1 0 auto; min-height: 240px; }   .actions { flex-wrap: wrap; }
+```
+
+**Check:** `look.mjs` prints none of `covered-part`, `text-covered`, `text-over-text`, `card-spill`, `squeezed`,
+`word-broken`, `label-wraps`, `line-gap`, `placeholder-cut`, `clipped`, `overflow-x`.
+
+## Rule UI-31: A part that stays put never covers content, and nothing reads through the top bar
+
+A sticky or fixed part (rail, bar, button) leaves room for what scrolls past it, at every scroll position, down to the
+last card. The top bar's background is opaque, or blurred in the production build too: check the built CSS, not the source.
+
+**Check:** `look.mjs` scrolls in steps of 80 px (steps of 80% of a screen missed it) and prints no `sticky-cover` and no
+`see-through-bar`.
+
+## Rule UI-32: Moving between pages feels the same everywhere
+
+- A new page starts at its top. Back and Forward return to within 50 px of where the person was.
+- Every kind of link (card, menu, footer, brand) plays the same single fade (UI-14, UI-17), with no visible jump.
+- With a window open, Back closes the window and the page behind it stays.
+
+**Check:** `node scripts/ui-check/run.mjs --suite guest --only "G-MOVE-*" --vp all --mode prod`. By hand: scroll the home
+page to the last row, open that game, press Back: the same row is in view.
+
+## Rule UI-33: What the person needs next is on the screen
+
+After a page opens, a window opens, a message appears or a state changes, the next thing to read or press is in view
+without scrolling, below the top bar. Scroll to it only when it is not, and only as far as needed.
+
+**Check:** ui-check `out-of-view` (`G-FORM-01`, `GM-<game>-*`, `MP-LOOK-01`).
+
+## Rule UI-34: Rows line up and sections share their edges
+
+Cards or controls side by side have one top line, one height and one gap, and their titles start at the same height
+whatever the text below them does. The sections of a page share a left and a right edge. A chip or button is never left
+alone on a second row. No empty box; every picture loads and keeps its proportions.
+
+**Check:** `look.mjs` prints none of `row-uneven`, `section-edge`, `chip-orphan`, `empty-section`, `image-broken`,
+`image-squashed`.
+
+## Rule UI-35: Every field can be used with the phone's keyboard open
+
+Text in a field is at least 16 px on touch (less makes an iPhone zoom in), the field has a name for screen readers that is
+not only its hint, account fields carry `autocomplete`, and the field and its button both fit in 390×380.
+
+```tsx
+❌ WRONG  <input className="modal-input" placeholder="Email" />                      {/* 14.5 px, no name, no autocomplete */}
+✅ RIGHT  <input className="modal-input" aria-label="Email" type="email" autoComplete="email" placeholder="Email" />
+```
+
+**Check:** ui-check `field-zoom`, `field-name`, `field-autocomplete` (`G-FORM-01`, `AC-LOOK-01`, `AC-LOOK-02`), at
+`--vp keyboard-390` too.
+
+## Rule UI-36: Everything a finger presses is at least 44×44
+
+The pressable area counts, not the drawing: a small icon may stay small with an `::after` of 44 px around it. A link inside
+a sentence is exempt. Other exceptions are listed with their reason in `scripts/ui-check/lib/touch-exceptions.mjs`; adding
+one is the owner's decision.
+
+**Check:** `look.mjs` prints no `tap-target-touch`.
+
+---
+
 ## Acceptance checks
 
 Concrete DevTools/console/grep checks a QA agent can run.

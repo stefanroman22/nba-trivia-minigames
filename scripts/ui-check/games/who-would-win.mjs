@@ -45,6 +45,8 @@ async function readMatchup(page) {
 export default {
   id: 'who-would-win',
   path: '/who-would-win',
+  typed: false, // no text field: not played at keyboard-390
+  next: [{ selector: '.playing-wrap .www-card', what: 'the first card to pick' }],
   online: true,
   lives: null,
   timerMs: null,

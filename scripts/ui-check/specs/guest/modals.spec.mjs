@@ -4,7 +4,7 @@ import { drawerMode, openDrawer, openLogin, overlayState, recordFrames, fadeSumm
 
 const Z = { fab: 35, nav: 40, modal: 60, drawer: 70 };
 
-test('[G-MODAL-01] login, feedback, leaderboard, instructions and multiplayer-info modals follow the overlay contract', async ({ page, audit, vp }) => {
+test('[G-MODAL-01] @sizes login, feedback, leaderboard, instructions and multiplayer-info modals follow the overlay contract', async ({ page, audit, vp }) => {
   test.setTimeout(240_000);
   const game = gameById('series-winner');
 

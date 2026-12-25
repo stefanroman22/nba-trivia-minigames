@@ -12,6 +12,9 @@ import { test as base, expect } from '@playwright/test';
 import { VIEWPORTS, MP_PAIRS, contextOptions } from './viewports.mjs';
 import { REPO_ROOT } from './run-id.mjs';
 import { inPage, layoutScan, settleBoxes, snapStart, snapCollect, windowStats, perfSnapshot } from './detect.mjs';
+import { LOOK_RULES, formScan, inViewScan, lookScan, scrollCover } from './detect-look.mjs';
+import { registerAudit } from './audit-of.mjs';
+import { TOUCH_EXCEPTIONS } from './touch-exceptions.mjs';
 import { PROBE_SCRIPT } from './probes.mjs';
 import { shotPath, viewportShot, rectShot, locatorShot } from './evidence.mjs';
 import { mintTokens, soloUsername } from './accounts.mjs';
@@ -30,7 +33,7 @@ const PERF_BUDGETS = { ttfb: 800, lcp: 2500, cls: 0.1 };
 const AUTO_CROPS_PER_CALL = 3;
 const AUTO_CROPS_PER_AUDIT = 12;
 /** Soft rules: recorded as audit.warnings (same shape as violations), never make done() throw. */
-export const SOFT_RULES = new Set(['tap-target-touch', 'not-hydrated', 'skip-explained', 'external-network']);
+export const SOFT_RULES = new Set(['not-hydrated', 'skip-explained', 'external-network']);
 /** A connection-level load failure on a hotlinked third-party image host: the check runner's network, not the app
  *  (cdn.nba.com resets HTTP/2 for CI networks, a sandbox proxy blocks every external host). A warning, never a
  *  `console` violation. Kept strict: an HTTP error status (404, 5xx), a DNS or certificate error, and every other host
@@ -44,6 +47,12 @@ export const isRunnerNetworkFailure = (errorText) => RUNNER_NETWORK_FAILURE.test
 export const isExternalNetworkError = (text, resourceUrl, pageUrl) => {
   if (!RUNNER_NETWORK_ERRORS.test(String(text)) || !resourceUrl || ownHost(pageUrl, resourceUrl)) return false;
   try { const h = new URL(resourceUrl).hostname; return EXTERNAL_ASSET_HOSTS.some((re) => re.test(h)); } catch { return false; }
+};
+/** A picture on a third-party host the check runner cannot reach is the runner's network too: a warning, not `image-broken`. */
+const runnerImage = (v) => {
+  if (v.rule !== 'image-broken') return v;
+  const m = /(https?:\/\/\S+)/.exec(v.measured);
+  try { return EXTERNAL_ASSET_HOSTS.some((re) => re.test(new URL(m[1]).hostname)) ? { ...v, rule: 'external-network' } : v; } catch { return v; }
 };
 /** Console noise only React's DEV build prints (a dependency touching element.ref); the prod build never does, so it is
  *  ignored only outside UI_CHECK_MODE=prod — prod audits stay strict, dev-mode fix loops are not blocked by it. */
@@ -274,7 +283,10 @@ export async function createAudit(page, testInfo, { project = testInfo.project.n
     },
 
     /**
-     * overflow-x, offscreen, clipped, occluded, tap-target. Returns the violations it added.
+     * The screen as it stands: overflow-x, offscreen, clipped, occluded, tap-target, tap-target-touch (detect.mjs) and
+     * what a person sees (detect-look.mjs LOOK_RULES: covered parts, text over text, content out of its card, squeezed
+     * boxes, uneven rows, section edges, empty boxes, pictures, cut placeholders, broken words). `rules` narrows both.
+     * Returns the violations it added.
      * When `clipped` is scanned, first waits for the page's overflow:hidden/clip boxes to rest (settleBoxes: 3
      * unchanged frames, 2.5 s cap) so a box still gliding open (AutoHeight) is not read half open; text still cut
      * at rest is reported as before. A box that never rests is scanned at the cap and leaves a `layout settle cap
@@ -289,7 +301,41 @@ export async function createAudit(page, testInfo, { project = testInfo.project.n
             note: `an overflow:hidden box was still resizing after ${s.ms}ms${s.moving ? ` (${s.moving})` : ''}; clipped scanned anyway` });
         }
       }
-      const found = await page.evaluate(inPage(layoutScan, { scope, ignore, rules, touch }));
+      const picked = (own) => (rules && rules.length ? rules.filter(own) : null);
+      const basic = picked((r) => !LOOK_RULES.includes(r)), look = picked((r) => LOOK_RULES.includes(r));
+      const found = [
+        ...(!basic || basic.length ? await page.evaluate(inPage(layoutScan, { scope, ignore, rules: basic, touch, touchOk: TOUCH_EXCEPTIONS })) : []),
+        ...(!look || look.length ? await page.evaluate(inPage(lookScan, { scope, ignore, rules: look })) : []),
+      ];
+      noteRoute(route());
+      return recordAll(found.map(runnerImage));
+    },
+
+    /**
+     * Walk the page in steps of 80 px: `sticky-cover` (a sticky or fixed part other than a full-width bar over a control
+     * or text) and `see-through-bar` (text readable through the top bar). Leaves the page where it was.
+     */
+    async scrollCover({ step = 80, ignore = [] } = {}) {
+      const found = await page.evaluate(inPage(scrollCover, { step, ignore }));
+      noteRoute(route());
+      return recordAll(found);
+    },
+
+    /**
+     * `out-of-view`: what the player needs next is not on the screen. `needs`: [{ selector, what, part? }]; `when` says
+     * after which step ("after Play again"). Call it before anything that scrolls (a Playwright click scrolls by itself).
+     * `typing`: the field still has the focus here, so on a phone the keyboard is open; only these run at `keyboard-390`.
+     */
+    async inView(when, needs, { typing = false } = {}) {
+      if (vp && vp.look === 'keys' && !typing) return []; // the keyboard is only open while a field is being typed in
+      const found = await page.evaluate(inPage(inViewScan, { needs, when }));
+      noteRoute(route());
+      return recordAll(found.map((v) => ({ ...v, rect: v.rect || undefined })));
+    },
+
+    /** Fields: `field-zoom` (under 16 px on touch), `field-name`, `field-autocomplete`. Without `scope`: the open dialog, else the page. */
+    async form({ scope = null } = {}) {
+      const found = await page.evaluate(inPage(formScan, { scope, touch: vp ? !!vp.hasTouch : false }));
       noteRoute(route());
       return recordAll(found);
     },
@@ -428,6 +474,7 @@ export async function createAudit(page, testInfo, { project = testInfo.project.n
       throw new Error(`${late.length} live-write(s) after done() in ${checkId}: ${late[0].selector}`);
     },
   };
+  registerAudit(page, audit);
   return audit;
 }
 

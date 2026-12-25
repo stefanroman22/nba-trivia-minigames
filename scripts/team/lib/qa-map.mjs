@@ -26,6 +26,24 @@ export function globToRegExp(glob) {
 }
 
 /**
+ * The screens gate 2 looks at (scripts/ui-check/look.mjs: the layout scan at the five hand-over sizes): every touched
+ * route plus the page of every audited game. /admin is behind a login the lane does not have.
+ */
+export function lookRoutes(plan, games) {
+  const all = [...plan.routes, ...(games || []).map((g) => `/${g}`)];
+  return [...new Set(all.map((r) => r.replace(/[?#].*$/, "")))].filter((r) => r && r !== "/admin");
+}
+
+/** look.mjs output → { failures, notes }: one failure per finding or unopened screen; no summary line = it did not run. */
+export function parseLook(stdout, stderr, status) {
+  const lines = String(stdout || "").split(/\r?\n/).filter(Boolean);
+  const summary = lines.find((l) => l.startsWith("LOOK: "));
+  const failures = lines.filter((l) => l !== summary && (l.startsWith("ERROR ") || / · \//.test(l))).map((l) => `look: ${l.slice(0, 400)}`);
+  if (!summary) failures.push(`look: the layout scan did not finish (exit ${status}): ${String(stderr || "").split("\n").filter(Boolean).slice(-2).join(" | ").slice(0, 300)}`);
+  return { failures, notes: summary ? [summary] : [] };
+}
+
+/**
  * @returns {{ games: string[]|'*', routes: string[], backend: boolean, unmapped: string[] }}
  */
 export function resolveQa(files, map) {

@@ -16,7 +16,7 @@
 // fit"), a synthetic name ("Not in our player index"), a solved player in another cell whose name claims only him
 // ("already used"): all guaranteed by the data, never guessed.
 import { L } from '../lib/pagemap.mjs';
-import { answerFrom, capNames, fiberRound, lookupIds, noTruth, shellIsOver, syntheticNames } from './helpers.mjs';
+import { answerFrom, capNames, fiberRound, lookupIds, noTruth, shellIsOver, syntheticNames, typeAndConfirm } from './helpers.mjs';
 
 const CELL_POINTS = 30;
 const CLEAR_BONUS = 30;
@@ -77,6 +77,7 @@ export default {
   lives: null,
   partialMisses: 2, // `partial`: two misses on the board, then the whole board
   timerMs: 180_000,
+  next: [{ selector: '.playing-wrap .ttt-cell', what: 'the first square' }, { selector: '.playing-wrap .gf-inputrow input', what: 'the answer field', after: 'wrong' }],
   timeoutAfter: 5, // `timeout`: right, right, then one miss of each kind, then the clock runs out
   timeoutPlan: (t) => t < 2,
   pointsPerCorrect: CELL_POINTS,
@@ -176,10 +177,7 @@ export default {
     }
     // Select the cell (a click on the selected one would deselect it: a miss leaves it selected), type, Confirm.
     if (!cells[cell].selected) await L(page, 'games.tttCells').nth(cell).click();
-    const input = L(page, 'games.comboInput');
-    await input.fill(guess);
-    await page.keyboard.press('Escape');
-    await L(page, 'games.tttConfirm').click();
+    await typeAndConfirm(page, guess, { confirm: L(page, 'games.tttConfirm') });
     st.guessNo++;
     if (correct) {
       st.used.add(id);
@@ -291,9 +289,7 @@ export default {
         name = miss.full_name;
       }
       await L(page, 'games.tttCells').nth(cell).click();
-      await L(page, 'games.comboInput').fill(name);
-      await page.keyboard.press('Escape');
-      await L(page, 'games.tttConfirmMove').click();
+      await typeAndConfirm(page, name, { confirm: L(page, 'games.tttConfirmMove') });
       return { cell, name, kind: correct ? 'claim' : 'miss' };
     },
   },

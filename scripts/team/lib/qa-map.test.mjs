@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveQa, globToRegExp } from "./qa-map.mjs";
+import { lookRoutes, parseLook, resolveQa, globToRegExp } from "./qa-map.mjs";
 
 const MAP = {
   "src/Game Renderers/CareerPath.tsx": { game: "career-path", routes: ["/career-path"] },
@@ -46,4 +46,17 @@ test("unmapped frontend files fall back to the home route", () => {
   const r = resolveQa(["src/hooks/useThing.ts"], MAP);
   assert.deepEqual(r.routes, ["/"]);
   assert.deepEqual(r.unmapped, ["src/hooks/useThing.ts"]);
+});
+
+test("the look covers every touched route and audited game once, without /admin", () => {
+  assert.deepEqual(lookRoutes({ routes: ["/", "/wordle", "/privacy#cookies", "/admin"] }, ["wordle", "contexto"]), ["/", "/wordle", "/privacy", "/contexto"]);
+  assert.deepEqual(lookRoutes({ routes: [] }, []), []);
+});
+
+test("every look finding is a failure, and a look that did not finish never passes", () => {
+  const line = "card-spill · /wordle · phone-320 end · div.x: \"Report\" sticks out by 61px (expected content inside its card)";
+  assert.deepEqual(parseLook(`${line}\nLOOK: 1 finding(s), 0 error(s), 4 picture(s)`, "", 1), { failures: [`look: ${line}`], notes: ["LOOK: 1 finding(s), 0 error(s), 4 picture(s)"] });
+  assert.equal(parseLook("ERROR /wordle phone-320: timeout\nLOOK: 0 finding(s), 1 error(s), 0 picture(s)", "", 2).failures.length, 1);
+  assert.deepEqual(parseLook("LOOK: 0 finding(s), 0 error(s), 9 picture(s)", "", 0).failures, []);
+  assert.match(parseLook("", "boom", null).failures[0], /did not finish.*boom/);
 });

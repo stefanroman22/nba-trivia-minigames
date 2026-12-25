@@ -5,9 +5,9 @@ import { L } from './pagemap.mjs';
 import { activePorts } from '../../check-core/lib/ports.mjs';
 import { visibleGames } from './games-catalog.mjs';
 
-/** Nav switches desktop links -> hamburger at <=900px (Navigation.css hide-md); rail -> chips at <=820px. */
+/** Nav switches desktop links -> hamburger at <=900px (Navigation.css hide-md); rail -> chips below 820px (MiniGame.css). */
 export const drawerMode = (vp) => vp.width <= 900;
-export const chipsMode = (vp) => vp.width <= 820;
+export const chipsMode = (vp) => vp.width < 820;
 
 /** Visible games that have a page of their own (everything but the "coming-soon" tile). */
 export const playableGames = () => visibleGames().filter((g) => g.id !== 'coming-soon');
@@ -22,7 +22,7 @@ export function gameById(id) {
 /** The landing card of a game, found by its link. */
 export const tileFor = (page, g) => page.locator(`#games-grid .gtile[href="${g.path}"]`);
 
-/** The rail item (above 820px) or chip (820px and below) of a game, found by its exact name. */
+/** The rail item (820px and up) or chip (below 820px) of a game, found by its exact name. */
 const escRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function railTarget(page, vp, g) {
   const exact = new RegExp('^\\s*' + escRe(g.name) + '\\s*$');

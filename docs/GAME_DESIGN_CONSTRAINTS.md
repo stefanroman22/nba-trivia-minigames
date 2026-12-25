@@ -46,6 +46,10 @@ without a rendered screenshot. History and rationale for these rules live in `do
 | 8.1 | Shared components MUST be reused, never re-implemented | review + `docs/team/CODE_MAP.md` |
 | 9.1 | `pointsPerCorrect × rounds` (the best-paid level's `points`, when levels pay differently) MUST equal `maxPoints`; time MUST NOT add points | `scripts/check-game-points.mjs` (`npm run lint`) + review |
 | 10.1 | An ad MUST be the one `<AdSlot>` of its page, on the approved map (home: between sections; game: below the whole game area), at least 150 px from every control, link and drop-down; never in the shell, a modal, the nav or the footer; no pre-roll | manual DevTools check (snippet in the rule) |
+| 11.1 | A game MUST hold in every state at the five hand-over sizes: nothing covered, cut, squeezed or spilled | `scripts/ui-check/look.mjs` + ui-check `GM-<game>-look` |
+| 11.2 | What the player needs next MUST be on the screen after Play, a wrong answer, the end, Play again and a match start | ui-check `out-of-view` |
+| 11.3 | The same part MUST look and read the same in every game | ui-check `inconsistent` (`GM-SAME-01`) |
+| 11.4 | The suggestion list MUST be on the screen, MUST NOT cover the submit button and MUST close on submit | ui-check `list-out-of-view`, `list-covers`, `list-stays-open` |
 
 "Review" means the code reviewer checks it by reading; "manual" means a DevTools snippet given in the
 rule. Neither is automated — treat them as the rules most likely to regress.
@@ -656,6 +660,43 @@ for (const el of document.querySelectorAll('button, a, select, input, [role=butt
 ```
 
 With the flag off, `document.querySelectorAll('aside[aria-label="Advertisement"], ins.adsbygoogle').length === 0`.
+
+---
+
+## 11. Every size, every state, every game the same (owner, 2026-12-25)
+
+His words: "no overlay, no section unshown, no breakage in pages. Perfect alignment", and "we must not have games that are
+not consistent". The rules for pages are UI-30 to UI-36 in `docs/constraints/UI_SHELL_CONSTRAINTS.md`; they hold inside games too.
+
+### RULE 11.1 — Every state holds at the five hand-over sizes
+Idle, playing, after a right and a wrong answer, the end and Play again, at 320×568, 390×664, 844×390, 820×1180 and
+1366×657. When there is not enough height the page grows and scrolls (Rule 1.2); a board never shrinks to fit.
+
+**Why:** the boards were measured at 390×844 and on computers, and broke at the sizes in between and sideways.
+**Check:** `node scripts/ui-check/look.mjs --at /<game> --url <running app>` prints no finding.
+
+### RULE 11.2 — What the player needs next is on the screen
+Play when the game opens; the board or question with the answer field and its button after Play, after Play again and when a match
+starts; the message and the field after a wrong answer; the score at the end. Scroll only when it is not in view.
+
+**Why:** on phones a match started with the game off screen, and Play again left the player at the bottom of the lineup.
+**Check:** ui-check `out-of-view` in `GM-<game>-*` and `MP-LOOK-01`.
+
+### RULE 11.3 — The same part is the same in every game
+Title, status row, answer field (height, text size, hint "Guess the …"), submit label and height, wrong-answer message, end buttons
+(Play again · Share result · Close game), end screen. A board game is compared with Wordle. Use the shared part (Rule 8.1), never
+a size of its own.
+
+**Why:** one game with another button height or word reads as another product.
+**Check:** `node scripts/ui-check/run.mjs --suite games --only GM-SAME-01 --vp phone-390,desktop-1366 --mode prod`. Approved
+differences: `CONSISTENCY_EXCEPTIONS` in `scripts/ui-check/lib/consistency.mjs` (the owner decides).
+
+### RULE 11.4 — The suggestion list helps and then leaves
+It opens where there is room (above the field when the keyboard takes the space below), shows at least one whole
+suggestion, never covers the submit button, and closes when the guess is submitted.
+
+**Why:** with the keyboard open, eight games showed no suggestion at all, and the list stayed open over the result.
+**Check:** ui-check `list-out-of-view`, `list-covers`, `list-stays-open` in `GM-<game>-look` at `--vp keyboard-390`.
 
 ---
 

@@ -139,7 +139,143 @@ export function autoWatch(ignore) {
   return picked.map(([el]) => el);
 }
 
-export const HELPERS = [cssPath, isShown, clipInfo, layerOf, interactiveSelector, isInlineInText, autoWatch];
+/** Opacity of an element with all its ancestors. */
+export function effectiveOpacity(el) {
+  let o = 1;
+  for (let p = el; p && p.nodeType === 1; p = p.parentElement) o *= +getComputedStyle(p).opacity;
+  return o;
+}
+
+/** Alpha of a computed colour (`rgba(…)`, `color(srgb … / a)`, `oklab(… / a)`): 0 for transparent, 1 when none is given. */
+export function alphaOf(c) {
+  if (!c || c === 'transparent' || c === 'none') return 0;
+  const m = /\/\s*([\d.]+)(%?)\s*\)$/.exec(c) || /^rgba\([^)]*,\s*([\d.]+)(%?)\s*\)$/.exec(c);
+  return m ? parseFloat(m[1]) / (m[2] ? 100 : 1) : 1;
+}
+
+/** How much of what is behind it an element's own paint hides: 1 for a picture or a background image, else its background alpha × opacity. */
+export function paints(el) {
+  if (el.matches('img, video, canvas, iframe')) return effectiveOpacity(el);
+  const cs = getComputedStyle(el);
+  if (/url\(/.test(cs.backgroundImage)) return effectiveOpacity(el);
+  return Math.max(alphaOf(cs.backgroundColor), /gradient/.test(cs.backgroundImage) ? 0.6 : 0) * effectiveOpacity(el);
+}
+
+/** The dialog on top right now (the last shown one), or null. */
+export function topDialog() {
+  return [...document.querySelectorAll('[aria-modal="true"], dialog[open], [role="dialog"], [role="alertdialog"]')].filter(isShown).pop() || null;
+}
+
+/**
+ * Every visible line of text under `root`: { node, el, text, r, lines }. `r` is the line's ink (a font's box is about a
+ * third higher than its letters), cut to what its scrollers and clipping boxes let through. `inView`: on screen only.
+ */
+export function textBoxes(root, { inView = false } = {}) {
+  const out = [];
+  const vh = document.documentElement.clientHeight;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.nodeValue.trim()) continue;
+    const el = node.parentElement;
+    if (!el || el.closest('script, style, noscript, template, svg, textarea, select, option') || !isShown(el)) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const rects = [...range.getClientRects()].filter((q) => q.width > 1 && q.height > 1);
+    if (!rects.length || inView && !rects.some((q) => q.bottom > 0 && q.top < vh)) continue;
+    const cut = { left: -1e6, top: -1e6, right: 1e6, bottom: 1e6 };
+    for (let p = el; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      const cs = getComputedStyle(p);
+      if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
+        const b = p.getBoundingClientRect();
+        if (cs.overflowX !== 'visible') { cut.left = Math.max(cut.left, b.left); cut.right = Math.min(cut.right, b.right); }
+        if (cs.overflowY !== 'visible') { cut.top = Math.max(cut.top, b.top); cut.bottom = Math.min(cut.bottom, b.bottom); }
+      }
+      if (cs.position === 'fixed') break;
+    }
+    const text = node.nodeValue.trim().replace(/\s+/g, ' ');
+    for (const q of rects) {
+      const r = { left: Math.max(q.left, cut.left), right: Math.min(q.right, cut.right), top: Math.max(q.top + q.height * 0.18, cut.top), bottom: Math.min(q.bottom - q.height * 0.18, cut.bottom) };
+      if (r.right - r.left > 1 && r.bottom - r.top > 1) out.push({ node, el, text, r, lines: rects.length });
+    }
+  }
+  return out;
+}
+
+/**
+ * What is covered on the screen right now: a control with part of its face under something unrelated (`covered-part`, 2 of
+ * 15 points or more), a line of text under an opaque box (`text-covered`). Not reported: what scrolls under a full-width
+ * top or bottom bar or behind a full-screen backdrop, an open suggestion list or menu over what is below it, and a
+ * control's own label or inset button (the eye in a password field). `layersOnly`: only covers by a sticky or fixed part.
+ * → [{ rule, el, by, what, measured, expected, note, rect }]
+ */
+export function coverScan({ roots, texts, ignored = () => false, layersOnly = false }) {
+  const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+  const dialog = topDialog();
+  const out = [];
+  const allowed = (hit, el, x, y) => {
+    if (!hit || hit === el || el.contains(hit) || hit.contains(el) || ignored(hit)) return true;
+    if (el.labels && [...el.labels].some((l) => l.contains(hit))) return true;
+    if (hit.closest('[role="listbox"], [role="menu"], [role="tooltip"], datalist')) return true;
+    const layer = layerOf(hit);
+    if (!layer || layer.contains(el)) {
+      if (layersOnly) return true;
+      const own = hit.closest(interactiveSelector());
+      if (own && el.matches('input, textarea')) { const a = own.getBoundingClientRect(), b = el.getBoundingClientRect(); if (a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1) return true; }
+      return false;
+    }
+    const l = layer.getBoundingClientRect();
+    const wide = l.width >= vw * 0.8;
+    if (wide && l.height >= vh * 0.9) return true;                   // full-screen overlay
+    if (wide && l.height < vh * 0.4 && (l.top <= 1 && y < l.bottom || l.bottom >= vh - 1 && y > l.top)) return true; // top or bottom bar
+    // A small floating button may pass over the page while it scrolls; it may not sit on what cannot be scrolled out from under it.
+    if (getComputedStyle(layer).position === 'fixed' && l.width <= 64 && l.height <= 64 && window.scrollY + vh < document.documentElement.scrollHeight - 1) return true;
+    return false;
+  };
+  const name = (el) => (el.innerText || el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.tagName.toLowerCase()).replace(/\s+/g, ' ').trim().slice(0, 40);
+  const R = (r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+  for (const root of roots) {
+    for (const el of root.querySelectorAll(interactiveSelector())) {
+      if (el.disabled || ignored(el) || dialog && !dialog.contains(el)) continue;
+      const box = el.getBoundingClientRect();
+      if (box.bottom < 0 || box.top > vh || box.width < 4 || box.height < 4 || !isShown(el) || getComputedStyle(el).pointerEvents === 'none') continue;
+      const ci = clipInfo(el);
+      if (!ci.rect) continue;
+      if (el.getClientRects().length > 1) continue; // a link over two lines: its box holds text that is not its own
+      const inset = Math.max(3, Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, Math.min(box.width, box.height) / 2) * 0.35); // stay inside round corners
+      const l = Math.max(ci.rect.left, 0) + inset, r = Math.min(ci.rect.right, vw) - inset, t = Math.max(ci.rect.top, 0) + inset, b = Math.min(ci.rect.bottom, vh) - inset;
+      if (r - l < 2 || b - t < 2) continue;
+      let bad = 0, by = null;
+      for (const fy of [0, 0.5, 1]) for (const fx of [0, 0.25, 0.5, 0.75, 1]) {
+        const x = l + (r - l) * fx, y = t + (b - t) * fy;
+        const hit = document.elementFromPoint(x, y);
+        if (allowed(hit, el, x, y)) continue;
+        bad++; by ||= hit;
+      }
+      if (bad >= 2) out.push({ rule: 'covered-part', el, by: layersOnly ? layerOf(by) : by, what: `"${name(el)}"`, measured: `"${name(el)}": ${bad} of 15 points lie under ${cssPath(by)}`, expected: 'nothing over any part of a control', rect: R(box) });
+    }
+  }
+  const seen = new Set();
+  for (const { el, text, r } of texts) {
+    if (seen.has(el) || ignored(el) || r.bottom < 0 || r.top > vh || dialog && !dialog.contains(el)) continue;
+    if (el.closest(interactiveSelector()) || getComputedStyle(el).pointerEvents === 'none') continue; // a control's text is judged with the control
+    const y = (r.top + r.bottom) / 2;
+    let bad = 0, by = null;
+    for (const fx of [0.06, 0.3, 0.5, 0.7, 0.94]) {
+      const x = r.left + (r.right - r.left) * fx;
+      if (x < 0 || x > vw || y < 0 || y > vh) continue;
+      const hit = document.elementFromPoint(x, y);
+      if (allowed(hit, el, x, y)) continue;
+      let solid = false; // the hit itself, or the box it sits in, hides what is under it
+      for (let p = hit; p && !p.contains(el); p = p.parentElement) if (paints(p) > 0.5) { solid = true; break; }
+      if (!solid) continue;
+      bad++; by ||= hit;
+    }
+    if (bad) { seen.add(el); out.push({ rule: 'text-covered', el, by: layersOnly ? layerOf(by) : by, what: `the text "${text.slice(0, 40)}"`, measured: `"${text.slice(0, 40)}" lies under ${cssPath(by)}`, expected: 'nothing over text', rect: R(r) }); }
+  }
+  return out;
+}
+
+export const HELPERS = [cssPath, isShown, clipInfo, layerOf, interactiveSelector, isInlineInText, autoWatch, effectiveOpacity, alphaOf, paints, topDialog, textBoxes, coverScan];
 
 /** Build a page.evaluate expression that runs `fn(arg)` with the helpers in scope. */
 export function inPage(fn, arg) {
@@ -147,9 +283,9 @@ export function inPage(fn, arg) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// layout: overflow-x, offscreen, clipped, occluded, tap-target (+ the soft tap-target-touch)
+// layout: overflow-x, offscreen, clipped, occluded, tap-target, tap-target-touch
 
-export function layoutScan({ scope = null, ignore = [], rules = null, touch = false } = {}) {
+export function layoutScan({ scope = null, ignore = [], rules = null, touch = false, touchOk = [] } = {}) {
   const ALL = ['overflow-x', 'offscreen', 'clipped', 'occluded', 'tap-target', 'tap-target-touch'];
   const want = new Set(rules && rules.length ? rules : ALL);
   const de = document.documentElement;
@@ -209,7 +345,8 @@ export function layoutScan({ scope = null, ignore = [], rules = null, touch = fa
 
   // tap-target (hard, WCAG 2.5.8): smaller than 24×24 unless inline in text, or spaced: a 24px circle
   // centred on it meets no other target's box and no undersized target's own 24px circle.
-  // tap-target-touch (soft, a warning only): smaller than 44×44 on a touch viewport.
+  // tap-target-touch: smaller than 44×44 on a touch viewport, unless the target is on the exceptions list (`touchOk`,
+  // lib/touch-exceptions.mjs). A target may be drawn smaller when its ::before / ::after makes the tap area 44 px.
   if (want.has('tap-target') || want.has('tap-target-touch')) {
     const boxOf = (el) => {
       let r = el.getBoundingClientRect();
@@ -240,6 +377,7 @@ export function layoutScan({ scope = null, ignore = [], rules = null, touch = fa
       return null;
     };
     const inScan = new Set(interactive);
+    const kinds = new Map();
     for (const t of targets) {
       if (!inScan.has(t.el) || isInlineInText(t.el)) continue;
       const w = t.r.right - t.r.left, h = t.r.bottom - t.r.top;
@@ -248,7 +386,20 @@ export function layoutScan({ scope = null, ignore = [], rules = null, touch = fa
         const o = crowdedBy(t);
         if (o) { add('tap-target', t.el, size, '≥ 24×24px', `undersized and within 24px of ${cssPath(o.el)}`, t.r); continue; }
       }
-      if (touch && (w < 43.5 || h < 43.5)) add('tap-target-touch', t.el, size, '≥ 44×44px on touch', null, t.r);
+      if (!touch || !want.has('tap-target-touch') || w >= 43.5 && h >= 43.5) continue;
+      let tw = w, th = h;
+      for (const side of ['::before', '::after']) {
+        const ps = getComputedStyle(t.el, side);
+        if (ps.content === 'none' || ps.position !== 'absolute' || ps.pointerEvents === 'none') continue;
+        tw = Math.max(tw, parseFloat(ps.width) || 0); th = Math.max(th, parseFloat(ps.height) || 0);
+      }
+      const ex = touchOk.find((x) => t.el.matches(x.selector));
+      const [minW, minH] = ex ? [ex.w, ex.h] : [44, 44];
+      if (tw >= minW - 0.5 && th >= minH - 0.5) continue;
+      const kind = `${t.el.tagName}.${[...t.el.classList].filter((c) => !/^is-/.test(c)).join('.')}|${Math.round(th)}`; // one line per kind of control, not one per key or chip
+      const n = kinds.get(kind) || 0;
+      kinds.set(kind, n + 1);
+      if (n < 1) add('tap-target-touch', t.el, `${Math.round(tw)}×${Math.round(th)}px`, `≥ ${minW}×${minH}px on touch`, ex ? `exception: ${ex.why}` : null, t.r);
     }
   }
 

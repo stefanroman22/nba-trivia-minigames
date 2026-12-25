@@ -1,0 +1,80 @@
+// Selftest of the look rules (lib/detect-look.mjs, 2026-12-25): each fires on a deliberate mistake and is quiet on the
+// same thing done right. Fixtures: look.html (a #bad-<rule> and a #good-<rule> section each), walk-*.html, form.html.
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { test, expect } from '../../lib/fixtures.mjs';
+import { LOOK_RULES } from '../../lib/detect-look.mjs';
+import { oddOnes } from '../../lib/consistency.mjs';
+import { typeAndConfirm } from '../../games/helpers.mjs';
+
+const FX = fileURLToPath(new URL('../../fixtures/detectors/', import.meta.url));
+const open = (audit, name) => audit.goto(pathToFileURL(path.join(FX, name)).href, { waitFor: 'main' });
+const rulesOf = (vs) => [...new Set(vs.map((v) => v.rule))];
+
+/** Rule → its sections in look.html, when they are not named after the rule. */
+const SECTIONS = { 'row-uneven': ['row-uneven', 'row-parts'] };
+
+test('[ST-LOOK] every look rule fires on its deliberate mistake and is quiet on the good version', async ({ audit }) => {
+  await open(audit, 'look.html');
+  for (const rule of LOOK_RULES.filter((r) => r !== 'section-edge')) {
+    for (const name of SECTIONS[rule] || [rule]) {
+      expect.soft(rulesOf(await audit.layout({ scope: `#bad-${name}`, rules: [rule] })), `#bad-${name}`).toEqual([rule]);
+      expect.soft(await audit.layout({ scope: `#good-${name}`, rules: LOOK_RULES }), `#good-${name}`).toEqual([]);
+    }
+  }
+});
+
+test('[ST-WALK] a walk down the page finds what a sticky part covers, text through the top bar and a section that stops short', async ({ page, audit }) => {
+  await open(audit, 'walk-bad.html');
+  const bad = await audit.scrollCover();
+  expect(rulesOf(bad).sort()).toEqual(['see-through-bar', 'sticky-cover']);
+  expect(bad.find((v) => v.rule === 'sticky-cover').selector).toContain('aside');
+  expect(await page.evaluate(() => window.scrollY), 'back where it was').toBe(0);
+  expect(rulesOf(await audit.layout({ rules: ['section-edge'] }))).toEqual(['section-edge']);
+  // Walking in steps of 80% of the screen misses it: that is how the rail over the Multiplayer card got through.
+  expect(rulesOf(await audit.scrollCover({ step: 2000 }))).not.toContain('sticky-cover');
+
+  await open(audit, 'walk-good.html');
+  expect(await audit.scrollCover()).toEqual([]);
+  expect(await audit.layout({ rules: ['section-edge'] })).toEqual([]);
+});
+
+test('[ST-FORM] form rules: 14 px text, a field with only a hint, a password without autocomplete; what comes next is in view or not', async ({ audit }) => {
+  await open(audit, 'form.html');
+  expect((await audit.form({ scope: '#bad' })).map((v) => v.rule).sort()).toEqual(['field-autocomplete', 'field-name', 'field-zoom']);
+  expect(await audit.form({ scope: '#good' })).toEqual([]);
+  expect(await audit.inView('at the start', [{ selector: '#near', what: 'the near button' }])).toEqual([]);
+  const far = await audit.inView('at the start', [{ selector: '#far', what: 'the far button' }, { selector: '#none', what: 'a missing button' }]);
+  expect(far.map((v) => v.rule)).toEqual(['out-of-view', 'out-of-view']);
+  expect(far[1].measured).toContain('is not there');
+});
+
+test('[ST-PERSON] a suggestion list that stays open after the submit is reported, and one that closes is not', async ({ page, audit }) => {
+  await open(audit, 'form.html');
+  const build = (closes) => page.evaluate((closes) => {
+    document.querySelector('main').innerHTML = '<input id="q"><button id="go">Confirm</button><ul role="listbox" hidden style="margin-top:20px"><li role="option">Kevin Durant</li></ul>';
+    const list = document.querySelector('ul');
+    document.querySelector('#q').addEventListener('input', () => { list.hidden = false; });
+    document.querySelector('#q').addEventListener('keydown', (e) => { if (e.key === 'Escape') list.hidden = true; });
+    if (closes) document.querySelector('#go').addEventListener('click', () => { list.hidden = true; });
+  }, closes);
+  const type = () => typeAndConfirm(page, 'Kevin', { input: page.locator('#q'), confirm: page.locator('#go') });
+  await build(true);
+  await type();
+  expect(audit.violations).toEqual([]);
+  await build(false);
+  await type();
+  expect(rulesOf(audit.violations)).toEqual(['list-stays-open']);
+});
+
+test('[ST-SAME] the odd game out is named; 1 px, an approved exception and a part of two games are not', async () => {
+  const rows = ['a', 'b', 'c', 'd'].map((id) => ({ id, parts: { 'playing: submit label': 'Confirm', 'playing: submit height': 46 } }));
+  expect(oddOnes(rows, [])).toEqual([]);
+  rows[3].parts['playing: submit label'] = 'Guess';
+  rows[2].parts['playing: submit height'] = 47;
+  rows[0].parts['idle: only two'] = 1; rows[1].parts['idle: only two'] = 9;
+  expect(oddOnes(rows, [])).toEqual([{ part: 'playing: submit label', value: 'Guess', standard: 'Confirm', games: ['d'], share: '3 of 4 games' }]);
+  rows[2].parts['playing: submit height'] = 40;
+  expect(oddOnes(rows, []).map((o) => o.part)).toEqual(['playing: submit label', 'playing: submit height']);
+  expect(oddOnes(rows, [{ game: 'd', part: 'playing: submit label', why: 'x' }]).map((o) => o.games)).toEqual([['c']]);
+});
