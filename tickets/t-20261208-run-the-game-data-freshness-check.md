@@ -7,14 +7,14 @@ category: "devops"
 difficulty: ""
 target: "dev"
 source: "owner chat 2026-12-08"
-needsOwner: false
+needsOwner: true
 paused: false
-attempts: 1
+attempts: 2
 branch: "review/run-the-game-data-freshness"
 commit: ""
 model: "sonnet · medium"
 createdAt: "2026-12-08T08:00:32.209Z"
-updatedAt: "2026-12-25T02:00:13.653Z"
+updatedAt: "2026-12-25T10:10:43.919Z"
 doneAt: ""
 ---
 ## Goal
