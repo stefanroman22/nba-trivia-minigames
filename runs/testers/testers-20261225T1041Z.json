@@ -1,0 +1,30 @@
+{
+  "id": "testers-20261225T1041Z",
+  "division": "testers",
+  "name": "smoke-daily",
+  "startedAt": "2026-12-25T10:41:14.788Z",
+  "finishedAt": "2026-12-25T10:46:54.523Z",
+  "status": "ok",
+  "summary": "The daily smoke test passed every basic check on the live code (games, login and profile, a two-player match, the API); 2 checks that failed before pass again.",
+  "counts": {
+    "failing": 0,
+    "filed": 0,
+    "known": 0,
+    "passingAgain": 2
+  },
+  "items": [
+    {
+      "title": "GM-series-winner-perfect",
+      "result": "passed",
+      "ref": "t-20261224-check-bug-gm-series-winner-perfect-mp"
+    },
+    {
+      "title": "MP-RESULT-01",
+      "result": "passed",
+      "ref": "t-20261224-check-bug-gm-series-winner-perfect-mp"
+    }
+  ],
+  "needsOwner": 0,
+  "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/51771996033",
+  "notes": []
+}
