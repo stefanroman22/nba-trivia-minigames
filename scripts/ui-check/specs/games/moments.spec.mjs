@@ -129,7 +129,7 @@ test('[GM-CLOSE-01] Who Would Win closed while its result loads still hands in t
   const ctx = newCtx({ cap, fiber, vp, audit: null }, 'partial');
   await playTurns(page, adapter, ctx, { plan: () => true, stopAfter: total - 1 });
   await page.locator('.playing-wrap .www-card').first().click();
-  await page.locator('.playing-wrap button', { hasText: /^See results$/ }).click();
+  await page.locator('.playing-wrap').getByRole('button', { name: 'See results', exact: true }).click(); // by name: the button also holds its other label, hidden, for its width
   expect(sent.count(), 'nothing is sent before the result').toBe(0);
   await page.locator('.playing-wrap .exit-link', { hasText: /Close game/ }).click();
   await page.locator('.stage-col .idle').waitFor({ timeout: 8000 });
