@@ -1,0 +1,15 @@
+{
+  "id": "i-20261225-run-the-game-data-freshness-check",
+  "kind": "held",
+  "ticket": "t-20261208-run-the-game-data-freshness-check",
+  "division": "team",
+  "title": "Run the game-data freshness check weekly and the live logic probes twice a day",
+  "why": "Can this ship: the game-data check on Mondays at 06:30 UTC with a backup at 12:30 UTC, and the live-site probes twice a day? The backup also runs when the first check worked, so it normally runs twice each Monday. Options: (a) yes, ship it like this (recommended: simple, and still far fewer runs than now); (b) changes: make the backup skip when the first check already succeeded that Monday; (c) no, keep the current schedules.",
+  "look": "branch review/run-the-game-data-freshness",
+  "askedAt": "2026-12-25T10:16:20.655Z",
+  "updatedAt": "2026-12-25T10:16:20.655Z",
+  "state": "open",
+  "answer": null,
+  "priority": "P2",
+  "category": "devops"
+}
