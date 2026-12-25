@@ -257,11 +257,13 @@ test.describe('animation waits', () => {
       const shown = () => { const el = document.querySelector('.modal-panel .auth-success-title'); return !!el && el.getClientRects().length > 0; };
       window.__loginWait = new Promise((resolve, reject) => {
         const start = performance.now();
-        let t0 = null;
+        let t0 = null, since = null; // since: usable without a break from here on
         const tick = () => {
           const now = performance.now();
           if (t0 === null && shown()) t0 = now;
-          if (t0 !== null && ok()) resolve(now - t0);
+          if (t0 !== null) since = ok() ? since ?? now : null;
+          // Judged once the modal is gone: its head may slide over the avatar after a first frame that left it free.
+          if (since !== null && !document.querySelector('.modal-panel')) resolve(since - t0);
           else if (now - start > 25_000) reject(new Error(t0 === null ? 'the success message never showed' : 'the nav avatar never became usable'));
           else requestAnimationFrame(tick);
         };
