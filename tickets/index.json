@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-25T14:18:25.419Z",
+  "updatedAt": "2026-12-25T17:44:16.331Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1595,6 +1595,25 @@
       "model": "sonnet · medium",
       "createdAt": "2026-12-24T10:36:33.205Z",
       "updatedAt": "2026-12-25T01:29:35.940Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261225-security-weekly-scan-2026-12-25-3-new-3",
+      "title": "[security] Weekly scan 2026-12-25: 3 new (3 medium)",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "fullstack",
+      "difficulty": "",
+      "target": "dev",
+      "source": "security-check fp:735d9ae87361b622,437aea7dd19ccf58,06ed9fb6299f7e27 run:gh-51823244560",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-25T17:44:16.331Z",
+      "updatedAt": "2026-12-25T17:44:16.331Z",
       "doneAt": ""
     },
     {
