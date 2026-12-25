@@ -46,7 +46,7 @@ function chipStateOf(mp: Mp, opponent?: PlayerInfo): "playing" | "finished" | "o
 /** "All-Star · 740 pts" context line for the VS cards. */
 function skillLine(p?: { rank?: string | number; points?: string | number } | null): string | null {
   if (!p) return null;
-  const bits = [p.rank, p.points != null ? `${Number(p.points).toLocaleString()} pts` : null].filter(Boolean);
+  const bits = [p.rank, p.points != null ? `${Number(p.points).toLocaleString("en-US")} pts` : null].filter(Boolean);
   return bits.length ? bits.join(" · ") : null;
 }
 

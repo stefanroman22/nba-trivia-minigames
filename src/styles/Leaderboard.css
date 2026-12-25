@@ -93,6 +93,14 @@
   border-top: 1px solid var(--line2);
   background: var(--brand-soft);
 }
+/* The smallest phones: tighter gaps and edges give a 20-letter name the room it needs beside its points.
+   Header, rows and self bar keep one left and one right edge (11px). */
+@media (max-width: 359px) {
+  .lb-head { padding-inline: 11px; }
+  .lb-body-inner { padding-inline: 4px; }
+  .lb-card .lb-row { gap: 6px; padding-inline: 6px; }
+  .lb-self { gap: 6px; padding-inline: 11px; }
+}
 
 /* Footer: manual refresh + "refreshed x ago" note (auto-refreshes every 5 min) */
 .lb-foot {

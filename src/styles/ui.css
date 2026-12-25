@@ -36,7 +36,8 @@
 .btn-secondary:hover:not(:disabled):not(.is-blocked) { background: var(--surface2); border-color: var(--brand); }
 .btn-ghost { background: transparent; color: var(--muted); }
 .btn-ghost:hover:not(:disabled):not(.is-blocked) { color: var(--text); background: var(--surface2); }
-.btn-danger { background: var(--bad); color: #fff; }
+/* Dark on red for the same reason: white on var(--bad) is 3.27:1. */
+.btn-danger { background: var(--bad); color: #201005; }
 .btn-danger:hover:not(:disabled):not(.is-blocked) { filter: brightness(1.06); }
 
 /* ---------- Chips / badges ---------- */

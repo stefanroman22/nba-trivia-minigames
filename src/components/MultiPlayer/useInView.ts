@@ -138,7 +138,7 @@ let endActive: (() => void) | null = null;
  * Returns the cleanup.
  */
 function steer(target: (from: number, age: number) => number, onEnd?: (by?: Event) => void): () => void {
-  // "instant", not "auto": html has scroll-behavior: smooth (LandPage.css), which "auto" would follow.
+  // Every scroll names its behavior: "auto" would follow the page's scroll-behavior, which stays unset (UI-25).
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   endActive?.();
   let goal: number | null = null; // where a scroll of ours is heading
