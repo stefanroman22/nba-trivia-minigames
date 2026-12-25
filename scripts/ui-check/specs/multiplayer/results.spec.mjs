@@ -30,7 +30,7 @@ test('[MP-RESULT-01] a full 1v1 match: the host (all right) sees "You win!", the
     await host.page.waitForTimeout(1500);
   }, { tail: 200 });
   const { h, j } = played;
-  expect(h.expected).toBeGreaterThan(0); // five right picks, each paid by its level
+  expect(h.expected).toBeGreaterThan(0); // five right picks, paid as the app under test pays it
   expect(j.expected).toBe(0);
 
   await checkResults(pair, { host: { outcome: 'win', score: h.expected }, joiner: { outcome: 'loss', score: j.expected }, timeTie: false });
