@@ -1,7 +1,7 @@
 ---
 id: "t-20261224-check-bug-gm-series-winner-perfect-mp"
 title: "[check-bug] GM-series-winner-perfect, MP-RESULT-01: Series Winner adapter takes its expected points from the …"
-status: "In progress"
+status: "QA"
 priority: "P1"
 category: "pipeline"
 difficulty: "standard"
@@ -10,11 +10,11 @@ source: "check-bug fp:598531b78ae3 cb:GM-series-winner-perfect; cb:MP-RESULT-01;
 needsOwner: false
 paused: false
 attempts: 0
-branch: ""
-commit: ""
+branch: "team/check-bug-gm-series-winner"
+commit: "3e17d1f64eb8c778921d26a24f11bc2e30a90556"
 model: "sonnet · medium"
 createdAt: "2026-12-24T10:36:33.205Z"
-updatedAt: "2026-12-25T01:10:24.629Z"
+updatedAt: "2026-12-25T01:29:35.940Z"
 doneAt: ""
 ---
 The UI check GM-series-winner-perfect, MP-RESULT-01 is broken by its environment (the check stack, its data or the runner), not by the app. Run 20261224-1030 dropped its failure as not an app defect, so until this is fixed the check fails every week and its failures are thrown away: a real regression in this area would not be reported.
