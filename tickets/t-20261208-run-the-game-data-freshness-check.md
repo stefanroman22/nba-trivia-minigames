@@ -9,12 +9,12 @@ target: "dev"
 source: "owner chat 2026-12-08"
 needsOwner: false
 paused: false
-attempts: 0
+attempts: 1
 branch: "review/run-the-game-data-freshness"
 commit: ""
 model: "sonnet · medium"
 createdAt: "2026-12-08T08:00:32.209Z"
-updatedAt: "2026-12-22T07:37:16.296Z"
+updatedAt: "2026-12-25T02:00:13.653Z"
 doneAt: ""
 ---
 ## Goal
