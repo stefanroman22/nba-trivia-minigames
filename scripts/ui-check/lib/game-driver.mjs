@@ -103,6 +103,7 @@ function installResizeWatch() {
     || !!document.querySelector('.playing-wrap .endseq [role="status"], .playing-wrap .scorepanel, .playing-wrap .scorepanel-actions, .exit-link.is-ended, .exit-link.is-report');
   w.ro = new ResizeObserver(() => {
     const h = shell.getBoundingClientRect().height;
+    if (w.paused) return; // scanLongest writes other names in for a moment: its change of height is not the game's
     if (Math.abs(h - w.h) > 0.5) { w.log.push({ from: +w.h.toFixed(1), to: +h.toFixed(1), turn: w.turn, ending: ending() }); w.h = h; }
   });
   w.ro.observe(shell);
@@ -376,6 +377,7 @@ export async function scanLongest(audit, longest, scope) {
     if (best) best.nodeValue = text;
     return was;
   }), list);
+  await audit.page.evaluate(() => { if (window.__gmRO) window.__gmRO.paused = true; });
   const was = await swap(longest);
   const before = audit.violations.length;
   try {
@@ -385,6 +387,7 @@ export async function scanLongest(audit, longest, scope) {
   } finally {
     await swap(longest.map((x, i) => ({ ...x, text: was[i] })).filter((x) => x.text != null));
     await audit.page.waitForTimeout(350);
+    await audit.page.evaluate(() => { if (window.__gmRO) window.__gmRO.paused = false; });
   }
 }
 
@@ -441,9 +444,10 @@ export async function checkTurns(audit, adapter, turns, { enforceLatency = false
       audit.violation('feedback-missing', { selector: fb.selector, measured: `no feedback after the answer on ${where}`, expected: 'feedback shown for every answer (Rule 6.1)' });
       continue;
     }
-    lat.push(r.latency);
-    if (enforceLatency && r.latency > FEEDBACK_BUDGET_MS) {
-      audit.violation('slow-action', { selector: `${adapter.id} feedback`, measured: `${r.latency}ms on ${where}`, expected: `≤ ${FEEDBACK_BUDGET_MS}ms from the answer to feedback on screen` });
+    const late = r.latency - (fb.afterMs || 0);
+    lat.push(late);
+    if (enforceLatency && late > FEEDBACK_BUDGET_MS) {
+      audit.violation('slow-action', { selector: `${adapter.id} feedback`, measured: `${late}ms on ${where}`, expected: `≤ ${FEEDBACK_BUDGET_MS}ms from the ${fb.afterMs ? 'end of the reveal' : 'answer'} to feedback on screen` });
     }
     for (const text of r.texts && r.texts.length ? r.texts : [r.text]) {
       if (BANNED_LOSS.test(text || '')) audit.violation('loss-announced', { selector: fb.selector, measured: `"${text}" on ${where}`, expected: 'running out of lives is never announced (Rule 6.3)' });

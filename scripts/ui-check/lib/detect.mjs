@@ -390,7 +390,8 @@ export function layoutScan({ scope = null, ignore = [], rules = null, touch = fa
       const mine = (px, py) => {
         if (px < 0 || py < 0 || px >= innerWidth || py >= innerHeight) return null;
         const hit = document.elementFromPoint(px, py);
-        if (hit && (t.el.contains(hit) || (t.el.labels && [...t.el.labels].some((l) => l.contains(hit))))) return true;
+        if (!hit) return null; // below what a phone shows of the page
+        if (t.el.contains(hit) || (t.el.labels && [...t.el.labels].some((l) => l.contains(hit)))) return true;
         for (let e = hit; e && e !== document.body; e = e.parentElement) if (/fixed|sticky/.test(getComputedStyle(e).position) && !e.contains(t.el)) return null;
         return false;
       };

@@ -13,7 +13,8 @@
 //     async giveUp(page, ctx)?,  async timeout(page, ctx)?,
 //     // optional extensions read by the driver (defaults in brackets):
 //     pointsPerCorrect,                 // number | null — "Correct! +N" copy and the expected final score [null]
-//     feedback: { selector, copy },     // per-answer feedback element and whether Rule 6.0 copy applies
+//     feedback: { selector, copy, afterMs },     // per-answer feedback element, whether Rule 6.0 copy applies, and how long the
+//                                       //   reveal it must wait for lasts (Wordle's tiles, Rule 11.5) [0]
 //                                       //   [{ selector: '.feedback-slot > *', copy: true }]
 //     endsInPlace,                      // [not in scripts/game-result-allowlist.json]
 //     playAgain,                        // false: the end screen legitimately has no Play again (Wordle) [true]

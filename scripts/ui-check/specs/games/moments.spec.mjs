@@ -3,7 +3,7 @@ import { test, expect } from '../../lib/fixtures.mjs';
 import { adapterFor } from '../../games/index.mjs';
 import { newCtx, playTurns, realUserAgent, startGame } from '../../lib/game-driver.mjs';
 import { leaveList, LIST } from '../../games/helpers.mjs';
-import { colourRead, colourStart, liveOnes, messageRead, messageStart, offCentre, overlap, tooEarly } from '../../lib/moments.mjs';
+import { colourRead, colourStart, liveOnes, messageRead, messageStart, offCentre, overlap, tooEarly, turnRead } from '../../lib/moments.mjs';
 import { inPage } from '../../lib/detect.mjs';
 
 test.use({ persona: 'guest', userAgent: realUserAgent });
@@ -79,6 +79,8 @@ test.describe(() => {
     await page.waitForTimeout(3000);
     const rows = await page.evaluate(colourRead);
     expect(rows.filter((r) => r.tile !== null && r.key !== null).length, `letters with a coloured tile and key: ${JSON.stringify(rows)}`).toBeGreaterThan(2);
+    const turn = await page.evaluate(turnRead);
+    if (turn === null || turn > 200) audit.violation('slow-action', { selector: '.wordle-board .tile', measured: turn === null ? 'the first tile never turns' : `the first tile starts to turn ${turn} ms after the count began, just before Enter`, expected: '≤ 150 ms from Enter (50 ms for the key press itself)' });
     const early = tooEarly(rows);
     if (early.length) audit.violation('key-before-tile', { selector: '.wk-key', measured: early.map((r) => `${r.name}: key at ${r.key} ms, tile at ${r.tile} ms`).join('; '), expected: 'a key is coloured once its tile has turned' });
     await audit.shot('keys');

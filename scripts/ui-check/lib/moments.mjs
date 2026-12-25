@@ -99,14 +99,17 @@ export function colourStart({ tiles, keys, pairs }) {
   const T = [...document.querySelectorAll(tiles)], K = [...document.querySelectorAll(keys)];
   const bg = (el) => getComputedStyle(el).backgroundColor;
   const t0 = performance.now();
+  window.__uicTurn = null; // when the first tile starts to turn
   const rows = (window.__uicColour = pairs.map((p) => ({ name: p.name, tile: null, key: null, a: T[p.tile], b: K[p.key], a0: bg(T[p.tile]), b0: bg(K[p.key]) })));
   const tick = () => {
     const t = Math.round(performance.now() - t0);
+    if (window.__uicTurn === null && T[0].getAnimations({ subtree: true }).some((a) => a.playState === 'running')) window.__uicTurn = t;
     for (const r of rows) { if (r.tile === null && bg(r.a) !== r.a0) r.tile = t; if (r.key === null && bg(r.b) !== r.b0) r.key = t; }
     if (t < 4000) requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
 }
+export const turnRead = () => window.__uicTurn;
 export const colourRead = () => window.__uicColour.map(({ name, tile, key }) => ({ name, tile, key }));
 /** The keys that gave the answer away: coloured before their tile (50 ms of slack: three frames). */
 export const tooEarly = (rows) => rows.filter((r) => r.tile !== null && r.key !== null && r.key < r.tile - 50);

@@ -62,7 +62,8 @@ export default {
   playAgain: false, // the locked result: Close game only
   idleAfterPlay: 'games.idleNote', // Close game lands on "Next word available in …", not on Play
   freshAccount: true, // every scenario is its own account + fresh device id (once-per-day gate)
-  feedback: { selector: '.feedback-slot > *', copy: true },
+  // The message waits for the last tile (Rule 11.5): its budget starts there. That the tiles start at once is GM-KEYS-01's.
+  feedback: { selector: '.feedback-slot > *', copy: true, afterMs: 1750 },
   scenarios: {
     perfect: true, // solved on the first attempt → 500 (online 200)
     wrong: true, // five misses → the answer is revealed, 0 points
