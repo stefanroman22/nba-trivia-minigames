@@ -105,10 +105,10 @@
   text-align: left;
   transition: all 0.2s ease;
 }
-.rail-item:hover { border-color: var(--brand); }
+@media (hover: hover) { .rail-item:hover:not(:disabled) { border-color: var(--brand); } }
+.rail-item:active:not(:disabled), .rail-chip:active:not(:disabled) { border-color: var(--brand); }
 .rail-item.is-active { border-color: var(--brand); background: var(--brand-soft); }
 .rail-item:disabled { cursor: not-allowed; opacity: 0.55; }
-.rail-item:disabled:hover { border-color: var(--line); }
 .rail-thumb { width: 40px; height: 40px; border-radius: 9px; background-size: cover; background-position: center; flex: none; }
 .rail-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
 .rail-name { font-weight: 700; font-size: 13.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -121,8 +121,7 @@
 /* ===== Stage column ===== */
 .stage-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .stage-title { display: flex; align-items: center; gap: 11px; }
-/* Touch areas (Rule 4.10): .info-btn, .exit-link and .report-link look small but take a 44x44 press through ::after,
-   which has no layout footprint. */
+/* Looks small, takes a 44x44 press on touch: it is in the shared list of ui.css ("Touch targets", UI-28). */
 .info-btn {
   position: relative;
   display: flex;
@@ -138,11 +137,15 @@
   cursor: pointer;
   transition: all 0.2s ease;
 }
-.info-btn::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; }
-.info-btn:hover { color: var(--brand); border-color: var(--brand); }
+@media (hover: hover) { .info-btn:hover { color: var(--brand); border-color: var(--brand); } }
+.info-btn:active { color: var(--brand); border-color: var(--brand); }
 
 /* ===== Stage states ===== */
-.idle { display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
+/* Two groups, what the game is (.idle-about) over what to do (.idle-go), on one rhythm. */
+.idle { --idle-gap: 18px; text-align: center; }
+.idle, .idle-about, .idle-go { display: flex; flex-direction: column; align-items: center; gap: var(--idle-gap); width: 100%; }
+/* 6vw: the longest name ("Guess the Series Winner") stays on one line down to 320px. */
+.idle-name { margin: 0; font-size: min(23px, 6vw); line-height: 1.3; }
 /* Capped at 340px so it always downscales (even at 2x DPI the smallest source
    image, 728px, stays crisp); 16:9 keeps the ratio clean; vignette hides JPEG edges. */
 .idle-thumb {
@@ -158,17 +161,34 @@
 }
 /* Short screens: the thumbnail and the gaps give height back, so Play sits on the first screen. svh, not dvh: the
    picture must not resize while the browser's bars slide. A game with the level switch needs ~100px more. */
-@media (max-height: 699px) and (max-width: 819px) {
-  .idle { --idle-rest: 484px; gap: 12px; }
+@media (max-height: 760px) and (max-width: 819px) {
+  .idle { --idle-rest: 484px; --idle-gap: 12px; }
   .idle:has(.idle-diff-wrap) { --idle-rest: 560px; }
   .idle-thumb { width: min(340px, 82vw, calc(clamp(84px, 100svh - var(--idle-rest), 191px) * 16 / 9)); }
 }
 @media (max-height: 699px) and (min-width: 820px) {
   .idle:has(.idle-diff-wrap) .idle-thumb { width: calc(clamp(84px, 100svh - 510px, 191px) * 16 / 9); }
 }
+/* The shortest phones and phones held sideways: the space around the title row tightens too. */
+@media (max-height: 620px) and (max-width: 819px), (max-height: 480px) {
+  .game-page { padding-top: 12px; }
+  .game-grid, .stage-col { gap: 12px; }
+  .idle { --idle-rest: 444px; --idle-gap: 10px; }
+  .idle:has(.idle-diff-wrap) { --idle-rest: 508px; }
+  .idle-thumb { width: calc(clamp(56px, 100svh - var(--idle-rest), 191px) * 16 / 9); }
+}
 @media (max-height: 480px) {
-  .idle { gap: 10px; }
   .idle .idle-thumb, .idle:has(.idle-diff-wrap) .idle-thumb { width: calc(clamp(56px, 14svh, 96px) * 16 / 9); }
+}
+/* Held sideways the two groups stand side by side: the level and Play next to the game they start. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .idle { flex-direction: row; justify-content: center; gap: 20px; }
+  .idle-about { flex: 1 1 0; min-width: 0; max-width: 340px; }
+  .idle-go { flex: 0 0 180px; width: auto; }
+  .idle:has(.idle-diff-wrap) .idle-go { flex-basis: 236px; }
+  .stage-inner:has(.idle) { min-height: 0; }
+  .idle-name { font-size: 19px; }
+  .idle .idle-diff-pays { font-size: 13px; } /* one line in 236px at every level */
 }
 .idle-thumb::after {
   content: "";
@@ -208,7 +228,8 @@
   cursor: pointer;
   transition: color 0.3s ease;
 }
-.idle-diff-item:hover:not(.is-active) { color: var(--text); }
+@media (hover: hover) { .idle-diff-item:hover:not(.is-active) { color: var(--text); } }
+.idle-diff-item:active:not(.is-active) { color: var(--text); }
 .idle-diff-item.is-active { color: #fff; }
 @media (pointer: coarse) { .idle-diff-item { height: 44px; } }
 /* What the picked level pays (games whose levels pay differently), one reserved line under the switch. */
@@ -271,9 +292,9 @@
   z-index: 5;
 }
 /* In-place game over: the ScorePanel buttons take this spot, so a popup still mid-life
-   (e.g. "Board cleared!" lives 1500 ms) must be gone first. 0.15s < EndSequence's 0.16s
-   input exit, so it is fully hidden before the score phase can paint (Rule 6.4). */
-.feedback-slot.is-ended { opacity: 0; visibility: hidden; transition: opacity 0.15s ease, visibility 0s 0.15s; }
+   (e.g. "Correct! +60" on the last square lives 1400 ms) must be gone first. 0.08s stays under
+   EndSequence's 0.12s input exit, so it is fully hidden before the score phase can paint (Rule 6.4). */
+.feedback-slot.is-ended { opacity: 0; visibility: hidden; transition: opacity 0.08s ease, visibility 0s 0.08s; }
 /* Compact games (VS cards, single prompt + input, survey board…) hug their
    content so the stage sits snug with the stage-inner clamp padding above and
    below + a small gap to the exit, instead of stretching into the tall board
@@ -304,7 +325,8 @@
    margin box, the text position and the stage height stay exactly as with the 18px box. */
 .playing-wrap .exit-link.is-report { --hit-box: 24px; height: 24px; padding-bottom: 6px; margin-bottom: -6px; }
 .exit-link { transition: opacity 0.2s ease; font-size: 12px; color: var(--muted); background: none; border: none; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-.exit-link:hover { color: var(--text); }
+@media (hover: hover) { .exit-link:hover { color: var(--text); } }
+.exit-link:active { color: var(--text); }
 /* The label swaps through SwapText (an inline-block span), which a parent's underline does not reach. */
 .exit-link span { text-decoration: inherit; }
 /* "Report a problem" under GameResult's buttons: the same quiet text link as .exit-link. A 24px box
@@ -312,7 +334,8 @@
 .report-link { height: 24px; line-height: 18px; font-size: 12px; color: var(--muted); background: none; border: none; padding: 6px 0 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; transition: color 0.2s ease; }
 .report-link { position: relative; }
 .report-link::after { content: ""; position: absolute; inset: -2px -6px -18px; }
-.report-link:hover { color: var(--text); }
+@media (hover: hover) { .report-link:hover { color: var(--text); } }
+.report-link:active { color: var(--text); }
 /* In-place game over: the ScorePanel owns the only Close game. With a reportable question the
    link stays in its place as "Report a problem" (.is-report, no visible change); otherwise
    visibility hides it and it leaves the tab order and accessibility tree. */
@@ -371,11 +394,12 @@
   cursor: pointer;
   transition: color 0.18s ease, border-color 0.18s ease;
 }
-.mp-back:hover { color: var(--text); border-color: var(--line); }
+@media (hover: hover) { .mp-back:hover { color: var(--text); border-color: var(--line); } }
+.mp-back:active { color: var(--text); border-color: var(--line); }
 
 /* ── How to play (server-rendered text below the shell; HowToPlay.tsx) ── */
 .how-to-play { margin: 28px 0 0; padding: 4px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; transition: border-color 0.3s ease; }
-.how-to-play:has(.how-to-play-summary:hover) { border-color: var(--line2); }
+@media (hover: hover) { .how-to-play:has(.how-to-play-summary:hover) { border-color: var(--line2); } }
 .how-to-play-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; list-style: none; cursor: pointer; }
 .how-to-play-summary::-webkit-details-marker { display: none; }
 .how-to-play-summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 8px; }

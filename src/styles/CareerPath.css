@@ -22,13 +22,15 @@
   height: 22px;
   padding: 0 12px;
   position: relative;
+  z-index: 1; /* its press area lies over the edge of the rail, 8px below on a sideways phone */
   font-family: inherit;
   color: var(--text);
   background: var(--surface2);
   border-color: var(--line2);
   cursor: pointer;
 }
-.cp-toggle:hover { border-color: var(--brand); color: var(--brand); }
+@media (hover: hover) { .cp-toggle:hover { border-color: var(--brand); color: var(--brand); } }
+.cp-toggle:active { border-color: var(--brand); color: var(--brand); }
 .cp-toggle::after { content: ""; position: absolute; inset: -12px -6px; } /* 44px touch target, no layout cost */
 
 /* ===== Stage: rail pane + answer pane share one grid cell ===== */

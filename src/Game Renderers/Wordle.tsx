@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useReducedMotion } from 'framer-motion';
 import "../styles/Wordle.css";
 import EndSequence, { type EndSequencePhase } from '../components/EndSequence';
 import ScorePanel from '../components/ScorePanel';
@@ -101,6 +102,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
   const endTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Every guess, sent to the guess log on game end / unmount; timed from when the puzzle is shown.
   const [guessLog] = useState(() => createGuessLogger("wordle"));
+  const reduce = useReducedMotion();
   const startRef = useRef(Date.now());
   // The decided result while the end beat runs (row flip, loader): leaving in that window
   // (Close game) still hands the points to the shell (flushPendingEnd, on unmount).
@@ -123,7 +125,8 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
 
   // Ends in place (Rule 7.3): the tile board stays. The keyboard stays up until the
   // last row has finished flipping, then gives way to a short loader and the
-  // ScorePanel, and the status label reveals the answer.
+  // ScorePanel, and the status label reveals the answer. "Correct! +N" waits for the last tile too, or it
+  // would give the row away (Rule 11.5); with reduced motion nothing turns, so it shows at once.
   const endGame = useCallback((points: number, won: boolean, played: string[]) => {
     lockedRef.current = true;
     // A finished daily board is never resumable: its save goes now, before the reveal timers.
@@ -133,7 +136,10 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
     // Solo only (the shell passes onClose; an online match does not): online, leaving
     // the match or the host's restart must not submit a round that is gone.
     pendingEndRef.current = onClose ? end : null;
+    const sayCorrect = () => { if (won) setFeedback({ text: FEEDBACK.correct(points), color: "var(--good)" }); };
+    if (reduce) sayCorrect();
     endTimerRef.current = setTimeout(() => {
+      if (!reduce) sayCorrect();
       setBottomPhase("loader");
       endTimerRef.current = setTimeout(() => {
         pendingEndRef.current = null;
@@ -143,7 +149,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
         setBottomPhase("score");
       }, LOADER_MS);
     }, ROW_LANDED_MS);
-  }, [onGameEnd, onClose, solution, guessLog, day]);
+  }, [onGameEnd, onClose, solution, guessLog, day, reduce]);
 
   // Initialize solution (guarded against empty payloads)
   useEffect(() => {
@@ -186,7 +192,6 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
     if (day) updateDailyGuesses("wordle", day, played);
     if (solved) {
       const points = wordlePoints(firstNullIndex, !!multiplayer);
-      setFeedback({ text: FEEDBACK.correct(points), color: "var(--good)" });
       endGame(points, true, played);
     } else if (firstNullIndex === MAX_GUESSES - 1) {
       // No popup: the answer stays on screen in the status label once the game ends.

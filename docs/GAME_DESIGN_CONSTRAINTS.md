@@ -187,6 +187,9 @@ LeContexto, Wordle's keyboard beside its tiles): the player answers without scro
 room note. A game whose format differs changes its `Game` entry (e.g. `roundsLabel: "10 matchups"`),
 never the idle markup.
 
+Play is on the screen without scrolling at every size from 320×568 and 667×375 up, levels or not: the thumbnail and the gaps
+give way first, and on a phone held sideways what the game is (`.idle-about`) stands beside what to do (`.idle-go`).
+
 **Difficulty.** A game that declares `difficulties` in its `Game` entry also gets the shell's one
 Easy / Medium / Hard switch (`src/components/DifficultySwitch.tsx`, state in
 `src/hooks/useDifficulty.ts`) between the chips and Play:
@@ -589,8 +592,8 @@ life is spent (Pack 5's `Missed.`) is ordinary feedback and is allowed.
 **Check:** `grep -rniE 'out of (guesses|lives|hearts)|game over|run over' "src/Game Renderers"` finds no user-facing string (hits inside code comments are fine).
 
 ### RULE 6.4 — Feedback never outlives play
-When a game ends in place the shell hides `.feedback-slot` (`is-ended`, a 0.15 s fade then
-`visibility: hidden`), because `ScorePanel`'s buttons take the spot above `Close game` where the popup
+When a game ends in place the shell hides `.feedback-slot` (`is-ended`, a 0.08 s fade then
+`visibility: hidden`, always shorter than `EndSequence`'s 0.12 s input exit), because `ScorePanel`'s buttons take the spot above `Close game` where the popup
 floats. A popup can therefore never paint over the end panel, and a game must not rely on a popup still
 showing after `onGameEnd` (Contexto flashes `It was <name>` and ends 1500 ms later, so it is gone
 anyway). Do not shorten or extend a game's own popup timers for this.
@@ -801,7 +804,8 @@ suggestion, never covers the submit button, and closes when the guess is submitt
 
 ### RULE 11.5 — The answer is shown before anything else moves on
 While the answer is on the screen the field and the submit button are disabled; they come back with the next round. A Wordle
-key takes its colour only after the tile of that letter has turned. A waiting line ("Counting votes…") sits on the centre
+key takes its colour only after the tile of that letter has turned, and its "Correct! +N" comes once the last tile has turned
+(at once with reduced motion). A waiting line ("Counting votes…") sits on the centre
 line of its card, like the text above it.
 
 **Why:** a coloured key gives the word away before the tiles do, and a live field during the reveal takes a guess for a

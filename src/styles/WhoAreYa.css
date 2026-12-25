@@ -61,7 +61,7 @@
   align-items: center;
   pointer-events: none; /* only the button itself is interactive */
 }
-/* Compact corner toggle with a 44px-tall press (::after, Rule 4.10). Secondary buttons are
+/* Compact corner toggle; its 44px press on touch comes from .btn-sm in ui.css ("Touch targets", UI-28). Secondary buttons are
    transparent — give this one a solid backdrop so it stays legible over the (blurred) photo. */
 .waya-photo-meta .btn {
   height: 30px;
@@ -71,7 +71,6 @@
   background: var(--surface2);
   position: relative;
 }
-.waya-photo-meta .btn::after { content: ""; position: absolute; inset: -8px -1px; }
 
 /* ===== Trail: reveal card + guess list in ONE fixed-height box (RULE 6.2) =====
    Exactly --waya-rows whole rows tall from Play to the end, so no row is ever cut in

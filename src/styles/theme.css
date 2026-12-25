@@ -203,6 +203,10 @@ body {
 }
 .font-accent { font-family: 'Chakra Petch', system-ui, sans-serif; }
 
+/* A title on two lines splits evenly: no word or number alone on the last line ("Fill in the Starting / 5"). The start
+   screen's lines too. */
+h1, h2, h3, .idle { text-wrap: balance; }
+
 /* Tabular figures for scores/timers/ranks */
 .tnum {
   font-variant-numeric: tabular-nums;

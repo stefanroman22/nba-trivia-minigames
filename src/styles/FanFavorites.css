@@ -86,11 +86,20 @@
   .gf-board .ff-board.is-long { gap: 5px 6px; }
   .gf-board .ff-board.is-long .ff-slot { height: 37px; }
 }
+/* A phone held upright: 17 answers make nine rows, so each gives up what its two lines of text do not need. */
+@container (max-width: 429px) {
+  .gf-board .ff-board.is-long { gap: 4px 6px; }
+  .gf-board .ff-board.is-long .ff-slot { height: 32px; }
+  .gf-board .ff-board.is-long .ff-answer-text { font-size: min(12px, calc(100cqi / var(--em))); line-height: 1.1; }
+}
 /* A long board takes a third column where three answers fit beside each other; a sideways phone gives it to every board. */
 @container (min-width: 430px) {
   .gf-board .ff-board.is-long { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-height: 480px) {
+  .gf-board .ff-board, .gf-board .ff-board.is-long { gap: 4px 6px; }
+  .gf-board .ff-slot, .gf-board .ff-board.is-long .ff-slot { height: 32px; }
+  .gf-board .ff-answer-text { font-size: min(12px, calc(100cqi / var(--em))); line-height: 1.1; }
   @container (min-width: 430px) {
     .gf-board .ff-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }

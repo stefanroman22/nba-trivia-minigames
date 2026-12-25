@@ -31,14 +31,18 @@
 /* Dark-on-orange: white on var(--brand) is 2.86:1 and fails WCAG AA (4.5:1);
    this near-black warm tone reads ~6:1 while keeping the brand background. */
 .btn-primary { background: var(--brand); color: #201005; box-shadow: 0 12px 30px -12px var(--brand); }
-.btn-primary:hover:not(:disabled):not(.is-blocked) { filter: brightness(1.07); }
 .btn-secondary { background: transparent; color: var(--text); border-color: var(--line2); }
-.btn-secondary:hover:not(:disabled):not(.is-blocked) { background: var(--surface2); border-color: var(--brand); }
 .btn-ghost { background: transparent; color: var(--muted); }
-.btn-ghost:hover:not(:disabled):not(.is-blocked) { color: var(--text); background: var(--surface2); }
 /* Dark on red for the same reason: white on var(--bad) is 3.27:1. */
 .btn-danger { background: var(--bad); color: #201005; }
-.btn-danger:hover:not(:disabled):not(.is-blocked) { filter: brightness(1.06); }
+/* A hover look only where there is a mouse: after a tap a touch screen keeps :hover on what was tapped (UI-37). The press
+   itself shows through whileTap (Button.tsx), and through :active on the plain buttons of the other stylesheets. */
+@media (hover: hover) {
+  .btn-primary:hover:not(:disabled):not(.is-blocked) { filter: brightness(1.07); }
+  .btn-secondary:hover:not(:disabled):not(.is-blocked) { background: var(--surface2); border-color: var(--brand); }
+  .btn-ghost:hover:not(:disabled):not(.is-blocked) { color: var(--text); background: var(--surface2); }
+  .btn-danger:hover:not(:disabled):not(.is-blocked) { filter: brightness(1.06); }
+}
 
 /* ---------- Chips / badges ---------- */
 .chip {
@@ -160,10 +164,11 @@
   object-position: center;
   transition: transform 0.4s var(--ease-out), filter 0.3s var(--ease-out);
 }
-.gtile:hover .gtile-img { transform: scale(1.08); }
 .gtile.is-disabled { cursor: not-allowed; }
-.gtile.is-disabled:hover .gtile-img { transform: none; }
-.gtile.is-disabled:hover .gtile-cta { gap: 6px; }
+@media (hover: hover) {
+  .gtile:not(.is-disabled):hover .gtile-img { transform: scale(1.08); }
+  .gtile:not(.is-disabled):hover .gtile-cta { gap: 11px; }
+}
 .gtile-scrim {
   position: absolute;
   inset: 0;
@@ -183,7 +188,6 @@
 }
 .gtile-pts-num { color: var(--brand2); font-weight: 700; margin-left: 2px; }
 .gtile-cta { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.5px; color: var(--brand2); transition: gap 0.25s ease, color 0.2s var(--ease-out); }
-.gtile:hover .gtile-cta { gap: 11px; }
 /* One line in every state, at a fixed line box (12px x the inherited 1.5), so
    swapping to the longer/smaller countdown label never moves the title above it. */
 .gtile-cta-text { white-space: nowrap; line-height: 18px; }
@@ -383,8 +387,8 @@
   display: flex; flex-direction: column; align-items: center;
   gap: 6px; width: 100%; text-align: center;
 }
-.gf-eyebrow { text-wrap: balance; font-size: 11px; letter-spacing: 1.5px; color: var(--brand); font-weight: 600; }
-.gf-title { font-size: 19px; text-wrap: balance; }
+.gf-eyebrow { text-wrap: balance; font-size: 11px; line-height: 1.35; letter-spacing: 1.5px; color: var(--brand); font-weight: 600; }
+.gf-title { font-size: clamp(17px, 4.3vw, 19px); line-height: 1.25; text-wrap: balance; }
 
 .gf-board {
   width: 100%; min-height: 0;
@@ -563,7 +567,7 @@
 
 /* ---------- Leaderboard rows ---------- */
 .lb-row { display: flex; align-items: center; gap: 11px; padding: 9px 12px; border-radius: 10px; transition: background 0.15s ease; }
-.lb-row:hover { background: var(--surface2); }
+@media (hover: hover) { .lb-row:hover { background: var(--surface2); } }
 .lb-row.is-self { background: var(--brand-soft); border: 1px solid var(--brand); }
 
 /* ---------- Responsive helpers ---------- */

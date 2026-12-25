@@ -153,7 +153,8 @@
   transition: color 0.2s ease, border-color 0.2s ease;
 }
 .cx-giveup::after { content: ""; position: absolute; inset: -6px -1px; }
-.cx-giveup:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); }
+@media (hover: hover) { .cx-giveup:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); } }
+.cx-giveup:active:not(:disabled) { color: var(--bad); border-color: var(--bad); }
 .cx-giveup:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .cx-giveup:disabled { opacity: 0.45; cursor: default; }
 

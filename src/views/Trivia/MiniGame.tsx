@@ -592,9 +592,12 @@ function MiniGame({ children }: { children?: ReactNode }) {
       case "idle":
         return (
           <div className="idle">
+            {/* Two groups, one under the other; side by side on a phone held sideways (MiniGame.css), so Play is
+                on the first screen at every size (Rule 2.1). */}
+            <div className="idle-about">
             <div className="idle-thumb" style={{ backgroundImage: game?.backgroundImage }} />
             <div className="idle-head">
-              <p className="font-display" style={{ fontSize: 23, margin: 0 }}>{game?.name}</p>
+              <p className="idle-name font-display">{game?.name}</p>
               <p style={{ fontSize: 14, color: "var(--muted)", lineHeight: 1.5 }}>{game?.description}</p>
             </div>
             <div className="idle-chips">
@@ -603,6 +606,8 @@ function MiniGame({ children }: { children?: ReactNode }) {
                 <Chip>up to <span className="tnum" style={{ color: "var(--brand)", fontWeight: 700, marginLeft: 4 }}>{game?.maxPoints.toLocaleString("en-US")}</span> pts</Chip>
               )}
             </div>
+            </div>
+            <div className="idle-go">
             {/* The shell's difficulty switch (Rule 2.1): only a game that declares difficulties gets it
                 (omitted otherwise, Rule 4.2a). A friend room, a locked daily game, or one whose lock
                 check is still pending has no Play to pick for, so it fades out there and the stage's
@@ -660,6 +665,7 @@ function MiniGame({ children }: { children?: ReactNode }) {
                   )}
                 </motion.div>
               </AnimatePresence>
+            </div>
             </div>
           </div>
         );

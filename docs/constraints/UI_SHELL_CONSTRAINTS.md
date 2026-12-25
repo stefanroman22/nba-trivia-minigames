@@ -908,6 +908,8 @@ one is the owner's decision.
 - A card never says something runs that has ended (the side card on online results).
 - Text on a coloured button reads at 4.5:1 or more.
 - Points are written one way everywhere: "12,345" (`toLocaleString("en-US")`), whatever the browser's language.
+- A `:hover` look sits in `@media (hover: hover)`: a touch screen keeps `:hover` on what was last tapped, so the button would
+  stay lit. The press itself shows through `whileTap` (`Button`) or `:active`.
 
 **Check:** `node scripts/ui-check/run.mjs --only G-SWAP-01,AC-SWAP-01,AC-BLOCK-04,AC-POINTS-01,AC-LOOK-01,MP-RESULT-02 --vp phone-390,desktop-1366 --mode prod`
 reports no `text-snap`, `height-jump`, `no-busy-state`, `double-submit`, `contrast`, `points-format` or `results`.
