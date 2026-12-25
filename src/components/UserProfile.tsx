@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import copy from "copy-to-clipboard";
 import { useSelector } from "react-redux";
 import type { RootState } from "../store";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import SegmentedTabs from "./motion/SegmentedTabs";
 import AutoHeight from "./motion/AutoHeight";
 import CopyIcon from "./motion/CopyIcon";
@@ -15,6 +15,7 @@ import { useModal } from "../context/ModalContext";
 import { Chip, ProgressBar } from "./ui";
 import Chevron from "./ui/Chevron";
 import { rankLabel } from "../utils/ranks";
+import { fadeIn, reducedFade, swap } from "../motion/variants";
 
 type ProfileView = "friends" | "profile";
 
@@ -43,6 +44,8 @@ function UserProfile() {
   const navigate = useNavigate();
   const { open } = useModal();
   const { uploadingPhoto, handlePhotoUpload, warmPhotoCheck } = useProfilePhoto();
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const viewVariants = useReducedMotion() ? reducedFade : swap;
 
   // Profile is the default view; a player who switches to Friends keeps it on later visits.
   // Read before the first paint (this card only renders in the browser, once a user is signed in),
@@ -86,12 +89,13 @@ function UserProfile() {
 
       {/* The card glides to the new height when the view (or a Friends sub-tab) changes. */}
       <AutoHeight>
+      <AnimatePresence mode="wait" initial={false}>
       {view === "friends" ? (
-        <div className="profile-view-body">
+        <motion.div key="friends" className="profile-view-body" variants={viewVariants} initial="hidden" animate="visible" exit="exit">
           <FriendsPanel />
-        </div>
+        </motion.div>
       ) : (
-        <div className="profile-view-body pc">
+        <motion.div key="profile" className="profile-view-body pc" variants={viewVariants} initial="hidden" animate="visible" exit="exit">
           {/* Identity on the left (photo, name, player ID), points and rank on the right,
               Profile settings under the photo. */}
           <div className="pc-grid">
@@ -108,13 +112,15 @@ function UserProfile() {
                   transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
                 />
               </AnimatePresence>
-              {uploadingPhoto && (
-                <span className="pc-avatar-busy"><span className="loader" style={{ width: 22, height: 22, borderWidth: 3 }} /></span>
-              )}
-              <label htmlFor="photo-upload" className="pc-photo-btn" aria-label="Change photo" title="Change photo">
+              <AnimatePresence>
+                {uploadingPhoto && (
+                  <motion.span key="busy" className="pc-avatar-busy" variants={fadeIn} initial="hidden" animate="visible" exit="exit"><span className="loader" style={{ width: 22, height: 22, borderWidth: 3 }} /></motion.span>
+                )}
+              </AnimatePresence>
+              <button type="button" className="pc-photo-btn" aria-label="Change photo" title="Change photo" disabled={uploadingPhoto} aria-busy={uploadingPhoto || undefined} onClick={() => photoInputRef.current?.click()}>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" /></svg>
-              </label>
-              <input id="photo-upload" type="file" accept="image/*" style={{ display: "none" }} onClick={warmPhotoCheck} onChange={handlePhotoUpload} />
+              </button>
+              <input ref={photoInputRef} id="photo-upload" type="file" accept="image/*" style={{ display: "none" }} onClick={warmPhotoCheck} onChange={handlePhotoUpload} />
             </div>
 
             <div className="pc-meta">
@@ -136,7 +142,7 @@ function UserProfile() {
             <div className="pc-stats">
               <div className="pc-stat">
                 <span className="pc-stat-lbl">Points</span>
-                <span className="font-display tnum pc-stat-num is-brand">{user?.points}</span>
+                <span className="font-display tnum pc-stat-num is-brand">{user?.points?.toLocaleString("en-US")}</span>
               </div>
               <span className="pc-stat-divider" aria-hidden="true" />
               <div className="pc-stat">
@@ -153,7 +159,7 @@ function UserProfile() {
                 <span className="pc-progress-note tnum">
                   <SwapText>
                     {user.rank_progress.next_rank
-                      ? `${user.rank_progress.points_to_next.toLocaleString()} pts to ${user.rank_progress.next_rank}`
+                      ? `${user.rank_progress.points_to_next.toLocaleString("en-US")} pts to ${user.rank_progress.next_rank}`
                       : "Top of the ladder"}
                   </SwapText>
                 </span>
@@ -176,8 +182,9 @@ function UserProfile() {
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18l6-6-6-6" /></svg>
             </button>
           </div>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
       </AutoHeight>
     </motion.div>
   );

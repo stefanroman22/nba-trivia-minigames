@@ -32,6 +32,29 @@
 .site-footer-btn:hover, .site-footer-btn:focus-visible { color: var(--text); }
 .site-footer-copy { max-width: 1180px; margin: 28px auto 0; font-size: 12px; }
 
-@media (max-width: 760px) {
-  .site-footer-inner { grid-template-columns: 1fr; gap: 22px; }
+/* Compact, for phones and any short window: the footer stays lower than the screen minus the 64px bar, because the
+   sticky bar leaves with the page once the footer is taller than what is left (320x568: 504px). Both lists share
+   the same columns; "Legal" is still the nav's aria-label. */
+@media (max-width: 760px), (max-height: 500px) {
+  .site-footer { padding-block: 16px 12px; font-size: 13px; }
+  .site-footer-inner { grid-template-columns: 1fr; gap: 12px; }
+  .site-footer-name { margin: 0; }
+  .site-footer-note { max-width: none; margin-top: 4px; }
+  .site-footer-head { margin-bottom: 6px; }
+  /* The second column holds the longest names ("Guess the Series Winner"), so it is the wider one. */
+  .site-footer-col ul, .site-footer-col:first-of-type ul { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: 12px; }
+  .site-footer-col + .site-footer-col { padding-top: 10px; border-top: 1px solid var(--line); }
+  .site-footer-col + .site-footer-col .site-footer-head { display: none; }
+  .site-footer-copy { margin-top: 12px; }
+}
+@media (min-width: 561px) and (max-width: 760px), (min-width: 561px) and (max-height: 500px) {
+  .site-footer-col ul, .site-footer-col:first-of-type ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  /* A phone on its side (740x360: 296px): a line instead of the "Games" heading, as for the legal links. */
+  .site-footer-col { padding-top: 10px; border-top: 1px solid var(--line); }
+  .site-footer-col .site-footer-head { display: none; }
+}
+/* Touch (UI-28): every link is a 44px row; the negative margin takes back the air above and below the list. */
+@media (pointer: coarse) {
+  .site-footer-col ul { row-gap: 0; margin-block: -10px; }
+  .site-footer-col li > * { display: flex; align-items: center; width: 100%; min-height: 44px; }
 }

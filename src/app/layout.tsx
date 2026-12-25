@@ -34,14 +34,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    // LandPage.css sets `html { scroll-behavior: smooth }`; the attribute lets
-    // Next suspend that while it scrolls to the top on a route change, so the
-    // jump doesn't animate through the page fade.
     // suppressHydrationWarning: browser extensions stamp attributes onto <html>
     // before React hydrates (e.g. data-mdv-preview-bridge="ready"), which React
     // would otherwise report as a server/client mismatch. It only silences
     // attribute diffs on this one element, not its children.
-    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         {/* Fonts are self-hosted (public/fonts/ + @font-face in theme.css).
             Preload the critical faces so the hero text (LCP) paints in its final
@@ -52,8 +49,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body>
         <div id="root">
-          <Providers>{children}</Providers>
-          <SiteFooter />
+          <Providers>
+            {children}
+            <SiteFooter />
+          </Providers>
           {/* Vercel Web Analytics (cookieless page views): off unless the owner sets the variable, which is read at
               build time (docs/DEPLOYMENT.md). The Privacy Policy describes it (section 2). */}
           {process.env.NEXT_PUBLIC_VERCEL_ANALYTICS === "1" && <Analytics />}

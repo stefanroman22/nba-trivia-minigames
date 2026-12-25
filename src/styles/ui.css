@@ -67,22 +67,71 @@
 }
 .surface-2 { background: var(--surface2); border: 1px solid var(--line); border-radius: 16px; }
 
-/* ---------- Inputs ---------- */
-.field {
+/* ---------- Inputs (UI-27) ----------
+   One field design for every form field of the shell: .field (search, admin, ui/Field), .modal-input and
+   .modal-textarea (modals, friends), .ps-input (the username on /profile, only while it is edited). */
+.field,
+.modal-input,
+.modal-textarea,
+.ps-input.is-editing {
   width: 100%;
-  height: 46px;
-  padding: 0 14px;
+  height: 48px;
+  padding: 0 16px;
   border-radius: 10px;
   border: 1px solid var(--line2);
   background: var(--surface2);
   color: var(--text);
-  font-size: 14px;
+  font-size: 14.5px;
   font-family: inherit;
+  text-overflow: ellipsis; /* a placeholder longer than the field */
   outline: none;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
-.field:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+/* :where() keeps an owner's own textarea size (admin) stronger. */
+:where(textarea).field,
+.modal-textarea { height: auto; min-height: 48px; padding: 12px 16px; line-height: 1.5; resize: vertical; }
+.field:focus,
+.modal-input:focus,
+.modal-textarea:focus,
+.ps-input.is-editing:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+.modal-input:disabled,
+.modal-textarea:disabled { opacity: 0.6; cursor: not-allowed; }
 .field-search { padding-left: 38px; }
+/* Below 16px, iOS zooms the page in when a field takes focus. */
+@media (pointer: coarse) {
+  .field,
+  .modal-input,
+  .modal-textarea,
+  .ps-input.is-editing { font-size: 16px; }
+}
+
+/* ---------- Touch targets (UI-28) ----------
+   On a touch screen every control answers in a box of at least 44x44, also where it is drawn smaller: a
+   centred ::after grows the area that takes the tap and leaves the layout alone. Two neighbours must not
+   grow into each other: where they would (stars, stacked menu items, footer links), and where a parent
+   clips, give them real size in their own stylesheet instead. */
+@media (pointer: coarse) {
+  /* :where() so a control that is already positioned (camera badge, show password) keeps its own rule. */
+  :where(.modal-close, .info-btn, .auth-pw-toggle, .nav-icon-btn, .nav3-user, .nav3-brand, .btn-sm, .fr-btn,
+    .pc-settings, .pc-copy, .pc-photo-btn, .pc-stat-btn, .rail-chip, .ld-link, .lb-viewall, .lb-refresh,
+    .ps-link-btn, .auth-switch, .nav-link, .auth-tab, .fr-tab, .profile-view-btn, .lb-scope-btn) { position: relative; }
+  .modal-close::after, .info-btn::after, .auth-pw-toggle::after, .nav-icon-btn::after, .nav3-user::after,
+  .nav3-brand::after, .btn-sm::after, .fr-btn::after, .pc-settings::after, .pc-copy::after, .pc-photo-btn::after,
+  .pc-stat-btn::after, .rail-chip::after, .ld-link::after, .lb-viewall::after, .lb-refresh::after,
+  .ps-link-btn::after, .auth-switch::after, .nav-link::after, .auth-tab::after, .fr-tab::after,
+  .profile-view-btn::after, .lb-scope-btn::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+
+  /* The strip scrolls sideways, so it would clip the chips' extra 3px above and below. */
+  .rail-strip { padding-top: 4px; margin-top: -4px; }
+}
 
 /* ---------- Game tile (grid card) — namespaced .gtile to avoid the Wordle .tile ---------- */
 .gtile {
@@ -120,9 +169,17 @@
   z-index: 1;
   background: linear-gradient(180deg, rgba(8, 8, 8, 0.25), rgba(8, 8, 8, 0.55) 45%, rgba(8, 8, 8, 0.9));
 }
-.gtile-body { position: relative; z-index: 2; display: flex; flex-direction: column; height: 100%; justify-content: flex-end }
-/* Max-points chip, top right: the idle screen's "up to N pts" chip, on a dark blurred backing so it reads over any photo. */
-.gtile-pts { position: absolute; top: 12px; right: 12px; z-index: 3; color: #fff; border-color: rgba(255,255,255,.22); background: rgba(16,16,16,.62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.gtile-body { position: relative; z-index: 2; display: flex; flex-direction: column; height: 100%; justify-content: flex-end; container-type: inline-size; }
+/* Title, description and CTA start at the same height in every tile of a row: the title stays on one line (the
+   longest, "Guess the Series Winner", is 13.03em, so the type follows the tile's own width) and the description
+   always has its two lines. Phones have their own two-line title slot (LandPage.css). */
+.gtile-name { font-size: clamp(16px, 7.6cqi, 18px); color: #fff; }
+.gtile-desc { font-size: 12.5px; line-height: 1.4; min-height: 2.8em; color: rgba(255,255,255,.78); }
+/* Max-points chip, top right: the idle screen's "up to N pts" chip, on a dark backing (see-through only with blur, UI-26) so it reads over any photo. */
+.gtile-pts { position: absolute; top: 12px; right: 12px; z-index: 3; color: #fff; border-color: rgba(255,255,255,.22); background: rgba(16,16,16,.86); }
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .gtile-pts { background: rgba(16,16,16,.62); backdrop-filter: blur(6px); }
+}
 .gtile-pts-num { color: var(--brand2); font-weight: 700; margin-left: 2px; }
 .gtile-cta { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.5px; color: var(--brand2); transition: gap 0.25s ease, color 0.2s var(--ease-out); }
 .gtile:hover .gtile-cta { gap: 11px; }

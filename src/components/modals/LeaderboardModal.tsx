@@ -47,7 +47,7 @@ export default function LeaderboardModal({ scope: pickedScope, onScopeChange }: 
             <span style={{ color: "var(--muted)" }}>{scope === "friends" ? "You and your friends" : scope === "weekly" ? "Points since Monday" : "Top players worldwide"}</span>
             {self && (
               <span style={{ color: "var(--brand)", fontWeight: 700 }}>
-                You: {noWeeklyPosition ? "—" : `#${self.rank.toLocaleString()}`} / {self.total.toLocaleString()}
+                You: {noWeeklyPosition ? "—" : `#${self.rank.toLocaleString("en-US")}`} / {self.total.toLocaleString("en-US")}
               </span>
             )}
           </div>
@@ -69,7 +69,7 @@ export default function LeaderboardModal({ scope: pickedScope, onScopeChange }: 
                     <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.name}</span>
                     {(u.id || u.rankName) && <span className="tnum" style={{ fontSize: 10.5, fontWeight: 600, color: "var(--muted)" }}>{[u.id && `#${u.id}`, u.rankName].filter(Boolean).join(" · ")}</span>}
                   </span>
-                  <span className="tnum lbf-pts">{u.points.toLocaleString()}</span>
+                  <span className="tnum lbf-pts">{u.points.toLocaleString("en-US")}</span>
                 </div>
               );
             })}
@@ -78,14 +78,14 @@ export default function LeaderboardModal({ scope: pickedScope, onScopeChange }: 
           {self && !selfInList && !noWeeklyPosition && (
             <div className="lbf-selfbar">
               <div className="lbf-selfbar-inner">
-                <span className="tnum lbf-rank" style={{ width: "auto", minWidth: 34, color: "var(--brand)" }}>{self.rank.toLocaleString()}</span>
+                <span className="tnum lbf-rank" style={{ width: "auto", minWidth: 34, color: "var(--brand)" }}>{self.rank.toLocaleString("en-US")}</span>
                 <Avatar initials={initials(self.name)} size={30} bg={SELF_AVATAR_BG} src={myPhoto} />
                 <span style={{ flex: 1, display: "flex", flexDirection: "column", lineHeight: 1.2 }}>
                   <span style={{ fontWeight: 700, fontSize: 14 }}>{self.name}</span>
                   {self.id && <span className="tnum" style={{ fontSize: 10.5, fontWeight: 600, color: "var(--muted)" }}>#{self.id}</span>}
                   <span style={{ fontSize: 11, color: "var(--muted)" }}>Keep playing to break into the top 100</span>
                 </span>
-                <span className="tnum lbf-pts">{self.points.toLocaleString()}</span>
+                <span className="tnum lbf-pts">{self.points.toLocaleString("en-US")}</span>
               </div>
             </div>
           )}

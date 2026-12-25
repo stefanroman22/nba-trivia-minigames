@@ -56,10 +56,13 @@
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.2px;
+  white-space: nowrap;
   cursor: pointer;
   transition: all 0.2s;
 }
 .lb-scope-btn.is-active { color: #fff; }
+/* Three scopes side by side at 320px without "This week" breaking over two lines. */
+@media (max-width: 480px) { .lb-scope-btn { padding: 6px 13px; } }
 /* The card hugs its content (no height floor): Leaderboard.tsx tweens the
    body's height to the measured .lb-body-inner, so a 10-row <-> 1-row scope
    switch resizes smoothly. Basis `auto` = that height; grow still fills a

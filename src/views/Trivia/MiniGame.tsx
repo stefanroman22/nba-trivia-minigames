@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useNavigate } from '../../hooks/useNavigate';
 import { useDispatch } from 'react-redux';
-import { games, visibleGames, railBackground } from '../../utils/GameUtils';
+import { games, playableGames, visibleGames, railBackground } from '../../utils/GameUtils';
 import Navigation from '../../components/Navigation';
 import { useModal } from '../../context/ModalContext';
 import { useMultiplayer } from '../../context/MultiplayerContext';
@@ -189,13 +189,7 @@ function MiniGame({ children }: { children?: ReactNode }) {
   // The guesses the running daily board starts from: a resumed run's saved ones, else none.
   const [runGuesses, setRunGuesses] = useState<string[]>([]);
   const mountedRef = useRef(false);
-  // Desktop rail: matched to the stage's actual rendered height (which varies
-  // by game and by phase) so the "all games" list is as tall as the game
-  // container instead of shrinking to its own content or a fixed cap.
   const stageColRef = useRef<HTMLElement | null>(null);
-  // Written straight onto the rail (no re-render): the stage's height now glides (Rule 3.2), so this
-  // fires every frame of a resize, and a state update would re-render the whole game each frame.
-  const railRef = useRef<HTMLElement | null>(null);
 
   // Mobile game strip: keep the horizontal position the player left it at across game switches
   // (each switch mounts a fresh page), instead of jumping back to the first chip. Before paint, so
@@ -215,6 +209,32 @@ function MiniGame({ children }: { children?: ReactNode }) {
       const box = strip.getBoundingClientRect();
       if (a.left < box.left || a.right > box.right) strip.scrollLeft += a.left - box.left - 16;
     }
+  }, [gameId]);
+  // Desktop games list: the open game is in view, clear of the bottom fade (the list's padding-bottom): centred
+  // on load and on a game change, then moved only as far as needed while the list's height glides with the stage. Only the list scrolls, never
+  // the page, and once the player has scrolled it (its position is not the one left here) it stays theirs.
+  const railListRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const list = railListRef.current;
+    const active = list?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!list || !active) return;
+    const fade = parseFloat(getComputedStyle(list).paddingBottom);
+    let left = list.scrollTop;
+    const showActive = (center: boolean) => {
+      if (Math.abs(list.scrollTop - Math.min(left, list.scrollHeight - list.clientHeight)) > 1) return;
+      const top = active.offsetTop - list.offsetTop;
+      const room = list.clientHeight - fade;
+      const bottom = top + active.offsetHeight;
+      if (top < list.scrollTop || bottom > list.scrollTop + room) {
+        if (center) list.scrollTop = top - (room - active.offsetHeight) / 2;
+        else list.scrollTop = top < list.scrollTop ? top : bottom - room;
+      }
+      left = list.scrollTop;
+    };
+    showActive(true);
+    const ro = new ResizeObserver(() => showActive(false));
+    ro.observe(list);
+    return () => ro.disconnect();
   }, [gameId]);
   const saveRailStrip = () => {
     try {
@@ -267,16 +287,6 @@ function MiniGame({ children }: { children?: ReactNode }) {
     void preloadGameRenderer(gameId);
     preloadOnline();
   }), [gameId]);
-
-  useEffect(() => {
-    const el = stageColRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([entry]) => {
-      railRef.current?.style.setProperty("height", `min(${entry.contentRect.height}px, calc(100dvh - 104px))`);
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
 
   // An online match takes over the whole stage area. A friend-room lobby does
   // NOT — the stage stays idle (with Play disabled) while the room card waits.
@@ -739,7 +749,9 @@ function MiniGame({ children }: { children?: ReactNode }) {
       <Navigation type="back" />
 
       <main className="page game-page">
-        {/* is-room: a private room is open (MiniGame.css) */}
+        {/* .game-layout is the grid from 820px up (.game-grid is display: contents there), so the How to play
+            row (children) sits in the stage's own column. is-room: a private room is open (MiniGame.css) */}
+        <div className="game-layout">
         <div ref={gridRef} className={`game-grid${inLobby ? " is-room" : ""}`}>
           {/* Mobile game strip */}
           <div className="rail-strip" ref={railStripRef} onScroll={saveRailStrip}>
@@ -756,10 +768,11 @@ function MiniGame({ children }: { children?: ReactNode }) {
             ))}
           </div>
 
-          {/* Desktop rail */}
-          <aside className="rail" aria-label="All games" ref={railRef}>
-            <div className="rail-head"><span>ALL GAMES</span><span>{visibleGames.length}</span></div>
-            <div className="rail-list">
+          {/* Desktop rail: sticky inside its own cell, which ends where the stage's rows end */}
+          <div className="rail-cell">
+          <aside className="rail" aria-label="All games">
+            <div className="rail-head"><span>ALL GAMES</span><span>{playableGames.length}</span></div>
+            <div className="rail-list" ref={railListRef}>
               {visibleGames.map((g) => (
                 <button
                   key={g.id}
@@ -781,6 +794,7 @@ function MiniGame({ children }: { children?: ReactNode }) {
               ))}
             </div>
           </aside>
+          </div>
 
           {/* Center stage */}
           <section className="stage-col" ref={stageColRef}>
@@ -817,10 +831,11 @@ function MiniGame({ children }: { children?: ReactNode }) {
             <MultiplayerPanel game={game} soloInProgress={soloInProgress} />
           </aside>
         </div>
+        {children}
+        </div>
         {/* Ad slot (renders nothing while ads are off), RULE 10.1: below the whole game area (stage with its
             end-of-game panel, rail, Multiplayer card), never inside the stage; AdSlot owns the 150 px clearance. */}
         <AdSlot placement="game" />
-        {children}
       </main>
     </div>
   );

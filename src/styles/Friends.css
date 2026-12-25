@@ -4,7 +4,8 @@
    these classes are the friend-specific pieces only.
    =========================================================================== */
 
-.fr-stack { display: flex; flex-direction: column; gap: 14px; }
+/* Sized by the panel, not the viewport: the same panel is narrow on a phone and beside the leaderboard. */
+.fr-stack { display: flex; flex-direction: column; gap: 14px; container: friends / inline-size; }
 
 .fr-tabs {
   --seg-thumb-bg: var(--brand-deep);
@@ -14,9 +15,12 @@
   border: 1px solid var(--line);
   border-radius: 10px;
 }
+/* Each tab is as wide as its label plus an equal share of what is left, so a "(12)" never crowds its neighbours. */
 .fr-tab {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 44px;
   height: 36px;
+  padding: 0 4px;
   border: none;
   border-radius: 8px;
   background: transparent;
@@ -27,11 +31,18 @@
   transition: all 0.2s;
   white-space: nowrap;
 }
-.fr-tab.is-active { color: #fff; font-weight: 700; }
+.fr-tab.is-active { color: #fff; }
 
-.fr-error { color: var(--bad); font-size: 12.5px; font-weight: 600; margin: 0; }
+/* The slot's negative margin cancels .fr-stack's gap while empty; the message's top padding restores it. The
+   clip's side padding leaves room for the shake. */
+.fr-error-slot { margin-top: -14px; }
+.fr-error-clip { overflow: hidden; margin: 0 -8px; padding: 0 8px; }
+.fr-error { color: var(--bad); font-size: 12.5px; font-weight: 600; line-height: 1.4; margin: 0; padding-top: 14px; }
 
 .fr-list { display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow-y: auto; }
+/* Rows that close as they leave (LiveRows) carry their own space below, so the gap closes with them. */
+.fr-list--live { position: relative; gap: 0; max-height: 346px; margin-bottom: -6px; }
+.fr-item { flex: none; overflow: hidden; padding-bottom: 6px; }
 
 .fr-row {
   display: flex;
@@ -43,11 +54,13 @@
   background: var(--surface2);
 }
 .fr-row-info { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
-.fr-name { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The whole name, always: a long one breaks over two lines, it never ends in an ellipsis. */
+.fr-name { font-weight: 600; font-size: 13.5px; line-height: 1.2; overflow-wrap: anywhere; }
 .fr-sub { font-size: 10.5px; font-weight: 600; color: var(--muted); }
 .fr-pts { font-weight: 700; font-size: 13.5px; color: var(--brand); }
 
-.fr-actions { display: flex; gap: 6px; flex: none; }
+/* The min-height is a button's: "Add" handing over to "Request sent" never changes the row. */
+.fr-actions { display: flex; align-items: center; gap: 6px; flex: none; min-height: 31px; }
 .fr-btn {
   padding: 6px 12px;
   border-radius: 999px;
@@ -57,13 +70,15 @@
   font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
-  transition: color 0.2s, border-color 0.2s, background 0.2s;
+  transition: color 0.2s, border-color 0.2s, background 0.2s, opacity 0.2s;
   white-space: nowrap;
 }
 .fr-btn:hover:not(:disabled) { color: var(--text); border-color: var(--line2); }
 .fr-btn:disabled { opacity: 0.6; cursor: default; }
-.fr-btn-primary { background: var(--brand); border-color: var(--brand); color: #fff; }
-.fr-btn-primary:hover:not(:disabled) { color: #fff; filter: brightness(1.06); }
+/* Dark on orange, as .btn-primary (6.4:1; white is 2.9:1). Fades less while busy: "Sending…" stays 4.5:1. */
+.fr-btn-primary { background: var(--brand); border-color: var(--brand); color: #201005; }
+.fr-btn-primary:hover:not(:disabled) { color: #201005; border-color: var(--brand); filter: brightness(1.06); }
+.fr-btn-primary:disabled { opacity: 0.85; }
 .fr-btn-danger:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); }
 
 .fr-status { font-size: 11.5px; color: var(--muted); font-weight: 600; white-space: nowrap; }
@@ -82,3 +97,21 @@
 }
 
 .fr-find { display: flex; flex-direction: column; gap: 12px; }
+
+/* A narrow panel: the name gets the row's full width, id/rank and points share the line under it, and the
+   actions sit on their own line, in line with the name. */
+@container friends (max-width: 460px) {
+  .fr-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; column-gap: 11px; row-gap: 3px; align-items: start; }
+  .fr-row > :first-child { grid-row: 1 / span 2; }
+  .fr-row-info { display: contents; }
+  .fr-name { grid-column: 2 / -1; }
+  .fr-sub { grid-column: 2; line-height: 16px; }
+  .fr-pts { grid-column: 3; line-height: 16px; }
+  .fr-actions { grid-column: 2 / -1; margin-top: 7px; }
+}
+@container friends (max-width: 340px) {
+  .fr-tabs { padding: 3px; }
+  .fr-tab { padding: 0 2px; font-size: 11.5px; }
+  .fr-tab-n { font-size: 10.5px; }
+  .fr-paren { display: none; }
+}

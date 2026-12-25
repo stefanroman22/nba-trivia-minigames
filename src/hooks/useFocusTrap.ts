@@ -3,6 +3,18 @@ import { useEffect, type RefObject } from "react";
 export const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+// Dialogs that lock the page's scroll. Counted: when one modal opens another, both are mounted while the
+// first animates out, and the page must stay locked until the last one is gone (and be free after it).
+let scrollLocks = 0;
+let unlockedOverflow = "";
+function lockPageScroll() {
+  if (scrollLocks++ === 0) {
+    unlockedOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+  }
+  return () => { if (--scrollLocks === 0) document.body.style.overflow = unlockedOverflow; };
+}
+
 /**
  * Dialog keyboard behaviour: moves focus into `ref` on activation, wraps Tab /
  * Shift+Tab inside it, calls `onClose` on Escape, optionally locks background
@@ -54,14 +66,10 @@ export function useFocusTrap(
     };
 
     document.addEventListener("keydown", onKey);
-    let prevOverflow: string | undefined;
-    if (lockScroll) {
-      prevOverflow = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
-    }
+    const unlock = lockScroll ? lockPageScroll() : undefined;
     return () => {
       document.removeEventListener("keydown", onKey);
-      if (lockScroll) document.body.style.overflow = prevOverflow ?? "";
+      unlock?.();
       // The trigger can be gone by now (the header swaps "Log in" for the user chip after a login):
       // fall back to the visible element that replaced it, marked `data-focus-fallback`.
       if (prevFocus && !prevFocus.isConnected) {

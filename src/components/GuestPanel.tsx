@@ -22,7 +22,7 @@ export default function GuestPanel() {
         <p style={{ fontSize: 13.5, color: "var(--muted)", lineHeight: 1.5 }}>
           {guestPoints > 0 ? (
             <>
-              You've scored <strong style={{ color: "var(--text)" }} className="tnum">{guestPoints} pts</strong> as a guest.
+              You've scored <strong style={{ color: "var(--text)" }} className="tnum">{guestPoints.toLocaleString("en-US")} pts</strong> as a guest.
               Sign up now to keep them, claim a rank, and play head-to-head online.
             </>
           ) : (

@@ -5,7 +5,7 @@ import { useSelector } from "react-redux";
 import { AnimatePresence, motion } from "framer-motion";
 import "../styles/LandPage.css";
 import "../styles/GlobalStyles.css";
-import { visibleGames as games } from "../utils/GameUtils";
+import { playableGames, visibleGames as games } from "../utils/GameUtils";
 import { dailyGameId } from "../utils/dailyGame";
 import Navigation from "../components/Navigation";
 import UserProfile from "../components/UserProfile";
@@ -16,6 +16,7 @@ import Reveal from "../components/motion/Reveal";
 import AdSlot from "../components/ads/AdSlot";
 import AutoHeight from "../components/motion/AutoHeight";
 import SwapText from "../components/motion/SwapText";
+import { durations, easing } from "../motion/tokens";
 import { reducedFade, swap } from "../motion/variants";
 import { useReducedMotionSafe } from "../hooks/useReducedMotionSafe";
 import { Button, GameTile, SectionHeader, Field } from "../components/ui";
@@ -42,6 +43,9 @@ const readHasSession = () => {
 };
 const serverHasSession = () => null;
 
+// A search result that stays glides to its new place on the same beat as the grid's height (AutoHeight).
+const TILE_MOVE = { layout: { duration: durations.slow, ease: easing.out } };
+
 /** `notice`: server-rendered bar above the hero (LegalChangeNotice), passed in so it stays a server component. */
 const Landpage = ({ notice }: { notice?: ReactNode }) => {
   const navigate = useNavigate();
@@ -49,7 +53,7 @@ const Landpage = ({ notice }: { notice?: ReactNode }) => {
   const swapVariants = useReducedMotionSafe() ? reducedFade : swap;
   const { user } = useSelector((state: RootState) => state.user);
   // The hero's second button: a signed-in player (or a stored session still being restored) browses, a guest
-  // logs in; "unknown" before hydration, so a returning player never sees "Log In / Sign Up" on first paint.
+  // logs in; "unknown" before hydration, so a returning player never sees "Log in / Sign up" on first paint.
   const hasSession = useSyncExternalStore<boolean | null>(subscribeStorage, readHasSession, serverHasSession);
   const heroAuth = user || hasSession ? "player" : hasSession === null ? "unknown" : "guest";
   // The profile card fades in on a fresh login only (never on a cold load of an existing session).
@@ -60,21 +64,6 @@ const Landpage = ({ notice }: { notice?: ReactNode }) => {
   // A player with a streak and a daily left today gets one line: the streak, then the daily still open.
   const { count: streak } = useDailyStreak();
   const openDaily = streak > 0 ? dailyCards.openDaily : null;
-
-  // Navigation.tsx routes cross-page "Games"/"Leaderboard" taps to "/#<section>"
-  // so the section is deep-linkable. Next scrolls to it on mount while the
-  // route-enter scale transform (app/template.tsx) is still active, so its
-  // rect-based target lands short. Re-run the same (now layout-based) scroll
-  // our in-page nav uses, one frame after mount, so it lands after (and
-  // overrides) Next's own scroll at the correct offset regardless of timing.
-  useEffect(() => {
-    const id = window.location.hash.slice(1);
-    if (!id || !document.getElementById(id)) return;
-    const raf = window.requestAnimationFrame(() => scrollToSection(id));
-    return () => window.cancelAnimationFrame(raf);
-  }, []);
-
-  const playableCount = games.filter((g) => g.id !== "coming-soon").length;
 
   const openGame = (id: string, urlPath: string) => navigate(urlPath, { state: { id } });
   // Computed at call time (click / render), so a tab left open across Paris midnight picks the right game.
@@ -119,7 +108,7 @@ const Landpage = ({ notice }: { notice?: ReactNode }) => {
             {/* LCP element: slide-only entrance (no opacity fade) so its first
                 paint isn't deferred to the animation — keeps mobile LCP honest. */}
             <motion.h1 className="font-display hero-h1" initial={{ y: 14 }} animate={{ y: 0 }} transition={{ duration: 0.4, delay: 0.04, ease: [0.22, 1, 0.36, 1] }}>
-              Test your <span style={{ color: "var(--brand)" }}>hoops IQ.</span><br />Play one. Then play them all.
+              Test your <span className="hero-h1-iq">hoops IQ.</span><br />Play one. Then play them&nbsp;all.
             </motion.h1>
             <motion.p className="hero-lead" initial={{ y: 14 }} animate={{ y: 0 }} transition={{ duration: 0.4, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}>
               NBA trivia. Build a streak, climb the global board, and challenge friends when you're ready.
@@ -137,26 +126,26 @@ const Landpage = ({ notice }: { notice?: ReactNode }) => {
                 variant="secondary"
                 aria-busy={heroAuth === "unknown" || undefined}
                 onClick={() => {
-                  if (heroAuth === "player") document.getElementById("games-grid")?.scrollIntoView({ behavior: "smooth" });
+                  if (heroAuth === "player") scrollToSection("games-grid");
                   else if (heroAuth === "guest") open("login");
                 }}
               >
-                <SwapText swapKey={heroAuth} reserveWidth={["Browse all games", "Log In / Sign Up"]}>
-                  {heroAuth === "player" ? "Browse all games" : heroAuth === "guest" ? "Log In / Sign Up" : " "}
+                <SwapText swapKey={heroAuth} reserveWidth={["Browse all games", "Log in / Sign up"]}>
+                  {heroAuth === "player" ? "Browse all games" : heroAuth === "guest" ? "Log in / Sign up" : " "}
                 </SwapText>
               </Button>
             </motion.div>
             <div className="hero-foot">
               <motion.div className="hero-stats" initial={{ y: 14 }} animate={{ y: 0 }} transition={{ duration: 0.4, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}>
                 <div className="hero-stat">
-                  <span className="tnum font-display hero-stat-num" style={{ color: "var(--brand)" }}>{playableCount}</span>
+                  <span className="tnum font-display hero-stat-num" style={{ color: "var(--brand)" }}>{playableGames.length}</span>
                   <span className="hero-stat-lbl">GAMES</span>
                 </div>
                 {user && (
                   <>
                     <div className="hero-stat-sep" />
                     <div className="hero-stat">
-                      <span className="tnum font-display hero-stat-num">{user.points}</span>
+                      <span className="tnum font-display hero-stat-num">{user.points.toLocaleString("en-US")}</span>
                       <span className="hero-stat-lbl">YOUR POINTS</span>
                     </div>
                   </>
@@ -191,20 +180,22 @@ const Landpage = ({ notice }: { notice?: ReactNode }) => {
             }
           />
           {/* Grid <-> empty line cross-fade when the search crosses zero results. The query echo
-              inside the empty line stays instant (typing feedback). */}
+              inside the empty line stays instant (typing feedback). The box glides to the new height (UI-23)
+              and the tiles that stay slide to their new place, so the page below follows. */}
+          <AutoHeight>
           <AnimatePresence mode="wait" initial={false}>
           {filtered.length === 0 ? (
             <motion.div key="empty" className="games-empty" variants={swapVariants} initial="hidden" animate="visible" exit="exit">No games match “<strong style={{ color: "var(--text)" }}>{query}</strong>”. Try another keyword.</motion.div>
           ) : (
-            <motion.div key="grid" className="games-grid3" variants={swapVariants} initial="hidden" animate="visible" exit="exit">
+            <motion.div key="grid" className="games-grid3" data-keep-scroll="games" layoutScroll variants={swapVariants} initial="hidden" animate="visible" exit="exit">
               {filtered.map((game, index) => {
                 // Today's daily game (Wordle, Contexto) already played: grey tile + "Next Wordle in …" countdown.
                 const daily = dailyCards.card(game.id);
                 const playedLabel = daily.locked ? daily.label : null;
                 const dailyPlayed = playedLabel !== null;
                 return (
+                  <motion.div key={game.id} layout="position" layoutDependency={filtered} transition={TILE_MOVE}>
                   <GameTile
-                    key={game.id}
                     name={game.name}
                     description={game.description}
                     backgroundImage={game.backgroundImage}
@@ -219,11 +210,13 @@ const Landpage = ({ notice }: { notice?: ReactNode }) => {
                     href={game.urlPath}
                     onClick={() => openGame(game.id, game.urlPath)}
                   />
+                  </motion.div>
                 );
               })}
             </motion.div>
           )}
           </AnimatePresence>
+          </AutoHeight>
         </section>
 
         {/* Ad slot between two sections, the games and the leaderboard (renders nothing while ads are off),

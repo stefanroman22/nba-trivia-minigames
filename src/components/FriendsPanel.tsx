@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
+import { AnimatePresence, motion, useReducedMotion, type Variants } from "framer-motion";
 import "../styles/Friends.css";
 import { Avatar } from "./ui";
 import SwapText from "./motion/SwapText";
+import { AutoSize } from "./motion/AutoHeight";
 import SegmentedTabs from "./motion/SegmentedTabs";
-import { reducedFade, swap } from "../motion/variants";
+import { durations, easing } from "../motion/tokens";
+import { errorIn, reducedFade, swap } from "../motion/variants";
+import { nameNoteSlot } from "../utils/nameCheck";
 import {
   useFriends,
   searchUsers,
@@ -44,6 +47,30 @@ function EmptyLine({ state }: { state: EmptyState }) {
   );
 }
 
+// One beat for a closing row and the line opening in its place, so the list's height moves once.
+const ROW_SIZE = { duration: durations.slow, ease: easing.out };
+const rowSlot: Variants = {
+  hidden: { height: 0, opacity: 0, transition: { height: ROW_SIZE, opacity: { duration: durations.fast, ease: easing.in } } },
+  visible: { height: "auto", opacity: 1, transition: { height: ROW_SIZE, opacity: ROW_SIZE } },
+};
+
+/** A list whose rows leave by an action (Accept, Unblock, Remove, …): the row fades while its height closes, so
+ * the rows below and the card follow. When the last one goes, the placeholder line opens in the same motion. */
+function LiveRows({ children, empty }: { children: ReactElement[]; empty: EmptyState }) {
+  const reduce = useReducedMotion();
+  const motionProps = { className: "fr-item", variants: reduce ? reducedFade : rowSlot, initial: "hidden", animate: "visible", exit: reduce ? "exit" : "hidden" };
+  return (
+    <div className="fr-list fr-list--live">
+      {/* Reduced motion: no closing height, so a leaving row gives up its place at once and only fades. */}
+      <AnimatePresence initial={false} mode={reduce ? "popLayout" : "sync"}>
+        {children.length === 0
+          ? <motion.div key="fr-empty" {...motionProps}><EmptyLine state={empty} /></motion.div>
+          : children.map((row) => <motion.div key={row.key} {...motionProps}>{row}</motion.div>)}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 /** Friend search + add, incoming/outgoing requests, friend list, and blocked
  * players — everything the "no messaging, just add/search/block" ask needs.
  * Mounted directly in the profile card (the default view there) rather than
@@ -51,7 +78,8 @@ function EmptyLine({ state }: { state: EmptyState }) {
  * refresh-on-return-to-this-view a plain conditional render needs. */
 export default function FriendsPanel() {
   const [tab, setTab] = useState<Tab>("friends");
-  const swapVariants = useReducedMotion() ? reducedFade : swap;
+  const reduce = useReducedMotion();
+  const swapVariants = reduce ? reducedFade : swap;
   const {
     incoming, outgoing, blocked, loading, error,
     acceptRequest, declineRequest, cancelRequest, removeFriend, blockUser, unblockUser, sendRequest,
@@ -63,15 +91,21 @@ export default function FriendsPanel() {
   const withBusy = async (key: string, action: () => Promise<void>) => {
     if (busy.has(key)) return;
     setBusy((s) => new Set(s).add(key));
+    setActionError(null);
     try {
       await action();
     } catch (e) {
-      setActionError(e instanceof Error ? e.message : "Something went wrong.");
+      showActionError(e instanceof Error ? e.message : "Something went wrong.");
     } finally {
       setBusy((s) => { const next = new Set(s); next.delete(key); return next; });
     }
   };
-  const [actionError, setActionError] = useState<string | null>(null);
+  // `id` keys the alert, so the same message again still replays its entrance. Null clears it (a new try starts).
+  const [actionError, setActionError] = useState<{ id: number; message: string } | null>(null);
+  const errorSeq = useRef(0);
+  const showActionError = useCallback((message: string | null) => {
+    setActionError(message ? { id: ++errorSeq.current, message } : null);
+  }, []);
 
   // One loading state, owned by each list's own placeholder line: the tabs and
   // the search box render at once, and only the line under the list swaps
@@ -92,117 +126,125 @@ export default function FriendsPanel() {
           const count = t.key === "requests" ? incoming.length : t.key === "blocked" ? blocked.length : null;
           return {
             key: t.key,
-            label: <SwapText swapKey={count ?? 0}>{`${t.label}${count ? ` (${count})` : ""}`}</SwapText>,
+            // The label's width glides (UI-23), so a count that comes or goes moves the other tabs smoothly.
+            label: (
+              <AutoSize axis="width" style={{ verticalAlign: "top" }}>
+              <SwapText swapKey={count ?? 0}>
+                {t.label}
+                {/* The brackets go in a narrow panel (Friends.css), so two digits still fit at 320px. */}
+                {!!count && <> <span className="fr-tab-n tnum"><span className="fr-paren">(</span>{count > 99 ? "99+" : count}<span className="fr-paren">)</span></span></>}
+              </SwapText>
+              </AutoSize>
+            ),
           };
         })}
         value={tab}
         onChange={setTab}
       />
 
-      {actionError && <p role="alert" className="fr-error">{actionError}</p>}
+      {/* Always-mounted slot, as in FeedbackModal: only the clip's height and opacity glide. */}
+      <div className="fr-error-slot">
+        <AnimatePresence initial={false}>
+          {actionError && (
+            <motion.div key="fr-error" className="fr-error-clip" variants={reduce ? reducedFade : nameNoteSlot} initial="hidden" animate="visible" exit={reduce ? "exit" : "hidden"}>
+              <motion.p key={actionError.id} role="alert" className="fr-error" variants={reduce ? reducedFade : errorIn} initial="hidden" animate="visible">
+                {actionError.message}
+              </motion.p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
 
       {/* One keyed pane per tab: the body cross-fades as the SegmentedTabs thumb slides.
           Opacity/transform only, the modal's height is never animated. */}
       <AnimatePresence mode="wait" initial={false}>
       <motion.div key={tab} variants={swapVariants} initial="hidden" animate="visible" exit="exit">
       {tab === "friends" && (
-        <FriendsTab removeFriend={removeFriend} blockUser={blockUser} onError={setActionError} />
+        <FriendsTab removeFriend={removeFriend} blockUser={blockUser} onError={showActionError} />
       )}
 
       {tab === "requests" && (
         <div className="fr-req-groups">
           <div>
             <span className="fr-group-label">Incoming</span>
-            {incoming.length === 0 ? (
-              <EmptyLine state={overviewLine("empty", "No incoming requests.")} />
-            ) : (
-              <div className="fr-list">
-                {incoming.map((r) => (
-                  <div key={r.request_id} className="fr-row">
-                    <Avatar initials={initials(r.username)} size={30} src={friendPhotoUrl(r.id, r.photo_version)} />
-                    <div className="fr-row-info">
-                      <span className="fr-name">{r.username}</span>
-                      <span className="tnum fr-sub">#{r.id}</span>
-                    </div>
-                    <div className="fr-actions">
-                      <button
-                        className="fr-btn fr-btn-primary"
-                        disabled={busy.has(`req-${r.request_id}`)}
-                        onClick={() => withBusy(`req-${r.request_id}`, () => acceptRequest(r.request_id))}
-                      >
-                        Accept
-                      </button>
-                      <button
-                        className="fr-btn"
-                        disabled={busy.has(`req-${r.request_id}`)}
-                        onClick={() => withBusy(`req-${r.request_id}`, () => declineRequest(r.request_id))}
-                      >
-                        Decline
-                      </button>
-                    </div>
+            <LiveRows empty={overviewLine("empty", "No incoming requests.")}>
+              {incoming.map((r) => (
+                <div key={r.request_id} className="fr-row">
+                  <Avatar initials={initials(r.username)} size={30} src={friendPhotoUrl(r.id, r.photo_version)} />
+                  <div className="fr-row-info">
+                    <span className="fr-name">{r.username}</span>
+                    <span className="tnum fr-sub">#{r.id}</span>
                   </div>
-                ))}
-              </div>
-            )}
+                  <div className="fr-actions">
+                    <button
+                      className="fr-btn fr-btn-primary"
+                      disabled={busy.has(`req-${r.request_id}`)}
+                      onClick={() => withBusy(`req-${r.request_id}`, () => acceptRequest(r.request_id))}
+                    >
+                      Accept
+                    </button>
+                    <button
+                      className="fr-btn"
+                      disabled={busy.has(`req-${r.request_id}`)}
+                      onClick={() => withBusy(`req-${r.request_id}`, () => declineRequest(r.request_id))}
+                    >
+                      Decline
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </LiveRows>
           </div>
 
           <div>
             <span className="fr-group-label">Sent</span>
-            {outgoing.length === 0 ? (
-              <EmptyLine state={overviewLine("empty", "No sent requests.")} />
-            ) : (
-              <div className="fr-list">
-                {outgoing.map((r) => (
-                  <div key={r.request_id} className="fr-row">
-                    <Avatar initials={initials(r.username)} size={30} src={friendPhotoUrl(r.id, r.photo_version)} />
-                    <div className="fr-row-info">
-                      <span className="fr-name">{r.username}</span>
-                      <span className="tnum fr-sub">#{r.id}</span>
-                    </div>
-                    <div className="fr-actions">
-                      <button
-                        className="fr-btn"
-                        disabled={busy.has(`req-${r.request_id}`)}
-                        onClick={() => withBusy(`req-${r.request_id}`, () => cancelRequest(r.request_id))}
-                      >
-                        Cancel
-                      </button>
-                    </div>
+            <LiveRows empty={overviewLine("empty", "No sent requests.")}>
+              {outgoing.map((r) => (
+                <div key={r.request_id} className="fr-row">
+                  <Avatar initials={initials(r.username)} size={30} src={friendPhotoUrl(r.id, r.photo_version)} />
+                  <div className="fr-row-info">
+                    <span className="fr-name">{r.username}</span>
+                    <span className="tnum fr-sub">#{r.id}</span>
                   </div>
-                ))}
-              </div>
-            )}
+                  <div className="fr-actions">
+                    <button
+                      className="fr-btn"
+                      disabled={busy.has(`req-${r.request_id}`)}
+                      onClick={() => withBusy(`req-${r.request_id}`, () => cancelRequest(r.request_id))}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </LiveRows>
           </div>
         </div>
       )}
 
-      {tab === "find" && <FindTab sendRequest={sendRequest} onError={setActionError} />}
+      {tab === "find" && <FindTab sendRequest={sendRequest} onError={showActionError} />}
 
       {tab === "blocked" && (
-        blocked.length === 0 ? (
-          <EmptyLine state={overviewLine("empty", "You haven't blocked anyone.")} />
-        ) : (
-          <div className="fr-list">
-            {blocked.map((b) => (
-              <div key={b.id} className="fr-row">
-                <Avatar initials={initials(b.username)} size={30} src={friendPhotoUrl(b.id, b.photo_version)} />
-                <div className="fr-row-info">
-                  <span className="fr-name">{b.username}</span>
-                  <span className="tnum fr-sub">#{b.id}</span>
-                </div>
-                <div className="fr-actions">
-                  <button
-                    className="fr-btn"
-                    disabled={busy.has(b.id)}
-                    onClick={() => withBusy(b.id, () => unblockUser(b.id))}
-                  >
-                    Unblock
-                  </button>
-                </div>
+        <LiveRows empty={overviewLine("empty", "You haven't blocked anyone.")}>
+          {blocked.map((b) => (
+            <div key={b.id} className="fr-row">
+              <Avatar initials={initials(b.username)} size={30} src={friendPhotoUrl(b.id, b.photo_version)} />
+              <div className="fr-row-info">
+                <span className="fr-name">{b.username}</span>
+                <span className="tnum fr-sub">#{b.id}</span>
               </div>
-            ))}
-          </div>
-        )
+              <div className="fr-actions">
+                <button
+                  className="fr-btn"
+                  disabled={busy.has(b.id)}
+                  onClick={() => withBusy(b.id, () => unblockUser(b.id))}
+                >
+                  Unblock
+                </button>
+              </div>
+            </div>
+          ))}
+        </LiveRows>
       )}
       </motion.div>
       </AnimatePresence>
@@ -211,6 +253,17 @@ export default function FriendsPanel() {
 }
 
 const SEARCH_DEBOUNCE_MS = 350;
+/** What both player searches share: the field's look and what a phone keyboard should (not) do with a name. */
+const SEARCH_FIELD = {
+  type: "text",
+  name: "player-search",
+  className: "modal-input",
+  autoComplete: "off",
+  autoCapitalize: "none",
+  autoCorrect: "off",
+  spellCheck: false,
+  enterKeyHint: "search",
+} as const;
 const FRIENDS_PAGE_SIZE = 30;
 const RELATIONSHIP_LABEL: Record<Exclude<FriendSearchResult["relationship"], "none">, string> = {
   friend: "Friends",
@@ -228,7 +281,7 @@ function FriendsTab({
 }: {
   removeFriend: (publicId: string) => Promise<void>;
   blockUser: (publicId: string) => Promise<void>;
-  onError: (message: string) => void;
+  onError: (message: string | null) => void;
 }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<FriendUser[]>([]);
@@ -236,12 +289,15 @@ function FriendsTab({
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // The list ran empty by removing its last row (not by a search): the row closes as the empty line opens.
+  const [emptied, setEmptied] = useState(false);
   const debounceRef = useRef<number | null>(null);
   // The first page loads at once — the debounce is for typing, and delaying the
   // opening fetch would only stretch the tab's single "Loading…" state.
   const firstLoadRef = useRef(true);
   const queryRef = useRef(query);
-  queryRef.current = query;
+  queryRef.current = query.trim(); // as loadPage gets it: a phone keyboard adds a space
+  const rowsQueryRef = useRef(""); // the search the rows on screen came from
 
   const loadPage = useCallback(async (q: string, offset: number, append: boolean) => {
     if (append) setLoadingMore(true);
@@ -251,6 +307,7 @@ function FriendsTab({
       // A slower earlier request can resolve after a newer one if the person
       // kept typing — only apply a response that still matches the live query.
       if (q !== queryRef.current) return;
+      rowsQueryRef.current = q;
       setResults((prev) => (append ? [...prev, ...page.results] : page.results));
       setTotal(page.total);
     } catch {
@@ -274,11 +331,21 @@ function FriendsTab({
   }, [query]);
 
   const handleAction = async (id: string, action: (publicId: string) => Promise<void>) => {
-    if (busyId) return;
+    if (busyId || loadingMore) return; // one change of the list at a time: the next page's offset counts its rows
+    const rowsQuery = rowsQueryRef.current;
     setBusyId(id);
+    onError(null);
     try {
       await action(id);
-      await loadPage(query.trim(), 0, false);
+      // Another search since the tap: these are no longer the rows that lost one.
+      if (queryRef.current !== rowsQuery || rowsQueryRef.current !== rowsQuery) await loadPage(queryRef.current, 0, false);
+      else if (results.length === 1 && total > 1) await loadPage(query.trim(), 0, false);
+      else {
+        // Taken out here, not refetched: only this row moves, the rest of the list stays where it is.
+        setEmptied(results.length === 1);
+        setResults((rows) => rows.filter((r) => r.id !== id));
+        setTotal((n) => Math.max(0, n - 1));
+      }
     } catch (e) {
       onError(e instanceof Error ? e.message : "Something went wrong.");
     } finally {
@@ -286,27 +353,26 @@ function FriendsTab({
     }
   };
 
+  const line: EmptyState = loading
+    ? { key: "loading", text: "Loading your friends…" }
+    : query.trim()
+      ? { key: "no-match", text: "No friends match that search." }
+      : { key: "empty", text: "No friends yet — try the Find tab." };
+
   return (
     <div className="fr-find">
       <input
-        className="modal-input"
-        placeholder="Search your friends by name or player ID…"
+        {...SEARCH_FIELD}
+        aria-label="Search your friends by name or player ID"
+        placeholder="Search your friends…"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => { setQuery(e.target.value); setEmptied(false); }}
       />
-      {loading || results.length === 0 ? (
-        <EmptyLine
-          state={
-            loading
-              ? { key: "loading", text: "Loading your friends…" }
-              : query.trim()
-                ? { key: "no-match", text: "No friends match that search." }
-                : { key: "empty", text: "No friends yet — try the Find tab." }
-          }
-        />
+      {loading || (results.length === 0 && !emptied) ? (
+        <EmptyLine state={line} />
       ) : (
         <>
-          <div className="fr-list">
+          <LiveRows empty={line}>
             {results.map((f) => (
               <div key={f.id} className="fr-row">
                 <Avatar initials={initials(f.username)} size={30} src={friendPhotoUrl(f.id, f.photo_version)} />
@@ -314,18 +380,18 @@ function FriendsTab({
                   <span className="fr-name">{f.username}</span>
                   <span className="tnum fr-sub">#{f.id} · {f.rank}</span>
                 </div>
-                <span className="tnum fr-pts">{f.points.toLocaleString()}</span>
+                <span className="tnum fr-pts">{f.points.toLocaleString("en-US")}</span>
                 <div className="fr-actions">
                   <button
                     className="fr-btn fr-btn-danger"
-                    disabled={busyId === f.id}
+                    disabled={busyId !== null || loadingMore}
                     onClick={() => handleAction(f.id, removeFriend)}
                   >
                     Remove
                   </button>
                   <button
                     className="fr-btn fr-btn-danger"
-                    disabled={busyId === f.id}
+                    disabled={busyId !== null || loadingMore}
                     onClick={() => handleAction(f.id, blockUser)}
                   >
                     Block
@@ -333,12 +399,12 @@ function FriendsTab({
                 </div>
               </div>
             ))}
-          </div>
+          </LiveRows>
           {results.length < total && (
             <button
               className="fr-btn"
               style={{ alignSelf: "center" }}
-              disabled={loadingMore}
+              disabled={loadingMore || busyId !== null}
               onClick={() => loadPage(query.trim(), results.length, true)}
             >
               <SwapText
@@ -360,7 +426,7 @@ function FindTab({
   onError,
 }: {
   sendRequest: (publicId: string) => Promise<void>;
-  onError: (message: string) => void;
+  onError: (message: string | null) => void;
 }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<FriendSearchResult[]>([]);
@@ -371,6 +437,7 @@ function FindTab({
   const handleAdd = async (id: string) => {
     if (sendingId) return;
     setSendingId(id);
+    onError(null);
     try {
       await sendRequest(id);
       // Optimistic: the request-sent state on this row is now stale until the
@@ -406,7 +473,8 @@ function FindTab({
   return (
     <div className="fr-find">
       <input
-        className="modal-input"
+        {...SEARCH_FIELD}
+        aria-label="Search players by name or player ID"
         placeholder="Search by name or player ID…"
         value={query}
         onChange={(e) => setQuery(e.target.value)}

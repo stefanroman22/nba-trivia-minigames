@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { LEGAL } from "../configurations/legal";
 import "../styles/LegalTable.css";
+import AppLink from "./AppLink";
 import LegalHeader from "./LegalHeader";
 import LegalPdfButton from "./LegalPdfButton";
 
@@ -35,7 +36,9 @@ export const LegalList = ({ children }: { children: ReactNode }) => (
 const legalLinkStyle = { color: "var(--brand)", textDecoration: "underline", textUnderlineOffset: 2 } as const;
 
 export const LegalLink = ({ href, children }: { href: string; children: ReactNode }) => (
-  <a href={href} style={legalLinkStyle}>{children}</a>
+  href.startsWith("/")
+    ? <AppLink href={href} style={legalLinkStyle}>{children}</AppLink>
+    : <a href={href} style={legalLinkStyle}>{children}</a>
 );
 
 export const MailLink = () => (
