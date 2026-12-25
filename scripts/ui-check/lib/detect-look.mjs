@@ -147,6 +147,7 @@ export function lookScan({ scope = null, ignore = [], rules = null } = {}) {
         if (!isShown(k)) continue;
         const ks = css(k);
         if (ks.position === 'absolute' || ks.position === 'fixed' || ks.float !== 'none') continue;
+        if (ks.transform !== 'none' && k.getAnimations().some((a) => a.playState === 'running')) continue; // on the move: a bouncing ball in its loader
         const kr = k.getBoundingClientRect();
         bottom = Math.max(bottom, kr.bottom);
         inside++;

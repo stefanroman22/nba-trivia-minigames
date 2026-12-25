@@ -6,13 +6,20 @@ import { chipsMode, drawerMode, gameById, openDrawer, openLogin, playableGames, 
 const NEAR = 3; // Back / Forward land this close to where you were (UI-25)
 const JUMP = 8; // px the page may move while it is still (or already) visible
 
-/** Record scroll position, path and page opacity on every frame of `go`, plus `tail` ms. */
+/**
+ * Record on every frame of `go`, plus `tail` ms: scroll position, path, page opacity, the height of a game's stage, and
+ * `top`, where one thing in the middle of the screen stands (`id` changes with the thing): content that grows above the
+ * screen changes the scroll position and moves nothing a person sees.
+ */
 async function recordMove(page, go, tail = 1300) {
   await page.evaluate(() => {
     const rec = (window.__mv = { rows: [], stop: false });
+    let mark = null, id = 0;
     const tick = () => {
-      const el = document.querySelector('#root > div');
-      rec.rows.push({ y: Math.round(window.scrollY), path: location.pathname, o: el ? +getComputedStyle(el).opacity : 0 });
+      const el = document.querySelector('#root > div'), stage = document.querySelector('.stage-shell');
+      let r = mark && mark.isConnected ? mark.getBoundingClientRect() : null;
+      if (!r || r.bottom < 0 || r.top > innerHeight) { mark = document.elementFromPoint(innerWidth / 2, innerHeight / 2); id++; r = mark ? mark.getBoundingClientRect() : { top: 0 }; }
+      rec.rows.push({ y: Math.round(window.scrollY), path: location.pathname, o: el ? +getComputedStyle(el).opacity : 0, id, top: r.top, stage: stage ? stage.offsetHeight : null });
       if (!rec.stop && rec.rows.length < 3000) requestAnimationFrame(tick);
     };
     tick();
@@ -27,10 +34,17 @@ function visibleTravel(rows) {
   for (let i = 1; i < rows.length; i++) {
     const a = rows[i - 1], b = rows[i];
     if (a.o < 0.5 || b.o < 0.5 || a.y === b.y) continue;
-    by += Math.abs(b.y - a.y);
+    const seen = a.id === b.id ? Math.min(Math.abs(b.y - a.y), Math.abs(b.top - a.top)) : Math.abs(b.y - a.y);
+    if (seen < 1) continue;
+    by += seen;
     from ??= a.y;
   }
-  return { by, from };
+  return { by: Math.round(by), from };
+}
+/** `stage-resizes`: a game's start screen changes height while it opens, and everything under it moves along. */
+function stageStill(audit, at, rows) {
+  const h = rows.filter((r) => r.stage && r.o >= 0.5).map((r) => r.stage);
+  if (h.length && Math.max(...h) - Math.min(...h) > 2) audit.violation('stage-resizes', { ...at, selector: '.stage-shell', measured: `${Math.min(...h)} to ${Math.max(...h)}px high while the page opens`, expected: 'one height from the first frame' });
 }
 const y = (page) => page.evaluate(() => Math.round(window.scrollY));
 const scrollBy = async (page, top) => { await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), top); await page.waitForTimeout(250); return y(page); };
@@ -56,6 +70,7 @@ test('[G-MOVE-01] @sizes every kind of link opens the new page at the top, with 
       if (!k.keep) await show(page, link); else if (k.from) await scrollBy(page, k.from);
       const start = await y(page);
       const rows = await recordMove(page, async () => { await link.click(); await expect(page).toHaveURL(new RegExp(`${k.to}$`)); });
+      stageStill(audit, { route: k.to }, rows.filter((r) => r.path !== k.on.path));
       const end = rows[rows.length - 1], ops = rows.map((r) => r.o), dips = valleys(ops), travel = visibleTravel(rows);
       const at = { selector: k.kind, route: k.on.path };
       if (end.y > 2) audit.violation('opens-not-at-top', { ...at, measured: `${k.on.path} (scrolled to ${start}) → ${k.to} opens at ${end.y}px`, expected: 'a new page opens at the top' });
@@ -95,6 +110,7 @@ test('[G-MOVE-02] @sizes Back and Forward return to where you were on the page',
       if (Math.abs(now - spots[path]) > NEAR) audit.violation('back-lost-place', { selector: button, route: path, measured: `${button} to ${path} lands at ${now}px, you were at ${spots[path]}px`, expected: `within ${NEAR}px of where you were` });
       const travel = visibleTravel(rows.filter((r) => r.path === path));
       if (travel.by > NEAR) audit.violation('visible-jump', { selector: button, route: path, measured: `after ${button} the page moved ${travel.by}px in sight (from ${travel.from}px)`, expected: 'the page appears where it stays' });
+      stageStill(audit, { route: path }, rows.filter((r) => r.path === path));
       spots[path] = now; // the next step is judged on its own
     });
   }
