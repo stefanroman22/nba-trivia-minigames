@@ -125,7 +125,7 @@ export async function look({ url, at, sizes, out, clicks = [], play = true }) {
         await see('end');
       }
     } catch (e) {
-      errors.push(`${route} ${size}: ${String((e && e.message) || e).split('\n')[0].slice(0, 220)}`);
+      errors.push(`${route} ${size}: ${status >= 400 ? `the server answered ${status}. ` : ''}${String((e && e.message) || e).split('\n')[0].slice(0, 220)}`);
     } finally {
       await context.close();
     }
