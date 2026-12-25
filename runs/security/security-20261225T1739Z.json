@@ -1,0 +1,25 @@
+{
+  "id": "security-20261225T1739Z",
+  "division": "security",
+  "name": "security-weekly",
+  "startedAt": "2026-12-25T17:39:12.984Z",
+  "finishedAt": "2026-12-25T17:44:19.306Z",
+  "status": "ok",
+  "summary": "The weekly security scan found 3 new issues (3 medium) and filed one ticket for the pipeline to fix them, 2 earlier findings are still open and 40 were fixed since the last scan.",
+  "counts": {
+    "new": 3,
+    "stillOpen": 2,
+    "resolved": 40,
+    "secrets": 0
+  },
+  "items": [
+    {
+      "title": "Security scan: 3 new (3 medium)",
+      "result": "filed",
+      "ref": "t-20261225-security-weekly-scan-2026-12-25-3-new-3"
+    }
+  ],
+  "needsOwner": 0,
+  "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/51823244560",
+  "notes": []
+}
