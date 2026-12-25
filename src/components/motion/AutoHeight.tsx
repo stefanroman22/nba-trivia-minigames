@@ -14,16 +14,19 @@ type AutoSizeProps = {
 /**
  * A box that never jumps: it measures its content (ResizeObserver) and animates its own size to
  * match whenever the content changes — tab switches, async loads, expanding sections, a label
- * swap that changes a chip's width. The one primitive for this (UI rule UI-23 in
- * docs/constraints/UI_SHELL_CONSTRAINTS.md "Containers resize smoothly"). Clips only while
- * animating, so focus rings and popovers inside are never cut off at rest. Reduced motion: the
- * size changes instantly.
+ * swap that changes a chip's width. The first size is set at once, only a change glides. The one
+ * primitive for this (UI rule UI-23 in docs/constraints/UI_SHELL_CONSTRAINTS.md "Containers resize
+ * smoothly"). Clips only while animating, so focus rings and popovers inside are never cut off at
+ * rest. Reduced motion: the size changes instantly.
  */
 export function AutoSize({ axis, children, className, style, duration = 0.3 }: AutoSizeProps & { axis: "height" | "width" }) {
   const outerRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const targetRef = useRef<number | null>(null);
-  const [size, setSize] = useState<number | "auto">("auto");
+  // `glide` is false only for the first size, which is set, not animated: to animate from "auto", framer-motion
+  // reads the rendered box, and the page transition still scales that (PageFade, 0.98), so every opening page
+  // shrank its boxes by 2% and let them grow back.
+  const [{ size, glide }, setBox] = useState<{ size: number | "auto"; glide: boolean }>({ size: "auto", glide: false });
   const [animating, setAnimating] = useState(false);
   const reduce = useReducedMotionSafe();
   const reduceRef = useRef(reduce);
@@ -47,7 +50,7 @@ export function AutoSize({ axis, children, className, style, duration = 0.3 }: A
         }
       }
       targetRef.current = next;
-      setSize(next);
+      setBox((prev) => (prev.size === next ? prev : { size: next, glide: prev.size !== "auto" }));
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -62,8 +65,8 @@ export function AutoSize({ axis, children, className, style, duration = 0.3 }: A
       className={className}
       initial={false}
       animate={axis === "height" ? { height: size } : { width: size }}
-      transition={reduce ? { duration: 0 } : { duration, ease: EASE }}
-      onAnimationStart={() => setAnimating(true)}
+      transition={reduce || !glide ? { duration: 0 } : { duration, ease: EASE }}
+      onAnimationStart={() => setAnimating(glide)}
       onAnimationComplete={() => setAnimating(false)}
       style={{ ...style, ...(inline ? { display: "inline-block" } : null), overflow: animating ? "hidden" : "visible" }}
     >
