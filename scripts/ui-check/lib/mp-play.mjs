@@ -206,7 +206,7 @@ export async function playDuel(pair, adapter, { script = 'win' } = {}) {
         const rejected = await p.page.waitForFunction((name) => [...document.querySelectorAll('.stage-inner .om .om-notice')].some((n) => n.textContent.includes(`${name} doesn't fit`)), m.name, { timeout: 8000 }).then(() => true, () => false);
         if (!rejected) p.audit.violation('turn-reject', { selector: '.om-notice', measured: `no "${m.name} doesn't fit that square." notice after the miss`, expected: 'the refused move is explained (turnReject → warn notice)' });
         else {
-          // In play the notice bar sits in the stage's bottom band (OnlineMatch NoticeBar, .om-notice--play): it must not hide the turn label or the clock while it shows.
+          // In play the notice sits under the stage in the flow (OnlineMatch NoticeSlot, MP-18): it must not hide the turn label or the clock while it shows.
           const cover = await p.page.evaluate(() => {
             const n = [...document.querySelectorAll('.stage-inner .om .om-notice')].pop();
             const r = (el) => (el ? el.getBoundingClientRect() : null);

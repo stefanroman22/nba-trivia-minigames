@@ -76,7 +76,7 @@ test('[MP-RES-01] the host leaves a 1v1 mid-game → the joiner sees "Match ende
     expect(await waitState(p, 'playing')).toBe('playing');
     expect(await text(L(p.page, 'multiplayer.stageTitleChip'))).toBe('ONLINE 1V1');
   });
-  // The in-play notice covers the exit line by design (Multiplayer.css .om-notice--play) and leaves after 3.2 s: scan
+  // The in-play notice sits under the stage in the flow (OnlineMatch NoticeSlot, MP-18) and leaves after 3.2 s: scan
   // the resting screen, once it has gone. A notice that never leaves, or an Exit game that stays covered, fails here.
   await expect(host.page.locator(NOTICE), 'the "reconnected." notice leaves by itself').toHaveCount(0, { timeout: 6000 });
   await expect(L(host.page, 'multiplayer.exitGameLink')).toBeVisible();

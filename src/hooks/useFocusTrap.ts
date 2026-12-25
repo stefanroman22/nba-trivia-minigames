@@ -70,7 +70,7 @@ export function useFocusTrap(
           ?.focus();
         return;
       }
-      prevFocus?.focus?.();
+      prevFocus?.focus?.({ preventScroll: true });
     };
   }, [ref, onClose, active, lockScroll]);
 }
