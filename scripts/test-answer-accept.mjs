@@ -1,6 +1,6 @@
 // Node test for the "a correct answer is never judged wrong" rules: the namesake pick (Who Are Ya, Contexto),
 // Name the Logo's team spellings, Starting Five's slot decision, Guess the Award Winner by player id and Career Path via
-// the shared name lookup.
+// the shared name lookup. Also what counts as a repeated guess (Starting Five, NBA Grid, Wordle).
 //   npm run test:answer-accept      (node --experimental-strip-types; Node >= 22.6)
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -15,7 +15,8 @@ register("data:text/javascript," + encodeURIComponent(`
 const { buildNameLookup, pickGuessId } = await import("../src/utils/questions.ts");
 const { matchAnswer, nameKey, sameName } = await import("../src/utils/answerMatch.ts");
 const { nbaTeams, teamAnswerAliases } = await import("../src/constants/nbaTeams.ts");
-const { foundAgain, lineupSlots, placeGuess } = await import("../src/utils/startingFive.ts");
+const { foundAgain, judgeGuess, lineupSlots, placeGuess } = await import("../src/utils/startingFive.ts");
+const { cellGuessKey, guessKey, wordTried } = await import("../src/utils/repeatGuess.ts");
 const { acceptedAnswers, idsHitWinner } = await import("../src/utils/awardSeasons.ts");
 
 const NAMES = [
@@ -185,6 +186,50 @@ test("Starting Five: retyping a starter already found, on any card, is 'Already 
   assert.equal(foundAgain("Tim Hardaway", found, KNOWN), null, "the father is another real player: still a wrong guess");
   assert.equal(foundAgain("Dwyane Wade", found, KNOWN), null);
   assert.equal(foundAgain("Kyle Lowry", {}, KNOWN), null, "nothing found yet");
+});
+
+test("Starting Five: a wrong name typed again, on any card, is a repeat, never a second lost life", () => {
+  const tried = new Set();
+  const judge = (posKey, typed) => judgeGuess(LINEUP, posKey, typed, {}, tried, KNOWN);
+  const first = judge("PG", "Nikola Jokić");
+  assert.deepEqual(first, { kind: "wrong", key: guessKey("Nikola Jokić") });
+  tried.add(first.key);
+  assert.deepEqual(judge("PG", "Nikola Jokić"), { kind: "repeat" }, "the same card");
+  assert.deepEqual(judge("C", "Nikola Jokić"), { kind: "repeat" }, "another card");
+  assert.deepEqual(judge("SF", "nikola jokic"), { kind: "repeat" }, "case and accents ignored");
+  assert.equal(judge("PG", "Dwyane Wade").kind, "wrong", "a different wrong player is not a repeat");
+});
+
+test("Starting Five: a found or right starter is judged before the tried names", () => {
+  const found = { PG: "Kyle Lowry" };
+  assert.deepEqual(judgeGuess(LINEUP, "SG", "Kyle Lowry", found, new Set([guessKey("Kyle Lowry")]), KNOWN),
+    { kind: "found-again", name: "Kyle Lowry" });
+  // Typed before the names list loaded ("Bobby Portis" for "Bobby Portis Jr.") it was wrong; later it must score.
+  const lineup = [{ name: "Bobby Portis Jr.", position: "F" }];
+  const early = judgeGuess(lineup, "PF", "Bobby Portis", {}, new Set(), null);
+  assert.equal(early.kind, "wrong");
+  assert.deepEqual(judgeGuess(lineup, "PF", "Bobby Portis", {}, new Set([early.key]), KNOWN),
+    { kind: "correct", slot: "PF", name: "Bobby Portis Jr." });
+});
+
+test("Starting Five: a name with a suffix is not a repeat of the name without it", () => {
+  const without = LINEUP.filter((p) => p.name !== "Tim Hardaway Jr.");
+  const tried = new Set([guessKey("Tim Hardaway")]);
+  assert.equal(judgeGuess(without, "SF", "Tim Hardaway Jr.", {}, tried, KNOWN).kind, "wrong");
+});
+
+test("NBA Grid: a repeat is the same player on the same cell", () => {
+  assert.equal(cellGuessKey("0-1", "Nikola Jokić"), cellGuessKey("0-1", "nikola jokic"), "case and accents ignored");
+  assert.notEqual(cellGuessKey("0-1", "Nikola Jokić"), cellGuessKey("1-0", "Nikola Jokić"), "another cell");
+  assert.notEqual(cellGuessKey("0-1", "Nikola Jokić"), cellGuessKey("0-1", "Dwyane Wade"), "another player");
+});
+
+test("Wordle: a word already submitted is tried", () => {
+  const rows = ["CURRY", null, null];
+  assert.ok(wordTried("CURRY", rows));
+  assert.ok(wordTried("curry", rows), "case ignored");
+  assert.ok(!wordTried("JAMES", rows));
+  assert.ok(!wordTried("CURRY", [null, null, null]), "an empty board");
 });
 
 test("Tic-Tac-Toe solo: a cell takes the player the typed name means, the fitting unused namesake first", () => {

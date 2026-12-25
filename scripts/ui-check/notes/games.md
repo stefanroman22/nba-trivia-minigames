@@ -321,7 +321,7 @@ fallback; misses are fixed non-solution strings (no dictionary), even guesses ty
 on-screen keys. Contexto = the question payload (`secret` + whole `ranking`) captured; misses are players ranked ~20/80/400/5
 whose `resolveIds(name)` is exactly `[their id]` (never a namesake). The secret is typed (name or alias) when `pickGuessId(resolveIds(text), secret id)` is the secret, so a duplicate name resolves to the target. Tic-Tac-Toe = payload `valid[9][ids]` matched to the board by its criteria
 labels; a one-player-per-cell matching (augmenting paths) over names the game claims for that cell (the app's rule: the first id of `resolveIds(name)` that is in `valid[cell]` and unused, else the first id); a miss outside `valid[cell]` needs no id of its name in `valid[cell]`; misses: outside `valid[cell]` ("doesn't fit"),
-synthetic name ("Not in our player index"), a solved player reused ("already used"). All answers came from captured data.
+synthetic name ("Not in our player pool"), a solved player reused ("already used"). All answers came from captured data.
 
 Wordle gate/throttle: the daily gate is per account OR per device id (`WordlePlay` union in `wordle_daily.has_played_today`; id =
 localStorage `nba-mg:wordle-device-id`, fresh per browser context). The throttle `wordle-play` 20/h is a DRF UserRateThrottle: per

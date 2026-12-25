@@ -2,6 +2,7 @@
 // can test them: which card each starter fills at the reveal, and where a typed name goes.
 import type { StartingFivePlayer } from "../types/types";
 import { sameName } from "./answerMatch";
+import { guessKey } from "./repeatGuess";
 
 // Which cards each position family may fill, in reveal order. The board only
 // renders a 2-guard/2-forward/1-center lineup, which is why the pool is
@@ -76,4 +77,32 @@ export function placeGuess(
     if (slot) return { slot, name: p.name };
   }
   return null;
+}
+
+export type GuessVerdict =
+  | { kind: "correct"; slot: string; name: string }
+  | { kind: "found-again"; name: string }
+  | { kind: "repeat" }
+  | { kind: "wrong"; key: string }; // key = guessKey(typed); the renderer adds it to the tried set
+
+/**
+ * What a name typed on card `posKey` means. The order is fixed: a new starter, then an already-found one, then a
+ * wrong name already in `tried` (on any card, no life lost), else wrong. `tried` comes last on purpose: a name
+ * judged wrong before `knownKeys` loaded can be right afterwards and must still score.
+ */
+export function judgeGuess(
+  starting5: StartingFivePlayer[],
+  posKey: string,
+  typed: string,
+  found: Record<string, string>,
+  tried: ReadonlySet<string>,
+  knownKeys?: ReadonlySet<string> | null,
+): GuessVerdict {
+  const placed = placeGuess(starting5, posKey, typed, found, knownKeys);
+  if (placed) return { kind: "correct", ...placed };
+  const again = foundAgain(typed, found, knownKeys);
+  if (again !== null) return { kind: "found-again", name: again };
+  const key = guessKey(typed);
+  if (tried.has(key)) return { kind: "repeat" };
+  return { kind: "wrong", key };
 }

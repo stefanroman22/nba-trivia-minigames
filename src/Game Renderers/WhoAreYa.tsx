@@ -15,11 +15,14 @@ import { useNames } from "../hooks/useNames";
 import { buildNameLookup, pickGuessId } from "../utils/questions";
 import { normalizeAnswer } from "../utils/answerMatch";
 import { WHO_ARE_YA_MAX, whoAreYaScore } from "../utils/gameScoring";
+import { buildFeedback, currentTeam, type ChipState, type ChipVal, type FeedbackRow, type WayaPlayer } from "../utils/whoAreYa";
 import { guessShareText } from "../utils/shareResult";
 import { useShareButton } from "../hooks/useShareButton";
-import type { PlayerIndexEntry, PlayerTeamStint, OnGameEnd, WhoAreYaQuestion, NamesEntry } from "../types/types";
+import type { PlayerIndexEntry, OnGameEnd, WhoAreYaQuestion, NamesEntry } from "../types/types";
 import type { AnswerReview } from "../types/review";
 import "../styles/WhoAreYa.css";
+
+export type { ChipState, ChipVal, FeedbackRow } from "../utils/whoAreYa";
 
 export interface WhoAreYaProps {
   gameInfo: (WhoAreYaQuestion | PlayerIndexEntry)[];
@@ -30,11 +33,6 @@ export interface WhoAreYaProps {
   onTurnAction?: (a: unknown) => void;
   multiplayer?: boolean;
 }
-
-/** A player as this game compares him. The data can lack a position (the names list and the
- *  question payload both carry `null` for a few dozen players) and a guessed player can lack a
- *  team, so both are read as possibly missing and shown as "—", never guessed at. */
-type WayaPlayer = Omit<PlayerIndexEntry, "position"> & { position: PlayerIndexEntry["position"] | null };
 
 // A guessed player only ever needs to be compared via person_id/full_name/aliases/
 // position/birth_year/jersey/draft/current-team-abbr (buildFeedback, below) — the
@@ -66,110 +64,6 @@ function guessedPlayerAsEntry(entry: NamesEntry): WayaPlayer {
 const MAX_GUESSES = 8;
 /** blur(px) after 0..7 wrong guesses; index clamps at the end. */
 const BLUR_STEPS = [26, 20, 15, 11, 8, 5, 2, 0];
-
-/** Franchise abbr -> conference/division (current NBA alignment). */
-const TEAM_META: Record<string, { conference: "East" | "West"; division: string }> = {
-  BOS: { conference: "East", division: "Atlantic" },
-  BKN: { conference: "East", division: "Atlantic" },
-  NYK: { conference: "East", division: "Atlantic" },
-  PHI: { conference: "East", division: "Atlantic" },
-  TOR: { conference: "East", division: "Atlantic" },
-  CHI: { conference: "East", division: "Central" },
-  CLE: { conference: "East", division: "Central" },
-  DET: { conference: "East", division: "Central" },
-  IND: { conference: "East", division: "Central" },
-  MIL: { conference: "East", division: "Central" },
-  ATL: { conference: "East", division: "Southeast" },
-  CHA: { conference: "East", division: "Southeast" },
-  MIA: { conference: "East", division: "Southeast" },
-  ORL: { conference: "East", division: "Southeast" },
-  WAS: { conference: "East", division: "Southeast" },
-  DEN: { conference: "West", division: "Northwest" },
-  MIN: { conference: "West", division: "Northwest" },
-  OKC: { conference: "West", division: "Northwest" },
-  POR: { conference: "West", division: "Northwest" },
-  UTA: { conference: "West", division: "Northwest" },
-  GSW: { conference: "West", division: "Pacific" },
-  LAC: { conference: "West", division: "Pacific" },
-  LAL: { conference: "West", division: "Pacific" },
-  PHX: { conference: "West", division: "Pacific" },
-  SAC: { conference: "West", division: "Pacific" },
-  DAL: { conference: "West", division: "Southwest" },
-  HOU: { conference: "West", division: "Southwest" },
-  MEM: { conference: "West", division: "Southwest" },
-  NOP: { conference: "West", division: "Southwest" },
-  SAS: { conference: "West", division: "Southwest" },
-};
-
-export type ChipState = "hit" | "close" | "miss" | "na";
-export interface ChipVal { text: string; state: ChipState; arrow?: "up" | "down" }
-export interface FeedbackRow {
-  key: string;          // person_id — stable list key
-  name: string;
-  correct: boolean;
-  conf: ChipVal; div: ChipVal; team: ChipVal;
-  pos: ChipVal; age: ChipVal; jersey: ChipVal; draft: ChipVal;
-}
-
-/** Current team = stint with the greatest start_year (contract: last stint); null with no stint. */
-const currentTeam = (p: WayaPlayer): PlayerTeamStint | null =>
-  p.teams.length ? p.teams.reduce((a, b) => (b.start_year >= a.start_year ? b : a), p.teams[0]) : null;
-
-const posFamily = (pos: PlayerIndexEntry["position"]) => new Set(pos.split("-"));
-const familiesOverlap = (a: PlayerIndexEntry["position"], b: PlayerIndexEntry["position"]) =>
-  [...posFamily(a)].some((x) => posFamily(b).has(x));
-
-const THIS_YEAR = new Date().getFullYear();
-const ageOf = (p: WayaPlayer) => (p.birth_year == null ? null : THIS_YEAR - p.birth_year);
-
-/** Numeric chip: exact=hit, |diff|<=closeWithin=close, arrow points toward the mystery value. */
-function numChip(guessVal: number | null, mysteryVal: number | null, closeWithin: number): ChipVal {
-  if (guessVal == null || mysteryVal == null) {
-    return { text: guessVal == null ? "—" : String(guessVal), state: "na" };
-  }
-  const diff = mysteryVal - guessVal;
-  if (diff === 0) return { text: String(guessVal), state: "hit" };
-  return {
-    text: String(guessVal),
-    state: Math.abs(diff) <= closeWithin ? "close" : "miss",
-    arrow: diff > 0 ? "up" : "down",
-  };
-}
-
-function buildFeedback(guess: WayaPlayer, mystery: WayaPlayer): FeedbackRow {
-  const g = currentTeam(guess);
-  const m = currentTeam(mystery);
-  const gMeta = g ? TEAM_META[g.abbr] : undefined;
-  const mMeta = m ? TEAM_META[m.abbr] : undefined;
-  const confState: ChipState =
-    !gMeta || !mMeta ? "na" : gMeta.conference === mMeta.conference ? "hit" : "miss";
-  const divState: ChipState =
-    !gMeta || !mMeta ? "na" : gMeta.division === mMeta.division ? "hit" : "miss";
-  // A missing position on either side cannot be compared: "na", like a missing age or number.
-  const posState: ChipState =
-    guess.position == null || mystery.position == null ? "na"
-    : guess.position === mystery.position ? "hit"
-    : familiesOverlap(guess.position, mystery.position) ? "close" : "miss";
-
-  let draftChip: ChipVal;
-  if (guess.draft == null && mystery.draft == null) draftChip = { text: "Undrafted", state: "hit" };
-  else if (guess.draft == null || mystery.draft == null)
-    draftChip = { text: guess.draft == null ? "Undrafted" : String(guess.draft.year), state: "miss" };
-  else draftChip = numChip(guess.draft.year, mystery.draft.year, 3);
-
-  return {
-    key: String(guess.person_id),
-    name: guess.full_name,
-    correct: guess.person_id === mystery.person_id,
-    conf: { text: gMeta?.conference ?? "—", state: confState },
-    div: { text: gMeta?.division ?? "—", state: divState },
-    team: !g || !m ? { text: g?.abbr ?? "—", state: "na" } : { text: g.abbr, state: g.abbr === m.abbr ? "hit" : "miss" },
-    pos: { text: guess.position ?? "—", state: posState },
-    age: numChip(ageOf(guess), ageOf(mystery), 2),
-    jersey: numChip(guess.jersey, mystery.jersey, 5),
-    draft: draftChip,
-  };
-}
 
 interface GuessEntry { question_id: string; answer: string; correct: boolean; elapsed_ms: number }
 
@@ -215,7 +109,7 @@ function mysterySub(mystery: WayaPlayer): string {
   ].filter(Boolean).join(" · ");
 }
 
-function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) {
+function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplayer }: WhoAreYaProps) {
   const [mystery, setMystery] = useState<WayaPlayer | null>(null);
   const [rows, setRows] = useState<FeedbackRow[]>([]);
   const [wrongCount, setWrongCount] = useState(0);
@@ -256,9 +150,8 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) 
   /** Ends in place after the loader beat (Rule 7.3); solo points are never lost to an early exit. */
   const endAfterBeat = (score: number, didWin: boolean, review: AnswerReview) => {
     const end = () => onGameEnd?.(score, { inPlace: true, review });
-    // Solo only (the shell passes onClose; an online match does not): online, leaving
-    // the match or the host's restart must not submit a round that is gone.
-    pendingEndRef.current = onClose ? end : null;
+    // Solo only: online, leaving the match or the host's restart must not submit a round that is gone.
+    pendingEndRef.current = multiplayer ? null : end;
     setBottomPhase("loader");
     later(() => {
       pendingEndRef.current = null;
@@ -396,9 +289,8 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) 
   const blurPx = finished ? 0 : BLUR_STEPS[Math.min(wrongCount, BLUR_STEPS.length - 1)];
   const suggestions = lookup?.suggestions ?? [];
   const guessesLeft = MAX_GUESSES - wrongCount;
-  // Spoiler-free share (solo only: the shell passes onClose; an online match does not): how many
-  // guesses it took, never a name or a clue.
-  const onShare = endState && onClose
+  // Spoiler-free share (solo only): how many guesses it took, never a name or a clue.
+  const onShare = endState && !multiplayer
     ? () => share(guessShareText({ game: "who-are-ya", wrong: wrongCount, won: endState.won, cap: MAX_GUESSES }))
     : undefined;
 

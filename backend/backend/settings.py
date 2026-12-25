@@ -116,6 +116,12 @@ elif os.environ.get("DATABASE_URL"):
             "BACKEND": "django.core.cache.backends.db.DatabaseCache",
             "LOCATION": "django_cache_table",
             "TIMEOUT": 60 * 60 * 24,  # 24h
+            # Over this many rows Django drops the expired ones, then the lowest third by key: live throttle
+            # counters, the sign-in limits among them. One address can hold 242 for an hour by rotating device ids
+            # (120 devices + 1 ceiling, per daily game), so Django's default of 300 let one address reset them.
+            # 20,000 takes ~80 such addresses at once. Not higher: every cache write counts the whole table,
+            # and expired rows stay in it until the limit is passed.
+            "OPTIONS": {"MAX_ENTRIES": 20_000},
         }
     }
 else:
@@ -197,6 +203,10 @@ REST_FRAMEWORK = {
         # One real play needs exactly 1/day; this only bounds abuse probing.
         "wordle-play": "20/hour",
         "contexto-play": "20/hour",
+        # Per IP, guests who send a device id only (they are keyed by device above, and pick that id): room
+        # for 120 devices behind one school or carrier address an hour, while rotating ids still stops there.
+        "wordle-play-guest-ip": "120/hour",
+        "contexto-play-guest-ip": "120/hour",
         # Typing-triggered search; generous for a real person, useless for scraping.
         "user-search": "120/hour",
         # Sending requests / blocking — a handful per session is genuine use.

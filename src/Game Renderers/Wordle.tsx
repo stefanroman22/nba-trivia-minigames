@@ -10,6 +10,7 @@ import { gradeGuess, shareResult, wordleShareText } from '../utils/shareResult';
 import type { OnGameEnd } from '../types/types';
 import { WORDLE_MAX_GUESSES as MAX_GUESSES, wordlePoints } from '../utils/gameScoring';
 import { clearDailyBoard, updateDailyGuesses } from '../utils/dailyResume';
+import { wordTried } from '../utils/repeatGuess';
 
 const WORD_LENGTH = 5;
 // Row reveal timing — keep in sync with Wordle.css `--reveal-step` / `--flip-dur`.
@@ -92,6 +93,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
   const [submitted, setSubmitted] = useState<boolean[]>(() =>
     Array.from({ length: MAX_GUESSES }, (_, i) => i < restored.length));
   const [feedback, setFeedback] = useState<{ text: string; color: string } | null>(null);
+  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lockedRef = useRef(false);
   const [bottomPhase, setBottomPhase] = useState<EndSequencePhase>("input");
   const [endState, setEndState] = useState<{ score: number; won: boolean; played: string[] } | null>(null);
@@ -111,11 +113,19 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
     end?.();
   };
 
+  // One timer for the popup: whatever is set next cancels it, so it can never hide a newer message.
+  const showFeedback = useCallback((next: { text: string; color: string } | null, hideAfterMs?: number) => {
+    if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    setFeedback(next);
+    feedbackTimerRef.current = hideAfterMs ? setTimeout(() => setFeedback(null), hideAfterMs) : null;
+  }, []);
+
   // Unmount (Close game before the end lands): no stale timer fires for an abandoned game, and a
   // result already decided is handed over once. endTimerRef always holds whichever end step is still pending.
   useEffect(() => () => {
     if (endTimerRef.current) clearTimeout(endTimerRef.current);
     if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
+    if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
     flushPendingEnd();
     guessLog.flush();
   }, [guessLog]);
@@ -163,6 +173,15 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
     const firstNullIndex = guesses.findIndex((g) => g === null);
     if (firstNullIndex === -1) return;
 
+    // A word already on the board costs nothing: no row, no log entry, no saved guess (Rule 6.0).
+    if (wordTried(currentGuess, guesses)) {
+      showFeedback({ text: "Already tried", color: "var(--muted)" }, 1500);
+      setCurrentGuess('');
+      return;
+    }
+    // An accepted guess takes an "Already tried" down, so it cannot outlive play (Rule 6.4).
+    showFeedback(null);
+
     const nextGuesses = [...guesses];
     nextGuesses[firstNullIndex] = currentGuess;
     setGuesses(nextGuesses);
@@ -185,7 +204,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
     if (day) updateDailyGuesses("wordle", day, played);
     if (solved) {
       const points = wordlePoints(firstNullIndex, !!multiplayer);
-      setFeedback({ text: `Correct! +${points}`, color: "var(--good)" });
+      showFeedback({ text: `Correct! +${points}`, color: "var(--good)" });
       endGame(points, true, played);
     } else if (firstNullIndex === MAX_GUESSES - 1) {
       // No popup: the answer stays on screen in the status label once the game ends.
@@ -193,7 +212,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
     }
 
     setCurrentGuess('');
-  }, [currentGuess, guesses, solution, endGame, guessLog, multiplayer, day]);
+  }, [currentGuess, guesses, solution, endGame, guessLog, multiplayer, day, showFeedback]);
 
   // Central key handler — drives both the on-screen keyboard and physical keys.
   const handleKey = useCallback((key: string) => {

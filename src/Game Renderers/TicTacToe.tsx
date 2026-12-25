@@ -344,7 +344,7 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
     const id = ids.find((x) => question.valid[selectedCell].includes(x) && !usedIdsRef.current.has(x)) ?? ids[0] ?? null;
     if (id === null) {
       guessLogRef.current.push({ question_id: qid, answer: normalizeAnswer(raw), correct: false, elapsed_ms: elapsed });
-      flashPopup("Not in our player index", "var(--muted)");
+      flashPopup("Not in our player pool", "var(--muted)");
       return;
     }
     const displayName = lookup!.nameOf(id) ?? raw;
@@ -409,7 +409,7 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
     const p = id !== null ? lookup!.getEntry(id) : null;
     setGuess("");
     if (!p) {
-      flashPopup("Not in our player index", "var(--muted)");
+      flashPopup("Not in our player pool", "var(--muted)");
       return;
     }
     if (stealMode && occupant && normalizeAnswer(occupant.playerName) === normalizeAnswer(p.full_name)) {

@@ -1,7 +1,7 @@
 // Adapter: NBA Tic-Tac-Toe, solo (src/Game Renderers/TicTacToe.tsx). A 3×3 board with team rows × criteria columns:
 // pick a cell, name a player who fits both its row and its column. 30 points per cell plus a 30 board-clear bonus
 // (300 for the board), each player usable once, a 180 s clock. Right → `Correct! +30` (the ninth cell
-// `Board cleared! +300`), a player who does not fit → `<Name> doesn't fit` (bad), an unknown name → `Not in our player index` (muted), a reused player →
+// `Board cleared! +300`), a player who does not fit → `<Name> doesn't fit` (bad), an unknown name → `Not in our player pool` (muted), a reused player →
 // `<Name> already used` (muted). Nothing costs a life: the game ends on a full board or when the clock hits 0
 // (`Time!`, bad). Ends in place with NO loader (Career Path split): the final board stays (unsolved cells are revealed
 // one by one), the ScoreLine sits in the status row, Play again / Close game in the action slot.
@@ -13,7 +13,7 @@
 // (TicTacToe.tsx handleSoloSubmit) over the captured autocomplete list, resolveIds then the namesake who fits the cell
 // and is unused (two Eddie Johnsons: the one who fits wins). Fallback: fiber — TicTacToe props `gameInfo[0]`. No
 // matching of nine → noTruth(). Misses: a player outside `valid[cell]` whose name means no player who fits it ("doesn't
-// fit"), a synthetic name ("Not in our player index"), a solved player in another cell whose name claims only him
+// fit"), a synthetic name ("Not in our player pool"), a solved player in another cell whose name claims only him
 // ("already used"): all guaranteed by the data, never guessed.
 import { L } from '../lib/pagemap.mjs';
 import { answerFrom, capNames, fiberRound, lookupIds, noTruth, shellIsOver, syntheticNames } from './helpers.mjs';
@@ -27,7 +27,7 @@ const MISS_KINDS = ['fit', 'index', 'used'];
 /**
  * TicTacToe.tsx handleSoloSubmit: the id a typed name claims in a cell, from its resolveIds `ids` (lookupIds): the
  * namesake who fits the cell (`valid`) and is not used yet, else the first one ("doesn't fit" / "already used"), else
- * null ("Not in our player index"). The relay (turnGames.js) picks the same id for a claim that fits and is free.
+ * null ("Not in our player pool"). The relay (turnGames.js) picks the same id for a claim that fits and is free.
  */
 const claimOf = (ids, valid, used) => ids.find((x) => valid.includes(x) && !used.has(x)) ?? ids[0] ?? null;
 
@@ -85,7 +85,7 @@ export default {
     // (turn, record, colours) → problems. meta: { kind: 'right' | 'last' | 'fit' | 'index' | 'used', name }.
     copy: (t, r, colors) => {
       const k = t.meta && t.meta.kind;
-      const want = { right: ['Correct! +30', colors.good], last: ['Board cleared! +300', colors.good], fit: [`${t.meta && t.meta.name} doesn't fit`, colors.bad], index: ['Not in our player index', colors.muted], used: [`${t.meta && t.meta.name} already used`, colors.muted] }[k];
+      const want = { right: ['Correct! +30', colors.good], last: ['Board cleared! +300', colors.good], fit: [`${t.meta && t.meta.name} doesn't fit`, colors.bad], index: ['Not in our player pool', colors.muted], used: [`${t.meta && t.meta.name} already used`, colors.muted] }[k];
       if (!want) return [`unknown turn kind ${k}`];
       const problems = [];
       if (r.text !== want[0]) problems.push(`"${r.text}" instead of "${want[0]}"`);
@@ -96,7 +96,7 @@ export default {
   scenarios: {
     perfect: true, // nine valid players, one per cell → Board cleared! 300
     wrong: 'a wrong name costs nothing and nothing else can lose: the game ends only on a full board or the clock, so misses are driven inside `timeout` (a miss of each kind) and `partial`',
-    partial: true, // two misses ("doesn't fit", "Not in our player index"), then the whole board → 300
+    partial: true, // two misses ("doesn't fit", "Not in our player pool"), then the whole board → 300
     timeout: true, // two cells solved, one miss of each kind, then the clock runs out (page.clock) → Time! with 60
     giveup: 'Tic-Tac-Toe has no give-up control (only Close game, which abandons without an end state)',
     'daily-lock': 'not a daily game (any number of plays per day)',
@@ -197,7 +197,7 @@ export default {
         while (Date.now() < over && !(await shellIsOver(page))) await sleep(100);
       }
     } else {
-      const want = kind === 'fit' ? `${display} doesn't fit` : kind === 'index' ? 'Not in our player index' : `${display} already used`;
+      const want = kind === 'fit' ? `${display} doesn't fit` : kind === 'index' ? 'Not in our player pool' : `${display} already used`;
       const until = Date.now() + 5000;
       while (Date.now() < until && (await popup(page))?.text !== want) await sleep(80);
     }

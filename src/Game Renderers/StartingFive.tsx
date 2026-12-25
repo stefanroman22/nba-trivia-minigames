@@ -10,7 +10,7 @@ import TeamBadge from "../components/ui/TeamBadge";
 import PlayerPhoto from "../components/ui/PlayerPhoto";
 import { preloadPhotosByName, usePersonIdByName } from "../utils/playerPhotos";
 import { fetchWholePool } from "../utils/pool";
-import { foundAgain, lineupSlots, placeGuess } from "../utils/startingFive";
+import { judgeGuess, lineupSlots } from "../utils/startingFive";
 import { nameKey } from "../utils/answerMatch";
 import { createGuessLogger } from "../utils/guessLog";
 import { boardShareText } from "../utils/shareResult";
@@ -77,6 +77,10 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
   const knownKeys = useMemo(() => (allPlayers.length ? new Set(allPlayers.map(nameKey)) : null), [allPlayers]);
   const [numberLifes, setNumberLifes] = useState(3);
   const [popUpInfo, setPopUpInfo] = useState({ Text: "", Color: "" });
+  const [popKey, setPopKey] = useState(0);
+  const popTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Wrong names already typed this lineup, on any card: a repeat costs nothing.
+  const triedRef = useRef<Set<string>>(new Set());
   const reduce = useReducedMotion();
   const { shareLabel, share } = useShareButton();
   // Every guess, sent to the guess log on game end / unmount; timed from when the lineup is shown.
@@ -85,10 +89,25 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
   // Set the moment the game starts ending (the last life or the fifth starter): every input after
   // that is ignored, so the game ends exactly once and the score shown is the score awarded.
   const endedRef = useRef(false);
-  // Every pending step (popup hide, reveal, end), cleared on unmount so a closed game never reports a
-  // result twice (an already decided solo run is handed over once by flushPendingEnd instead).
+  // Every pending step (reveal, end; the popup hides on popTimerRef), cleared on unmount so a closed game never
+  // reports a result twice (an already decided solo run is handed over once by flushPendingEnd instead).
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const later = (fn: () => void, ms: number) => { timersRef.current.push(setTimeout(fn, ms)); };
+  const clearTimers = () => {
+    timersRef.current.forEach(clearTimeout);
+    timersRef.current = [];
+    if (popTimerRef.current) clearTimeout(popTimerRef.current);
+    popTimerRef.current = null;
+  };
+
+  const flashPopup = (text: string, color: string) => {
+    setPopUpInfo({ Text: text, Color: color });
+    setPopKey((k) => k + 1); // every answer enters again (Rule 6.1)
+    setShowPointsAnimation(true);
+    // One hide timer: a newer answer restarts the window instead of being hidden by the older timer.
+    if (popTimerRef.current) clearTimeout(popTimerRef.current);
+    popTimerRef.current = setTimeout(() => setShowPointsAnimation(false), 1500);
+  };
 
   // The decided result while the end beat runs (loader, reveal stagger): leaving in that window
   // (Close game) still hands the points to the shell (flushPendingEnd, on unmount).
@@ -101,7 +120,7 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
   };
 
   useEffect(() => () => {
-    timersRef.current.forEach(clearTimeout);
+    clearTimers();
     flushPendingEnd();
     guessLog.flush();
   }, [guessLog]);
@@ -121,8 +140,8 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
 
   // Fresh state whenever a new lineup loads (e.g. play-again).
   useEffect(() => {
-    timersRef.current.forEach(clearTimeout);
-    timersRef.current = [];
+    clearTimers();
+    triedRef.current = new Set();
     pendingEndRef.current = null;
     endedRef.current = false;
     setGuesses({});
@@ -130,6 +149,7 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
     setLostReveal({});
     setEndState(null);
     setBottomPhase("input");
+    setShowPointsAnimation(false);
     setNumberLifes(3);
     setScore(0);
     startRef.current = Date.now();
@@ -159,13 +179,12 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
 
     // Any starter still to find is right: on his own family's card he fills it, on another card he goes
     // to his card at the reveal (the typed card's input is cleared below).
-    const match = placeGuess(currentGame.starting_5, posKey, playerName, correctGuesses, knownKeys);
+    const verdict = judgeGuess(currentGame.starting_5, posKey, playerName, correctGuesses, triedRef.current, knownKeys);
 
-    // A starter already found, typed again on any card: neutral, and it keeps the life (Rule 6.0).
-    if (!match && foundAgain(playerName, correctGuesses, knownKeys)) {
-      setPopUpInfo({ Text: "Already found", Color: "var(--muted)" });
-      setShowPointsAnimation(true);
-      later(() => setShowPointsAnimation(false), 1500);
+    // A starter already found, or a wrong name already tried, typed again on any card: neutral, and it
+    // keeps the life (Rule 6.0).
+    if (verdict.kind === "found-again" || verdict.kind === "repeat") {
+      flashPopup(verdict.kind === "repeat" ? "Already tried" : "Already found", "var(--muted)");
       setGuesses((prev) => ({ ...prev, [posKey]: "" }));
       return;
     }
@@ -173,24 +192,22 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
     guessLog.add({
       question_id: currentGame.game_id,
       answer: playerName.trim(),
-      correct: !!match,
+      correct: verdict.kind === "correct",
       elapsed_ms: Date.now() - startRef.current,
     });
 
-    if (match) {
-      setCorrectGuesses((prev) => ({ ...prev, [match.slot]: match.name }));
+    if (verdict.kind === "correct") {
+      setCorrectGuesses((prev) => ({ ...prev, [verdict.slot]: verdict.name }));
       setScore((prev) => prev + pointsPerCorrect);
-      setPopUpInfo({ Text: `Correct! +${pointsPerCorrect}`, Color: "var(--good)" });
-      setShowPointsAnimation(true);
+      flashPopup(`Correct! +${pointsPerCorrect}`, "var(--good)");
 
       if (Object.keys(correctGuesses).length + 1 === 5) {
         endedRef.current = true;
         guessLog.flush();
-        later(() => setShowPointsAnimation(false), 1500);
         // Win → in-place (Rule 7.3): the completed lineup stays in view while the
         // bottom slot runs loader → score.
         setBottomPhase("loader");
-        const found = { ...correctGuesses, [match.slot]: match.name };
+        const found = { ...correctGuesses, [verdict.slot]: verdict.name };
         const end = () => onGameEnd?.(maxPoints, { inPlace: true, review: reviewOf(found, found) });
         // Solo only (the shell passes onClose; an online match does not): online, leaving
         // the match or the host's restart must not submit a round that is gone.
@@ -201,10 +218,9 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
           setEndState({ score: maxPoints, won: true });
           setBottomPhase("score");
         }, 1500);
-      } else {
-        later(() => setShowPointsAnimation(false), 1500);
       }
     } else {
+      triedRef.current.add(verdict.key);
       const newLifes = numberLifes - 1;
       setNumberLifes(newLifes);
 
@@ -244,9 +260,7 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
           setBottomPhase("score");
         }, finishedAt);
       } else {
-        setPopUpInfo({ Text: "Not in this lineup", Color: "var(--bad)" });
-        setShowPointsAnimation(true);
-        later(() => setShowPointsAnimation(false), 1500);
+        flashPopup("Not in this lineup", "var(--bad)");
       }
     }
 
@@ -413,7 +427,7 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
         )}
       </GameFrame.Action>
 
-      <SubmitGuessPopup show={showPointsAnimation} text={popUpInfo.Text} color={popUpInfo.Color} />
+      <SubmitGuessPopup show={showPointsAnimation} text={popUpInfo.Text} color={popUpInfo.Color} popKey={popKey} />
     </GameFrame>
   );
 }

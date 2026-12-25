@@ -191,7 +191,7 @@ export default function HeatmapGame({ gameInfo, onGameEnd, onPlayAgain, onClose 
       failsRef.current[id] = (failsRef.current[id] || 0) + 1;
       guessLogRef.current.push({ question_id: `${board.qid}:${id}`, answer: normalized, correct: false, elapsed_ms: elapsed });
       if (failsRef.current[id] >= 2) setHintFor(id);
-      flashPopup("Not an NBA player we know", "var(--bad)");
+      flashPopup("Not in our player pool", "var(--bad)");
       return;
     }
 

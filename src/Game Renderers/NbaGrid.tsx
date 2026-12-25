@@ -12,6 +12,7 @@ import { longestPart } from "../utils/nameFit";
 import { fetchWholePool } from "../utils/pool";
 import { playerMatches } from "../utils/criteria";
 import { matchAnswer, normalizeAnswer } from "../utils/answerMatch";
+import { cellGuessKey } from "../utils/repeatGuess";
 import type { AnswerReview } from "../types/review";
 import type { Criterion, GridConfig, OnGameEnd, PlayerIndexEntry } from "../types/types";
 import "../styles/NbaGrid.css";
@@ -72,6 +73,7 @@ export default function NbaGrid({ gameInfo, onGameEnd, onPlayAgain, onClose }: N
   const [reloadKey, setReloadKey] = useState(0);
 
   const usedNamesRef = useRef<Set<string>>(new Set());
+  const triedRef = useRef<Set<string>>(new Set()); // wrong picks, per cell
   const solvedRef = useRef<Record<string, CellState>>({});
   const guessLogRef = useRef<GuessEntry[]>([]);
   const startRef = useRef(Date.now());
@@ -161,6 +163,7 @@ export default function NbaGrid({ gameInfo, onGameEnd, onPlayAgain, onClose }: N
     pendingEndRef.current = null;
     overRef.current = false;
     usedNamesRef.current = new Set();
+    triedRef.current = new Set();
     guessLogRef.current = [];
     startRef.current = Date.now();
     if (playersRef.current.length > 0) setPhase(configRef.current ? "playing" : "empty");
@@ -274,13 +277,18 @@ export default function NbaGrid({ gameInfo, onGameEnd, onPlayAgain, onClose }: N
 
     const matched = resolveEntry(raw);
     if (!matched) {
-      flash("No player by that name", "var(--muted)"); // typo: costs nothing
+      flash("Not in our player pool", "var(--muted)"); // typo: costs nothing
       return;
     }
 
     const norm = normalizeAnswer(matched.full_name);
     if (usedNamesRef.current.has(norm)) {
       flash("Already used on this grid", "var(--muted)"); // costs nothing
+      return;
+    }
+    const tried = cellGuessKey(key, matched.full_name);
+    if (triedRef.current.has(tried)) {
+      flash("Already tried", "var(--muted)"); // same wrong pick on this cell: costs nothing
       return;
     }
 
@@ -308,6 +316,7 @@ export default function NbaGrid({ gameInfo, onGameEnd, onPlayAgain, onClose }: N
     }
 
     // Wrong real player burns one guess; the cell stays open.
+    triedRef.current.add(tried);
     const left = guessesLeft - 1;
     setGuessesLeft(left);
     flash("Doesn't fit that cell", "var(--bad)");
