@@ -43,7 +43,10 @@ async function plan(argv) {
     if (s?.mode === 'small') {
       const { narrow, universeOf } = await import('../release-select/lib/select.mjs');
       const all = universeOf();
-      lanes = narrowed(LANES, (patterns) => narrow(patterns, s, all));
+      const tests = { ui: listTests('ui'), logic: listTests('logic') };
+      // An id is not run at every size: a lane left without a test is no machine.
+      lanes = narrowed(LANES, (patterns) => narrow(patterns, s, all)).filter((l) => ['ui', 'logic'].some((k) => tests[k].some((t) => inLane(l, k, t))));
+      if (!lanes.length) throw new Error('the selection left no test to run');
       full = false;
       scope = `Only what the changes can touch: ${s.reasons[0].text}.`;
     } else scope = `Every check: ${s?.reasons?.[0]?.text || 'what the changes touch could not be worked out'}.`;
