@@ -445,7 +445,7 @@ shared parts scroll the page for every game, all through `src/utils/bringIntoVie
 | Moment | Brought into the band | Owner |
 |---|---|---|
 | Play / Play again | the stage, for the loader | `MiniGame.tsx` |
-| the game mounts | the whole game (`.playing-wrap`); too tall: the answer row and its message line at the band's bottom; no row: its top | `GameFrame` |
+| the game mounts | the whole game (`.playing-wrap`; online `.om-stage--play`, with the timer and opponents: if only those don't fit, from the game's top); too tall: the answer row and its message line at the band's bottom; no row: its top | `GameFrame` |
 | a message shows | the message line | `SubmitGuessPopup` |
 | the result shows | the whole game if it fits, else the score panel with its buttons | `EndSequence` |
 | the field gets focus on touch, the keyboard opens | the field, with room for its list | `AutocompleteInput` |

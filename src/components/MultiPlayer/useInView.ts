@@ -117,10 +117,13 @@ function cardTarget(card: HTMLElement, glide: Element | null, from: number, keep
 function hintTarget(card: HTMLElement, glide: Element | null, from: number): number {
   const hint = card.querySelector<HTMLElement>(".mp-hint");
   if (!hint) return from;
-  const top = layoutTop(hint) + stageGlideLeft(card.closest(".game-grid"));
+  // Beside the stage (desktop) the card doesn't move with the stage's glide, as in cardTarget.
+  const beside = isDesktop();
+  const top = layoutTop(hint) + (beside ? 0 : stageGlideLeft(card.closest(".game-grid")));
   const above = top < from + NAV_H - 1;
   if (!above && top + hint.offsetHeight <= from + viewHeight() + 1) return from;
-  return cardTarget(card, glide, above ? 0 : from, true);
+  // Stacked and above the screen: seen from the card's top, or a card that doesn't fit would keep its end up there.
+  return cardTarget(card, glide, above && !beside ? layoutTop(card) - NAV_H - ROOM : from, true);
 }
 
 /** For a room that was just collapsed: up, so the slim card ends just above the bottom of the screen and the game
@@ -303,7 +306,7 @@ export function useCardInView(
   useEffect(() => {
     const card = cardRef.current;
     const glide = card?.querySelector(".mp-glide");
-    // On desktop the card is sticky beside the stage: it stays on screen by itself.
+    // Not on desktop: the sticky card stays on screen there, and a view that opens brings its message along (above).
     if (!hint || !card || !glide || isDesktop()) return;
     stopSteer.current = steerCard(running, hintRef, card, glide, running.current ?? { target: (from) => from });
   }, [cardRef, hint]);

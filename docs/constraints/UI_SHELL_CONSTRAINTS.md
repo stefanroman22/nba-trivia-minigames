@@ -619,7 +619,8 @@ section opening, a form step, a lobby filling, a chip whose label changes — mu
 new size. Reuse the shared primitives, never hand-roll one:
 
 - **Height:** wrap the changing part in `AutoHeight` (`src/components/motion/AutoHeight.tsx`): it
-  measures the content (ResizeObserver) and animates the box's height, clips only while moving
+  measures the content (ResizeObserver) and animates the box's height (the first size is set at once,
+  without a glide; only a change glides), clips only while moving
   (focus rings and popovers are never cut off at rest), and is instant under reduced motion. Put it
   around the `AnimatePresence` of UI-22, not on the swapped child. Used by the landing profile card
   (Profile / Friends and the Friends sub-tabs), the game page's Multiplayer card and the game `Stage`

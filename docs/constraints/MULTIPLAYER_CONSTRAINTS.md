@@ -464,8 +464,9 @@ else in online play belongs to `src/components/MultiPlayer/useInView.ts`.
 
 - **Stage** (`useStageInView`, called once by `OnlineMatch.tsx`): each new screen (`phase` + game id:
   searching, intro, waiting, results, ended, and the first mount after a reload or reconnect)
-  is brought into view. Not `playing`: there Rule 4.9 shows the whole game, or its answer row when the game is
-  taller than the screen, and a steer to the stage's top would pull that row off the screen again. Already fully visible under the 64px nav: nothing moves. Title and stage fit:
+  is brought into view. Not `playing`: there Rule 4.9 shows the game with its timer, opponents and way out
+  (`.om-stage--play`); if only those make it too tall, the whole game from its top; if the game itself is
+  taller than the screen, its answer row. A steer to the stage's top would pull that row off the screen again. Already fully visible under the 64px nav: nothing moves. Title and stage fit:
   the title goes just under the nav. They don't: the stage's top goes 16px under it. From 1200px up it
   acts only when the stage's top is hidden above the nav.
 - **Notice** (same hook, during a round too, when it comes in): one that is below the screen 600 ms after it appears (once the swaps inside the stage
@@ -478,7 +479,8 @@ else in online play belongs to `src/components/MultiPlayer/useInView.ts`.
   card that doesn't fit gets its top under the nav. When it grows (a seat added) its actions stay in view
   if they were in view before. When the room is collapsed ("Hide") the page glides up, so the slim card ends
   just above the bottom of the screen with the game over it, never past the stage's title.
-- **Message in the card** (same hook, `.mp-hint`): text that appears there while it is out of view brings the
+- **Message in the card** (same hook, `.mp-hint`; below 1200px only: from there up a message never moves the
+  page by itself, the sticky card stays on screen): text that appears there while it is out of view brings the
   card's end into view, but only when it answers the player: a search that just ended ("No opponent found" or an
   error, after Play 1v1 had moved the page up to the stage), a blocked press in the card, or anything while the
   open lobby or the code entry shows. A notice during a solo run, with the room collapsed, or "+N pts" leaves the
@@ -504,14 +506,14 @@ useStageInView(omRef, inMatch ? `${mp.phase}:${mp.game?.id ?? ""}` : null, mp.ph
 
 ## Rule MP-18: A match's notices sit in the flow under the stage; nothing overlays the game or the result
 
-`NoticeSlot` in `OnlineMatch.tsx` is the one place a match notice shows, for every phase and every kind
+`NoticeSlot` in `OnlineMatch.tsx` is where a notice shows while a match screen is up, in every phase and of every kind
 (`.om-notice` with `is-info` / `is-warn` / `is-error`). It follows the `AnimatePresence` of the stage, inside
 an `AutoHeight` that holds the gap above the notice too: empty, it has no height; filled, only the card's
 bottom edge glides (UI-23). The screen above it has its own `AutoHeight` (`.om-body`), so a notice rides along when
 one screen replaces another; 0.9 s after that it follows its content without a glide of its own (`is-settled`). A notice that replaces another swaps its text in the same box (UI-21), which glides
 to the new line count. Long texts wrap. The error's X fades in room that is always kept for it. Errors are
-`role="alert"` and stay until their X; the rest are `role="status"` and clear themselves. The one exception is "+N pts" (`.om-points`): it sits inside the card's top-right corner,
-above the headline, and takes no taps; below 820px it is only "+N pts". What takes the player back to the room or the
+`role="alert"` and stay until their X; the rest are `role="status"` and clear themselves. Two notices show elsewhere. "+N pts" (`.om-points`) sits inside the card's top-right corner,
+above the headline, and takes no taps; below 820px it is only "+N pts". And what takes the player back to the room or the
 idle screen ("The host ended the match.") shows in the Multiplayer card only (`.mp-hint`, once its new view is in).
 
 The Multiplayer card follows the match in one `SwapText` each. Friend room: "Private match in progress.",

@@ -93,14 +93,18 @@ const messageLine = (scope: Element) => scope.querySelector(".feedback-slot, .fe
 /**
  * A game just mounted (start, Play again, an online round): show all of it when it fits the band. When it does not,
  * the answer row with its message line ends at the band's bottom; a game without an answer row shows its top.
+ * An online round counts with what stands under it (timer, opponents, the way out). When only that makes it too
+ * tall, it shows from the game's top: the whole game, and as much of the rest as the band takes.
  */
 export function bringGameIntoView(frame: Element): () => void {
-  const game = frame.closest(".playing-wrap") ?? frame;
+  const round = frame.closest(".om-stage--play");
+  const game = round ?? frame.closest(".playing-wrap") ?? frame;
   return whenSettled(game, () => {
     const band = visibleBand();
     const box = game.getBoundingClientRect();
     const row = frame.querySelector(".gf-inputrow");
-    if (box.height <= band.bottom - band.top || !row) return bringIntoView(box);
+    const whole = round ? frame.getBoundingClientRect() : box;
+    if (whole.height <= band.bottom - band.top || !row) return bringIntoView(box);
     const rowBox = row.getBoundingClientRect();
     const line = messageLine(game)?.getBoundingClientRect();
     scrollByY(Math.max(rowBox.bottom, line?.bottom ?? 0) - (band.bottom - TIGHT));
@@ -115,7 +119,7 @@ export function bringEndIntoView(panel: Element): () => void {
   return whenSettled(panel, () => {
     const band = visibleBand();
     const box = panel.getBoundingClientRect();
-    const game = panel.closest(".playing-wrap")?.getBoundingClientRect() ?? box;
+    const game = panel.closest(".playing-wrap, .om-stage--play")?.getBoundingClientRect() ?? box;
     if (game.height <= band.bottom - band.top) return bringIntoView(game);
     const shown = box.top >= band.top && box.bottom <= band.bottom;
     // Shown with room to spare under the game while the board is cut above: scrolled too far, come back up.
