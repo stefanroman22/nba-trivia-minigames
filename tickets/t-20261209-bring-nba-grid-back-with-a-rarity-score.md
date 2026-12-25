@@ -1,7 +1,7 @@
 ---
 id: "t-20261209-bring-nba-grid-back-with-a-rarity-score"
 title: "Bring NBA Grid back with a rarity score"
-status: "In progress"
+status: "QA"
 priority: "P2"
 category: "frontend"
 difficulty: ""
@@ -10,11 +10,11 @@ source: "marketing proposal P-06"
 needsOwner: false
 paused: false
 attempts: 0
-branch: ""
-commit: ""
+branch: "team/bring-nba-grid-back-with-a"
+commit: "93504e1480f8dd9bd6657a85de2b50dcb71952b3"
 model: "opus · medium"
 createdAt: "2026-12-09T01:09:31.173Z"
-updatedAt: "2026-12-25T01:10:55.160Z"
+updatedAt: "2026-12-25T02:38:42.252Z"
 doneAt: ""
 ---
 ## Goal

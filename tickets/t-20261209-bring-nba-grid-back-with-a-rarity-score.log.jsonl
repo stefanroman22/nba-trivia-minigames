@@ -1,2 +1,3 @@
 {"at":"2026-12-22T07:36:53.870Z","by":"owner","kind":"decision","text":"","decision":"approved","note":"Go ahead"}
 {"at":"2026-12-25T01:10:55.160Z","by":"pipeline","kind":"claim","text":"started · opus · medium"}
+{"at":"2026-12-25T02:38:42.252Z","by":"pipeline","kind":"ship","text":"✅ on dev (93504e1) — check https://nba-minigames-git-dev-stefanromanpers-5412s-projects.vercel.app","commit":"93504e1480f8dd9bd6657a85de2b50dcb71952b3","target":"dev"}
