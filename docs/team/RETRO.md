@@ -139,3 +139,10 @@ FAIL UIC-20261025-0128-001 — check MP-MATCH-01 @ mp@pairA: console `console.er
 - Failed: merge conflict in docs/DEPLOYMENT.md. dev moved since the hold (fd7b3aaca removed the retired question workflows and edited the same doc).
 - Suggested next step: redo the held change on current dev (take dev's docs/DEPLOYMENT.md, re-apply the freshness row), then add the backup Monday cron (for example 30 12 * * 1).
 - Last error: CONFLICT (content): Merge conflict in docs/DEPLOYMENT.md
+
+# Post-mortem: Run the game-data freshness check weekly and the live logic probes twice a day
+- Tried: the held-card resume again (second attempt): rebase of review/run-the-game-data-freshness onto dev, before adding the backup cron he asked for.
+- Failed: the same one-file conflict in docs/DEPLOYMENT.md. dev deleted the retired question workflows and reworded the row above the freshness row; the held commit still carries the old row.
+- Suggested next step: build the held change again on current dev (keep dev's docs/DEPLOYMENT.md, re-apply only the freshness row) and add the backup Monday cron (for example 30 12 * * 1). A plain retry conflicts again while the ticket still points at the held branch.
+- Last error: CONFLICT (content): Merge conflict in docs/DEPLOYMENT.md
+- Triage (same run): retry once, rebuilt fresh from dev; the ticket's held branch field was cleared so the retry does not rebase the old branch again.
