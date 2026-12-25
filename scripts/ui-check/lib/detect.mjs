@@ -385,10 +385,14 @@ export function layoutScan({ scope = null, ignore = [], rules = null, touch = fa
     // What a finger really gets of an area enlarged by ::before / ::after: from the centre outwards, as far as the point
     // still belongs to the target. A neighbour on top or a parent that cuts it off ends it there. null: not all on the
     // screen (or under a bar that stays in place), so it cannot be tried; then the drawn area counts.
-    const reach = (t, tw, th) => {
+    const reach = (t, tw, th, scrolled = false) => {
+      // What a scrolling parent hides of it right now comes into view by scrolling; still hidden after that, it is cut off.
+      const boxes = [];
+      for (let p = t.el.parentElement; p && p !== document.body; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflow)) boxes.push(p.getBoundingClientRect());
       const [x, y] = centre(t.r);
       const mine = (px, py) => {
         if (px < 0 || py < 0 || px >= innerWidth || py >= innerHeight) return null;
+        if (!scrolled && boxes.some((b) => px < b.left || px > b.right || py < b.top || py > b.bottom)) return null;
         const hit = document.elementFromPoint(px, py);
         if (!hit) return null; // below what a phone shows of the page
         if (t.el.contains(hit) || (t.el.labels && [...t.el.labels].some((l) => l.contains(hit)))) return true;
@@ -409,7 +413,7 @@ export function layoutScan({ scope = null, ignore = [], rules = null, touch = fa
       const at = [[document.scrollingElement, document.scrollingElement.scrollLeft, document.scrollingElement.scrollTop]];
       for (let p = t.el.parentElement; p; p = p.parentElement) if (p.scrollHeight > p.clientHeight || p.scrollWidth > p.clientWidth) at.push([p, p.scrollLeft, p.scrollTop]);
       t.el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
-      const got = reach({ el: t.el, r: boxOf(t.el) }, tw, th);
+      const got = reach({ el: t.el, r: boxOf(t.el) }, tw, th, true);
       for (const [p, left, top] of at) p.scrollTo({ left, top, behavior: 'instant' });
       return got;
     };

@@ -19,7 +19,10 @@ export const CONSISTENCY_EXCEPTIONS = [
 export const EVERY_GAME = ['idle: title size', 'idle: Play label', 'playing: title size', 'playing: status row left text size', 'playing: status row right text size', 'playing: exit label',
   'wrong: message text size', 'end: kind of end screen', 'end: buttons', 'end: how the points are written'];
 /** { game, part, why }: a part the game does not have by design. */
-export const WITHOUT_PART = [];
+export const WITHOUT_PART = [
+  { game: 'wordle', part: 'wrong: message text size', why: 'the colours of the tiles are the answer to a wrong word' },
+  { game: 'who-would-win', part: 'wrong: message text size', why: 'a vote cannot be wrong; a miss here is Skip' },
+];
 
 /** "Correct! +20" → "+N": how a right answer's message writes its points; null when it names none. */
 export const pointsIn = (text) => { const m = /\+\d.*$/.exec(String(text || '').trim()); return m ? m[0].replace(/\d[\d.,]*/g, 'N') : null; };

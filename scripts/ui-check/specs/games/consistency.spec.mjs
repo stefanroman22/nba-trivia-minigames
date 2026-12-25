@@ -33,6 +33,7 @@ test.describe(() => {
           await page.goto(g.path, { waitUntil: 'domcontentloaded' });
           await page.waitForSelector('.stage-col .idle', { timeout: 20_000 });
           await page.evaluate(() => document.fonts.ready);
+          await page.waitForFunction(() => /\S/.test((document.querySelector('.stage-col .idle button.btn-primary') || {}).innerText || ''), null, { timeout: 8000 }).catch(() => {}); // a daily game first asks whether today's is played
           await measure('idle');
           await startGame(page);
           if (adapter.ready) await adapter.ready(page);
