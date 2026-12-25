@@ -38,6 +38,12 @@ test('[ST-WALK] a walk down the page finds what a sticky part covers, text throu
   expect(rulesOf(await float('left:30px;bottom:18px'))).toContain('sticky-cover');
   expect(await float('right:0;bottom:18px;width:12px')).toEqual([]);
   await page.evaluate(() => document.querySelector('#fab').remove());
+  // The bar's background may sit on its ::before: a see-through one is still found, a blurred one is fine, half a bar is not.
+  const layer = async (css) => { await page.evaluate((css) => { document.querySelector('#layer')?.remove(); const s = document.createElement('style'); s.id = 'layer'; s.textContent = `BAR{background:none!important} BAR::before{content:"";position:absolute;inset:0;z-index:-1;${css}}`.replaceAll('BAR', '[data-bar]'); document.head.append(s); }, css); return rulesOf(await audit.scrollCover()).filter((r) => r === 'see-through-bar'); };
+  await page.evaluate((sel) => document.querySelector(sel).setAttribute('data-bar', ''), bad.find((v) => v.rule === 'see-through-bar').selector);
+  expect(await layer('background:rgb(0 0 0 / .8)')).toEqual(['see-through-bar']);
+  expect(await layer('background:rgb(0 0 0 / .8);backdrop-filter:blur(12px)')).toEqual([]);
+  expect(await layer('backdrop-filter:blur(12px);bottom:50%')).toEqual(['see-through-bar']);
   // Walking in steps of 80% of the screen misses it: that is how the rail over the Multiplayer card got through.
   expect(rulesOf(await audit.scrollCover({ step: 2000 }))).not.toContain('sticky-cover');
 

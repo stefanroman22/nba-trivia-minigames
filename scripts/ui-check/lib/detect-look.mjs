@@ -291,7 +291,8 @@ export function lookScan({ scope = null, ignore = [], rules = null } = {}) {
     }
   }
 
-  // word-broken: a word split over two lines with no hyphen.
+  // word-broken: a word split over two lines with no hyphen. A web address or file name (30 characters or more without a
+  // space) that is wider than its line can't break anywhere else; the longest user name has 20.
   if (want('word-broken')) {
     const seen = new Set();
     for (const t of texts) {
@@ -299,6 +300,8 @@ export function lookScan({ scope = null, ignore = [], rules = null } = {}) {
       seen.add(t.node);
       const s = t.node.nodeValue, range = document.createRange();
       for (const m of s.matchAll(/[\p{Script=Latin}\d'’]{3,}/gu)) {
+        const run = s.slice(0, m.index).match(/\S*$/)[0].length + s.slice(m.index).match(/^\S*/)[0].length;
+        if (run >= 30) continue;
         range.setStart(t.node, m.index); range.setEnd(t.node, m.index + m[0].length);
         const tops = [...range.getClientRects()].filter((q) => q.width > 0.5).map((q) => q.top);
         if (tops.length > 1 && Math.max(...tops) - Math.min(...tops) > 4) { add('word-broken', t.el, `"${m[0]}" is split over two lines`, 'a line breaks between words', null, t.el.getBoundingClientRect()); break; }
@@ -336,8 +339,11 @@ export async function scrollCover({ step = 80, ignore = [], max = 160 } = {}) {
       if (cs.position !== 'sticky' && cs.position !== 'fixed') continue;
       const b = bar.getBoundingClientRect();
       if (b.top > 1 || b.width < vw * 0.8 || b.height > vh * 0.4 || b.height < 20 || !isShown(bar)) continue;
-      const a = alphaOf(cs.backgroundColor);
-      const blur = cs.backdropFilter && cs.backdropFilter !== 'none';
+      // The bar's own background, or one drawn on a ::before / ::after that spans the whole bar.
+      const layers = [cs, ...['::before', '::after'].map((q) => getComputedStyle(bar, q)).filter((q) => q.content !== 'none' && q.position === 'absolute' && q.display !== 'none'
+        && parseFloat(q.width) >= b.width - 2 && parseFloat(q.height) >= b.height - 4 && parseFloat(q.opacity) > 0.9)];
+      const a = Math.max(...layers.map((q) => alphaOf(q.backgroundColor)));
+      const blur = layers.some((q) => q.backdropFilter && q.backdropFilter !== 'none');
       if (a >= 0.94 || blur || cs.backgroundImage !== 'none' && a === 0) continue;
       const under = texts.find((t) => !bar.contains(t.el) && t.r.top < b.bottom - 4 && t.r.bottom > b.top + 4 && !ignored(t.el));
       const key = `bar|${cssPath(bar)}`;

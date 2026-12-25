@@ -1,16 +1,20 @@
 // Online play as a person sees it, on every pair and on the look pairs (E: 320 px phone + phone sideways, F: the two
 // tablets): after each change of state, what the player needs next is on the screen, and each screen is laid out well.
 import { test, expect, L } from '../../lib/fixtures.mjs';
-import { nextNeeds, realUserAgent } from '../../lib/game-driver.mjs';
+import { nextNeeds, realUserAgent, scanLongest } from '../../lib/game-driver.mjs';
 import { gameById } from '../../lib/guest.mjs';
 import { adapterFor } from '../../games/index.mjs';
-import { both, checkResults, createRoom, finishBoth, joinRoom, layoutBoth, openPair, releasePair, reviewRoundTrip, shotBoth, startRoom } from '../../lib/mp.mjs';
+import { both, checkResults, createRoom, finishBoth, joinRoom, layoutBoth, openPair, releasePair, reviewRoundTrip, shotBoth, waitState } from '../../lib/mp.mjs';
 import { onlineNeeds, playBoth } from '../../lib/mp-play.mjs';
 
 test.use({ userAgent: realUserAgent });
 test.afterEach(async () => { await releasePair(); });
 
 const CARD = 'aside.game-aside ';
+
+/** The longest user names the sign-up form accepts (20 letters), on both players of a screen for a moment. */
+const longNames = (selector) => ['Basketball_Fanatic20', 'TripleDoubleMachine1'].map((text, nth) => ({ selector, text, nth }));
+const LONG = { seats: longNames(`${CARD}.fp-seat-name`), cards: longNames('.stage-inner .om-pc-name') };
 
 test('[MP-LOOK-01] friend room from code to results: what each player needs next is on the screen, every screen laid out well', async ({ mp }) => {
   test.setTimeout(300_000);
@@ -32,9 +36,16 @@ test('[MP-LOOK-01] friend room from code to results: what each player needs next
   await layoutBoth(pair);
   await both(pair, (p) => p.audit.scrollCover());
   await shotBoth(pair, 'lobby');
+  await both(pair, (p) => scanLongest(p.audit, LONG.seats, 'aside.game-aside'));
 
-  await startRoom(pair);
+  await L(host.page, 'multiplayer.startBtn').click();
+  pair.type = 'friend';
   await both(pair, async (p) => {
+    // "Match found" stays for a few seconds: scan it with long names once its cards are in.
+    await waitState(p, 'intro');
+    await p.page.waitForTimeout(500);
+    await scanLongest(p.audit, LONG.cards, '.stage-inner');
+    await waitState(p, 'playing', 30_000);
     await expect(L(p.page, 'multiplayer.gameRoot')).toBeVisible({ timeout: 30_000 });
     await p.page.waitForTimeout(900);
     await p.audit.inView('when the match starts', onlineNeeds(nextNeeds(adapter)));
@@ -55,6 +66,7 @@ test('[MP-LOOK-01] friend room from code to results: what each player needs next
   await checkResults(pair, { host: { outcome: 'win', score: h.expected }, joiner: { outcome: 'loss', score: j.expected } });
   await layoutBoth(pair);
   await shotBoth(pair, 'results');
+  await both(pair, (p) => scanLongest(p.audit, LONG.cards, '.stage-inner'));
   await reviewRoundTrip(host, h.expected);
   await finishBoth(pair);
 });

@@ -362,10 +362,10 @@ export async function scanPlaying(audit, adapter) {
   if (adapter.longest) await scanLongest(audit, adapter.longest, 'section.stage-col');
 }
 
-/** The layout scan of `scope` with other texts in it for a moment: `longest` is [{ selector, text }]. */
+/** The layout scan of `scope` with other texts in it for a moment: `longest` is [{ selector, text, nth = 0 }]. */
 export async function scanLongest(audit, longest, scope) {
-  const swap = (list) => audit.page.evaluate((items) => items.map(({ selector, text }) => {
-    const el = [...document.querySelectorAll(selector)].find((e) => e.getClientRects().length);
+  const swap = (list) => audit.page.evaluate((items) => items.map(({ selector, text, nth = 0 }) => {
+    const el = [...document.querySelectorAll(selector)].filter((e) => e.getClientRects().length)[nth];
     if (!el) return null;
     const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     let best = null;
