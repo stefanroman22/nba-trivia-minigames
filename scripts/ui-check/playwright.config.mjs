@@ -55,6 +55,9 @@ export default defineConfig({
   use: {
     channel: pickChannel(),
     headless: true,
+    // Letters as wide as on a phone. Without it Chromium on Linux fits them to whole pixels, up to 3% wider (a GitHub machine
+    // did, 2026-12-25), and a line that fits every player's screen "overflows".
+    launchOptions: { args: ['--font-render-hinting=none'] },
     trace: 'off',
     screenshot: 'off',
     video: 'off',
