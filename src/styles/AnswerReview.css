@@ -147,16 +147,31 @@
 .ar .cp-stat { font-size: 10.5px; white-space: nowrap; }
 
 /* Guess chips (Career Path, Wordle-style lists). */
-.ar-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Every row is filled from edge to edge for any number of guesses, so the last one never stands alone (UI-34):
+   two a row on phones, the odd last one across; from 640px three a row, four left over as two and two. */
+.ar-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .ar-chip {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  justify-content: center;
+  min-width: 0;
   padding: 4px 10px;
   border: 1px solid var(--line2);
-  border-radius: 999px;
+  border-radius: 14px;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
   font-size: 12px;
   font-weight: 600;
   color: var(--muted);
+}
+@media (max-width: 639px) { .ar-chip:nth-child(odd):last-child { grid-column: 1 / -1; } }
+.ar-chip:only-child { justify-self: start; }
+@media (min-width: 640px) {
+  .ar-chips { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .ar-chip { grid-column: span 2; }
+  .ar-chip:nth-child(3n + 1):is(:nth-last-child(2), :nth-last-child(4)),
+  .ar-chip:nth-child(3n + 1):is(:nth-last-child(2), :nth-last-child(4)) ~ .ar-chip { grid-column: span 3; }
 }
 .ar-chip.is-good { border-color: var(--good); color: var(--good); background: var(--good-soft); }
 

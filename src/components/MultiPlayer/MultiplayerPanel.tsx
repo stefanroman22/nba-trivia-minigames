@@ -45,6 +45,8 @@ export default function MultiplayerPanel({
   const inLobby = mp.phase === "lobby";
   const online = mp.phase !== "idle" && !inLobby;
   const showFriend = friendMode || inLobby;
+  // The view the card really shows: it runs behind `showFriend` while the other one fades out.
+  const [friendShown, setFriendShown] = useState(showFriend);
   // Below the desktop layout the open room can collapse to a slim overview, so the game stays in view.
   const [collapsed, setCollapsed] = useState(false);
   // Reset on the way in as well: Hide can still be tapped while it fades out after the room closed.
@@ -123,7 +125,7 @@ export default function MultiplayerPanel({
 
       {/* Glides to each state's height (choice -> code/lobby -> match) instead of snapping. */}
       <AutoHeight className="mp-glide">
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="wait" onExitComplete={() => setFriendShown(showFriend)}>
         {showFriend ? (
           <motion.div key="friend" {...swap} className="mp-friend">
             {game && (
@@ -171,9 +173,10 @@ export default function MultiplayerPanel({
       </AnimatePresence>
       {/* One message slot under either view: the blocked-press hint, otherwise anything that went
           wrong before a match (session expired, server unreachable, already in a match). These used
-          to show only inside a live match, so a failed Play 1v1 looked like nothing happened. */}
+          to show only inside a live match, so a failed Play 1v1 looked like nothing happened. It comes in
+          under the view it belongs to: during the swap it would jump to the new view's end. */}
       <AnimatePresence initial={false}>
-        {message && (
+        {message && friendShown === showFriend && (
           <motion.p key="mp-hint" className="fp-sub mp-hint" role="status" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
             <SwapText>{message}</SwapText>
           </motion.p>

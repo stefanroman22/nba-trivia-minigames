@@ -365,6 +365,10 @@
 
 /* ---- MultiplayerPanel: the "Play 1v1" choice vs. FriendPlay's own flow ---- */
 .mp-panel { gap: 12px; }
+/* The card's height glide reaches 11px over its content on every side: while it clips, the back arrow in the corner
+   keeps its whole 44px tap area (24px drawn, FriendPlay.css) and a focus ring stays whole. */
+.mp-glide { margin: -11px; }
+.mp-glide > div { padding: 11px; }
 .mp-choice, .mp-friend { display: flex; flex-direction: column; gap: 10px; align-items: center; }
 /* "Close or finish current game first." under the choice buttons, shown on a blocked press. */
 .mp-hint { margin: 0; font-size: 12.5px; text-align: center; }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 
-// Bringing online play into view (MP-17): the stage when a new screen of a match begins, the Multiplayer
+// Bringing online play into view (MP-17): the stage when a new screen of a match begins (the round's own board is
+// GameFrame's, src/utils/bringIntoView.ts), the Multiplayer
 // card when a room, the code entry or a message in it opens, and a notice under the stage. The
 // screens swap and glide to their height after the state change, so the page is steered for a short while
 // instead of scrolled once.
@@ -98,15 +99,17 @@ function noticeTarget(om: HTMLElement, from: number, urgent: boolean): number {
 
 /** Where the page should be for the Multiplayer card. `keepEnd`: a card that doesn't fit shows its end (the actions), not its top. */
 function cardTarget(card: HTMLElement, glide: Element | null, from: number, keepEnd: boolean): number {
-  // Stacked, the card also moves with whatever the stage above it still has to glide.
-  const top = layoutTop(card) + stageGlideLeft(card.closest(".game-grid"));
+  // Stacked, the card also moves with whatever the stage above it still has to glide. Beside the stage (desktop) it
+  // is sticky, so it only needs the page when that is scrolled past the end of its column: then up to its top.
+  const beside = isDesktop();
+  const top = layoutTop(card) + (beside ? 0 : stageGlideLeft(card.closest(".game-grid")));
   const bottom = top + card.offsetHeight + glideLeft(glide);
   const view = viewHeight();
-  if (top >= from + NAV_H - 1 && bottom <= from + view + 1) return from;
+  if (top >= from + NAV_H - 1 && (beside || bottom <= from + view + 1)) return from;
   const spare = view - NAV_H - (bottom - top);
   const room = Math.min(ROOM, Math.max(0, spare / 2));
   const endShown = bottom + room - view;
-  if (spare < 0) return withFocusedField(card, keepEnd ? Math.max(from, endShown) : top - NAV_H);
+  if (spare < 0) return withFocusedField(card, keepEnd && !beside ? Math.max(from, endShown) : top - NAV_H);
   return withFocusedField(card, Math.min(Math.max(from, endShown), top - NAV_H - room));
 }
 
@@ -201,9 +204,12 @@ function steer(target: (from: number, age: number) => number, onEnd?: (by?: Even
  * Brings the online stage into view whenever `stage` changes to a new screen (null = none), first mount
  * included, and a `notice` under it when it appears below the screen (null = none; `urgent`: an error, shown even
  * if the stage's first line has to go, but only as it appears: left open, it doesn't pull the next screens down).
- * `omRef` is the `.om` box.
+ * `omRef` is the `.om` box. `board`: this screen is the round itself, which `GameFrame` brings into view (Rule 4.9:
+ * the answer row before the board's top), so here only a notice that comes in during it moves the page.
  */
-export function useStageInView(omRef: RefObject<HTMLElement | null>, stage: string | null, notice: string | null, urgent: boolean) {
+export function useStageInView(
+  omRef: RefObject<HTMLElement | null>, stage: string | null, board: boolean, notice: string | null, urgent: boolean,
+) {
   const seen = useRef<string | null>(null);
   const seenNotice = useRef<string | null>(null);
   const settling = useRef(false); // `stage` is still being brought into view
@@ -211,18 +217,19 @@ export function useStageInView(omRef: RefObject<HTMLElement | null>, stage: stri
   useEffect(() => {
     const om = omRef.current;
     const shell = om?.closest<HTMLElement>(".stage-shell");
-    if (seen.current !== stage) settling.current = true;
+    if (seen.current !== stage) settling.current = !board;
     seen.current = stage;
-    const mustShow = urgent && seenNotice.current !== notice;
+    const newNotice = seenNotice.current !== notice;
+    const mustShow = urgent && newNotice;
     seenNotice.current = notice;
-    if (!stage || !om || !shell || (!settling.current && !notice)) return;
+    if (!stage || !om || !shell || (!settling.current && !(board ? newNotice && notice : notice))) return;
     // One steer for both, so they never pull against each other.
     const withStage = settling.current;
     return steer((from, age) => {
       const y = withStage ? stageTarget(shell, from) : from;
       return notice && age >= NOTICE_WAIT_MS ? noticeTarget(om, y, mustShow) : y;
     }, () => { settling.current = false; });
-  }, [omRef, stage, notice, urgent]);
+  }, [omRef, stage, board, notice, urgent]);
 }
 
 interface CardSteer { target: (from: number) => number; onEnd?: (by?: Event) => void }
@@ -240,8 +247,9 @@ function steerCard(
 }
 
 /**
- * Below the desktop layout, where the card sits under the game: brings it into view when `view` opens (null =
- * nothing to show), then keeps its actions in view when it grows (a seat added) if they were in view before.
+ * Brings the card into view when `view` opens (null = nothing to show); on desktop, where it is sticky beside the
+ * stage, only when its top is under the nav. Below the desktop layout, where it sits under the game, it then keeps
+ * its actions in view when it grows (a seat added) if they were in view before.
  * "slim", the collapsed room, brings the game above it back into view instead. `hint` is the message at the card's
  * end, when it answers the player (null = none, or one that should leave the page alone): it is brought into view.
  */
@@ -261,7 +269,7 @@ export function useCardInView(
 
     let followUntil = 0;
     const start = (keepEnd: boolean) => {
-      if (isDesktop()) return;
+      if (isDesktop() && view === "slim") return;
       stopSteer.current = steerCard(running, hintRef, card, glide, {
         target: (from) => (view === "slim" ? slimTarget(card, glide, from) : cardTarget(card, glide, from, keepEnd)),
         onEnd: (by) => {

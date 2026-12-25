@@ -249,11 +249,14 @@
 }
 .om-btn:active { transform: scale(0.97); }
 .om-btn--primary { background: var(--brand); color: #201005; box-shadow: 0 10px 24px -10px var(--brand); }
-.om-btn--primary:hover { filter: brightness(1.06); }
+@media (hover: hover) { .om-btn--primary:hover { filter: brightness(1.06); } }
+.om-btn--primary:active { filter: brightness(1.06); }
 .om-btn--secondary { background: transparent; border-color: var(--brand); color: var(--brand); }
-.om-btn--secondary:hover { background: var(--brand-soft); }
+@media (hover: hover) { .om-btn--secondary:hover { background: var(--brand-soft); } }
+.om-btn--secondary:active { background: var(--brand-soft); }
 .om-btn--ghost { background: transparent; color: var(--muted); border-color: var(--line2); }
-.om-btn--ghost:hover { color: var(--text); border-color: var(--line); }
+@media (hover: hover) { .om-btn--ghost:hover { color: var(--text); border-color: var(--line); } }
+.om-btn--ghost:active { color: var(--text); border-color: var(--line); }
 
 /* The quiet links while a round is on (the after-play screens show the same actions as pills, below).
    Hit area: the box is --om-exit-h tall (24px; 44px on touch) around a text line of --om-exit-line. The extra
@@ -281,7 +284,8 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.om-exit:where(:not(.om-pill)):hover { color: var(--text); }
+@media (hover: hover) { .om-exit:where(:not(.om-pill)):hover { color: var(--text); } }
+.om-exit:where(:not(.om-pill)):active { color: var(--text); }
 @media (pointer: coarse) { .om-exit:where(:not(.om-pill)) { --om-exit-h: 44px; } }
 /* The host's in-match links (Change game · Stop match): one line, same spot and spacing as a lone link. */
 .om-exitrow { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 10px; }
@@ -376,7 +380,8 @@
 .om-notice.is-warn { border-color: var(--bad); }
 .om-notice.is-error { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 16%, var(--surface3)); }
 .om-notice-x { position: absolute; inset: 0 12px 0 auto; margin: auto 0; height: 13px; padding: 0; background: none; border: none; color: var(--muted); cursor: pointer; display: flex; }
-.om-notice-x:hover { color: var(--text); }
+@media (hover: hover) { .om-notice-x:hover { color: var(--text); } }
+.om-notice-x:active { color: var(--text); }
 /* A fill game keeps the stage at the viewport cap: the card grows by the notice instead of letting it spill out. */
 .stage-inner:has(.om-notice) { max-height: none; }
 /* On touch the exit link's hit area reaches 16px below its text: the notice starts under it. */
@@ -464,6 +469,46 @@
 .om-pc-time { grid-row: 8; margin-top: 8px; font-size: 15px; font-weight: 800; color: var(--text); letter-spacing: 0.3px; }
 .om-result-actions { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 
+/* A phone held sideways has 326px under the nav: the headline, every player and what comes next share the screen.
+   Each card is a row (photo, name over #id and side, score over time), four standings stand two by two, and a
+   request puts its buttons beside its text. */
+@media (min-width: 560px) and (max-height: 480px) {
+  .om-stage--results { gap: 8px; }
+  .om-stage--results .om-headline { font-size: 24px; line-height: 1.2; }
+  .om-stage--results .om-matchup { grid-template-columns: minmax(0, 260px) auto minmax(0, 260px); column-gap: 12px; }
+  .om-stage--results .om-pc {
+    grid-template: subgrid / 44px auto minmax(0, 1fr) auto;
+    justify-items: start;
+    column-gap: 6px;
+    padding: 9px 12px;
+    text-align: left;
+  }
+  .om-stage--results .om-pc > :not(.om-pc-avatar) { margin-top: 0; }
+  .om-stage--results .om-pc-avatar { grid-area: 1 / 1 / 4 / 2; align-self: center; width: 40px; height: 40px; margin: 0; }
+  .om-stage--results .om-pc-avatar img { box-shadow: none; }
+  .om-stage--results .om-pc-crown { top: -6px; right: -6px; width: 19px; height: 19px; }
+  .om-stage--results .om-pc-crown svg { width: 11px; height: 11px; }
+  .om-stage--results .om-pc-name { grid-area: 1 / 2 / 2 / 4; }
+  .om-stage--results .om-pc-tag { grid-area: 2 / 2; }
+  .om-stage--results .om-pc-side { grid-area: 2 / 3; font-size: 10px; }
+  .om-stage--results .om-pc-side:nth-child(3) { grid-column: 2 / 4; } /* no #id before it */
+  .om-stage--results .om-pc > .om-pc-score { grid-area: 1 / 4; justify-self: end; font-size: 20px; line-height: 1; }
+  .om-stage--results .om-pc-col > .om-pc { grid-column: 1; } /* the time shares its cell */
+  .om-stage--results .om-pc-time { position: relative; grid-area: 2 / 1; justify-self: end; margin: 0 13px 0 0; font-size: 12px; line-height: 1.2; }
+
+  .om-standings { gap: 6px; }
+  .om-strow { padding-block: 5px; }
+  .om-st-av { width: 28px; height: 28px; }
+  .om-standings:has(> :nth-child(4)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 560px; }
+  .om-standings:has(> :nth-child(4)) .om-strow { gap: 8px; padding-inline: 10px; }
+  .om-standings:has(> :nth-child(4)) .om-st-end { flex-direction: column-reverse; align-items: flex-end; gap: 2px; }
+  .om-standings:has(> :nth-child(4)) .om-st-score { font-size: 16px; line-height: 1.15; }
+
+  .om-prompt { flex-direction: row; justify-content: center; max-width: 480px; padding: 8px 14px; text-align: left; }
+  .om-prompt > .om-actions { flex: none; flex-wrap: nowrap; }
+  .om-prompt > .om-btn { flex: none; }
+}
+
 /* ---- After-play actions: one row of equal, quiet pills on the waiting / results / ended screens (MP-19).
    .om-review, .om-link and .om-exit only name the action (the answerReview modal is styles/AnswerReview.css). ---- */
 .om-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 8px; }
@@ -489,6 +534,7 @@
 @media (hover: hover) {
   .om-pill:hover { border-color: var(--brand); background: var(--brand-soft); }
 }
+.om-pill:active { border-color: var(--brand); background: var(--brand-soft); }
 /* Phones: three pills share one line, down to the 258px inside the card at 320px. */
 @media (max-width: 480px) {
   .om-pills { column-gap: 6px; }

@@ -87,6 +87,7 @@ export default function OnlineMatch() {
   useStageInView(
     omRef,
     screen,
+    mp.phase === "playing",
     notice && notice.text,
     notice?.kind === "error",
   );
@@ -294,7 +295,9 @@ export default function OnlineMatch() {
           <AnimatePresence mode="wait">{body}</AnimatePresence>
         </div>
       </AutoHeight>
-      <NoticeSlot notice={notice} onClose={clearNotice} />
+      {/* Back to the room or the idle screen, the Multiplayer card shows it: opening here too would push that card
+          down while this screen fades out. */}
+      <NoticeSlot notice={screen ? notice : null} onClose={clearNotice} />
     </div>
   );
 }

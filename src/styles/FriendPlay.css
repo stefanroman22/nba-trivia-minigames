@@ -42,7 +42,8 @@
   cursor: pointer;
   transition: all 0.2s ease;
 }
-.fp-copy:hover { color: var(--brand); border-color: var(--brand); }
+@media (hover: hover) { .fp-copy:hover { color: var(--brand); border-color: var(--brand); } }
+.fp-copy:active { color: var(--brand); border-color: var(--brand); }
 .fp-copy.is-copied { color: var(--good); border-color: var(--good); background: var(--good-soft); }
 /* SwapText's wrapper around the copy/check icon: hug the SVG (no inline line box). */
 .fp-copy-icon svg { display: block; }
@@ -134,7 +135,8 @@
   font-family: inherit;
   cursor: pointer;
 }
-.fp-toggle:hover { color: var(--text); border-color: var(--line); }
+@media (hover: hover) { .fp-toggle:hover { color: var(--text); border-color: var(--line); } }
+.fp-toggle:active { color: var(--text); border-color: var(--line); }
 /* Collapsed room bar: code + copy on the left, then a button (the rest of the bar) that expands. */
 .fp-mini {
   display: flex;
@@ -149,7 +151,8 @@
   font-size: 12.5px;
   transition: border-color 0.2s ease;
 }
-.fp-mini:hover { border-color: var(--brand); }
+@media (hover: hover) { .fp-mini:hover { border-color: var(--brand); } }
+.fp-mini:active { border-color: var(--brand); }
 .fp-mini-code { font-weight: 800; font-size: 14px; color: var(--brand); letter-spacing: 1px; }
 .fp-mini-copy {
   width: 30px; height: 30px; flex: none;
@@ -157,7 +160,8 @@
   border: 0; border-radius: 8px; background: transparent; color: var(--muted);
   cursor: pointer; transition: color 0.2s ease, background 0.2s ease;
 }
-.fp-mini-copy:hover { color: var(--brand); background: var(--surface3); }
+@media (hover: hover) { .fp-mini-copy:hover { color: var(--brand); background: var(--surface3); } }
+.fp-mini-copy:active { color: var(--brand); background: var(--surface3); }
 .fp-mini-copy.is-copied { color: var(--good); }
 .fp-mini-expand {
   flex: 1; min-width: 0;
@@ -184,7 +188,8 @@
 /* A larger hit area around the compact box, without growing the row (44px on touch, below). */
 .fp-size-btn::after { content: ""; position: absolute; inset: -5px; }
 .fp-size-btn svg { display: block; }
-.fp-size-btn:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); }
+@media (hover: hover) { .fp-size-btn:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); } }
+.fp-size-btn:active:not(:disabled) { border-color: var(--brand); color: var(--brand); }
 .fp-size-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .fp-size-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 .fp-size-num { min-width: 1.6ch; text-align: center; font-size: 14px; font-weight: 800; line-height: 1; color: var(--text); }
