@@ -1,6 +1,6 @@
 ---
 id: "t-20261222-privacy-page-list-the-browser-storage"
-title: "Privacy page: list the browser storage that keeps an unfinished daily game"
+title: "[declined] Privacy page: list the browser storage that keeps an unfinished daily game (already on dev)"
 status: "Backlog"
 priority: "P1"
 category: "frontend"
@@ -14,7 +14,7 @@ branch: ""
 commit: ""
 model: ""
 createdAt: "2026-12-22T07:39:18.935Z"
-updatedAt: "2026-12-23T12:01:00.385Z"
+updatedAt: "2026-12-25T01:08:56.524Z"
 doneAt: ""
 ---
 ## Goal
