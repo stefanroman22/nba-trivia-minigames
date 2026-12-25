@@ -35,6 +35,7 @@ test.describe(() => {
           await page.evaluate(() => document.fonts.ready);
           await measure('idle');
           await startGame(page);
+          if (adapter.ready) await adapter.ready(page);
           await measure('playing');
           const ctx = newCtx({ cap, fiber, vp, audit: null }, 'partial');
           const misses = adapter.partialMisses ?? (adapter.lives ? Math.max(1, adapter.lives - 1) : 1);

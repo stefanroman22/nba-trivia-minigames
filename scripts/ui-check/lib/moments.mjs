@@ -111,6 +111,21 @@ export const colourRead = () => window.__uicColour.map(({ name, tile, key }) => 
 /** The keys that gave the answer away: coloured before their tile (50 ms of slack: three frames). */
 export const tooEarly = (rows) => rows.filter((r) => r.tile !== null && r.key !== null && r.key < r.tile - 50);
 
+/** In page: when the right answer's message shows against when the last tile of its row turns ({ tile, message } ms, null = never). */
+export function messageStart({ tiles, message }) {
+  const seen = (window.__uicMessage = { tile: null, message: null });
+  const bg = (el) => getComputedStyle(el).backgroundColor;
+  const T = [...document.querySelectorAll(tiles)], last = T[T.length - 1], was = bg(last), t0 = performance.now();
+  const tick = () => {
+    const t = Math.round(performance.now() - t0);
+    if (seen.tile === null && bg(last) !== was) seen.tile = t;
+    if (seen.message === null && [...document.querySelectorAll(message)].some((e) => /^Correct/.test(e.textContent.trim()) && e.getClientRects().length)) seen.message = t;
+    if (t < 8000) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+export const messageRead = () => window.__uicMessage;
+
 /** In page: px between the centre lines of `part` and `box`. */
 export const offCentre = ({ part, box }) => {
   const mid = (el) => { const r = el.getBoundingClientRect(); return (r.left + r.right) / 2; };

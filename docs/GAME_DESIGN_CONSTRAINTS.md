@@ -388,7 +388,9 @@ Exception: the multiplayer `OnlineMatch` leave-match control.
 Every component in the frame sits on the frame's centre line, judged by its **visible content** (ink),
 not its box. A reserved width (a count-up, a text swap) is either symmetric or sized to the value it
 ends on, so the line is stable while it changes and dead centre when it lands. The status row (left
-label, right score, Rule 4.2a) is the only left/right element.
+label, right score, Rule 4.2a) is the only left/right element. On a low, wide screen a board may put its
+parts beside each other (Wordle's tiles and keyboard): together they are one block, centred on the frame,
+and what stands inside a part is centred on that part.
 
 ```tsx
 ❌ <span style={{ minWidth: "3ch", textAlign: "right" }}>0</span>/500 pts   {/* reserves 3 digits, shows 1: ink sits right of centre */}

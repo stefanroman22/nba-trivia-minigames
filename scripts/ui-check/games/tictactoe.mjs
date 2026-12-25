@@ -88,6 +88,8 @@ export default {
   partialMisses: 2, // `partial`: two misses on the board, then the whole board
   timerMs: 180_000,
   next: [{ selector: '.playing-wrap .ttt-cell', what: 'the first square' }, { selector: '.playing-wrap .gf-inputrow input', what: 'the answer field', after: 'wrong' }],
+  // Its field is live only once a square is picked: GM-SAME-01 compares it in that state.
+  ready: (page) => L(page, 'games.tttCells').first().click(),
   timeoutAfter: 5, // `timeout`: right, right, then one miss of each kind, then the clock runs out
   timeoutPlan: (t) => t < 2,
   pointsPerCorrect: CELL_POINTS,

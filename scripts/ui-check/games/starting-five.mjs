@@ -52,7 +52,6 @@ export default {
   id: 'starting-five',
   path: '/starting-five',
   longest: [{ selector: '.playing-wrap .s5-team:first-child .s5-team-name', text: 'Portland Trail Blazers' }, { selector: '.playing-wrap .s5-team:last-child .s5-team-name', text: 'Miami Heat' }],
-  next: [{ selector: '.playing-wrap .s5-card:not(.is-correct) input', what: 'the first answer field' }, { selector: '.playing-wrap .s5-card:not(.is-correct) .btn', what: 'its submit button' }],
   online: true,
   lives: 3,
   timerMs: null,

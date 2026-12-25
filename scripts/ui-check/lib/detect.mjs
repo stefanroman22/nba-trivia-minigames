@@ -382,6 +382,27 @@ export function layoutScan({ scope = null, ignore = [], rules = null, touch = fa
       }
       return null;
     };
+    // What a finger really gets of an area enlarged by ::before / ::after: from the centre outwards, as far as the point
+    // still belongs to the target. A neighbour on top or a parent that cuts it off ends it there. null: not all on the
+    // screen (or under a bar that stays in place), so it cannot be tried; then the drawn area counts.
+    const reach = (t, tw, th) => {
+      const [x, y] = centre(t.r);
+      const mine = (px, py) => {
+        if (px < 0 || py < 0 || px >= innerWidth || py >= innerHeight) return null;
+        const hit = document.elementFromPoint(px, py);
+        if (hit && (t.el.contains(hit) || (t.el.labels && [...t.el.labels].some((l) => l.contains(hit))))) return true;
+        for (let e = hit; e && e !== document.body; e = e.parentElement) if (/fixed|sticky/.test(getComputedStyle(e).position) && !e.contains(t.el)) return null;
+        return false;
+      };
+      if (mine(x, y) !== true) return null;
+      const walk = (dx, dy, far) => {
+        let d = 0;
+        for (; d < far; d++) { const m = mine(x + dx * (d + 0.5), y + dy * (d + 0.5)); if (m === null) return null; if (!m) break; }
+        return d;
+      };
+      const [l, r, u, b] = [walk(-1, 0, tw), walk(1, 0, tw), walk(0, -1, th), walk(0, 1, th)];
+      return [l, r, u, b].includes(null) ? null : [l + r, u + b];
+    };
     const inScan = new Set(interactive);
     const kinds = new Map();
     for (const t of targets) {
@@ -399,9 +420,10 @@ export function layoutScan({ scope = null, ignore = [], rules = null, touch = fa
         if (ps.content === 'none' || ps.position !== 'absolute' || ps.pointerEvents === 'none') continue;
         tw = Math.max(tw, parseFloat(ps.width) || 0); th = Math.max(th, parseFloat(ps.height) || 0);
       }
+      if (tw > w || th > h) [tw, th] = reach(t, tw, th) || [tw, th];
       const ex = touchOk.find((x) => t.el.matches(x.selector));
       const [minW, minH] = ex ? [ex.w, ex.h] : [44, 44];
-      if (tw >= minW - 0.5 && th >= minH - 0.5) continue;
+      if (tw >= minW - 1.5 && th >= minH - 1.5) continue; // 1 px of the walk above, 0.5 px of rounding
       const kind = `${t.el.tagName}.${[...t.el.classList].filter((c) => !/^is-/.test(c)).join('.')}|${Math.round(th)}`; // one line per kind of control, not one per key or chip
       const n = kinds.get(kind) || 0;
       kinds.set(kind, n + 1);
