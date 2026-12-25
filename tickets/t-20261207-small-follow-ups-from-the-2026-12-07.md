@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-small-follow-ups-from-the-2026-12-07"
 title: "Small follow-ups from the 2026-12-07 review (batch)"
-status: "To Do"
+status: "In progress"
 priority: "P2"
 category: "fullstack"
 difficulty: ""
@@ -12,9 +12,9 @@ paused: false
 attempts: 0
 branch: ""
 commit: ""
-model: ""
+model: "opus · medium"
 createdAt: "2026-12-07T08:36:01.612Z"
-updatedAt: "2026-12-22T07:37:11.651Z"
+updatedAt: "2026-12-25T09:08:51.254Z"
 doneAt: ""
 ---
 ## Goal
