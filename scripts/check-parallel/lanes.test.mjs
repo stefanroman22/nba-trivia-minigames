@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIRST, LANES } from './lanes.mjs';
-import { assess, combine, holes, inLane, listTests, markdown, matrixOf, narrowed } from './lib.mjs';
+import { assess, combine, holes, inLane, listTests, markdown, matches, matrixOf, narrowed } from './lib.mjs';
 
 const ui = listTests('ui'), logic = listTests('logic');
 
@@ -20,6 +20,7 @@ test('a test no lane has, or two lanes have, is named', () => {
 
 test('every lane has tests, no two share an id, and they fit the 20 machines a free account may use at once', () => {
   for (const l of [FIRST, ...LANES]) for (const [kind, tests] of [['ui', ui], ['logic', logic]]) if (l[kind]) assert.ok(tests.some((t) => inLane(l, kind, t)), `${l.id} ${kind}`);
+  for (const l of [FIRST, ...LANES]) for (const p of [...(l.logic || []), ...(l.ui?.only || [])]) assert.ok([...ui, ...logic].some((t) => inLane(l, t.id.startsWith('LC-') ? 'logic' : 'ui', t) && matches([p], t.id)), `${l.id}: nothing for ${p}`);
   assert.equal(new Set(LANES.map((l) => l.id)).size, LANES.length);
   assert.ok(LANES.length <= 19, 'one is left for whatever else runs');
   assert.deepEqual(JSON.parse(matrixOf(LANES).include[2].lane), LANES[2]);

@@ -15,7 +15,7 @@ import path from 'node:path';
 import { ROOT, uicHome } from '../check-core/lib/home.mjs';
 import { PORT_SETS, formatPorts, parsePorts } from '../check-core/lib/ports.mjs';
 import { FIRST, LANES, RETRY_CAP } from './lanes.mjs';
-import { assess, combine, inLane, listTests, markdown, matrixOf, narrowed } from './lib.mjs';
+import { assess, combine, inLane, listTests, markdown, matches, matrixOf, narrowed } from './lib.mjs';
 
 const say = (m) => console.log(`check-parallel: ${m}`);
 const readJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
@@ -94,7 +94,10 @@ async function lane(argv) {
     for (const kind of ['logic', 'ui'].filter((k) => l[k])) {
       const expected = listTests(kind, env).filter((t) => inLane(l, kind, t));
       if (!expected.length) { say(`${kind}: nothing in this lane for these changes`); continue; }
-      const r = await run(args(kind, kind === 'logic' ? l.logic : l.ui.only));
+      // Only what this lane has a test for: UI check calls an id without one a wrong id, and a small selection names checks of
+      // every size and kind.
+      const asked = (kind === 'logic' ? l.logic : l.ui.only).filter((p) => expected.some((t) => matches([p], t.id)));
+      const r = await run(args(kind, asked));
       const a = assess(expected, r.results, r.code);
       total.passed += a.passed; total.skipped += a.skipped;
       if (a.infra) total.infra = a.infra;
