@@ -11,7 +11,7 @@ export const TOL = 1;
 export const CONSISTENCY_EXCEPTIONS = [
   { game: 'wordle', part: 'end: buttons', why: 'one word a day, so there is no Play again (GAME_DESIGN_CONSTRAINTS, accepted deviations)' },
   { game: 'contexto', part: 'end: buttons', why: 'one player a day, so there is no Play again (same row)' },
-  // Not confirmed by the owner yet (asked 2026-12-25); without his yes the game writes its points like the others.
+  // Confirmed by the owner, 2026-12-25.
   { game: 'fan-favorites', part: 'right answer: how the points are written', why: '"+34 fans said it!" tells the player where the points come from, which is what the game is about' },
 ];
 

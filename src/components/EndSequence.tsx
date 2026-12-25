@@ -17,13 +17,13 @@ interface EndSequenceProps {
 }
 
 /** The result just appeared: the score and its buttons are brought into view (Rule 4.9), and the keyboard focus, lost
- *  with the answer row, lands on the first of them. */
+ *  with the answer row, lands on its main button (Play again; Share result in the daily games). */
 function ScoreSlot({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (document.activeElement === document.body) el.querySelector("button")?.focus({ preventScroll: true });
+    if (document.activeElement === document.body) (el.querySelector<HTMLElement>(".btn-primary") ?? el.querySelector("button"))?.focus({ preventScroll: true });
     return bringEndIntoView(el);
   }, []);
   return <div ref={ref} className="endseq-score">{children}</div>;

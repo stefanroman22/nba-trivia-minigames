@@ -312,11 +312,17 @@
 .scorepanel-num-live { position: absolute; inset: 0; text-align: right; }
 .scorepanel-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 100%; }
 @media (pointer: coarse) { .scorepanel-actions > .btn { height: 44px; } }
-/* On a phone the buttons fill the card's width in one line, each as wide as its label asks plus an even share of the
-   rest: Play again + Share result + Close game need ~240px of a 298px card at 360, 258px at 320 (there with 12px
-   type). Wrapping is the last resort (a card under ~250px); a label is never cut. */
+/* Share result · Play again · Close game (owner, 2026-12-25): two equal side columns keep Play again on the centre line
+   however wide its neighbours are. Two buttons (the daily games) stay a centred pair. */
+.scorepanel-actions:has(> :nth-child(3)) { display: grid; grid-template-columns: 1fr auto 1fr; width: 100%; }
+@media (min-width: 460px) {
+  .scorepanel-actions > :first-child { justify-self: end; }
+  .scorepanel-actions > :nth-child(3) { justify-self: start; }
+}
+/* On a phone the buttons fill the card's width in one line (258px at 320, there with 12px type); a label is never cut. */
 @media (max-width: 459px) {
   .scorepanel-actions { gap: 6px; width: 100%; }
+  .scorepanel-actions:has(> :nth-child(3)) { grid-template-columns: repeat(3, 1fr); }
   .scorepanel-actions > .btn { flex: 1 1 auto; padding-inline: 3px; }
 }
 @media (max-width: 345px) {

@@ -131,7 +131,7 @@ async function shareAllCheck({ page, audit, cap, fiber, vp }, id, name) {
   // 2. The button: with Play again and Close game, under the score line, inside the stage.
   const share = page.locator(".stage-inner button:not(.exit-link):has-text('Share result')").first();
   if (!(await share.isVisible().catch(() => false))) {
-    audit.violation('share-missing', { selector: '.scorepanel-actions', measured: `no Share result button at the end of ${name}`, expected: 'Share result between Play again and Close game (ScorePanel row)' });
+    audit.violation('share-missing', { selector: '.scorepanel-actions', measured: `no Share result button at the end of ${name}`, expected: 'Share result left of Play again (ScorePanel row)' });
     await audit.shot('end');
     await audit.done();
     return;
@@ -161,12 +161,15 @@ async function shareAllCheck({ page, audit, cap, fiber, vp }, id, name) {
   const g0 = await geo();
   await audit.shot('end');
   if (!g0.close || !g0.again) {
-    audit.violation('end-buttons', { selector: '.stage-inner', measured: `missing ${[!g0.again && 'Play again', !g0.close && 'Close game'].filter(Boolean).join(' + ')} beside Share result`, expected: 'Play again, Share result and Close game at the end' });
+    audit.violation('end-buttons', { selector: '.stage-inner', measured: `missing ${[!g0.again && 'Play again', !g0.close && 'Close game'].filter(Boolean).join(' + ')} beside Share result`, expected: 'Share result, Play again and Close game at the end' });
   } else {
     for (const [nm, b] of [['Play again', g0.again], ['Close game', g0.close]]) {
-      if (Math.abs(g0.share.top - b.top) > 1) audit.violation('share-layout', { selector: '.scorepanel-actions', measured: `Share result top ${g0.share.top}px, ${nm} top ${b.top}px`, expected: 'Play again, Share result and Close game on one row' });
+      if (Math.abs(g0.share.top - b.top) > 1) audit.violation('share-layout', { selector: '.scorepanel-actions', measured: `Share result top ${g0.share.top}px, ${nm} top ${b.top}px`, expected: 'Share result, Play again and Close game on one row' });
     }
-    if (!(g0.again.right <= g0.share.left + 0.5 && g0.share.right <= g0.close.left + 0.5)) audit.violation('share-layout', { selector: '.scorepanel-actions', measured: `Play again ${g0.again.left}–${g0.again.right}, Share result ${g0.share.left}–${g0.share.right}, Close game ${g0.close.left}–${g0.close.right}`, expected: 'Share result between Play again and Close game (as in the daily games)' });
+    // "Make button play again centred not left" (owner, 2026-12-25).
+    if (!(g0.share.right <= g0.again.left + 0.5 && g0.again.right <= g0.close.left + 0.5)) audit.violation('share-layout', { selector: '.scorepanel-actions', measured: `Share result ${g0.share.left}–${g0.share.right}, Play again ${g0.again.left}–${g0.again.right}, Close game ${g0.close.left}–${g0.close.right}`, expected: 'Play again between Share result and Close game' });
+    const off = g0.stage ? Math.abs((g0.again.left + g0.again.right) / 2 - (g0.stage.left + g0.stage.right) / 2) : 0;
+    if (off > 1) audit.violation('share-layout', { selector: '.scorepanel-actions', measured: `Play again ${off.toFixed(1)}px off the centre line of the game`, expected: 'Play again on the centre line (within 1px)' });
   }
   const top = Math.min(...[g0.share, g0.again, g0.close].filter(Boolean).map((b) => b.top));
   if (!g0.score) audit.violation('end-score', { selector: '.scorepanel-line', measured: 'no visible score line', expected: 'score line above the end buttons (Rule 7.0)' });

@@ -789,7 +789,7 @@ starts; the message and the field after a wrong answer; the score at the end. Sc
 
 ### RULE 11.3 — The same part is the same in every game
 Title, status row, answer field (height, text size, hint from `PLACEHOLDER`, Rule 4.8), submit label and height, wrong-answer message, end buttons
-(Play again · Share result · Close game), end screen. A board game is compared with Wordle. Use the shared part (Rule 8.1), never
+(Share result · Play again · Close game, Play again on the centre line; owner, 2026-12-25), end screen. A board game is compared with Wordle. Use the shared part (Rule 8.1), never
 a size of its own.
 
 **Why:** one game with another button height or word reads as another product.

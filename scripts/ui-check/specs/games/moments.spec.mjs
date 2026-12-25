@@ -117,24 +117,29 @@ test('[GM-COUNT-01] @sizes Who Would Win: "Counting votes…" sits on the centre
   await audit.done();
 });
 
-test('[GM-CLOSE-01] Who Would Win closed while its result loads still hands in the points, once', async ({ page, audit, cap, fiber, vp }) => {
-  test.skip(!WIDTHS.includes(vp.id), 'one phone and one computer size: what happens does not depend on the size');
-  test.setTimeout(90_000);
-  const adapter = adapterFor('who-would-win');
-  const sent = watchLogSession(page);
-  await audit.goto(adapter.path, { waitFor: '.stage-col .idle' });
-  await startGame(page);
-  const total = await page.evaluate(() => Number(/\d+\s*\/\s*(\d+)/.exec(document.querySelector('.playing-wrap .gf-status-left')?.textContent || '')?.[1]));
-  expect(total, 'the game says how many matchups it has').toBeGreaterThan(1);
-  const ctx = newCtx({ cap, fiber, vp, audit: null }, 'partial');
-  await playTurns(page, adapter, ctx, { plan: () => true, stopAfter: total - 1 });
-  await page.locator('.playing-wrap .www-card').first().click();
-  await page.locator('.playing-wrap').getByRole('button', { name: 'See results', exact: true }).click(); // by name: the button also holds its other label, hidden, for its width
-  expect(sent.count(), 'nothing is sent before the result').toBe(0);
-  await page.locator('.playing-wrap .exit-link', { hasText: /Close game/ }).click();
-  await page.locator('.stage-col .idle').waitFor({ timeout: 8000 });
-  await page.waitForTimeout(3000); // past the loader: a second hand-in would come here
-  const calls = await sent.settled(1, 1000);
-  if (calls.length !== 1) audit.violation('points-not-logged', { selector: 'POST /trivia/log-session/', measured: `${calls.length} request(s) after all ${total} matchups were answered and the game was closed`, expected: 'exactly one per finished game' });
-  await audit.done();
-});
+/** Who Would Win closed once every matchup has its vote: `when` = before "See results" is pressed, or while the result loads. */
+for (const [when, title] of [['before-results', 'closed after the last vote, before See results'], ['loading', 'closed while its result loads']]) {
+  test(`[GM-CLOSE-01] Who Would Win ${title}: the points are handed in, once`, async ({ page, audit, cap, fiber, vp }) => {
+    test.skip(!WIDTHS.includes(vp.id), 'one phone and one computer size: what happens does not depend on the size');
+    test.setTimeout(90_000);
+    const adapter = adapterFor('who-would-win');
+    const sent = watchLogSession(page);
+    await audit.goto(adapter.path, { waitFor: '.stage-col .idle' });
+    await startGame(page);
+    const total = await page.evaluate(() => Number(/\d+\s*\/\s*(\d+)/.exec(document.querySelector('.playing-wrap .gf-status-left')?.textContent || '')?.[1]));
+    expect(total, 'the game says how many matchups it has').toBeGreaterThan(1);
+    const ctx = newCtx({ cap, fiber, vp, audit: null }, 'partial');
+    await playTurns(page, adapter, ctx, { plan: () => true, stopAfter: total - 1 });
+    await page.locator('.playing-wrap .www-card').first().click();
+    const results = page.locator('.playing-wrap').getByRole('button', { name: 'See results', exact: true }); // by name: the button also holds its other label, hidden, for its width
+    await expect(results).toBeEnabled();
+    if (when === 'loading') await results.click();
+    expect(sent.count(), 'nothing is sent before the result').toBe(0);
+    await page.locator('.playing-wrap .exit-link', { hasText: /Close game/ }).click();
+    await page.locator('.stage-col .idle').waitFor({ timeout: 8000 });
+    await page.waitForTimeout(3000); // past the loader: a second hand-in would come here
+    const calls = await sent.settled(1, 1000);
+    if (calls.length !== 1) audit.violation('points-not-logged', { selector: 'POST /trivia/log-session/', measured: `${calls.length} request(s) after all ${total} matchups were answered and the game was closed (${when})`, expected: 'exactly one per finished game' });
+    await audit.done();
+  });
+}

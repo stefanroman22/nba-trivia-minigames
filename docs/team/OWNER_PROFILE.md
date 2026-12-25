@@ -234,6 +234,10 @@ Dated owner rulings. A ticket that contradicts one is sent back.
 - **2026-11-01** [medium] Admin accounts are not on the leaderboard. They may still be reachable,
   findable and counted in stats.
 - **Age gate** [medium] Dropped (git log); age now only gates the photo.
+- **2026-12-25** [medium] Who Would Win: once the last matchup has its vote the game counts, also when the player closes it
+  before pressing "See results". Leaving earlier counts for nothing. No reason given (owner's answer to a question).
+- **2026-12-25** [medium] Fan Favorites keeps its own message, "+34 fans said it!": an approved exception to one design for
+  all games (`CONSISTENCY_EXCEPTIONS` in `scripts/ui-check/lib/consistency.mjs`). No reason given (owner's answer to a question).
 
 ## Taste
 

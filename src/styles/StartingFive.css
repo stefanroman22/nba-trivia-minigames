@@ -65,22 +65,26 @@
 .s5-cards {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: clamp(6px, 1.6vw, 14px);
+  gap: clamp(8px, 1.6vw, 12px);
   width: 100%;
 }
+/* The position (top) and the player's name (bottom) lie on the portrait, in one grid cell: the box is the whole card,
+   so nothing is held empty between two rows and a found name moves nothing (Rule 6.2; owner, 2026-12-25). */
 .s5-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
   min-width: 0;
   container-type: inline-size;
 }
+.s5-card > * { grid-area: 1 / 1; min-width: 0; }
 @media (max-width: 479px) {
-  .gf-board .s5-cards { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 4px; }
-  .gf-board .s5-card { grid-column: span 2; margin-inline: 2px; }
+  .gf-board .s5-cards { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+  .gf-board .s5-card { grid-column: span 2; }
   .gf-board .s5-card:nth-child(4) { grid-column: 2 / span 2; }
 }
 .s5-card-pos {
+  z-index: 1;
+  align-self: start;
+  padding: 6px 4px 0;
   text-align: center;
   font-size: 10px;
   line-height: 13px;
@@ -91,15 +95,15 @@
   transition: color 0.3s ease;
 }
 .s5-card.is-correct .s5-card-pos { color: var(--good); }
-/* "SHOOTING GUARD" needs 104px: a narrower card shows "SG" and keeps the full label for screen readers. */
+/* "SHOOTING GUARD" needs 104px and the card's 4px sides: a narrower card shows "SG" and keeps the full label for screen readers. */
 .s5-pos-short { display: none; }
-@container (max-width: 104px) {
+@container (max-width: 112px) {
   .s5-pos-short { display: inline; font-size: 11px; }
   .s5-pos-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 /* Flip stage */
-.s5-card-stage { position: relative; width: 100%; aspect-ratio: 1 / 1; perspective: 900px; }
+.s5-card-stage { position: relative; width: 100%; aspect-ratio: 4 / 5; perspective: 900px; }
 .s5-flip {
   position: absolute;
   inset: 0;
@@ -142,19 +146,25 @@
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(180deg, transparent 38%, rgba(8, 7, 6, 0.62) 100%),
+    linear-gradient(180deg, rgba(8, 7, 6, 0.6) 0%, transparent 26%, transparent 46%, rgba(8, 7, 6, 0.62) 100%),
     linear-gradient(150deg, color-mix(in srgb, var(--brand) 34%, transparent), transparent 58%);
 }
 
-/* The player's name. Two lines are reserved from the start, so the stage keeps its height as the cards fill (Rule 6.2),
-   and the names step down together until the longest fits them (--em: its width in two lines, utils/nameFit.ts;
-   Rule 4.11). */
-.s5-card-foot { min-height: 32px; }
+/* The player's name, on a dark foot over the photo as tall as its lines. The five names step down together until the longest fits two lines
+   (--em: its width in two lines, utils/nameFit.ts; Rule 4.11). */
+.s5-card-foot {
+  z-index: 1;
+  align-self: end;
+  margin: 1px;
+  padding: 12px 3px 6px;
+  border-radius: 0 0 15px 15px;
+}
+.s5-card-foot:not(:empty) { background: linear-gradient(180deg, transparent, rgba(8, 7, 6, 0.78) 14px); }
 .s5-card-name {
   display: block;
   text-align: center;
   font-weight: 700;
-  font-size: min(13px, calc(100cqi / var(--em, 8.4)));
+  font-size: min(13px, calc((100cqi - 8px) / var(--em, 8.4)));
   color: var(--text);
   line-height: 1.23;
   text-wrap: balance;
@@ -165,10 +175,12 @@
 .s5-card.is-correct .s5-card-name { color: var(--good); }
 .s5-card.is-revealed .s5-card-name { color: var(--bad); }
 
-/* A sideways phone: smaller portraits, so the hearts, the five cards and the answer row come closer to one screen. */
+/* A sideways phone: square and never wider than 92px, so the hearts, the five cards and the answer row come closer to
+   one screen. */
 @media (max-height: 480px) {
-  .gf-board .s5-card { gap: 4px; }
-  .gf-board .s5-card-stage { width: min(100%, 64px); margin-inline: auto; }
+  .gf-board .s5-cards { grid-template-columns: repeat(5, minmax(0, 92px)); justify-content: center; }
+  .gf-board .s5-card-stage { aspect-ratio: 1 / 1; }
+  .gf-board .s5-card-name { font-size: min(11px, calc((100cqi - 8px) / var(--em, 8.4))); }
 }
 
 @media (prefers-reduced-motion: reduce) {

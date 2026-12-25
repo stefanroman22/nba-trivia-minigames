@@ -72,8 +72,9 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
   // Set by Next: once the next matchup is on screen its first card takes the focus Next leaves behind.
   const focusCardRef = useRef(false);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
-  // The finished result while the final loader runs: leaving in that window (Close game) still hands the
-  // points to the shell (flushPendingEnd, on unmount).
+  // The decided result from the last matchup's vote (or its Skip) until the final loader ends: leaving in
+  // that window (Close game), See results pressed or not, still hands the points to the shell
+  // (flushPendingEnd, on unmount).
   const pendingEndRef = useRef<(() => void) | null>(null);
   const reduce = useReducedMotion();
   const { shareLabel, share } = useShareButton();
@@ -88,7 +89,7 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
     timersRef.current = [];
   };
 
-  // A game already finished is not abandoned: its end-call runs now instead of being dropped.
+  // A game already decided is not abandoned: its end-call runs now instead of being dropped.
   const flushPendingEnd = () => {
     const end = pendingEndRef.current;
     pendingEndRef.current = null;
@@ -170,33 +171,39 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
     setTallies(talliesRef.current);
   };
 
-  // GAME END CONTRACT: exactly once, in place. The loader waits for any vote
-  // still in flight (bounded by the tally timeout) with a 1.5s floor; then, or
-  // when the player closes the game first, the score is computed from the tallies
-  // as they stand (a missing one counts as the majority) and frozen.
+  // GAME END CONTRACT: exactly once, in place. The score is computed from the
+  // tallies as they stand (a missing one counts as the majority).
+  const end = (finalPicks: PickRecord[]) => {
+    if (endedRef.current) return;
+    endedRef.current = true;
+    onGameEnd?.(totalScore(finalPicks, talliesRef.current), {
+      inPlace: true,
+      review: {
+        game: "who-would-win",
+        rounds: gameInfo.map((m) => ({
+          qid: m.qid,
+          a: m.a.label,
+          b: m.b.label,
+          pick: finalPicks.find((p) => p.qid === m.qid)?.choice ?? null,
+        })),
+      },
+    });
+  };
+
+  // Every matchup is decided: from here closing the game counts. Solo only (the
+  // shell passes onClose; an online match does not): there, leaving the match or
+  // the host's restart must not submit a round that is gone.
+  const armPendingEnd = (finalPicks: PickRecord[]) => {
+    pendingEndRef.current = onClose ? () => end(finalPicks) : null;
+  };
+
+  // The loader waits for any vote still in flight (bounded by the tally timeout)
+  // with a 1.5s floor; then the game ends and its tallies are frozen.
   const startEnd = (finalPicks: PickRecord[]) => {
     if (endedRef.current) return;
     setPhase("loader");
     const sess = sessionRef.current;
-    const end = () => {
-      if (endedRef.current) return;
-      endedRef.current = true;
-      onGameEnd?.(totalScore(finalPicks, talliesRef.current), {
-        inPlace: true,
-        review: {
-          game: "who-would-win",
-          rounds: gameInfo.map((m) => ({
-            qid: m.qid,
-            a: m.a.label,
-            b: m.b.label,
-            pick: finalPicks.find((p) => p.qid === m.qid)?.choice ?? null,
-          })),
-        },
-      });
-    };
-    // Solo only (the shell passes onClose; an online match does not): there, leaving
-    // the match or the host's restart must not submit a round that is gone.
-    pendingEndRef.current = onClose ? end : null;
+    armPendingEnd(finalPicks);
     const votesSettled = Promise.race([
       Promise.all([...pendingVotesRef.current]),
       new Promise<void>((resolve) => later(resolve, TALLY_TIMEOUT_MS)),
@@ -206,7 +213,7 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
       if (sess !== sessionRef.current || endedRef.current) return;
       pendingEndRef.current = null;
       setEndTallies(talliesRef.current);
-      end();
+      end(finalPicks);
       setPhase("score");
     });
   };
@@ -224,7 +231,9 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
   const handlePick = (side: Side) => {
     if (picked || !matchup || ended) return;
     setPicked(side);
-    setPicks((prev) => [...prev, { qid: matchup.qid, choice: side }]);
+    const nextPicks: PickRecord[] = [...picks, { qid: matchup.qid, choice: side }];
+    setPicks(nextPicks);
+    if (idx + 1 >= total) armPendingEnd(nextPicks);
     const vote = castVote(matchup.qid, side, Date.now() - startRef.current);
     const pending = pendingVotesRef.current;
     pending.add(vote);
