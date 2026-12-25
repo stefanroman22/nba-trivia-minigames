@@ -1,0 +1,482 @@
+{
+ "meta": {
+  "commit_measured": "04b1a28",
+  "date": "2026-12-25",
+  "sizes": [
+   "320x568",
+   "360x720",
+   "390x664",
+   "414x715",
+   "844x390",
+   "768x954",
+   "1280x720",
+   "1366x657",
+   "1920x969",
+   "390x380 (field focused)"
+  ],
+  "games": 11,
+  "engine": "Chromium only",
+  "ranking": [
+   "1 wordle",
+   "2 contexto",
+   "3 career-path",
+   "4 who-are-ya",
+   "5 fan-favorites",
+   "6 tictactoe",
+   "7 name-logo",
+   "8 guess-mvps",
+   "9 series-winner",
+   "10 starting-five",
+   "11 who-would-win"
+  ],
+  "ranking_note": "No game follows every rule in every state and size.",
+  "not_measured": [
+   "WebKit/iPhone engine: browser download blocked by the network policy",
+   "real player photos and team logos from Wikimedia/NBA CDN: blocked, grey stand-ins used",
+   "logged-in header and multiplayer",
+   "a real on-screen keyboard: emulated by a 390x380 viewport, from 390x664 only",
+   "who-would-win has no wrong answer: the voted state was used",
+   "random questions: the longest strings may not have come up"
+  ]
+ },
+ "findings": [
+  {
+   "id": "WWW-1",
+   "severity": "blocker",
+   "game": "who-would-win",
+   "state": "playing, voted, later",
+   "size": "844x390 (also probed 667x375, 932x430; 1280x500 arena 45px)",
+   "rule": "1.2 grow never clip; WWW deviation allows scrolling only at 320x568",
+   "numbers": ".www-arena height 6px, content 154px; both team cards invisible; Close game drawn over Next matchup",
+   "picture": "wwin-landscape-no-cards.jpg"
+  },
+  {
+   "id": "WWW-2",
+   "severity": "high",
+   "game": "who-would-win",
+   "state": "end screen",
+   "size": "844x390",
+   "rule": "nothing overlaps",
+   "numbers": "Report a problem drawn over 0/100 pts; summary rows not visible",
+   "picture": "wwin-landscape-end.jpg"
+  },
+  {
+   "id": "END-series-phone",
+   "severity": "high",
+   "game": "series-winner",
+   "state": "end screen (loss and win)",
+   "size": "320x568",
+   "rule": "1.2 grow never clip; nothing overlaps",
+   "numbers": "card 354px tall; Share result and Report a problem fall outside it onto the Multiplayer panel",
+   "picture": "series-end-spills-320x568.jpg"
+  },
+  {
+   "id": "END-series-landscape",
+   "severity": "high",
+   "game": "series-winner",
+   "state": "end screen (loss and win)",
+   "size": "844x390",
+   "rule": "1.2 grow never clip; nothing overlaps",
+   "numbers": "card 282px tall (bottom 417); Play again, Close game, Share result and Report a problem all outside it, report link at y=391",
+   "picture": "series-end-spills-844x390.jpg"
+  },
+  {
+   "id": "END-namelogo-phone",
+   "severity": "high",
+   "game": "name-logo",
+   "state": "end screen (loss and win)",
+   "size": "320x568",
+   "rule": "1.2 grow never clip; nothing overlaps",
+   "numbers": "card 354px tall; Share result and Report a problem fall outside it onto the Multiplayer panel",
+   "picture": "namelogo-end-spills-320x568.jpg"
+  },
+  {
+   "id": "END-namelogo-landscape",
+   "severity": "high",
+   "game": "name-logo",
+   "state": "end screen (loss and win)",
+   "size": "844x390",
+   "rule": "1.2 grow never clip; nothing overlaps",
+   "numbers": "card 282px tall (bottom 417); Play again, Close game, Share result and Report a problem all outside it, report link at y=391",
+   "picture": "namelogo-end-spills-844x390.jpg"
+  },
+  {
+   "id": "END-award-phone",
+   "severity": "high",
+   "game": "guess-mvps",
+   "state": "end screen (loss and win)",
+   "size": "320x568",
+   "rule": "1.2 grow never clip; nothing overlaps",
+   "numbers": "card 354px tall; Share result and Report a problem fall outside it onto the Multiplayer panel",
+   "picture": "award-end-spills-320x568.jpg"
+  },
+  {
+   "id": "END-award-landscape",
+   "severity": "high",
+   "game": "guess-mvps",
+   "state": "end screen (loss and win)",
+   "size": "844x390",
+   "rule": "1.2 grow never clip; nothing overlaps",
+   "numbers": "card 282px tall (bottom 417); Play again, Close game, Share result and Report a problem all outside it, report link at y=391",
+   "picture": "award-end-spills-844x390.jpg"
+  },
+  {
+   "id": "ROW-ttt",
+   "severity": "medium",
+   "game": "tictactoe",
+   "state": "end screen",
+   "size": "320x568",
+   "rule": "nothing breaks the card / alignment",
+   "numbers": "three end buttons span x=-1..289 in a 288px card",
+   "picture": "ttt-end-row-320.jpg"
+  },
+  {
+   "id": "ROW-s5",
+   "severity": "medium",
+   "game": "starting-five",
+   "state": "end screen",
+   "size": "320x568",
+   "rule": "nothing breaks the card / alignment",
+   "numbers": "three end buttons span x=-1..289 in a 288px card",
+   "picture": "s5-end-row-320.jpg"
+  },
+  {
+   "id": "ROW-fanfav",
+   "severity": "medium",
+   "game": "fan-favorites",
+   "state": "end screen",
+   "size": "320x568",
+   "rule": "nothing breaks the card / alignment",
+   "numbers": "three end buttons span x=-1..289 in a 288px card",
+   "picture": "fanfav-end-row-320.jpg"
+  },
+  {
+   "id": "ROW-career",
+   "severity": "medium",
+   "game": "career-path",
+   "state": "end screen",
+   "size": "320x568",
+   "rule": "nothing breaks the card / alignment",
+   "numbers": "three end buttons span x=-1..289 in a 288px card",
+   "picture": "career-end-row-320.jpg"
+  },
+  {
+   "id": "ROW-whoareya",
+   "severity": "medium",
+   "game": "who-are-ya",
+   "state": "end screen",
+   "size": "320x568",
+   "rule": "nothing breaks the card / alignment",
+   "numbers": "three end buttons span x=-1..289 in a 288px card",
+   "picture": "whoareya-end-row-320.jpg"
+  },
+  {
+   "id": "ROW-wwin",
+   "severity": "medium",
+   "game": "who-would-win",
+   "state": "end screen",
+   "size": "320x568",
+   "rule": "nothing breaks the card / alignment",
+   "numbers": "three end buttons span x=-1..289 in a 288px card",
+   "picture": "wwin-end-row-320.jpg"
+  },
+  {
+   "id": "SW-1",
+   "severity": "medium",
+   "game": "series-winner",
+   "state": "playing, wrong",
+   "size": "320x568",
+   "rule": "alignment; nothing crosses the card",
+   "numbers": "team cards about 136px and 93px wide; right card x 211..308, card edge 304",
+   "picture": "series-card-past-border-320.jpg"
+  },
+  {
+   "id": "SHELL-1",
+   "severity": "medium",
+   "game": "all games (site shell)",
+   "state": "after scrolling",
+   "size": "844x390, 932x430, 1024x600 (not 768x954 or 1280x720)",
+   "rule": "nothing overlaps",
+   "numbers": "All games side list drawn over the Multiplayer panel",
+   "picture": "game-list-over-multiplayer-844x390.jpg"
+  },
+  {
+   "id": "KBD-1",
+   "severity": "medium",
+   "game": "tictactoe, name-logo, guess-mvps, starting-five, fan-favorites, career-path, who-are-ya, contexto",
+   "state": "suggestion list, keyboard height",
+   "size": "390x380",
+   "rule": "nothing hidden",
+   "numbers": "0 suggestions on screen; list opens downward only, 127-206px below the screen",
+   "picture": "suggestions-hidden-keyboard-390x380.jpg",
+   "note": "Confidence medium: real iOS/Android may scroll a focused field differently. Picture shows name-logo; same layout in the other seven."
+  },
+  {
+   "id": "MSG-1",
+   "severity": "medium",
+   "game": "starting-five",
+   "state": "wrong answer",
+   "size": "320-414 wide",
+   "rule": "message visible (6.1)",
+   "numbers": "at 390x664 field bottom 609, message at y=1106, screen 664: never seen",
+   "picture": "s5-message-offscreen-390x664.jpg"
+  },
+  {
+   "id": "TTT-1",
+   "severity": "medium",
+   "game": "tictactoe",
+   "state": "filled board / end",
+   "size": "320x568",
+   "rule": "nothing breaks",
+   "numbers": "names break mid-word (Chamberl/ain) and overflow their cells",
+   "picture": "ttt-names-spill-320.jpg"
+  },
+  {
+   "id": "TTT-2",
+   "severity": "low",
+   "game": "tictactoe",
+   "state": "filled board / end",
+   "size": "all sizes",
+   "rule": "consistency of cells",
+   "numbers": "two-word names have a huge line gap, one-line names none",
+   "picture": "ttt-name-line-gap-390.jpg"
+  },
+  {
+   "id": "TTT-3",
+   "severity": "low",
+   "game": "tictactoe",
+   "state": "end screen",
+   "size": "320x568",
+   "rule": "nothing wraps in the status row",
+   "numbers": "FINAL BOARD / timer / 60/300 pts wraps to 2-3 lines",
+   "picture": "ttt-status-wraps-320.jpg"
+  },
+  {
+   "id": "PH-namelogo",
+   "severity": "low",
+   "game": "name-logo",
+   "state": "playing",
+   "size": "320x568",
+   "rule": "nothing cut off",
+   "numbers": "placeholder needs 127px, has 84px",
+   "picture": "namelogo-placeholder-320.jpg"
+  },
+  {
+   "id": "PH-award",
+   "severity": "low",
+   "game": "guess-mvps",
+   "state": "playing",
+   "size": "320x568",
+   "rule": "nothing cut off",
+   "numbers": "placeholder needs 134px, has 84px",
+   "picture": "award-placeholder-320.jpg"
+  },
+  {
+   "id": "PH-s5",
+   "severity": "low",
+   "game": "starting-five",
+   "state": "playing",
+   "size": "320x568",
+   "rule": "nothing cut off",
+   "numbers": "placeholder needs 41px, has 25px (field 50px wide)",
+   "picture": "s5-placeholder-320.jpg"
+  },
+  {
+   "id": "PH-ttt",
+   "severity": "low",
+   "game": "tictactoe",
+   "state": "playing",
+   "size": "320x568",
+   "rule": "nothing cut off",
+   "numbers": "placeholder needs 128px, has 100px (trailing dots lost)",
+   "picture": "ttt-placeholder-320.jpg"
+  },
+  {
+   "id": "CUT-s5",
+   "severity": "low",
+   "game": "starting-five",
+   "state": "playing",
+   "size": "844x390",
+   "rule": "nothing cut off",
+   "numbers": "Shooting Guard, Small Forward, Power Forward end in ...",
+   "picture": "s5-position-labels-844x390.jpg"
+  },
+  {
+   "id": "CUT-contexto",
+   "severity": "low",
+   "game": "contexto",
+   "state": "playing / end",
+   "size": "320x568",
+   "rule": "nothing cut off",
+   "numbers": "player name ends in ... (Darius Washin...)",
+   "picture": "contexto-name-ellipsis-320.jpg"
+  },
+  {
+   "id": "CUT-fanfav",
+   "severity": "low",
+   "game": "fan-favorites",
+   "state": "end screen",
+   "size": "320x568",
+   "rule": "nothing cut off",
+   "numbers": "revealed answers end in ... (Wilt Chamberla...)",
+   "picture": "fanfav-answers-truncated-320.jpg"
+  },
+  {
+   "id": "CUT-wwin",
+   "severity": "low",
+   "game": "who-would-win",
+   "state": "end screen",
+   "size": "320x568",
+   "rule": "nothing cut off",
+   "numbers": "vote summary shows 2 rows at a time and each pick text ends in ...",
+   "picture": "wwin-summary-ellipsis-320.jpg"
+  },
+  {
+   "id": "WWW-3",
+   "severity": "low",
+   "game": "who-would-win",
+   "state": "playing, voted",
+   "size": "320x568",
+   "rule": "nothing hidden",
+   "numbers": "second team card almost fully hidden in the scroll area",
+   "picture": "wwin-second-card-hidden-320.jpg",
+   "note": "Listed as an accepted deviation (arena scrolls at 320x568). Under the owner's new strict rule it would still fail."
+  },
+  {
+   "id": "FS-series",
+   "severity": "medium",
+   "game": "series-winner",
+   "state": "start screen",
+   "size": "320x568, 360x720, 390x664, 414x715, 844x390, 1366x657",
+   "rule": "first tap on the first screen",
+   "numbers": "Play bottom 672-748px; at 390x664 it is 737 of 664",
+   "picture": "series-play-below-screen-390x664.jpg",
+   "note": "All games except wordle also have Play below the screen at 320x568, and all 11 at 844x390."
+  },
+  {
+   "id": "FS-whoareya",
+   "severity": "medium",
+   "game": "who-are-ya",
+   "state": "playing",
+   "size": "320x568, 360x720, 390x664, 414x715",
+   "rule": "answer control on the first screen",
+   "numbers": "field bottom 693 of 664 at 390x664; 622 of 568",
+   "picture": "whoareya-field-below-screen-390x664.jpg"
+  },
+  {
+   "id": "FS-fanfav",
+   "severity": "medium",
+   "game": "fan-favorites",
+   "state": "playing",
+   "size": "320x568, 390x664, 414x715, 1366x657",
+   "rule": "answer control on the first screen",
+   "numbers": "754 of 664; 710 of 568; 721 of 657",
+   "picture": "fanfav-field-below-screen-390x664.jpg"
+  },
+  {
+   "id": "FS-career",
+   "severity": "low",
+   "game": "career-path",
+   "state": "playing",
+   "size": "844x390",
+   "rule": "answer control on the first screen",
+   "numbers": "field bottom 426 of 390",
+   "picture": "career-field-below-screen-844x390.jpg"
+  },
+  {
+   "id": "AL-s5",
+   "severity": "low",
+   "game": "starting-five",
+   "state": "playing",
+   "size": "360 and wider",
+   "rule": "alignment",
+   "numbers": "team columns differ by 6.6-13.2px when one name wraps to two lines",
+   "picture": "s5-badges-misaligned-390.jpg"
+  },
+  {
+   "id": "AL-whoareya-chip",
+   "severity": "low",
+   "game": "who-are-ya",
+   "state": "after a guess",
+   "size": "414 wide and narrower",
+   "rule": "alignment",
+   "numbers": "one attribute chip (Draft) alone on a second row",
+   "picture": "whoareya-orphan-chip-390.jpg"
+  },
+  {
+   "id": "AL-whoareya-row",
+   "severity": "low",
+   "game": "who-are-ya",
+   "state": "later round",
+   "size": "320x568",
+   "rule": "nothing cut off",
+   "numbers": "guess list cuts a chip row in half",
+   "picture": "whoareya-half-row-320.jpg",
+   "note": "Scroll area; judgement call."
+  },
+  {
+   "id": "AL-career",
+   "severity": "low",
+   "game": "career-path",
+   "state": "after a guess",
+   "size": "390x664",
+   "rule": "nothing cut off",
+   "numbers": "previous career card cut mid-word at the edge",
+   "picture": "career-card-cut-390.jpg",
+   "note": "Horizontal scroller by design; judgement call."
+  },
+  {
+   "id": "TAP-1",
+   "severity": "low",
+   "game": "all games",
+   "state": "playing and end",
+   "size": "touch sizes",
+   "rule": "44px touch target (the doc names 44x44 for the icon submit only)",
+   "numbers": "Close game 63x18, Report a problem 95x24, info button 30x30, end buttons 38px high, Starting Five Confirm 70x38",
+   "picture": "small-targets-390x664.jpg",
+   "note": "Picture boxes Close game and the info button."
+  }
+ ],
+ "consistency": [
+  {
+   "part": "end screen",
+   "odd": "series-winner, name-logo, guess-mvps use a full-screen result (46px buttons, 2+1 layout, score as 0 / 100, no in-place answers); the other 8 end in place with 38px buttons in one row and N/M pts",
+   "picture": "odd-end-screens-390x664.jpg"
+  },
+  {
+   "part": "submit button label",
+   "odd": "who-are-ya and contexto say Guess, the rest Confirm (on phones the label shows as an arrow except starting-five)",
+   "picture": "odd-answer-row-1280x720.jpg"
+  },
+  {
+   "part": "answer field and button size",
+   "odd": "at 1280x720 field 300x44 and button 97x46; name-logo/guess-mvps field 46px high; fan-favorites field 40px and button 83x38; who-are-ya/contexto button 84px; starting-five 102x38 stacked. At 390x664 fan-favorites field 220x40, starting-five 85x38 with a text Confirm",
+   "picture": "odd-answer-row-390x664.jpg"
+  },
+  {
+   "part": "placeholder wording",
+   "odd": "8 different strings: Pick a square first.../Guess the Team.../Guess the Player.../Type an answer.../Who is it?.../Who are ya...?/Guess a player.../Player...",
+   "picture": "odd-answer-row-1280x720.jpg"
+  },
+  {
+   "part": "status row / counter",
+   "odd": "wordle and fan-favorites centre the label and show no score; career-path shows orange \"5 guesses left\"; who-are-ya \"GUESSES LEFT n\"; contexto \"GUESSES n\"; others \"SCORE n\"",
+   "picture": "odd-status-row-390.jpg"
+  },
+  {
+   "part": "wrong-answer message wording",
+   "odd": "It was the X / It was X / X doesn't fit / Not on the board / Not A.C. Green. / Not him. (two end with a period) / Not in this lineup / contexto shows a green #rank",
+   "picture": "odd-message-copy-768.jpg"
+  },
+  {
+   "part": "lives",
+   "odd": "hearts in starting-five and fan-favorites, a number in who-are-ya and career-path",
+   "picture": "odd-status-row-390.jpg"
+  },
+  {
+   "part": "progress bar",
+   "odd": "career-path uses the round bar as a guess meter",
+   "picture": "odd-status-row-390.jpg"
+  }
+ ]
+}
