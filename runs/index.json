@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-25T10:16:36.491Z",
+  "updatedAt": "2026-12-25T10:16:46.454Z",
   "divisions": {
     "checks": [
       {
@@ -1080,6 +1080,50 @@
     ],
     "team": [
       {
+        "id": "team-20261225T0906Z",
+        "division": "team",
+        "name": "team-run",
+        "startedAt": "2026-12-25T09:06:21.000Z",
+        "finishedAt": "2026-12-25T10:16:46.000Z",
+        "status": "partial",
+        "summary": "2 cards held for the owner (follow-ups batch, weekly freshness schedule), 0 shipped; the freshness card first failed a rebase, then was rebuilt from dev; 3 left in To Do.",
+        "counts": {
+          "shipped": 0,
+          "held": 2,
+          "failed": 1,
+          "leftTodo": 3
+        },
+        "items": [
+          {
+            "title": "Small follow-ups from the 2026-12-07 review (batch)",
+            "result": "held",
+            "ref": "t-20261207-small-follow-ups-from-the-2026-12-07"
+          },
+          {
+            "title": "Run the game-data freshness check weekly and the live logic probes twice a day",
+            "result": "failed",
+            "ref": "t-20261208-run-the-game-data-freshness-check"
+          },
+          {
+            "title": "Run the game-data freshness check weekly and the live logic probes twice a day",
+            "result": "held",
+            "ref": "t-20261208-run-the-game-data-freshness-check"
+          }
+        ],
+        "needsOwner": 23,
+        "url": null,
+        "notes": [
+          {
+            "at": "2026-12-25T02:38:58.128Z",
+            "text": "Cloud run 2026-12-25: routine setup script not installed and checkout is main (behind dev), so main's pipeline scripts ran and the owner-feedback step was skipped."
+          },
+          {
+            "at": "2026-12-25T02:39:00.334Z",
+            "text": "Cloud run 2026-12-25: NBA Grid is on dev but still hidden; switching it on also needs the relay list, an SEO description, a game-points entry and new share-card wording. Old branch review/delete-the-four-retired could not be deleted (403)."
+          }
+        ]
+      },
+      {
         "id": "team-20261225T0106Z",
         "division": "team",
         "name": "team-run",
@@ -2040,25 +2084,6 @@
         "name": "team-run",
         "startedAt": "2026-12-17T09:06:20.000Z",
         "finishedAt": "2026-12-17T09:06:29.000Z",
-        "status": "skipped",
-        "summary": "Nothing to do.",
-        "counts": {
-          "shipped": 0,
-          "held": 0,
-          "failed": 0,
-          "leftTodo": 0
-        },
-        "items": [],
-        "needsOwner": 31,
-        "url": null,
-        "notes": []
-      },
-      {
-        "id": "team-20261217T0106Z",
-        "division": "team",
-        "name": "team-run",
-        "startedAt": "2026-12-17T01:06:16.000Z",
-        "finishedAt": "2026-12-17T01:07:37.000Z",
         "status": "skipped",
         "summary": "Nothing to do.",
         "counts": {
