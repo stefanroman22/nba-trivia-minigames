@@ -85,6 +85,7 @@ function LogInSignUp({ mode, onModeChange, onClose, onPhaseChange }: LogInSignUp
   const outerRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const lastHeight = useRef(0);
+  const errorRef = useRef<HTMLParagraphElement>(null);
   const glide = useRef<{ controls: AnimationPlaybackControls; to: number } | null>(null);
   // Rows that keep their place across a mode switch (password row; submit..footer block) and the
   // y offsets that make them ride the height glide on the SAME clock (see glideTo).
@@ -430,6 +431,10 @@ function LogInSignUp({ mode, onModeChange, onClose, onPhaseChange }: LogInSignUp
                       <input
                         ref={setFieldRef("email")}
                         type="email"
+                        name="email"
+                        autoComplete="email"
+                        inputMode="email"
+                        autoCapitalize="none"
                         className="modal-input"
                         required
                         aria-label="Email"
@@ -445,6 +450,11 @@ function LogInSignUp({ mode, onModeChange, onClose, onPhaseChange }: LogInSignUp
                       <input
                         ref={setFieldRef("identifier")}
                         type="text"
+                        name="username"
+                        autoComplete="username"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
                         className="modal-input"
                         required
                         aria-label="Email or username"
@@ -462,6 +472,11 @@ function LogInSignUp({ mode, onModeChange, onClose, onPhaseChange }: LogInSignUp
                       <input
                         ref={setFieldRef("username")}
                         type="text"
+                        name="username"
+                        autoComplete="username"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
                         className="modal-input"
                         required
                         pattern="[A-Za-z0-9_]{3,20}"
@@ -490,6 +505,10 @@ function LogInSignUp({ mode, onModeChange, onClose, onPhaseChange }: LogInSignUp
                     <div className="auth-pw-wrap" ref={setFieldRef("password")}>
                       <input
                         type={showPassword ? "text" : "password"}
+                        name="password"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
                         className="modal-input"
                         aria-label="Password"
                         placeholder="Password"
@@ -497,7 +516,7 @@ function LogInSignUp({ mode, onModeChange, onClose, onPhaseChange }: LogInSignUp
                         minLength={isSignup ? 8 : undefined}
                         autoComplete={isSignup ? "new-password" : "current-password"}
                         aria-invalid={fieldBad("password") || undefined}
-                        style={{ paddingRight: 44, borderColor: fieldBad("password") ? "var(--bad)" : undefined }}
+                        style={{ paddingRight: 48, borderColor: fieldBad("password") ? "var(--bad)" : undefined }}
                         value={userPassword}
                         onChange={(e) => setUserPassword(e.target.value)}
                       />
@@ -536,12 +555,15 @@ function LogInSignUp({ mode, onModeChange, onClose, onPhaseChange }: LogInSignUp
                         >
                           <motion.p
                             key={error.id}
+                            ref={errorRef}
                             role="alert"
                             aria-live="assertive"
                             className="auth-error auth-error-msg"
                             variants={reduce ? reducedFade : errorIn}
                             initial="hidden"
                             animate="visible"
+                            // With the phone keyboard open the message lands below the panel's edge.
+                            onAnimationComplete={() => errorRef.current?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" })}
                           >
                             {error.message}
                           </motion.p>
@@ -574,7 +596,7 @@ function LogInSignUp({ mode, onModeChange, onClose, onPhaseChange }: LogInSignUp
                     {isSignup ? "Already have an account? " : "Don't have an account? "}
                     <button
                       type="button"
-                      style={{ color: "var(--brand)", cursor: "pointer", fontWeight: 700, background: "none", border: "none", padding: 0, font: "inherit" }}
+                      className="auth-switch"
                       onClick={() => onModeChange(isSignup ? "login" : "signup")}
                     >
                       {isSignup ? "Log in" : "Sign up"}
@@ -674,8 +696,12 @@ function NamePane({ generated, minHeight, reduce, onDone, onBanned }: NamePanePr
           <input
             ref={inputRef}
             type="text"
+            name="username"
             className="modal-input"
             aria-label="Username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             maxLength={20}
             autoComplete="off"
             value={name}

@@ -1,6 +1,9 @@
 .game-page { padding-top: 22px; }
 
-/* ===== Layout: rail + stage + aside ===== */
+/* ===== Layout: rail + stage + aside =====
+   Below 820px .game-grid stacks strip, stage and aside, with How to play under it. From 820px up
+   .game-layout is the grid and .game-grid is display: contents, so How to play is a cell in the stage's
+   column: both its edges are the stage's by construction. */
 .game-grid {
   display: grid;
   gap: 18px;
@@ -18,12 +21,24 @@
   .game-grid { transition: none; }
 }
 @media (min-width: 820px) {
-  .game-grid { grid-template-columns: 260px minmax(0, 1fr); }
-  .game-aside { grid-column: 1 / -1; flex-direction: row; }
+  .game-layout {
+    display: grid;
+    gap: 18px;
+    grid-template-columns: 260px minmax(0, 1fr);
+    align-items: start;
+  }
+  .game-grid { display: contents; }
+  /* The rail's cell is as tall as the two rows beside it and never makes them taller (contain: size). The
+     sticky rail stops at the end of its own cell, so it can't slide over the Multiplayer card below. */
+  .rail-cell { grid-area: 1 / 1 / span 2; align-self: stretch; contain: size; }
+  .stage-col { grid-area: 1 / 2; }
+  .game-layout > .how-to-play { grid-area: 2 / 2; margin: 0; }
+  .game-aside { grid-area: 3 / 1 / auto / -1; flex-direction: row; }
 }
 @media (min-width: 1200px) {
-  .game-grid { grid-template-columns: 260px minmax(0, 1fr) 290px; }
-  .game-aside { grid-column: auto; flex-direction: column; position: sticky; top: 84px; }
+  /* 1fr: an aside taller than the stage (an open room) lengthens the last row, not the gap under the stage. */
+  .game-layout { grid-template-columns: 260px minmax(0, 1fr) 290px; grid-template-rows: auto 1fr; }
+  .game-aside { grid-area: 1 / 3 / span 2; flex-direction: column; position: sticky; top: 84px; }
 }
 
 /* ===== Mobile game strip ===== */
@@ -49,21 +64,17 @@
 .rail-chip.is-active { border-color: var(--brand); color: var(--brand); background: var(--brand-soft); }
 
 /* ===== Desktop rail ===== */
-.rail { display: none; }
+.rail-cell { display: none; }
 @media (min-width: 820px) {
+  .rail-cell { display: block; }
   .rail {
     display: flex;
     flex-direction: column;
     gap: 8px;
     position: sticky;
     top: 84px;
-    align-self: start;
-    /* Height is set inline from JS to match the stage's actual rendered
-       height (MiniGame.tsx measures .stage-col via ResizeObserver) — the
-       list's own content is usually much taller, so it needs a real target
-       to stretch to, not just "the tallest item in the row". This is the
-       pre-mount / safety fallback. */
-    max-height: calc(100dvh - 104px);
+    /* As tall as its cell (the stage and How to play rows), at most what the viewport shows. */
+    height: min(100%, calc(100dvh - 104px));
   }
   /* The list can now run longer than it's tall; fade its bottom edge into the
      page background instead of clipping the last row hard. */
@@ -79,7 +90,8 @@
   }
 }
 .rail-head { display: flex; align-items: center; justify-content: space-between; padding: 0 2px; font-size: 10px; letter-spacing: 1.5px; color: var(--muted); font-weight: 600; flex: none; }
-.rail-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; scrollbar-width: thin; padding: 2px 2px 6px; flex: 1; min-height: 0; }
+/* The bottom padding is the fade's height, so the last game can scroll clear of it (MiniGame.tsx reads it too). */
+.rail-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; scrollbar-width: thin; padding: 2px 2px 52px; scroll-padding-block: 2px 52px; flex: 1; min-height: 0; }
 .rail-item {
   display: flex;
   align-items: center;
@@ -331,7 +343,7 @@
 .mp-back:hover { color: var(--text); border-color: var(--line); }
 
 /* ── How to play (server-rendered text below the shell; HowToPlay.tsx) ── */
-.how-to-play { max-width: 720px; margin: 28px 0 0; padding: 4px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; transition: border-color 0.3s ease; }
+.how-to-play { margin: 28px 0 0; padding: 4px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; transition: border-color 0.3s ease; }
 .how-to-play:has(.how-to-play-summary:hover) { border-color: var(--line2); }
 .how-to-play-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; list-style: none; cursor: pointer; }
 .how-to-play-summary::-webkit-details-marker { display: none; }
@@ -344,7 +356,7 @@
 .how-to-play-details::details-content { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.3s var(--ease-out), content-visibility 0.3s allow-discrete; }
 .how-to-play-details[open]::details-content { grid-template-rows: 1fr; }
 .how-to-play-body { min-height: 0; overflow: hidden; }
-.how-to-play-inner { padding: 4px 0 14px; }
+.how-to-play-inner { max-width: 720px; padding: 4px 0 14px; }
 .how-to-play-intro { font-size: 14px; color: var(--text); line-height: 1.55; margin: 0 0 10px; }
 .how-to-play-rules { margin: 0 0 10px; padding-left: 20px; list-style: decimal; font-size: 13.5px; color: var(--muted); line-height: 1.5; }
 .how-to-play-rules li::marker { color: var(--muted); }

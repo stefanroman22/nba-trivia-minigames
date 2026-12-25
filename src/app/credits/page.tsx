@@ -43,7 +43,7 @@ export default function CreditsPage() {
             license is a ShareAlike one (CC BY-SA), our crops are shared under that same license. The photos show
             players as part of the trivia only: no player, photographer or team endorses {SITE_NAME}.
           </p>
-          <ul style={{ display: "flex", flexDirection: "column", gap: "0.35rem", fontSize: "0.92rem" }}>
+          <ul style={{ display: "flex", flexDirection: "column", gap: "0.35rem", fontSize: "0.92rem", overflowWrap: "anywhere" }}>
             {rows.map((c) => (
               <li key={c.file}>
                 <strong>{c.player}</strong>

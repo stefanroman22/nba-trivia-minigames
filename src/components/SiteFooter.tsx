@@ -1,17 +1,20 @@
-import Link from "next/link";
-import { visibleGames } from "../utils/GameUtils";
+import { playableGames } from "../utils/GameUtils";
 import { legalLinks } from "../constants/legals";
 import { SITE_NAME } from "../configurations/site";
 import { LEGAL } from "../configurations/legal";
 import { ADS_ENABLED, ADSENSE_PUB_ID } from "../configurations/ads";
+import AppLink from "./AppLink";
+import { LayoutFade } from "./motion/PageFade";
+import FeedbackButton from "./FeedbackButton";
 import PrivacySettingsButton from "./PrivacySettingsButton";
 import "../styles/SiteFooter.css";
 
-/** Site-wide footer: real links to every game and the legal pages (crawlable internal links), the
- *  and the non-affiliation line. Server-rendered, no client state. */
+/** Site-wide footer: real links to every game and the legal pages (crawlable internal links)
+ *  and the non-affiliation line. Server-rendered; inside Providers for its links (AppLink) and its fade:
+ *  it sits outside template.tsx, so LayoutFade makes it leave and arrive with the page. */
 export default function SiteFooter() {
-  const games = visibleGames.filter((g) => g.id !== "coming-soon");
   return (
+    <LayoutFade>
     <footer className="site-footer">
       <div className="site-footer-inner">
         <div className="site-footer-brand">
@@ -19,12 +22,13 @@ export default function SiteFooter() {
           <p className="site-footer-note">
             Free NBA trivia games. Not affiliated with or endorsed by the NBA or any team.
           </p>
+          <FeedbackButton />
         </div>
         <nav className="site-footer-col" aria-label="Games">
           <p className="site-footer-head">Games</p>
           <ul>
-            {games.map((g) => (
-              <li key={g.id}><Link href={g.urlPath}>{g.name}</Link></li>
+            {playableGames.map((g) => (
+              <li key={g.id}><AppLink href={g.urlPath}>{g.name}</AppLink></li>
             ))}
           </ul>
         </nav>
@@ -32,7 +36,7 @@ export default function SiteFooter() {
           <p className="site-footer-head">Legal</p>
           <ul>
             {legalLinks.map((item) => (
-              <li key={item.href}><Link href={item.href}>{item.label}</Link></li>
+              <li key={item.href}><AppLink href={item.href}>{item.label}</AppLink></li>
             ))}
             {ADS_ENABLED && ADSENSE_PUB_ID ? <li><PrivacySettingsButton /></li> : null}
             <li><a href={`mailto:${LEGAL.contactEmail}`}>Contact</a></li>
@@ -41,5 +45,6 @@ export default function SiteFooter() {
       </div>
       <p className="site-footer-copy">© {new Date().getFullYear()} {SITE_NAME}</p>
     </footer>
+    </LayoutFade>
   );
 }

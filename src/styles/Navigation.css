@@ -8,10 +8,23 @@
   gap: 16px;
   height: 64px;
   padding: 0 clamp(16px, 2.4vw, 28px);
-  background: color-mix(in srgb, var(--bg) 80%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: var(--bg);
   border-bottom: 1px solid var(--line);
+}
+/* See-through only where the browser blurs what is behind it (UI-26). On ::before, 40px taller than the bar and
+   clipped back to it: a blur fades out towards its own edge, where the text behind would show sharp. */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .nav3 { background: none; }
+  .nav3::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 -40px;
+    z-index: -1;
+    background: color-mix(in srgb, var(--bg) 86%, transparent);
+    backdrop-filter: blur(16px); /* the standard property alone: the build adds -webkit-, and written by hand after it drops this one */
+    clip-path: inset(0 0 40px);
+    pointer-events: none;
+  }
 }
 
 .nav3-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
@@ -115,14 +128,23 @@
   padding: max(env(safe-area-inset-top), 8px) clamp(16px, 5vw, 28px) max(env(safe-area-inset-bottom), 16px);
 }
 .drawer-head { display: flex; align-items: center; justify-content: space-between; height: 64px; flex: none; }
+/* Scrolls between the bar and the button on a short screen (a phone held sideways). Auto margins centre the
+   links while they fit; justify-content: center would push the first ones out of reach. The 4px keeps focus rings whole. */
 .drawer-body {
   display: flex;
   flex-direction: column;
   gap: 10px;
   flex: 1;
-  justify-content: center;
+  min-height: 0;
+  margin: 0 -4px;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
+.drawer-body > :first-child { margin-top: auto; }
+.drawer-body > :last-child { margin-bottom: auto; }
 .drawer-link {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -181,6 +203,7 @@
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
+@media (pointer: coarse) { .nav3-menu-item { min-height: 44px; } }
 .nav3-menu-item:hover, .nav3-menu-item:focus-visible { background: var(--surface2); }
 .nav3-menu-item--muted { color: var(--muted); }
 .nav3-menu-item--muted:hover { color: var(--text); }

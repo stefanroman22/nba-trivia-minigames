@@ -3,6 +3,7 @@ import type { Game } from "../types/types";
 import { fetchGamePool, fetchWholePool } from "./pool";
 import { playContextoDaily, playWordleDaily } from "./wordleDaily";
 import { fetchQuestion } from "./questions";
+import { showErrorAlert } from "./Alerts";
 import { SERIES_POINTS, SERIES_ROUNDS } from "./gameScoring";
 import playoffSeriesBg from "../assets/Games Backrounds/playoff_series.jpg";
 import guessLogoBg from "../assets/Games Backrounds/guess_the_logo.jpg";
@@ -48,23 +49,7 @@ import thumb_imposterRail from "../assets/Games Backrounds/rail/thumb_imposter.j
 import thumb_who_would_winRail from "../assets/Games Backrounds/rail/thumb_who_would_win.jpg";
 
 export const handleErrorDefault = async (error: { title: string; message: string }) => {
-  const Swal = (await import("sweetalert2")).default; // out of the startup bundle
-  Swal.fire({
-    icon: "error",
-    title: error.title,
-    html: `<p style="font-size: 0.95rem; margin-top: 0.5rem;">${error.message}</p>`,
-    background: "#1c1c1e",
-    color: "#f5f3ef",
-    confirmButtonText: "Retry",
-    customClass: {
-      popup: "swal2-custom-popup",
-      confirmButton: "swal2-custom-button",
-    },
-    buttonsStyling: false,
-    allowOutsideClick: false,
-    allowEscapeKey: true,
-    iconColor: "#ff4d4d",
-  });
+  void showErrorAlert(error.message, error.title, "Retry");
 };
 
 export const fetchGameData = async (endpoint : string) => {
@@ -723,6 +708,8 @@ export const games: Game[] = [
 
 /** `games` minus anything flagged `hidden` — use this for every user-facing listing (grid, rail, switch pickers). */
 export const visibleGames: Game[] = games.filter((g) => !g.hidden);
+/** The visible games that can be played: every count of games shown to a player (home, the games list). */
+export const playableGames: Game[] = visibleGames.filter((g) => g.id !== "coming-soon");
 
 /** Strip the CSS `url('…')` wrapper a Game's backgroundImage carries → a plain path for <img>/preload/OG. */
 export const backgroundUrl = (css: string) => css.replace(/^url\(['"]?/, "").replace(/['"]?\)$/, "");

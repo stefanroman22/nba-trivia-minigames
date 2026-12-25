@@ -101,8 +101,8 @@ export default function GameTile({
       <div className="gtile-body">
        
         <div style={{ display: "flex", flexDirection: "column", gap: 5, width: "100%" }}>
-          <h3 className="font-display" style={{ fontSize: 18, color: "#fff" }}>{name}</h3>
-          <p style={{ fontSize: 12.5, color: "rgba(255,255,255,.78)", lineHeight: 1.4 }}>{description}</p>
+          <h3 className="font-display gtile-name">{name}</h3>
+          <p className="gtile-desc">{description}</p>
           <span className={`gtile-cta${ctaTone === "muted" ? " gtile-cta--muted" : ""}`} style={{ marginTop: 6 }}>
             <SwapText className="gtile-cta-text" swapKey={ctaSwapKey ?? cta}>{cta}</SwapText>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>

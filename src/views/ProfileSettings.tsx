@@ -2,13 +2,13 @@
 import { useRef, useState } from "react";
 import copy from "copy-to-clipboard";
 import { useDispatch, useSelector } from "react-redux";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import type { AppDispatch, RootState } from "../store";
 import { logout, updateUsername } from "../store/userSlice";
 import { apiFetch } from "../utils/Api";
 import { isBanPayload } from "../utils/ban";
 import { showErrorAlert } from "../utils/Alerts";
-import { USERNAME_FORMAT, useNameVerdict } from "../utils/nameCheck";
+import { nameNoteSlot, USERNAME_FORMAT, useNameVerdict } from "../utils/nameCheck";
 import { usernameRules } from "../utils/usernameRules";
 import { BACKEND_URL } from "../configurations/backend";
 import { rankLabel } from "../utils/ranks";
@@ -17,8 +17,10 @@ import { useProfilePhoto } from "../hooks/useProfilePhoto";
 import { useLogout } from "../hooks/useLogout";
 import Navigation from "../components/Navigation";
 import SwapText from "../components/motion/SwapText";
+import AutoHeight from "../components/motion/AutoHeight";
 import PasswordRules from "../components/PasswordRules";
 import { Button } from "../components/ui";
+import { errorIn, fadeIn, reducedFade } from "../motion/variants";
 import defaultAvatar from "../assets/default.png";
 import "../styles/ProfileSettings.css";
 
@@ -33,8 +35,10 @@ export default function ProfileSettings() {
   const dispatch = useDispatch<AppDispatch>();
   const { user, authChecked } = useSelector((state: RootState) => state.user);
   const { open } = useModal();
-  const { uploadingPhoto, handlePhotoUpload, handleRemovePhoto, warmPhotoCheck } = useProfilePhoto();
+  const { uploadingPhoto, removingPhoto, handlePhotoUpload, handleRemovePhoto, warmPhotoCheck } = useProfilePhoto();
   const { loggingOut, requestLogOut } = useLogout();
+  const reduce = useReducedMotion();
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
 
   // ---- Username ----
   const [isEditing, setIsEditing] = useState(false);
@@ -109,9 +113,17 @@ export default function ProfileSettings() {
   // The username exactly (case-sensitive) and the word delete in any case, both trimmed.
   const deleteConfirmed = !!user && deleteName.trim() === user.username && deleteWord.trim().toLowerCase() === "delete";
   const [deleteBusy, setDeleteBusy] = useState(false);
-  const [deleteError, setDeleteError] = useState("");
+  // `id` keys the alert, so the same message again still replays its entrance.
+  const [deleteError, setDeleteErrorState] = useState<{ id: number; message: string } | null>(null);
+  const deleteErrorSeq = useRef(0);
+  const setDeleteError = (message: string) => setDeleteErrorState(message ? { id: ++deleteErrorSeq.current, message } : null);
 
+  const [exporting, setExporting] = useState(false);
+  const exportBusy = useRef(false); // a ref: a double tap lands before the re-render disables the button
   const handleExport = async () => {
+    if (exportBusy.current) return;
+    exportBusy.current = true;
+    setExporting(true);
     try {
       const res = await apiFetch(`${BACKEND_URL}/account/export/`);
       if (!res.ok) throw new Error(`export ${res.status}`);
@@ -124,6 +136,9 @@ export default function ProfileSettings() {
     } catch (err) {
       console.error("Data export failed:", err);
       showErrorAlert("We couldn't prepare your data. Please try again in a moment.", "Download failed");
+    } finally {
+      exportBusy.current = false;
+      setExporting(false);
     }
   };
 
@@ -181,19 +196,28 @@ export default function ProfileSettings() {
         {/* Identity + stats at a glance */}
         <section className="ps-card ps-hero">
           <div className="ps-avatar">
-            <img
-              src={user.profile_photo || defaultAvatar.src}
-              onError={(e) => { (e.currentTarget as HTMLImageElement).src = defaultAvatar.src; }}
-              alt=""
-            />
-            {uploadingPhoto && <span className="ps-avatar-busy"><span className="loader" style={{ width: 22, height: 22, borderWidth: 3 }} /></span>}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.img
+                key={user.profile_photo || "default"}
+                src={user.profile_photo || defaultAvatar.src}
+                onError={(e) => { (e.currentTarget as HTMLImageElement).src = defaultAvatar.src; }}
+                alt=""
+                variants={fadeIn}
+                initial="hidden"
+                animate="visible"
+                exit="exit"
+              />
+            </AnimatePresence>
+            <AnimatePresence>
+              {uploadingPhoto && <motion.span key="busy" className="ps-avatar-busy" variants={fadeIn} initial="hidden" animate="visible" exit="exit"><span className="loader" style={{ width: 22, height: 22, borderWidth: 3 }} /></motion.span>}
+            </AnimatePresence>
           </div>
           <div className="ps-hero-meta">
-            <h1 className="font-display ps-title">{user.username}</h1>
+            <h1 className="font-display ps-title"><SwapText className="ps-title-name">{user.username}</SwapText></h1>
             <span className="ps-muted tnum">#{user.id}</span>
           </div>
           <div className="ps-hero-stats">
-            <span className="ps-stat"><span className="ps-stat-lbl">Points</span><span className="font-display tnum ps-stat-num is-brand">{user.points}</span></span>
+            <span className="ps-stat"><span className="ps-stat-lbl">Points</span><span className="font-display tnum ps-stat-num is-brand">{user.points?.toLocaleString("en-US")}</span></span>
             <span className="ps-stat"><span className="ps-stat-lbl">Rank</span><span className="font-display ps-stat-num">{rankLabel(user.rank, user.rank_progress?.division)}</span></span>
           </div>
         </section>
@@ -208,6 +232,11 @@ export default function ProfileSettings() {
                 id="ps-username"
                 ref={usernameInputRef}
                 type="text"
+                name="username"
+                autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 maxLength={20}
                 readOnly={!isEditing}
                 value={isEditing ? tempUsername : user.username || ""}
@@ -228,7 +257,7 @@ export default function ProfileSettings() {
                 }
               }}
             >
-              <SwapText swapKey={isEditing ? "confirm" : saveState}>
+              <SwapText swapKey={isEditing ? "confirm" : saveState} reserveWidth={["Change", "Save", "Saving…", "Saved"]}>
                 {isEditing ? "Save" : saveState === "saving" ? "Saving…" : saveState === "saved" ? "Saved" : "Change"}
               </SwapText>
             </button>
@@ -255,12 +284,26 @@ export default function ProfileSettings() {
           <div className="ps-row">
             <div className="ps-row-main">
               <span className="ps-label">Profile photo</span>
-              <span className="ps-value ps-muted">{user.profile_photo ? "Shown to other players" : "No photo"}</span>
+              <AutoHeight>
+                <span className="ps-value ps-muted" role="status">
+                  <SwapText>{uploadingPhoto ? "Uploading…" : user.profile_photo ? "Shown to other players" : "No photo"}</SwapText>
+                </span>
+              </AutoHeight>
             </div>
             <div className="ps-row-actions">
-              <label htmlFor="ps-photo" className="ps-link-btn">Change</label>
-              <input id="ps-photo" type="file" accept="image/*" style={{ display: "none" }} onClick={warmPhotoCheck} onChange={handlePhotoUpload} />
-              {user.profile_photo && <button className="ps-link-btn ps-link-btn--muted" onClick={handleRemovePhoto}>Remove</button>}
+              {/* Remove comes and goes on the left, so Change never moves. */}
+              <AnimatePresence initial={false}>
+                {user.profile_photo && (
+                  /* The fade is on the wrapper: its inline opacity would beat the button's own disabled look. */
+                  <motion.span key="remove" className="ps-row-fade" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
+                    <button type="button" className="ps-link-btn ps-link-btn--muted" disabled={removingPhoto || uploadingPhoto} aria-busy={removingPhoto || undefined} onClick={handleRemovePhoto}>
+                      <SwapText swapKey={removingPhoto ? "removing" : "remove"} reserveWidth={["Remove", "Removing…"]}>{removingPhoto ? "Removing…" : "Remove"}</SwapText>
+                    </button>
+                  </motion.span>
+                )}
+              </AnimatePresence>
+              <button type="button" className="ps-link-btn" disabled={uploadingPhoto || removingPhoto} aria-busy={uploadingPhoto || undefined} onClick={() => photoInputRef.current?.click()}>Change</button>
+              <input ref={photoInputRef} id="ps-photo" type="file" accept="image/*" style={{ display: "none" }} onClick={warmPhotoCheck} onChange={handlePhotoUpload} />
             </div>
           </div>
         </section>
@@ -273,7 +316,9 @@ export default function ProfileSettings() {
               <span className="ps-value">Download my data</span>
               <span className="ps-muted ps-small">A copy of everything we hold about your account (JSON).</span>
             </div>
-            <button className="ps-link-btn" onClick={handleExport}>Download</button>
+            <button className="ps-link-btn" disabled={exporting} aria-busy={exporting || undefined} onClick={handleExport}>
+              <SwapText swapKey={exporting ? "busy" : "idle"} reserveWidth={["Download", "Preparing…"]}>{exporting ? "Preparing…" : "Download"}</SwapText>
+            </button>
           </div>
           <div className="ps-row">
             <div className="ps-row-main">
@@ -322,9 +367,19 @@ export default function ProfileSettings() {
                       onChange={(e) => setDeleteWord(e.target.value)}
                     />
                   </label>
-                  {deleteError && <p className="auth-error" role="alert">{deleteError}</p>}
+                  <div className="auth-error-slot">
+                    <AnimatePresence initial={false}>
+                      {deleteError && (
+                        <motion.div key="delete-error" className="auth-error-clip" variants={reduce ? reducedFade : nameNoteSlot} initial="hidden" animate="visible" exit={reduce ? "exit" : "hidden"}>
+                          <motion.p key={deleteError.id} role="alert" className="auth-error auth-error-msg" variants={reduce ? reducedFade : errorIn} initial="hidden" animate="visible">
+                            {deleteError.message}
+                          </motion.p>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
                   <Button variant="danger" disabled={!deleteConfirmed || deleteBusy} onClick={handleDelete}>
-                    {deleteBusy ? "Deleting…" : "Delete my account"}
+                    <SwapText reserveWidth={["Delete my account", "Deleting…"]}>{deleteBusy ? "Deleting…" : "Delete my account"}</SwapText>
                   </Button>
                 </div>
               </motion.div>
@@ -333,7 +388,7 @@ export default function ProfileSettings() {
         </section>
 
         <div className="ps-logout">
-          <Button variant="secondary" disabled={loggingOut} onClick={requestLogOut}>{loggingOut ? "Logging out…" : "Log out"}</Button>
+          <Button variant="secondary" disabled={loggingOut} onClick={requestLogOut}><SwapText reserveWidth={["Log out", "Logging out…"]}>{loggingOut ? "Logging out…" : "Log out"}</SwapText></Button>
         </div>
       </motion.div>
     );

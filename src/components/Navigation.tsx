@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react
 import { SITE_NAME, SITE_TAGLINE } from "../configurations/site";
 import { useNavigate } from "../hooks/useNavigate";
 import { useFocusTrap } from "../hooks/useFocusTrap";
+import { useBackToClose } from "../hooks/useBackToClose";
 import { useLoginReveal } from "../hooks/useLoginReveal";
 import { AnimatePresence, motion } from "framer-motion";
 import { useSelector } from "react-redux";
@@ -104,7 +105,7 @@ function ProfileMenu({ user, reveal, onSettings, onLogout }: { user: ChipUser; r
                 <span className="nav3-menu-name">{user.username}</span>
                 <span className="tnum nav3-menu-id">#{user.id}</span>
               </div>
-              {user.points != null && <span className="tnum nav3-menu-pts">{user.points} pts</span>}
+              {user.points != null && <span className="tnum nav3-menu-pts">{user.points.toLocaleString("en-US")} pts</span>}
             </div>
             <button type="button" role="menuitem" className="nav3-menu-item" onClick={pick(onSettings)}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 21v-1a7 7 0 0 1 14 0v1" /></svg>
@@ -135,6 +136,7 @@ function Navigation({ type = "full" }: NavigationProps) {
   // The drawer is a modal dialog: focus moves in, Tab wraps, Escape closes, focus returns to the hamburger.
   // Scroll lock stays off so the drawer keeps its current scrolling behaviour.
   useFocusTrap(drawerRef, closeDrawer, { active: drawer, lockScroll: false });
+  useBackToClose(drawer, closeDrawer);
 
   const goHome = async () => {
     if (!(await confirmLeave())) return; // asks only while in a room or match
@@ -142,9 +144,8 @@ function Navigation({ type = "full" }: NavigationProps) {
   };
 
   // Scroll to a home section; from a game page, route home with the section
-  // as a hash so Next.js's router scrolls to it once the page has mounted
-  // (native hash-fragment scroll, honoring .games-section's scroll-margin-top)
-  // instead of racing a fixed delay against the route load.
+  // as a hash: the page opens there (utils/navHistory, honoring .games-section's
+  // scroll-margin-top) instead of racing a fixed delay against the route load.
   const go = async (section: string) => {
     setDrawer(false);
     if (type === "full") {
