@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-series-winner-four-round-robin-rows"
 title: "Series Winner: four round-robin rows from 1953-54 are not series"
-status: "To Do"
+status: "Backlog"
 priority: "P2"
 category: "backend"
 difficulty: ""
@@ -14,7 +14,7 @@ branch: ""
 commit: ""
 model: ""
 createdAt: "2026-12-07T08:36:24.385Z"
-updatedAt: "2026-12-25T01:30:04.042Z"
+updatedAt: "2026-12-25T01:30:06.186Z"
 doneAt: ""
 ---
 ## Goal
