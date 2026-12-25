@@ -56,7 +56,7 @@ async function refusedJoin(p, code) {
   return text(L(page, 'multiplayer.joinError'));
 }
 
-/** In play a notice covers the exit line on purpose and leaves by itself after 3.2 s (Multiplayer.css .om-notice--play): it must leave, and the layout is scanned after it. */
+/** In play a notice sits under the stage in the flow (OnlineMatch NoticeSlot, MP-18) and leaves by itself after 3.2 s: it must leave, and the layout is scanned after it. */
 const noticeGone = (pair) => both(pair, (p) => expect(L(p.page, 'multiplayer.notice'), `${p.label}: the notice leaves by itself`).toHaveCount(0, { timeout: 6000 }));
 
 const seats = (players, n) => Promise.all(players.map((p) => expect(L(p.page, 'multiplayer.seats'), `${p.label} sees ${n} seats`).toHaveCount(n)));
@@ -188,7 +188,7 @@ test('[MP-NET-02] @slow a 1v1 player\'s connection stays gone past the 30 s grac
   expect(await text(L(joiner.page, 'multiplayer.endedTitle'))).toBe('Match ended');
   expect(await text(L(joiner.page, 'multiplayer.endedMsg'))).toBe('You were away too long and left the room.');
   await expect(L(joiner.page, 'multiplayer.findNew')).toBeVisible();
-  // For the shot: a phone's view stays on the Multiplayer card below the stage, where the match was started.
+  // For the shot: the headline centred. A new stage is brought into view by itself (MP-17), unless the player's input stopped it.
   await L(joiner.page, 'multiplayer.endedTitle').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await shotBoth(pair, 'ended');
   await layoutBoth(pair);

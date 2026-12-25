@@ -6,13 +6,14 @@ import { playerKey, useMultiplayer } from "../../context/MultiplayerContext";
 import { useModal } from "../../context/ModalContext";
 import { renderGame, preloadGameRenderer } from "../../Game Renderers/RenderGame";
 import ErrorBoundary from "../ErrorBoundary";
-import { popIn, swap as swapVariants } from "../../motion/variants";
+import { fadeIn, popIn, swap as swapVariants } from "../../motion/variants";
 import { CourtLoader } from "../ui";
 import SessionTimer from "../ui/SessionTimer";
 import SwapText from "../motion/SwapText";
 import AutoHeight from "../motion/AutoHeight";
 import PlayerCard from "./PlayerCard";
 import AnimatedNumber from "../motion/AnimatedNumber";
+import { useStageInView } from "./useInView";
 import defaultAvatar from "../../assets/default.png";
 import type { RootState } from "../../store";
 import type { Game, GameData, PlayerInfo } from "../../types/types";
@@ -28,6 +29,9 @@ const swap = {
   exit: { opacity: 0, y: -10, scale: 0.99 },
   transition: { duration: 0.34, ease: EASE },
 };
+
+/** A new screen is in place after this: the swap (0.34 s) and the height glide (0.3 s), with some margin. */
+const SCREEN_SETTLE_MS = 900;
 
 type Mp = ReturnType<typeof useMultiplayer>["mp"];
 
@@ -73,6 +77,27 @@ export default function OnlineMatch() {
     }
   }, [mp.phase]);
 
+  // Each new screen of the match is brought into view (MP-17): the lobby had the page scrolled down to the
+  // Multiplayer card. A restarted round passes through "intro", so it counts as new too.
+  const omRef = useRef<HTMLDivElement>(null);
+  // "+N pts" has its own pill on the results; every other notice shows under the stage (MP-18).
+  const notice = mp.notice?.kind === "points" ? null : mp.notice;
+  const screen = mp.phase === "idle" || mp.phase === "lobby" ? null : `${mp.phase}:${mp.game?.id ?? ""}`;
+  useStageInView(
+    omRef,
+    screen,
+    notice && notice.text,
+    notice?.kind === "error",
+  );
+  // The screen's box glides only from one screen to the next. Once a screen is in place the box just follows it:
+  // what grows inside has its own glide, and so has the stage around it.
+  const [settledScreen, setSettledScreen] = useState<string | null>(null);
+  useEffect(() => {
+    const id = window.setTimeout(() => setSettledScreen(screen), SCREEN_SETTLE_MS);
+    return () => { window.clearTimeout(id); setSettledScreen(null); };
+  }, [screen]);
+  const settled = screen !== null && settledScreen === screen;
+
   const stillPlaying = mp.opponents.filter((o) => !mp.oppStatus[playerKey(o)]?.done);
   const waitingLabel = stillPlaying.length
     ? `Waiting for ${stillPlaying.map((o) => o.username || "Opponent").join(" & ")}...`
@@ -86,7 +111,8 @@ export default function OnlineMatch() {
     onPick: (g) => (isFriend ? restartRoom(g) : proposeSwitch(g)),
   });
   // Friend rooms: the host can switch everyone to another game mid-round (no handshake) or stop the
-  // match (everyone back to the lobby); a guest leaves the room. One line of quiet links either way.
+  // match (everyone back to the lobby); a guest leaves the room. One line of quiet links while the round
+  // is on (intro, playing); once you're done the same actions are pills.
   const ExitLink = isHost
     ? (
       <div className="om-exitrow">
@@ -96,18 +122,17 @@ export default function OnlineMatch() {
     )
     : <button className="om-exit" onClick={leaveMatch}>{isFriend ? "Leave room" : "Exit game"}</button>;
 
-  // See answers: the round's answers, once YOU have finished it (the store holds a review only from
-  // your own submit until the next round starts). Same spot on every after-play screen: right above
-  // the exit links.
-  const ReviewButton = mp.review ? (
-    <button type="button" className="om-review" onClick={() => open("answerReview")}>
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
-        <circle cx="12" cy="12" r="3" />
-      </svg>
-      See answers
-    </button>
+  // The after-play screens (waiting, results, ended) end in one row of equal pills (MP-19). See answers comes
+  // first: the round's answers, once YOU have finished it (the store holds a review only from your own submit
+  // until the next round starts).
+  const reviewPill = mp.review ? (
+    <button type="button" className="om-pill om-review" onClick={() => open("answerReview")}>See answers</button>
   ) : null;
+  const leavePill = (
+    <button type="button" className="om-pill om-exit" onClick={leaveMatch}>
+      {isHost ? "Close room" : isFriend ? "Leave room" : "Exit game"}
+    </button>
+  );
 
   // ---- Per-phase body ----
   let body: React.ReactNode = null;
@@ -190,8 +215,15 @@ export default function OnlineMatch() {
           <span className="om-yourscore-num tnum font-display">{mp.yourScore ?? 0}</span>
         </div>
         <CourtLoader label={waitingLabel} scale={0.7} gap={2} />
-        {ReviewButton}
-        {ExitLink}
+        <div className="om-pills">
+          {reviewPill}
+          {isHost ? (
+            <>
+              <button type="button" className="om-pill om-exit" onClick={pickGame}>Change game</button>
+              <button type="button" className="om-pill om-exit" onClick={stopMatch}>Stop match</button>
+            </>
+          ) : leavePill}
+        </div>
       </motion.div>
     );
   } else if (mp.phase === "results") {
@@ -203,7 +235,7 @@ export default function OnlineMatch() {
     body = (
       <motion.div key="results" {...swap} className="om-stage om-stage--results">
         {/* "+N pts" toast: an overlay in the card's top-right corner (absolute, so its arrival and
-            departure never move the layout); the "added to your profile" tail is hidden on phones. */}
+            departure never move the layout); the "added to your profile" tail is hidden below 820px. */}
         <AnimatePresence>
           {mp.notice?.kind === "points" && (
             <motion.span key="pts" className="om-points" role="status" variants={popIn} initial="hidden" animate="visible" exit="exit">
@@ -224,12 +256,14 @@ export default function OnlineMatch() {
           isHost={isHost}
           onAgain={isFriend ? () => restartRoom() : proposeAgain}
           onPickGame={pickGame}
-          onLobby={stopMatch}
           onRespond={respondProposal}
           onCancel={cancelProposal}
         />
-        {ReviewButton}
-        {isHost ? <button className="om-exit" onClick={leaveMatch}>Close room</button> : ExitLink}
+        <div className="om-pills">
+          {reviewPill}
+          {isHost && <button type="button" className="om-pill om-link" onClick={stopMatch}>Back to lobby</button>}
+          {leavePill}
+        </div>
       </motion.div>
     );
   } else if (mp.phase === "ended") {
@@ -246,20 +280,20 @@ export default function OnlineMatch() {
           )}
           <button className="om-btn om-btn--ghost" onClick={leaveMatch}>Exit game</button>
         </div>
-        {ReviewButton}
+        {reviewPill && <div className="om-pills">{reviewPill}</div>}
       </motion.div>
     );
   }
 
   return (
-    <div className="om">
-      <NoticeBar
-        notice={mp.notice?.kind === "points" ? null : mp.notice}
-        onClose={clearNotice}
-        // Errors never clear by themselves (only their X does), so they stay off the exit line, at the top.
-        placement={mp.phase === "playing" && mp.notice?.kind !== "error" ? "play" : "top"}
-      />
-      <AnimatePresence mode="wait">{body}</AnimatePresence>
+    <div className="om" ref={omRef}>
+      {/* Glides from one screen's height to the next, so the notice under it rides along instead of jumping. */}
+      <AutoHeight className={`om-body${settled ? " is-settled" : ""}`} duration={settled ? 0 : undefined}>
+        <div className="om-bodypad">
+          <AnimatePresence mode="wait">{body}</AnimatePresence>
+        </div>
+      </AutoHeight>
+      <NoticeSlot notice={notice} onClose={clearNotice} />
     </div>
   );
 }
@@ -366,8 +400,10 @@ function Standings({ mp }: { mp: Mp }) {
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M5 16l-2-9 5.5 4L12 5l3.5 6L21 7l-2 9H5zm0 2h14v2H5v-2z" /></svg>
               </span>
             )}
-            {row.elapsedMs != null && <span className="om-st-time tnum">{fmtElapsed(row.elapsedMs)}</span>}
-            <span className="om-st-score tnum"><AnimatedNumber value={row.score} /></span>
+            <span className="om-st-end">
+              {row.elapsedMs != null && <span className="om-st-time tnum">{fmtElapsed(row.elapsedMs)}</span>}
+              <span className="om-st-score tnum"><AnimatedNumber value={row.score} /></span>
+            </span>
           </motion.div>
         );
       })}
@@ -396,14 +432,13 @@ function ResultHeadline({ outcome }: { outcome: "win" | "loss" | "tie" | null })
 }
 
 function ResultActions({
-  mp, isFriend, isHost, onAgain, onPickGame, onLobby, onRespond, onCancel,
+  mp, isFriend, isHost, onAgain, onPickGame, onRespond, onCancel,
 }: {
   mp: ReturnType<typeof useMultiplayer>["mp"];
   isFriend: boolean;
   isHost: boolean;
   onAgain: () => void;
   onPickGame: () => void;
-  onLobby: () => void;
   onRespond: (accept: boolean) => void;
   onCancel: () => void;
 }) {
@@ -451,7 +486,6 @@ function ResultActions({
           <button className="om-btn om-btn--primary" onClick={onAgain}>Play again</button>
           <button className="om-btn om-btn--secondary" onClick={onPickGame}>Change game</button>
         </div>
-        {isFriend && <button className="om-link" onClick={onLobby}>Back to lobby</button>}
       </div>
     );
   }
@@ -492,41 +526,29 @@ function OpponentChip({ name, photo, state }: { name: string; photo?: string | n
   );
 }
 
-/** The match's passing notices. Over the top of the card on every screen but live play; while a game is
- *  played (a refused move, a player who dropped) it covers the exit line under the game, clear of the
- *  game's status row (turn label, clock, score) and of the presence row (session timer, opponent chips).
- *  A notice keeps the spot it appeared in for its whole life, so a phase change under it (play -> waiting)
- *  never moves it; a new notice takes the spot of the phase it arrives in. */
-function NoticeBar({ notice, onClose, placement }: {
-  notice: { kind: string; text: string } | null;
-  onClose: () => void;
-  placement: "top" | "play";
-}) {
-  // The placement is taken when a notice appears and held only for that same notice.
-  const [shown, setShown] = useState({ notice, placement });
-  const where = notice && shown.notice === notice ? shown.placement : placement;
-  if (shown.notice !== notice) setShown({ notice, placement: where });
-  const play = where === "play";
+/** The match's notices (a refused move, a player who dropped, a declined rematch), under the stage on every
+ *  screen: in the flow, so nothing is covered and nothing in the stage moves; only the card's bottom edge glides.
+ *  Empty, the slot has no height. A notice that follows another swaps its text in the same box, which glides to
+ *  the new line count. Errors never clear by themselves, only by their X. */
+function NoticeSlot({ notice, onClose }: { notice: { kind: string; text: string } | null; onClose: () => void }) {
   return (
-    <AnimatePresence>
-      {notice && (
-        <motion.div
-          key={where}
-          role={notice.kind === "error" ? "alert" : "status"}
-          className={`om-notice is-${notice.kind}${play ? " om-notice--play" : ""}`}
-          initial={{ opacity: 0, y: play ? 10 : -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: play ? 10 : -10 }}
-          transition={{ duration: 0.3, ease: EASE }}
-        >
-          <span>{notice.text}</span>
-          {notice.kind === "error" && (
-            <button className="om-notice-x" onClick={onClose} aria-label="Dismiss">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
-            </button>
-          )}
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <AutoHeight className="om-noticeslot">
+      <AnimatePresence initial={false}>
+        {notice && (
+          <motion.div key="notice" className="om-notice-row" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
+            <div role={notice.kind === "error" ? "alert" : "status"} className={`om-notice is-${notice.kind}`}>
+              <AutoHeight className="om-notice-text"><SwapText>{notice.text}</SwapText></AutoHeight>
+              <AnimatePresence initial={false}>
+                {notice.kind === "error" && (
+                  <motion.button key="x" type="button" className="om-notice-x" onClick={onClose} aria-label="Dismiss" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                  </motion.button>
+                )}
+              </AnimatePresence>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </AutoHeight>
   );
 }

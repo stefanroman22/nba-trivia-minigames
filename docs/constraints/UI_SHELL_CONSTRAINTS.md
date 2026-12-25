@@ -104,7 +104,8 @@ const go = (section: string) => {
 
 A page never scrolls itself to `location.hash` in a mount effect: `PageTransitionContext` places every
 page (UI-25). Any new top-level page must pick `type` explicitly. In-page jumps ("Browse all games") call
-`scrollToSection(id)`.
+`scrollToSection(id)`. Online play has its own layout-based scroll, for boxes that are still swapping and
+gliding: MULTIPLAYER_CONSTRAINTS MP-17.
 
 ## Rule UI-4: One CSS file per page/feature, imported by its owner; the shared layers are imported once, in `layout.tsx`
 
@@ -320,7 +321,8 @@ Existing outliers, not to be copied: `EnvBadge.tsx` `9999` (dev-only badge), the
 Shell breakpoints: `480px` / `640px` / `900px` (`ui.css` `.hide-xs`/`.hide-sm`/`.hide-md`;
 `LandPage.css` reflows at `640px` and `900px`), `560px` (`Modal.css` bottom-sheet dock), and
 `819px`/`820px` + `1199px`/`1200px` (`MiniGame.css` rail/aside layout; `ui.css` `--stage-max` at
-`819px`). Per-game CSS files add their own (`400`, `480`, `620`, `760`) — that is game territory,
+`819px`). The open friend room (`FriendPlay.css`, MP-17) uses the 1px pair `639px`/`640px` with `1199px`, and
+`max-height: 620px` for short phones. Per-game CSS files add their own (`400`, `480`, `620`, `760`) — that is game territory,
 not a shell precedent.
 
 ```css

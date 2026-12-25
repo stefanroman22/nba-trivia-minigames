@@ -2,13 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useSelector } from "react-redux";
 import { useModal, type MultiplayerInfoContext } from "../../context/ModalContext";
-import { useMultiplayer } from "../../context/MultiplayerContext";
+import { useMultiplayer, type Notice } from "../../context/MultiplayerContext";
 import { Button } from "../ui";
 import { fadeIn } from "../../motion/variants";
-import { GAME_IN_PROGRESS } from "../../constants/messages";
+import { GAME_IN_PROGRESS, LEAVE_MATCH_FIRST } from "../../constants/messages";
 import SwapText from "../motion/SwapText";
 import FriendPlay from "./FriendPlay";
 import AutoHeight from "../motion/AutoHeight";
+import { useCardInView } from "./useInView";
 import type { RootState } from "../../store";
 import type { Game } from "../../types/types";
 
@@ -44,6 +45,10 @@ export default function MultiplayerPanel({
   const inLobby = mp.phase === "lobby";
   const online = mp.phase !== "idle" && !inLobby;
   const showFriend = friendMode || inLobby;
+  // Below the desktop layout the open room can collapse to a slim overview, so the game stays in view.
+  const [collapsed, setCollapsed] = useState(false);
+  // Reset on the way in as well: Hide can still be tapped while it fades out after the room closed.
+  useEffect(() => { setCollapsed(false); }, [inLobby]);
   const searching = mp.phase === "searching";
 
   // The (i) explains the screen it is pressed on: the choice, the friend menu or code entry, the
@@ -56,18 +61,20 @@ export default function MultiplayerPanel({
           : friendMode ? (friendEntering ? "friendEnter" : "friendMenu")
             : "choice";
 
-  // Below the desktop layout the card sits under the game: when a room opens, glide just far
-  // enough to show it (code, seats, start) without losing the game above it.
+  // Below the desktop layout the card sits under the game: when a room or the code entry opens (or
+  // the room is expanded again), glide just far enough to show all of it, actions included; when the
+  // room is collapsed, glide back up to the game (MP-17).
   const cardRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!inLobby || !cardRef.current || window.matchMedia("(min-width: 1200px)").matches) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    cardRef.current.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest" });
-  }, [inLobby]);
+  const cardView = inLobby ? (collapsed ? "slim" : "lobby") : friendMode && friendEntering && !online ? "enter" : null;
   // Online play can't start while a solo run, a search or a match is going. The buttons look
-  // disabled (Button `blocked`) but a press shows GAME_IN_PROGRESS inside this card — same view, no
+  // disabled (Button `blocked`) but a press shows GAME_IN_PROGRESS (LEAVE_MATCH_FIRST once the match is over) inside this card — same view, no
   // popup — and the card glides to fit it (AutoHeight); it fades out after a few seconds.
   const busy = soloInProgress || online || searching;
+  const matchOver = mp.phase === "results" || mp.phase === "ended";
+  const playLabel = searching ? "Cancel"
+    : mp.phase === "results" ? "Match finished"
+      : mp.phase === "ended" ? "Match ended"
+        : online ? "In a match" : "Play 1v1";
   const [hintShown, setHintShown] = useState(false);
   const hintTimer = useRef<number | null>(null);
   const showHint = () => {
@@ -76,21 +83,46 @@ export default function MultiplayerPanel({
     hintTimer.current = window.setTimeout(() => setHintShown(false), 3500);
   };
   useEffect(() => () => { if (hintTimer.current) window.clearTimeout(hintTimer.current); }, []);
+  // On a phase change, before anything shows: a blocked press's hint is about the phase it was pressed in, and
+  // the notice that ended a search is remembered as the search's answer.
+  const [lastPhase, setLastPhase] = useState(mp.phase);
+  const [searchNotice, setSearchNotice] = useState<Notice | null>(null);
+  if (lastPhase !== mp.phase) {
+    setLastPhase(mp.phase);
+    setHintShown(false);
+    setSearchNotice(lastPhase === "searching" && mp.phase === "idle" ? mp.notice : null);
+  }
+  // An error stays in the card: once a solo run has started it is old news, also when that run ends.
+  if (soloInProgress && searchNotice) setSearchNotice(null);
   const hint = hintShown && busy;
-  const message = hint ? GAME_IN_PROGRESS : !online && mp.notice ? mp.notice.text : null;
+  const message = hint ? (matchOver ? LEAVE_MATCH_FIRST : GAME_IN_PROGRESS) : !online && mp.notice ? mp.notice.text : null;
+  // Only a message that answers the player is brought into view (MP-17): a blocked press, a search that just
+  // ended, or anything while the open room or the code entry is on screen. A notice never does so during a solo
+  // run, nor does the late "+N pts" of a match that was left.
+  const answers = hint || (!soloInProgress && mp.notice?.kind !== "points"
+    && (cardView === "lobby" || cardView === "enter" || (!!mp.notice && mp.notice === searchNotice)));
+  useCardInView(cardRef, cardView, answers ? message : null);
 
   return (
     <div ref={cardRef} className={`aside-card mp-panel${inLobby ? " is-room" : ""}`}>
       <div className="aside-card-head">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--brand)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 7a4 4 0 1 0 0 .01M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></svg>
-        <h3 className="font-display" style={{ fontSize: 15 }}>Multiplayer</h3>
-        <button className="info-btn" aria-label="How multiplayer works" style={{ marginLeft: "auto" }} onClick={() => open("multiplayerInfo", { context: infoContext })}>
+        <h3 className="font-display" style={{ fontSize: 15, marginRight: "auto" }}>Multiplayer</h3>
+        <AnimatePresence initial={false}>
+          {inLobby && !collapsed && (
+            <motion.button key="hide" className="fp-toggle" onClick={() => setCollapsed(true)} aria-label="Collapse room details" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
+              Hide
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M18 15l-6-6-6 6" /></svg>
+            </motion.button>
+          )}
+        </AnimatePresence>
+        <button className="info-btn" aria-label="How multiplayer works" onClick={() => open("multiplayerInfo", { context: infoContext })}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg>
         </button>
       </div>
 
       {/* Glides to each state's height (choice -> code/lobby -> match) instead of snapping. */}
-      <AutoHeight>
+      <AutoHeight className="mp-glide">
       <AnimatePresence mode="wait">
         {showFriend ? (
           <motion.div key="friend" {...swap} className="mp-friend">
@@ -98,6 +130,8 @@ export default function MultiplayerPanel({
               <FriendPlay
                 game={game}
                 blocked={soloInProgress}
+                collapsed={collapsed}
+                onExpand={() => setCollapsed(false)}
                 onBack={() => setFriendMode(false)}
                 onModeChange={onFriendMode}
               />
@@ -112,7 +146,7 @@ export default function MultiplayerPanel({
               </>
             ) : (
               <div className="mp-row">
-                {/* One button across idle / searching / in a match: the label swaps inside a
+                {/* One button across idle / searching / in a match / match over: the label swaps inside a
                     reserved box, so pressing Play 1v1 never replaces or resizes the control. */}
                 <Button
                   variant={searching ? "ghost" : "primary"}
@@ -124,9 +158,7 @@ export default function MultiplayerPanel({
                     if (game) findMatch(game);
                   }}
                 >
-                  <SwapText reserveWidth={["Play 1v1", "Cancel", "In a match"]}>
-                    {mp.phase === "searching" ? "Cancel" : online ? "In a match" : "Play 1v1"}
-                  </SwapText>
+                  <SwapText reserveWidth={["Play 1v1", "Cancel", "In a match", "Match finished", "Match ended"]}>{playLabel}</SwapText>
                 </Button>
                 <Button variant="secondary" size="sm" blocked={busy} onClick={() => (busy ? showHint() : setFriendMode(true))}>
                   Play with a friend
