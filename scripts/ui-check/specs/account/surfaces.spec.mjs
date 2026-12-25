@@ -80,7 +80,7 @@ test('[AC-SURF-01] @perf signed-in landing: profile card, Profile and Friends ta
     await expect(L(page, 'account.lbRows').first()).toBeVisible({ timeout: 15_000 });
     const watchLb = ['#leaderboard .lb-card', '#leaderboard .lb-body', '#leaderboard .lb-body-inner'];
     await tabSlide(audit, 'leaderboard Global -> Friends', '#leaderboard .lb-scope .seg-thumb', () => L(page, 'account.lbScopeFriends').click(), { watch: watchLb, settleMs: 900 });
-    await expect(L(page, 'account.lbHeading')).toHaveText('Friends Leaderboard');
+    await expect(L(page, 'account.lbHeading')).toHaveText('Friends leaderboard');
     await expect(page.locator('#leaderboard .lb-body-loading')).toHaveCount(0, { timeout: 15_000 });
     await page.waitForTimeout(600);
     await audit.layout({ scope: '#leaderboard' });

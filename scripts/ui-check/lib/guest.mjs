@@ -97,7 +97,7 @@ export function overlayState(page) {
       panels: document.querySelectorAll('.modal-panel').length,
       bodyOverflow: getComputedStyle(document.body).overflow,
       htmlOverflow: getComputedStyle(document.documentElement).overflow,
-      z: { fab: z('.feedback-fab'), nav: z('.nav3'), modal: z('.modal-backdrop'), drawer: z('.drawer-panel') },
+      z: { nav: z('.nav3'), modal: z('.modal-backdrop'), drawer: z('.drawer-panel') },
       active: document.activeElement ? (document.activeElement.className || document.activeElement.tagName) : null,
     };
   });

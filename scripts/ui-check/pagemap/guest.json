@@ -16,7 +16,7 @@
   "guestPanel": { "css": ".guest-panel" },
   "guestPanelCta": { "css": ".guest-panel-cta" },
   "feedbackBandBtn": { "css": "button.feedback-band-btn" },
-  "feedbackFab": { "css": "button.feedback-fab" },
+  "footerFeedback": { "css": "button.site-footer-feedback" },
 
   "footer": { "css": "footer.site-footer" },
   "footerGamesNav": { "css": "footer.site-footer nav[aria-label='Games']" },
@@ -51,7 +51,6 @@
   "authTabSignup": { "css": ".modal-panel .auth-tabs button[role='tab']:has-text('Sign up')" },
   "authTabLogin": { "css": ".modal-panel .auth-tabs button[role='tab']:has-text('Log in')" },
   "segThumb": { "css": ".modal-panel .seg-thumb" },
-  "fabZ": { "css": ".feedback-fab" },
   "drawerPanel": { "css": ".drawer-panel" },
 
   "notFoundCode": { "css": "h1:text-is('404')" },

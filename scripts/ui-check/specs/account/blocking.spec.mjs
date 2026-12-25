@@ -197,7 +197,7 @@ test.describe(() => {
     test.setTimeout(120_000);
     // Answered here: the backend allows ten exports an hour per account, and what counts is what the button does meanwhile.
     await page.route(/\/api\/account\/export\/$/, (route) => (route.request().method() === 'GET' ? route.fulfill({ json: {}, headers: { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true' } }) : route.fallback()));
-    const busy = (sel, label) => `(() => { const b = document.querySelector(${JSON.stringify(sel)}); return !b || b.disabled || b.getAttribute('aria-busy') === 'true' || b.textContent.trim() !== '${label}'; })()`;
+    const busy = (sel, label) => `(() => { const b = document.querySelector(${JSON.stringify(sel)}); return !b || b.disabled || b.getAttribute('aria-busy') === 'true' || b.innerText.trim() !== '${label}'; })()`;
     // A button that never shows it is working is a finding, not a check that breaks off: routeLatency throws after 15 s.
     const guard = async (o) => { await submitGuard(audit, o).catch((e) => { if (!/content never appeared/.test(String(e))) throw e; audit.violation('no-busy-state', { selector: o.label, measured: 'the button looks the same while the request runs', expected: `off, or another label, within ${BUSY_MS} ms` }); }); };
     try {

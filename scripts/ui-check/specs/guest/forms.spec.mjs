@@ -49,7 +49,7 @@ test('[G-FORM-01] @sizes @keys log-in, sign-up, feedback and search: field size,
   await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
 
   await test.step('feedback', async () => {
-    await L(page, 'guest.feedbackFab').click();
+    await L(page, 'guest.footerFeedback').click();
     await expect(L(page, 'guest.modalPanel')).toBeVisible();
     await page.waitForTimeout(500);
     await audit.form();

@@ -12,7 +12,7 @@ export function textStart({ container }) {
       const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       for (let n; (n = walk.nextNode());) {
         const text = n.nodeValue.trim(), el = n.parentElement;
-        if (!text || !el || el.closest('[aria-hidden="true"], script, style') || !el.getClientRects().length) continue;
+        if (!text || !el || el.closest('[aria-hidden="true"], script, style') || !el.getClientRects().length || getComputedStyle(el).visibility !== 'visible') continue;
         const o = effectiveOpacity(el);
         if (!now.has(text) || now.get(text).o < o) now.set(text, { o, at: cssPath(el) });
       }
