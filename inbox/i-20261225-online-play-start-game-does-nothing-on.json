@@ -1,0 +1,13 @@
+{
+  "id": "i-20261225-online-play-start-game-does-nothing-on",
+  "kind": "question",
+  "ticket": "t-20261223-online-play-start-game-does-nothing-on",
+  "division": "team",
+  "title": "Same account open on two devices in a room: should the old screen say so instead of showing dead buttons?",
+  "why": "Today the first device still shows an orange Start game button that does nothing. I would replace its room controls with one line, \"You're playing on another device.\", and one \"Play here\" button that takes the seat back. Unsure because it adds a way to switch devices and changes the online-play server, which is yours. The finished work would come back to you before it ships.",
+  "look": "https://github.com/stefanroman22/nba-trivia-minigames/blob/team-state/tickets/t-20261223-online-play-start-game-does-nothing-on.files/mp-pairA-host-start-on-first-device.jpg",
+  "askedAt": "2026-12-25T01:08:47.578Z",
+  "updatedAt": "2026-12-25T01:08:47.578Z",
+  "state": "open",
+  "answer": null
+}
