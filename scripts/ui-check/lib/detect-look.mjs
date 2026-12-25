@@ -288,7 +288,8 @@ export function lookScan({ scope = null, ignore = [], rules = null } = {}) {
       const fs = parseFloat(css(t.el).fontSize), pitch = tops.length > 1 ? Math.max(...tops.slice(1).map((v, i) => v - tops[i])) : 0;
       if (want('line-gap') && pitch > fs * 2) { add('line-gap', t.el, `lines ${px(pitch)} apart at ${px(fs)} text`, 'lines at most twice the text size apart', null, t.el.getBoundingClientRect()); continue; }
       const text = t.node.nodeValue.replace(/\s+/g, ' ').trim(), host = t.el.closest('button, .btn, .chip, .gf-status, [role="tab"]');
-      if (want('label-wraps') && host && text.length <= 24 && host.getBoundingClientRect().height < 90 && (host.innerText || '').replace(/\s+/g, ' ').trim().length <= 48) add('label-wraps', t.el, `"${text}" on ${tops.length} lines`, 'a short label on one line', null, t.el.getBoundingClientRect());
+      // One long name that goes on after its own hyphen (Gilgeous-/Alexander) is no label of a few words.
+      if (want('label-wraps') && host && !/^[^\s-]+(-[^\s-]+)+$/.test(text) && text.length <= 24 && host.getBoundingClientRect().height < 90 && (host.innerText || '').replace(/\s+/g, ' ').trim().length <= 48) add('label-wraps', t.el, `"${text}" on ${tops.length} lines`, 'a short label on one line', null, t.el.getBoundingClientRect());
     }
   }
 
