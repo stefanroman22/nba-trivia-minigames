@@ -133,15 +133,15 @@ test("Starting Five: the reveal puts each starter in his family's first free car
   assert.deepEqual(left, ["Extra Guard"], "a lineup that is not 2-2-1 leaves the extra player out");
 });
 
-test("Starting Five: a starter on his own family's card fills that card", () => {
-  assert.deepEqual(placeGuess(LINEUP, "SG", "Kyle Lowry", {}), { slot: "SG", name: "Kyle Lowry" });
-  assert.deepEqual(placeGuess(LINEUP, "C", "bam adebayo", {}), { slot: "C", name: "Bam Adebayo" });
-});
-
-test("Starting Five: a starter typed on another family's card goes to his own card at the reveal", () => {
-  assert.deepEqual(placeGuess(LINEUP, "SG", "Jimmy Butler", {}), { slot: "PF", name: "Jimmy Butler" });
-  assert.deepEqual(placeGuess(LINEUP, "PG", "Jimmy Butler", { PF: "Tim Hardaway Jr." }), { slot: "SF", name: "Jimmy Butler" });
-  assert.deepEqual(placeGuess(LINEUP, "C", "Kyle Lowry", { PG: "Tyler Herro" }), { slot: "SG", name: "Kyle Lowry" });
+test("Starting Five: a typed starter fills the first free card of his position family", () => {
+  assert.deepEqual(placeGuess(LINEUP, "Tyler Herro", {}), { slot: "PG", name: "Tyler Herro" }, "the first guard found, whichever he is");
+  assert.deepEqual(placeGuess(LINEUP, "Kyle Lowry", { PG: "Tyler Herro" }), { slot: "SG", name: "Kyle Lowry" });
+  assert.deepEqual(placeGuess(LINEUP, "Jimmy Butler", {}), { slot: "PF", name: "Jimmy Butler" });
+  assert.deepEqual(placeGuess(LINEUP, "Jimmy Butler", { PF: "Tim Hardaway Jr." }), { slot: "SF", name: "Jimmy Butler" });
+  assert.deepEqual(placeGuess(LINEUP, "bam adebayo", {}), { slot: "C", name: "Bam Adebayo" });
+  // The players still hidden take the cards that are left at the reveal.
+  assert.deepEqual(lineupSlots(LINEUP, { PG: "Tyler Herro", PF: "Tim Hardaway Jr." }),
+    { PG: "Tyler Herro", SG: "Kyle Lowry", PF: "Tim Hardaway Jr.", SF: "Jimmy Butler", C: "Bam Adebayo" });
 });
 
 // Starting Five's autocomplete list (/trivia/all-players/), as the keys the game builds from it.
@@ -149,9 +149,9 @@ const KNOWN = new Set([...NAMES.map((n) => n.full_name), "Marvin Bagley III", "K
   "Jimmy Butler", "Bam Adebayo"].map(nameKey));
 
 test("Starting Five: spaces and a one-sided suffix are forgiven; found starters and outsiders are not right", () => {
-  assert.deepEqual(placeGuess(LINEUP, "SF", "Tim Hardaway Jr", {}, KNOWN), { slot: "SF", name: "Tim Hardaway Jr." });
-  assert.equal(placeGuess(LINEUP, "PG", "Kyle Lowry", { SG: "Kyle Lowry" }, KNOWN), null);
-  assert.equal(placeGuess(LINEUP, "PG", "Dwyane Wade", {}, KNOWN), null);
+  assert.deepEqual(placeGuess(LINEUP, "Tim Hardaway Jr", {}, KNOWN), { slot: "PF", name: "Tim Hardaway Jr." });
+  assert.equal(placeGuess(LINEUP, "Kyle Lowry", { SG: "Kyle Lowry" }, KNOWN), null);
+  assert.equal(placeGuess(LINEUP, "Dwyane Wade", {}, KNOWN), null);
   assert.ok(sameName("Karl Anthony Towns", "Karl-Anthony Towns", KNOWN));
   assert.ok(sameName("A C Green", "A.C. Green", KNOWN));
   assert.ok(sameName("Karl Anthony Towns", "Karl-Anthony Towns"), "the same key needs no player list");
@@ -162,25 +162,25 @@ test("Starting Five: spaces and a one-sided suffix are forgiven; found starters 
 });
 
 test("Starting Five: a real player's name never fills another player's card", () => {
-  assert.equal(placeGuess(LINEUP, "SF", "Tim Hardaway", {}, KNOWN), null, "the father is a real player");
+  assert.equal(placeGuess(LINEUP, "Tim Hardaway", {}, KNOWN), null, "the father is a real player");
   assert.ok(!sameName("Gary Payton II", "Gary Payton", KNOWN), "the son never fills the father's card");
   assert.ok(!sameName("Gary Payton", "Gary Payton II", KNOWN), "the father never fills the son's card");
   assert.ok(!sameName("Tim Hardaway Jr.", "Tim Hardaway", KNOWN), "the son never fills a 1997 Tim Hardaway");
   assert.ok(!sameName("Marvin Bagley II", "Marvin Bagley III", KNOWN), "two different suffixes");
   assert.ok(!sameName("Bobby Portis", "Bobby Portis Jr."), "without the player list only the same key counts");
   const bagley = [{ name: "Marvin Bagley III", position: "F" }, { name: "Gary Payton", position: "G" }];
-  assert.equal(placeGuess(bagley, "PF", "Marvin Bagley II", {}, KNOWN), null);
-  assert.equal(placeGuess(bagley, "PG", "Gary Payton II", {}, KNOWN), null);
+  assert.equal(placeGuess(bagley, "Marvin Bagley II", {}, KNOWN), null);
+  assert.equal(placeGuess(bagley, "Gary Payton II", {}, KNOWN), null);
 });
 
-test("Starting Five: retyping a starter already found, on any card, is 'Already found', never a lost life", () => {
+test("Starting Five: retyping a starter already found is 'Already found', never a lost life", () => {
   const found = { SF: "Tim Hardaway Jr.", PG: "Kyle Lowry" };
   // The renderer asks placeGuess first: a found starter is no new find…
-  assert.equal(placeGuess(LINEUP, "PF", "Tim Hardaway Jr.", found, KNOWN), null);
+  assert.equal(placeGuess(LINEUP, "Tim Hardaway Jr.", found, KNOWN), null);
   // …and foundAgain then names him, so the guess is neutral instead of wrong.
   assert.equal(foundAgain("Tim Hardaway Jr.", found, KNOWN), "Tim Hardaway Jr.");
   assert.equal(foundAgain("tim hardaway jr", found, KNOWN), "Tim Hardaway Jr.", "the same spelling rules as a find");
-  assert.equal(foundAgain("Kyle Lowry", found, KNOWN), "Kyle Lowry", "typed on another family's card");
+  assert.equal(foundAgain("Kyle Lowry", found, KNOWN), "Kyle Lowry");
   assert.equal(foundAgain("Jimmy Butler", found, KNOWN), null, "a starter still to find is not 'already found'");
   assert.equal(foundAgain("Tim Hardaway", found, KNOWN), null, "the father is another real player: still a wrong guess");
   assert.equal(foundAgain("Dwyane Wade", found, KNOWN), null);

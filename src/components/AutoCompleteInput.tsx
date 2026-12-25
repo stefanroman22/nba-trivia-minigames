@@ -1,6 +1,8 @@
-import { useEffect, useId, useMemo, useState, type ChangeEvent, type CSSProperties } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type CSSProperties } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { inputStyle, suggestionBoxStyle, suggestionItemHoverStyle, suggestionItemStyle } from "../constants/styles";
+import { useReducedMotionSafe } from "../hooks/useReducedMotionSafe";
+import { durations, easing } from "../motion/tokens";
+import { LIST_GAP, bringFieldIntoView, showFieldAboveKeyboard, visibleBand } from "../utils/bringIntoView";
 
 interface AutocompleteInputProps {
   placeholder?: string;
@@ -8,6 +10,10 @@ interface AutocompleteInputProps {
   setValue: (value: string) => void;
   suggestions: string[];
   onSubmit: (value: string) => void;
+  /** The answer is on screen: the field dims, takes no typing and no submit, and its list closes, but it keeps
+      focus, so a desktop player types straight on in the next round. Use this, never `disabled`. */
+  locked?: boolean;
+  /** Hidden games only: the visible games all share one look (ui.css .ac-*). */
   customStyleInput?: CSSProperties;
   customStyleSuggestion?: CSSProperties;
   // Cap the dropdown (prefix matches first) — needed for large pools like the
@@ -15,9 +21,34 @@ interface AutocompleteInputProps {
   maxResults?: number;
 }
 
+/** Where the open list goes and how tall it may be. */
+interface Placement { side: "down" | "up"; maxHeight: number }
+
+/** Option height, before the list exists to be measured (ui.css .ac-option: 44px on touch, 42px with a mouse). */
+const OPTION = { coarse: 44, fine: 42 };
+/** The list opens down when it has this much room there (or all it needs). */
+const ENOUGH = 200;
+
 /** Lowercase, accent-free, letters and digits only ("Karl-Anthony Towns" → "karlanthonytowns"). */
 const compact = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
+
+const isCoarse = () => window.matchMedia("(pointer: coarse)").matches;
+
+/** Down when there is room between the field and the bottom of what the player sees (keyboard left out), else the
+ *  roomier side. A list already open (`current`) stays on its side while that still has room, so it never flips
+ *  under a finger. Never taller than the room, at least two rows. */
+function placeList(field: Element, listHeight: number, current?: Placement): Placement {
+  const band = visibleBand();
+  const box = field.getBoundingClientRect();
+  const row = isCoarse() ? OPTION.coarse : OPTION.fine;
+  const room = { down: band.bottom - box.bottom - LIST_GAP, up: box.top - band.top - LIST_GAP };
+  const enough = Math.min(listHeight, ENOUGH);
+  const side = current && room[current.side] >= enough ? current.side
+    : room.down >= enough || room.down >= room.up ? "down" : "up";
+  // 5 rows + the border.
+  return { side, maxHeight: Math.max(2 * row + 2, Math.min(room[side], 5 * row + 2)) };
+}
 
 export default function AutocompleteInput({
   placeholder,
@@ -25,8 +56,9 @@ export default function AutocompleteInput({
   setValue,
   suggestions,
   onSubmit,
-  customStyleInput = {},
-  customStyleSuggestion = {},
+  locked = false,
+  customStyleInput,
+  customStyleSuggestion,
   maxResults,
 }: AutocompleteInputProps) {
   const [localSuggestions, setSuggestionList] = useState<string[]>([]);
@@ -34,8 +66,12 @@ export default function AutocompleteInput({
   const [highlight, setHighlight] = useState(-1);
   // Pointer-hovered option: styling only, so a resting mouse never hijacks Enter.
   const [hover, setHover] = useState(-1);
+  const [placement, setPlacement] = useState<Placement>({ side: "down", maxHeight: 5 * OPTION.fine + 2 });
+  const rootRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const listId = useId();
-  const open = localSuggestions.length > 0;
+  const reduce = useReducedMotionSafe();
 
   const setLocalSuggestions = (next: string[]) => {
     setSuggestionList(next);
@@ -44,6 +80,10 @@ export default function AutocompleteInput({
   };
   const close = () => setLocalSuggestions([]);
 
+  // The game cleared the field (an answer went in) or locked it: the list goes with it, in the same render.
+  if (localSuggestions.length > 0 && (locked || value === "")) close();
+  const open = localSuggestions.length > 0 && !locked && value !== "";
+
   // Each suggestion's compact key, computed once per list instead of on every keystroke: with the ~5k player
   // list the per-input normalisation alone was a > 100 ms long animation frame on phones.
   const keyed = useMemo(
@@ -51,10 +91,57 @@ export default function AutocompleteInput({
     [suggestions]
   );
 
-  // Keep the highlighted option visible inside the scrollable list.
+  // Keep the highlighted option visible inside the scrollable list (the list alone, never the page).
   useEffect(() => {
-    if (highlight >= 0) document.getElementById(`${listId}-${highlight}`)?.scrollIntoView({ block: "nearest" });
+    const list = listRef.current;
+    const option = highlight >= 0 ? document.getElementById(`${listId}-${highlight}`) : null;
+    if (!list || !option) return;
+    if (option.offsetTop < list.scrollTop) list.scrollTop = option.offsetTop;
+    else if (option.offsetTop + option.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = option.offsetTop + option.offsetHeight - list.clientHeight;
   }, [highlight, listId]);
+
+  // While open: a press anywhere else closes it (Confirm included: its click still submits), and it follows the
+  // room there is as the page scrolls or the keyboard comes and goes.
+  useEffect(() => {
+    if (!open) return;
+    const onPress = (e: PointerEvent) => {
+      if (e.target instanceof Node && rootRef.current?.contains(e.target)) return;
+      setSuggestionList([]);
+      setHighlight(-1);
+      setHover(-1);
+    };
+    let raf = 0;
+    const follow = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const field = inputRef.current;
+        const list = listRef.current;
+        if (!field || !list) return;
+        setPlacement((prev) => {
+          const next = placeList(field, list.scrollHeight + 2, prev);
+          return next.side === prev.side && Math.abs(next.maxHeight - prev.maxHeight) < 1 ? prev : next;
+        });
+      });
+    };
+    follow(); // the real height, now that the options are laid out (a wrapped name is taller than one row)
+    const vv = window.visualViewport;
+    document.addEventListener("pointerdown", onPress, true);
+    window.addEventListener("scroll", follow, { passive: true });
+    window.addEventListener("resize", follow);
+    vv?.addEventListener("resize", follow);
+    vv?.addEventListener("scroll", follow);
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener("pointerdown", onPress, true);
+      window.removeEventListener("scroll", follow);
+      window.removeEventListener("resize", follow);
+      vv?.removeEventListener("resize", follow);
+      vv?.removeEventListener("scroll", follow);
+    };
+  }, [open, localSuggestions]);
+
+  // The keyboard opening shrinks what the player sees after the focus: bring the field back in.
+  useEffect(() => (inputRef.current ? showFieldAboveKeyboard(inputRef.current) : undefined), []);
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const inputValue = e.target.value;
@@ -62,34 +149,49 @@ export default function AutocompleteInput({
 
     // Filter suggestions based on input (guard against non-string entries). Compared without accents, spaces and
     // punctuation, so "jokic" finds "Nikola Jokić" and "karl anthony" finds "Karl-Anthony Towns".
-    if (inputValue.trim().length >= 2) {
-      const q = compact(inputValue);
-      const matches = q ? keyed.filter((e) => e.k.includes(q)) : [];
-      if (maxResults && maxResults > 0) {
-        // Prefer prefix matches, then shorter (closer) names, then cap — keeps
-        // the dropdown tight and relevant for large pools.
-        matches.sort((a, b) => {
-          const ap = a.k.startsWith(q) ? 0 : 1;
-          const bp = b.k.startsWith(q) ? 0 : 1;
-          return ap !== bp ? ap - bp : a.s.length - b.s.length;
-        });
-        setLocalSuggestions(matches.slice(0, maxResults).map((e) => e.s));
-      } else {
-        setLocalSuggestions(matches.map((e) => e.s));
-      }
-    } else {
-      setLocalSuggestions([]);
+    const q = inputValue.trim().length >= 2 ? compact(inputValue) : "";
+    const matches = q ? keyed.filter((e) => e.k.includes(q)) : [];
+    if (maxResults && maxResults > 0) {
+      // Prefer prefix matches, then shorter (closer) names, then cap — keeps
+      // the dropdown tight and relevant for large pools.
+      matches.sort((a, b) => {
+        const ap = a.k.startsWith(q) ? 0 : 1;
+        const bp = b.k.startsWith(q) ? 0 : 1;
+        return ap !== bp ? ap - bp : a.s.length - b.s.length;
+      });
     }
+    const next = (maxResults && maxResults > 0 ? matches.slice(0, maxResults) : matches).map((e) => e.s);
+    // Placed before it shows, so it enters from the right side.
+    if (next.length > 0) {
+      const height = next.length * (isCoarse() ? OPTION.coarse : OPTION.fine) + 2;
+      setPlacement((prev) => placeList(e.target, height, open ? prev : undefined));
+    }
+    setLocalSuggestions(next);
   };
 
+  const pick = (s: string) => {
+    setValue(s);
+    close();
+  };
+  const shift = reduce ? 0 : placement.side === "down" ? -6 : 6;
+
   return (
-    <div style={{ position: "relative", flex: "1", width: "100%", maxWidth: "300px" }}>
+    <div
+      ref={rootRef}
+      className="ac"
+      onBlur={(e) => { if (open && !(e.relatedTarget instanceof Node && rootRef.current?.contains(e.relatedTarget))) close(); }}
+    >
       <input
+        ref={inputRef}
         type="text"
+        className={`ac-input${locked ? " is-locked" : ""}`}
         placeholder={placeholder}
         value={value}
         onChange={handleChange}
-        style={{...inputStyle, ...customStyleInput}}
+        onFocus={(e) => { if (isCoarse()) bringFieldIntoView(e.currentTarget); }}
+        readOnly={locked}
+        aria-disabled={locked || undefined}
+        style={customStyleInput}
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={open}
@@ -117,10 +219,13 @@ export default function AutocompleteInput({
             return;
           }
           if (e.key === "Enter") {
+            if (locked) {
+              e.preventDefault();
+              return;
+            }
             if (open && highlight >= 0) {
               e.preventDefault();
-              setValue(localSuggestions[highlight]);
-              close();
+              pick(localSuggestions[highlight]);
               return;
             }
             if (value.trim() !== "") {
@@ -132,32 +237,25 @@ export default function AutocompleteInput({
       />
 
       <AnimatePresence>
-        {localSuggestions.length > 0 && (
+        {open && (
           <motion.div
-            initial={{ opacity: 0, y: -6 }}
+            className={`ac-pop is-${placement.side}`}
+            initial={{ opacity: 0, y: shift }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.18 }}
-            style={{ position: "absolute", top: "100%", left: 0, width: "100%", zIndex: 1000 }}
+            exit={{ opacity: 0, y: shift, pointerEvents: "none", transition: { duration: durations.fast, ease: easing.in } }}
+            transition={{ duration: durations.base, ease: easing.out }}
+            // A press on the list never takes the focus from the field (the phone keyboard stays up).
+            onMouseDown={(e) => e.preventDefault()}
           >
-            <ul id={listId} role="listbox" style={{ ...suggestionBoxStyle, position: "static", ...customStyleSuggestion }}>
+            <ul ref={listRef} id={listId} role="listbox" className="ac-list" style={{ ...customStyleSuggestion, maxHeight: placement.maxHeight }}>
               {localSuggestions.map((s, idx) => (
                 <li
                   key={idx}
                   id={`${listId}-${idx}`}
                   role="option"
                   aria-selected={idx === highlight}
-                  onClick={() => {
-                    setValue(s);
-                    close();
-                  }}
-                  style={{
-                    ...suggestionItemStyle,
-                    ...(idx === highlight || idx === hover ? { backgroundColor: suggestionItemHoverStyle.backgroundColor } : {}),
-                    whiteSpace: "nowrap",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                  }}
+                  className={`ac-option${idx === highlight || idx === hover ? " is-active" : ""}`}
+                  onClick={() => pick(s)}
                   onMouseEnter={() => setHover(idx)}
                   onMouseLeave={() => setHover(-1)}
                 >

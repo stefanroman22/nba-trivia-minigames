@@ -125,7 +125,13 @@ export function measureInPage() {
     for (const el of [...gf.querySelectorAll('.scorepanel-actions')].filter(outsideStatus)) add(el, '.scorepanel-actions', false);
     for (const row of gf.querySelectorAll('.gf-inputrow')) {
       const field = row.firstElementChild;
-      add(field && (field.matches('input') ? field : field.querySelector('input')), '.gf-inputrow input', false);
+      const input = field && (field.matches('input') ? field : field.querySelector('input'));
+      const side = row.querySelector('.gf-inputrow-actions');
+      // Rule 4.8: up to 365 px of viewport width field and button are one block across the card, centred together.
+      if (input && side && innerWidth <= 365) {
+        const [f, a] = [boxOf(input), boxOf(side)];
+        if (f && a) out.push({ what: '.gf-inputrow field and button', by: 'box', off: +((Math.min(f.left, a.left) + Math.max(f.right, a.right)) / 2 - mid).toFixed(1) });
+      } else add(input, '.gf-inputrow input', false);
       seen.add(row);
     }
     const board = gf.querySelector(':scope > .gf-board');

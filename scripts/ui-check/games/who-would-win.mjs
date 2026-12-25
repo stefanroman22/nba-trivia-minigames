@@ -1,7 +1,7 @@
 // Adapter: Who Would Win (src/Game Renderers/WhoWouldWin.tsx). 10 matchups; pick side A or B (the vote is
 // POSTed to /trivia/log-guesses/ and the community split is fetched from /trivia/who-would-win/tally/) and
 // press Next, or press Skip (no vote, 0 points). The game ends in place: "See results" → spinner (≥ 1.5 s) →
-// the per-matchup list + ScorePanel (Play again / Close game).
+// the per-matchup list (RoundRecap) + ScorePanel (Play again / Close game).
 //
 // There is no right answer (an opinion vote; 10 points with the crowd, 5 against, 0 for a skip), so:
 //   correct: true  → vote (sides alternate A, B, A… so both cards are exercised); the turn's feedback is the
@@ -108,7 +108,7 @@ export default {
     const problems = [];
     if (n !== turns.length) problems.push(`${n} summary rows for ${turns.length} matchups`);
     for (let i = 0; i < n; i++) if (!(await rows.nth(i).isVisible())) { problems.push(`summary row ${i + 1} is not visible`); break; }
-    const skipped = await page.locator('.playing-wrap .www-summary-row.is-skipped').count();
+    const skipped = await rows.locator('.recap-answer', { hasText: /^Skipped$/ }).count();
     const want = turns.filter((t) => !t.correct).length;
     if (skipped !== want) problems.push(`${skipped} rows marked skipped for ${want} skips`);
     return problems;

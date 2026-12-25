@@ -11,7 +11,7 @@
   gap: clamp(8px, 1.6dvh, 14px);
 }
 
-/* Clock — a status bit passed into <GameFrame.Status> beside the label */
+/* Clock: the status row's centre item (Rule 4.2c) */
 .ttt-clock {
   padding: 4px 12px;
   border-radius: 999px;
@@ -20,40 +20,29 @@
   font-size: clamp(13px, 2dvh, 15px);
   font-weight: 700;
   color: var(--text);
+  transition: color 0.3s ease, border-color 0.3s ease;
 }
 .ttt-clock[data-low] {
   color: var(--bad);
   border-color: var(--bad);
 }
-/* The status label (solo "FILL THE BOARD", the duel's turn). The status row's height is the clock pill's:
-   font clamp(13px, 2dvh, 15px) x the inherited 1.5 line height + 8px padding + 2px border, 31.6px at
-   360x720. At 360px the row is at its width limit, so once the score has three digits and the clock's
-   digits change width the label wraps to two lines: 2 x 11px x 1.5 = 33px, 1.4px over the pill, and the
-   stage grew 1.4px and shrank back (UIC-20261101-0226-003). A flex box (no inline strut around SwapText's
-   inline-block) at a 1.15 line height keeps two lines at 25.3px, under the smallest pill (29.5px at a
-   13px clock), so a wrap never changes the row's height (Rule 6.2). */
-.ttt-label {
-  display: flex;
-  align-items: center;
-  line-height: 1.15;
-}
-/* Score group now comes from <GameFrame.Score>. The duel's turn state is the
-   status label itself; only the "it's on you" emphasis is game-specific. */
+/* The duel's turn state is the status label itself; only the "it's on you" emphasis is game-specific. */
 .ttt-turn.is-you {
   color: var(--brand);
 }
 .ttt-steal {
   flex: none;
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 18px;
   border-radius: 999px;
   background: var(--surface2);
   border: 1px solid var(--line2);
   color: var(--text);
   font-family: inherit;
-  font-size: clamp(11px, 1.7dvh, 12.5px);
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
 }
 .ttt-steal.is-on {
   background: var(--brand);
@@ -69,10 +58,10 @@
    NOT flex:1 — the 3x3 is a fixed-size, non-scrolling board, so this is a
    content game (Rule 4.1) and the rows carry their own dvh-scaled height
    instead of stretching into whatever is left of the stage.
-   --ttt-crit-fs is the label font: 10px floor, and it also scales with width so
-   a tall-but-narrow phone (320x844) does not get 11.5px labels in 50px columns. */
+   --ttt-crit-fs is the label font. It follows the width alone: every whole word of a label must fit its column
+   ("International" is 6.1 x the font, "Timberwolves" 6.5 x). */
 .ttt-grid {
-  --ttt-crit-fs: clamp(10px, min(1.5dvh, 2.7vw), 11.5px);
+  --ttt-crit-fs: clamp(10px, 2.85vw, 12px);
   display: grid;
   grid-template-columns: clamp(76px, 22vw, 96px) repeat(3, minmax(0, 1fr));
   /* Header row = the two-line criteria label height (Rule 4.4); cell tracks are minmax(0, …) so a
@@ -102,10 +91,8 @@
   font-weight: 700;
   line-height: 1.15;
   color: var(--muted);
-  /* Labels are never clipped: long words break (hyphenated where the browser
-     can, needs the lang attr on the span) instead of spilling out. */
-  overflow-wrap: anywhere;
-  hyphens: auto;
+  text-wrap: balance;
+  overflow-wrap: break-word; /* a last resort: every known label fits word by word */
 }
 .ttt-crit--col {
   min-height: 34px;
@@ -113,11 +100,13 @@
 
 .ttt-cell {
   position: relative;
+  container-type: inline-size; /* .ttt-cell-name sizes to the room inside the square */
+  min-width: 0;
   min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 4px;
+  padding: 2px;
   border-radius: var(--radius);
   background: var(--surface2);
   border: 1px solid var(--line);
@@ -151,7 +140,8 @@
   background: var(--surface3);
   border-color: var(--line2);
   outline: 2px solid var(--line2);
-  outline-offset: -4px;
+  outline-offset: -3px;
+  padding: 4px; /* clear of the inner line */
 }
 .ttt-cell.is-theirs .ttt-cell-name {
   color: var(--muted);
@@ -165,13 +155,19 @@
   border-color: var(--brand);
 }
 
+/* A block, so its own line height counts (as an inline span the parent's 1.5 set the lines apart). The size follows
+   the square's width, and steps down only when the name's longest part (--ttt-part letters; 0.31em each + 3.56em covers
+   every name in the player list) would not fit it: a name breaks at spaces and hyphens, never inside a word. */
 .ttt-cell-name {
-  font-size: clamp(9.5px, 1.5dvh, 11.5px);
+  display: block;
+  font-size: min(clamp(10px, 13cqi, var(--ttt-name-max, 13px)), calc(100cqi / (var(--ttt-part, 1) * 0.31 + 3.56)));
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.15;
   text-align: center;
-  overflow-wrap: anywhere;
 }
+.ttt-cell-last { display: block; }
+/* The squares are at their lowest here (48px): three lines ("Shai / Gilgeous- / Alexander") still fit. */
+@media (max-height: 599px) { .ttt-cell { --ttt-name-max: 12px; } }
 /* SwapText's wrapper inside a cell: never wider than the cell. */
 .ttt-cell-swap {
   min-width: 0;
@@ -222,17 +218,20 @@
 .ttt-state-title { font-weight: 700; color: var(--text); }
 .ttt-state-msg { font-size: 0.85rem; color: var(--muted); }
 
-/* Phones: every whole word must fit its label without a mid-word break, at
-   320px wide and any height. The label column is sized from the label font
-   (6.5 x the font fits "Timberwolves", the widest word in any team name, plus 2px padding
-   and border each side), which leaves the three cell columns wide enough for the
-   column headers ("Champion" needs ~53px at 10px; at 320px each gets ~55px). */
+/* Phones: four columns leave a long surname 6 to 8px of type. Each team's label becomes a thin bar over its own three
+   squares, so the squares and the column labels get a third of the card and names stay readable. */
 @media (max-width: 480px) {
   .ttt-grid {
-    grid-template-columns: calc(var(--ttt-crit-fs) * 6.5 + 8px) repeat(3, minmax(0, 1fr));
+    --ttt-crit-fs: 11px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: minmax(35px, auto) repeat(3, auto minmax(0, clamp(48px, 9dvh, 88px)));
     gap: 4px;
   }
-  .ttt-crit {
-    padding: 4px 2px;
+  .ttt-corner { display: none; }
+  .ttt-crit { padding: 4px 6px; }
+  .ttt-crit--row {
+    grid-column: 1 / -1;
+    margin-top: 4px;
+    padding: 2px 6px;
   }
 }

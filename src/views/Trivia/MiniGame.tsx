@@ -22,8 +22,6 @@ import { showErrorAlert } from '../../utils/Alerts';
 import type { Difficulty, Game, GameData } from '../../types/types';
 import type { AnswerReview } from '../../types/review';
 import { reviewRounds } from '../../utils/reviewRounds';
-import { roundsShareText, type RoundMark } from '../../utils/shareResult';
-import { useShareButton } from '../../hooks/useShareButton';
 import { apiFetch, getAccessToken } from '../../utils/Api';
 import { addGuestPoints } from '../../utils/guestPoints';
 import { recordGuestStreak } from '../../utils/guestStreak';
@@ -49,6 +47,7 @@ import { FOCUSABLE } from '../../hooks/useFocusTrap';
 import { fadeIn, reducedFade, swap } from "../../motion/variants";
 import { useReducedMotionSafe } from "../../hooks/useReducedMotionSafe";
 import { preloadable, whenIdle } from "../../utils/preloadable";
+import { bringIntoView } from "../../utils/bringIntoView";
 import AdSlot from "../../components/ads/AdSlot";
 import "../../styles/MiniGame.css";
 
@@ -73,23 +72,6 @@ const TEXT_FIELD = "input, textarea, select, [contenteditable]";
 // How long Play waits for a daily game's played-today check before it shows anyway (the server still
 // enforces the lock on the start request).
 const DAILY_STATUS_WAIT_MS = 4000;
-
-/** The spoiler-free Share result text of a game that ends on the full-screen result (Series Winner,
- *  Name the Club, Guess the Award Winner): one verdict per round read from its review, never a name. Undefined
- *  for every other game (the in-place games share from their own ScorePanel). */
-function resultShareText(review: AnswerReview | undefined): string | undefined {
-  if (!review) return undefined;
-  const mark = (right: boolean): RoundMark => (right ? "hit" : "miss");
-  switch (review.game) {
-    case "series-winner":
-      return roundsShareText({ game: review.game, marks: review.rounds.map((r) => mark(r.pick !== null && r.pick === r.winner)) });
-    case "name-logo":
-    case "guess-mvps":
-      return roundsShareText({ game: review.game, marks: review.rounds.map((r) => mark(r.pick !== null && r.correct)) });
-    default:
-      return undefined;
-  }
-}
 
 /** The saved unfinished board to resume for a daily-status answer: only on a locked day, and only for the
  *  `day` the server named (loading with that day also drops a board saved on another day). */
@@ -313,6 +295,9 @@ function MiniGame({ children }: { children?: ReactNode }) {
     const runId = runIdRef.current;
     startingRef.current = runId;
     setRunKey(runId);
+    // The loader plays on the stage: bring it up when the page is scrolled past it (Play again under a tall board,
+    // Rule 4.9). The board brings itself into view when it mounts (GameFrame).
+    requestAnimationFrame(() => { if (stageColRef.current) bringIntoView(stageColRef.current); });
     runDayRef.current = undefined;
     setRunDay(undefined);
     runDifficultyRef.current = undefined;
@@ -375,6 +360,19 @@ function MiniGame({ children }: { children?: ReactNode }) {
     }
   };
 
+  // Back on the idle card (Close game, mid-game or after the end): the game may have run below the fold.
+  const glideToIdle = () => {
+    // After the layout settles, so the check sees the idle stage.
+    requestAnimationFrame(() => {
+      const el = stageColRef.current;
+      if (!el || !mountedRef.current) return;
+      const r = el.getBoundingClientRect();
+      if (r.top >= 0 && r.bottom <= window.innerHeight) return;
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: reduce ? "instant" : "smooth" });
+    });
+  };
+
   const handleRestart = async () => {
     setGameStarted(false);
     setGameData([]);
@@ -382,16 +380,7 @@ function MiniGame({ children }: { children?: ReactNode }) {
     setShowResult(false);
     setEndedInPlace(false);
     setReview(undefined);
-    // On a phone the game ran below the fold: once it closes and the stage is idle again, glide back up
-    // if the stage is not fully in view (after the layout settles, so the check sees the idle stage).
-    requestAnimationFrame(() => {
-      const el = stageColRef.current;
-      if (!el || !mountedRef.current) return;
-      const r = el.getBoundingClientRect();
-      if (r.top >= 0 && r.bottom <= window.innerHeight) return;
-      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
-    });
+    glideToIdle();
   };
 
   const handleExit = () => {
@@ -403,6 +392,7 @@ function MiniGame({ children }: { children?: ReactNode }) {
     setScore(0);
     setEndedInPlace(false);
     setReview(undefined);
+    glideToIdle();
   };
 
   useEffect(() => {
@@ -585,10 +575,6 @@ function MiniGame({ children }: { children?: ReactNode }) {
   const reportRounds = reviewRounds(review);
   const reportable = !!game && reportRounds.length > 0;
   const openReport = () => { if (game) open("reportQuestion", { game: game.id, rounds: reportRounds }); };
-  // Share result on the full-screen result: this page is the solo path (an online match ends in OnlineMatch).
-  const { shareLabel, share } = useShareButton();
-  const shareText = resultShareText(review);
-  const onShareResult = shareText ? () => share(shareText) : undefined;
 
   const pays = levelPoints(game, difficulty);
   const renderStage = () => {
@@ -730,7 +716,7 @@ function MiniGame({ children }: { children?: ReactNode }) {
         );
       case "result":
         // Wordle and Contexto are once per day: Play again would only hit the daily lock, so their result offers Close game alone.
-        return <GameResult score={score} maxPoints={runMaxPoints} onPlayAgain={isDailyLockGame(gameId) ? undefined : handleStart} onClose={handleRestart} onReport={reportable ? openReport : undefined} onShare={onShareResult} shareLabel={shareLabel} />;
+        return <GameResult score={score} maxPoints={runMaxPoints} onPlayAgain={isDailyLockGame(gameId) ? undefined : handleStart} onClose={handleRestart} onReport={reportable ? openReport : undefined} />;
     }
   };
 

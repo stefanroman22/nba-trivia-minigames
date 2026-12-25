@@ -13,17 +13,7 @@
    slot keeps the same box height in play and at the end (22px status, 22px
    prompt, rail-tall stage), so the frame never resizes (Rule 6.2). */
 
-/* Guesses-left counter — the status row's right-hand group during play */
-.cp-counter {
-  height: 22px;
-  display: inline-flex;
-  align-items: center;
-  font-size: clamp(12px, 1.9dvh, 14px);
-  font-weight: 700;
-  color: var(--brand);
-}
-
-/* End-of-game result line — replaces label + counter, lone-left so it centres */
+/* End-of-game result line — replaces label + guesses left, lone-left so it centres */
 .cp-result { height: 22px; display: inline-flex; align-items: center; }
 
 /* Prompt row: the eyebrow during play, the career/answer toggle chip at the end */
@@ -39,32 +29,58 @@
   cursor: pointer;
 }
 .cp-toggle:hover { border-color: var(--brand); color: var(--brand); }
-.cp-toggle::after { content: ""; position: absolute; inset: -11px -6px; } /* 44px touch target, no layout cost */
+.cp-toggle::after { content: ""; position: absolute; inset: -12px -6px; } /* 44px touch target, no layout cost */
 
 /* ===== Stage: rail pane + answer pane share one grid cell ===== */
-.cp-stage { display: grid; width: 100%; }
+.cp-stage { display: grid; width: 100%; container-type: inline-size; }
 .cp-pane { grid-area: 1 / 1; min-width: 0; }
 /* Fallback for the first mount; the stackPane variant's inline visibility wins during fades */
 .cp-pane:not(.is-active) { visibility: hidden; pointer-events: none; }
 
 /* ===== Card rail: horizontal pan INSIDE the container ===== */
+/* Starts and ends on the padding line. --view = the cards in view: when the career fits, the cards share the width
+   (up to 178px); when it does not, about half a card peeks in and fades out ([data-more], CareerPath.tsx), so it
+   reads as "more this way", never as a card cut by the frame. The answer review's rail has no --stops: it peeks. */
 .cp-rail {
+  --gap: 10px;
+  --view: 2.4;
   display: flex;
-  gap: clamp(8px, 2vw, 12px);
+  gap: var(--gap);
   width: 100%;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
-  padding: 4px 2px 10px; /* room under cards for the scrollbar */
+  scrollbar-width: thin;
+  scrollbar-color: var(--line2) transparent;
+  padding: 4px 0 8px; /* room under cards for the scrollbar */
   -webkit-overflow-scrolling: touch;
 }
+/* A rail that fits is centred; one that overflows starts at its first card. */
+.cp-rail > :first-child { margin-inline-start: auto; }
+.cp-rail > :last-child { margin-inline-end: auto; }
 .cp-card {
   flex: none;
-  width: clamp(148px, 42vw, 178px);
+  width: min(178px, max(
+    calc((100% - (var(--stops, 99) - 1) * var(--gap)) / var(--stops, 99)),
+    calc((100% - (var(--view) - 0.4) * var(--gap)) / var(--view))
+  ));
   aspect-ratio: 5 / 7;
-  scroll-snap-align: center;
+  scroll-snap-align: start;
   perspective: 900px;
 }
+@container (max-width: 279px) { .cp-rail { --view: 1.7; } }
+@container (min-width: 440px) { .cp-rail { --view: 3.4; } }
+/* Four stops fit the full frame. */
+@container (min-width: 540px) { .cp-rail[data-stops="4"] { --view: 4; } }
+/* The fade grows and shrinks (registered lengths can animate): it never blinks on while panning. */
+@property --cp-fade-left { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --cp-fade-right { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.cp-rail {
+  mask-image: linear-gradient(to right, transparent, #000 var(--cp-fade-left), #000 calc(100% - var(--cp-fade-right)), transparent);
+  transition: --cp-fade-left 0.2s ease, --cp-fade-right 0.2s ease;
+}
+.cp-rail[data-more~="left"] { --cp-fade-left: 44px; }
+.cp-rail[data-more~="right"] { --cp-fade-right: 44px; }
 
 /* 3D flip (same mechanic as StartingFive's s5-flip) */
 .cp-flip {
@@ -135,12 +151,13 @@
   align-items: center;
 }
 .cp-card-stats { display: flex; gap: 10px; }
-.cp-stat { font-size: clamp(10.5px, 1.5dvh, 12px); color: var(--muted); }
+.cp-stat { white-space: nowrap; font-size: clamp(10.5px, 1.5dvh, 12px); color: var(--muted); }
 .cp-stat b { color: var(--text); font-weight: 700; }
 .cp-card-draft {
   font-size: clamp(9.5px, 1.4dvh, 11px);
   color: var(--muted);
   text-align: center;
+  text-wrap: balance;
   line-height: 1.25;
   padding-top: 2px;
   border-top: 1px solid var(--line);
@@ -176,10 +193,20 @@
 .cp-reveal-label { font-size: 11px; color: var(--muted); letter-spacing: 0.4px; }
 .cp-reveal-name { font-size: clamp(18px, 2.6dvh, 24px); color: var(--text); }
 
-/* Small phones (390x844): tighter cards so rail + input + reveal all fit */
-@media (max-width: 480px) {
-  .cp-card { width: clamp(138px, 40vw, 156px); }
-  .cp-rail { padding-bottom: 6px; }
+/* Under the full frame a card is narrow but the screen may be tall: its content keeps one compact size (the dvh sizes
+   above would outgrow the card) and the card is never lower than that content. */
+@container (max-width: 539px) {
+  .cp-stage .cp-card { min-height: 186px; }
+  .cp-stage .cp-face { gap: 5px; padding: 8px 6px; }
+  .cp-stage .cp-card-stats { gap: 6px; }
+  .cp-stage .cp-stat { font-size: 10.5px; }
+  .cp-stage .cp-card-logo { width: 44px; height: 44px; }
+}
+/* A sideways phone: cards as low as their content allows, so result, cards and answer row (or buttons) share the screen. */
+@media (max-height: 480px) {
+  .cp-stage .cp-card { aspect-ratio: auto; height: 144px; min-height: 0; }
+  .cp-stage .cp-face { gap: 3px; padding-block: 7px; }
+  .cp-stage .cp-card-logo { width: 38px; height: 38px; }
 }
 
 /* Unplayable-round state, inside GameFrame.Board (same as Who Are Ya's .waya-state) */

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import AutocompleteInput from "../components/AutoCompleteInput";
 import EndSequence, { type EndSequencePhase } from "../components/EndSequence";
@@ -15,6 +15,7 @@ import { useNames } from "../hooks/useNames";
 import { buildNameLookup } from "../utils/questions";
 import { matchAnswer, normalizeAnswer } from "../utils/answerMatch";
 import { CAREER_PATH_MAX, careerPathScore } from "../utils/gameScoring";
+import { FEEDBACK, PLACEHOLDER, WIN_LABEL } from "../constants/messages";
 import { guessShareText } from "../utils/shareResult";
 import { useShareButton } from "../hooks/useShareButton";
 import type { PlayerIndexEntry, PlayerTeamStint, OnGameEnd, CareerPathQuestion } from "../types/types";
@@ -40,10 +41,10 @@ interface GuessEntry {
   elapsed_ms: number;
 }
 
-/** The last card's draft line. */
+/** The last card's draft line. It wraps only after a "·", so "Rd" keeps its number (non-breaking spaces). */
 function draftLabelOf(p: PlayerIndexEntry): string {
   return p.draft
-    ? `Drafted ${p.draft.year} · Rd ${p.draft.round} · Pick ${p.draft.pick} (${p.draft.team_abbr})`
+    ? `Drafted\u00a0${p.draft.year}\u00a0· Rd\u00a0${p.draft.round}\u00a0· Pick\u00a0${p.draft.pick}\u00a0(${p.draft.team_abbr})`
     : "Undrafted";
 }
 
@@ -147,16 +148,37 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
     };
   }, []);
 
-  // Pan the rail so the newest face-up card is visible (in-container only).
+  // Which edges of the rail a card runs under: it fades out there (CareerPath.css [data-more]). Written straight on
+  // the node, so panning re-renders nothing.
+  const markMore = () => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const box = rail.getBoundingClientRect();
+    const cards = [...rail.children].map((c) => c.getBoundingClientRect());
+    const under = (edge: number) => cards.some((c) => c.left < edge - 2 && c.right > edge + 2);
+    rail.dataset.more = [under(box.left) && "left", under(box.right) && "right"].filter(Boolean).join(" ");
+  };
+  useLayoutEffect(() => {
+    markMore();
+    const rail = railRef.current;
+    if (!rail) return;
+    const ro = new ResizeObserver(markMore);
+    ro.observe(rail);
+    return () => ro.disconnect();
+  }, [player]);
+
+  // Pan the rail (it alone, never the page) as little as shows the newest face-up card whole, with a card at the left edge.
   useEffect(() => {
     const rail = railRef.current;
-    if (!rail || !rail.children.length) return;
-    const card = rail.children[Math.min(flipped, rail.children.length) - 1] as HTMLElement;
-    card.scrollIntoView({
-      behavior: reduce ? "auto" : "smooth",
-      inline: "center",
-      block: "nearest",
-    });
+    const cards = rail ? ([...rail.children] as HTMLElement[]) : [];
+    const card = cards[Math.min(flipped, cards.length) - 1];
+    if (!rail || !card) return;
+    const start = cards[0].offsetLeft;
+    const right = card.offsetLeft + card.offsetWidth;
+    const first = flipped === 1 ? cards[0] : cards.find((c) => right - c.offsetLeft <= rail.clientWidth) ?? card;
+    const left = first.offsetLeft - start;
+    if (flipped === 1 || left > rail.scrollLeft || card.offsetLeft - start < rail.scrollLeft)
+      rail.scrollTo({ left, behavior: reduce ? "auto" : "smooth" });
   }, [flipped, reduce]);
 
   const flashPopup = (text: string, color: string) => {
@@ -185,12 +207,12 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
       // As in Who Are Ya, Contexto and Tic-Tac-Toe, only a new player costs a guess: text that is no
       // player (once the names list is in) and a player already tried are neutral no-ops (Rule 6.0).
       if (names?.length && ids.length === 0) {
-        flashPopup("Not in our player pool", "var(--muted)");
+        flashPopup(FEEDBACK.notFound, "var(--muted)");
         return;
       }
       const key = ids.length ? `id:${ids[0]}` : `name:${normalizeAnswer(raw)}`;
       if (triedRef.current.has(key)) {
-        flashPopup("Already tried", "var(--muted)");
+        flashPopup(FEEDBACK.alreadyTried, "var(--muted)");
         return;
       }
       triedRef.current.add(key);
@@ -207,7 +229,7 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
       const finalScore = careerPathScore(wrong);
       setPhase("won");
       sendGuessLog();
-      flashPopup(`Correct! +${finalScore}`, "var(--good)");
+      flashPopup(FEEDBACK.correct(finalScore), "var(--good)");
       finish(finalScore, true);
       return;
     }
@@ -220,11 +242,11 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
       // one). Rule 6.3: the popup never announces the loss — the result line does.
       setPhase("lost");
       sendGuessLog();
-      flashPopup("Not him.", "var(--bad)");
+      flashPopup(FEEDBACK.notHim, "var(--bad)");
       finish(0, false);
     } else {
       setFlipped(1 + newWrong); // each miss flips the next card
-      flashPopup("Not him.", "var(--bad)");
+      flashPopup(FEEDBACK.notHim, "var(--bad)");
     }
   };
 
@@ -312,19 +334,17 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
               <ScoreLine
                 score={endState?.score ?? 0}
                 outOf={CAREER_PATH_MAX}
-                label={endState?.won ? "That's him!" : undefined}
+                label={WIN_LABEL.answer}
                 won={endState?.won}
               />
             </motion.div>
           ) : (
-            <GameFrame.Label>TRACE THE CAREER</GameFrame.Label>
+            <GameFrame.Label>NAME THE PLAYER</GameFrame.Label>
           )
         }
         right={
           ended ? undefined : (
-            <span className="cp-counter tnum" aria-live="polite">
-              <SwapText>{`${guessesLeft} ${guessesLeft === 1 ? "guess" : "guesses"} left`}</SwapText>
-            </span>
+            <span aria-live="polite"><GameFrame.Score label="GUESSES LEFT" value={guessesLeft} from={stints} /></span>
           )
         }
       />
@@ -349,6 +369,9 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
         <motion.div
           className={`cp-rail cp-pane${view === "career" ? " is-active" : ""}`}
           ref={railRef}
+          onScroll={markMore}
+          data-stops={stints}
+          style={{ "--stops": stints } as CSSProperties}
           role="list"
           aria-label="Career stops"
           aria-hidden={view !== "career"}
@@ -429,14 +452,13 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
         input={
           <GameFrame.InputRow>
             <AutocompleteInput
-              placeholder="Who is it?…"
+              placeholder={PLACEHOLDER.player}
               value={guess}
               setValue={(val: string) => setGuess(val)}
               suggestions={suggestions}
               onSubmit={handleGuessSubmit}
               maxResults={8}
-              customStyleInput={{ width: "100%", height: "44px", padding: "0 12px", fontSize: "0.88rem" }}
-              customStyleSuggestion={{ fontSize: "0.8rem", maxHeight: "160px", minWidth: "100%" }}
+              locked={ended}
             />
             <Button
               size="md"

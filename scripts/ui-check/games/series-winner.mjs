@@ -1,6 +1,6 @@
 // Adapter: Guess the Series Winner (src/Game Renderers/PlayOffSeries.tsx). 5 rounds, pick one of two
 // team buttons; the round reveals the winner (green/red card + "Correct! +N" / "It was the <winner>")
-// and advances after 1.8 s; the last round hands over to the full-screen GameResult (allowlisted).
+// and advances after 1.8 s; after the last round the game ends in place (RoundRecap + ScorePanel).
 //
 // Right answer: ctx.pool('playoff') (single player: captured HTTP JSON, capPool). The pool is `playoff`
 // (GameUtils fetchGamePool("playoff", 5)): the bundled /data/playoff.json in dev, the manifest-v3 host's
@@ -18,7 +18,7 @@ import { pathToFileURL } from 'node:url';
 import { appRepo } from '../../check-core/lib/stack.mjs';
 import { visibleGames } from '../lib/games-catalog.mjs';
 import { L } from '../lib/pagemap.mjs';
-import { answerFrom, exactly, fiberRound, nextTurn, noTruth, shellIsOver } from './helpers.mjs';
+import { answerFrom, exactly, fiberRound, nextTurn, noTruth, recapReveal, shellIsOver } from './helpers.mjs';
 
 const POOL = 'playoff';
 
@@ -127,4 +127,5 @@ export default {
   },
 
   isOver: shellIsOver,
+  endReveal: recapReveal,
 };

@@ -1,7 +1,43 @@
-/* Pick-card team name: reserves the longest wrap so a short name never changes the card height
-   (Rules 4.4 / 6.2). 2 lines at 15px / 1.25 above 414px, 3 lines (e.g. Golden State Warriors) on
-   narrow phones. */
-.pos-team-name { min-height: 2.5em; }
+/* The two pick cards: always the same width and height, whatever the names (minmax(0, 1fr), so a long name can
+   never push its card wider or past the stage). */
+.pos-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+}
+.pos-vs { align-self: center; font-size: 13px; color: var(--muted); }
+.pos-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+  min-width: 0;
+  padding: 18px 14px;
+  border: 1px solid var(--line2);
+  border-radius: 14px;
+  transition: background 0.35s ease, border-color 0.35s ease, opacity 0.35s ease;
+  container-type: inline-size;
+}
 @media (max-width: 414px) {
+  .pos-cards { gap: 8px; }
+  .pos-pick { padding-inline: 8px; }
+}
+/* 15px, smaller only where the longest single word ("Timberwolves", 7.7em) would not fit the card: both names step
+   down together and wrap between words. The box reserves the longest wrap, so a short name never changes the card
+   height (Rules 4.4 / 6.2): 2 lines, 3 in a narrow card (e.g. Portland Trail Blazers). */
+.pos-team-name {
+  width: 100%;
+  min-height: 2.5em;
+  text-align: center;
+  line-height: 1.25;
+  font-size: min(15px, calc(100cqi / 7.7));
+}
+@container (max-width: 139px) {
   .pos-team-name { min-height: 3.75em; }
+}
+/* A sideways phone: the cards tighten so the question, both cards and the message share the screen. */
+@media (max-height: 480px) {
+  .pos-pick { gap: 6px; padding-block: 10px; }
 }

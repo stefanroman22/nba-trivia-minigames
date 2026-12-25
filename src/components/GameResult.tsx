@@ -3,7 +3,6 @@ import { motion, useReducedMotion } from 'framer-motion'
 import Confetti from 'react-confetti'
 import Button from './ui/Button'
 import AnimatedNumber from './motion/AnimatedNumber'
-import SwapText from './motion/SwapText'
 import { resultIn } from '../motion/variants'
 
 interface GameResultProps {
@@ -16,17 +15,9 @@ interface GameResultProps {
   onClose: () => void,
   /** Opens "Report a problem" for the questions this game dealt. Omit when there are none. */
   onReport?: () => void,
-  /** Shares the spoiler-free result (solo runs only); no button when absent. */
-  onShare?: () => void,
-  /** The Share button's current label; swaps to "Copied!" for ~1.8 s after a copy (useShareButton). */
-  shareLabel?: string,
 }
 
-const SHARE_LABEL = "Share result"
-/** Every label the Share button shows; SwapText reserves the widest (as ScoreActions does). */
-const SHARE_STATES: readonly string[] = [SHARE_LABEL, "Copied!"]
-
-function GameResult({ score, maxPoints, onPlayAgain, onClose, onReport, onShare, shareLabel = SHARE_LABEL }: GameResultProps) {
+function GameResult({ score, maxPoints, onPlayAgain, onClose, onReport }: GameResultProps) {
   const reduce = useReducedMotion();
   const [size, setSize] = useState({ w: 0, h: 0 });
 
@@ -84,24 +75,9 @@ function GameResult({ score, maxPoints, onPlayAgain, onClose, onReport, onShare,
           </div>
         )}
         <p style={{ fontSize: 13.5, color: "var(--muted)", maxWidth: 300, lineHeight: 1.5 }}>{message}</p>
-        {/* With Share result the row becomes a grid: Play again and Close game keep their side-by-side
-            boxes and Share result takes the full second line (three medium buttons do not fit one
-            line of a phone's stage). It is there from the first frame, so nothing moves later. */}
-        <div
-          style={onShare
-            ? { display: "grid", gridTemplateColumns: onPlayAgain ? "1fr 1fr" : "1fr", gap: 10, marginTop: 14, width: "100%" }
-            : { display: "flex", gap: 10, marginTop: 14, width: "100%" }}
-        >
+        <div style={{ display: "flex", gap: 10, marginTop: 14, width: "100%" }}>
           {onPlayAgain && <Button block autoFocus onClick={onPlayAgain}>Play again</Button>}
           <Button block autoFocus={!onPlayAgain} variant="secondary" onClick={onClose}>Close game</Button>
-          {onShare && (
-            <Button block variant={onPlayAgain ? "secondary" : "primary"} onClick={onShare} style={{ gridColumn: "1 / -1" }}>
-              {/* reserveWidth holds the button at its widest label, so the swap never moves anything. */}
-              <SwapText reserveWidth={SHARE_STATES.includes(shareLabel) ? SHARE_STATES : [...SHARE_STATES, shareLabel]}>
-                {shareLabel}
-              </SwapText>
-            </Button>
-          )}
         </div>
         {onReport && <button type="button" className="report-link" onClick={onReport}>Report a problem</button>}
       </motion.div>

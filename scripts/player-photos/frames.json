@@ -1,5 +1,5 @@
 {
- "_about": "Rendered photo frame per game x ui-check viewport (css px), measured in the real app on 2026-10-17 (the -review frames derived from the same CSS). nba = the game's CSS fit for cdn.nba.com headshots; commons = the PlayerPhoto frame kind (utils/playerPhotos placePhoto). Re-measure when a game's photo CSS changes. who-are-ya-review reuses the career-path frame (.cp-reveal-photo) and contexto-review the contexto frame (.cx-reveal-photo): the answer reviews draw the same boxes.",
+ "_about": "Rendered photo frame per game x ui-check viewport (css px), measured in the real app on 2026-10-17, who-are-ya on 2026-12-25 (the -review frames derived from the same CSS). nba = the game's CSS fit for cdn.nba.com headshots; commons = the PlayerPhoto frame kind (utils/playerPhotos placePhoto). Re-measure when a game's photo CSS changes. who-are-ya-review reuses the career-path frame (.cp-reveal-photo) and contexto-review the contexto frame (.cx-reveal-photo): the answer reviews draw the same boxes.",
  "viewports": {
   "phone-360": {
    "w": 360,
@@ -40,8 +40,8 @@
  "frames": {
   "who-are-ya": {
    "phone-360": {
-    "w": 278.75,
-    "h": 158.39,
+    "w": 271.0,
+    "h": 164.0,
     "shape": "rect",
     "dpr": 2,
     "size": "lg",
@@ -55,8 +55,8 @@
     "commons": "strip"
    },
    "phone-390": {
-    "w": 310,
-    "h": 146.08,
+    "w": 301.0,
+    "h": 141.59,
     "shape": "rect",
     "dpr": 2,
     "size": "lg",
@@ -70,8 +70,8 @@
     "commons": "strip"
    },
    "phone-414": {
-    "w": 332.84,
-    "h": 157.3,
+    "w": 325.0,
+    "h": 162.0,
     "shape": "rect",
     "dpr": 2,
     "size": "lg",
@@ -85,7 +85,7 @@
     "commons": "strip"
    },
    "tablet-768": {
-    "w": 535.13,
+    "w": 542.0,
     "h": 190.0,
     "shape": "rect",
     "dpr": 2,
@@ -100,8 +100,8 @@
     "commons": "strip"
    },
    "tablet-1280": {
-    "w": 540.75,
-    "h": 158.39,
+    "w": 542.0,
+    "h": 164.0,
     "shape": "rect",
     "dpr": 2,
     "size": "lg",
@@ -116,7 +116,7 @@
    },
    "desktop-1366": {
     "w": 542.0,
-    "h": 144.53,
+    "h": 138.8,
     "shape": "rect",
     "dpr": 1,
     "size": "lg",
@@ -130,7 +130,7 @@
     "commons": "strip"
    },
    "desktop-1920": {
-    "w": 534.75,
+    "w": 542.0,
     "h": 190.0,
     "shape": "rect",
     "dpr": 1,

@@ -4,6 +4,13 @@
    .gf-board itself is gapless. */
 .gf-board:has(.wk) { gap: clamp(8px, 1.3dvh, 16px); }
 
+/* The reveal clock, shared by the tiles and the keys that follow them (in step with REVEAL_STEP_MS / FLIP_MS in
+   Wordle.tsx). .line on its own: the answer review shows the rows without the game around them. */
+.line, .wk {
+  --reveal-step: 0.3s;          /* delay between consecutive tiles */
+  --flip-dur: 0.55s;            /* one tile's full flip */
+}
+
 .wordle-board {
   display: flex;
   flex-direction: column;
@@ -48,8 +55,6 @@
 .tile.correct,
 .tile.present,
 .tile.absent {
-  --reveal-step: 0.3s;          /* delay between consecutive tiles */
-  --flip-dur: 0.55s;            /* one tile's full flip */
   animation: flipTile var(--flip-dur) ease forwards;
   animation-delay: calc(var(--i, 0) * var(--reveal-step));
   /* Color change waits ~half a flip after this tile starts turning, then
@@ -85,6 +90,11 @@
   0% { transform: rotateX(0deg); }
   50% { transform: rotateX(-90deg); }
   100% { transform: rotateX(0deg); }
+}
+
+/* Reduced motion: no flip (theme.css), so nothing to wait for: the row and its keys take their colours at once. */
+@media (prefers-reduced-motion: reduce) {
+  .tile.correct, .tile.present, .tile.absent { transition: none; }
 }
 
 /* A row restored from a saved daily board (resume after a reload) is already graded: it shows its
@@ -123,11 +133,21 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: filter 0.15s ease, transform 0.1s ease, background 0.2s ease, border-color 0.2s ease;
+  transition: filter 0.15s ease, transform 0.1s ease;
 }
 .wk-key:hover { filter: brightness(1.12); }
 .wk-key:active { transform: scale(0.94); }
 .wk-key--wide { flex: 1.6 1 0; font-size: 11px; letter-spacing: 0.3px; padding: 0 2px; white-space: nowrap; }
+/* A key takes a letter's colour once the letter's own tile (--i) has turned, never before: the keyboard would give the
+   row away. Typing on meanwhile is fine, a colour already on its way still lands on time. */
+.wk-key.correct, .wk-key.present, .wk-key.absent {
+  --landed: calc(var(--i, 0) * var(--reveal-step) + var(--flip-dur));
+  transition: filter 0.15s ease, transform 0.1s ease, background-color 0.2s ease var(--landed),
+    border-color 0.2s ease var(--landed), color 0.2s ease var(--landed);
+}
+@media (prefers-reduced-motion: reduce) {
+  .wk-key.correct, .wk-key.present, .wk-key.absent { transition: none; }
+}
 .wk-key.correct { background: var(--good); border-color: var(--good); color: #fff; }
 .wk-key.present { background: var(--brand); border-color: var(--brand); color: #fff; }
 .wk-key.absent { background: var(--bg2); border-color: var(--line); color: var(--muted); }
@@ -143,8 +163,21 @@
 .wk-end { align-self: center; min-width: 0; display: flex; justify-content: center; pointer-events: none; }
 .wk-end .endseq-slot > * { pointer-events: auto; }
 
+/* A thumb gets 44px of height on every touch screen (Rule 4.10); ten keys in a row cannot be 44px wide. */
+@media (pointer: coarse) {
+  .wk-key { height: clamp(44px, 4.9dvh, 50px); }
+}
 @media (max-width: 480px) {
   .wk-key { height: 46px; font-size: 13px; border-radius: 8px; }
   /* keep ENTER/DEL from overflowing their narrower keys */
   .wk-key--wide { font-size: 10px; flex: 1.7 1 0; }
+}
+/* Sideways phones (Rule 1.2): the keyboard stands beside the tiles, so ENTER is on the screen with the row it sends. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .gf-board:has(.wk) { flex-direction: row; align-items: center; justify-content: center; gap: 14px; }
+  .gf-board:has(.wk) .tile { width: 34px; height: 34px; border-radius: 8px; font-size: 20px; }
+  .gf-board > .wk-stack { flex: 1 1 0; width: auto; min-width: 0; }
+  .wk-row { gap: 4px; }
+  .wk-key { height: 46px; }
+  .wk-key--wide { font-size: 10px; }
 }

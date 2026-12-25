@@ -1,17 +1,15 @@
 // Adapter: Guess the Award Winner (src/Game Renderers/GuessMvps.tsx). 5 award seasons, one guess each through the autocomplete
-// + Confirm; right → "Correct! +20" (advance 1.5 s), wrong → "It was <winners>" (advance 1.8 s); the last round hands
-// over to the full-screen GameResult (allowlisted).
+// + Confirm; right → "Correct! +20" (advance 1.5 s), wrong → "It was <winners>" (advance 1.8 s); after the last round
+// the game ends in place (RoundRecap + ScorePanel).
 //
 // Right answer: ctx.pool('mvps') (single player: captured HTTP JSON, capPool). The pool is `mvps`
 // (fetchGamePool("mvps", 5)): /data/mvps.json in dev, the manifest-v3 single file in prod; rows { season, mvp, award?,
 // winners?, prompt? }, one per season and award (backend trivia/data_pipeline/award_seasons.py); an old file has one
-// MVP row per season and no prompt. The round is the eyebrow (the season) + the title (the row's prompt, "Who won
-// MVP?" on an old row); the row's first winner (`mvp`) is the answer. Fallback: fiber — GuessMvps props `seasonsList`
-// + hook 0. Wrong guess: another row's winner.
-// Note: GuessMvps has no guard against a second submit in the same round (NameLogo has one); the adapter submits
-// exactly once per round.
+// MVP row per season and no prompt. The round is the title (the row's prompt, which names award and season); an old
+// row's title is "Who won MVP?" with the season as eyebrow. The row's first winner (`mvp`) is the answer.
+// Fallback: fiber — GuessMvps props `seasonsList` + hook 0. Wrong guess: another row's winner.
 import { L } from '../lib/pagemap.mjs';
-import { answerFrom, fiberRound, nextTurn, roundLabel, shellIsOver, typeAndConfirm, wrongFrom } from './helpers.mjs';
+import { answerFrom, fiberRound, nextTurn, recapReveal, roundLabel, shellIsOver, typeAndConfirm, wrongFrom } from './helpers.mjs';
 
 const POOL = 'mvps';
 const SEP = '\u0001';
@@ -25,12 +23,13 @@ const titleText = (page) => page.evaluate(() => {
   return (copy.textContent || '').trim();
 }).catch(() => '');
 
-/** Season + prompt on screen: one key per round (a game never repeats a row). */
+/** Season (only an old row has the eyebrow) + prompt on screen: one key per round (a game never repeats a row). */
 async function readRound(page) {
-  const season = (await L(page, 'games.eyebrow').first().textContent({ timeout: 500 }).catch(() => '') || '').trim();
+  const eyebrow = L(page, 'games.eyebrow');
+  const season = await eyebrow.count() ? (await eyebrow.first().textContent({ timeout: 500 }).catch(() => '') || '').trim() : '';
   const title = await titleText(page);
   const rl = await roundLabel(page);
-  if (!season || !title || !rl) return null;
+  if (!title || !rl || (!season && !/\d{4}-\d{2}/.test(title))) return null;
   if (!(await L(page, 'games.comboInput').isEditable({ timeout: 500 }).catch(() => false))) return null;
   // Between rounds the input is cleared and the popup hides together with the index change.
   const busy = await page.evaluate(() => [...document.querySelectorAll('.feedback-slot > *')].some((e) => e.getBoundingClientRect().height > 0));
@@ -38,8 +37,8 @@ async function readRound(page) {
   return `${season}${SEP}${title}`;
 }
 
-/** The row a round shows: same season, and the same prompt (an old row has none and shows "Who won MVP?"). */
-const rowMatches = (row, season, title) => row && row.season === season && (row.prompt ? row.prompt === title : true);
+/** The row a round shows: the same prompt, or for an old row (no prompt) the season in the eyebrow. */
+const rowMatches = (row, season, title) => !!row && (row.prompt ? row.prompt === title : row.season === season);
 
 export default {
   id: 'guess-mvps',
@@ -84,4 +83,5 @@ export default {
   },
 
   isOver: shellIsOver,
+  endReveal: recapReveal,
 };

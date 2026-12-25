@@ -1,11 +1,10 @@
 // Adapter: Fan Favorites (src/Game Renderers/FanFavorites.tsx). One survey ("Name a player who…"), 6-17 hidden answers
-// on a board, free-text autocomplete + Confirm, 3 hearts. A hit reveals its slot ("+N fans said it!"), a miss shows
+// on a board, free-text autocomplete + Confirm, 3 hearts. A hit reveals its slot with its fan count ("Correct!"), a miss shows
 // "Not on the board" and costs a heart (the third also reveals the board, popup included: it reuses the ordinary
-// wrong copy, Rule 6.3). Clearing the board scores 200 ("Board cleared! +200"), otherwise round(200 × found / total).
+// wrong copy, Rule 6.3). Clearing the board scores 200, otherwise round(200 × found / total).
 // Ends in place (EndSequence loader → ScorePanel); not allowlisted.
 //
-// Rule 6.0 deviation, documented in docs/GAME_DESIGN_CONSTRAINTS.md: the correct popup is not `Correct! +N` (no
-// per-answer points exist). `feedback.copy: 'wrong'` therefore checks the copy and colour of misses only.
+// The correct popup is `Correct!` without points (Rule 6.0: a find pays nothing of its own). `feedback.copy: 'wrong'` therefore checks the copy and colour of misses only.
 //
 // Right answer: ctx.pool('fan-favorites') (single player: captured HTTP JSON, capPool; fetchGamePool("fan-favorites", 1):
 // /data/fan-favorites.json in dev, manifest-v3 chunks in prod). Rows { qid, prompt, category, answers: [{ answer,
@@ -34,7 +33,7 @@ const matchIdx = (guess, answers) => {
 
 const readState = (page) => page.evaluate(() => {
   const slots = [...document.querySelectorAll('.playing-wrap .ff-slot')];
-  const lives = /(\d+)\s*lives left/.exec(document.querySelector('.playing-wrap .ff-lives')?.getAttribute('aria-label') || '');
+  const lives = /(\d+)\s*lives left/.exec(document.querySelector('.playing-wrap .gf-lives')?.getAttribute('aria-label') || '');
   if (!slots.length || !lives) return null;
   const hits = slots.filter((s) => s.classList.contains('is-hit')).length;
   if (+lives[1] === 0 || hits === slots.length) return null; // ending: nextTurn waits for the end
@@ -48,7 +47,17 @@ export default {
   lives: 3,
   timerMs: null,
   pointsPerCorrect: null,
-  feedback: { selector: '.feedback-slot > *', copy: 'wrong' },
+  feedback: {
+    selector: '.feedback-slot > *',
+    // A hit names how many fans gave the answer; it pays no fixed amount of its own (the board's 200 are shared out).
+    copy: (t, r, colors) => {
+      const [text, color] = t.correct ? [/^\+\d+ fans? said it!$/, colors.good] : [/^Not on the board$/, colors.bad];
+      const problems = [];
+      if (!text.test(r.text)) problems.push(`"${r.text}" does not match ${text}`);
+      if (r.color !== color) problems.push(`${r.color} instead of ${color}`);
+      return problems;
+    },
+  },
   scenarios: {
     perfect: true, // reveal the whole board → 200
     wrong: true, // three misses → the board is revealed, 0 points

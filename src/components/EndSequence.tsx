@@ -1,8 +1,11 @@
-import { type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Spinner } from "./ui";
+import { bringEndIntoView } from "../utils/bringIntoView";
 
-export type EndSequencePhase = "input" | "loader" | "score";
+/** `leaving`: the answer row is out and nothing is in yet. A game whose board is replaced at the end holds it until the
+ *  board has faded, so the final board and what follows here arrive in one step and nothing on screen jumps. */
+export type EndSequencePhase = "input" | "leaving" | "loader" | "score";
 
 interface EndSequenceProps {
   phase: EndSequencePhase;
@@ -11,6 +14,19 @@ interface EndSequenceProps {
   /** The final score + Play again content, shown once the score settles. */
   score: ReactNode;
   loaderLabel?: string;
+}
+
+/** The result just appeared: the score and its buttons are brought into view (Rule 4.9), and the keyboard focus, lost
+ *  with the answer row, lands on the first of them. */
+function ScoreSlot({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (document.activeElement === document.body) el.querySelector("button")?.focus({ preventScroll: true });
+    return bringEndIntoView(el);
+  }, []);
+  return <div ref={ref} className="endseq-score">{children}</div>;
 }
 
 /**
@@ -24,13 +40,15 @@ interface EndSequenceProps {
 export default function EndSequence({ phase, input, score, loaderLabel = "Calculating score…" }: EndSequenceProps) {
   return (
     <div className="endseq">
-      <AnimatePresence mode="wait" initial={false}>
+      {/* Mounted on the result itself (a rounds game, see its board swap): it still fades in. */}
+      <AnimatePresence mode="wait" initial={phase === "score"}>
         {phase === "input" && (
           <motion.div
             key="input"
             className="endseq-slot"
             exit={{ opacity: 0, y: 3 }}
-            transition={{ duration: 0.16, ease: "easeInOut" }}
+            // Shorter than a board's own exit (durations.fast), so the row is gone before the final board comes in.
+            transition={{ duration: 0.12, ease: "easeInOut" }}
           >
             {input}
           </motion.div>
@@ -55,7 +73,7 @@ export default function EndSequence({ phase, input, score, loaderLabel = "Calcul
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
           >
-            {score}
+            <ScoreSlot>{score}</ScoreSlot>
           </motion.div>
         )}
       </AnimatePresence>

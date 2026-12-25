@@ -98,7 +98,7 @@ function installResizeWatch() {
   const w = (window.__gmRO = { log: [], turn: 0, h: shell.getBoundingClientRect().height, ro: null });
   // A phase change (end of game) may resize the stage; a resize while still playing may not (Rule 6.2).
   const ending = () => !document.querySelector('.playing-wrap')
-    || !!document.querySelector('.playing-wrap .endseq [role="status"], .playing-wrap .scorepanel, .playing-wrap .scorepanel-actions, .exit-link.is-ended');
+    || !!document.querySelector('.playing-wrap .endseq [role="status"], .playing-wrap .scorepanel, .playing-wrap .scorepanel-actions, .exit-link.is-ended, .exit-link.is-report');
   w.ro = new ResizeObserver(() => {
     const h = shell.getBoundingClientRect().height;
     if (Math.abs(h - w.h) > 0.5) { w.log.push({ from: +w.h.toFixed(1), to: +h.toFixed(1), turn: w.turn, ending: ending() }); w.h = h; }

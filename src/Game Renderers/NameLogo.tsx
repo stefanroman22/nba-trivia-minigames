@@ -1,5 +1,8 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import EndSequence from "../components/EndSequence";
+import RoundRecap from "../components/RoundRecap";
+import ScorePanel from "../components/ScorePanel";
 import SwapText from "../components/motion/SwapText";
 import AutocompleteInput from "../components/AutoCompleteInput";
 import SubmitGuessPopup from "../components/SubmitGuessPopUp";
@@ -11,7 +14,12 @@ import { scrambledLogoUrl } from "../constants/teamLogos";
 import { teamAnswerAliases } from "../constants/nbaTeams";
 import { matchAnswer } from "../utils/answerMatch";
 import { createGuessLogger } from "../utils/guessLog";
+import { roundsShareText } from "../utils/shareResult";
+import { useShareButton } from "../hooks/useShareButton";
+import { FEEDBACK, PLACEHOLDER } from "../constants/messages";
+import { fadeIn } from "../motion/variants";
 import type { NbaTeamLogo, OnGameEnd } from "../types/types";
+import type { AnswerReview } from "../types/review";
 import "../styles/NameLogo.css";
 
 interface NameLogoProps {
@@ -19,10 +27,13 @@ interface NameLogoProps {
   pointsPerCorrect: number;
   onGameEnd: OnGameEnd;
   allTeams: string[];
-  /** Passed by the solo shell only (online leaves it undefined): marks a solo run, whose decided result is
-   *  flushed on unmount (Close game during the last reveal). */
+  onPlayAgain?: () => void;
+  /** Passed by the solo shell only (online leaves it undefined): marks a solo run, which ends in place and whose
+   *  decided result is flushed on unmount (Close game during the last reveal). */
   onClose?: () => void;
 }
+
+type Rounds = Extract<AnswerReview, { game: "name-logo" }>["rounds"];
 
 const LOGO_SIZE = "clamp(92px, 18dvh, 140px)";
 const LOGO_IMG: React.CSSProperties = { display: "block", width: "100%", height: "100%", objectFit: "contain" };
@@ -43,13 +54,19 @@ function longestLineChars(name: string): number {
   return best;
 }
 
-function NameLogo({ seriesList, pointsPerCorrect, onGameEnd, allTeams, onClose }: NameLogoProps) {
+function NameLogo({ seriesList, pointsPerCorrect, onGameEnd, allTeams, onPlayAgain, onClose }: NameLogoProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [guess, setGuess] = useState("");
   const [, setSuggestions] = useState([]);
   const [showAnswer, setShowAnswer] = useState(false);
   const [showPointsAnimation, setShowPointsAnimation] = useState(false);
   const [score, setScore] = useState(0);
+  // Solo only: every round as played, set once the last reveal is over. The recap then takes the board's place
+  // (an online match moves on to its own screen).
+  const [ended, setEnded] = useState<Rounds | null>(null);
+  // The last board has faded out: only then does the result come in, with the final board and in the same step.
+  const [boardGone, setBoardGone] = useState(false);
+  const { shareLabel, share } = useShareButton();
   const [imgLoaded, setImgLoaded] = useState(false);
   const reduce = useReducedMotion();
 
@@ -72,9 +89,8 @@ function NameLogo({ seriesList, pointsPerCorrect, onGameEnd, allTeams, onClose }
   useEffect(() => { revealedRef.current = revealed; }, [revealed]);
   const clearAnswered = () => { if (!revealedRef.current) setAnswered(null); };
   const answerName = answered?.name ?? "";
-  // The slot's height as rendered: the logo box is capped at 20dvh on short viewports.
   const nameStyle = useMemo(() => ({
-    "--nl-chars": longestLineChars(answerName), "--nl-slot": `min(${LOGO_SIZE}, 20dvh)`,
+    "--nl-chars": longestLineChars(answerName), "--nl-slot": LOGO_SIZE,
   } as React.CSSProperties), [answerName]);
 
   // Retry the scrambled file each round, once the last answer has faded out: on the fallback crest
@@ -93,8 +109,7 @@ function NameLogo({ seriesList, pointsPerCorrect, onGameEnd, allTeams, onClose }
     if (el) setImgLoaded(el.complete && el.naturalWidth > 0);
   }, []);
 
-  // The round's one pending advance. The input stays live during the reveal, so a second Enter or
-  // Confirm would queue another advance that later fires mid-round and swaps in the next logo.
+  // The round's one pending advance. While it is set the round is answered: a second submit is dropped.
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Each round's guess and verdict, for the answer review handed back with the score.
   const picksRef = useRef<{ pick: string; correct: boolean }[]>([]);
@@ -117,20 +132,17 @@ function NameLogo({ seriesList, pointsPerCorrect, onGameEnd, allTeams, onClose }
     guessLog.flush();
   }, [guessLog]);
 
+  const playedRounds = (): Rounds => seriesList.map((t, i) => ({
+    team: t.full_name,
+    teamId: t.team_id,
+    pick: picksRef.current[i]?.pick ?? null,
+    correct: !!picksRef.current[i]?.correct,
+  }));
+
   // The one end-call, from the advance timer (moveToNext) or from the unmount flush, with the score the
   // last answer decided, so both hand over the same result.
   const endNow = (finalScore: number) => {
-    if (onGameEnd) onGameEnd(finalScore, {
-      review: {
-        game: "name-logo",
-        rounds: seriesList.map((t, i) => ({
-          team: t.full_name,
-          teamId: t.team_id,
-          pick: picksRef.current[i]?.pick ?? null,
-          correct: !!picksRef.current[i]?.correct,
-        })),
-      },
-    });
+    onGameEnd?.(finalScore, { inPlace: true, review: { game: "name-logo", rounds: playedRounds() } });
   };
 
   const handleGuessSubmit = (teamName: string) => {
@@ -186,6 +198,7 @@ function NameLogo({ seriesList, pointsPerCorrect, onGameEnd, allTeams, onClose }
       setCurrentIndex((prev) => prev + 1);
     } else {
       pendingEndRef.current = null;
+      if (onClose) setEnded(playedRounds());
       endNow(score + (wasCorrect ? pointsPerCorrect : 0));
     }
   };
@@ -210,104 +223,139 @@ function NameLogo({ seriesList, pointsPerCorrect, onGameEnd, allTeams, onClose }
     </motion.div>
   );
 
+  // Not keyed per round: prompt and logo box hold still, the logo image below swaps on its own key (team),
+  // so only the changing crest fades.
+  const board = (
+    <motion.div key="board" variants={fadeIn} exit="exit" style={{ width: "100%", display: "flex", flexDirection: "column", gap: 18 }}>
+      <GameFrame.Prompt eyebrow="GUESS THE TEAM" title="Which franchise is this?" />
+
+      {/* Logo: the scrambled mark is the puzzle; on reveal the team name cross-fades in over it */}
+      <div className="nl-slot" style={{ position: "relative", display: "flex", justifyContent: "center", height: LOGO_SIZE, alignItems: "center" }}>
+        {puzzleSrc ? (
+          <>
+            <AnimatePresence>
+              {!imgLoaded && (
+                <motion.div
+                  key="logo-loader"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.25 }}
+                  style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}
+                >
+                  <Spinner size={24} />
+                </motion.div>
+              )}
+            </AnimatePresence>
+            <AnimatePresence mode="wait" onExitComplete={clearAnswered}>
+              <motion.div
+                key={currentTeam?.full_name}
+                initial={reduce ? false : { opacity: 0 }}
+                animate={{ opacity: imgLoaded ? 1 : 0 }}
+                exit={reduce ? undefined : { opacity: 0 }}
+                transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+                style={{ position: "relative", width: LOGO_SIZE, height: LOGO_SIZE }}
+              >
+                <motion.img
+                  key={puzzleSrc}
+                  src={puzzleSrc}
+                  alt="Scrambled team logo"
+                  ref={onPuzzleImgRef}
+                  onLoad={() => setImgLoaded(true)}
+                  onError={() => setScrambleFailed(true)}
+                  initial={false}
+                  animate={revealed ? LOGO_HIDDEN : LOGO_SHOWN}
+                  transition={LOGO_REVEAL}
+                  style={LOGO_IMG}
+                />
+                {nameLayer}
+              </motion.div>
+            </AnimatePresence>
+          </>
+        ) : (
+          <>
+            <motion.div initial={false} animate={revealed ? LOGO_HIDDEN : LOGO_SHOWN} transition={LOGO_REVEAL} style={{ display: "flex" }}>
+              <BasketballCrest label="NBA Team" size={120} />
+            </motion.div>
+            {nameLayer}
+          </>
+        )}
+      </div>
+    </motion.div>
+  );
+
+  const recap = ended && (
+    <RoundRecap
+      key="recap"
+      label="Your rounds"
+      rows={ended.map((r, i) => ({
+        key: `${i}-${r.teamId}`,
+        answer: r.team,
+        note: r.correct ? undefined : `You said ${r.pick}`,
+        points: r.correct ? pointsPerCorrect : 0,
+        state: r.correct ? "right" : "wrong",
+      }))}
+    />
+  );
+
   return (
     <GameFrame>
       <GameFrame.Status
         left={<GameFrame.Label>ROUND <SwapText className="tnum">{currentIndex + 1}</SwapText><span className="tnum">/{seriesList.length}</span></GameFrame.Label>}
         right={<GameFrame.Score value={score} />}
       />
-      <ProgressBar value={currentIndex + (showAnswer || showPointsAnimation ? 1 : 0)} max={seriesList.length} />
+      <ProgressBar value={currentIndex + (revealed || ended ? 1 : 0)} max={seriesList.length} />
 
       <GameFrame.Board>
-        {/* Not keyed per round: prompt and logo box hold still, the logo image
-            below swaps on its own key (team) so only the changing crest fades. */}
-        <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 18 }}>
-          <GameFrame.Prompt eyebrow="GUESS THE TEAM" title="Which franchise is this?" />
-
-          {/* Logo: the scrambled mark is the puzzle; on reveal the team name cross-fades in over it */}
-          <div className="nl-slot" style={{ position: "relative", display: "flex", justifyContent: "center", height: LOGO_SIZE, alignItems: "center" }}>
-            {puzzleSrc ? (
-              <>
-                <AnimatePresence>
-                  {!imgLoaded && (
-                    <motion.div
-                      key="logo-loader"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.25 }}
-                      style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}
-                    >
-                      <Spinner size={24} />
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-                <AnimatePresence mode="wait" onExitComplete={clearAnswered}>
-                  <motion.div
-                    key={currentTeam?.full_name}
-                    initial={reduce ? false : { opacity: 0 }}
-                    animate={{ opacity: imgLoaded ? 1 : 0 }}
-                    exit={reduce ? undefined : { opacity: 0 }}
-                    transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-                    style={{ position: "relative", width: LOGO_SIZE, height: LOGO_SIZE, maxHeight: "20dvh" }}
-                  >
-                    <motion.img
-                      key={puzzleSrc}
-                      src={puzzleSrc}
-                      alt="Scrambled team logo"
-                      ref={onPuzzleImgRef}
-                      onLoad={() => setImgLoaded(true)}
-                      onError={() => setScrambleFailed(true)}
-                      initial={false}
-                      animate={revealed ? LOGO_HIDDEN : LOGO_SHOWN}
-                      transition={LOGO_REVEAL}
-                      style={LOGO_IMG}
-                    />
-                    {nameLayer}
-                  </motion.div>
-                </AnimatePresence>
-              </>
-            ) : (
-              <>
-                <motion.div initial={false} animate={revealed ? LOGO_HIDDEN : LOGO_SHOWN} transition={LOGO_REVEAL} style={{ display: "flex" }}>
-                  <BasketballCrest label="NBA Team" size={120} />
-                </motion.div>
-                {nameLayer}
-              </>
-            )}
-          </div>
-        </div>
+        <AnimatePresence mode="wait" initial={false} onExitComplete={() => setBoardGone(true)}>
+          {recap ?? board}
+        </AnimatePresence>
       </GameFrame.Board>
 
-      {/* Autocomplete Input and Confirm Button */}
-      <GameFrame.Action>
-        <GameFrame.InputRow>
-          <AutocompleteInput
-            placeholder="Guess the Team..."
-            value={guess}
-            setValue={setGuess}
-            suggestions={allTeams}
-            onSubmit={handleGuessSubmit}
-            customStyleInput={{ width: "100%" }}
-          />
+      {/* Keyed: the result is new content, not the answer row moved down by the longer final board. */}
+      <GameFrame.Action key={boardGone ? "result" : "answer"}>
+        <EndSequence
+          phase={!ended ? "input" : boardGone ? "score" : "leaving"}
+          input={
+            <GameFrame.InputRow>
+              <AutocompleteInput
+                placeholder={PLACEHOLDER.team}
+                value={guess}
+                setValue={setGuess}
+                suggestions={allTeams}
+                onSubmit={handleGuessSubmit}
+                locked={revealed}
+              />
 
-          <Button
-            size="md"
-            onClick={() => {
-              if (guess.trim() !== "") {
-                handleGuessSubmit(guess);
-              }
-            }}
-            disabled={guess.trim() === ""}
-          >
-            Confirm
-          </Button>
-        </GameFrame.InputRow>
+              <Button
+                size="md"
+                aria-label="Confirm guess"
+                onClick={() => handleGuessSubmit(guess)}
+                disabled={revealed || guess.trim() === ""}
+              >
+                Confirm
+              </Button>
+            </GameFrame.InputRow>
+          }
+          score={
+            <ScorePanel
+              score={score}
+              outOf={pointsPerCorrect * seriesList.length}
+              onPlayAgain={onPlayAgain}
+              onClose={onClose}
+              onShare={ended ? () => share(roundsShareText({
+                game: "name-logo",
+                marks: ended.map((r) => (r.correct ? "hit" : "miss")),
+              })) : undefined}
+              shareLabel={shareLabel}
+            />
+          }
+        />
       </GameFrame.Action>
 
       <SubmitGuessPopup
-        show={showPointsAnimation || showAnswer}
-        text={showAnswer ? `It was the ${currentTeam?.full_name || "Unknown"}` : `Correct! +${pointsPerCorrect}`}
+        show={revealed}
+        text={showAnswer ? FEEDBACK.wasThe(currentTeam.full_name) : FEEDBACK.correct(pointsPerCorrect)}
         color={showAnswer ? "var(--bad)" : "var(--good)"}
       />
     </GameFrame>
