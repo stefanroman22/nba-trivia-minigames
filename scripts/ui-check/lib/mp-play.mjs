@@ -277,3 +277,6 @@ const readBoard = (page) => page.evaluate(() => [...document.querySelectorAll('.
 
 /** Wait until a player left the playing screen (its score is in): waiting or results. */
 export const waitDone = (p, timeout = 30_000) => waitState(p, ['waiting', 'results'], timeout);
+
+/** Selectors written for the solo shell, mapped to the online one (nextNeeds for audit.inView). */
+export const onlineNeeds = (needs) => rewriteArg(needs);

@@ -87,8 +87,7 @@ test('[ST-OCCLUDED] occluded fires under a fixed layer, not under the sticky nav
   expect(await audit.layout()).toEqual([]);
 });
 
-test('[ST-TAP] tap-target fires on a crowded <24px target only; spaced and inline pass; <44px on touch is just a warning', async ({ context, audit, vp }, testInfo) => {
-  // Hard failures on a separate audit, so this test's own done() below sees only warnings.
+test('[ST-TAP] tap-target fires on a crowded <24px target only; spaced and inline pass; <44px on touch fails too, except in running text', async ({ context, audit, vp }, testInfo) => {
   const strict = await createAudit(await context.newPage(), testInfo, { vp, label: 'strict' });
   await open(strict, 'tap-bad.html');
   const bad = await strict.layout({ rules: ['tap-target'] });
@@ -106,16 +105,14 @@ test('[ST-TAP] tap-target fires on a crowded <24px target only; spaced and inlin
   for (const scope of ['#spaced', '#inline', '#list', '#touch38']) {
     expect(await audit.layout({ scope, rules: ['tap-target'] })).toEqual([]);
   }
-  // On touch every target under 44px except the inline link is a soft tap-target-touch warning.
+  // On touch every kind of target under 44px except the inline link fails (one line per kind and height).
   expect(vp.hasTouch).toBe(true);
-  expect(rulesOf(audit.warnings)).toEqual(['tap-target-touch']);
-  const warnedIn = (id) => audit.warnings.filter((w) => w.selector.includes(id)).map((w) => w.measured);
-  expect(warnedIn('#spaced')).toEqual(['16×16px', '16×16px']);
-  expect(warnedIn('#list')).toHaveLength(3);
-  expect(warnedIn('#touch38')).toEqual(['38×38px']);
-  expect(warnedIn('#inline')).toEqual([]);
-  expect(audit.warnings[0].expected).toBe('≥ 44×44px on touch');
-  expect(audit.violations).toEqual([]);
+  const touch = async (scope) => (await audit.layout({ scope, rules: ['tap-target-touch'] })).map((v) => v.measured);
+  expect(await touch('#spaced')).toEqual(['16×16px']);
+  expect((await touch('#list')).length).toBeGreaterThan(0);
+  expect(await touch('#touch38')).toEqual(['38×38px']);
+  expect(await touch('#inline')).toEqual([]);
+  expect(audit.violations[0].expected).toBe('≥ 44×44px on touch');
 
   // Not on a non-touch viewport.
   const desk = await createAudit(await context.newPage(), testInfo, { vp: VIEWPORTS['desktop-1366'] });
@@ -126,7 +123,6 @@ test('[ST-TAP] tap-target fires on a crowded <24px target only; spaced and inlin
 
   await open(audit, 'good.html');
   expect(await audit.layout({ rules: ['tap-target'] })).toEqual([]);
-  await audit.done(); // warnings never fail a test
 });
 
 test('[ST-CLIPPED] clipped fires on text cut by overflow:hidden, not on sr-only or fitting labels', async ({ audit }) => {

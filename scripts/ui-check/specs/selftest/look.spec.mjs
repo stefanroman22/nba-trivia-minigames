@@ -1,0 +1,116 @@
+// Selftest of the look rules (lib/detect-look.mjs, 2026-12-25): each fires on a deliberate mistake and is quiet on the
+// same thing done right. Fixtures: look.html (a #bad-<rule> and a #good-<rule> section each), walk-*.html, form.html.
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { test, expect } from '../../lib/fixtures.mjs';
+import { LOOK_RULES } from '../../lib/detect-look.mjs';
+import { oddOnes, pointsIn } from '../../lib/consistency.mjs';
+import { STILL_RUNNING, colourRead, colourStart, contrast, glides, liveOnes, offCentre, overlap, pointsWritten, swaps, tooEarly, wrongHue } from '../../lib/moments.mjs';
+import { inPage } from '../../lib/detect.mjs';
+import { typeAndConfirm } from '../../games/helpers.mjs';
+
+const FX = fileURLToPath(new URL('../../fixtures/detectors/', import.meta.url));
+const open = (audit, name) => audit.goto(pathToFileURL(path.join(FX, name)).href, { waitFor: 'main' });
+const rulesOf = (vs) => [...new Set(vs.map((v) => v.rule))];
+
+/** Rule → its sections in look.html, when they are not named after the rule. */
+const SECTIONS = { 'row-uneven': ['row-uneven', 'row-parts'] };
+
+test('[ST-LOOK] every look rule fires on its deliberate mistake and is quiet on the good version', async ({ audit }) => {
+  await open(audit, 'look.html');
+  for (const rule of LOOK_RULES.filter((r) => r !== 'section-edge')) {
+    for (const name of SECTIONS[rule] || [rule]) {
+      expect.soft(rulesOf(await audit.layout({ scope: `#bad-${name}`, rules: [rule] })), `#bad-${name}`).toEqual([rule]);
+      expect.soft(await audit.layout({ scope: `#good-${name}`, rules: LOOK_RULES }), `#good-${name}`).toEqual([]);
+    }
+  }
+});
+
+test('[ST-WALK] a walk down the page finds what a sticky part covers, text through the top bar and a section that stops short', async ({ page, audit }) => {
+  await open(audit, 'walk-bad.html');
+  const bad = await audit.scrollCover();
+  expect(rulesOf(bad).sort()).toEqual(['see-through-bar', 'sticky-cover']);
+  expect(bad.find((v) => v.rule === 'sticky-cover').selector).toContain('aside');
+  expect(await page.evaluate(() => window.scrollY), 'back where it was').toBe(0);
+  expect(rulesOf(await audit.layout({ rules: ['section-edge'] }))).toEqual(['section-edge']);
+  // A small floating button that comes to lie on text somewhere down the page (owner: "no overlay"); in an empty margin it is fine.
+  const float = async (style) => { await page.evaluate((style) => { document.querySelector('#fab')?.remove(); const b = document.createElement('button'); b.id = 'fab'; b.textContent = '?'; b.style.cssText = `position:fixed;width:52px;height:52px;z-index:20;background:#f60;${style}`; document.body.append(b); }, style); return (await audit.scrollCover()).filter((v) => v.selector.includes('#fab')); };
+  expect(rulesOf(await float('left:30px;bottom:18px'))).toContain('sticky-cover');
+  expect(await float('right:0;bottom:18px;width:12px')).toEqual([]);
+  await page.evaluate(() => document.querySelector('#fab').remove());
+  // Walking in steps of 80% of the screen misses it: that is how the rail over the Multiplayer card got through.
+  expect(rulesOf(await audit.scrollCover({ step: 2000 }))).not.toContain('sticky-cover');
+
+  await open(audit, 'walk-good.html');
+  expect(await audit.scrollCover()).toEqual([]);
+  expect(await audit.layout({ rules: ['section-edge'] })).toEqual([]);
+});
+
+test('[ST-FORM] form rules: 14 px text, a field with only a hint, a password without autocomplete; what comes next is in view or not', async ({ audit }) => {
+  await open(audit, 'form.html');
+  expect((await audit.form({ scope: '#bad' })).map((v) => v.rule).sort()).toEqual(['field-autocomplete', 'field-name', 'field-zoom']);
+  expect(await audit.form({ scope: '#good' })).toEqual([]);
+  expect(await audit.inView('at the start', [{ selector: '#near', what: 'the near button' }])).toEqual([]);
+  const far = await audit.inView('at the start', [{ selector: '#far', what: 'the far button' }, { selector: '#none', what: 'a missing button' }]);
+  expect(far.map((v) => v.rule)).toEqual(['out-of-view', 'out-of-view']);
+  expect(far[1].measured).toContain('is not there');
+});
+
+test('[ST-PERSON] a suggestion list that stays open after the submit is reported, and one that closes is not', async ({ page, audit }) => {
+  await open(audit, 'form.html');
+  const build = (closes) => page.evaluate((closes) => {
+    document.querySelector('main').innerHTML = '<input id="q"><button id="go">Confirm</button><ul role="listbox" hidden style="margin-top:20px"><li role="option">Kevin Durant</li></ul>';
+    const list = document.querySelector('ul');
+    document.querySelector('#q').addEventListener('input', () => { list.hidden = false; });
+    document.querySelector('#q').addEventListener('keydown', (e) => { if (e.key === 'Escape') list.hidden = true; });
+    if (closes) document.querySelector('#go').addEventListener('click', () => { list.hidden = true; });
+  }, closes);
+  const type = () => typeAndConfirm(page, 'Kevin', { input: page.locator('#q'), confirm: page.locator('#go') });
+  await build(true);
+  await type();
+  expect(audit.violations).toEqual([]);
+  await build(false);
+  await type();
+  expect(rulesOf(audit.violations)).toEqual(['list-stays-open']);
+});
+
+test('[ST-SAME] the odd game out is named; 1 px, an approved exception and a part of two games are not', async () => {
+  const rows = ['a', 'b', 'c', 'd'].map((id) => ({ id, parts: { 'playing: submit label': 'Confirm', 'playing: submit height': 46 } }));
+  expect(oddOnes(rows, [])).toEqual([]);
+  rows[3].parts['playing: submit label'] = 'Guess';
+  rows[2].parts['playing: submit height'] = 47;
+  rows[0].parts['idle: only two'] = 1; rows[1].parts['idle: only two'] = 9;
+  expect(oddOnes(rows, [])).toEqual([{ part: 'playing: submit label', value: 'Guess', standard: 'Confirm', games: ['d'], share: '3 of 4 games' }]);
+  rows[2].parts['playing: submit height'] = 40;
+  expect(oddOnes(rows, []).map((o) => o.part)).toEqual(['playing: submit label', 'playing: submit height']);
+  expect(oddOnes(rows, [{ game: 'd', part: 'playing: submit label', why: 'x' }]).map((o) => o.games)).toEqual([['c']]);
+});
+
+test('[ST-MOMENT] text that snaps in, white on orange, a live field, a key before its tile, a line off the centre; quiet on the same done right', async ({ page, audit }) => {
+  await open(audit, 'moments.html');
+  const count = (rule) => audit.violations.filter((v) => v.rule === rule).length;
+  await swaps(audit, 'fade', 'main', () => page.locator('#fade').click());
+  expect(count('text-snap')).toBe(0);
+  await swaps(audit, 'snap', 'main', () => page.locator('#snap').click());
+  expect(count('text-snap')).toBe(1);
+  await glides(audit, 'smooth', '#smooth', () => page.locator('#smooth').click());
+  expect(count('height-jump')).toBe(0);
+  await glides(audit, 'jump', '#jump', () => page.locator('#jump').click());
+  expect(count('height-jump')).toBe(1);
+  expect((await contrast(audit, '#pale')).map((v) => v.rule)).toEqual(['contrast']);
+  expect(await contrast(audit, '#dark')).toEqual([]);
+  expect(await page.evaluate(liveOnes, ['#on input', '#on button', '#off input', '#off button'])).toEqual(['#on input', '#on button']);
+  await page.evaluate(inPage(colourStart, { tiles: '.t', keys: '.k', pairs: [{ name: 'A', tile: 0, key: 0 }, { name: 'B', tile: 1, key: 1 }] }));
+  await page.locator('#tiles').click();
+  await page.waitForTimeout(1100);
+  expect(tooEarly(await page.evaluate(colourRead)).map((r) => r.name)).toEqual(['A']);
+  expect(await page.evaluate(offCentre, { part: '#mid', box: '.card' })).toBeLessThanOrEqual(2);
+  expect(await page.evaluate(offCentre, { part: '#left', box: '.card' })).toBeGreaterThan(2);
+  expect(await page.evaluate(overlap, { part: '#under', other: '#over' })).toBeGreaterThan(0.4);
+  expect(await page.evaluate(overlap, { part: '#mid', other: '#over' })).toBe(0);
+  for (const [selector, want, n] of [['.got', 'green', 1], ['.missed', 'red', 1]]) expect(await page.evaluate(wrongHue, { selector, want })).toBe(n);
+  const written = await page.evaluate(inPage(pointsWritten, { value: 12345 }));
+  expect([written.good, written.bad.map((b) => b.written)]).toEqual([1, ['12345', '12.345']]);
+  expect(['Correct! +20', '+34 fans said it!', 'It was Kobe'].map(pointsIn)).toEqual(['+N', '+N fans said it!', null]);
+  expect(['Private match in progress.', 'In a match', 'Play again or pick a game'].map((t) => STILL_RUNNING.test(t))).toEqual([true, true, false]);
+});

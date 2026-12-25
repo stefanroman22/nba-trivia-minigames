@@ -69,6 +69,9 @@ function matchRow(rows, r) {
 export default {
   id: 'series-winner',
   path: '/series-winner',
+  typed: false, // no text field: not played at keyboard-390
+  longest: [{ selector: '.playing-wrap .pos-team-name', text: 'Minnesota Timberwolves' }],
+  next: [{ selector: '.playing-wrap .gf-board button', what: 'the first team to pick' }],
   online: true,
   lives: null,
   timerMs: null,

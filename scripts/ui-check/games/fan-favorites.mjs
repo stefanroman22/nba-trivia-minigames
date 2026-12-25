@@ -108,6 +108,8 @@ export default {
   isOver: shellIsOver,
 
   /** In place: every slot shows its answer and count, hits green (is-hit), the rest revealed (is-missed). */
+  endMarks: { got: '.playing-wrap .ff-slot.is-hit', missed: '.playing-wrap .ff-slot.is-missed' },
+
   async endReveal(page, ctx, turns) {
     const problems = [];
     const { answers } = ctx.state.survey;

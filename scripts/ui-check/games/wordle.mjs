@@ -51,6 +51,8 @@ async function enter(page, word, turn) {
 export default {
   id: 'wordle',
   path: '/wordle',
+  typed: false, // no text field: not played at keyboard-390
+  next: [{ selector: '.playing-wrap .wordle-board .line:not(.is-settled)', what: 'the row being typed' }, { selector: '.playing-wrap .wk', what: 'the keyboard' }],
   online: true,
   lives: MAX_GUESSES,
   partialMisses: 2,

@@ -15,6 +15,8 @@
 // (season, team names, logo file) and looked up in the captured pool; fiber is used only when that
 // lookup finds nothing. answerFrom() returns which one answered (ctx.state.sources counts them); when neither
 // knows, noTruth() records a `no-truth` violation and throws — a scenario never passes by guessing.
+import { auditOf } from '../lib/audit-of.mjs';
+import { tap } from '../lib/person.mjs';
 import { L } from '../lib/pagemap.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -148,11 +150,56 @@ export async function shellIsOver(page) {
   });
 }
 
-/** Type a guess into the game's autocomplete and press Confirm (the click is the submitting input event). */
+const flagged = new WeakMap(); // audit → the once-per-test problems already recorded
+const once = (page, rule, v) => {
+  const audit = auditOf(page);
+  if (!audit) return;
+  if (!flagged.has(audit)) flagged.set(audit, new Set());
+  if (flagged.get(audit).has(rule)) return;
+  flagged.get(audit).add(rule);
+  audit.violation(rule, v);
+};
+export const LIST = '[role="listbox"]';
+const left = new WeakSet();
+/** From now on typeAndConfirm leaves an open list alone on this page instead of closing it for the next step. */
+export const leaveList = (page) => left.add(page);
+
+/**
+ * Type a guess and press the submit button the way a person does: tap the field, type, tap the button, and never press
+ * Escape first. That key hid the suggestion list that stayed open over the answer in 8 games. Records (once per test):
+ *   list-out-of-view  the list is open and not one whole suggestion is on the screen
+ *   list-covers       the open list lies on the submit button (a tap lands on a suggestion)
+ *   list-stays-open   the list is still there 700 ms after the submit
+ * After a problem the list is closed by hand, so the rest of the game is still checked.
+ */
 export async function typeAndConfirm(page, text, { input = L(page, 'games.comboInput'), confirm = L(page, 'games.confirmBtn') } = {}) {
+  await tap(input);
   await input.fill(text);
-  await page.keyboard.press('Escape'); // close the suggestion list so it never covers Confirm
-  await confirm.click();
+  const list = page.locator(LIST).first();
+  const open = await list.waitFor({ state: 'visible', timeout: 250 }).then(() => true, () => false);
+  if (open) {
+    await page.waitForTimeout(200); // its 0.18 s entrance
+    const at = await page.evaluate((sel) => {
+      const items = [...document.querySelectorAll(`${sel} [role="option"]`)].map((o) => o.getBoundingClientRect());
+      const bar = [...document.querySelectorAll('nav')].map((n) => ({ r: n.getBoundingClientRect(), p: getComputedStyle(n).position })).filter((n) => /sticky|fixed/.test(n.p) && n.r.top <= 1).reduce((m, n) => Math.max(m, n.r.bottom), 0);
+      const vh = document.documentElement.clientHeight;
+      return { n: items.length, whole: items.filter((r) => r.top >= bar - 1 && r.bottom <= vh + 1).length, first: items[0] ? Math.round(items[0].top) : null, vh };
+    }, LIST).catch(() => null);
+    if (at && at.n && !at.whole) once(page, 'list-out-of-view', { selector: LIST, measured: `${at.n} suggestions, none whole on the screen (the first at y ${at.first} of ${at.vh})`, expected: 'at least one whole suggestion visible while typing' });
+  }
+  try {
+    await tap(confirm, { timeout: open ? 2500 : 15_000 });
+  } catch (e) {
+    if (!open) throw e;
+    once(page, 'list-covers', { selector: LIST, measured: 'the open suggestion list covers the submit button', expected: 'the button can be tapped while the list is open' });
+    await input.press('Escape');
+    await confirm.click();
+  }
+  if (!open) return;
+  const closed = await list.waitFor({ state: 'hidden', timeout: 700 }).then(() => true, () => false);
+  if (closed) return;
+  once(page, 'list-stays-open', { selector: LIST, measured: 'the suggestion list is still open 700 ms after the guess was submitted', expected: 'the list closes on submit' });
+  if (!left.has(page)) await input.press('Escape', { timeout: 1000 }).catch(() => {});
 }
 
 /** RegExp matching exactly `text` (trimmed), for Playwright `hasText`. */

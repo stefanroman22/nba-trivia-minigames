@@ -2,6 +2,8 @@
 // Gate 2 (design §7): deterministic browser QA scoped to what the diff touched.
 //   docs-only diff → pass (skipped) · games touched → ui-audit --only <ids> at 3 viewports
 //   routes touched → smoke at 390×844 and 1100×900 (loads, no console/page errors, screenshot)
+//   frontend diff (not a check card) → the layout scan on every touched route and audited game at small phone, phone,
+//   phone sideways, tablet and computer, a game in every state (scripts/ui-check/look.mjs); each finding is a failure
 //   brief `## QA assertions` → {route, selector, expect} checks; {verify: <findings.json>} (check cards) →
 //   scripts/ui-check/verify.mjs --from on the lane after the smoke, every FAIL line a failure (never skipped)
 //   SEO path touched + production build → scripts/seo/audit.mjs + onpage.mjs --as https://swishquest.com before the
@@ -17,7 +19,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ROOT, loadConfig } from "../lib/team-config.mjs";
 import { classifyTouched, touchedFiles } from "./lib/touched.mjs";
-import { loadQaMap, resolveQa } from "./lib/qa-map.mjs";
+import { loadQaMap, lookRoutes, parseLook, resolveQa } from "./lib/qa-map.mjs";
 import { runDir, readJson, readState, writeState } from "./lib/state.mjs";
 import { verifyPlan, verifyArgs, parseVerifyOutput } from "./lib/check-card.mjs";
 import { seoGate } from "./lib/seo-gate.mjs";
@@ -253,6 +255,20 @@ try {
       }
     }
   } finally { await browser?.close(); }
+
+  // --- look: the layout scan of the changed screens at the five hand-over sizes (owner, 2026-12-25). A check card is
+  // judged by its own acceptance below.
+  if (browser && cls.frontend && !vplan.check) {
+    const targets = lookRoutes(plan, games);
+    log(`look ${targets.join(",") || "-"}`);
+    if (targets.length) {
+      const r = await runAsync(process.execPath, [resolve(ROOT, "scripts/ui-check/look.mjs"), "--url", baseUrl, "--at", targets.join(","), "--out", resolve(qaDir, "look")], { timeoutMs: 15 * 60000 });
+      const l = parseLook(r.stdout, r.stderr, r.status);
+      log(`look exit ${r.status}: ${l.failures.length} failure line(s)`);
+      failures.push(...l.failures);
+      notes.push(...l.notes);
+    }
+  }
   const flows = assertions.filter((a) => a.flow);
   if (flows.length) notes.push(`${flows.length} flow assertion(s) need the browser-qa agent`);
 
