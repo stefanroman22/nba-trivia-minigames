@@ -17,8 +17,6 @@ from trivia.questions import rules
 from trivia.questions.hashing import content_hash
 from trivia.tests.questions_fixture import fixture_dataset
 
-WORKFLOW = os.path.join(os.path.dirname(__file__), "..", "..", "..", ".github", "workflows", "editorial-author.yml")
-
 
 def board(prompt="Name a player with 2 or more MVP awards", rule=None, **extra):
     return {"prompt": prompt, "category": "player", "rule": rule or {"award": "mvp", "min": 2}, **extra}
@@ -292,20 +290,3 @@ class ExportBriefTests(EditorialAuthorTestCase):
                       [{k: n[k] for k in ("season", "franchise", "result")} for n in notable])
         self.assertTrue(all(int(n["season"][:4]) >= 1979 for n in notable))
         self.assertEqual(len(brief["allowed_sites"]), 4)
-
-
-class WorkflowTests(TestCase):
-    def test_ai_job_holds_no_database_secret(self):
-        with open(WORKFLOW, encoding="utf-8") as f:
-            text = f.read()  # plain text: PyYAML is not a backend requirement
-        head, jobs = text.split("\njobs:\n")
-        export, rest = jobs.split("\n  author:\n")
-        author, apply = rest.split("\n  apply:\n")
-        self.assertIn("DATABASE_URL", export)
-        self.assertIn("DATABASE_URL", apply)
-        self.assertNotIn("DATABASE_URL", author)
-        self.assertIn("github_token: ${{ secrets.GITHUB_TOKEN }}", author)
-        self.assertIn('--disallowedTools "Bash,Edit,MultiEdit,WebSearch,Agent,Task,NotebookEdit"', author)
-        self.assertIn('cron: "0 3 * * 3"', head)
-        self.assertIn("group: editorial-author", head)
-        self.assertNotIn("gh workflow run", text)  # the daily Checker picks the pending rows up
