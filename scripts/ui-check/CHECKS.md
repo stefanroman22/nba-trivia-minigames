@@ -40,7 +40,7 @@ ba-ui-check`; else `<repo>/.ui-check`. `node scripts/ui-check/run.mjs --where` p
 - `typeAndConfirm` (games/helpers.mjs) types like a person, without Escape, and reports `list-out-of-view`, `list-covers` and
   `list-stays-open`. Clicks go through `tap` (lib/person.mjs), which scrolls only as far as needed.
 - What is only true for a moment (`lib/moments.mjs`; UI-37, GAME_DESIGN 11.5): `text-snap`, `height-jump`, `contrast`, `live-during-reveal`,
-  `key-before-tile`, `off-centre`, `no-busy-state`, `points-format`, `message-covered`, `list-next-round`, `not-measured` (what a check is about was not there to measure: never a pass), and at the end of a game with
+  `key-before-tile`, `off-centre`, `no-busy-state`, `points-format`, `screen-data` (the page and the backend differ), `message-covered`, `list-next-round`, `not-measured` (what a check is about was not there to measure: never a pass), and at the end of a game with
   `endMarks` in its adapter `end-colour` (got is green, missed is red; GAME_DESIGN 7.1). `checkResults()` (lib/mp.mjs) also reads the side card on every online result.
 - Soft rules are recorded as warnings and never fail a test (`SOFT_RULES` in `lib/fixtures.mjs`), listed in the digest under
   `## Warnings`.
@@ -145,8 +145,10 @@ profile checks assert that an existing name such as `testuser2` passes every rul
 | `AC-LOOK-02` | profile | `@sizes @keys`. `/profile`: the same, plus the delete-account window. |
 | `AC-SWAP-01` | profile | `phone-390` and `desktop-1366`. Profile / Friends and back, a photo added and removed, username Change: the new texts come in over several frames (`text-snap`; UI-37). |
 | `AC-POINTS-01` | profile, leaderboard | `phone-390` and `desktop-1366`, in a Dutch browser, the points raised to 12345 in the browser. Home page, account menu and `/profile` write "12,345", as the games list does (`points-format`). |
+| `AC-DATA-01` | profile, auth | `phone-390` and `desktop-1366`. The screen says what the backend has (`screen-data`: read once from the API as the same player, once as text from the page). Logs in through the form with points on the account: right after it, and again after one more logged game, the profile card (name, player ID, points, rank, points to the next rank, streak), "Your points", the account menu (computer), the rank ladder (rank, place, next rank) and `/profile` (name, ID, points, rank) show the values of `/me/` and `/ranks/ladder/`. |
+| `AC-DATA-02` | leaderboard, friends | The same two sizes, signed in, `testuser2` as a friend. The leaderboard's Global, This week and Friends tabs show the rows of the page's own `/get-users/` answer (place, name, ID, rank, points; most points first), the player's own bar under the list its place and points; the friends list shows the friend's name, ID, rank and points. |
 
-Coverage gap: the ladder modal (`ladder`, opened from the profile card rank button, the leaderboard card "Ranks" link, the rank-up modal and the guest panel) has no check yet; a full check is a follow-up.
+Coverage gap: of the ladder modal (`ladder`, opened from the profile card rank button, the leaderboard card "Ranks" link, the rank-up modal and the guest panel) only the player's own standing is checked (AC-DATA-01); a full check is a follow-up.
 
 ## Games (GM-)
 
