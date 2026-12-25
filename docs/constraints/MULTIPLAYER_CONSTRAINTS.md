@@ -483,10 +483,10 @@ online play; nothing else in this stack calls `scrollTo` / `scrollIntoView`.
 - **Measured from layout** (the `offsetTop` chain, plus what an `AutoHeight` box still has to glide), never
   from a rect of a box that is mid-animation, and checked again for about a second while the screen settles.
 - **The player wins:** the first wheel, touch, press or key ends it at once, a running glide included. A
-  text field that has focus stays visible. Reduced motion scrolls instantly (`behavior: "instant"`, because
-  `"auto"` follows the page's `scroll-behavior: smooth`).
+  text field that has focus stays visible. Reduced motion scrolls instantly (`behavior: "instant"`): every
+  scroll names its behavior, since `"auto"` would follow the page's `scroll-behavior`, which stays unset (UI-25).
 - **The open room has to fit** under the nav: two columns from 640px to 1199px (at most about 310px high
-  with four players), one-line seats and tighter gaps on short phones (`max-width: 639px` and
+  with four players), low seats (38px) and tighter gaps on short phones (`max-width: 639px` and
   `max-height: 620px`). Something new in the lobby must keep four players within 504px at 320x568 and
   326px at 844x390. "Hide" sits in the card's head row, so it takes no row of its own.
 
@@ -529,6 +529,8 @@ the match is over (`src/constants/messages.ts`).
   then Back to lobby (friend host, results), then the way out (Close room / Leave room / Exit game; the host
   waiting for others: Change game, Stop match). `om-review`, `om-link` and `om-exit` stay as names of the
   action, without a look of their own on a pill. "Match ended" keeps its `.om-btn` pair, See answers under it.
+- Player names (up to 20 letters, no spaces) go through `PlayerName` and wrap where their words meet, never an ellipsis;
+  the cards of a `.om-matchup` share its grid rows, so they stay equally tall with their parts level.
 - While a round is on (intro, playing) the way out is the quiet underlined `.om-exit` link, never a pill.
 - `@media (pointer: coarse)`: every control in the Multiplayer card and the match screens reaches 44x44 without
   looking different, through an `::after` (or `.om-exit`'s own box). Areas never overlap: a new control or a

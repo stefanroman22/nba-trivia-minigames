@@ -12,6 +12,7 @@ import SessionTimer from "../ui/SessionTimer";
 import SwapText from "../motion/SwapText";
 import AutoHeight from "../motion/AutoHeight";
 import PlayerCard from "./PlayerCard";
+import PlayerName from "./PlayerName";
 import AnimatedNumber from "../motion/AnimatedNumber";
 import { useStageInView } from "./useInView";
 import defaultAvatar from "../../assets/default.png";
@@ -318,7 +319,7 @@ function Matchup({ mp, showScores = false }: { mp: Mp; showScores?: boolean }) {
   // a row of everyone in the room (scores come via Standings).
   if (mp.opponents.length > 1) {
     return (
-      <div className="om-matchup is-trio">
+      <div className={`om-matchup is-trio${mp.opponents.length > 2 ? " is-quad" : ""}`}>
         <PlayerCard side="You" name={user?.username || "You"} tag={user?.id} photo={user?.profile_photo} delay={0} />
         {mp.opponents.map((o, i) => (
           <PlayerCard
@@ -390,7 +391,7 @@ function Standings({ mp }: { mp: Mp }) {
             />
             <span className="om-st-name" title={row.id ? `${row.username} #${row.id}` : row.username}>
               <span className="om-st-namecol">
-                <span className="om-st-uname">{row.username || "Player"}</span>
+                <span className="om-st-uname"><PlayerName name={row.username || "Player"} /></span>
                 {row.id && <span className="om-st-id tnum">#{row.id}</span>}
               </span>
               {isYou && <span className="om-st-you">YOU</span>}
