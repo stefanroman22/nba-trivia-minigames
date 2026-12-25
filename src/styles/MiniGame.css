@@ -121,7 +121,10 @@
 /* ===== Stage column ===== */
 .stage-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .stage-title { display: flex; align-items: center; gap: 11px; }
+/* Touch areas (Rule 4.10): .info-btn, .exit-link and .report-link look small but take a 44x44 press through ::after,
+   which has no layout footprint. */
 .info-btn {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -135,6 +138,7 @@
   cursor: pointer;
   transition: all 0.2s ease;
 }
+.info-btn::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; }
 .info-btn:hover { color: var(--brand); border-color: var(--brand); }
 
 /* ===== Stage states ===== */
@@ -151,6 +155,20 @@
   border: 1px solid var(--line2);
   box-shadow: var(--shadow);
   overflow: hidden;
+}
+/* Short screens: the thumbnail and the gaps give height back, so Play sits on the first screen. svh, not dvh: the
+   picture must not resize while the browser's bars slide. A game with the level switch needs ~100px more. */
+@media (max-height: 699px) and (max-width: 819px) {
+  .idle { --idle-rest: 484px; gap: 12px; }
+  .idle:has(.idle-diff-wrap) { --idle-rest: 560px; }
+  .idle-thumb { width: min(340px, 82vw, calc(clamp(84px, 100svh - var(--idle-rest), 191px) * 16 / 9)); }
+}
+@media (max-height: 699px) and (min-width: 820px) {
+  .idle:has(.idle-diff-wrap) .idle-thumb { width: calc(clamp(84px, 100svh - 510px, 191px) * 16 / 9); }
+}
+@media (max-height: 480px) {
+  .idle { gap: 10px; }
+  .idle .idle-thumb, .idle:has(.idle-diff-wrap) .idle-thumb { width: calc(clamp(56px, 14svh, 96px) * 16 / 9); }
 }
 .idle-thumb::after {
   content: "";
@@ -231,15 +249,24 @@
    list existed before and silently drifted out of sync, which is how games ended
    up with 100–230px of dead space above Exit. One source of truth: the prop. */
 .playing-wrap:has(> .gf:not(.gf--fill)) { --pw-gap: 28px; }
-/* Shell-owned slot the game feedback popups portal into — floats centered in the
-   gap above Exit, takes no layout space (absolute + pointer-events:none). */
+/* Sideways phones (Rule 1.2): no height budget, the game grows and the page scrolls. */
+@media (max-height: 480px) {
+  .playing-wrap { height: auto; max-height: none; }
+  .playing-wrap:has(> .gf:not(.gf--fill)) { --pw-gap: 22px; }
+}
+/* Shell-owned slot the game feedback popups portal into: exactly the gap between the game and the leave link
+   (18px, then --pw-gap), its message centred in it. Takes no layout space (absolute + pointer-events:none) and
+   covers neither neighbour. The container gives a long message its size (.gf-feedback, ui.css). */
 .feedback-slot {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 22px;
+  bottom: 18px;
+  height: var(--pw-gap);
   display: flex;
+  align-items: center;
   justify-content: center;
+  container-type: inline-size;
   pointer-events: none;
   z-index: 5;
 }
@@ -266,21 +293,25 @@
    game (the 12px gap) exactly like Series Winner; on filling games it rests at
    the bottom of the filled area. Same Exit→bottom distance everywhere. */
 .playing-wrap .exit-link { flex: none; margin-top: auto; height: 18px; line-height: 18px; }
-/* WCAG 2.5.8 while playing: a 24px-tall hit area through ::after (the 18px box, and so the Rule 4.2
-   distances measured during play, do not move). */
-.exit-link { position: relative; }
-.exit-link::after { content: ""; position: absolute; inset: -3px -6px; }
-/* Ended in place ("Report a problem" under the end buttons): the box itself is 24px tall (WCAG 2.5.8).
+/* A 44px-tall press through ::after (Rule 4.10): the 18px box, and so the Rule 4.2 distances, do not move. It reaches
+   up at most a third of the gap to the game's own controls (8 of 28px, 4 of 12px in a fill game) and down the rest,
+   over the stage padding and the empty space under the card. */
+.exit-link { --hit-up: 8px; --hit-box: 18px; position: relative; }
+.playing-wrap:has(> .gf--fill) .exit-link { --hit-up: 4px; }
+.exit-link::after { content: ""; position: absolute; inset: calc(-1 * var(--hit-up)) -6px calc(var(--hit-box) + var(--hit-up) - 44px); }
+/* Ended in place ("Report a problem" under the end buttons): the box itself is 24px tall.
    It grows into the stage padding below (padding-bottom) and margin-bottom gives the 6px back, so its
    margin box, the text position and the stage height stay exactly as with the 18px box. */
-.playing-wrap .exit-link.is-report { height: 24px; padding-bottom: 6px; margin-bottom: -6px; }
+.playing-wrap .exit-link.is-report { --hit-box: 24px; height: 24px; padding-bottom: 6px; margin-bottom: -6px; }
 .exit-link { transition: opacity 0.2s ease; font-size: 12px; color: var(--muted); background: none; border: none; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .exit-link:hover { color: var(--text); }
 /* The label swaps through SwapText (an inline-block span), which a parent's underline does not reach. */
 .exit-link span { text-decoration: inherit; }
 /* "Report a problem" under GameResult's buttons: the same quiet text link as .exit-link. A 24px box
-   (WCAG 2.5.8) that takes the old 6px top margin as padding, so the text sits exactly where it did. */
+   that takes the old 6px top margin as padding, so the text sits exactly where it did. */
 .report-link { height: 24px; line-height: 18px; font-size: 12px; color: var(--muted); background: none; border: none; padding: 6px 0 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; transition: color 0.2s ease; }
+.report-link { position: relative; }
+.report-link::after { content: ""; position: absolute; inset: -2px -6px -18px; }
 .report-link:hover { color: var(--text); }
 /* In-place game over: the ScorePanel owns the only Close game. With a reportable question the
    link stays in its place as "Report a problem" (.is-report, no visible change); otherwise

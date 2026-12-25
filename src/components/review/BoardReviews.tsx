@@ -12,7 +12,7 @@ import { RevealHeadshot, stintYears } from "../../Game Renderers/CareerPath";
 import { WayaRowBody } from "../../Game Renderers/WhoAreYa";
 import { rankColor } from "../../Game Renderers/Contexto";
 import { ImposterReveal } from "../../Game Renderers/ImposterGame";
-import { longestPart } from "../../utils/nameFit";
+import { longestPart, twoLineEm } from "../../utils/nameFit";
 import { teamNickname } from "../../utils/teamBadge";
 import { ReviewPick, ReviewRound, ReviewSummary } from "./ReviewParts";
 import type { AnswerReview } from "../../types/review";
@@ -24,6 +24,11 @@ import "../../styles/BingoGame.css";
 type Of<G extends AnswerReview["game"]> = Extract<AnswerReview, { game: G }>;
 
 const WORDLE_ROWS = 5;
+
+/** A count with its noun: "1 guess", "4 guesses". */
+function Guesses({ n, bold }: { n: number; bold?: boolean }) {
+  return <>{bold ? <b className="tnum">{n}</b> : <span className="tnum">{n}</span>} {n === 1 ? "guess" : "guesses"}</>;
+}
 
 const CHECK = (
   <svg className="ng-check" viewBox="0 0 24 24" aria-hidden="true">
@@ -38,8 +43,8 @@ export function WordleReview({ review }: { review: Of<"wordle"> }) {
     <>
       <ReviewSummary>
         {review.won
-          ? <>Solved in <b className="tnum">{review.guesses.length}</b></>
-          : <>Not solved in <span className="tnum">{WORDLE_ROWS}</span> tries</>}
+          ? <>Solved in <Guesses n={review.guesses.length} bold /></>
+          : <>Not solved in <Guesses n={WORDLE_ROWS} /></>}
       </ReviewSummary>
       <div className="ar-board">
         <div className="wordle-board" aria-label="Your guesses">
@@ -79,10 +84,13 @@ export function StartingFiveReview({ review }: { review: Of<"starting-five"> }) 
           </div>
           {team(m.teamB)}
         </div>
-        <div className="s5-cards">
+        <div className="s5-cards" style={{ "--em": Math.max(...review.slots.map((s) => twoLineEm(s.name ?? ""))) } as CSSProperties}>
           {review.slots.map((s) => (
             <div key={s.key} className={`s5-card${s.found ? " is-correct" : s.name ? " is-revealed" : ""}`}>
-              <span className="s5-card-pos">{s.label}</span>
+              <span className="s5-card-pos">
+                <span className="s5-pos-full">{s.label}</span>
+                <span className="s5-pos-short" aria-hidden="true">{s.key}</span>
+              </span>
               <div className="s5-card-stage">
                 <div className="s5-flip is-flipped">
                   <div className="s5-face s5-face--front" />
@@ -230,9 +238,14 @@ export function BingoReview({ review }: { review: Of<"bingo"> }) {
         {review.cells.map((c, i) => (
           <div key={i} role="gridcell" className={`bng-cell${c.claimedBy ? " is-claimed" : ""}`}>
             <span className="bng-cell-label">{c.label}</span>
-            {c.claimedBy
-              ? <span className="bng-cell-claimer">{c.claimedBy}</span>
-              : c.example && <span className="bng-cell-claimer ar-example">e.g. {c.example}</span>}
+            {(c.claimedBy || c.example) && (
+              <span
+                className={`bng-cell-claimer${c.claimedBy ? "" : " ar-example"}`}
+                style={{ "--ar-part": longestPart(c.claimedBy ?? c.example ?? "") } as CSSProperties}
+              >
+                {c.claimedBy ?? `e.g. ${c.example}`}
+              </span>
+            )}
           </div>
         ))}
       </div>
@@ -270,7 +283,7 @@ export function CareerPathReview({ review }: { review: Of<"career-path"> }) {
   return (
     <>
       <ReviewSummary>
-        {review.won ? <>Named on guess <b className="tnum">{review.guesses.length}</b></> : <>Not named in <span className="tnum">{review.guesses.length}</span> guesses</>}
+        {review.won ? <>Named on guess <b className="tnum">{review.guesses.length}</b></> : <>Not named in <Guesses n={review.guesses.length} /></>}
       </ReviewSummary>
       <div className="cp-answer">
         <div className="cp-answer-photo"><RevealHeadshot personId={review.player.person_id} name={review.player.full_name} /></div>
@@ -320,7 +333,7 @@ export function WhoAreYaReview({ review }: { review: Of<"who-are-ya"> }) {
   return (
     <>
       <ReviewSummary>
-        {review.won ? <>Found in <b className="tnum">{review.rows.length}</b></> : <>Not found in <span className="tnum">{review.rows.length}</span> guesses</>}
+        {review.won ? <>Found in <Guesses n={review.rows.length} bold /></> : <>Not found in <Guesses n={review.rows.length} /></>}
       </ReviewSummary>
       <div className="ar-board">
         <PlayerPhoto personId={review.mystery.person_id} alt={review.mystery.full_name} className="cp-reveal-photo" fallbackClassName="cp-reveal-fallback" />
@@ -347,7 +360,7 @@ export function ContextoReview({ review }: { review: Of<"contexto"> }) {
   return (
     <>
       <ReviewSummary>
-        {review.won ? <>Found in <b className="tnum">{review.rows.length}</b> guesses</> : <>Gave up after <span className="tnum">{review.rows.length}</span> guesses</>}
+        {review.won ? <>Found in <Guesses n={review.rows.length} bold /></> : <>Gave up after <Guesses n={review.rows.length} /></>}
       </ReviewSummary>
       <div className={`cx-reveal ${review.won ? "is-good" : "is-brand"}`}>
         <span className="cx-reveal-photo"><PlayerPhoto personId={review.secret.person_id} alt={review.secret.full_name} frame="avatar" /></span>

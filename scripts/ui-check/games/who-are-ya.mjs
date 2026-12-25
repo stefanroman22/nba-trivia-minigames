@@ -1,7 +1,7 @@
 // Adapter: Who Are Ya (src/Game Renderers/WhoAreYa.tsx). A blurred headshot of a mystery player, 8 guesses; every
 // guess must be a player from the shared names list (anything else, or a repeat, costs nothing and is not used here).
 // A miss adds a feedback row of chips and sharpens the photo; a right guess scores 250 − 30 × misses ("Correct! +N",
-// N varies, so the answer result carries `points`); the 8th miss scores 0. Wrong copy is "Not <guessed name>." (the
+// N varies, so the answer result carries `points`); the 8th miss scores 0. Wrong copy is "Not him" (FEEDBACK.notHim; the
 // 8th too: the ordinary wrong copy, Rule 6.3). Ends in place: reveal card + EndSequence loader (1.5 s) → ScorePanel.
 //
 // Right answer: the question payload `{ schema, game: 'who-are-ya', qid, player }` the page received (capQuestions:
@@ -126,23 +126,22 @@ export default {
         });
     }
     const m = st.mystery;
-    let guess, shown;
+    let guess;
     if (correct) {
       guess = [m.full_name, ...(m.aliases || [])].find((c) => pickGuessId(st.resolve(c), m.person_id) === m.person_id);
       if (guess == null) throw new Error(`who-are-ya: no text resolves to the mystery (${m.full_name}) in the game's name lookup`);
-      shown = m.full_name;
     } else {
       const pick = st.names.find((n) => n.id !== m.person_id && !st.tried.has(n.id) && ((ids) => ids.length === 1 && ids[0] === n.id)(st.resolve(n.full_name)));
       if (!pick) throw new Error('who-are-ya: no guaranteed-wrong player available (no captured autocomplete list)');
       st.tried.add(pick.id);
-      guess = shown = pick.full_name;
+      guess = pick.full_name;
     }
     const points = correct ? 250 - 30 * st.wrong : null;
     if (!correct) st.wrong++;
     await typeAndConfirm(page, guess, { confirm: L(page, 'games.confirmGuess') });
     const next = await nextTurn(page, keyOf, st.key, shellIsOver, { timeout: 20_000 });
     st.key = next.key;
-    return { over: next.over, truth: correct ? m.full_name : shown, points };
+    return { over: next.over, truth: correct ? m.full_name : 'Not him', points };
   },
 
   isOver: shellIsOver,

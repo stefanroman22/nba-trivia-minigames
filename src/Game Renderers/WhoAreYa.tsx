@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import AutocompleteInput from "../components/AutoCompleteInput";
 import EndSequence, { type EndSequencePhase } from "../components/EndSequence";
@@ -9,6 +9,7 @@ import PlayerPhoto from "../components/ui/PlayerPhoto";
 import SwapText from "../components/motion/SwapText";
 import AutoHeight from "../components/motion/AutoHeight";
 import { BACKEND_ORIGIN } from "../configurations/backend";
+import { FEEDBACK, PLACEHOLDER, WIN_LABEL } from "../constants/messages";
 import { fadeIn } from "../motion/variants";
 import { apiFetch } from "../utils/Api";
 import { useNames } from "../hooks/useNames";
@@ -212,7 +213,7 @@ function mysterySub(mystery: WayaPlayer): string {
     mystery.position,
     mystery.jersey != null ? `#${mystery.jersey}` : null,
     mystery.draft ? `Draft ${mystery.draft.year} #${mystery.draft.pick}` : "Undrafted",
-  ].filter(Boolean).join(" · ");
+  ].filter(Boolean).join("\u00a0· "); // a wrapped line never starts with the dot
 }
 
 function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) {
@@ -235,6 +236,9 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) 
   // The decided result while the 1.5 s loader beat runs: leaving in that window
   // (Close game) still hands the points to the shell (flushPendingEnd, on unmount).
   const pendingEndRef = useRef<(() => void) | null>(null);
+  const feedRef = useRef<HTMLDivElement>(null);
+  // A new guess lands on top, also when the player had scrolled the list down.
+  useLayoutEffect(() => { feedRef.current?.scrollTo({ top: 0, behavior: "instant" }); }, [rows.length]);
   const reduce = useReducedMotion();
   const { shareLabel, share } = useShareButton();
 
@@ -333,12 +337,12 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) 
     // Resolve the typed name via the shared names lookup (built from players-names.json).
     // A shared name (two Patrick Ewings) means the mystery when he is one of them.
     const id = pickGuessId(lookup.resolveIds(raw), mystery.person_id);
-    if (id === null) { flashPopup("Not in our player pool", "var(--muted)"); return; } // costs nothing
+    if (id === null) { flashPopup(FEEDBACK.notFound, "var(--muted)"); return; } // costs nothing
     const entry = lookup.getEntry(id);
-    if (!entry) { flashPopup("Not in our player pool", "var(--muted)"); return; } // costs nothing
+    if (!entry) { flashPopup(FEEDBACK.notFound, "var(--muted)"); return; } // costs nothing
     const guessed = guessedPlayerAsEntry(entry);
     if (rows.some((r) => r.key === String(guessed.person_id))) {
-      flashPopup("Already tried", "var(--muted)"); return; // costs nothing
+      flashPopup(FEEDBACK.alreadyTried, "var(--muted)"); return; // costs nothing
     }
 
     const row = buildFeedback(guessed, mystery);
@@ -361,20 +365,18 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) 
       setFinished(true);
       setWon(true);
       sendGuessLog();
-      flashPopup(`Correct! +${finalScore}`, "var(--good)");
+      flashPopup(FEEDBACK.correct(finalScore), "var(--good)");
       endAfterBeat(finalScore, true, review);
       return;
     }
 
     const nextWrong = wrongCount + 1;
     setWrongCount(nextWrong);
+    flashPopup(FEEDBACK.notHim, "var(--bad)");
     if (nextWrong >= MAX_GUESSES) {
       setFinished(true);
       sendGuessLog();
-      flashPopup(`Not ${guessed.full_name}.`, "var(--bad)");
       endAfterBeat(0, false, review);
-    } else {
-      flashPopup(`Not ${guessed.full_name}.`, "var(--bad)");
     }
   };
 
@@ -435,14 +437,15 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) 
             <div className="waya-photo-meta">
               <Button size="sm" variant="secondary" aria-pressed={hidePhoto}
                 onClick={() => setHidePhoto((h) => !h)} disabled={finished}>
-                <SwapText>{hidePhoto ? "Show photo" : "Hide photo"}</SwapText>
+                <SwapText reserveWidth={["Hide photo", "Show photo"]}>{hidePhoto ? "Show photo" : "Hide photo"}</SwapText>
               </Button>
             </div>
           </div>
 
           {/* Reveal card + feed share one fixed-height box (RULE 6.2): the reveal that
-              mounts on the game-ending guess takes its height from the feed (which glides
-              shorter via AutoHeight and scrolls), so the stage never grows at the end. */}
+              mounts on the game-ending guess takes exactly one row's height from the feed
+              (AutoHeight glides it open), so the stage never grows at the end and the feed
+              still shows whole rows. */}
           <div className="waya-trail">
             {/* Reveal card (win or fail) */}
             <AutoHeight className="waya-reveal-slot">
@@ -466,7 +469,7 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) 
             {/* Feedback rows — newest on top. Always mounted (RULE 6.2): mounting it on the
                 first guess grew the whole stage. It fills .waya-trail and scrolls inside. A muted
                 hint fills the empty band and fades out (popLayout, out of flow) when the first row lands. */}
-            <div className="waya-feed" role="log" aria-label="Guess feedback">
+            <div ref={feedRef} className="waya-feed" role="log" aria-label="Guess feedback">
               <AnimatePresence initial={false} mode="popLayout">
                 {rows.length === 0 && (
                   <motion.p key="empty" className="waya-feed-empty" variants={fadeIn}
@@ -498,18 +501,17 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) 
           input={
             <GameFrame.InputRow>
               <AutocompleteInput
-                placeholder="Who are ya…?"
+                placeholder={PLACEHOLDER.player}
                 value={guess}
                 setValue={setGuess}
                 suggestions={suggestions}
                 onSubmit={handleGuessSubmit}
                 maxResults={8}
-                customStyleInput={{ width: "100%", height: "44px", padding: "0 12px", fontSize: "0.85rem" }}
-                customStyleSuggestion={{ fontSize: "0.8rem", maxHeight: "160px", minWidth: "100%" }}
+                locked={finished}
               />
               <Button size="md" aria-label="Confirm guess" onClick={handleGuessSubmit}
                 disabled={finished || guess.trim() === ""}>
-                Guess
+                Confirm
               </Button>
             </GameFrame.InputRow>
           }
@@ -517,7 +519,7 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoAreYaProps) 
             <ScorePanel
               score={endState?.score ?? 0}
               outOf={WHO_ARE_YA_MAX}
-              label={endState?.won ? "Nailed it!" : undefined}
+              label={endState?.won ? WIN_LABEL.answer : undefined}
               won={endState?.won}
               onPlayAgain={onPlayAgain}
               onClose={onClose}

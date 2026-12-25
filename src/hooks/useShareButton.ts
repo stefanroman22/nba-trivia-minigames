@@ -10,7 +10,7 @@ const COPIED_MS = 1800;
  * The end panel's Share result action for the non-daily games: `share(text)` opens the share sheet on
  * phones, else copies the text, and the label reads "Copied!" for a moment after a copy only (a closed
  * sheet changes nothing). Pass `shareLabel` and an `onShare` that calls `share` to `ScorePanel` /
- * `ScoreActions` / `GameResult`. The timer is cleared on unmount.
+ * `ScoreActions`. The timer is cleared on unmount.
  */
 export function useShareButton() {
   const [shareLabel, setShareLabel] = useState(SHARE_LABEL);

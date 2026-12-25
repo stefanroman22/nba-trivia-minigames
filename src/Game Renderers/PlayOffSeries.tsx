@@ -1,16 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import ProgressBar from "../components/ui/ProgressBar";
 import SubmitGuessPopup from "../components/SubmitGuessPopUp";
 import TeamBadge from "../components/ui/TeamBadge";
+import EndSequence from "../components/EndSequence";
+import RoundRecap from "../components/RoundRecap";
+import ScorePanel from "../components/ScorePanel";
 import SwapText from "../components/motion/SwapText";
 import { GameFrame } from "../components/ui";
 import "../styles/PlayOffSeries.css";
 import { createGuessLogger } from "../utils/guessLog";
 import { SERIES_POINTS } from "../utils/gameScoring";
 import { seriesDifficulty } from "../utils/seriesDifficulty";
+import { roundsShareText } from "../utils/shareResult";
+import { useShareButton } from "../hooks/useShareButton";
+import { FEEDBACK } from "../constants/messages";
+import { fadeIn, fadeInUp, reducedFade } from "../motion/variants";
 import type { PlayoffSeries, OnGameEnd } from "../types/types";
+import type { AnswerReview } from "../types/review";
 
 /** What a right pick of this series pays: its own level decides, so an online round can mix them. */
 const pointsOf = (s: PlayoffSeries) => SERIES_POINTS[seriesDifficulty(s)];
@@ -20,20 +28,30 @@ interface PlayOffSeriesProps {
   buttonTeamStyle: CSSProperties;
   getContrastColor: (hex: string) => string;
   onGameEnd: OnGameEnd;
-  /** Passed by the solo shell only (online leaves it undefined): marks a solo run, whose decided result is
-   *  flushed on unmount (Close game during the last reveal). */
+  onPlayAgain?: () => void;
+  /** Passed by the solo shell only (online leaves it undefined): marks a solo run, which ends in place and whose
+   *  decided result is flushed on unmount (Close game during the last reveal). */
   onClose?: () => void;
 }
+
+type Rounds = Extract<AnswerReview, { game: "series-winner" }>["rounds"];
 
 function PlayOffSeries({
   seriesList,
   onGameEnd,
+  onPlayAgain,
   onClose,
 }: PlayOffSeriesProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null);
   const [showWinner, setShowWinner] = useState(false);
   const [score, setScore] = useState(0);
+  // Solo only: every round as played, set once the last reveal is over. The recap then takes the board's place
+  // (an online match moves on to its own screen).
+  const [ended, setEnded] = useState<Rounds | null>(null);
+  // The round's cards have faded out: only then does the result come in, so it never rides on the board's swap.
+  const [boardGone, setBoardGone] = useState(false);
+  const { shareLabel, share } = useShareButton();
   const currentSeries = seriesList[currentIndex];
   const reduce = useReducedMotion();
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -61,24 +79,21 @@ function PlayOffSeries({
     guessLog.flush();
   }, [guessLog]);
 
+  const playedRounds = (): Rounds => seriesList.map((s, i) => ({
+    matchId: s.match_id,
+    label: `${s.round} · ${s.season}`,
+    teams: [
+      { name: s.team_a, abbr: s.team_a_abbreviation ?? null, wins: s.team_a_wins },
+      { name: s.team_b, abbr: s.team_b_abbreviation ?? null, wins: s.team_b_wins },
+    ],
+    winner: s.winner,
+    pick: picksRef.current[i] ?? null,
+  }));
+
   // The one end-call, from the advance timer or from the unmount flush, with the score the last pick
   // decided, so both hand over the same result.
   const endNow = (finalScore: number) => {
-    if (onGameEnd) onGameEnd(finalScore, {
-      review: {
-        game: "series-winner",
-        rounds: seriesList.map((s, i) => ({
-          matchId: s.match_id,
-          label: `${s.round} · ${s.season}`,
-          teams: [
-            { name: s.team_a, abbr: s.team_a_abbreviation ?? null, wins: s.team_a_wins },
-            { name: s.team_b, abbr: s.team_b_abbreviation ?? null, wins: s.team_b_wins },
-          ],
-          winner: s.winner,
-          pick: picksRef.current[i] ?? null,
-        })),
-      },
-    });
+    onGameEnd?.(finalScore, { inPlace: true, review: { game: "series-winner", rounds: playedRounds() } });
   };
 
   const handlePickWinner = (picked: string) => {
@@ -114,6 +129,7 @@ function PlayOffSeries({
         setCurrentIndex((prev) => prev + 1);
       } else {
         pendingEndRef.current = null;
+        if (onClose) setEnded(playedRounds());
         endNow(finalScore);
       }
     }, 1800);
@@ -139,11 +155,7 @@ function PlayOffSeries({
       else if (isPicked) { border = "var(--bad)"; background = "var(--bad-soft)"; }
     }
     return {
-      display: "flex", flexDirection: "column", alignItems: "center", gap: 10,
-      padding: "18px 14px", borderRadius: 14, border: `1px solid ${border}`,
-      background, cursor: showWinner ? "default" : "pointer",
-      height: "100%", justifyContent: "flex-start",
-      transition: "background 0.35s ease, border-color 0.35s ease, opacity 0.35s ease",
+      borderColor: border, background, cursor: showWinner ? "default" : "pointer",
       opacity: showWinner && !isWinner && !isPicked ? 0.55 : 1,
     };
   };
@@ -151,8 +163,73 @@ function PlayOffSeries({
   const feedback = !showWinner
     ? null
     : selectedTeam === currentSeries.winner
-      ? { text: `Correct! +${pointsOf(currentSeries)}`, color: "var(--good)" }
-      : { text: `It was the ${currentSeries.winner}`, color: "var(--bad)" };
+      ? { text: FEEDBACK.correct(pointsOf(currentSeries)), color: "var(--good)" }
+      : { text: FEEDBACK.wasThe(currentSeries.winner), color: "var(--bad)" };
+
+  const board = (
+    <motion.div key="board" variants={fadeIn} exit="exit" style={{ width: "100%", display: "flex", flexDirection: "column", gap: 18 }}>
+      <GameFrame.Prompt
+        eyebrow={<SwapText>{`${currentSeries.round} · ${currentSeries.season}${mixed ? ` · ${pointsOf(currentSeries)} pts` : ""}`}</SwapText>}
+        title="Who won the series?"
+      />
+
+      <div className="pos-cards">
+        {teams.map((t, i) => (
+          <div key={i} style={{ display: "contents" }}>
+            {i === 1 && <span className="font-display pos-vs">VS</span>}
+            {/* aria-disabled, not disabled: disabling the focused button would drop keyboard
+                focus to the page after every pick. handlePickWinner ignores clicks while locked. */}
+            <motion.button
+              type="button"
+              className="pos-pick"
+              onClick={() => handlePickWinner(t.name)}
+              aria-disabled={showWinner || undefined}
+              whileHover={!reduce && !showWinner ? { y: -2 } : undefined}
+              whileTap={!reduce && !showWinner ? { scale: 0.96 } : undefined}
+              style={pickStyle(t.name)}
+            >
+              {/* The 54px tile stays mounted; its fill and ring glide (0.25 s) and only the
+                  abbreviation inside cross-fades, opacity only, when the team changes (Rule 5.1). */}
+              <span style={{
+                width: 54, height: 54, borderRadius: 14, display: "flex", flex: "none",
+                boxShadow: "0 6px 16px -6px rgba(0,0,0,.5)", overflow: "hidden",
+              }}>
+                <TeamBadge name={t.name} abbr={t.abbr} size={54} shape="tile" surface="card" decorative />
+              </span>
+              <span className="font-display pos-team-name">
+                <SwapText>{t.name}</SwapText>
+              </span>
+              {/* always rendered so the reveal cannot resize the card (Rule 6.2);
+                  a non-breaking space reserves the exact line box without spoiling the winner */}
+              <span aria-hidden={!showWinner} className="tnum" style={{ marginTop: "auto", paddingTop: 6, fontSize: 12, fontWeight: 700, color: t.name === currentSeries.winner ? "var(--good)" : "var(--muted)" }}>
+                <SwapText swapKey={showWinner ? "wins" : "blank"}>{showWinner ? `${t.wins} ${t.wins === 1 ? "win" : "wins"}` : " "}</SwapText>
+              </span>
+            </motion.button>
+          </div>
+        ))}
+      </div>
+    </motion.div>
+  );
+
+  // The final board: the winner, whom it beat and the result; a wrong pick is always the beaten team.
+  const recap = ended && (
+    <RoundRecap
+      key="recap"
+      label="Your rounds"
+      rows={ended.map((r, i) => {
+        const right = r.pick === r.winner;
+        const [won, lost] = r.teams[0].name === r.winner ? r.teams : [r.teams[1], r.teams[0]];
+        return {
+          key: r.matchId,
+          question: r.label,
+          answer: r.winner,
+          note: <>beat {lost.name}{right ? "" : " (your pick)"} <span className="tnum" style={{ whiteSpace: "nowrap" }}>{won.wins}-{lost.wins}</span></>,
+          points: right ? pointsOf(seriesList[i]) : 0,
+          state: right ? "right" as const : "wrong" as const,
+        };
+      })}
+    />
+  );
 
   return (
     <GameFrame>
@@ -160,59 +237,41 @@ function PlayOffSeries({
         left={<GameFrame.Label>ROUND <SwapText className="tnum">{currentIndex + 1}</SwapText><span className="tnum">/{seriesList.length}</span></GameFrame.Label>}
         right={<GameFrame.Score value={score} />}
       />
-      <ProgressBar value={currentIndex + (showWinner ? 1 : 0)} max={seriesList.length} />
+      <ProgressBar value={currentIndex + (showWinner || ended ? 1 : 0)} max={seriesList.length} />
 
       {/* The frame never re-mounts between rounds: only the pieces whose content
           changes (eyebrow, team names, crests) fade, so the title and cards hold still. */}
       <GameFrame.Board>
-        <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 18 }}>
-          <GameFrame.Prompt
-            eyebrow={<SwapText>{`${currentSeries.round} · ${currentSeries.season}${mixed ? ` · ${pointsOf(currentSeries)} pts` : ""}`}</SwapText>}
-            title="Who won the series?"
-          />
-
-          <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", gap: 10, alignItems: "stretch" }}>
-            {teams.map((t, i) => (
-              <div key={i} style={{ display: "contents" }}>
-                {i === 1 && (
-                  <span className="font-display" style={{ fontSize: 13, color: "var(--muted)", alignSelf: "center" }}>VS</span>
-                )}
-                {/* aria-disabled, not disabled: disabling the focused button would drop keyboard
-                    focus to the page after every pick. handlePickWinner ignores clicks while locked. */}
-                <motion.button
-                  type="button"
-                  onClick={() => handlePickWinner(t.name)}
-                  aria-disabled={showWinner || undefined}
-                  whileHover={!reduce && !showWinner ? { y: -2 } : undefined}
-                  whileTap={!reduce && !showWinner ? { scale: 0.96 } : undefined}
-                  style={pickStyle(t.name)}
-                >
-                  {/* The 54px tile stays mounted; its fill and ring glide (0.25 s) and only the
-                      abbreviation inside cross-fades, opacity only, when the team changes (Rule 5.1). */}
-                  <span style={{
-                    width: 54, height: 54, borderRadius: 14, display: "flex", flex: "none",
-                    boxShadow: "0 6px 16px -6px rgba(0,0,0,.5)", overflow: "hidden",
-                  }}>
-                    <TeamBadge name={t.name} abbr={t.abbr} size={54} shape="tile" surface="card" decorative />
-                  </span>
-                  <span className="font-display pos-team-name" style={{ fontSize: 15, textAlign: "center", lineHeight: 1.25 }}>
-                    <SwapText>{t.name}</SwapText>
-                  </span>
-                  {/* always rendered so the reveal cannot resize the card (Rule 6.2);
-                      a non-breaking space reserves the exact line box without spoiling the winner */}
-                  <span aria-hidden={!showWinner} className="tnum" style={{ marginTop: "auto", paddingTop: 6, fontSize: 12, fontWeight: 700, color: t.name === currentSeries.winner ? "var(--good)" : "var(--muted)" }}>
-                    <SwapText swapKey={showWinner ? "wins" : "blank"}>{showWinner ? `${t.wins} wins` : " "}</SwapText>
-                  </span>
-                </motion.button>
-              </div>
-            ))}
-          </div>
-        </div>
+        <AnimatePresence mode="wait" initial={false} onExitComplete={() => setBoardGone(true)}>
+          {recap ?? board}
+        </AnimatePresence>
       </GameFrame.Board>
 
-      {/* No input row: the slot renders nothing so this game stays aligned with
+      {/* No input row: the slot renders nothing while playing, so this game stays aligned with
           the other no-input games (see GameFrame.Action's doc comment). */}
-      <GameFrame.Action>{null}</GameFrame.Action>
+      <GameFrame.Action>
+        {ended && boardGone && (
+          <motion.div style={{ width: "100%" }} variants={reduce ? reducedFade : fadeInUp} initial="hidden" animate="visible">
+            <EndSequence
+              phase="score"
+              input={null}
+              score={
+                <ScorePanel
+                  score={score}
+                  outOf={seriesList.reduce((sum, s) => sum + pointsOf(s), 0)}
+                  onPlayAgain={onPlayAgain}
+                  onClose={onClose}
+                  onShare={() => share(roundsShareText({
+                    game: "series-winner",
+                    marks: ended.map((r) => (r.pick === r.winner ? "hit" : "miss")),
+                  }))}
+                  shareLabel={shareLabel}
+                />
+              }
+            />
+          </motion.div>
+        )}
+      </GameFrame.Action>
 
       <SubmitGuessPopup
         show={!!feedback}
