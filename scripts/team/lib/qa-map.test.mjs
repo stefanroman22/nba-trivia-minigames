@@ -70,3 +70,8 @@ test("a look finding the screen had before the card is a note, a new one fails, 
   assert.match(r.old[0], /^already there before this card: look: card-spill/);
   assert.equal(newLookFindings(now, null).fresh.length, 2);
 });
+
+test("a page file maps to its own route, also a nested one", () => {
+  assert.deepEqual(resolveQa(["src/app/privacy/page.tsx", "src/app/label/series/page.tsx"], MAP), { games: [], routes: ["/privacy", "/label/series"], backend: false, unmapped: [] });
+  assert.deepEqual(resolveQa(["src/app/page.tsx"], MAP).routes, ["/"]);
+});

@@ -27,11 +27,12 @@ export function globToRegExp(glob) {
 
 /**
  * The screens gate 2 looks at (scripts/ui-check/look.mjs: the layout scan at the five hand-over sizes): every touched
- * route plus the page of every audited game. /admin is behind a login the lane does not have.
+ * route plus the page of every audited game. /admin is behind a login the lane does not have, and the not-found page answers 404,
+ * which the look takes for a page that is gone (the smoke does open it).
  */
 export function lookRoutes(plan, games) {
   const all = [...plan.routes, ...(games || []).map((g) => `/${g}`)];
-  return [...new Set(all.map((r) => r.replace(/[?#].*$/, "")))].filter((r) => r && r !== "/admin");
+  return [...new Set(all.map((r) => r.replace(/[?#].*$/, "")))].filter((r) => r && r !== "/admin" && r !== "/this-route-does-not-exist");
 }
 
 /** look.mjs output → { failures, notes }: one failure per finding or unopened screen; no summary line = it did not run. */
@@ -74,6 +75,9 @@ export function resolveQa(files, map) {
     // a renderer or its per-game stylesheet maps to its own game without a map entry
     const rendererId = /^src\/(Game Renderers|styles)\//.test(f) ? gameIdFor(f) : null;
     if (rendererId) { addGame(rendererId); addRoute("/" + rendererId); }
+    // a page's own folder names its route: src/app/privacy/page.tsx → /privacy (the home page and [game] are in the map)
+    const page = /^src\/app\/((?:[^/[\]()]+\/)+)(?:page|layout|template)\.tsx$/.exec(f);
+    if (page && !hits.length) { addRoute("/" + page[1].slice(0, -1)); continue; }
     if (!hits.length) {
       if (!rendererId && /^src\//.test(f)) { unmapped.push(f); addRoute("/"); }
       if (/^backend\//.test(f)) { backend = true; addRoute("/"); }
