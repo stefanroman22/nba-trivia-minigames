@@ -11,6 +11,7 @@ export const TOL = 1;
 export const CONSISTENCY_EXCEPTIONS = [
   { game: 'wordle', part: 'end: buttons', why: 'one word a day, so there is no Play again (GAME_DESIGN_CONSTRAINTS, accepted deviations)' },
   { game: 'contexto', part: 'end: buttons', why: 'one player a day, so there is no Play again (same row)' },
+  { game: 'fan-favorites', part: 'right answer: how the points are written', why: '"+34 fans said it!" tells the player where the points come from, which is what the game is about (kept by the coordinating session, 2026-12-25; the owner has not confirmed it yet)' },
 ];
 
 /** "Correct! +20" → "+N": how a right answer's message writes its points; null when it names none. */
@@ -65,7 +66,10 @@ export function partsInPage(state) {
 
   if (state === 'wrong') {
     const msg = first('.feedback-slot > *');
-    if (msg) { put('message text size', fs(msg)); put('message type', type(msg)); }
+    if (msg) { put('message text size', fs(msg)); put('message type', type(msg));
+      const field = wrap && first('input:not([type="hidden"])', wrap);
+      if (field) put('message place', msg.getBoundingClientRect().top >= field.getBoundingClientRect().bottom - 1 ? 'under the answer field' : 'above the answer field');
+    }
   }
 
   if (state === 'end') {

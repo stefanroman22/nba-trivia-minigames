@@ -40,6 +40,8 @@ test.describe(() => {
           const misses = adapter.partialMisses ?? (adapter.lives ? Math.max(1, adapter.lives - 1) : 1);
           const { turns } = await playTurns(page, adapter, ctx, { plan: (t) => t >= misses, onFirstFeedback: async (right) => { if (!right) { await page.waitForTimeout(250); await measure('wrong'); } } });
           const right = turns.filter((t) => t.correct).map((t) => pointsIn(t.feedback && t.feedback.text)).find(Boolean);
+          const colour = turns.filter((t) => t.correct && t.feedback && /\+\d/.test(t.feedback.text || '')).map((t) => t.feedback.color).find(Boolean);
+          if (colour) parts['right answer: message colour'] = colour;
           if (right) parts['right answer: how the points are written'] = right;
           await waitOver(page, adapter);
           await page.waitForTimeout(2000); // the score counts up and the buttons fade in
