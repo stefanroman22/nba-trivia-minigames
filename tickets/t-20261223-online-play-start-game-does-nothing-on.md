@@ -7,14 +7,14 @@ category: "multiplayer"
 difficulty: ""
 target: "dev"
 source: "pipeline: t-20261223-online-play-tests-the-edge-cases-lost"
-needsOwner: false
+needsOwner: true
 paused: false
 attempts: 0
 branch: ""
 commit: ""
 model: ""
 createdAt: "2026-12-23T17:06:18.831Z"
-updatedAt: "2026-12-23T17:06:18.831Z"
+updatedAt: "2026-12-25T01:08:49.814Z"
 doneAt: ""
 ---
 ## Goal
