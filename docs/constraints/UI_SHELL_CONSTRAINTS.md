@@ -738,6 +738,8 @@ pressed to almost nothing, a word is never split over two lines, a button's labe
 A sticky or fixed part (rail, bar, button) leaves room for what scrolls past it, at every scroll position, down to the
 last card. The top bar's background is opaque, or blurred in the production build too: check the built CSS, not the source.
 
+A small floating button counts too: keep it off text and controls, or give it a place of its own in the page.
+
 **Check:** `look.mjs` scrolls in steps of 80 px (steps of 80% of a screen missed it) and prints no `sticky-cover` and no
 `see-through-bar`.
 

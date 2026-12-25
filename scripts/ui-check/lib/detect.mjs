@@ -227,8 +227,6 @@ export function coverScan({ roots, texts, ignored = () => false, layersOnly = fa
     const wide = l.width >= vw * 0.8;
     if (wide && l.height >= vh * 0.9) return true;                   // full-screen overlay
     if (wide && l.height < vh * 0.4 && (l.top <= 1 && y < l.bottom || l.bottom >= vh - 1 && y > l.top)) return true; // top or bottom bar
-    // A small floating button may pass over the page while it scrolls; it may not sit on what cannot be scrolled out from under it.
-    if (getComputedStyle(layer).position === 'fixed' && l.width <= 64 && l.height <= 64 && window.scrollY + vh < document.documentElement.scrollHeight - 1) return true;
     return false;
   };
   const name = (el) => (el.innerText || el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.tagName.toLowerCase()).replace(/\s+/g, ' ').trim().slice(0, 40);
@@ -257,7 +255,8 @@ export function coverScan({ roots, texts, ignored = () => false, layersOnly = fa
   const seen = new Set();
   for (const { el, text, r } of texts) {
     if (seen.has(el) || ignored(el) || r.bottom < 0 || r.top > vh || dialog && !dialog.contains(el)) continue;
-    if (el.closest(interactiveSelector()) || getComputedStyle(el).pointerEvents === 'none') continue; // a control's text is judged with the control
+    const control = el.closest(interactiveSelector()); // a button's text is judged with the button; a whole card that is a link is too big for that
+    if (control && control.getBoundingClientRect().height < 100 || getComputedStyle(el).pointerEvents === 'none') continue;
     const y = (r.top + r.bottom) / 2;
     let bad = 0, by = null;
     for (const fx of [0.06, 0.3, 0.5, 0.7, 0.94]) {

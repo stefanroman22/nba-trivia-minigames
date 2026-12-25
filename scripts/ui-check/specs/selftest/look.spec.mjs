@@ -31,6 +31,11 @@ test('[ST-WALK] a walk down the page finds what a sticky part covers, text throu
   expect(bad.find((v) => v.rule === 'sticky-cover').selector).toContain('aside');
   expect(await page.evaluate(() => window.scrollY), 'back where it was').toBe(0);
   expect(rulesOf(await audit.layout({ rules: ['section-edge'] }))).toEqual(['section-edge']);
+  // A small floating button that comes to lie on text somewhere down the page (owner: "no overlay"); in an empty margin it is fine.
+  const float = async (style) => { await page.evaluate((style) => { document.querySelector('#fab')?.remove(); const b = document.createElement('button'); b.id = 'fab'; b.textContent = '?'; b.style.cssText = `position:fixed;width:52px;height:52px;z-index:20;background:#f60;${style}`; document.body.append(b); }, style); return (await audit.scrollCover()).filter((v) => v.selector.includes('#fab')); };
+  expect(rulesOf(await float('left:30px;bottom:18px'))).toContain('sticky-cover');
+  expect(await float('right:0;bottom:18px;width:12px')).toEqual([]);
+  await page.evaluate(() => document.querySelector('#fab').remove());
   // Walking in steps of 80% of the screen misses it: that is how the rail over the Multiplayer card got through.
   expect(rulesOf(await audit.scrollCover({ step: 2000 }))).not.toContain('sticky-cover');
 

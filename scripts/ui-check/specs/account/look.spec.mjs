@@ -3,8 +3,19 @@
 import { test, expect, L } from '../../lib/fixtures.mjs';
 import { LOCAL_LOAD } from '../../lib/guest.mjs';
 
+/** A friend, a request, a sent request and a blocked player with the longest name the app allows (20 characters), answered
+ *  here instead of by the backend: a test account has short names and often no friends at all. */
+const LONG = 'Basketball_Fanatic20';
+const row = (n) => ({ id: `LOOK0${n}`, username: LONG, points: 12_345, rank: 'Hall of Famer', profile_photo: null, photo_version: 0 });
+async function longFriends(page) {
+  const answer = (body) => (route) => (route.request().method() === 'GET' ? route.fulfill({ json: body, headers: { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true' } }) : route.fallback());
+  await page.route('**/friends-overview/', answer({ incoming_requests: [{ request_id: 1, ...row(1) }], outgoing_requests: [{ request_id: 2, ...row(2) }], blocked_users: [row(3)] }));
+  await page.route('**/search-friends/**', answer({ results: [row(4), row(5)], total: 2 }));
+}
+
 test('[AC-LOOK-01] @sizes signed-in landing: layout, a walk down the page, every tab of the player card', async ({ page, audit }) => {
   test.setTimeout(120_000);
+  await longFriends(page);
   await audit.goto('/', { waitFor: '#games-grid .gtile' });
   await expect(L(page, 'account.pcName')).toBeVisible();
   await page.waitForTimeout(500);
@@ -16,6 +27,7 @@ test('[AC-LOOK-01] @sizes signed-in landing: layout, a walk down the page, every
     await test.step(name, async () => {
       await L(page, tab).click();
       await page.waitForTimeout(800);
+      if (name !== 'find') await expect(L(page, 'account.frRows').first()).toContainText(LONG);
       await audit.layout({ scope: '#leaderboard' });
       await audit.shot(`tab-${name}`, L(page, 'account.profileCard'));
       if (name === 'find') await audit.form();
