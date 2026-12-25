@@ -1,2 +1,3 @@
 {"at":"2026-12-25T01:10:24.629Z","by":"pipeline","kind":"claim","text":"started · sonnet · medium"}
 {"at":"2026-12-25T01:29:35.940Z","by":"pipeline","kind":"ship","text":"✅ on dev (3e17d1f) — check https://nba-minigames-git-dev-stefanromanpers-5412s-projects.vercel.app","commit":"3e17d1f64eb8c778921d26a24f11bc2e30a90556","target":"dev"}
+{"at":"2026-12-25T10:46:50.723Z","by":"pipeline","kind":"comment","text":"re-checked: GM-series-winner-perfect, MP-RESULT-01 pass again in smoke run 20261225-1042"}
