@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-25T10:16:20.655Z",
+  "updatedAt": "2026-12-25T10:16:22.885Z",
   "items": [
     {
       "id": "i-20261223-instagram-reels-weekly-drafts-rendered",
@@ -430,13 +430,17 @@
       "division": "team",
       "title": "Run the game-data freshness check weekly and the live logic probes twice a day",
       "why": "Can this ship: the game-data check on Mondays at 06:30 UTC with a backup at 12:30 UTC, and the live-site probes twice a day? The backup also runs when the first check worked, so it normally runs twice each Monday. Options: (a) yes, ship it like this (recommended: simple, and still far fewer runs than now); (b) changes: make the backup skip when the first check already succeeded that Monday; (c) no, keep the current schedules.",
-      "look": "branch review/run-the-game-data-freshness",
+      "look": "branch review/run-the-game-data-freshness · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/run-the-game-data-freshness",
       "askedAt": "2026-12-25T10:16:20.655Z",
-      "updatedAt": "2026-12-25T10:16:20.655Z",
+      "updatedAt": "2026-12-25T10:16:22.885Z",
       "state": "open",
       "answer": null,
       "priority": "P2",
-      "category": "devops"
+      "category": "devops",
+      "did": "Re-applied 22fb7dd on current dev without rebase or merge (four files by git apply; the three hunks in docs/logic-check/README.md by hand because its patch context no longer applied; in docs/DEPLOYMENT.md only the schedule cell of the Freshness alert row). Added the owner's backup: game-data-freshness.yml now has crons '30 6 * * 1' and '30 12 * * 1' (same read-only check, no skip logic), header and docs say 'Mondays 06:30 UTC, backup 12:30 UTC', and the did-not-finish summary says 'the next scheduled run tries again'. logic-live.yml has one cron '0 6,18 * * *'. Checks run: grep cron shows exactly those two and one lines: pass; both workflows parse as YAML: pass; old-frequency grep (every 6 h, 6-hourly, six hours, */6, 4 a day, four times) over the six files finds nothing, remaining 'daily' hits are the daily smoke, Wordle and daily gates: pass; git diff touches only the six files: pass. Lint, tests and manage.py check not run (gate 1). Nothing committed.",
+      "open": [],
+      "branch": "review/run-the-game-data-freshness",
+      "rounds": 1
     },
     {
       "id": "i-20261223-online-play-countdown-from-the-server-s",
