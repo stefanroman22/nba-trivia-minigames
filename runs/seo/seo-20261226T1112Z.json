@@ -1,0 +1,14 @@
+{
+  "id": "seo-20261226T1112Z",
+  "division": "seo",
+  "name": "seo-audit",
+  "startedAt": "2026-12-26T11:12:54.667Z",
+  "finishedAt": "2026-12-26T11:12:54.667Z",
+  "status": "ok",
+  "summary": "The SEO check after the production deploy found nothing that broke.",
+  "counts": {},
+  "items": [],
+  "needsOwner": 0,
+  "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/51939431200",
+  "notes": []
+}
