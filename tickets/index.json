@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T10:11:41.209Z",
+  "updatedAt": "2026-12-26T10:11:42.693Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1161,25 +1161,6 @@
       "doneAt": ""
     },
     {
-      "id": "t-20261224-check-bug-gm-series-winner-perfect-mp",
-      "title": "[check-bug] GM-series-winner-perfect, MP-RESULT-01: Series Winner adapter takes its expected points from the …",
-      "status": "QA",
-      "priority": "P1",
-      "category": "pipeline",
-      "difficulty": "standard",
-      "target": "dev",
-      "source": "check-bug fp:598531b78ae3 cb:GM-series-winner-perfect; cb:MP-RESULT-01; checker:ui run:20261224-1030",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/check-bug-gm-series-winner",
-      "commit": "3e17d1f64eb8c778921d26a24f11bc2e30a90556",
-      "model": "sonnet · medium",
-      "createdAt": "2026-12-24T10:36:33.205Z",
-      "updatedAt": "2026-12-25T01:29:35.940Z",
-      "doneAt": ""
-    },
-    {
       "id": "t-20261225-security-weekly-scan-2026-12-25-3-new-3",
       "title": "[security] Weekly scan 2026-12-25: 3 new (3 medium)",
       "status": "To Do",
@@ -1197,6 +1178,25 @@
       "createdAt": "2026-12-25T17:44:16.331Z",
       "updatedAt": "2026-12-25T17:44:16.331Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261224-check-bug-gm-series-winner-perfect-mp",
+      "title": "[check-bug] GM-series-winner-perfect, MP-RESULT-01: Series Winner adapter takes its expected points from the …",
+      "status": "Done",
+      "priority": "P1",
+      "category": "pipeline",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "check-bug fp:598531b78ae3 cb:GM-series-winner-perfect; cb:MP-RESULT-01; checker:ui run:20261224-1030",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/check-bug-gm-series-winner",
+      "commit": "3e17d1f64eb8c778921d26a24f11bc2e30a90556",
+      "model": "sonnet · medium",
+      "createdAt": "2026-12-24T10:36:33.205Z",
+      "updatedAt": "2026-12-26T10:11:42.693Z",
+      "doneAt": "2026-12-26T10:11:42.693Z"
     },
     {
       "id": "t-20261223-online-play-the-reconnected-notice",
