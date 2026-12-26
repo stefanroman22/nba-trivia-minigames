@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T10:11:20.697Z",
+  "updatedAt": "2026-12-26T10:11:22.287Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -550,25 +550,6 @@
       "model": "",
       "createdAt": "2026-12-12T01:10:36.126Z",
       "updatedAt": "2026-12-12T01:10:36.126Z",
-      "doneAt": ""
-    },
-    {
-      "id": "t-20261213-online-play-relay-dead-room-after",
-      "title": "Online play relay: dead room after restart, Imposter double finalize, idle draw points",
-      "status": "QA",
-      "priority": "P2",
-      "category": "multiplayer",
-      "difficulty": "",
-      "target": "dev",
-      "source": "owner agent 2026-12-13 (split from t-20261207-online-play-follow-ups-from-the-2026-12)",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/online-play-relay-dead-room",
-      "commit": "d6df2db647a695cfab71c4c4d571fbfd1c0ececf",
-      "model": "opus · high",
-      "createdAt": "2026-12-13T01:10:13.465Z",
-      "updatedAt": "2026-12-23T13:01:34.021Z",
       "doneAt": ""
     },
     {
@@ -1444,6 +1425,25 @@
       "createdAt": "2026-12-25T17:44:16.331Z",
       "updatedAt": "2026-12-25T17:44:16.331Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261213-online-play-relay-dead-room-after",
+      "title": "Online play relay: dead room after restart, Imposter double finalize, idle draw points",
+      "status": "Done",
+      "priority": "P2",
+      "category": "multiplayer",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner agent 2026-12-13 (split from t-20261207-online-play-follow-ups-from-the-2026-12)",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/online-play-relay-dead-room",
+      "commit": "d6df2db647a695cfab71c4c4d571fbfd1c0ececf",
+      "model": "opus · high",
+      "createdAt": "2026-12-13T01:10:13.465Z",
+      "updatedAt": "2026-12-26T10:11:22.287Z",
+      "doneAt": "2026-12-26T10:11:22.287Z"
     },
     {
       "id": "t-20261209-bring-nba-grid-back-with-a-rarity-score",
