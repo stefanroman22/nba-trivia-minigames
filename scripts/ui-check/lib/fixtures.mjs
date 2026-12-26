@@ -21,6 +21,13 @@ import { mintTokens, soloUsername } from './accounts.mjs';
 import { capture } from './capture.mjs';
 import { fiberReader } from './fiber.mjs';
 
+/** In the page: the full-screen blur behind pop-ups and alerts off (false) or as the app has it (true). */
+function backdropBlur(on) {
+  window.__uicNoBlur ??= new CSSStyleSheet();
+  if (!window.__uicNoBlur.cssRules.length) window.__uicNoBlur.insertRule('.modal-backdrop, .swal2-container, .swal2-container * { backdrop-filter: none !important; }');
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets.filter((x) => x !== window.__uicNoBlur), ...(on ? [] : [window.__uicNoBlur])];
+}
+
 export { expect };
 export { L, pick } from './pagemap.mjs';
 
@@ -353,14 +360,20 @@ export async function createAudit(page, testInfo, { project = testInfo.project.n
       return recordAll(found);
     },
 
-    /** Run `fn` while sampling: snap (watched boxes), cls and loaf in the window. Returns the violations it added. */
+    /**
+     * Run `fn` while sampling: snap (watched boxes), cls and loaf in the window. Returns the violations it added.
+     * The blur behind a pop-up or alert is off meanwhile (owner, 2026-12-26: the blur stays in the app): without a graphics card
+     * it alone makes 71-146 ms frames, so `loaf` would time the test machine. The 100 ms limit is unchanged.
+     */
     async motion(fn, { watch = 'auto', settleMs = 600, ignore = [] } = {}) {
+      await page.evaluate(backdropBlur, false);
       const start = await page.evaluate(inPage(snapStart, { watch, ignore }));
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       await fn();
       await page.waitForTimeout(settleMs);
       const snap = await page.evaluate(inPage(snapCollect)).catch(() => null);
       const ws = await page.evaluate(inPage(windowStats, { since: start.now, origin: start.origin })).catch(() => null);
+      await page.evaluate(backdropBlur, true).catch(() => {});
       const items = [];
       for (const j of (snap && snap.jumps) || []) {
         items.push({ rule: 'snap', selector: j.selector, measured: j.measured, expected: '≤ 8px per frame, or animated', rect: j.rect });

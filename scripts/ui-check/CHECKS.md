@@ -25,6 +25,8 @@ ba-ui-check`; else `<repo>/.ui-check`. `node scripts/ui-check/run.mjs --where` p
 - Detector rule IDs (spec §6) are not check IDs. Any check can report them: `overflow-x`, `offscreen`,
   `clipped`, `occluded`, `tap-target`, `snap`, `cls`, `loaf`, `slow-action`, `console`, `slow-api`,
   `a11y`, `perf`, `live-write` (a `--live` run sent something other than GET/HEAD), plus check-specific rules.
+- `loaf` (a frame over 100 ms) in `audit.motion()` is measured without the blur behind a pop-up or alert (owner, 2026-12-26: the blur
+  stays in the app). A machine without a graphics card needs 71-146 ms for that blur alone. Everything else counts.
 - `tap-target` is WCAG 2.5.8: a target under 24×24 CSS px fails unless it is a link inside running
   text, or spaced so that a 24px circle centred on it meets no other target (nor an undersized
   target's own circle). Stacked list links, like the footer, are judged by the spacing rule.
