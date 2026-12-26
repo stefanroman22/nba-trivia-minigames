@@ -56,6 +56,9 @@ if ".vercel.app" not in ALLOWED_HOSTS:
 # third-party). Inert until the domain is assigned to the backend project.
 if "api.swishquest.com" not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append("api.swishquest.com")
+# The test site's API (branch `dev`, docs/TEST_SITE.md). Same rule: inert until the domain is assigned.
+if "api-dev.swishquest.com" not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append("api-dev.swishquest.com")
 
 
 # Application definition
@@ -263,6 +266,15 @@ WSGI_APPLICATION = 'backend.wsgi.application'
 # Use DATABASE_URL (e.g. Supabase Postgres) when set; otherwise local sqlite.
 # dj_database_url is imported lazily so local/CI (sqlite) need not install it.
 DATABASE_URL = os.environ.get("DATABASE_URL")
+# The Supabase project that holds the real accounts (its ref is public: .env.production). The test site
+# (Vercel "preview", branch `dev`) migrates and seeds its database on every build: never this one.
+_LIVE_DB_REF = "roscfxiuxsbrymdtqmth"
+_ON_LIVE_DB = _LIVE_DB_REF in (DATABASE_URL or "")
+if os.environ.get("VERCEL_ENV") == "preview" and _ON_LIVE_DB:
+    raise ImproperlyConfigured("A preview deployment must not use the live database (docs/TEST_SITE.md).")
+# True only on the test site: allows `manage.py seed_test_site`. Never on in production or, from any machine,
+# with the live database.
+TEST_SITE = env_bool("TEST_SITE", False) and os.environ.get("VERCEL_ENV") != "production" and not _ON_LIVE_DB
 if DATABASE_URL:
     import dj_database_url
 
