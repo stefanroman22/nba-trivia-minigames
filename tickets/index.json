@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T10:11:07.941Z",
+  "updatedAt": "2026-12-26T10:11:09.507Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -18,25 +18,6 @@
       "model": "",
       "createdAt": "2026-12-07T08:35:55.822Z",
       "updatedAt": "2026-12-12T01:10:47.649Z",
-      "doneAt": ""
-    },
-    {
-      "id": "t-20261207-daily-games-a-reload-must-not-cost-the",
-      "title": "Daily games: a reload must not cost the player the day (Wordle, Contexto)",
-      "status": "QA",
-      "priority": "P1",
-      "category": "frontend",
-      "difficulty": "",
-      "target": "dev",
-      "source": "site-review 2026-12-07 A-05 C-03",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/daily-games-a-reload-must-not",
-      "commit": "26c6fd618481a2c4ca1e706a3eb97cd3f1b1bd21",
-      "model": "sonnet · medium",
-      "createdAt": "2026-12-07T08:35:59.661Z",
-      "updatedAt": "2026-12-23T12:58:24.604Z",
       "doneAt": ""
     },
     {
@@ -1596,6 +1577,25 @@
       "createdAt": "2026-12-25T17:44:16.331Z",
       "updatedAt": "2026-12-25T17:44:16.331Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261207-daily-games-a-reload-must-not-cost-the",
+      "title": "Daily games: a reload must not cost the player the day (Wordle, Contexto)",
+      "status": "Done",
+      "priority": "P1",
+      "category": "frontend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "site-review 2026-12-07 A-05 C-03",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/daily-games-a-reload-must-not",
+      "commit": "26c6fd618481a2c4ca1e706a3eb97cd3f1b1bd21",
+      "model": "sonnet · medium",
+      "createdAt": "2026-12-07T08:35:59.661Z",
+      "updatedAt": "2026-12-26T10:11:09.507Z",
+      "doneAt": "2026-12-26T10:11:09.507Z"
     },
     {
       "id": "t-20261207-performance-player-index-out-of",

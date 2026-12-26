@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-daily-games-a-reload-must-not-cost-the"
 title: "Daily games: a reload must not cost the player the day (Wordle, Contexto)"
-status: "QA"
+status: "Done"
 priority: "P1"
 category: "frontend"
 difficulty: ""
@@ -14,8 +14,8 @@ branch: "team/daily-games-a-reload-must-not"
 commit: "26c6fd618481a2c4ca1e706a3eb97cd3f1b1bd21"
 model: "sonnet · medium"
 createdAt: "2026-12-07T08:35:59.661Z"
-updatedAt: "2026-12-23T12:58:24.604Z"
-doneAt: ""
+updatedAt: "2026-12-26T10:11:09.507Z"
+doneAt: "2026-12-26T10:11:09.507Z"
 ---
 ## Goal
 A player who reloads the page, loses connection or closes the tab in the middle of today's Wordle or Contexto can come back and finish the same game, instead of finding the day already used.

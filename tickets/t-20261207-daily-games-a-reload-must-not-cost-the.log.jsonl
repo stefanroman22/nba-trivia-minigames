@@ -10,3 +10,4 @@
 {"at":"2026-12-23T12:53:23.672Z","by":"pipeline","kind":"claim","text":"started · sonnet · medium"}
 {"at":"2026-12-23T12:54:46.773Z","by":"pipeline","kind":"comment","text":"Rebased on dev (merge in MiniGame.tsx kept both sides); running verify and QA."}
 {"at":"2026-12-23T12:58:24.604Z","by":"pipeline","kind":"ship","text":"✅ on dev (26c6fd6) — check https://nba-minigames-git-dev-stefanromanpers-5412s-projects.vercel.app","commit":"26c6fd618481a2c4ca1e706a3eb97cd3f1b1bd21","target":"dev"}
+{"at":"2026-12-26T10:11:09.507Z","by":"pipeline","kind":"comment","text":"🚀 in production"}
