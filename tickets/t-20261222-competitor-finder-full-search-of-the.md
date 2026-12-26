@@ -1,7 +1,7 @@
 ---
 id: "t-20261222-competitor-finder-full-search-of-the"
 title: "Competitor finder: full search of the web and both app stores"
-status: "QA"
+status: "Done"
 priority: "P2"
 category: "pipeline"
 difficulty: ""
@@ -14,8 +14,8 @@ branch: "team/competitor-finder-full-search"
 commit: "780dd36bb209d3abe0af25100908ba3482d14edb"
 model: "sonnet · medium"
 createdAt: "2026-12-22T07:39:21.380Z"
-updatedAt: "2026-12-23T12:54:10.675Z"
-doneAt: ""
+updatedAt: "2026-12-26T10:11:33.324Z"
+doneAt: "2026-12-26T10:11:33.324Z"
 ---
 ## Goal
 The marketing team knows every real competitor, on the web and in the app stores, and what each does better.
