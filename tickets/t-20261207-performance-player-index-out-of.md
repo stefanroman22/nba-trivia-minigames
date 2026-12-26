@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-performance-player-index-out-of"
 title: "Performance: player index out of localStorage, preconnect, socket only on game pages, small rail thumbnails"
-status: "QA"
+status: "Done"
 priority: "P2"
 category: "frontend"
 difficulty: ""
@@ -14,8 +14,8 @@ branch: "team/performance-player-index-out"
 commit: "58cb247f148c9f3c6be04adab1ecc3c9d1288a29"
 model: "sonnet · medium"
 createdAt: "2026-12-07T08:35:57.737Z"
-updatedAt: "2026-12-24T01:14:52.253Z"
-doneAt: ""
+updatedAt: "2026-12-26T10:11:07.941Z"
+doneAt: "2026-12-26T10:11:07.941Z"
 ---
 ## Goal
 Game pages load and start faster on a phone, and Safari users stop silently losing the cached player index.
