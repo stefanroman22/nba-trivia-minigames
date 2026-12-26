@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T10:11:11.019Z",
+  "updatedAt": "2026-12-26T10:11:12.670Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -189,25 +189,6 @@
       "model": "",
       "createdAt": "2026-12-07T08:36:26.342Z",
       "updatedAt": "2026-12-24T01:10:32.060Z",
-      "doneAt": ""
-    },
-    {
-      "id": "t-20261207-difficulty-t5-report-only-derived",
-      "title": "Difficulty T5 (report only): derived levels for Who Are Ya and Career Path",
-      "status": "QA",
-      "priority": "P2",
-      "category": "backend",
-      "difficulty": "",
-      "target": "dev",
-      "source": "difficulty-plan 2026-12-07",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/difficulty-t5-report-only",
-      "commit": "124d8acf1a221c50b961e56e81c58f9578725270",
-      "model": "sonnet · medium",
-      "createdAt": "2026-12-07T08:36:28.493Z",
-      "updatedAt": "2026-12-23T14:20:19.778Z",
       "doneAt": ""
     },
     {
@@ -1558,6 +1539,25 @@
       "createdAt": "2026-12-25T17:44:16.331Z",
       "updatedAt": "2026-12-25T17:44:16.331Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261207-difficulty-t5-report-only-derived",
+      "title": "Difficulty T5 (report only): derived levels for Who Are Ya and Career Path",
+      "status": "Done",
+      "priority": "P2",
+      "category": "backend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "difficulty-plan 2026-12-07",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/difficulty-t5-report-only",
+      "commit": "124d8acf1a221c50b961e56e81c58f9578725270",
+      "model": "sonnet · medium",
+      "createdAt": "2026-12-07T08:36:28.493Z",
+      "updatedAt": "2026-12-26T10:11:12.670Z",
+      "doneAt": "2026-12-26T10:11:12.670Z"
     },
     {
       "id": "t-20261207-online-play-countdown-from-the-server-s",

@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-difficulty-t5-report-only-derived"
 title: "Difficulty T5 (report only): derived levels for Who Are Ya and Career Path"
-status: "QA"
+status: "Done"
 priority: "P2"
 category: "backend"
 difficulty: ""
@@ -14,8 +14,8 @@ branch: "team/difficulty-t5-report-only"
 commit: "124d8acf1a221c50b961e56e81c58f9578725270"
 model: "sonnet · medium"
 createdAt: "2026-12-07T08:36:28.493Z"
-updatedAt: "2026-12-23T14:20:19.778Z"
-doneAt: ""
+updatedAt: "2026-12-26T10:11:12.670Z"
+doneAt: "2026-12-26T10:11:12.670Z"
 ---
 ## Goal
 Give Stefan a read-only count of how many live Who Are Ya and Career Path questions would fall in Easy, Medium and Hard under the proposed cuts, so he can confirm or change the cuts in his question-writer session.
