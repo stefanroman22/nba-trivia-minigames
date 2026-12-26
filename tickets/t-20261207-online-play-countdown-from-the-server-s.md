@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-online-play-countdown-from-the-server-s"
 title: "Online play: countdown from the server's remaining time; stop sending base64 photos"
-status: "QA"
+status: "Done"
 priority: "P2"
 category: "multiplayer"
 difficulty: ""
@@ -14,8 +14,8 @@ branch: "team/online-play-countdown-from"
 commit: "5129204fdaaca6a9d44a65038e92b130738885b5"
 model: "opus · medium · plan fable"
 createdAt: "2026-12-07T08:36:22.410Z"
-updatedAt: "2026-12-23T15:07:08.478Z"
-doneAt: ""
+updatedAt: "2026-12-26T10:11:11.019Z"
+doneAt: "2026-12-26T10:11:11.019Z"
 ---
 ## Goal
 Both players of an online game see the same turn clock, and room messages stay small.

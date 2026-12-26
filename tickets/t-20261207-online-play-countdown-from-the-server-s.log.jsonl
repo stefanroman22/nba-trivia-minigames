@@ -15,3 +15,4 @@
 {"at":"2026-12-23T14:32:01.293Z","by":"owner","kind":"decision","text":"","decision":"approved","note":"Ship online play update\n\n[Context: report chat, 2026-12-23. Option (A): ship to dev as it is, no default avatar while a photo loads. Dev only: production and the relay deploy wait for his own word.]"}
 {"at":"2026-12-23T14:33:01.833Z","by":"pipeline","kind":"claim","text":"started · opus · medium"}
 {"at":"2026-12-23T15:07:08.478Z","by":"pipeline","kind":"ship","text":"✅ on dev (5129204) — check https://nba-minigames-git-dev-stefanromanpers-5412s-projects.vercel.app","commit":"5129204fdaaca6a9d44a65038e92b130738885b5","target":"dev"}
+{"at":"2026-12-26T10:11:11.019Z","by":"pipeline","kind":"comment","text":"🚀 in production"}
