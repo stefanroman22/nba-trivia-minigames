@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T10:11:39.765Z",
+  "updatedAt": "2026-12-26T10:11:41.209Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -990,25 +990,6 @@
       "doneAt": ""
     },
     {
-      "id": "t-20261223-online-play-the-reconnected-notice",
-      "title": "Online play: the reconnected notice covers Exit game, so MP-RES-01 is red on dev",
-      "status": "QA",
-      "priority": "P1",
-      "category": "multiplayer",
-      "difficulty": "",
-      "target": "dev",
-      "source": "pipeline: t-20261223-online-play-tests-the-edge-cases-lost",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/online-play-the-reconnected",
-      "commit": "f3b45ff06417cb0901015d52567942cdd209f2cb",
-      "model": "opus · medium",
-      "createdAt": "2026-12-23T17:06:22.336Z",
-      "updatedAt": "2026-12-24T10:13:17.806Z",
-      "doneAt": ""
-    },
-    {
       "id": "t-20261223-start-the-restore-and-fix-path-by",
       "title": "Start the restore-and-fix path by itself after a failed check",
       "status": "Backlog",
@@ -1216,6 +1197,25 @@
       "createdAt": "2026-12-25T17:44:16.331Z",
       "updatedAt": "2026-12-25T17:44:16.331Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261223-online-play-the-reconnected-notice",
+      "title": "Online play: the reconnected notice covers Exit game, so MP-RES-01 is red on dev",
+      "status": "Done",
+      "priority": "P1",
+      "category": "multiplayer",
+      "difficulty": "",
+      "target": "dev",
+      "source": "pipeline: t-20261223-online-play-tests-the-edge-cases-lost",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/online-play-the-reconnected",
+      "commit": "f3b45ff06417cb0901015d52567942cdd209f2cb",
+      "model": "opus · medium",
+      "createdAt": "2026-12-23T17:06:22.336Z",
+      "updatedAt": "2026-12-26T10:11:41.209Z",
+      "doneAt": "2026-12-26T10:11:41.209Z"
     },
     {
       "id": "t-20261223-small-releases-run-only-the-affected",
