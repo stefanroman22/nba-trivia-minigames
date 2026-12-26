@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T10:11:28.730Z",
+  "updatedAt": "2026-12-26T10:11:30.276Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -569,25 +569,6 @@
       "model": "opus · medium",
       "createdAt": "2026-12-13T01:10:15.388Z",
       "updatedAt": "2026-12-23T15:16:12.696Z",
-      "doneAt": ""
-    },
-    {
-      "id": "t-20261222-every-answer-the-owner-gives-improves",
-      "title": "Every answer the owner gives improves the guidelines automatically",
-      "status": "QA",
-      "priority": "P1",
-      "category": "pipeline",
-      "difficulty": "",
-      "target": "dev",
-      "source": "owner chat 2026-12-22",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/every-answer-the-owner-gives",
-      "commit": "488a78dfbb69c1a82c67f48dea8037c0a5bd3797",
-      "model": "opus · medium",
-      "createdAt": "2026-12-22T07:39:12.144Z",
-      "updatedAt": "2026-12-23T14:22:41.243Z",
       "doneAt": ""
     },
     {
@@ -1349,6 +1330,25 @@
       "createdAt": "2026-12-25T17:44:16.331Z",
       "updatedAt": "2026-12-25T17:44:16.331Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261222-every-answer-the-owner-gives-improves",
+      "title": "Every answer the owner gives improves the guidelines automatically",
+      "status": "Done",
+      "priority": "P1",
+      "category": "pipeline",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-22",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/every-answer-the-owner-gives",
+      "commit": "488a78dfbb69c1a82c67f48dea8037c0a5bd3797",
+      "model": "opus · medium",
+      "createdAt": "2026-12-22T07:39:12.144Z",
+      "updatedAt": "2026-12-26T10:11:30.276Z",
+      "doneAt": "2026-12-26T10:11:30.276Z"
     },
     {
       "id": "t-20261222-move-every-pipeline-agent-to-the",

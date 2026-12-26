@@ -6,3 +6,4 @@
 {"at":"2026-12-23T14:21:23.432Z","by":"owner","kind":"decision","text":"","decision":"approved","note":"Save automatically\n\n[Context: report chat, 2026-12-23. Option (B): ship to dev as built now, plus a follow-up ticket so that a change which only adds the filed rules goes to dev without asking him. He sees every rule in the report and can say \"drop that one\". A rule that replaces an older one, or changes what the agent may clear alone, still waits for him.]"}
 {"at":"2026-12-23T14:21:57.193Z","by":"pipeline","kind":"claim","text":"started · "}
 {"at":"2026-12-23T14:22:41.243Z","by":"pipeline","kind":"ship","text":"✅ on dev (488a78d) — check https://nba-minigames-git-dev-stefanromanpers-5412s-projects.vercel.app","commit":"488a78dfbb69c1a82c67f48dea8037c0a5bd3797","target":"dev"}
+{"at":"2026-12-26T10:11:30.276Z","by":"pipeline","kind":"comment","text":"🚀 in production"}

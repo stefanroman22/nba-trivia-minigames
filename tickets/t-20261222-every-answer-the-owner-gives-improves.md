@@ -1,7 +1,7 @@
 ---
 id: "t-20261222-every-answer-the-owner-gives-improves"
 title: "Every answer the owner gives improves the guidelines automatically"
-status: "QA"
+status: "Done"
 priority: "P1"
 category: "pipeline"
 difficulty: ""
@@ -14,8 +14,8 @@ branch: "team/every-answer-the-owner-gives"
 commit: "488a78dfbb69c1a82c67f48dea8037c0a5bd3797"
 model: "opus · medium"
 createdAt: "2026-12-22T07:39:12.144Z"
-updatedAt: "2026-12-23T14:22:41.243Z"
-doneAt: ""
+updatedAt: "2026-12-26T10:11:30.276Z"
+doneAt: "2026-12-26T10:11:30.276Z"
 ---
 ## Goal
 Everything the owner says about a pipeline's work improves the guidelines the agents read, without him asking for it, so each run starts from better rules than the last.
