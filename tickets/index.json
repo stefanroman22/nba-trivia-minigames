@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T10:11:38.209Z",
+  "updatedAt": "2026-12-26T10:11:39.765Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -800,25 +800,6 @@
       "doneAt": ""
     },
     {
-      "id": "t-20261223-small-releases-run-only-the-affected",
-      "title": "Small releases run only the affected checks, big ones run everything",
-      "status": "QA",
-      "priority": "P1",
-      "category": "devops",
-      "difficulty": "",
-      "target": "dev",
-      "source": "owner chat 2026-12-23",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/small-releases-run-only-the",
-      "commit": "06f50a0550902ed946d805c812209fd549593b68",
-      "model": "opus · medium",
-      "createdAt": "2026-12-23T13:49:55.718Z",
-      "updatedAt": "2026-12-23T16:43:19.936Z",
-      "doneAt": ""
-    },
-    {
       "id": "t-20261223-new-rules-from-the-owner-s-answers-are",
       "title": "New rules from the owner's answers are saved without asking him",
       "status": "QA",
@@ -1235,6 +1216,25 @@
       "createdAt": "2026-12-25T17:44:16.331Z",
       "updatedAt": "2026-12-25T17:44:16.331Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261223-small-releases-run-only-the-affected",
+      "title": "Small releases run only the affected checks, big ones run everything",
+      "status": "Done",
+      "priority": "P1",
+      "category": "devops",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-23",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/small-releases-run-only-the",
+      "commit": "06f50a0550902ed946d805c812209fd549593b68",
+      "model": "opus · medium",
+      "createdAt": "2026-12-23T13:49:55.718Z",
+      "updatedAt": "2026-12-26T10:11:39.765Z",
+      "doneAt": "2026-12-26T10:11:39.765Z"
     },
     {
       "id": "t-20261223-google-sign-in-tested-end-to-end",

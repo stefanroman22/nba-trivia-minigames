@@ -1,7 +1,7 @@
 ---
 id: "t-20261223-small-releases-run-only-the-affected"
 title: "Small releases run only the affected checks, big ones run everything"
-status: "QA"
+status: "Done"
 priority: "P1"
 category: "devops"
 difficulty: ""
@@ -14,8 +14,8 @@ branch: "team/small-releases-run-only-the"
 commit: "06f50a0550902ed946d805c812209fd549593b68"
 model: "opus · medium"
 createdAt: "2026-12-23T13:49:55.718Z"
-updatedAt: "2026-12-23T16:43:19.936Z"
-doneAt: ""
+updatedAt: "2026-12-26T10:11:39.765Z"
+doneAt: "2026-12-26T10:11:39.765Z"
 ---
 ## Goal
 A small, isolated release runs only the checks its changes can affect; a big or hard-to-trace release runs everything.
