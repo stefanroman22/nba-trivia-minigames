@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T10:11:33.324Z",
+  "updatedAt": "2026-12-26T10:11:34.964Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -607,25 +607,6 @@
       "model": "",
       "createdAt": "2026-12-22T07:39:18.935Z",
       "updatedAt": "2026-12-25T01:08:56.524Z",
-      "doneAt": ""
-    },
-    {
-      "id": "t-20261222-fan-favorites-count-only-answers-on-the",
-      "title": "Fan Favorites: count only answers on the board, and record the new counts",
-      "status": "QA",
-      "priority": "P2",
-      "category": "backend",
-      "difficulty": "",
-      "target": "dev",
-      "source": "owner chat 2026-12-22",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/fan-favorites-count-only",
-      "commit": "5766eefa71e8980ed8609a6a8738d7c2d91e3ee2",
-      "model": "sonnet · medium",
-      "createdAt": "2026-12-22T07:39:23.649Z",
-      "updatedAt": "2026-12-23T13:52:47.548Z",
       "doneAt": ""
     },
     {
@@ -1292,6 +1273,25 @@
       "createdAt": "2026-12-25T17:44:16.331Z",
       "updatedAt": "2026-12-25T17:44:16.331Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261222-fan-favorites-count-only-answers-on-the",
+      "title": "Fan Favorites: count only answers on the board, and record the new counts",
+      "status": "Done",
+      "priority": "P2",
+      "category": "backend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-22",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/fan-favorites-count-only",
+      "commit": "5766eefa71e8980ed8609a6a8738d7c2d91e3ee2",
+      "model": "sonnet · medium",
+      "createdAt": "2026-12-22T07:39:23.649Z",
+      "updatedAt": "2026-12-26T10:11:34.964Z",
+      "doneAt": "2026-12-26T10:11:34.964Z"
     },
     {
       "id": "t-20261222-competitor-finder-full-search-of-the",
