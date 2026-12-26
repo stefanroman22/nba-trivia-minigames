@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T10:17:24.873Z",
+  "updatedAt": "2026-12-26T10:27:30.849Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1177,6 +1177,25 @@
       "model": "",
       "createdAt": "2026-12-25T17:44:16.331Z",
       "updatedAt": "2026-12-25T17:44:16.331Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+      "title": "[ui-check] Phone nav bar when logged in: avatar chip 40x38, menu button 38x38 and brand link 38 px tall, under the 44 px touch minimum (+23)",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "frontend",
+      "difficulty": "standard",
+      "target": "main",
+      "source": "ui-check fp:fcb7281884ec,07d415a7450a,0583b18b27d6,fd299b725c0d,bf2a91661f2e,4327c39a06cb,4e5eab787cf2,c1ef7f6afd25,523cb0f552db,b62544a06113,6078f0f176e2,35925c153536,d956abba95c8,d3bb0dbc8ab1,f4de3b45327d,928afdb4feb9,f6021352cac0,208ceeca04f8,0d387bb53a6c,c5d4d08ee139,32777fe5c078,4529613d004c,9c92cd483c81,a98311d7d758 ids:UIC-20261226-1009-001,UIC-20261226-1009-002,UIC-20261226-1009-003,UIC-20261226-1009-004,UIC-20261226-1009-005,UIC-20261226-1009-006,UIC-20261226-1009-007,UIC-20261226-1009-008,UIC-20261226-1009-009,UIC-20261226-1009-012,UIC-20261226-1009-013,UIC-20261226-1009-010,UIC-20261226-1009-011,UIC-20261226-1009-014,UIC-20261226-1009-015,UIC-20261226-1009-016,UIC-20261226-1009-017,UIC-20261226-1009-018,UIC-20261226-1009-019,UIC-20261226-1009-020,UIC-20261226-1009-021,UIC-20261226-1009-022,UIC-20261226-1009-023,UIC-20261226-1009-024 run:20261226-1009",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-26T10:27:30.849Z",
+      "updatedAt": "2026-12-26T10:27:30.849Z",
       "doneAt": ""
     },
     {

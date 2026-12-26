@@ -1,0 +1,2442 @@
+{
+  "checker": "ui",
+  "runId": "20261226-1009",
+  "mode": "prod",
+  "ref": "main",
+  "head": "8099a09b6f4a4d5d580f90c4f2d3b86d773c266b",
+  "source": "ui-check fp:fcb7281884ec,07d415a7450a,0583b18b27d6,fd299b725c0d,bf2a91661f2e,4327c39a06cb,4e5eab787cf2,c1ef7f6afd25,523cb0f552db,b62544a06113,6078f0f176e2,35925c153536,d956abba95c8,d3bb0dbc8ab1,f4de3b45327d,928afdb4feb9,f6021352cac0,208ceeca04f8,0d387bb53a6c,c5d4d08ee139,32777fe5c078,4529613d004c,9c92cd483c81,a98311d7d758 ids:UIC-20261226-1009-001,UIC-20261226-1009-002,UIC-20261226-1009-003,UIC-20261226-1009-004,UIC-20261226-1009-005,UIC-20261226-1009-006,UIC-20261226-1009-007,UIC-20261226-1009-008,UIC-20261226-1009-009,UIC-20261226-1009-012,UIC-20261226-1009-013,UIC-20261226-1009-010,UIC-20261226-1009-011,UIC-20261226-1009-014,UIC-20261226-1009-015,UIC-20261226-1009-016,UIC-20261226-1009-017,UIC-20261226-1009-018,UIC-20261226-1009-019,UIC-20261226-1009-020,UIC-20261226-1009-021,UIC-20261226-1009-022,UIC-20261226-1009-023,UIC-20261226-1009-024 run:20261226-1009",
+  "generatedAt": "2026-12-26T10:27:30.501Z",
+  "findings": [
+    {
+      "rule": "tap-target-touch",
+      "title": "Phone nav bar when logged in: avatar chip 40x38, menu button 38x38 and brand link 38 px tall, under the 44 px touch minimum",
+      "severity": "major",
+      "category": "a11y",
+      "owner": "frontend",
+      "suite": "account",
+      "persona": "solo",
+      "where": {
+        "route": "/profile",
+        "state": "logged in, page top",
+        "viewports": [
+          "phone-390"
+        ],
+        "selector": "div.app-shell > nav.nav3 > div.nav3-mobile-right.show-md > div.nav3-menu-wrap > button.nav3-user"
+      },
+      "current": "On phone-390 the logged-in avatar chip (button.nav3-user) takes taps in 40x38 px, the menu button (div.nav3-mobile-right.show-md > button.nav-icon-btn) in 38x38 px and the brand link (div.nav3-left > a.nav3-brand) in 178x38 px. Probe confirmed the chip at 40x38. These sit on every page of a phone.",
+      "expected": "Each answers a tap in at least 44x44 px on a touch viewport without changing the 38 px drawn bar items (centred ::after of max(100%, 44px)), so AC-PROFILE-01 on account@phone-390 reports none of them.",
+      "evidence": {
+        "checkId": "AC-PROFILE-01",
+        "metrics": [
+          {
+            "label": "nav3-user tap area",
+            "value": "40×38px",
+            "vp": "phone-390"
+          },
+          {
+            "label": "nav-icon-btn tap area",
+            "value": "38×38px",
+            "vp": "phone-390"
+          },
+          {
+            "label": "nav3-brand tap area",
+            "value": "178×38px",
+            "vp": "phone-390"
+          }
+        ],
+        "shots": [
+          "shots/AC-PROFILE-01/account@phone-390-tap-target-touch-2.jpg",
+          "shots/AC-PROFILE-01/account@phone-390-tap-target-touch-3.jpg",
+          "shots/AC-PROFILE-01/account@phone-390-tap-target-touch-1.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/styles/Navigation.css",
+          "line": 60,
+          "why": ".nav3-user: height 38px (line as on main 8099a09b)"
+        },
+        {
+          "path": "src/styles/Navigation.css",
+          "line": 44,
+          "why": ".nav-icon-btn: 38x38 px"
+        },
+        {
+          "path": "src/styles/Navigation.css",
+          "line": 19,
+          "why": ".nav3-brand: height comes from the 38 px logo"
+        },
+        {
+          "path": "src/components/Navigation.tsx",
+          "line": 215,
+          "why": "phone menu button; the chip is rendered at line 53, the brand at line 189"
+        },
+        {
+          "path": "src/styles/ui.css",
+          "line": 87,
+          "why": "where the touch-target block goes on main; on dev it is ui.css:113-139"
+        }
+      ],
+      "fix": {
+        "change": [
+          "Same cause and fix as the auth-modal finding: add dev's @media (pointer: coarse) touch-target block (commit 4ce16a2b, dev src/styles/ui.css:113-139) to main; it covers .nav-icon-btn, .nav3-user and .nav3-brand with position: relative and a centred ::after of max(100%, 44px).",
+          "Do not grow the drawn 38 px items: the nav bar height and the chip look stay as they are."
+        ],
+        "reuse": [
+          "the dev touch-target block in src/styles/ui.css (commit 4ce16a2b)"
+        ],
+        "build": [],
+        "rules": [
+          "WCAG 2.5.8",
+          "UI-28"
+        ]
+      },
+      "acceptance": {
+        "checks": [
+          {
+            "id": "AC-PROFILE-01",
+            "projects": [
+              "account@phone-390"
+            ]
+          }
+        ],
+        "assertions": [],
+        "criteria": [
+          "AC-PROFILE-01 on account@phone-390 lists no tap-target-touch line for a.nav3-brand, button.nav3-user or button.nav-icon-btn"
+        ]
+      },
+      "fingerprint": "tap-target-touch|/profile|div.app-shell > nav.nav3 > div.nav3-mobile-right.show-md > div.nav3-menu-wrap > button.nav3-user",
+      "id": "UIC-20261226-1009-001",
+      "status": "open",
+      "validatedAt": "2026-12-26T10:27:26.108Z",
+      "validatedHash": "028b480fb2e9",
+      "validatedMode": "prod"
+    },
+    {
+      "rule": "tap-target-touch",
+      "title": "Auth modal on phones: show-password toggle 24x24, close button 32x32 and Log in / Sign up tabs 38 px tall, under the 44 px touch minimum",
+      "severity": "major",
+      "category": "a11y",
+      "owner": "frontend",
+      "suite": "account",
+      "persona": "guest",
+      "where": {
+        "route": "/",
+        "state": "auth modal open (Log in tab), wrong password typed",
+        "viewports": [
+          "phone-390"
+        ],
+        "selector": "div.auth-stack > form.auth-stack.auth-form > div:nth-of-type(2) > div.auth-pw-wrap > button.auth-pw-toggle"
+      },
+      "current": "On phone-390 (touch) the password show/hide toggle takes taps in 24x24 px, the modal close button (div.modal-panel > div.modal-head > button.modal-close) in 32x32 px and the Log in / Sign up tabs (div.auth-tabs > button.auth-tab.seg-item) in 169x38 px. No ::before/::after extends any of them on main (8099a09b): src/styles/ui.css has no (pointer: coarse) touch-target block.",
+      "expected": "Every one of these controls answers a tap in at least 44x44 px on a touch viewport (drawn size may stay; a centred ::after of max(100%, 44px) is enough), so AC-LOGIN-01 on account@phone-390 reports no tap-target-touch line.",
+      "evidence": {
+        "checkId": "AC-LOGIN-01",
+        "metrics": [
+          {
+            "label": "auth-pw-toggle tap area",
+            "value": "24×24px",
+            "vp": "phone-390"
+          },
+          {
+            "label": "modal-close tap area",
+            "value": "32×32px",
+            "vp": "phone-390"
+          },
+          {
+            "label": "auth-tab tap area",
+            "value": "169×38px",
+            "vp": "phone-390"
+          }
+        ],
+        "shots": [
+          "shots/AC-LOGIN-01/account@phone-390-tap-target-touch-3.jpg",
+          "shots/AC-LOGIN-01/account@phone-390-tap-target-touch-1.jpg",
+          "shots/AC-LOGIN-01/account@phone-390-tap-target-touch-2.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/styles/Modal.css",
+          "line": 147,
+          "why": ".auth-pw-toggle: min-width/min-height 24px, nothing enlarges its tap area (line as on main 8099a09b)"
+        },
+        {
+          "path": "src/styles/Modal.css",
+          "line": 52,
+          "why": ".modal-close: 32x32 px box, shared by every Modal"
+        },
+        {
+          "path": "src/styles/Modal.css",
+          "line": 133,
+          "why": ".auth-tab: height 38px"
+        },
+        {
+          "path": "src/components/LogInSignUp.tsx",
+          "line": 504,
+          "why": "renders the show-password toggle; line 416 passes itemClassName=\"auth-tab\" to SegmentedTabs"
+        },
+        {
+          "path": "src/styles/ui.css",
+          "line": 87,
+          "why": "where the touch-target block goes on main (before the Game tile section); on dev it is ui.css:113-139"
+        }
+      ],
+      "fix": {
+        "change": [
+          "Add the '/* Touch targets (UI-28) */' @media (pointer: coarse) block to src/styles/ui.css exactly as dev has it since commit 4ce16a2b (dev ui.css:113-139): :where(.modal-close, .auth-pw-toggle, .auth-tab, ...) { position: relative } and a centred ::after { content: \"\"; position: absolute; top: 50%; left: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%) }.",
+          "Keep .auth-pw-toggle's own position: absolute (the :where() has zero specificity, so it does not override it).",
+          "Simplest route: this is already on dev, so the finding closes when dev is promoted to main; as a hotfix, cherry-pick only the ui.css touch block (plus the Modal.css/SiteFooter.css parts of 4ce16a2b if needed) onto main."
+        ],
+        "reuse": [
+          "the dev touch-target block in src/styles/ui.css (commit 4ce16a2b)",
+          "SegmentedTabs itemClassName in src/components/motion/SegmentedTabs.tsx"
+        ],
+        "build": [],
+        "rules": [
+          "WCAG 2.5.8",
+          "UI-28"
+        ]
+      },
+      "acceptance": {
+        "checks": [
+          {
+            "id": "AC-LOGIN-01",
+            "projects": [
+              "account@phone-390"
+            ]
+          }
+        ],
+        "assertions": [],
+        "criteria": [
+          "AC-LOGIN-01 on account@phone-390 lists no tap-target-touch line for button.auth-pw-toggle, button.modal-close or button.auth-tab",
+          "Probe (guest, phone-390, /profile, open the modal with @guest.profileLoginBtn): drawn sizes today 24x24, 32x32, 169x38 with no ::after enlargement"
+        ]
+      },
+      "fingerprint": "tap-target-touch|/|div.auth-stack > form.auth-stack.auth-form > div:nth-of-type(2) > div.auth-pw-wrap > button.auth-pw-toggle",
+      "id": "UIC-20261226-1009-002",
+      "status": "open",
+      "validatedAt": "2026-12-26T10:27:26.108Z",
+      "validatedHash": "1899cf7027a5",
+      "validatedMode": "prod"
+    },
+    {
+      "rule": "tap-target-touch",
+      "title": "Footer links are 17 px tall tap targets on phones",
+      "severity": "minor",
+      "category": "a11y",
+      "owner": "frontend",
+      "suite": "account",
+      "persona": "solo",
+      "where": {
+        "route": "/profile",
+        "state": "logged in, scrolled to the footer",
+        "viewports": [
+          "phone-390"
+        ],
+        "selector": "div.site-footer-inner > nav.site-footer-col:nth-of-type(1) > ul > li:nth-of-type(1) > a"
+      },
+      "current": "On phone-390 every footer link (Games and Legal columns) takes taps in its text box only: 150x17 px for the first game link (probe: 149.8x17), stacked 7 px apart, so a ::after enlargement would overlap the neighbours.",
+      "expected": "On a touch viewport each footer link row is at least 44 px tall (real size, not an overlapping ::after), as dev does since 4ce16a2b: SiteFooter.css '@media (pointer: coarse) { .site-footer-col ul { row-gap: 0; margin-block: -10px } .site-footer-col li > * { display: flex; align-items: center; width: 100%; min-height: 44px } }'.",
+      "evidence": {
+        "checkId": "AC-PROFILE-01",
+        "metrics": [
+          {
+            "label": "footer link tap area",
+            "value": "150×17px",
+            "vp": "phone-390"
+          }
+        ],
+        "shots": [
+          "shots/AC-PROFILE-01/account@phone-390-tap-target-touch-1.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/styles/SiteFooter.css",
+          "line": 26,
+          "why": ".site-footer-col ul: grid gap 7px, links keep their 17 px line box (line as on main 8099a09b)"
+        },
+        {
+          "path": "src/components/SiteFooter.tsx",
+          "line": 27,
+          "why": "renders each game link inside li"
+        }
+      ],
+      "fix": {
+        "change": [
+          "Add to src/styles/SiteFooter.css (after the max-width: 760px block): @media (pointer: coarse) { .site-footer-col ul { row-gap: 0; margin-block: -10px; } .site-footer-col li > * { display: flex; align-items: center; width: 100%; min-height: 44px; } } (the block dev has at SiteFooter.css:70-73)."
+        ],
+        "reuse": [
+          "dev's SiteFooter.css coarse-pointer block (commit 4ce16a2b)"
+        ],
+        "build": [],
+        "rules": [
+          "WCAG 2.5.8",
+          "UI-28"
+        ]
+      },
+      "acceptance": {
+        "checks": [
+          {
+            "id": "AC-PROFILE-01",
+            "projects": [
+              "account@phone-390"
+            ]
+          }
+        ],
+        "assertions": [
+          {
+            "persona": "solo",
+            "viewport": "phone-390",
+            "route": "/profile",
+            "steps": [
+              {
+                "waitFor": "main.page.ps-page .ps-link-btn"
+              },
+              {
+                "scroll": "bottom"
+              },
+              {
+                "wait": 500
+              }
+            ],
+            "expect": [
+              {
+                "count": [
+                  "nav.site-footer-col:first-of-type li:first-child > a",
+                  ">=",
+                  1
+                ]
+              },
+              {
+                "minSize": [
+                  "nav.site-footer-col:first-of-type li:first-child > a",
+                  44,
+                  44
+                ]
+              }
+            ]
+          }
+        ],
+        "criteria": [
+          "The first footer game link on /profile at phone-390 measures at least 44 px tall (today 149.8x17 px)"
+        ]
+      },
+      "fingerprint": "tap-target-touch|/profile|div.site-footer-inner > nav.site-footer-col:nth-of-type(1) > ul > li:nth-of-type(1) > a",
+      "id": "UIC-20261226-1009-008",
+      "status": "open",
+      "validatedAt": "2026-12-26T10:27:26.108Z",
+      "validatedHash": "77bbf918893b",
+      "validatedMode": "prod"
+    },
+    {
+      "rule": "tap-target-touch",
+      "title": "/profile text buttons (Change, Copy, Delete) take taps in 32 px high boxes on phones",
+      "severity": "minor",
+      "category": "a11y",
+      "owner": "frontend",
+      "suite": "account",
+      "persona": "solo",
+      "where": {
+        "route": "/profile",
+        "state": "logged in, idle",
+        "viewports": [
+          "phone-390"
+        ],
+        "selector": "main.page.ps-page > div.ps-stack > section.ps-card:nth-of-type(2) > div.ps-row:nth-of-type(1) > button.ps-link-btn"
+      },
+      "current": "On phone-390 the username 'Change' button takes taps in 51x32 px (probe: 50.8x31.5) and the danger variant ('Delete account' toggle, section.ps-card:nth-of-type(3) > div.ps-row:nth-of-type(2) > button.ps-link-btn.ps-link-btn--danger) in 44x32 px. All .ps-link-btn (Change, Copy, photo Change/Remove) share the 6px 2px padding and 13px text.",
+      "expected": "Every .ps-link-btn answers a tap in at least 44x44 px on a touch viewport; the text-link look stays.",
+      "evidence": {
+        "checkId": "AC-PROFILE-01",
+        "metrics": [
+          {
+            "label": "ps-link-btn tap area",
+            "value": "51×32px",
+            "vp": "phone-390"
+          },
+          {
+            "label": "ps-link-btn--danger tap area",
+            "value": "44×32px",
+            "vp": "phone-390"
+          }
+        ],
+        "shots": [
+          "shots/AC-PROFILE-01/account@phone-390-tap-target-touch-1.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/styles/ProfileSettings.css",
+          "line": 57,
+          "why": ".ps-link-btn: padding 6px 2px, no tap-area extension (line as on main 8099a09b)"
+        },
+        {
+          "path": "src/views/ProfileSettings.tsx",
+          "line": 220,
+          "why": "username Change button; Copy at 245, photo Change label at 261, Delete toggle (--danger) at 283"
+        },
+        {
+          "path": "src/styles/ui.css",
+          "line": 87,
+          "why": "where the touch-target block goes on main; on dev it is ui.css:113-139"
+        }
+      ],
+      "fix": {
+        "change": [
+          "Same shared fix: dev's @media (pointer: coarse) touch-target block in src/styles/ui.css (commit 4ce16a2b) lists .ps-link-btn; bring it to main.",
+          "Check the ::after does not reach a neighbouring row's control: .ps-row rows are taller than 44 px, so a centred 44 px area stays inside its own row."
+        ],
+        "reuse": [
+          "the dev touch-target block in src/styles/ui.css (commit 4ce16a2b)"
+        ],
+        "build": [],
+        "rules": [
+          "WCAG 2.5.8",
+          "UI-28"
+        ]
+      },
+      "acceptance": {
+        "checks": [
+          {
+            "id": "AC-PROFILE-01",
+            "projects": [
+              "account@phone-390"
+            ]
+          }
+        ],
+        "assertions": [],
+        "criteria": [
+          "AC-PROFILE-01 on account@phone-390 lists no tap-target-touch line for button.ps-link-btn or button.ps-link-btn.ps-link-btn--danger"
+        ]
+      },
+      "fingerprint": "tap-target-touch|/profile|main.page.ps-page > div.ps-stack > section.ps-card:nth-of-type(2) > div.ps-row:nth-of-type(1) > button.ps-link-btn",
+      "id": "UIC-20261226-1009-009",
+      "status": "open",
+      "validatedAt": "2026-12-26T10:27:26.108Z",
+      "validatedHash": "d030911c8aab",
+      "validatedMode": "prod"
+    },
+    {
+      "rule": "list-out-of-view",
+      "title": "Career Path on a 390 px phone: the suggestion list opens below the screen",
+      "severity": "major",
+      "category": "layout",
+      "owner": "frontend",
+      "suite": "games",
+      "persona": "solo",
+      "where": {
+        "route": "/career-path",
+        "state": "playing, typing a name in the answer field",
+        "viewports": [
+          "phone-390",
+          "desktop-1366"
+        ],
+        "selector": "[role=\"listbox\"]"
+      },
+      "current": "The answer field sits near the bottom of the 664 px viewport and the list always drops below it: the only suggestion is at y 647-690 of 664, so no whole suggestion is visible while typing.",
+      "expected": "At least one whole suggestion visible while typing (Rule 4.9): the list opens on the side with room (above the field when less than one option fits below).",
+      "evidence": {
+        "checkId": "GM-career-path-perfect",
+        "metrics": [
+          {
+            "label": "first suggestion",
+            "value": "y 647-690 of 664",
+            "vp": "phone-390"
+          }
+        ],
+        "shots": [
+          "shots/GM-career-path-perfect/games@phone-390-idle.jpg",
+          "sheets/GM-career-path-perfect.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/components/AutoCompleteInput.tsx",
+          "line": 141,
+          "why": "the list is always `position:absolute; top:100%` (below the field), never flipped"
+        },
+        {
+          "path": "src/Game Renderers/CareerPath.tsx",
+          "line": 430,
+          "why": "GameFrame.InputRow at the bottom of the stage"
+        }
+      ],
+      "fix": {
+        "change": [
+          "Port dev's AutoCompleteInput list placement: measure the visible band below and above the field and open the list on the roomier side (bottom:100% when it flips), keeping an open list on its side while it still has room; dev keeps this in src/components/AutoCompleteInput.tsx (comment at line 39) with src/utils/bringIntoView.ts (visibleBand, LIST_GAP).",
+          "Never scroll the page from the game (Rule 4.9)."
+        ],
+        "reuse": [
+          "AutocompleteInput (src/components/AutoCompleteInput.tsx)",
+          "dev's src/utils/bringIntoView.ts"
+        ],
+        "build": [],
+        "rules": [
+          "RULE 4.9",
+          "RULE 4.8"
+        ]
+      },
+      "acceptance": {
+        "criteria": [
+          "probe: typing 'LeBron Jam' on /career-path phone-390, the first option is within the viewport (FAILS now: y 647-690 in 390×664)",
+          "the digest line `list-out-of-view [role=\"listbox\"]` on /career-path disappears"
+        ],
+        "assertions": [
+          {
+            "persona": "solo",
+            "viewport": "phone-390",
+            "route": "/career-path",
+            "steps": [
+              {
+                "click": "@games.playBtn"
+              },
+              {
+                "waitFor": "@games.comboInput"
+              },
+              {
+                "wait": 1200
+              },
+              {
+                "click": "@games.comboInput"
+              },
+              {
+                "fill": [
+                  "@games.comboInput",
+                  "LeBron Jam"
+                ]
+              },
+              {
+                "wait": 700
+              }
+            ],
+            "expect": [
+              {
+                "count": [
+                  "[role=\"listbox\"] [role=\"option\"]",
+                  ">=",
+                  1
+                ]
+              },
+              {
+                "withinViewport": "[role=\"listbox\"] [role=\"option\"] >> nth=0"
+              }
+            ]
+          }
+        ],
+        "checks": [
+          {
+            "id": "GM-career-path-perfect",
+            "projects": [
+              "games@phone-390",
+              "games@desktop-1366"
+            ]
+          }
+        ]
+      },
+      "fingerprint": "list-out-of-view|/career-path|[role=\"listbox\"]",
+      "id": "UIC-20261226-1009-003",
+      "status": "open",
+      "validatedAt": "2026-12-26T10:27:26.108Z",
+      "validatedHash": "53229b1791a0",
+      "validatedMode": "prod"
+    },
+    {
+      "rule": "list-stays-open",
+      "title": "Guess the MVP / Name the NBA Club: the suggestion list stays open over the feedback after Confirm",
+      "severity": "major",
+      "category": "flow",
+      "owner": "frontend",
+      "suite": "games",
+      "persona": "solo",
+      "where": {
+        "route": "/guess-mvps",
+        "state": "playing, any turn: type a name, tap Confirm (same on /name-logo)",
+        "viewports": [
+          "phone-390",
+          "desktop-1366"
+        ],
+        "selector": "[role=\"listbox\"]"
+      },
+      "current": "After tapping Confirm the suggestion list (e.g. 'Kareem Abdul-Jabbar') is still open 700-900 ms later, lying across the feedback slot: the 'Correct! +20' popup is drawn on top of the list (phone-390 feedback shot). Enter closes the list (AutoCompleteInput calls close() after onSubmit), the Confirm button does not.",
+      "expected": "The list closes in the same render as the submit, whichever way the guess goes in (Enter, Confirm, a tap), so the feedback popup is never covered (Rule 6.1).",
+      "evidence": {
+        "checkId": "GM-guess-mvps-perfect",
+        "metrics": [
+          {
+            "label": "list still open after Confirm",
+            "value": "900 ms (probe, guess-mvps phone-390)"
+          },
+          {
+            "label": "list still open after Confirm",
+            "value": "900 ms (probe, name-logo desktop-1366)"
+          }
+        ],
+        "shots": [
+          "sheets/GM-guess-mvps-perfect.jpg",
+          "shots/GM-guess-mvps-perfect/games@phone-390-idle.jpg",
+          "shots/GM-name-logo-perfect/games@phone-390-idle.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/components/AutoCompleteInput.tsx",
+          "line": 45,
+          "why": "close() runs only from Enter/Escape/Tab/option click (lines 110-129); nothing closes the list when the game takes the guess through its own button"
+        },
+        {
+          "path": "src/Game Renderers/GuessMvps.tsx",
+          "line": 208,
+          "why": "Confirm button calls handleGuessSubmit(guess) directly, bypassing the input's close()"
+        },
+        {
+          "path": "src/Game Renderers/NameLogo.tsx",
+          "line": 285,
+          "why": "same AutocompleteInput + Confirm pattern"
+        }
+      ],
+      "fix": {
+        "change": [
+          "In AutoCompleteInput, close the list whenever the game clears or locks the field: add a `locked?: boolean` prop and, during render, `if (localSuggestions.length > 0 && (locked || value === \"\")) close();` with `open = localSuggestions.length > 0 && !locked && value !== \"\"` (this is exactly dev's src/components/AutoCompleteInput.tsx:83-85; port it rather than re-invent).",
+          "Pass `locked` from GuessMvps and NameLogo while an answer shows (the same flag that disables Confirm during feedback), so the list also closes when the field keeps the submitted text.",
+          "Do not add a per-game Escape/blur hack: the shared input owns its list."
+        ],
+        "reuse": [
+          "AutocompleteInput (src/components/AutoCompleteInput.tsx), dev version's `locked` prop",
+          "GameFrame.InputRow (src/components/ui/GameFrame.tsx)"
+        ],
+        "build": [],
+        "rules": [
+          "RULE 6.1",
+          "RULE 4.8"
+        ]
+      },
+      "acceptance": {
+        "criteria": [
+          "probe: after typing 'Kareem Abdul' and tapping Confirm on /guess-mvps phone-390, [role=listbox] is hidden 900 ms later (FAILS now: 1 visible)",
+          "probe: same on /name-logo desktop-1366 with 'Bosto' (FAILS now)",
+          "the digest lines `list-stays-open [role=\"listbox\"]` on /guess-mvps and /name-logo disappear from GM-guess-mvps-perfect and GM-name-logo-perfect"
+        ],
+        "assertions": [
+          {
+            "persona": "solo",
+            "viewport": "phone-390",
+            "route": "/guess-mvps",
+            "steps": [
+              {
+                "click": "@games.playBtn"
+              },
+              {
+                "waitFor": "@games.comboInput"
+              },
+              {
+                "fill": [
+                  "@games.comboInput",
+                  "Kareem Abdul"
+                ]
+              },
+              {
+                "wait": 600
+              },
+              {
+                "click": "@games.confirmBtn"
+              },
+              {
+                "wait": 900
+              }
+            ],
+            "expect": [
+              {
+                "hidden": "[role=\"listbox\"]"
+              }
+            ]
+          },
+          {
+            "persona": "solo",
+            "viewport": "desktop-1366",
+            "route": "/name-logo",
+            "steps": [
+              {
+                "click": "@games.playBtn"
+              },
+              {
+                "waitFor": "@games.comboInput"
+              },
+              {
+                "fill": [
+                  "@games.comboInput",
+                  "Bosto"
+                ]
+              },
+              {
+                "wait": 600
+              },
+              {
+                "click": "@games.confirmBtn"
+              },
+              {
+                "wait": 900
+              }
+            ],
+            "expect": [
+              {
+                "hidden": "[role=\"listbox\"]"
+              }
+            ]
+          }
+        ],
+        "checks": [
+          {
+            "id": "GM-guess-mvps-perfect",
+            "projects": [
+              "games@phone-390",
+              "games@desktop-1366"
+            ]
+          },
+          {
+            "id": "GM-name-logo-perfect",
+            "projects": [
+              "games@phone-390",
+              "games@desktop-1366"
+            ]
+          }
+        ]
+      },
+      "fingerprint": "list-stays-open|/guess-mvps|[role=\"listbox\"]",
+      "id": "UIC-20261226-1009-004",
+      "status": "open",
+      "validatedAt": "2026-12-26T10:27:26.108Z",
+      "validatedHash": "f2eb964a4d20",
+      "validatedMode": "prod"
+    },
+    {
+      "rule": "tap-target-touch",
+      "title": "Career Path career/answer toggle presses at 120×42 px",
+      "severity": "minor",
+      "category": "a11y",
+      "owner": "frontend",
+      "suite": "games",
+      "persona": "solo",
+      "where": {
+        "route": "/career-path",
+        "state": "end, See the answer / career toggle in the prompt",
+        "viewports": [
+          "phone-390"
+        ],
+        "selector": "div.gf > div.gf-prompt > span.gf-eyebrow > span > button.chip.cp-toggle"
+      },
+      "current": "120×42 px press area: the 22 px chip's ::after (inset -11px) is meant to give 44 px but the measured press is 42 px.",
+      "expected": "≥ 44 px press on touch (Rule 4.10).",
+      "evidence": {
+        "checkId": "GM-career-path-perfect",
+        "metrics": [
+          {
+            "label": "cp-toggle press",
+            "value": "120×42px",
+            "vp": "phone-390"
+          }
+        ],
+        "shots": [
+          "shots/GM-career-path-perfect/games@phone-390-tap-target-touch-4.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/styles/CareerPath.css",
+          "line": 42,
+          "why": ".cp-toggle::after inset -11px -6px; reaches 42 px, not 44"
+        }
+      ],
+      "fix": {
+        "change": [
+          "Replace the fixed inset with the centred UI-28 pattern: `.cp-toggle::after { top:50%; left:50%; width:max(100%,44px); height:max(100%,44px); transform:translate(-50%,-50%) }`."
+        ],
+        "reuse": [
+          "UI-28 touch ::after pattern (dev src/styles/ui.css)"
+        ],
+        "build": [],
+        "rules": [
+          "RULE 4.10"
+        ]
+      },
+      "acceptance": {
+        "criteria": [
+          "the digest line `tap-target-touch … button.chip.cp-toggle` disappears from GM-career-path-perfect on games@phone-390"
+        ],
+        "checks": [
+          {
+            "id": "GM-career-path-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          }
+        ]
+      },
+      "fingerprint": "tap-target-touch|/career-path|div.gf > div.gf-prompt > span.gf-eyebrow > span > button.chip.cp-toggle",
+      "id": "UIC-20261226-1009-012",
+      "status": "open",
+      "validatedAt": "2026-12-26T10:27:26.108Z",
+      "validatedHash": "222c8865a85f",
+      "validatedMode": "prod"
+    },
+    {
+      "rule": "out-of-view",
+      "title": "Fan Favorites on a 390 px phone: the answer field and Confirm start below the screen",
+      "severity": "major",
+      "category": "layout",
+      "owner": "frontend",
+      "suite": "games",
+      "persona": "solo",
+      "where": {
+        "route": "/fan-favorites",
+        "state": "playing, right after Play",
+        "viewports": [
+          "phone-390"
+        ],
+        "selector": "div.endseq > div.endseq-slot > div.gf-inputrow > div:nth-of-type(1) > input"
+      },
+      "current": "The 3-line survey prompt, hearts and the 10-slot board (5 rows × 42 px) push the answer field to y 714-754 in the run (y 666-706 in the probe, shorter prompt) of a 664 px viewport; the playing shot ends at board slot 10 with no field visible.",
+      "expected": "Answer field and Confirm fully on screen after Play at 390×664 (Rule 1.1 / 4.9), whatever the prompt length: about 95 px must come back from prompt + board on phones.",
+      "evidence": {
+        "checkId": "GM-fan-favorites-perfect",
+        "metrics": [
+          {
+            "label": "answer field (run)",
+            "value": "y 714-754 of 664",
+            "vp": "phone-390"
+          },
+          {
+            "label": "answer field (probe)",
+            "value": "y 666-706 of 664",
+            "vp": "phone-390"
+          }
+        ],
+        "shots": [
+          "sheets/GM-fan-favorites-perfect.jpg",
+          "shots/GM-fan-favorites-perfect/games@phone-390-idle.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/Game Renderers/FanFavorites.tsx",
+          "line": 304,
+          "why": "the 10-slot .ff-board above the input row"
+        },
+        {
+          "path": "src/styles/FanFavorites.css",
+          "line": 104,
+          "why": ".gf-board .ff-slot fixed at 42 px on phones"
+        },
+        {
+          "path": "src/Game Renderers/FanFavorites.tsx",
+          "line": 336,
+          "why": "GameFrame.InputRow that ends below the fold"
+        }
+      ],
+      "fix": {
+        "change": [
+          "On phones (≤ 480 px wide) bring the slot height down to 34 px and the board gap to 4 px (5 rows: -40 px), and step the prompt title down with a clamp so a 3-line prompt costs ≤ 2 lines' worth (-25 px); move the survey date eyebrow onto one ellipsis line.",
+          "Re-measure: the input row must end ≤ 650 px at 390×664 with the longest prompt in the pool; slots keep a fixed height so a reveal still never resizes the stage (Rule 6.2)."
+        ],
+        "reuse": [
+          "GameFrame.Prompt / Board / InputRow (src/components/ui/GameFrame.tsx)"
+        ],
+        "build": [],
+        "rules": [
+          "RULE 1.1",
+          "RULE 4.9",
+          "RULE 6.2"
+        ]
+      },
+      "acceptance": {
+        "criteria": [
+          "probe: after Play on /fan-favorites phone-390 the answer field is within the viewport (FAILS now: y 666-706)",
+          "the digest lines `out-of-view … gf-inputrow … input` and `… button.btn.btn-primary` on /fan-favorites disappear"
+        ],
+        "assertions": [
+          {
+            "persona": "solo",
+            "viewport": "phone-390",
+            "route": "/fan-favorites",
+            "steps": [
+              {
+                "click": "@games.playBtn"
+              },
+              {
+                "waitFor": "@games.comboInput"
+              },
+              {
+                "wait": 1500
+              }
+            ],
+            "expect": [
+              {
+                "count": [
+                  "@games.comboInput",
+                  ">=",
+                  1
+                ]
+              },
+              {
+                "withinViewport": "@games.comboInput"
+              }
+            ]
+          }
+        ],
+        "checks": [
+          {
+            "id": "GM-fan-favorites-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          }
+        ]
+      },
+      "fingerprint": "out-of-view|/fan-favorites|div.endseq > div.endseq-slot > div.gf-inputrow > div:nth-of-type(1) > input",
+      "id": "UIC-20261226-1009-005",
+      "status": "open",
+      "validatedAt": "2026-12-26T10:27:26.108Z",
+      "validatedHash": "1dac63145613",
+      "validatedMode": "prod"
+    },
+    {
+      "rule": "tap-target-touch",
+      "title": "Fan Favorites answer field is forced to 40 px tall",
+      "severity": "minor",
+      "category": "a11y",
+      "owner": "frontend",
+      "suite": "games",
+      "persona": "solo",
+      "where": {
+        "route": "/fan-favorites",
+        "state": "playing, answer field",
+        "viewports": [
+          "phone-390"
+        ],
+        "selector": "div.endseq > div.endseq-slot > div.gf-inputrow > div:nth-of-type(1) > input"
+      },
+      "current": "220×40 px: FanFavorites overrides the shared input with an inline `height: 40px` (and a smaller font), unlike the other games' answer fields.",
+      "expected": "The shared AutocompleteInput look and height, ≥ 44 px on touch (Rule 4.8 one look, Rule 4.10).",
+      "evidence": {
+        "checkId": "GM-fan-favorites-perfect",
+        "metrics": [
+          {
+            "label": "answer field",
+            "value": "220×40px",
+            "vp": "phone-390"
+          }
+        ],
+        "shots": [
+          "shots/GM-fan-favorites-perfect/games@phone-390-idle.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/Game Renderers/FanFavorites.tsx",
+          "line": 344,
+          "why": "customStyleInput={{ height: \"40px\", width: \"100%\", fontSize: \"0.85rem\" }}"
+        }
+      ],
+      "fix": {
+        "change": [
+          "Drop the inline height and fontSize from FanFavorites' customStyleInput (keep width: 100%) so the field takes the shared AutocompleteInput size like Guess the MVP; take the 4 px back from the board (see the Fan Favorites out-of-view finding), not from the field."
+        ],
+        "reuse": [
+          "AutocompleteInput default style (src/components/AutoCompleteInput.tsx)",
+          "GameFrame.InputRow"
+        ],
+        "build": [],
+        "rules": [
+          "RULE 4.10",
+          "RULE 4.8"
+        ]
+      },
+      "acceptance": {
+        "criteria": [
+          "probe: the answer field on /fan-favorites phone-390 is ≥ 44 px tall (FAILS now: 40 px)",
+          "the digest line `tap-target-touch … gf-inputrow > div:nth-of-type(1) > input` on /fan-favorites disappears"
+        ],
+        "assertions": [
+          {
+            "persona": "solo",
+            "viewport": "phone-390",
+            "route": "/fan-favorites",
+            "steps": [
+              {
+                "click": "@games.playBtn"
+              },
+              {
+                "waitFor": "@games.comboInput"
+              },
+              {
+                "wait": 800
+              }
+            ],
+            "expect": [
+              {
+                "count": [
+                  "@games.comboInput",
+                  ">=",
+                  1
+                ]
+              },
+              {
+                "minSize": [
+                  "@games.comboInput",
+                  0,
+                  44
+                ]
+              }
+            ]
+          }
+        ],
+        "checks": [
+          {
+            "id": "GM-fan-favorites-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          }
+        ]
+      },
+      "fingerprint": "tap-target-touch|/fan-favorites|div.endseq > div.endseq-slot > div.gf-inputrow > div:nth-of-type(1) > input",
+      "id": "UIC-20261226-1009-013",
+      "status": "open",
+      "validatedAt": "2026-12-26T10:27:26.108Z",
+      "validatedHash": "b423686fd0f9",
+      "validatedMode": "prod"
+    },
+    {
+      "rule": "out-of-view",
+      "title": "Who Are Ya? on a 390 px phone: the answer field, its suggestions and the feedback start below the screen",
+      "severity": "major",
+      "category": "layout",
+      "owner": "frontend",
+      "suite": "games",
+      "persona": "solo",
+      "where": {
+        "route": "/who-are-ya",
+        "state": "playing, right after Play (field), while typing (suggestions), after a right answer (message)",
+        "viewports": [
+          "phone-390"
+        ],
+        "selector": "div.endseq > div.endseq-slot > div.gf-inputrow > div:nth-of-type(1) > input"
+      },
+      "current": "In a 390×664 viewport the answer field sits at y 649-693 (29 px below the fold), the one suggestion at y 663 (none whole on screen) and the 'Nailed it!' feedback at y 673-694; the player has to scroll the page to type, pick and read the result.",
+      "expected": "Field, open suggestion and feedback fully inside 390×664 without scrolling (Rule 1.1 / 4.9): about 35 px must come back from the board above the input row on phones.",
+      "evidence": {
+        "checkId": "GM-who-are-ya-perfect",
+        "metrics": [
+          {
+            "label": "answer field",
+            "value": "y 649-693 of 664",
+            "vp": "phone-390"
+          },
+          {
+            "label": "first suggestion",
+            "value": "y 663 of 664",
+            "vp": "phone-390"
+          },
+          {
+            "label": "feedback message",
+            "value": "y 673-694 of 664",
+            "vp": "phone-390"
+          }
+        ],
+        "shots": [
+          "shots/GM-who-are-ya-perfect/games@phone-390-out-of-view-1.jpg",
+          "shots/GM-who-are-ya-perfect/games@phone-390-out-of-view-6.jpg",
+          "sheets/GM-who-are-ya-perfect.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/Game Renderers/WhoAreYa.tsx",
+          "line": 419,
+          "why": "the photo card that takes most of the board height above the input row"
+        },
+        {
+          "path": "src/Game Renderers/WhoAreYa.tsx",
+          "line": 499,
+          "why": "GameFrame.InputRow pushed below the fold"
+        },
+        {
+          "path": "src/styles/WhoAreYa.css",
+          "line": 20,
+          "why": ".waya-photo-card sizing; no phone-height step"
+        }
+      ],
+      "fix": {
+        "change": [
+          "Under 480 px wide, size the photo card against the stage's available height (a dvh clamp on .waya-photo-card / its photo, e.g. clamp(120px, 22dvh, 190px)) so the board gives back ≥ 35 px and the input row ends ≤ 650 px at 390×664.",
+          "Keep the empty-feed placeholder height equal to the first row's height so the stage still does not resize on the first guess (Rule 6.2).",
+          "For the suggestion list itself, take dev's AutoCompleteInput placement (opens on the roomier side, src/utils/bringIntoView.ts visibleBand/LIST_GAP) instead of a per-game fix."
+        ],
+        "reuse": [
+          "GameFrame slots (src/components/ui/GameFrame.tsx)",
+          "dev's AutoCompleteInput list placement + src/utils/bringIntoView.ts"
+        ],
+        "build": [],
+        "rules": [
+          "RULE 1.1",
+          "RULE 4.9",
+          "RULE 6.2"
+        ]
+      },
+      "acceptance": {
+        "criteria": [
+          "probe: after Play on /who-are-ya phone-390 the answer field is within the viewport (FAILS now: y 649-693 in 390×664)",
+          "the digest lines `out-of-view … gf-inputrow … input`, `… button.btn.btn-primary`, `… feedback-slot > span.font-accent` and `list-out-of-view [role=\"listbox\"]` on /who-are-ya disappear"
+        ],
+        "assertions": [
+          {
+            "persona": "solo",
+            "viewport": "phone-390",
+            "route": "/who-are-ya",
+            "steps": [
+              {
+                "click": "@games.playBtn"
+              },
+              {
+                "waitFor": "@games.comboInput"
+              },
+              {
+                "wait": 1500
+              }
+            ],
+            "expect": [
+              {
+                "count": [
+                  "@games.comboInput",
+                  ">=",
+                  1
+                ]
+              },
+              {
+                "withinViewport": "@games.comboInput"
+              }
+            ]
+          }
+        ],
+        "checks": [
+          {
+            "id": "GM-who-are-ya-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          }
+        ]
+      },
+      "fingerprint": "out-of-view|/who-are-ya|div.endseq > div.endseq-slot > div.gf-inputrow > div:nth-of-type(1) > input",
+      "id": "UIC-20261226-1009-006",
+      "status": "open",
+      "validatedAt": "2026-12-26T10:27:26.108Z",
+      "validatedHash": "60c8d96a7c8f",
+      "validatedMode": "prod"
+    },
+    {
+      "rule": "chip-orphan",
+      "title": "Who Are Ya? guess row on phones: 6 hint chips then DRAFT alone on a second line",
+      "severity": "minor",
+      "category": "visual",
+      "owner": "frontend",
+      "suite": "games",
+      "persona": "solo",
+      "where": {
+        "route": "/who-are-ya",
+        "state": "after a guess (feedback row in the feed) and at the end",
+        "viewports": [
+          "phone-390"
+        ],
+        "selector": "div.waya-board > div.waya-trail > div.waya-feed > div.waya-row.is-correct > div.waya-chips"
+      },
+      "current": "The 7 chips (CONF, DIV, TEAM, POS, AGE, NO., DRAFT) wrap 6 + 1 at 390 px: DRAFT sits alone under CONF, although the stylesheet's own comment says '7 per row on one wrapping line'.",
+      "expected": "All 7 chips on one line at every phone width (explicit 7-column grid, Rule 4.3).",
+      "evidence": {
+        "checkId": "GM-who-are-ya-perfect",
+        "metrics": [
+          {
+            "label": "chip lines",
+            "value": "2 (6 + 1)",
+            "vp": "phone-390"
+          }
+        ],
+        "shots": [
+          "sheets/GM-who-are-ya-perfect.jpg",
+          "shots/GM-who-are-ya-perfect/games@phone-390-idle.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/styles/WhoAreYa.css",
+          "line": 148,
+          "why": ".waya-chips is a wrapping flex row, no column count"
+        },
+        {
+          "path": "src/Game Renderers/WhoAreYa.tsx",
+          "line": 199,
+          "why": "renders the 7 chips"
+        }
+      ],
+      "fix": {
+        "change": [
+          "Make .waya-chips `display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px;` and let each .waya-chip shrink (min-width: 0, value text with the existing clamp font size, tnum)."
+        ],
+        "reuse": [],
+        "build": [],
+        "rules": [
+          "RULE 4.3"
+        ]
+      },
+      "acceptance": {
+        "criteria": [
+          "the digest line `chip-orphan … div.waya-chips` on /who-are-ya disappears from GM-who-are-ya-perfect on games@phone-390"
+        ],
+        "checks": [
+          {
+            "id": "GM-who-are-ya-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          }
+        ]
+      },
+      "fingerprint": "chip-orphan|/who-are-ya|div.waya-board > div.waya-trail > div.waya-feed > div.waya-row.is-correct > div.waya-chips",
+      "id": "UIC-20261226-1009-010",
+      "status": "open",
+      "validatedAt": "2026-12-26T10:27:26.108Z",
+      "validatedHash": "971759377f39",
+      "validatedMode": "prod"
+    },
+    {
+      "rule": "row-uneven",
+      "title": "Starting Five scoreboard: a two-line team name lifts its crest 6.6 px above the other team's",
+      "severity": "minor",
+      "category": "visual",
+      "owner": "frontend",
+      "suite": "games",
+      "persona": "solo",
+      "where": {
+        "route": "/starting-five",
+        "state": "playing, scoreboard with a long team name (e.g. Portland Trail Blazers vs Miami Heat)",
+        "viewports": [
+          "phone-390",
+          "desktop-1366"
+        ],
+        "selector": "div.gf > div.gf-board > div.s5-board > div.s5-team:nth-of-type(1) > span.tbadge.tbadge--circle"
+      },
+      "current": ".s5-board centres its two teams vertically and .s5-team-name reserves one line (13.2 px), so when one name wraps to two lines its crest moves up 6.6 px and the two crests no longer sit on one line (row-uneven shots).",
+      "expected": "Both team names reserve their maximum two lines (Rule 4.4: 2 × 11 px × 1.2 = 26.4 px), so the crests and names line up whatever the matchup.",
+      "evidence": {
+        "checkId": "GM-starting-five-perfect",
+        "metrics": [
+          {
+            "label": "crest offset",
+            "value": "6.6 px",
+            "vp": "phone-390"
+          },
+          {
+            "label": "team name height (probe)",
+            "value": "13.2 px (need ≥ 26)",
+            "vp": "desktop-1366"
+          }
+        ],
+        "shots": [
+          "shots/GM-starting-five-perfect/games@phone-390-row-uneven-4.jpg",
+          "shots/GM-starting-five-perfect/games@desktop-1366-row-uneven-1.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/styles/StartingFive.css",
+          "line": 30,
+          "why": ".s5-team-name has no reserved line count"
+        },
+        {
+          "path": "src/styles/StartingFive.css",
+          "line": 14,
+          "why": ".s5-board align-items: center lets the shorter block drop"
+        },
+        {
+          "path": "src/Game Renderers/StartingFive.tsx",
+          "line": 270,
+          "why": "renders the team name"
+        }
+      ],
+      "fix": {
+        "change": [
+          "Give .s5-team-name `min-height: calc(2 * 1.2em)` (two lines) and keep text centred; leave .s5-board's alignment so the score pill stays centred between the teams."
+        ],
+        "reuse": [],
+        "build": [],
+        "rules": [
+          "RULE 4.4"
+        ]
+      },
+      "acceptance": {
+        "criteria": [
+          "probe: both .s5-team-name boxes on /starting-five desktop-1366 are ≥ 26 px tall (FAILS now: 13.2 px)",
+          "the digest lines `row-uneven … span.tbadge.tbadge--circle` on /starting-five disappear"
+        ],
+        "assertions": [
+          {
+            "persona": "solo",
+            "viewport": "desktop-1366",
+            "route": "/starting-five",
+            "steps": [
+              {
+                "click": "@games.playBtn"
+              },
+              {
+                "waitFor": ".playing-wrap .s5-team-name"
+              },
+              {
+                "wait": 1000
+              }
+            ],
+            "expect": [
+              {
+                "count": [
+                  ".playing-wrap .s5-team-name",
+                  "==",
+                  2
+                ]
+              },
+              {
+                "minSize": [
+                  ".playing-wrap .s5-team-name >> nth=0",
+                  0,
+                  26
+                ]
+              },
+              {
+                "minSize": [
+                  ".playing-wrap .s5-team-name >> nth=1",
+                  0,
+                  26
+                ]
+              }
+            ]
+          }
+        ],
+        "checks": [
+          {
+            "id": "GM-starting-five-perfect",
+            "projects": [
+              "games@phone-390",
+              "games@desktop-1366"
+            ]
+          }
+        ]
+      },
+      "fingerprint": "row-uneven|/starting-five|div.gf > div.gf-board > div.s5-board > div.s5-team:nth-of-type(1) > span.tbadge.tbadge--circle",
+      "id": "UIC-20261226-1009-011",
+      "status": "open",
+      "validatedAt": "2026-12-26T10:27:26.108Z",
+      "validatedHash": "8f353e4ac9a3",
+      "validatedMode": "prod",
+      "guards": [
+        "assertion #1"
+      ]
+    },
+    {
+      "rule": "tap-target-touch",
+      "title": "Close game and Report a problem links under the stage are 25-31 px tall tap targets",
+      "severity": "minor",
+      "category": "a11y",
+      "owner": "frontend",
+      "suite": "games",
+      "persona": "solo",
+      "where": {
+        "route": "/starting-five",
+        "state": "playing (Close game, every game) and end (Close game · Report: wordle, career-path, who-are-ya, who-would-win; Report a problem under the result: series-winner, guess-mvps, name-logo)",
+        "viewports": [
+          "phone-390"
+        ],
+        "selector": "div > div.stage-inner > div > div.playing-wrap > button.exit-link"
+      },
+      "current": "Close game exit link 77×25 px, the ended `exit-link.is-report` 107×30-31 px, the full-screen result's `report-link` 95×24 px: the ::after only extends 3 px up/down.",
+      "expected": "≥ 44 px tall press on touch for each link, without the press areas overlapping the end buttons (Rule 4.10).",
+      "evidence": {
+        "checkId": "GM-starting-five-perfect",
+        "metrics": [
+          {
+            "label": "exit-link",
+            "value": "77×25px",
+            "vp": "phone-390"
+          },
+          {
+            "label": "exit-link.is-report",
+            "value": "107×30px",
+            "vp": "phone-390"
+          },
+          {
+            "label": "report-link",
+            "value": "95×24px",
+            "vp": "phone-390"
+          }
+        ],
+        "shots": [
+          "shots/GM-series-winner-perfect/games@phone-390-tap-target-touch-2.jpg",
+          "shots/GM-series-winner-perfect/games@phone-390-tap-target-touch-6.jpg",
+          "shots/GM-wordle-perfect/games@phone-390-idle.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/styles/MiniGame.css",
+          "line": 257,
+          "why": ".exit-link::after inset -3px -6px: 24-25 px press"
+        },
+        {
+          "path": "src/styles/MiniGame.css",
+          "line": 261,
+          "why": ".exit-link.is-report 24 px box"
+        },
+        {
+          "path": "src/styles/MiniGame.css",
+          "line": 268,
+          "why": ".report-link 24 px, no hit area"
+        }
+      ],
+      "fix": {
+        "change": [
+          "Port dev's src/styles/MiniGame.css:320-336: `.exit-link { --hit-up: 8px; --hit-box: 18px; position: relative }`, `.playing-wrap:has(> .gf--fill) .exit-link { --hit-up: 4px }`, `.exit-link::after { inset: calc(-1 * var(--hit-up)) -6px calc(var(--hit-box) + var(--hit-up) - 44px) }`, `.is-report { --hit-box: 24px }`, and `.report-link { position: relative } .report-link::after { content:\"\"; position:absolute; inset:-2px -6px -18px }` — the area grows downward into the stage's bottom pad so it never overlaps Play again / Close game."
+        ],
+        "reuse": [
+          "dev's exit/report link hit areas in src/styles/MiniGame.css"
+        ],
+        "build": [],
+        "rules": [
+          "RULE 4.10",
+          "RULE 4.6",
+          "WCAG 2.5.8"
+        ]
+      },
+      "acceptance": {
+        "criteria": [
+          "the digest lines `tap-target-touch … button.exit-link`, `… button.exit-link.is-report` and `… button.report-link` disappear from the GM-<game>-perfect checks on games@phone-390"
+        ],
+        "checks": [
+          {
+            "id": "GM-starting-five-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          },
+          {
+            "id": "GM-series-winner-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          },
+          {
+            "id": "GM-guess-mvps-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          },
+          {
+            "id": "GM-name-logo-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          },
+          {
+            "id": "GM-wordle-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          },
+          {
+            "id": "GM-career-path-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          },
+          {
+            "id": "GM-who-are-ya-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          },
+          {
+            "id": "GM-fan-favorites-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          },
+          {
+            "id": "GM-who-would-win-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          }
+        ]
+      },
+      "fingerprint": "tap-target-touch|/starting-five|div > div.stage-inner > div > div.playing-wrap > button.exit-link",
+      "id": "UIC-20261226-1009-014",
+      "status": "open",
+      "validatedAt": "2026-12-26T10:27:26.108Z",
+      "validatedHash": "dc8b50b8ec13",
+      "validatedMode": "prod"
+    },
+    {
+      "rule": "tap-target-touch",
+      "title": "Starting Five card answer fields are 38 px tall on phones",
+      "severity": "minor",
+      "category": "a11y",
+      "owner": "frontend",
+      "suite": "games",
+      "persona": "solo",
+      "where": {
+        "route": "/starting-five",
+        "state": "playing, each card's Player… field",
+        "viewports": [
+          "phone-390"
+        ],
+        "selector": "div.s5-card:nth-of-type(1) > div.s5-card-foot > div.s5-card-input > div > input"
+      },
+      "current": "85×38 px field (and its Confirm button on the same 38 px line).",
+      "expected": "≥ 44 px tall on touch (Rule 4.10), with the card foot growing to match so a found card's name keeps the same height (Rule 6.2).",
+      "evidence": {
+        "checkId": "GM-starting-five-perfect",
+        "metrics": [
+          {
+            "label": "card input",
+            "value": "85.2×38px",
+            "vp": "phone-390"
+          }
+        ],
+        "shots": [
+          "shots/GM-starting-five-perfect/games@phone-390-tap-target-touch-2.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/styles/StartingFive.css",
+          "line": 185,
+          "why": "phone row layout of .s5-card-input (38 px input)"
+        },
+        {
+          "path": "src/styles/StartingFive.css",
+          "line": 188,
+          "why": ".s5-card-foot min-height 39px tied to the 38 px input"
+        }
+      ],
+      "fix": {
+        "change": [
+          "Under `@media (pointer: coarse)` set the card input and its Confirm to height 44px and .s5-card-foot min-height to 45px, keeping the found-name state at the same height (Rule 6.2). If the three card rows then exceed the phone height, take the height back from the scoreboard, not the targets."
+        ],
+        "reuse": [],
+        "build": [],
+        "rules": [
+          "RULE 4.10",
+          "RULE 6.2"
+        ]
+      },
+      "acceptance": {
+        "criteria": [
+          "probe: the first card input on /starting-five phone-390 is ≥ 44 px tall (FAILS now: 38 px)",
+          "the digest line `tap-target-touch … s5-card-input > div > input` disappears"
+        ],
+        "assertions": [
+          {
+            "persona": "solo",
+            "viewport": "phone-390",
+            "route": "/starting-five",
+            "steps": [
+              {
+                "click": "@games.playBtn"
+              },
+              {
+                "waitFor": ".playing-wrap .s5-card input"
+              },
+              {
+                "wait": 800
+              }
+            ],
+            "expect": [
+              {
+                "count": [
+                  ".playing-wrap .s5-card input",
+                  ">=",
+                  1
+                ]
+              },
+              {
+                "minSize": [
+                  ".playing-wrap .s5-card input >> nth=0",
+                  0,
+                  44
+                ]
+              }
+            ]
+          }
+        ],
+        "checks": [
+          {
+            "id": "GM-starting-five-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          }
+        ]
+      },
+      "fingerprint": "tap-target-touch|/starting-five|div.s5-card:nth-of-type(1) > div.s5-card-foot > div.s5-card-input > div > input",
+      "id": "UIC-20261226-1009-015",
+      "status": "open",
+      "validatedAt": "2026-12-26T10:27:26.108Z",
+      "validatedHash": "547d167a876f",
+      "validatedMode": "prod"
+    },
+    {
+      "rule": "tap-target-touch",
+      "title": "Game page info button is a 30×30 px tap target on touch (every game)",
+      "severity": "minor",
+      "category": "a11y",
+      "owner": "frontend",
+      "suite": "games",
+      "persona": "solo",
+      "where": {
+        "route": "/starting-five",
+        "state": "playing; the same button on every game route (series-winner, guess-mvps, name-logo, wordle, career-path, who-are-ya, fan-favorites, who-would-win, tictactoe, contexto)",
+        "viewports": [
+          "phone-390"
+        ],
+        "selector": "main.page.game-page > div.game-grid > section.stage-col > div.stage-title > button.info-btn"
+      },
+      "current": "30×30 px press area on a touch screen, in all 11 game checks.",
+      "expected": "≥ 44×44 px press on touch without moving the layout (Rule 4.10).",
+      "evidence": {
+        "checkId": "GM-starting-five-perfect",
+        "metrics": [
+          {
+            "label": "info button press area",
+            "value": "30×30px",
+            "vp": "phone-390"
+          }
+        ],
+        "shots": [
+          "shots/GM-starting-five-perfect/games@phone-390-tap-target-touch-1.jpg",
+          "shots/GM-wordle-perfect/games@phone-390-tap-target-touch-1.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/styles/MiniGame.css",
+          "line": 112,
+          "why": ".info-btn is 30×30 with no touch hit area"
+        }
+      ],
+      "fix": {
+        "change": [
+          "Add the UI-28 touch block to src/styles/ui.css: inside `@media (pointer: coarse)`, `.info-btn { position: relative }` and `.info-btn::after { content:\"\"; position:absolute; top:50%; left:50%; width:max(100%,44px); height:max(100%,44px); transform:translate(-50%,-50%) }`. Dev already has it (dev commit 4ce16a2b, dev src/styles/ui.css:112-135): cherry-pick that block rather than re-writing it."
+        ],
+        "reuse": [
+          "dev's UI-28 touch-target block in src/styles/ui.css"
+        ],
+        "build": [],
+        "rules": [
+          "RULE 4.10",
+          "WCAG 2.5.8"
+        ]
+      },
+      "acceptance": {
+        "criteria": [
+          "the digest line `tap-target-touch … button.info-btn` disappears from every GM-<game>-perfect check on games@phone-390"
+        ],
+        "checks": [
+          {
+            "id": "GM-starting-five-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          },
+          {
+            "id": "GM-series-winner-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          },
+          {
+            "id": "GM-guess-mvps-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          },
+          {
+            "id": "GM-name-logo-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          },
+          {
+            "id": "GM-wordle-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          },
+          {
+            "id": "GM-career-path-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          },
+          {
+            "id": "GM-who-are-ya-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          },
+          {
+            "id": "GM-fan-favorites-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          },
+          {
+            "id": "GM-who-would-win-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          }
+        ]
+      },
+      "fingerprint": "tap-target-touch|/starting-five|main.page.game-page > div.game-grid > section.stage-col > div.stage-title > button.info-btn",
+      "id": "UIC-20261226-1009-016",
+      "status": "open",
+      "validatedAt": "2026-12-26T10:27:26.108Z",
+      "validatedHash": "9ea0af15fb3c",
+      "validatedMode": "prod"
+    },
+    {
+      "rule": "tap-target-touch",
+      "title": "Who Are Ya? Hide photo button is an 85×30 px tap target",
+      "severity": "minor",
+      "category": "a11y",
+      "owner": "frontend",
+      "suite": "games",
+      "persona": "solo",
+      "where": {
+        "route": "/who-are-ya",
+        "state": "playing, photo card corner toggle",
+        "viewports": [
+          "phone-390"
+        ],
+        "selector": "div.gf-board > div.waya-board > div.waya-photo-card > div.waya-photo-meta > button.btn.btn-secondary"
+      },
+      "current": "85×30 px; the stylesheet calls it 'deliberately under the 44px target', but no accepted deviation covers it.",
+      "expected": "≥ 44 px press on touch (Rule 4.10), keeping the 30 px visual chip (a centred ::after).",
+      "evidence": {
+        "checkId": "GM-who-are-ya-perfect",
+        "metrics": [
+          {
+            "label": "Hide photo",
+            "value": "85×30px",
+            "vp": "phone-390"
+          }
+        ],
+        "shots": [
+          "shots/GM-who-are-ya-perfect/games@phone-390-tap-target-touch-4.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/styles/WhoAreYa.css",
+          "line": 65,
+          "why": ".waya-photo-meta .btn height 30px, no hit area"
+        }
+      ],
+      "fix": {
+        "change": [
+          "In `@media (pointer: coarse)` give `.waya-photo-meta .btn` `position: relative` and a centred `::after` of `height: max(100%, 44px)` (the UI-28 pattern); the meta row has pointer-events:none so the extra area does not steal taps from the photo."
+        ],
+        "reuse": [
+          "UI-28 touch ::after pattern (dev src/styles/ui.css)"
+        ],
+        "build": [],
+        "rules": [
+          "RULE 4.10"
+        ]
+      },
+      "acceptance": {
+        "criteria": [
+          "the digest line `tap-target-touch … waya-photo-meta > button.btn.btn-secondary` disappears from GM-who-are-ya-perfect on games@phone-390"
+        ],
+        "checks": [
+          {
+            "id": "GM-who-are-ya-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          }
+        ]
+      },
+      "fingerprint": "tap-target-touch|/who-are-ya|div.gf-board > div.waya-board > div.waya-photo-card > div.waya-photo-meta > button.btn.btn-secondary",
+      "id": "UIC-20261226-1009-017",
+      "status": "open",
+      "validatedAt": "2026-12-26T10:27:26.108Z",
+      "validatedHash": "f7f36c563abb",
+      "validatedMode": "prod"
+    },
+    {
+      "rule": "tap-target-touch",
+      "title": "End screen Play again / Close game buttons are 38 px tall on touch",
+      "severity": "minor",
+      "category": "a11y",
+      "owner": "frontend",
+      "suite": "games",
+      "persona": "solo",
+      "where": {
+        "route": "/wordle",
+        "state": "end screen (ScorePanel) on wordle, career-path, who-are-ya, who-would-win",
+        "viewports": [
+          "phone-390"
+        ],
+        "selector": "div.endseq > div.endseq-slot > div.scorepanel > div.scorepanel-actions > button.btn.btn-primary"
+      },
+      "current": "ScorePanel actions are the sm button size, 84-111×38 px, on a touch screen.",
+      "expected": "≥ 44 px tall on touch (Rule 4.10); the end slot keeps its height so nothing around it moves (Rule 6.2).",
+      "evidence": {
+        "checkId": "GM-wordle-perfect",
+        "metrics": [
+          {
+            "label": "Play again",
+            "value": "111×38px (wordle) · 84×38px (others)",
+            "vp": "phone-390"
+          },
+          {
+            "label": "Close game",
+            "value": "107×38px (wordle) · 95×38px (others)",
+            "vp": "phone-390"
+          }
+        ],
+        "shots": [
+          "shots/GM-wordle-perfect/games@phone-390-tap-target-touch-4.jpg",
+          "shots/GM-who-are-ya-perfect/games@phone-390-tap-target-touch-8.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/styles/ui.css",
+          "line": 242,
+          "why": ".scorepanel-actions has no touch size for its buttons"
+        },
+        {
+          "path": "src/components/ScorePanel.tsx",
+          "line": 54,
+          "why": "renders the end buttons row (.scorepanel-actions)"
+        }
+      ],
+      "fix": {
+        "change": [
+          "Add `@media (pointer: coarse) { .scorepanel-actions > .btn { height: 44px; } }` next to .scorepanel-actions in src/styles/ui.css (dev has exactly this at dev src/styles/ui.css:314).",
+          "Check the end-slot min-heights still hold the taller row so the stage does not grow at the end on touch (Rule 6.2; Contexto/Heatmap/NBA Grid accepted end-slot heights)."
+        ],
+        "reuse": [
+          "ScorePanel (src/components/ScorePanel.tsx)"
+        ],
+        "build": [],
+        "rules": [
+          "RULE 4.10",
+          "RULE 7.0",
+          "RULE 6.2"
+        ]
+      },
+      "acceptance": {
+        "criteria": [
+          "the digest lines `tap-target-touch … scorepanel-actions > button.btn.btn-primary` / `btn-secondary` disappear from GM-wordle-perfect, GM-career-path-perfect, GM-who-are-ya-perfect and GM-who-would-win-perfect on games@phone-390"
+        ],
+        "checks": [
+          {
+            "id": "GM-wordle-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          },
+          {
+            "id": "GM-career-path-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          },
+          {
+            "id": "GM-who-are-ya-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          },
+          {
+            "id": "GM-who-would-win-perfect",
+            "projects": [
+              "games@phone-390"
+            ]
+          }
+        ]
+      },
+      "fingerprint": "tap-target-touch|/wordle|div.endseq > div.endseq-slot > div.scorepanel > div.scorepanel-actions > button.btn.btn-primary",
+      "id": "UIC-20261226-1009-018",
+      "status": "open",
+      "validatedAt": "2026-12-26T10:27:26.108Z",
+      "validatedHash": "ade0f06d962b",
+      "validatedMode": "prod"
+    },
+    {
+      "rule": "results",
+      "title": "Online results: the side card's 1v1 button still says \"In a match\" after the match finished",
+      "severity": "major",
+      "category": "copy",
+      "owner": "frontend",
+      "suite": "multiplayer",
+      "persona": "pair",
+      "where": {
+        "route": "/series-winner",
+        "state": "1v1 results (phase results), both players: host on desktop-1366, joiner on phone-390",
+        "viewports": [
+          "pairA"
+        ],
+        "selector": "aside.game-aside"
+      },
+      "current": "On the results screen of a finished 1v1 match both players' Multiplayer side card reads \"Multiplayer · In a match · Play with a friend\": the blocked Play 1v1 button keeps the \"In a match\" label from the playing phase, so the card says a match is running when it has ended (shot mp@pairA-joiner-results).",
+      "expected": "On results the button reads \"Match finished\" (and \"Match ended\" on the ended screen), swapped in place with SwapText, still blocked; a press shows LEAVE_MATCH_FIRST. Nothing in the side card says a match is in progress.",
+      "evidence": {
+        "checkId": "MP-RESULT-01",
+        "metrics": [
+          {
+            "label": "side card text on results",
+            "value": "Multiplayer In a match Play with a friend",
+            "vp": "phone-390"
+          },
+          {
+            "label": "side card text on results",
+            "value": "Multiplayer In a match Play with a friend",
+            "vp": "desktop-1366"
+          }
+        ],
+        "shots": [
+          "shots/MP-RESULT-01/mp@pairA-joiner-results.jpg",
+          "shots/MP-RESULT-01/mp@pairA-host-results.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/components/MultiPlayer/MultiplayerPanel.tsx",
+          "line": 45,
+          "why": "online = phase !== idle && !inLobby, so results and ended count as online"
+        },
+        {
+          "path": "src/components/MultiPlayer/MultiplayerPanel.tsx",
+          "line": 128,
+          "why": "label is \"In a match\" for every online phase, results included; reserveWidth lists only Play 1v1 / Cancel / In a match"
+        }
+      ],
+      "fix": {
+        "change": [
+          "In MultiplayerPanel derive the label per phase: searching → \"Cancel\", results → \"Match finished\", ended → \"Match ended\", other online phases → \"In a match\", idle → \"Play 1v1\"",
+          "Add \"Match finished\" and \"Match ended\" to the SwapText reserveWidth list so the button box does not change",
+          "Once the match is over, a press shows LEAVE_MATCH_FIRST (src/constants/messages.ts) instead of GAME_IN_PROGRESS",
+          "dev already has this change (commit b51ba364, MultiplayerPanel.tsx lines 77-79 and 163 on dev): bring it to main rather than rewriting it"
+        ],
+        "reuse": [
+          "SwapText (reserveWidth) already used on this button",
+          "LEAVE_MATCH_FIRST / GAME_IN_PROGRESS in src/constants/messages.ts (dev)",
+          "dev commit b51ba364 \"fix(online): ... the side card says Match finished / Match ended\""
+        ],
+        "build": [],
+        "rules": [
+          "UI-37",
+          "UI-21",
+          "MP-5"
+        ]
+      },
+      "acceptance": {
+        "checks": [
+          {
+            "id": "MP-RESULT-01",
+            "projects": [
+              "mp@pairA"
+            ]
+          }
+        ],
+        "assertions": [],
+        "criteria": [
+          "The digest line `results aside.game-aside on /series-winner: the side card says \"Multiplayer In a match Play with a friend\" on the results` is gone from MP-RESULT-01 on mp@pairA"
+        ]
+      },
+      "fingerprint": "results|/series-winner|aside.game-aside",
+      "id": "UIC-20261226-1009-007",
+      "status": "open",
+      "validatedAt": "2026-12-26T10:27:26.108Z",
+      "validatedHash": "f21bd4d907f2",
+      "validatedMode": "prod"
+    },
+    {
+      "rule": "card-spill",
+      "title": "\"Play with a friend\" label runs into its button's right padding in the side card on desktop",
+      "severity": "minor",
+      "category": "layout",
+      "owner": "frontend",
+      "suite": "multiplayer",
+      "persona": "pair",
+      "where": {
+        "route": "/series-winner",
+        "state": "Multiplayer side card next to a 1v1 match (host, desktop-1366); the same two-button row as idle",
+        "viewports": [
+          "pairA"
+        ],
+        "selector": "div:nth-of-type(2) > div > div.mp-choice > div.mp-row > button.btn.btn-secondary"
+      },
+      "current": "In the side card's two-button row (.mp-row, both buttons flex: 1 with padding 0 10px), the left button reserves the width of its longest label and the secondary button is squeezed: its label \"Play with a friend\" runs 4.8px into the button's right padding, so the text sits off-centre and nearly touches the border at 1366px.",
+      "expected": "The label fits inside the button's content box (0px into its padding) at every width the side card takes.",
+      "evidence": {
+        "checkId": "MP-RESULT-01",
+        "metrics": [
+          {
+            "label": "label into right padding",
+            "value": 4.8,
+            "unit": "px",
+            "vp": "desktop-1366"
+          }
+        ],
+        "shots": [
+          "shots/MP-RESULT-01/mp@pairA-host-card-spill-2.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/styles/MiniGame.css",
+          "line": 306,
+          "why": ".mp-row > .btn { flex: 1; min-width: 0; padding: 0 10px; font-size: 12.5px } squeezes the secondary button"
+        },
+        {
+          "path": "src/components/MultiPlayer/MultiplayerPanel.tsx",
+          "line": 131,
+          "why": "renders the \"Play with a friend\" button next to the reserved-width 1v1 button"
+        }
+      ],
+      "fix": {
+        "change": [
+          "Tighten the side card row buttons' inline padding so both labels fit their content box (dev has `.mp-panel .mp-row > .btn { padding: 0 6px; letter-spacing: 0; }` in src/styles/FriendPlay.css line 240, commit f568bd65/b51ba364): bring it to main",
+          "Re-check with the longer reserved labels (\"Match finished\") from the results finding so the row still fits at desktop-1366"
+        ],
+        "reuse": [
+          "the dev rule in src/styles/FriendPlay.css line 240"
+        ],
+        "build": [],
+        "rules": [
+          "UI-30"
+        ]
+      },
+      "acceptance": {
+        "checks": [
+          {
+            "id": "MP-RESULT-01",
+            "projects": [
+              "mp@pairA"
+            ]
+          }
+        ],
+        "assertions": [],
+        "criteria": [
+          "The digest line `card-spill ... div.mp-row > button.btn.btn-secondary on /series-winner: \"Play with a friend\" runs 4.8px into the card's right padding` is gone from MP-RESULT-01 on mp@pairA"
+        ]
+      },
+      "fingerprint": "card-spill|/series-winner|div:nth-of-type(2) > div > div.mp-choice > div.mp-row > button.btn.btn-secondary",
+      "id": "UIC-20261226-1009-019",
+      "status": "open",
+      "validatedAt": "2026-12-26T10:27:26.108Z",
+      "validatedHash": "0c56f07a1c17",
+      "validatedMode": "prod"
+    },
+    {
+      "rule": "tap-target-touch",
+      "title": "Online results: Play again / Change game buttons are 42px tall on touch",
+      "severity": "minor",
+      "category": "a11y",
+      "owner": "frontend",
+      "suite": "multiplayer",
+      "persona": "pair",
+      "where": {
+        "route": "/series-winner",
+        "state": "1v1 results, joiner on phone-390 (the host's desktop view has the same buttons)",
+        "viewports": [
+          "pairA"
+        ],
+        "selector": "div > div > div.om-result-actions > div.om-actions > button.om-btn.om-btn--primary"
+      },
+      "current": "On the results the primary \"Play again\" is 112x42px and the secondary \"Change game\" (div.om-result-actions > div.om-actions > button.om-btn.om-btn--secondary) is 133x42px on a touch phone: .om-btn has height 42px and no touch tap area.",
+      "expected": "Each .om-btn answers in at least 44x44px on touch screens; the drawn look may stay 42px if an invisible ::after grows the tap area.",
+      "evidence": {
+        "checkId": "MP-RESULT-01",
+        "metrics": [
+          {
+            "label": "Play again",
+            "value": "112x42px",
+            "vp": "phone-390"
+          },
+          {
+            "label": "Change game",
+            "value": "133x42px",
+            "vp": "phone-390"
+          }
+        ],
+        "shots": [
+          "shots/MP-RESULT-01/mp@pairA-joiner-tap-target-touch-4.jpg",
+          "shots/MP-RESULT-01/mp@pairA-joiner-tap-target-touch-5.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/styles/Multiplayer.css",
+          "line": 211,
+          "why": ".om-btn { height: 42px } with no @media (pointer: coarse) tap area"
+        },
+        {
+          "path": "src/components/MultiPlayer/OnlineMatch.tsx",
+          "line": 451,
+          "why": "renders Play again / Change game in .om-result-actions"
+        }
+      ],
+      "fix": {
+        "change": [
+          "In src/styles/Multiplayer.css add `@media (pointer: coarse) { .om-btn { position: relative; } .om-btn::after { content: \"\"; position: absolute; inset: -2px -1px; } }` (dev's MP-19 block, Multiplayer.css lines 548-557 on dev, commit b51ba364)"
+        ],
+        "reuse": [
+          "dev's MP-19 touch block in src/styles/Multiplayer.css"
+        ],
+        "build": [],
+        "rules": [
+          "UI-28",
+          "WCAG 2.5.8"
+        ]
+      },
+      "acceptance": {
+        "checks": [
+          {
+            "id": "MP-RESULT-01",
+            "projects": [
+              "mp@pairA"
+            ]
+          }
+        ],
+        "assertions": [],
+        "criteria": [
+          "Both tap-target-touch lines for button.om-btn.om-btn--primary and button.om-btn.om-btn--secondary on /series-winner are gone from MP-RESULT-01 on mp@pairA"
+        ]
+      },
+      "fingerprint": "tap-target-touch|/series-winner|div > div > div.om-result-actions > div.om-actions > button.om-btn.om-btn--primary",
+      "id": "UIC-20261226-1009-020",
+      "status": "open",
+      "validatedAt": "2026-12-26T10:27:26.108Z",
+      "validatedHash": "5c5837d4f72d",
+      "validatedMode": "prod"
+    },
+    {
+      "rule": "tap-target-touch",
+      "title": "Multiplayer side card info button is 30x30 on touch",
+      "severity": "minor",
+      "category": "a11y",
+      "owner": "frontend",
+      "suite": "multiplayer",
+      "persona": "pair",
+      "where": {
+        "route": "/series-winner",
+        "state": "Multiplayer side card during and after a 1v1 match, joiner on phone-390",
+        "viewports": [
+          "pairA"
+        ],
+        "selector": "div.game-grid > aside.game-aside > div.aside-card.mp-panel > div.aside-card-head > button.info-btn"
+      },
+      "current": "The (i) \"How multiplayer works\" button in the Multiplayer card head is 30x30px on a touch phone. Same .info-btn cause as the stage title button (games finding), separate fingerprint.",
+      "expected": "At least 44x44px tap area on touch screens.",
+      "evidence": {
+        "checkId": "MP-RESULT-01",
+        "metrics": [
+          {
+            "label": "tap area",
+            "value": "30x30px",
+            "vp": "phone-390"
+          }
+        ],
+        "shots": [
+          "shots/MP-RESULT-01/mp@pairA-joiner-tap-target-touch-6.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/components/MultiPlayer/MultiplayerPanel.tsx",
+          "line": 87,
+          "why": "renders the card's info button"
+        },
+        {
+          "path": "src/styles/MiniGame.css",
+          "line": 112,
+          "why": ".info-btn is 30x30 with no touch tap area"
+        }
+      ],
+      "fix": {
+        "change": [
+          "The UI-28 touch block in src/styles/ui.css (dev commit 4ce16a2b) covers every .info-btn",
+          "In the side card head the centred ::after may clip at the card edge: dev uses `.mp-panel .info-btn::after { inset: -15px -8px -1px; }` (src/styles/FriendPlay.css line 255 on dev); bring both to main"
+        ],
+        "reuse": [
+          "dev's UI-28 block in src/styles/ui.css",
+          "dev's .mp-panel touch block in src/styles/FriendPlay.css"
+        ],
+        "build": [],
+        "rules": [
+          "UI-28",
+          "WCAG 2.5.8"
+        ]
+      },
+      "acceptance": {
+        "checks": [
+          {
+            "id": "MP-RESULT-01",
+            "projects": [
+              "mp@pairA"
+            ]
+          }
+        ],
+        "assertions": [],
+        "criteria": [
+          "The tap-target-touch line for div.aside-card.mp-panel > div.aside-card-head > button.info-btn on /series-winner is gone from MP-RESULT-01 on mp@pairA"
+        ]
+      },
+      "fingerprint": "tap-target-touch|/series-winner|div.game-grid > aside.game-aside > div.aside-card.mp-panel > div.aside-card-head > button.info-btn",
+      "id": "UIC-20261226-1009-021",
+      "status": "open",
+      "validatedAt": "2026-12-26T10:27:26.108Z",
+      "validatedHash": "bbc62cb356d9",
+      "validatedMode": "prod"
+    },
+    {
+      "rule": "tap-target-touch",
+      "title": "Answer review modal close button is 32x32 on touch",
+      "severity": "minor",
+      "category": "a11y",
+      "owner": "frontend",
+      "suite": "multiplayer",
+      "persona": "pair",
+      "where": {
+        "route": "/series-winner",
+        "state": "answer review modal open on the 1v1 results, joiner on phone-390",
+        "viewports": [
+          "pairA"
+        ],
+        "selector": "div.modal-panel.modal-panel--wide > div.modal-head > button.modal-close"
+      },
+      "current": "The answer review modal's X is 32x32px on a touch phone. Same shared .modal-close cause as the account suite's login modal line (AC-LOGIN-01, different selector).",
+      "expected": "At least 44x44px tap area on touch screens.",
+      "evidence": {
+        "checkId": "MP-RESULT-01",
+        "metrics": [
+          {
+            "label": "tap area",
+            "value": "32x32px",
+            "vp": "phone-390"
+          }
+        ],
+        "shots": [
+          "shots/MP-RESULT-01/mp@pairA-joiner-tap-target-touch-7.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/components/ui/Modal.tsx",
+          "line": 83,
+          "why": "renders the shared modal close button"
+        },
+        {
+          "path": "src/styles/Modal.css",
+          "line": 52,
+          "why": ".modal-close is 32x32 with no touch tap area"
+        }
+      ],
+      "fix": {
+        "change": [
+          "The UI-28 touch block in src/styles/ui.css (dev commit 4ce16a2b) gives .modal-close a centred 44x44 ::after on (pointer: coarse); bring it to main (fixes every modal, the login modal included)"
+        ],
+        "reuse": [
+          "dev's UI-28 block in src/styles/ui.css"
+        ],
+        "build": [],
+        "rules": [
+          "UI-28",
+          "WCAG 2.5.8"
+        ]
+      },
+      "acceptance": {
+        "checks": [
+          {
+            "id": "MP-RESULT-01",
+            "projects": [
+              "mp@pairA"
+            ]
+          }
+        ],
+        "assertions": [],
+        "criteria": [
+          "The tap-target-touch line for div.modal-panel.modal-panel--wide > div.modal-head > button.modal-close on /series-winner is gone from MP-RESULT-01 on mp@pairA"
+        ]
+      },
+      "fingerprint": "tap-target-touch|/series-winner|div.modal-panel.modal-panel--wide > div.modal-head > button.modal-close",
+      "id": "UIC-20261226-1009-022",
+      "status": "open",
+      "validatedAt": "2026-12-26T10:27:26.108Z",
+      "validatedHash": "7bb1f0fcac87",
+      "validatedMode": "prod"
+    },
+    {
+      "rule": "tap-target-touch",
+      "title": "Online results: the \"See answers\" pill is 32px tall on touch",
+      "severity": "minor",
+      "category": "a11y",
+      "owner": "frontend",
+      "suite": "multiplayer",
+      "persona": "pair",
+      "where": {
+        "route": "/series-winner",
+        "state": "1v1 results, joiner on phone-390",
+        "viewports": [
+          "pairA"
+        ],
+        "selector": "div.stage-inner > div > div.om > div.om-stage.om-stage--results > button.om-review"
+      },
+      "current": "The \"See answers\" button that opens the answer review is 124x32px on a touch phone (.om-review height 32px, no touch tap area).",
+      "expected": "At least 44x44px tap area on touch screens (an invisible ::after over the free space above and below, no visual change).",
+      "evidence": {
+        "checkId": "MP-RESULT-01",
+        "metrics": [
+          {
+            "label": "See answers",
+            "value": "124x32px",
+            "vp": "phone-390"
+          }
+        ],
+        "shots": [
+          "shots/MP-RESULT-01/mp@pairA-joiner-results.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/styles/Multiplayer.css",
+          "line": 439,
+          "why": ".om-review { height: 32px }"
+        },
+        {
+          "path": "src/components/MultiPlayer/OnlineMatch.tsx",
+          "line": 103,
+          "why": "renders the See answers button"
+        }
+      ],
+      "fix": {
+        "change": [
+          "Under @media (pointer: coarse) give .om-review position: relative and an ::after with inset: -7px -1px (32 -> 44); dev restyled it as .om-pill with exactly this rule (Multiplayer.css MP-19 block, commit b51ba364): bring it to main"
+        ],
+        "reuse": [
+          "dev's MP-19 touch block (.om-pill::after) in src/styles/Multiplayer.css"
+        ],
+        "build": [],
+        "rules": [
+          "UI-28",
+          "WCAG 2.5.8"
+        ]
+      },
+      "acceptance": {
+        "checks": [
+          {
+            "id": "MP-RESULT-01",
+            "projects": [
+              "mp@pairA"
+            ]
+          }
+        ],
+        "assertions": [],
+        "criteria": [
+          "The tap-target-touch line for button.om-review on /series-winner is gone from MP-RESULT-01 on mp@pairA"
+        ]
+      },
+      "fingerprint": "tap-target-touch|/series-winner|div.stage-inner > div > div.om > div.om-stage.om-stage--results > button.om-review",
+      "id": "UIC-20261226-1009-023",
+      "status": "open",
+      "validatedAt": "2026-12-26T10:27:26.108Z",
+      "validatedHash": "2568afdd71d3",
+      "validatedMode": "prod"
+    },
+    {
+      "rule": "tap-target-touch",
+      "title": "Stage title info button is 30x30 on touch (same defect as the games suite, also seen online)",
+      "severity": "minor",
+      "category": "a11y",
+      "owner": "frontend",
+      "suite": "multiplayer",
+      "persona": "pair",
+      "where": {
+        "route": "/series-winner",
+        "state": "online 1v1 match, joiner on phone-390",
+        "viewports": [
+          "pairA"
+        ],
+        "selector": "main.page.game-page > div.game-grid > section.stage-col > div.stage-title > button.info-btn"
+      },
+      "current": "Same defect as the games suite's tap-target-touch on /series-winner (GM-series-winner-perfect), also seen online: the stage title's info button is 30x30px on a touch phone.",
+      "expected": "A 44x44px tap area on touch screens.",
+      "evidence": {
+        "checkId": "MP-RESULT-01",
+        "metrics": [
+          {
+            "label": "tap area",
+            "value": "30x30px",
+            "vp": "phone-390"
+          }
+        ],
+        "shots": [
+          "shots/MP-RESULT-01/mp@pairA-host-playing.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/styles/MiniGame.css",
+          "line": 112,
+          "why": ".info-btn is 30x30 with no touch tap area on main"
+        }
+      ],
+      "fix": {
+        "change": [
+          "Add the UI-28 touch block to src/styles/ui.css: under @media (pointer: coarse) give .info-btn (and .modal-close, .btn-sm...) position: relative and a centred ::after of 44x44 (dev commit 4ce16a2b, ui.css lines 113-130 on dev)"
+        ],
+        "reuse": [
+          "dev's UI-28 touch-target block in src/styles/ui.css"
+        ],
+        "build": [],
+        "rules": [
+          "UI-28",
+          "WCAG 2.5.8"
+        ]
+      },
+      "acceptance": {
+        "checks": [
+          {
+            "id": "MP-RESULT-01",
+            "projects": [
+              "mp@pairA"
+            ]
+          }
+        ],
+        "assertions": [],
+        "criteria": [
+          "The tap-target-touch line for div.stage-title > button.info-btn on /series-winner is gone from MP-RESULT-01 on mp@pairA"
+        ]
+      },
+      "fingerprint": "tap-target-touch|/series-winner|main.page.game-page > div.game-grid > section.stage-col > div.stage-title > button.info-btn",
+      "id": "UIC-20261226-1009-024",
+      "status": "open",
+      "validatedAt": "2026-12-26T10:27:26.108Z",
+      "validatedHash": "d6d93cb0ca51",
+      "validatedMode": "prod"
+    }
+  ]
+}
