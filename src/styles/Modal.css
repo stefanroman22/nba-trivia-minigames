@@ -8,7 +8,8 @@
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(0, 0, 0, 0.72); /* no blur: re-blurring the full screen made 84-146 ms frames at 1920x1080, without it all stay under 50 ms */
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(3px);
   display: flex;
   justify-content: center;
   align-items: center;
