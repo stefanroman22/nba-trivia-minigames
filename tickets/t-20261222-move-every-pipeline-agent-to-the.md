@@ -1,7 +1,7 @@
 ---
 id: "t-20261222-move-every-pipeline-agent-to-the"
 title: "Move every pipeline agent to the current models (Opus 5.6, Sonnet 5.6, Fable 5.2)"
-status: "QA"
+status: "Done"
 priority: "P1"
 category: "pipeline"
 difficulty: ""
@@ -14,8 +14,8 @@ branch: "team/move-every-pipeline-agent-to"
 commit: "f4ab8ea8b4461c1b78102e0dc69421bbe683172a"
 model: "sonnet · medium"
 createdAt: "2026-12-22T07:39:09.538Z"
-updatedAt: "2026-12-23T13:03:21.442Z"
-doneAt: ""
+updatedAt: "2026-12-26T10:11:28.730Z"
+doneAt: "2026-12-26T10:11:28.730Z"
 ---
 ## Goal
 Every pipeline agent runs on the current Claude models, matched to its work by the published guidance.

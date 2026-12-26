@@ -6,3 +6,4 @@
 {"at":"2026-12-23T12:52:13.476Z","by":"owner","kind":"decision","text":"","decision":"approved","note":"Ship all three\n\n[Context: said in the report chat on 2026-12-23. The three are the current-models move, the daily-games reload fix and the online-play relay fixes. For this one: ship as it is; he was told that engines on Opus use about twice the tokens of Sonnet.]"}
 {"at":"2026-12-23T13:01:45.764Z","by":"pipeline","kind":"claim","text":"started · sonnet · medium"}
 {"at":"2026-12-23T13:03:21.442Z","by":"pipeline","kind":"ship","text":"✅ on dev (f4ab8ea) — check https://nba-minigames-git-dev-stefanromanpers-5412s-projects.vercel.app","commit":"f4ab8ea8b4461c1b78102e0dc69421bbe683172a","target":"dev"}
+{"at":"2026-12-26T10:11:28.730Z","by":"pipeline","kind":"comment","text":"🚀 in production"}

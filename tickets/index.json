@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T10:11:27.196Z",
+  "updatedAt": "2026-12-26T10:11:28.730Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -569,25 +569,6 @@
       "model": "opus · medium",
       "createdAt": "2026-12-13T01:10:15.388Z",
       "updatedAt": "2026-12-23T15:16:12.696Z",
-      "doneAt": ""
-    },
-    {
-      "id": "t-20261222-move-every-pipeline-agent-to-the",
-      "title": "Move every pipeline agent to the current models (Opus 5.6, Sonnet 5.6, Fable 5.2)",
-      "status": "QA",
-      "priority": "P1",
-      "category": "pipeline",
-      "difficulty": "",
-      "target": "dev",
-      "source": "owner chat 2026-12-22",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/move-every-pipeline-agent-to",
-      "commit": "f4ab8ea8b4461c1b78102e0dc69421bbe683172a",
-      "model": "sonnet · medium",
-      "createdAt": "2026-12-22T07:39:09.538Z",
-      "updatedAt": "2026-12-23T13:03:21.442Z",
       "doneAt": ""
     },
     {
@@ -1368,6 +1349,25 @@
       "createdAt": "2026-12-25T17:44:16.331Z",
       "updatedAt": "2026-12-25T17:44:16.331Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261222-move-every-pipeline-agent-to-the",
+      "title": "Move every pipeline agent to the current models (Opus 5.6, Sonnet 5.6, Fable 5.2)",
+      "status": "Done",
+      "priority": "P1",
+      "category": "pipeline",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-22",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/move-every-pipeline-agent-to",
+      "commit": "f4ab8ea8b4461c1b78102e0dc69421bbe683172a",
+      "model": "sonnet · medium",
+      "createdAt": "2026-12-22T07:39:09.538Z",
+      "updatedAt": "2026-12-26T10:11:28.730Z",
+      "doneAt": "2026-12-26T10:11:28.730Z"
     },
     {
       "id": "t-20261221-marketing-privacy-policy-and-record-of",
