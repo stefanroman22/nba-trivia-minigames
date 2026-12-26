@@ -1,0 +1,19 @@
+{
+  "id": "team-20261226T0906Z-2",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-26T09:06:17.000Z",
+  "finishedAt": "2026-12-26T09:06:29.000Z",
+  "status": "skipped",
+  "summary": "Paused by the owner on 2026-12-25: nothing was picked up.",
+  "counts": {
+    "shipped": 0,
+    "held": 0,
+    "failed": 0,
+    "leftTodo": 4
+  },
+  "items": [],
+  "needsOwner": 23,
+  "url": null,
+  "notes": []
+}
