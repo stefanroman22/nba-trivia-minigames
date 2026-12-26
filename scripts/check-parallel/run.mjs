@@ -36,8 +36,9 @@ function flags(argv, allowed) {
 async function plan(argv) {
   const o = flags(argv, ['scope', 'base', 'last-full']);
   let lanes = LANES, full = true, scope = 'Every check on every screen size.';
-  if (o.scope === 'affected') {
-    const r = spawnSync(process.execPath, ['scripts/release-select/select.mjs', '--json', '--base', o.base || '', ...(o['last-full'] ? ['--last-full', o['last-full']] : [])], { cwd: ROOT, encoding: 'utf8' });
+  if (o.scope === 'affected' && !o.base) scope = 'Every check: this branch has no earlier passed run to compare with.';
+  else if (o.scope === 'affected') {
+    const r = spawnSync(process.execPath, ['scripts/release-select/select.mjs', '--json', '--base', o.base, ...(o['last-full'] ? ['--last-full', o['last-full']] : [])], { cwd: ROOT, encoding: 'utf8' });
     let s = null;
     try { s = JSON.parse(r.stdout.slice(r.stdout.indexOf('{'), r.stdout.lastIndexOf('}') + 1)); } catch { /* not readable: everything */ }
     if (s?.mode === 'small') {
@@ -82,7 +83,7 @@ async function lane(argv) {
       done({ code: code ?? -1, results: dir ? readJson(path.join(path.dirname(dir), 'results.json')) : null });
     });
   });
-  const uiArgs = (only, vp = l.ui.vp) => ['scripts/ui-check/run.mjs', '--suite', l.ui.suites, '--vp', vp, '--only', only.join(','), '--no-skip-blocked', ...(l.ui.perf ? ['--perf', l.ui.perf] : [])];
+  const uiArgs = (only, vp = l.ui.vp) => ['scripts/ui-check/run.mjs', '--suite', l.ui.suites, '--vp', vp, '--only', only.join(','), '--no-skip-blocked', '--skips-ok', ...(l.ui.perf ? ['--perf', l.ui.perf] : [])];
   const args = (kind, only, vp) => (kind === 'logic' ? ['scripts/logic-check/run.mjs', '--only', only.join(',')] : uiArgs(only, vp));
   const total = { passed: 0, skipped: 0, failing: [], flaky: [], infra: null };
   const save = () => {

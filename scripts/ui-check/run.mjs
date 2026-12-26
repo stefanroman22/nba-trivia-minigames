@@ -23,6 +23,8 @@
 // <runDir>/blocked.json and listed in the digest's Coverage gaps as `blocked by LC-… (card …)` (check-core/lib/blocked.mjs).
 // --perf skip | only: leave out the @perf tests, or run nothing else (scripts/check-parallel gives them machines of their
 // own). Default: both, one after the other.
+// --skips-ok: an asked check that skips itself at every asked size is no error (scripts/check-parallel, whose other machines hold
+// the size it runs at, and which counts every listed test itself). Without it such a run exits 2.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -41,7 +43,7 @@ const SUITE_PREFIX = { guest: 'G-', account: 'AC-', games: 'GM-', multiplayer: '
 const SHEET_MAX = 24;
 
 function parseArgs(argv) {
-  const opts = { suite: 'all', vp: 'all', only: null, mode: 'prod', keepStack: false, headed: false, skipSlow: false, ref: null, repo: null, ports: null, skipBlocked: true, perf: null };
+  const opts = { suite: 'all', vp: 'all', only: null, mode: 'prod', keepStack: false, headed: false, skipSlow: false, ref: null, repo: null, ports: null, skipBlocked: true, perf: null, skipsOk: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const val = () => { const v = argv[++i]; if (v === undefined || v.startsWith('--')) throw new Error(`${a} needs a value`); return v; };
@@ -57,6 +59,7 @@ function parseArgs(argv) {
     else if (a === '--skip-slow') opts.skipSlow = true;
     else if (a === '--skip-blocked') opts.skipBlocked = true;
     else if (a === '--no-skip-blocked') opts.skipBlocked = false;
+    else if (a === '--skips-ok') opts.skipsOk = true;
     else if (a === '--perf') { opts.perf = val(); if (!['skip', 'only'].includes(opts.perf)) throw new Error('--perf skip|only'); }
     else if (a === '--stop') opts.stop = true;
     else if (a === '--where') opts.where = true;
@@ -210,6 +213,7 @@ async function main() {
     console.log('  --keep-stack  leave the local stack running after the run');
     console.log('  --skip-slow   leave out tests tagged @slow (real-time waits, e.g. MP-TIMEOUT-01) for quick verify loops');
     console.log('  --perf        skip = without the tests tagged @perf (timing, one worker), only = nothing but those');
+    console.log('  --skips-ok    an asked check that skips itself at every asked size is no error');
     console.log('  --where       print where runs and the stack file live (uicHome) and the latest run directory');
     console.log('  --live [url]  the guest checks tagged @live against the live site (default https://swishquest.com), core vps,');
     console.log('                no stack, no accounts, GET/HEAD only: any other request is aborted / websocket refused and fails the test (live-write)');
@@ -298,7 +302,7 @@ async function main() {
     else {
       if (results.some(isFail)) exit = Math.max(exit, 1);
       // Asked for but never run: a wrong id, or a size that check has no test for. Never a silent pass.
-      const { never, sizes } = notRun(results, { only: opts.only, projects: [...projects, ...mpProjects] });
+      const { never, sizes } = notRun(results, { only: opts.only, projects: [...projects, ...mpProjects], skipsOk: opts.skipsOk });
       for (const s of sizes) console.log(`ui-check: NOT RUN ${s}`);
       if (never.length) { console.error(`ui-check: no test ran for ${never.join(', ')} — a wrong id, or a check without a test at --vp ${opts.vp}`); exit = exit || 2; } // failures (1) keep their own exit: the judges still have to read them
     }

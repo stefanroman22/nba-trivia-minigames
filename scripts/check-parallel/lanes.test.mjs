@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIRST, LANES } from './lanes.mjs';
+import { notRun } from '../ui-check/lib/runner.mjs';
 import { assess, combine, holes, inLane, listTests, markdown, matches, matrixOf, narrowed } from './lib.mjs';
 
 const ui = listTests('ui'), logic = listTests('logic');
@@ -28,6 +29,13 @@ test('every lane has tests, no two share an id, and they fit the 20 machines a f
 
 const t = (id, project = 'guest@phone-390') => ({ id, project, title: `[${id}] it works` });
 const r = (id, status, project) => ({ checkId: id, status, project: t(id, project).project, title: `[${id}] it works`, violations: [] });
+
+test('a check that skips itself at this size is no error for a lane; one without a result is', () => {
+  const results = [{ checkId: 'A', project: 'games@phone-390', status: 'passed' }, { checkId: 'B', project: 'games@phone-390', status: 'skipped' }];
+  const ask = { only: 'A,B,C', projects: ['games@phone-390'] };
+  assert.deepEqual(notRun(results, ask).never, ['B', 'C']);
+  assert.deepEqual(notRun(results, { ...ask, skipsOk: true }).never, ['C']);
+});
 
 test('assess: a missing result, a crash or a nameless failure is never a pass', () => {
   assert.deepEqual(assess([t('A'), t('B')], [r('A', 'passed'), r('B', 'skipped')], 0), { failing: [], passed: 1, skipped: 1, infra: null });
