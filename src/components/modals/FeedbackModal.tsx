@@ -68,6 +68,7 @@ export default function FeedbackModal({ onClose, preset, publicId }: FeedbackMod
   const [sent, setSent] = useState<SentInfo | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
   const errorSeq = useRef(0);
+  const fieldId = useId();
 
   const showError = (message: string) => setError({ id: ++errorSeq.current, message });
 
@@ -145,6 +146,7 @@ export default function FeedbackModal({ onClose, preset, publicId }: FeedbackMod
                     return (
                       <button
                         key={n}
+                        type="button"
                         className="fb-star"
                         role="radio"
                         aria-checked={n === rating}
@@ -165,8 +167,10 @@ export default function FeedbackModal({ onClose, preset, publicId }: FeedbackMod
             )}
 
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <span className="fb-label">{isAppeal ? "YOUR APPEAL" : "WHAT WOULD YOU CHANGE? (OPTIONAL)"}</span>
+              <label className="fb-label" htmlFor={`${fieldId}-message`}>{isAppeal ? "YOUR APPEAL" : "WHAT WOULD YOU CHANGE? (OPTIONAL)"}</label>
               <textarea
+                id={`${fieldId}-message`}
+                name="message"
                 className="modal-textarea"
                 rows={4}
                 value={text}
@@ -179,15 +183,19 @@ export default function FeedbackModal({ onClose, preset, publicId }: FeedbackMod
 
             {!user && (
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <span className="fb-label">EMAIL (OPTIONAL)</span>
+                <label className="fb-label" htmlFor={`${fieldId}-email`}>EMAIL (OPTIONAL)</label>
                 <input
-                  className="modal-textarea"
+                  id={`${fieldId}-email`}
+                  name="email"
+                  className="modal-input"
                   type="email"
+                  autoComplete="email"
+                  inputMode="email"
+                  autoCapitalize="none"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   disabled={sending}
                   placeholder={isAppeal ? "So we can tell you the outcome" : "Only if you'd like a reply"}
-                  style={{ height: 42 }}
                 />
               </div>
             )}

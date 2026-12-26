@@ -80,12 +80,11 @@ Adding a game is a `Game` entry in `src/utils/GameUtils.tsx` — the touchpoints
 ## Rule UI-3: `Navigation`'s `type` prop decides scroll-in-place vs navigate-then-scroll
 
 `src/components/Navigation.tsx` takes `type?: "full" | "back"`. On `"full"` (the landing page) a nav
-link scrolls the current page; on `"back"` (game pages, and `Admin.tsx`) the same click navigates to
-`/#<section>`. Next scrolls to the hash while `src/app/template.tsx`'s enter transform
-(`scale: 0.98`) is still active, so its rect-based scroll lands short. `Landpage.tsx` therefore
-re-runs a layout-based scroll one frame after mount, and `scrollToSection`
-(`src/utils/ScrolllToSection.tsx`) sums `offsetTop` up the `offsetParent` chain minus the target's
-`scrollMarginTop` instead of using `scrollIntoView()`.
+link scrolls the current page; on `"back"` (game pages, legal pages, `Admin.tsx`) the same click navigates
+to `/#<section>`, and the page opens with that section under the header. Both measure with `sectionTop`
+(`src/utils/ScrolllToSection.tsx`): it sums `offsetTop` up the `offsetParent` chain minus the target's
+`scrollMarginTop` (76px: the 64px header + 12), never `scrollIntoView()`, whose rect-based target lands
+short while `src/app/template.tsx`'s enter transform (`scale: 0.98`) runs.
 
 ```tsx
 ❌ WRONG — game page using type="full", so "Games" tries to scroll a section that
@@ -103,19 +102,10 @@ const go = (section: string) => {
 };
 ```
 
-```tsx
-✅ RIGHT — src/views/Landpage.tsx re-scrolls once on mount, overriding Next's transform-skewed hash scroll
-useEffect(() => {
-  const id = window.location.hash.slice(1);
-  if (!id || !document.getElementById(id)) return;
-  const raf = window.requestAnimationFrame(() => scrollToSection(id));
-  return () => window.cancelAnimationFrame(raf);
-}, []);
-```
-
-Any new top-level page must pick `type` explicitly. Exception: the hero's "Browse all games" button
-in `Landpage.tsx` calls `getElementById("games-grid")?.scrollIntoView(...)` directly; it runs long
-after mount so the transform is not an issue, but new code should use `scrollToSection`.
+A page never scrolls itself to `location.hash` in a mount effect: `PageTransitionContext` places every
+page (UI-25). Any new top-level page must pick `type` explicitly. In-page jumps ("Browse all games") call
+`scrollToSection(id)`. Online play has its own layout-based scroll, for boxes that are still swapping and
+gliding: MULTIPLAYER_CONSTRAINTS MP-17.
 
 ## Rule UI-4: One CSS file per page/feature, imported by its owner; the shared layers are imported once, in `layout.tsx`
 
@@ -208,7 +198,8 @@ removed 2026-12-07); don't wire one in.
 `src/components/ModalHost.tsx` is mounted once in `src/app/providers.tsx` and owns the only
 `.modal-backdrop`/`.modal-panel`. `src/context/ModalContext.tsx` exposes `open(kind, payload)` /
 `close()`; `src/components/ui/Modal.tsx` owns backdrop, panel, title bar, close button,
-Escape-to-close, focus trap, focus restore and body-scroll lock, and `ModalHost` wraps it in
+Escape-to-close, focus trap, focus restore and body-scroll lock (counted in `useFocusTrap`, so one modal
+opening another never leaves the page locked), `ModalHost` makes Back close it (UI-25) and wraps it in
 `<AnimatePresence>` keyed by `kind`. A new overlay is a new `ModalKind` plus a branch in
 `ModalHost.tsx` and a presentational component in `src/components/modals/` that only receives
 `onClose` (never its own backdrop). Current kinds: `login`, `feedback`, `leaderboard`,
@@ -264,9 +255,8 @@ showErrorAlert("Finish your current game first.", "Game in progress", "Continue 
 ```
 
 The `.swal2-*` overrides live in `src/styles/LandPage.css` (global via `layout.tsx`) even though the
-alerts fire from non-landing code — edit that file to change the look. Any new `Swal.fire` outside
-`Alerts.tsx` (as `src/utils/GameUtils.tsx` does today) must use the
-same `customClass` names.
+alerts fire from non-landing code — edit that file to change the look. `Swal.fire` is called only in
+`Alerts.tsx` (its `fire` helper lets Back close the alert, UI-25); a new kind of alert is a new helper there.
 
 ## Rule UI-10: `<Button>` is for CTA-weight actions; small inline controls are hand-rolled `<button>`s
 
@@ -312,9 +302,8 @@ is live (rendered by `ModalHost` for `login`) and imports `FontAwesomeIcon` (`fa
 
 ## Rule UI-12: Fixed/sticky chrome uses the existing z-index scale — don't pick an arbitrary number
 
-Observed shell scale, low to high: `.feedback-fab` (`LandPage.css`) `35` < `.nav3` (`Navigation.css`)
-`40` < `.modal-backdrop` (`Modal.css`) `60` < `.drawer-panel` (`Navigation.css`) `70`. A new
-page-level fixed/sticky element slots into this scale. Local stacking inside a card (`.gtile-*` 0–2,
+Observed shell scale, low to high: `.nav3` (`Navigation.css`) `40` < `.modal-backdrop` (`Modal.css`) `60` < `.drawer-panel` (`Navigation.css`) `70`. A new
+page-level fixed/sticky element slots into this scale, and is built as UI-26 says. Local stacking inside a card (`.gtile-*` 0–2,
 `.seg-label` 1, `.feedback-slot` 5 in `MiniGame.css`, `.games-search svg` 1) is a separate concern.
 Existing outliers, not to be copied: `EnvBadge.tsx` `9999` (dev-only badge), the confetti layer in
 `GameResult.tsx` `9998`, `AutoCompleteInput.tsx` dropdown `1000`.
@@ -323,8 +312,8 @@ Existing outliers, not to be copied: `EnvBadge.tsx` `9999` (dev-only badge), the
 ❌ WRONG — an arbitrary high value for a new floating element
 .new-banner { position: fixed; z-index: 999; }
 
-✅ RIGHT — src/styles/LandPage.css, sits below the sticky nav
-.feedback-fab { position: fixed; right: 18px; bottom: 18px; z-index: 35; }
+✅ RIGHT — src/styles/Modal.css, a level of the scale
+.modal-backdrop { position: fixed; inset: 0; z-index: 60; }
 ```
 
 ## Rule UI-13: Reuse the existing breakpoint set — don't invent new pixel values
@@ -332,7 +321,8 @@ Existing outliers, not to be copied: `EnvBadge.tsx` `9999` (dev-only badge), the
 Shell breakpoints: `480px` / `640px` / `900px` (`ui.css` `.hide-xs`/`.hide-sm`/`.hide-md`;
 `LandPage.css` reflows at `640px` and `900px`), `560px` (`Modal.css` bottom-sheet dock), and
 `819px`/`820px` + `1199px`/`1200px` (`MiniGame.css` rail/aside layout; `ui.css` `--stage-max` at
-`819px`). Per-game CSS files add their own (`400`, `480`, `620`, `760`) — that is game territory,
+`819px`). The open friend room (`FriendPlay.css`, MP-17) uses the 1px pair `639px`/`640px` with `1199px`, and
+`max-height: 620px` for short phones. Per-game CSS files add their own (`400`, `480`, `620`, `760`) — that is game territory,
 not a shell precedent.
 
 ```css
@@ -349,9 +339,11 @@ Breakpoints are max-width for the shared utilities and `Navigation.css`; `MiniGa
 ## Rule UI-14: Route-level transitions are owned by `template.tsx` + `PageTransitionContext` — pages don't add their own
 
 `src/app/template.tsx` remounts on every route change and wraps each page in one fade/scale
-(`0.4s easeOut` in, `0.3s easeIn` out). The exit can't be animated by the App Router, so
+(`PageFade`, `src/components/motion/PageFade.tsx`: `0.4s easeOut` in, `0.3s easeIn` out). The footer sits in
+the layout, outside the template, so it wraps itself in the same file's `LayoutFade` and leaves and arrives with the page. The exit can't be animated by the App Router, so
 `navigate()` in `src/context/PageTransitionContext.tsx` sets `leaving`, waits `EXIT_MS = 300` (must
-match the exit duration in `template.tsx`), then `router.push`. The first paint (`hasNavigated`
+match the exit duration in `PageFade`), then `router.push`. Back/Forward plays the enter fade only,
+never an exit fade that would delay it. The first paint (`hasNavigated`
 false) does not animate because it is the LCP. A page must not add a second whole-page
 enter/exit; scroll-triggered motion inside the page (`src/components/motion/Reveal.tsx`) is fine.
 
@@ -363,7 +355,7 @@ const Landpage = () => (
   </motion.div>
 );
 
-✅ RIGHT — src/app/template.tsx owns the one route-level transition
+✅ RIGHT — PageFade (template.tsx, and LayoutFade for the footer) is the one route-level transition
 <motion.div
   initial={hasNavigated ? { opacity: 0, scale: 0.98 } : false}
   animate={leaving
@@ -436,8 +428,11 @@ chips with a `tablist` role) and the `.fb-pill` filter groups in `src/components
 exit fade and then pushes the route (`PageTransitionContext`). The `state` option is accepted for
 source compatibility but ignored — every game resolves from the URL path. `useRouter` from
 `next/navigation` appears only inside `PageTransitionContext.tsx`; elsewhere only read-only
-`usePathname` is used (`MiniGame.tsx`, `MultiplayerContext.tsx`). There is no `next/link` and no
-`react-router` in the app.
+`usePathname` is used (`MiniGame.tsx`, `MultiplayerContext.tsx`, `PageFade.tsx`). There is no `next/link` and no
+`react-router` in the app. A text link to another page of ours is `<AppLink href>`
+(`src/components/AppLink.tsx`; footer, legal pages): a real `<a href>` (crawlable, a modified click opens
+a tab) whose plain click calls `navigate`. A bare `<a href="/…">` is only for `target="_blank"`.
+A link to another site is a plain `<a>` (`LegalLink` picks): our page never fades for a page we do not open.
 
 ```tsx
 ❌ WRONG — bypasses the exit transition and the leaving flag
@@ -452,7 +447,7 @@ navigate(g.urlPath, { state: { id: g.id } });
 ```
 
 Pass hash targets as a plain string (`navigate("/#games-grid")`, as `Navigation.tsx` does). Navigating
-to the current path skips the transition and calls `router.push` directly.
+to the current path skips the transition: it glides to the hash, or to the top without one.
 
 ## Rule UI-18: `src/app/` files are thin server-side wrappers; page logic lives in `src/views/` behind `"use client"`
 
@@ -624,7 +619,8 @@ section opening, a form step, a lobby filling, a chip whose label changes — mu
 new size. Reuse the shared primitives, never hand-roll one:
 
 - **Height:** wrap the changing part in `AutoHeight` (`src/components/motion/AutoHeight.tsx`): it
-  measures the content (ResizeObserver) and animates the box's height, clips only while moving
+  measures the content (ResizeObserver) and animates the box's height (the first size is set at once,
+  without a glide; only a change glides), clips only while moving
   (focus rings and popovers are never cut off at rest), and is instant under reduced motion. Put it
   around the `AnimatePresence` of UI-22, not on the swapped child. Used by the landing profile card
   (Profile / Friends and the Friends sub-tabs), the game page's Multiplayer card and the game `Stage`
@@ -705,6 +701,222 @@ pick-one-of-a-list control is `Select` from `src/components/ui` (`src/components
 
 ---
 
+## Rule UI-25: Back and scroll position — `navHistory` owns browser history
+
+`src/utils/navHistory.ts` is the only code that touches `history` (besides `MiniGame.tsx`'s `?s=` cleanup);
+`PageTransitionContext` opens a page through the router and a `#section` through `navHistory.openHash`.
+What a player gets:
+
+- **Back / Forward return to the exact y** the page was left at (±3px), also after a reload or a return
+  from another site; a new page opens at the top; `/#section` opens with the title under the header. Each
+  history entry has a key in `history.state` with its y (no web storage key: the privacy policy lists those).
+  On arrival the y is set before the first paint and held up to 1.5 s (5 s while the page is still too
+  short), until the player's first input. A list that scrolls inside the page and must come back too carries
+  `data-keep-scroll="<name>"` (the home games grid on phones); a new visit starts it at its top.
+- **No global smooth scroll.** `html { scroll-behavior: smooth }` animates the browser's own restore and
+  breaks it. A glide is explicit: `scrollToSection(id)` / `glideTo(y)`, instant under reduced motion.
+- **Back closes an open window first** and stays on the page. While any window is open there is exactly
+  one extra history entry; closing by hand gives it back, so no dead Back step is left. Every new window
+  registers: `useBackToClose(open, close)` in a component (`ModalHost`, the drawer), or the `fire` helper
+  in `src/utils/Alerts.tsx` for a SweetAlert. A question closed by Back answers "Stay". Menus and dropdowns are
+  not windows; `BanNotice` cannot be closed and does not register.
+
+```tsx
+❌ WRONG — a window Back does not know: Back changes the page behind it
+const [sheet, setSheet] = useState(false);
+
+✅ RIGHT
+const [sheet, setSheet] = useState(false);
+const closeSheet = useCallback(() => setSheet(false), []);
+useBackToClose(sheet, closeSheet);
+```
+
+Never call `Swal.fire` outside `Alerts.tsx`, `history.pushState` / `history.back` in a component, or
+`window.scrollTo` on mount. State machine test: `npm run test:nav-history`.
+
+---
+
+## Rule UI-26: Sticky and translucent chrome never covers or shows through content
+
+- **A sticky element stays in its own row.** In a grid the browser lets a sticky item travel to the end of the whole
+  grid, not of its row, so it slides over what comes next. Put it in a wrapper cell that stretches over exactly the
+  rows it may travel (`align-self: stretch`) and make the child sticky. Reference: `.rail-cell` > `.rail`
+  (`MiniGame.css`). `contain: size` on the cell keeps a long list from making the rows taller, and
+  `height: min(100%, …)` gives the list the rows' height without JavaScript.
+- **The game page's columns.** From 820px up `.game-layout` is the grid and `.game-grid` is `display: contents`; the
+  How to play row (`HowToPlay`, passed as `children`) is a cell in the stage's column, so both its edges are the
+  stage's. Don't line a block up with a column by repeating its widths in margins.
+- **A list that opens on one item shows that item.** The games list and the phone strip bring the open game into view by
+  setting their own scroll position (never the page's), clear of the list's bottom fade, and leave the list alone once the
+  player has scrolled it.
+- **Blur: write `backdrop-filter` alone.** The build adds `-webkit-` itself. With both written by hand and
+  `-webkit-` last, the minifier keeps only that one and Chromium shows no blur at all.
+- **Translucent only with blur.** The default background hides what is behind it; the see-through one goes inside
+  `@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))`. Text behind a bar must not be
+  readable: a blur fades out near its own edge, so a bar's blur sits on a `::before` taller than the bar and clipped back
+  to it (`.nav3::before` in `Navigation.css`). Dimming layers (`.modal-backdrop`, the swal container) need no fallback.
+  An endless animation on the page (the hero glow) pauses while a window is open: every frame of it re-blurs the screen.
+- **No floating buttons.** Feedback lives in the page: "Feedback" in the nav or menu, the "Share feedback" band on home,
+  and "Feedback" in the footer of every page (`FeedbackButton`). All open the same form.
+- **The footer is lower than the screen minus the 64px bar** (504px at 320x568). A taller one pushes the sticky bar out
+  at the end of the page, because the bar's container ends where the footer starts. Compact layout: `SiteFooter.css`.
+
+```css
+❌ WRONG: only the -webkit- line survives the build, and the text behind stays readable
+.nav3 { background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+
+✅ RIGHT: opaque by default, see-through only with blur
+.new-bar { background: var(--bg); }
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .new-bar { background: none; }
+  .new-bar::before { /* taller than the bar, clipped back to it: see .nav3::before */ }
+}
+```
+
+---
+
+## Rule UI-27: Form fields — one design, a real name, the right keyboard
+
+- **One field.** `.field` (`ui/Field`), `.modal-input`, `.modal-textarea` and `.ps-input.is-editing` share one block in
+  `ui.css`: 48px high (a textarea at least), 10px radius, `--line2` border, `--surface2`, brand focus ring. Never restyle a
+  field inline or per page. The game answer row keeps its own size (GAME_DESIGN_CONSTRAINTS Rule 4.8).
+- **At least 16px text under `@media (pointer: coarse)`**, or iOS zooms the page when the field gets focus.
+- **A name.** Visible label: `<label htmlFor>` with a `useId` id. No visible label: `aria-label`. A placeholder is not a name.
+- **Hints.** Every field has a `name`. Email: `type="email"`, `autoComplete="email"`, `inputMode="email"`. Log in id and
+  sign-up username: `autoComplete="username"`. Both: `autoCapitalize="none"`; names and ids also `autoCorrect="off"` and
+  `spellCheck={false}`. Passwords keep `current-password` / `new-password`. Searches: `autoComplete="off"`,
+  `enterKeyHint="search"`. Hints never change what is sent.
+- **Reachable with the keyboard open.** A panel's height is in `dvh`, and its body scrolls to the field and the button.
+- **Text on `--brand`** is `#201005` (6.4:1), never white (2.9:1). White belongs on `--brand-deep`.
+
+```tsx
+❌ WRONG
+<span className="fb-label">EMAIL</span>
+<input className="modal-input" style={{ height: 42 }} />
+
+✅ RIGHT
+<label className="fb-label" htmlFor={`${id}-email`}>EMAIL</label>
+<input id={`${id}-email`} name="email" className="modal-input" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" />
+```
+
+---
+
+## Rule UI-28: Touch targets — every control answers in 44x44 on a touch screen
+
+- A control may look smaller, but under `@media (pointer: coarse)` it takes the tap in a box of at least 44x44. Add its
+  class to the shared list in `ui.css` ("Touch targets"): a centred `::after` grows the area and moves nothing.
+- **Neighbours keep their own 44.** Where the grown boxes would overlap (stars, stacked menu items, footer links), or a
+  parent with `overflow` would clip them, give the control real size in its own stylesheet, also under `pointer: coarse`.
+- Mouse layouts do not change. Links inside a running sentence (Terms, Privacy) are exempt.
+
+```css
+❌ WRONG: bigger for everyone, and the row grows
+.my-close { width: 44px; height: 44px; }
+
+✅ RIGHT: add .my-close to the two selector lists of the "Touch targets" block in ui.css
+```
+
+---
+
+## How a screen looks at every size (owner, 2026-12-25)
+
+Stefan's words: "UI UX needs to be very good, no overlay, no section unshown, no breakage in pages. Perfect alignment."
+UI-30 to UI-37 are that wish as rules (UI-25 to UI-28 above say how the shared parts do it; 29 is free). They hold for every page, window and game. One command
+measures the ones a script can see, on a running app, at the five hand-over sizes (320×568, 390×664, 844×390, 820×1180,
+1366×657):
+
+```bash
+node scripts/ui-check/look.mjs --at /profile,/wordle --url http://localhost:5173 --out <folder for the pictures>
+```
+
+It prints one line per finding, named after the rule in brackets below. The full audit is `scripts/ui-check/run.mjs`.
+
+## Rule UI-30: Nothing is covered, cut, squeezed or spilled, at any size
+
+No part of a control lies under something else, no text lies on other text, content stays inside its card, a box is never
+pressed to almost nothing, a word is never split over two lines, a button's label and a field's hint fit on one line.
+
+```css
+❌ WRONG — the board may shrink to 6 px on a phone held sideways, and the row runs on over the next card
+.arena { flex: 1; min-height: 0; }   .actions { flex-wrap: nowrap; }
+✅ RIGHT — the page grows and scrolls; the row takes a second line
+.arena { flex: 1 0 auto; min-height: 240px; }   .actions { flex-wrap: wrap; }
+```
+
+**Check:** `look.mjs` prints none of `covered-part`, `text-covered`, `text-over-text`, `card-spill`, `squeezed`,
+`word-broken`, `label-wraps`, `line-gap`, `placeholder-cut`, `clipped`, `overflow-x`.
+
+## Rule UI-31: A part that stays put never covers content, and nothing reads through the top bar
+
+A sticky or fixed part (rail, bar, button) leaves room for what scrolls past it, at every scroll position, down to the
+last card. The top bar's background is opaque, or blurred in the production build too: check the built CSS, not the source.
+
+A small floating button counts too: give it a place of its own in the page (UI-26).
+
+**Check:** `look.mjs` scrolls in steps of 80 px (steps of 80% of a screen missed it) and prints no `sticky-cover` and no
+`see-through-bar`.
+
+## Rule UI-32: Moving between pages feels the same everywhere
+
+- A new page starts at its top. Back and Forward return to where the person was (within 3 px, UI-25).
+- Every kind of link (card, menu, footer, brand) plays the same single fade (UI-14, UI-17), with no visible jump.
+- With a window open, Back closes the window and the page behind it stays.
+
+**Check:** `node scripts/ui-check/run.mjs --suite guest --only "G-MOVE-*" --vp all --mode prod`. By hand: scroll the home
+page to the last row, open that game, press Back: the same row is in view.
+
+## Rule UI-33: What the person needs next is on the screen
+
+After a page opens, a window opens, a message appears or a state changes, the next thing to read or press is in view
+without scrolling, below the top bar. Scroll to it only when it is not, and only as far as needed.
+
+**Check:** ui-check `out-of-view` (`G-FORM-01`, `GM-<game>-*`, `MP-LOOK-01`).
+
+## Rule UI-34: Rows line up and sections share their edges
+
+Cards or controls side by side have one top line, one height and one gap, and their titles start at the same height
+whatever the text below them does. The sections of a page share a left and a right edge. A chip or button is never left
+alone on a second row. No empty box; every picture loads and keeps its proportions.
+
+**Check:** `look.mjs` prints none of `row-uneven`, `section-edge`, `chip-orphan`, `empty-section`, `image-broken`,
+`image-squashed`.
+
+## Rule UI-35: Every field can be used with the phone's keyboard open
+
+Text in a field is at least 16 px on touch (less makes an iPhone zoom in), the field has a name for screen readers that is
+not only its hint, account fields carry `autocomplete`, and the field and its button both fit in 390×380.
+
+```tsx
+❌ WRONG  <input className="modal-input" placeholder="Email" />                      {/* 14.5 px, no name, no autocomplete */}
+✅ RIGHT  <input className="modal-input" aria-label="Email" type="email" autoComplete="email" placeholder="Email" />
+```
+
+**Check:** ui-check `field-zoom`, `field-name`, `field-autocomplete` (`G-FORM-01`, `AC-LOOK-01`, `AC-LOOK-02`), at
+`--vp keyboard-390` too.
+
+## Rule UI-36: Everything a finger presses is at least 44×44
+
+The pressable area counts, not the drawing: a small icon may stay small with an `::after` of 44 px around it. A link inside
+a sentence is exempt. Other exceptions are listed with their reason in `scripts/ui-check/lib/touch-exceptions.mjs`; adding
+one is the owner's decision.
+
+**Check:** `look.mjs` prints no `tap-target-touch`.
+
+## Rule UI-37: A change is seen happening, and says what is true now
+
+- New text, results and labels come in over several frames, and a box glides to its new height (`SwapText`, `AutoHeight`).
+- A button whose request runs shows it within 100 ms and ignores a second tap: Download and Remove photo as much as Save.
+- A card never says something runs that has ended (the side card on online results).
+- Text on a coloured button reads at 4.5:1 or more.
+- Points are written one way everywhere: "12,345" (`toLocaleString("en-US")`), whatever the browser's language.
+- A `:hover` look sits in `@media (hover: hover)`: a touch screen keeps `:hover` on what was last tapped, so the button would
+  stay lit. The press itself shows through `whileTap` (`Button`) or `:active`.
+
+**Check:** `node scripts/ui-check/run.mjs --only G-SWAP-01,AC-SWAP-01,AC-BLOCK-04,AC-POINTS-01,AC-LOOK-01,MP-RESULT-02 --vp phone-390,desktop-1366 --mode prod`
+reports no `text-snap`, `height-jump`, `no-busy-state`, `double-submit`, `contrast`, `points-format` or `results`.
+
+---
+
 ## Acceptance checks
 
 Concrete DevTools/console/grep checks a QA agent can run.
@@ -728,7 +940,7 @@ Press Escape: the backdrop must disappear and focus return to the trigger.
 **3. Z-index scale (Rule UI-12).** With a modal open on `/`:
 ```js
 const z = s => { const e = document.querySelector(s); return e && +getComputedStyle(e).zIndex; };
-({ fab: z('.feedback-fab'), nav: z('.nav3'), modal: z('.modal-backdrop') }); // 35, 40, 60
+({ nav: z('.nav3'), modal: z('.modal-backdrop') }); // 40, 60
 ```
 At ≤900px viewport tap the hamburger: `z('.drawer-panel')` → `70`.
 
@@ -816,3 +1028,35 @@ up; near the top it opens below and the chevron turns down. The menu fades in an
 `getComputedStyle(document.querySelector('.sel-menu')).opacity` over a few frames: it climbs from 0
 to 1). Keyboard: Enter opens, typing "19" jumps to 1999, Enter picks it, Escape closes the menu only
 and focus stays on the trigger.
+
+**16. Sticky and translucent chrome (Rule UI-26).** On a game page at 820, 1024 and 844x390, scroll from top to bottom,
+idle, in a game and with a private room open: the `.rail` and `.game-aside` rectangles never intersect. In the
+production build:
+```js
+getComputedStyle(document.querySelector('.nav3'), '::before').backdropFilter; // "blur(16px)", never "none"
+```
+
+**17. Form fields (Rule UI-27).** On a touch viewport, with Log in, Sign up, Feedback or `/profile` > Delete open:
+```js
+[...document.querySelectorAll('.modal-panel input, .modal-panel textarea, .ps-delete input, .field, .fr-stack input')].map(e =>
+  [e.name, e.offsetHeight, getComputedStyle(e).fontSize, e.getAttribute('aria-label') || e.labels[0]?.textContent]);
+```
+Every row: a name, a height of 48 (textarea: more), at least `16px`, and a label. At 390x380 focus each field: it is
+inside the panel, and scrolling the panel reaches the submit button.
+
+**18. Touch targets (Rule UI-28).** On a touch viewport, scroll a control to the middle of the screen, select it as `$0`:
+```js
+(() => { const r = $0.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  return [[-20,-20],[20,-20],[-20,20],[20,20]].every(([a, b]) => $0.contains(document.elementFromPoint(x + a, y + b))); })();
+```
+MUST be `true`, also for its neighbours, and `document.documentElement.scrollWidth` stays `innerWidth`.
+
+**19. Back and scroll position (Rule UI-25).** By real clicks, never `page.goto`. On `/` scroll to a game
+card, note `scrollY`, click it: the game opens at `scrollY` 0. Scroll it to 350, Back: `scrollY` is the noted
+value within 3px. Forward: 350. At 390px also scroll the games grid to its last game, open it, Back: the
+grid is where it was. Then open the leaderboard (and, at ≤900px, the menu) and press Back: the
+window is gone, path and `scrollY` unchanged, and one more Back leaves the page. Open it again, close it with
+the X, then with Escape: ONE Back leaves the page each time. Grep:
+```bash
+grep -rnE "scroll-behavior: smooth|Swal\.fire" src   # only Alerts.tsx
+```

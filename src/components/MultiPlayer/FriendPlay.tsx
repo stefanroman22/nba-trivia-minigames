@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { fadeIn } from "../../motion/variants";
 import CopyIcon from "../motion/CopyIcon";
@@ -11,6 +11,7 @@ import { roomBounds } from "../../utils/roomSizes";
 import { Button } from "../ui";
 import SwapText from "../motion/SwapText";
 import CodeInput from "./CodeInput";
+import PlayerName from "./PlayerName";
 import defaultAvatar from "../../assets/default.png";
 import type { RootState } from "../../store";
 import type { Game } from "../../types/types";
@@ -29,8 +30,10 @@ const swap = {
  * the live lobby (seats, share code, host controls). The host picks the room
  * size and starts the match from the lobby; the match then takes over the stage.
  */
-export default function FriendPlay({ game, blocked = false, onBack, onModeChange }: {
+export default function FriendPlay({ game, blocked = false, collapsed = false, onExpand, onBack, onModeChange }: {
   game: Game; blocked?: boolean; onBack?: () => void;
+  /** The open room shows as its slim overview (the card's head has the Hide button); `onExpand` opens it again. */
+  collapsed?: boolean; onExpand?: () => void;
   /** Told when the card switches between its menu and the code entry (the card's (i) follows it). */
   onModeChange?: (mode: "menu" | "enter") => void;
 }) {
@@ -47,11 +50,15 @@ export default function FriendPlay({ game, blocked = false, onBack, onModeChange
   const bounds = roomBounds(game.id);
   const [size, setSize] = useState(bounds.min);
   useEffect(() => { setSize((s) => Math.min(bounds.max, Math.max(bounds.min, s))); }, [bounds.min, bounds.max]);
-  // Mobile: the open room can collapse to a slim overview so the game stage
-  // stays in view (the toggle is hidden on desktop widths via CSS).
-  const [collapsed, setCollapsed] = useState(false);
   const copyTimer = useRef<number | null>(null);
   const sizeLblId = useId();
+  // Back from the code entry leaves with its screen: the menu's own Back takes over the focus it had.
+  const refocusBack = useRef(false);
+  const menuBackRef = useCallback((el: HTMLButtonElement | null) => {
+    if (!el || !refocusBack.current) return;
+    refocusBack.current = false;
+    if (document.activeElement === document.body) el.focus({ preventScroll: true });
+  }, []);
 
   const lobby = mp.phase === "lobby" ? mp.lobby : null;
   const searching = mp.phase === "searching";
@@ -63,8 +70,8 @@ export default function FriendPlay({ game, blocked = false, onBack, onModeChange
 
   // Leaving the flow (room closed, match started…) resets the card's local state.
   useEffect(() => {
-    if (mp.phase !== "idle") { setMode("menu"); setCode(""); }
-    if (mp.phase !== "lobby") { setCopied(false); setCollapsed(false); }
+    if (mp.phase !== "idle") { setMode("menu"); setCode(""); refocusBack.current = false; }
+    if (mp.phase !== "lobby") setCopied(false);
   }, [mp.phase]);
 
   useEffect(() => () => { if (copyTimer.current) window.clearTimeout(copyTimer.current); }, []);
@@ -99,9 +106,14 @@ export default function FriendPlay({ game, blocked = false, onBack, onModeChange
     );
   } else if (inMatch) {
     key = "inmatch";
+    const friendRoom = mp.roomType === "friend";
     body = (
       <p className="fp-sub">
-        {mp.roomType === "friend" ? "Private match in progress." : "You're in a match."}
+        <SwapText>
+          {mp.phase === "ended" ? "Match ended."
+            : mp.phase === "results" ? (friendRoom ? "Match finished. The room is still open." : "Match finished.")
+              : friendRoom ? "Private match in progress." : "You're in a match."}
+        </SwapText>
       </p>
     );
   } else if (lobby && collapsed) {
@@ -118,7 +130,7 @@ export default function FriendPlay({ game, blocked = false, onBack, onModeChange
         >
           <CopyIcon copied={copied} className="fp-copy-icon" />
         </button>
-        <button className="fp-mini-expand" onClick={() => setCollapsed(false)} aria-label="Expand room details">
+        <button className="fp-mini-expand" onClick={onExpand} aria-label="Expand room details">
           <span className="fp-mini-meta tnum"><SwapText>{`${lobby.members.length}/${lobby.capacity}`}</SwapText></span>
           <span className={`fp-dot${lobby.members.every((m) => m.online) ? "" : " is-off"}`} />
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
@@ -142,10 +154,6 @@ export default function FriendPlay({ game, blocked = false, onBack, onModeChange
     key = "lobby";
     body = (
       <>
-        <button className="fp-toggle" onClick={() => setCollapsed(true)} aria-label="Collapse room details">
-          Hide
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M18 15l-6-6-6 6" /></svg>
-        </button>
         <div className="fp-code-row" aria-label="Room code">
           <div className="fp-tiles">
             {String(lobby.code).split("").map((d, i) => (
@@ -182,11 +190,13 @@ export default function FriendPlay({ game, blocked = false, onBack, onModeChange
                 />
                 <span className="fp-seat-col">
                   <span className="fp-seat-name" title={`${m.username} #${m.id}`}>
-                    {m.username}{isMe ? " (you)" : ""}
+                    <PlayerName name={m.username} />{isMe ? " (you)" : ""}
                   </span>
-                  <span className="fp-seat-id tnum">#{m.id}</span>
+                  <span className="fp-seat-sub">
+                    <span className="fp-seat-id tnum">#{m.id}</span>
+                    {m.isHost && <span className="fp-host-chip">HOST</span>}
+                  </span>
                 </span>
-                {m.isHost && <span className="fp-host-chip">HOST</span>}
                 <span className={`fp-dot${m.online ? "" : " is-off"}`} aria-label={m.online ? "Online" : "Reconnecting"} />
               </motion.div>
             );
@@ -297,20 +307,24 @@ export default function FriendPlay({ game, blocked = false, onBack, onModeChange
 
   // One back control for the whole flow, stepping back a single screen at a
   // time: the code entry returns to the menu, the menu leaves the friend flow.
-  // A live lobby has no "previous screen" — you leave it, you don't go back.
-  const goBack = mode === "enter"
-    ? () => { setMode("menu"); setCode(""); resetFriendJoinError(); }
-    : onBack;
+  // A live lobby or match has no "previous screen" — you leave it, you don't go back.
+  const goBack = key === "enter"
+    ? (e: MouseEvent<HTMLButtonElement>) => {
+      refocusBack.current = document.activeElement === e.currentTarget;
+      setMode("menu"); setCode(""); resetFriendJoinError();
+    }
+    : key === "menu" || key === "login" ? onBack : undefined;
 
   return (
     <div className="fp">
-      {goBack && !lobby && (
-        <button className="mp-back" aria-label="Back" onClick={goBack}>
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
-        </button>
-      )}
       <AnimatePresence mode="wait">
-        <motion.div key={key} {...swap} className="fp-body">
+        <motion.div key={key} {...swap} className={`fp-body${key === "lobby" ? " fp-body--lobby" : ""}`}>
+          {/* Part of its screen, so it leaves and enters with it and never shifts the one fading out. */}
+          {goBack && (
+            <button ref={key === "menu" ? menuBackRef : undefined} className="mp-back" aria-label="Back" onClick={goBack}>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+            </button>
+          )}
           {body}
         </motion.div>
       </AnimatePresence>

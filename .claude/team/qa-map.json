@@ -156,7 +156,8 @@
   },
   "src/components/MultiPlayer/**": {
     "routes": [
-      "/"
+      "/",
+      "/wordle"
     ]
   },
   "src/styles/**": {
@@ -208,6 +209,78 @@
   "src/components/admin/**": {
     "routes": [
       "/admin"
+    ]
+  },
+  "src/components/LegalPage.tsx": {
+    "routes": [
+      "/privacy",
+      "/terms",
+      "/credits"
+    ]
+  },
+  "src/styles/LegalTable.css": {
+    "routes": [
+      "/privacy",
+      "/terms",
+      "/credits"
+    ]
+  },
+  "src/components/Navigation.tsx": {
+    "routes": [
+      "/",
+      "/privacy",
+      "/wordle"
+    ]
+  },
+  "src/styles/Navigation.css": {
+    "routes": [
+      "/",
+      "/privacy",
+      "/wordle"
+    ]
+  },
+  "src/components/SiteFooter.tsx": {
+    "routes": [
+      "/",
+      "/privacy",
+      "/wordle"
+    ]
+  },
+  "src/styles/SiteFooter.css": {
+    "routes": [
+      "/",
+      "/privacy",
+      "/wordle"
+    ]
+  },
+  "src/views/ProfileSettings.tsx": {
+    "routes": [
+      "/profile"
+    ]
+  },
+  "src/styles/ProfileSettings.css": {
+    "routes": [
+      "/profile"
+    ]
+  },
+  "src/styles/Multiplayer.css": {
+    "routes": [
+      "/wordle"
+    ]
+  },
+  "src/styles/FriendPlay.css": {
+    "routes": [
+      "/wordle"
+    ]
+  },
+  "src/components/HowToPlay.tsx": {
+    "routes": [
+      "/wordle"
+    ]
+  },
+  "src/components/DifficultySwitch.tsx": {
+    "routes": [
+      "/wordle"
     ]
   }
 }

@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useNavigate } from '../../hooks/useNavigate';
 import { useDispatch } from 'react-redux';
-import { games, visibleGames, railBackground } from '../../utils/GameUtils';
+import { games, playableGames, visibleGames, railBackground } from '../../utils/GameUtils';
 import Navigation from '../../components/Navigation';
 import { useModal } from '../../context/ModalContext';
 import { useMultiplayer } from '../../context/MultiplayerContext';
@@ -22,8 +22,6 @@ import { showErrorAlert } from '../../utils/Alerts';
 import type { Difficulty, Game, GameData } from '../../types/types';
 import type { AnswerReview } from '../../types/review';
 import { reviewRounds } from '../../utils/reviewRounds';
-import { roundsShareText, type RoundMark } from '../../utils/shareResult';
-import { useShareButton } from '../../hooks/useShareButton';
 import { apiFetch, getAccessToken } from '../../utils/Api';
 import { addGuestPoints } from '../../utils/guestPoints';
 import { recordGuestStreak } from '../../utils/guestStreak';
@@ -49,6 +47,7 @@ import { FOCUSABLE } from '../../hooks/useFocusTrap';
 import { fadeIn, reducedFade, swap } from "../../motion/variants";
 import { useReducedMotionSafe } from "../../hooks/useReducedMotionSafe";
 import { preloadable, whenIdle } from "../../utils/preloadable";
+import { bringIntoView } from "../../utils/bringIntoView";
 import AdSlot from "../../components/ads/AdSlot";
 import "../../styles/MiniGame.css";
 
@@ -73,23 +72,6 @@ const TEXT_FIELD = "input, textarea, select, [contenteditable]";
 // How long Play waits for a daily game's played-today check before it shows anyway (the server still
 // enforces the lock on the start request).
 const DAILY_STATUS_WAIT_MS = 4000;
-
-/** The spoiler-free Share result text of a game that ends on the full-screen result (Series Winner,
- *  Name the Club, Guess the Award Winner): one verdict per round read from its review, never a name. Undefined
- *  for every other game (the in-place games share from their own ScorePanel). */
-function resultShareText(review: AnswerReview | undefined): string | undefined {
-  if (!review) return undefined;
-  const mark = (right: boolean): RoundMark => (right ? "hit" : "miss");
-  switch (review.game) {
-    case "series-winner":
-      return roundsShareText({ game: review.game, marks: review.rounds.map((r) => mark(r.pick !== null && r.pick === r.winner)) });
-    case "name-logo":
-    case "guess-mvps":
-      return roundsShareText({ game: review.game, marks: review.rounds.map((r) => mark(r.pick !== null && r.correct)) });
-    default:
-      return undefined;
-  }
-}
 
 /** The saved unfinished board to resume for a daily-status answer: only on a locked day, and only for the
  *  `day` the server named (loading with that day also drops a board saved on another day). */
@@ -189,13 +171,7 @@ function MiniGame({ children }: { children?: ReactNode }) {
   // The guesses the running daily board starts from: a resumed run's saved ones, else none.
   const [runGuesses, setRunGuesses] = useState<string[]>([]);
   const mountedRef = useRef(false);
-  // Desktop rail: matched to the stage's actual rendered height (which varies
-  // by game and by phase) so the "all games" list is as tall as the game
-  // container instead of shrinking to its own content or a fixed cap.
   const stageColRef = useRef<HTMLElement | null>(null);
-  // Written straight onto the rail (no re-render): the stage's height now glides (Rule 3.2), so this
-  // fires every frame of a resize, and a state update would re-render the whole game each frame.
-  const railRef = useRef<HTMLElement | null>(null);
 
   // Mobile game strip: keep the horizontal position the player left it at across game switches
   // (each switch mounts a fresh page), instead of jumping back to the first chip. Before paint, so
@@ -215,6 +191,32 @@ function MiniGame({ children }: { children?: ReactNode }) {
       const box = strip.getBoundingClientRect();
       if (a.left < box.left || a.right > box.right) strip.scrollLeft += a.left - box.left - 16;
     }
+  }, [gameId]);
+  // Desktop games list: the open game is in view, clear of the bottom fade (the list's padding-bottom): centred
+  // on load and on a game change, then moved only as far as needed while the list's height glides with the stage. Only the list scrolls, never
+  // the page, and once the player has scrolled it (its position is not the one left here) it stays theirs.
+  const railListRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const list = railListRef.current;
+    const active = list?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!list || !active) return;
+    const fade = parseFloat(getComputedStyle(list).paddingBottom);
+    let left = list.scrollTop;
+    const showActive = (center: boolean) => {
+      if (Math.abs(list.scrollTop - Math.min(left, list.scrollHeight - list.clientHeight)) > 1) return;
+      const top = active.offsetTop - list.offsetTop;
+      const room = list.clientHeight - fade;
+      const bottom = top + active.offsetHeight;
+      if (top < list.scrollTop || bottom > list.scrollTop + room) {
+        if (center) list.scrollTop = top - (room - active.offsetHeight) / 2;
+        else list.scrollTop = top < list.scrollTop ? top : bottom - room;
+      }
+      left = list.scrollTop;
+    };
+    showActive(true);
+    const ro = new ResizeObserver(() => showActive(false));
+    ro.observe(list);
+    return () => ro.disconnect();
   }, [gameId]);
   const saveRailStrip = () => {
     try {
@@ -268,16 +270,6 @@ function MiniGame({ children }: { children?: ReactNode }) {
     preloadOnline();
   }), [gameId]);
 
-  useEffect(() => {
-    const el = stageColRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([entry]) => {
-      railRef.current?.style.setProperty("height", `min(${entry.contentRect.height}px, calc(100dvh - 104px))`);
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
   // An online match takes over the whole stage area. A friend-room lobby does
   // NOT — the stage stays idle (with Play disabled) while the room card waits.
   const inLobby = mp.phase === "lobby";
@@ -313,6 +305,9 @@ function MiniGame({ children }: { children?: ReactNode }) {
     const runId = runIdRef.current;
     startingRef.current = runId;
     setRunKey(runId);
+    // The loader plays on the stage: bring it up when the page is scrolled past it (Play again under a tall board,
+    // Rule 4.9). The board brings itself into view when it mounts (GameFrame).
+    requestAnimationFrame(() => { if (stageColRef.current) bringIntoView(stageColRef.current); });
     runDayRef.current = undefined;
     setRunDay(undefined);
     runDifficultyRef.current = undefined;
@@ -375,6 +370,19 @@ function MiniGame({ children }: { children?: ReactNode }) {
     }
   };
 
+  // Back on the idle card (Close game, mid-game or after the end): the game may have run below the fold.
+  const glideToIdle = () => {
+    // After the layout settles, so the check sees the idle stage.
+    requestAnimationFrame(() => {
+      const el = stageColRef.current;
+      if (!el || !mountedRef.current) return;
+      const r = el.getBoundingClientRect();
+      if (r.top >= 0 && r.bottom <= window.innerHeight) return;
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: reduce ? "instant" : "smooth" });
+    });
+  };
+
   const handleRestart = async () => {
     setGameStarted(false);
     setGameData([]);
@@ -382,16 +390,7 @@ function MiniGame({ children }: { children?: ReactNode }) {
     setShowResult(false);
     setEndedInPlace(false);
     setReview(undefined);
-    // On a phone the game ran below the fold: once it closes and the stage is idle again, glide back up
-    // if the stage is not fully in view (after the layout settles, so the check sees the idle stage).
-    requestAnimationFrame(() => {
-      const el = stageColRef.current;
-      if (!el || !mountedRef.current) return;
-      const r = el.getBoundingClientRect();
-      if (r.top >= 0 && r.bottom <= window.innerHeight) return;
-      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
-    });
+    glideToIdle();
   };
 
   const handleExit = () => {
@@ -403,6 +402,7 @@ function MiniGame({ children }: { children?: ReactNode }) {
     setScore(0);
     setEndedInPlace(false);
     setReview(undefined);
+    glideToIdle();
   };
 
   useEffect(() => {
@@ -553,8 +553,9 @@ function MiniGame({ children }: { children?: ReactNode }) {
   const dailyPending = isDailyLockGame(gameId) && dailyStatus === undefined;
 
   // A daily run in progress (its play is already recorded; the board is saved after each guess and can be
-  // finished today): every way out asks first (Close game below, and useRoomGuard's confirmLeave behind
-  // the Back arrow, the logo and the Games link) and the browser warns before a reload or closing the tab.
+  // finished today): Close game below, and useRoomGuard's confirmLeave behind the Back arrow, the logo and
+  // the Games link, ask first, and the browser warns before a reload or closing the tab. The footer links and
+  // the browser's Back do not ask: the saved board stays, so nothing is lost.
   const dailyRunGame = isDailyLockGame(gameId) && (stage === "loading" || stage === "playing") && !endedInPlace ? gameId : null;
   useEffect(() => {
     if (!dailyRunGame) return;
@@ -585,10 +586,6 @@ function MiniGame({ children }: { children?: ReactNode }) {
   const reportRounds = reviewRounds(review);
   const reportable = !!game && reportRounds.length > 0;
   const openReport = () => { if (game) open("reportQuestion", { game: game.id, rounds: reportRounds }); };
-  // Share result on the full-screen result: this page is the solo path (an online match ends in OnlineMatch).
-  const { shareLabel, share } = useShareButton();
-  const shareText = resultShareText(review);
-  const onShareResult = shareText ? () => share(shareText) : undefined;
 
   const pays = levelPoints(game, difficulty);
   const renderStage = () => {
@@ -596,9 +593,12 @@ function MiniGame({ children }: { children?: ReactNode }) {
       case "idle":
         return (
           <div className="idle">
+            {/* Two groups, one under the other; side by side on a phone held sideways (MiniGame.css), so Play is
+                on the first screen at every size (Rule 2.1). */}
+            <div className="idle-about">
             <div className="idle-thumb" style={{ backgroundImage: game?.backgroundImage }} />
             <div className="idle-head">
-              <p className="font-display" style={{ fontSize: 23, margin: 0 }}>{game?.name}</p>
+              <p className="idle-name font-display">{game?.name}</p>
               <p style={{ fontSize: 14, color: "var(--muted)", lineHeight: 1.5 }}>{game?.description}</p>
             </div>
             <div className="idle-chips">
@@ -607,6 +607,8 @@ function MiniGame({ children }: { children?: ReactNode }) {
                 <Chip>up to <span className="tnum" style={{ color: "var(--brand)", fontWeight: 700, marginLeft: 4 }}>{game?.maxPoints.toLocaleString("en-US")}</span> pts</Chip>
               )}
             </div>
+            </div>
+            <div className="idle-go">
             {/* The shell's difficulty switch (Rule 2.1): only a game that declares difficulties gets it
                 (omitted otherwise, Rule 4.2a). A friend room, a locked daily game, or one whose lock
                 check is still pending has no Play to pick for, so it fades out there and the stage's
@@ -664,6 +666,7 @@ function MiniGame({ children }: { children?: ReactNode }) {
                   )}
                 </motion.div>
               </AnimatePresence>
+            </div>
             </div>
           </div>
         );
@@ -730,7 +733,7 @@ function MiniGame({ children }: { children?: ReactNode }) {
         );
       case "result":
         // Wordle and Contexto are once per day: Play again would only hit the daily lock, so their result offers Close game alone.
-        return <GameResult score={score} maxPoints={runMaxPoints} onPlayAgain={isDailyLockGame(gameId) ? undefined : handleStart} onClose={handleRestart} onReport={reportable ? openReport : undefined} onShare={onShareResult} shareLabel={shareLabel} />;
+        return <GameResult score={score} maxPoints={runMaxPoints} onPlayAgain={isDailyLockGame(gameId) ? undefined : handleStart} onClose={handleRestart} onReport={reportable ? openReport : undefined} />;
     }
   };
 
@@ -739,7 +742,9 @@ function MiniGame({ children }: { children?: ReactNode }) {
       <Navigation type="back" />
 
       <main className="page game-page">
-        {/* is-room: a private room is open (MiniGame.css) */}
+        {/* .game-layout is the grid from 820px up (.game-grid is display: contents there), so the How to play
+            row (children) sits in the stage's own column. is-room: a private room is open (MiniGame.css) */}
+        <div className="game-layout">
         <div ref={gridRef} className={`game-grid${inLobby ? " is-room" : ""}`}>
           {/* Mobile game strip */}
           <div className="rail-strip" ref={railStripRef} onScroll={saveRailStrip}>
@@ -756,10 +761,11 @@ function MiniGame({ children }: { children?: ReactNode }) {
             ))}
           </div>
 
-          {/* Desktop rail */}
-          <aside className="rail" aria-label="All games" ref={railRef}>
-            <div className="rail-head"><span>ALL GAMES</span><span>{visibleGames.length}</span></div>
-            <div className="rail-list">
+          {/* Desktop rail: sticky inside its own cell, which ends where the stage's rows end */}
+          <div className="rail-cell">
+          <aside className="rail" aria-label="All games">
+            <div className="rail-head"><span>ALL GAMES</span><span>{playableGames.length}</span></div>
+            <div className="rail-list" ref={railListRef}>
               {visibleGames.map((g) => (
                 <button
                   key={g.id}
@@ -781,6 +787,7 @@ function MiniGame({ children }: { children?: ReactNode }) {
               ))}
             </div>
           </aside>
+          </div>
 
           {/* Center stage */}
           <section className="stage-col" ref={stageColRef}>
@@ -817,10 +824,11 @@ function MiniGame({ children }: { children?: ReactNode }) {
             <MultiplayerPanel game={game} soloInProgress={soloInProgress} />
           </aside>
         </div>
+        {children}
+        </div>
         {/* Ad slot (renders nothing while ads are off), RULE 10.1: below the whole game area (stage with its
             end-of-game panel, rail, Multiplayer card), never inside the stage; AdSlot owns the 150 px clearance. */}
         <AdSlot placement="game" />
-        {children}
       </main>
     </div>
   );

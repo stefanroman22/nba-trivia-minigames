@@ -26,6 +26,7 @@ const adapter = {
   online: false,
   lives: null,
   timerMs: TIMER_MS,
+  next: [{ selector: '#guess', what: 'the answer button' }],
   pointsPerCorrect: 10,
   scenarios: { perfect: 'fixture', wrong: 'fixture', partial: 'fixture', timeout: true, giveup: true, 'daily-lock': 'fixture' },
   async answer(page) {

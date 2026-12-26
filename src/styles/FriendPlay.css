@@ -1,5 +1,5 @@
 /* ===== Play with a friend — private room card (aside) ===== */
-.fp { width: 100%; display: flex; flex-direction: column; gap: 10px; }
+.fp { width: 100%; }
 .fp-body { display: flex; flex-direction: column; gap: 11px; }
 .fp-body > .btn { align-self: center; }
 .fp-sub { font-size: 13px; color: var(--muted); line-height: 1.5; }
@@ -42,7 +42,8 @@
   cursor: pointer;
   transition: all 0.2s ease;
 }
-.fp-copy:hover { color: var(--brand); border-color: var(--brand); }
+@media (hover: hover) { .fp-copy:hover { color: var(--brand); border-color: var(--brand); } }
+.fp-copy:active { color: var(--brand); border-color: var(--brand); }
 .fp-copy.is-copied { color: var(--good); border-color: var(--good); background: var(--good-soft); }
 /* SwapText's wrapper around the copy/check icon: hug the SVG (no inline line box). */
 .fp-copy-icon svg { display: block; }
@@ -76,11 +77,13 @@
 .fp-seat.is-empty { border-style: dashed; background: transparent; color: var(--muted); }
 .fp-seat-av { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; flex: none; border: 1.5px solid var(--brand); }
 .fp-seat-col { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.fp-seat-name { font-size: 13px; font-weight: 700; color: var(--text); min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp-seat-name { font-size: 13px; font-weight: 700; color: var(--text); min-width: 0; max-width: 100%; line-height: 1.2; overflow-wrap: anywhere; }
+/* The #id and HOST under the name: the name has the seat's width to itself. */
+.fp-seat-sub { display: flex; align-items: center; gap: 6px; min-height: 14px; }
 .fp-host-chip {
   flex: none;
   font-size: 9px; font-weight: 700; letter-spacing: 0.6px;
-  padding: 2px 7px; border-radius: 999px;
+  padding: 0 7px; line-height: 14px; border-radius: 999px;
   background: var(--brand-soft); color: var(--brand);
 }
 .fp-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); margin-left: auto; flex: none; transition: background 0.3s ease; }
@@ -113,15 +116,16 @@
 .fp-meta > .fp-size { justify-self: end; }
 
 /* ---- Mobile collapse: slim overview keeps the game stage in view ----
-   The toggle only exists below the desktop 3-column layout; on desktop the
-   card lives in the sidebar and never needs to shrink. */
+   The toggle sits in the card's head row (MultiplayerPanel) and only exists below
+   the desktop 3-column layout; on desktop the card lives in the sidebar and never
+   needs to shrink. */
 .fp-toggle {
-  align-self: flex-end;
+  flex: none;
   display: none;
   align-items: center;
   gap: 5px;
-  margin-bottom: -4px;
-  padding: 3px 8px;
+  height: 25px;
+  padding: 0 8px;
   border: 1px solid var(--line2);
   border-radius: 999px;
   background: none;
@@ -131,7 +135,8 @@
   font-family: inherit;
   cursor: pointer;
 }
-.fp-toggle:hover { color: var(--text); border-color: var(--line); }
+@media (hover: hover) { .fp-toggle:hover { color: var(--text); border-color: var(--line); } }
+.fp-toggle:active { color: var(--text); border-color: var(--line); }
 /* Collapsed room bar: code + copy on the left, then a button (the rest of the bar) that expands. */
 .fp-mini {
   display: flex;
@@ -146,7 +151,8 @@
   font-size: 12.5px;
   transition: border-color 0.2s ease;
 }
-.fp-mini:hover { border-color: var(--brand); }
+@media (hover: hover) { .fp-mini:hover { border-color: var(--brand); } }
+.fp-mini:active { border-color: var(--brand); }
 .fp-mini-code { font-weight: 800; font-size: 14px; color: var(--brand); letter-spacing: 1px; }
 .fp-mini-copy {
   width: 30px; height: 30px; flex: none;
@@ -154,7 +160,8 @@
   border: 0; border-radius: 8px; background: transparent; color: var(--muted);
   cursor: pointer; transition: color 0.2s ease, background 0.2s ease;
 }
-.fp-mini-copy:hover { color: var(--brand); background: var(--surface3); }
+@media (hover: hover) { .fp-mini-copy:hover { color: var(--brand); background: var(--surface3); } }
+.fp-mini-copy:active { color: var(--brand); background: var(--surface3); }
 .fp-mini-copy.is-copied { color: var(--good); }
 .fp-mini-expand {
   flex: 1; min-width: 0;
@@ -178,17 +185,81 @@
   padding: 0; cursor: pointer;
   transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease, opacity 0.18s ease;
 }
-/* A finger-sized hit area around the compact box (phones), without growing the row. */
+/* A larger hit area around the compact box, without growing the row (44px on touch, below). */
 .fp-size-btn::after { content: ""; position: absolute; inset: -5px; }
 .fp-size-btn svg { display: block; }
-.fp-size-btn:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); }
+@media (hover: hover) { .fp-size-btn:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); } }
+.fp-size-btn:active:not(:disabled) { border-color: var(--brand); color: var(--brand); }
 .fp-size-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .fp-size-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 .fp-size-num { min-width: 1.6ch; text-align: center; font-size: 14px; font-weight: 800; line-height: 1; color: var(--text); }
 .fp-body > .fp-size { align-self: flex-end; }
 /* Menu: the stepper shares the back arrow's row (centred on it) instead of adding a row of its
-   own — the card stays as short as before on phones. 36px = the arrow's 24px + the .fp gap of 10px
+   own — the card stays as short as before on phones. 37px = the arrow's 24px + the .fp-body gap of 11px
    + half the 4px the stepper is taller. */
-.fp > .mp-back + .fp-body > .fp-size:first-child { margin-top: -36px; }
+.fp-body > .mp-back + .fp-size { margin-top: -37px; }
 .fp-start-reason { margin: -2px 0 0; text-align: center; font-size: 12px; }
 .fp .fp-start-reason + .btn-ghost { align-self: center; }
+
+/* ---- The open room fits the screen below the desktop layout (MP-17) ---- */
+/* Short phones (320x568 has 504px under the nav): tighter gaps and low seats, so a room of four fits.
+   At least 8px stays between buttons that sit above each other. */
+@media (max-width: 639px) and (max-height: 620px) {
+  .aside-card.mp-panel { padding: 14px 16px; gap: 10px; }
+  .fp-body--lobby { gap: 8px; }
+  .fp-body--lobby > .fp-sub { font-size: 12px; }
+  .fp-body--lobby .fp-tile, .fp-body--lobby .fp-copy { height: 42px; }
+  .fp-seats { gap: 6px; }
+  .fp-seat { padding: 3px 10px; }
+  .fp-seat-col { gap: 0; }
+  .fp-seat-name { font-size: 12.5px; }
+}
+/* Wide, but the card still sits under the game (landscape phones, tablets): two columns. Left the code, its
+   hint, the game and size, then the actions in one row (Start game, Change game, Close room) with the reason
+   under it; right the seats, centred against them. DOM order is untouched, so tabbing still runs top to bottom. */
+@media (min-width: 640px) and (max-width: 1199px) {
+  .fp-body--lobby {
+    display: grid;
+    grid-template-columns: minmax(92px, 1fr) minmax(106px, 1fr) minmax(100px, 1fr) minmax(0, 3.2fr);
+    gap: 11px 8px;
+    align-items: center;
+  }
+  .fp-body--lobby > * { grid-column: 1 / 4; }
+  .fp-body--lobby > .fp-seats { grid-column: 4; grid-row: 1 / span 5; margin-left: 14px; }
+  .fp-body--lobby > .fp-actions--row { display: contents; }
+  .fp-body--lobby > .fp-actions--row > .btn { grid-row: 4; }
+  .fp-body--lobby > .fp-actions--row ~ .fp-start-reason { grid-row: 5; }
+  .fp-body--lobby > .fp-actions--row ~ .btn-ghost { grid-row: 4; grid-column: 3; padding: 0 10px; font-size: 12.5px; }
+  /* A guest has one action, Leave room: under the reason, centred. */
+  .fp-body--lobby > .btn-ghost { justify-self: center; }
+  .fp-body--lobby > .fp-actions--row ~ .btn-ghost { justify-self: stretch; }
+}
+
+/* The two choice buttons share the row equally: about 122px each at 320 and in the desktop aside. Their longest
+   label, "Play with a friend", fits inside that without .btn's letter-spacing and with 6px at the sides. */
+.mp-panel .mp-row > .btn { padding: 0 6px; letter-spacing: 0; }
+
+/* ---- Touch: 44px tap areas in the Multiplayer card, same looks (MP-19) ----
+   An invisible ::after (measured from inside the 1px border) grows each control into free space around it. */
+@media (pointer: coarse) {
+  .mp-panel .btn, .mp-panel .info-btn, .mp-panel .mp-back, .fp-toggle, .fp-copy { position: relative; }
+  .mp-panel .btn-sm::after, .mp-panel .info-btn::after, .mp-panel .mp-back::after, .fp-toggle::after, .fp-copy::after {
+    /* The inset alone sets the area: ui.css (UI-28) also gives .btn-sm and .info-btn a size and a shift. */
+    content: ""; position: absolute; width: auto; height: auto; transform: none;
+  }
+  .mp-panel .btn-sm::after { inset: -4px -1px; }              /* 38 -> 44: 3px above and below */
+  .mp-panel .mp-back::after { inset: -11px; }                 /* 24 -> 44 */
+  .fp-copy::after { inset: -2px; }                            /* 42 -> 44 wide */
+  .fp-size-btn::after { inset: -9px; }                        /* 28 -> 44: 8px on every side */
+  /* The head row's two grow up into the card's padding, not down: the menu's stepper reaches up to them. */
+  .mp-panel .info-btn::after { inset: -15px -8px -1px; }      /* 30 -> 44 */
+  .fp-toggle::after { inset: -17.5px -1px -3.5px; }           /* 25 -> 44 */
+  /* Collapsed room: the slim bar itself is 44px inside its border. */
+  .fp-mini { height: 46px; padding-block: 0; }
+  .fp-mini-copy { width: 44px; height: 44px; margin-left: -7px; }
+  .fp-mini-expand { align-self: stretch; }
+}
+/* The stepper's 8px and the button row's 3px don't fit in the short phones' 8px gap: 3px more there. */
+@media (pointer: coarse) and (max-width: 639px) and (max-height: 620px) {
+  .fp-body--lobby > .fp-meta { margin-bottom: 3px; }
+}

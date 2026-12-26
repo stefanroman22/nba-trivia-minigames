@@ -72,7 +72,8 @@ test('[MP-RESULT-02] a draw: a Tic-Tac-Toe duel filled without a line ends "Draw
   // A friend room never credits points: Logic Check's LC-ROOMS-08 (spec §5 no-overlap).
   await layoutBoth(pair);
   await shotBoth(pair, 'draw');
-  await reviewRoundTrip(pair.host, TTT_SCORES.draw);
-  await reviewRoundTrip(pair.joiner, TTT_SCORES.draw);
+  const longest = [{ selector: '.modal-panel .ttt-cell-name', text: 'Shai Gilgeous-Alexander' }];
+  await reviewRoundTrip(pair.host, TTT_SCORES.draw, { longest });
+  await reviewRoundTrip(pair.joiner, TTT_SCORES.draw, { longest });
   await finishBoth(pair);
 });

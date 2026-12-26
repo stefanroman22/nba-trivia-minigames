@@ -163,6 +163,8 @@ export interface MpState {
   proposal: Proposal | null;
   ended: { reason: string; message: string } | null;
   notice: Notice | null;
+  /** Why the match just ended ("The host ended the match."), until the FRIEND_LOBBY behind it opens the room. */
+  stopped: string | null;
   /** The current round failed to load (relay roundDataError), while in "intro": OnlineMatch shows it with
    *  an exit. Cleared by the next round (ROUND_DATA / MATCH_RESTART) and by any new room state. */
   error: string | null;
@@ -173,7 +175,7 @@ const initial: MpState = {
   queueInfo: null, opponents: [], oppStatus: {}, lobby: null, friendPending: null,
   friendJoinError: null, gameData: null, turnState: null, introElapsed: false, yourScore: null, review: null,
   opponentScore: null, standings: null, outcome: null, proposal: null, ended: null,
-  notice: null, error: null,
+  notice: null, stopped: null, error: null,
 };
 
 interface LobbySnapshot {
@@ -335,14 +337,16 @@ function reducer(state: MpState, a: Action): MpState {
         roomType: "friend", roomSize: l.members.length,
         lobby: { code: l.code, game: l.game, capacity: l.capacity, min: l.min, max: l.max, hostUid: l.hostUid, members: l.members },
         // An error (a refused start, a game too big for the room) is about the lobby as it was.
-        notice: state.notice?.kind === "points" || state.notice?.kind === "error" ? null : state.notice,
+        notice: state.stopped ? { kind: "info", text: state.stopped }
+          : state.notice?.kind === "points" || state.notice?.kind === "error" ? null : state.notice,
       };
     }
     case "FRIEND_CANCELLED":
       return { ...initial, notice: { kind: "warn", text: a.message } };
     case "MATCH_STOPPED":
-      // The host ended the match (or too few players remain): a FRIEND_LOBBY follows and keeps this notice.
-      return { ...state, notice: { kind: "info", text: a.message } };
+      // The host ended the match (or too few players remain): a FRIEND_LOBBY follows and shows this as its notice.
+      // Shown here too, it would open under the match screen for the moment that is left of it (MP-18).
+      return { ...state, stopped: a.message };
     case "MEMBER_LEFT": {
       // A guest left mid-round; the rest of us keep playing.
       const key = a.id || a.username;
@@ -737,7 +741,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
         }
         dispatch({ t: "NOTICE", notice: { kind: "warn", text: d?.message || "Sign in again to play online." } });
       },
-      // Illegal turn move: transient feedback (warn auto-clears), shown by OnlineMatch's NoticeBar.
+      // Illegal turn move: transient feedback (warn auto-clears), shown by OnlineMatch's NoticeSlot.
       turnReject: (d: { message?: string } = {}) =>
         dispatch({ t: "NOTICE", notice: { kind: "warn", text: d?.message || "That move isn't allowed right now." } }),
     };

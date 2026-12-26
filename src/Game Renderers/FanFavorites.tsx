@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { motion, useReducedMotion } from "framer-motion";
+import SwapText from "../components/motion/SwapText";
+import { fadeIn } from "../motion/variants";
 import SubmitGuessPopup from "../components/SubmitGuessPopUp";
 import AutoCompleteInput from "../components/AutoCompleteInput";
 import EndSequence, { type EndSequencePhase } from "../components/EndSequence";
@@ -13,6 +15,8 @@ import { formerNbaTeams, nbaTeams } from "../constants/nbaTeams";
 import { nbaCoaches } from "../constants/nbaCoaches";
 import { nbaSeasons } from "../utils/seasons";
 import { FAN_FAVORITES_MAX, fanFavoritesScore } from "../utils/gameScoring";
+import { twoLineEm } from "../utils/nameFit";
+import { FEEDBACK, PLACEHOLDER, WIN_LABEL } from "../constants/messages";
 import { boardShareText } from "../utils/shareResult";
 import { useShareButton } from "../hooks/useShareButton";
 import type { FanFavoritesQuestion, OnGameEnd } from "../types/types";
@@ -36,8 +40,8 @@ interface GuessEntry {
 /** Team boards may name a former franchise (ff-024 "New Orleans Hornets"), so their list carries those too. */
 const TEAM_SUGGESTIONS = [...nbaTeams, ...formerNbaTeams];
 
-// A single word this long ('Antetokounmpo') cannot wrap inside the narrow answer box: .is-long shrinks its font (FanFavorites.css).
-const LONG_WORD = 13;
+/** From this many answers on, the board packs tighter and takes a third column where there is room (FanFavorites.css). */
+const LONG_BOARD = 11;
 
 /** "2025-03-14" read as a calendar day: the date-only string parses as UTC midnight, so it is formatted in UTC
  *  too, or every timezone west of UTC shows the day before. */
@@ -52,6 +56,8 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
   const [finished, setFinished] = useState(false);
   const [showPointsAnimation, setShowPointsAnimation] = useState(false);
   const [popUpInfo, setPopUpInfo] = useState({ Text: "", Color: "" });
+  const [popKey, setPopKey] = useState(0);
+  const popTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // End-state: the board stays in view; the bottom slot fades submission → loader
   // → score (win and loss both play this in-place sequence — see EndSequence).
   const [endState, setEndState] = useState<{ score: number; win: boolean } | null>(null);
@@ -78,6 +84,8 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
   const clearTimers = () => {
     timersRef.current.forEach(clearTimeout);
     timersRef.current = [];
+    if (popTimerRef.current) clearTimeout(popTimerRef.current);
+    popTimerRef.current = null;
   };
   // A game already decided is not abandoned: its end-call runs now instead of being dropped.
   const flushPendingEnd = () => {
@@ -155,8 +163,11 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
 
   const flashPopup = (text: string, color: string) => {
     setPopUpInfo({ Text: text, Color: color });
+    setPopKey((k) => k + 1);
     setShowPointsAnimation(true);
-    later(() => setShowPointsAnimation(false), 1500);
+    // One hide timer: a newer message restarts its 1.5 s instead of being hidden by the older timer.
+    if (popTimerRef.current) clearTimeout(popTimerRef.current);
+    popTimerRef.current = setTimeout(() => setShowPointsAnimation(false), 1500);
   };
 
   // Fire-and-forget guess log (the data flywheel). apiFetch adds the JWT only
@@ -186,18 +197,19 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
     if (idx >= 0) {
       // Guessing an already-revealed answer costs nothing.
       if (revealed[idx]) {
-        flashPopup("Already on the board!", "var(--muted)");
+        flashPopup(FEEDBACK.alreadyFound, "var(--muted)");
         return;
       }
       const hit = question.answers[idx];
       guessLogRef.current.push({ question_id: question.qid, answer: hit.answer, correct: true, elapsed_ms: elapsedMs });
       const nextRevealed = { ...revealed, [idx]: true };
       setRevealed(nextRevealed);
+      // No "+N": a find is worth its share of the board (200 / 7 is no whole number). The slot shows the fan count.
+      flashPopup(FEEDBACK.fansSaid(hit.count), "var(--good)");
 
       if (Object.keys(nextRevealed).length === question.answers.length) {
         setFinished(true);
         sendGuessLog();
-        flashPopup(`Board cleared! +${FAN_FAVORITES_MAX}`, "var(--good)");
         // Win → in-place: submission fades out, a loader shows, then the score
         // + Play again fade in (same sequence as the loss).
         setBottomPhase("loader");
@@ -211,15 +223,13 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
           setEndState({ score: FAN_FAVORITES_MAX, win: true });
           setBottomPhase("score");
         }, 700);
-      } else {
-        flashPopup(`+${hit.count} fans said it!`, "var(--good)");
       }
       return;
     }
 
     // Not on the board — repeating the same wrong guess never costs twice.
     if (wrongTriesRef.current.has(normalized)) {
-      flashPopup("Already tried", "var(--muted)");
+      flashPopup(FEEDBACK.alreadyTried, "var(--muted)");
       return;
     }
     wrongTriesRef.current.add(normalized);
@@ -234,7 +244,7 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
       const found = Object.keys(revealed).length;
       const total = question.answers.length;
       const finalScore = fanFavoritesScore(found, total);
-      flashPopup("Not on the board", "var(--bad)");
+      flashPopup(FEEDBACK.notOnBoard, "var(--bad)");
 
       // Submission fades to a loader the moment the answers begin revealing…
       setBottomPhase("loader");
@@ -253,7 +263,7 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
         setBottomPhase("score");
       }, 260 + toReveal.length * 260 + 380);
     } else {
-      flashPopup("Not on the board", "var(--bad)");
+      flashPopup(FEEDBACK.notOnBoard, "var(--bad)");
     }
   };
 
@@ -268,10 +278,15 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
     return <p style={{ color: "var(--muted)" }}>No survey data available.</p>;
 
   const surveyLabel = question.survey_date ? surveyDateLabel(question.survey_date) : "survey day";
+  const found = Object.keys(revealed).length;
 
   return (
     <GameFrame>
-      <GameFrame.Status left={<GameFrame.Label>NAME THE TOP ANSWERS</GameFrame.Label>} />
+      <GameFrame.Status
+        left={<GameFrame.Label>FOUND <SwapText className="tnum">{found}</SwapText><span className="tnum">/{question.answers.length}</span></GameFrame.Label>}
+        center={<GameFrame.Lives left={numberLifes} />}
+        right={<GameFrame.Score value={fanFavoritesScore(found, question.answers.length)} />}
+      />
 
       <GameFrame.Prompt
         eyebrow={`On ${surveyLabel}, we asked 100 NBA fans to name…`}
@@ -279,29 +294,12 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
       />
 
       <GameFrame.Board>
-      {/* Lives */}
-      <div className="ff-lives" role="img" aria-label={`${numberLifes} lives left`}>
-        {[...Array(3)].map((_, i) => {
-          const alive = i < numberLifes;
-          return (
-            <motion.svg
-              key={i}
-              width="20" height="20" viewBox="0 0 24 24"
-              animate={reduce ? undefined : { scale: alive ? 1 : 0.82, rotate: alive ? 0 : [0, -14, 12, -6, 0] }}
-              transition={{ duration: 0.45 }}
-              fill={alive ? "var(--bad)" : "none"}
-              stroke={alive ? "var(--bad)" : "var(--line2)"}
-              strokeWidth="2"
-              style={{ opacity: alive ? 1 : 0.55 }}
-            >
-              <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z" />
-            </motion.svg>
-          );
-        })}
-      </div>
-
       {/* Survey board — ranked slots, 1 = most popular */}
-      <div className="ff-board">
+      {/* --em: the longest answer's width; it sets one text size for the whole board (FanFavorites.css). */}
+      <div
+        className={`ff-board${question.answers.length >= LONG_BOARD ? " is-long" : ""}`}
+        style={{ "--em": Math.max(...question.answers.map((a) => twoLineEm(a.answer))) } as CSSProperties}
+      >
         {question.answers.map((a, i) => {
           const hit = !!revealed[i];
           const missed = !hit && !!lostReveal[i];
@@ -316,8 +314,8 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
               <span className="ff-rank tnum">{i + 1}</span>
               {shown ? (
                 <>
-                  <span className={`ff-answer${a.answer.split(/[\s-]+/).some((w) => w.length >= LONG_WORD) ? " is-long" : ""}`}>{a.answer}</span>
-                  <span className="ff-count tnum">{a.count}</span>
+                  <motion.span className="ff-answer" variants={fadeIn} initial="hidden" animate="visible"><span className="ff-answer-text">{a.answer}</span></motion.span>
+                  <motion.span className="ff-count tnum" variants={fadeIn} initial="hidden" animate="visible">{a.count}</motion.span>
                 </>
               ) : (
                 <span className="ff-blank" aria-hidden="true" />
@@ -340,12 +338,12 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
               suggestions={suggestions}
               maxResults={8}
               onSubmit={() => handleGuessSubmit()}
-              placeholder="Type an answer…"
-              customStyleInput={{ height: "40px", width: "100%", fontSize: "0.85rem" }}
+              placeholder={PLACEHOLDER.answer}
+              locked={finished}
             />
             <Button
-              size="sm"
-              aria-label="Confirm answer"
+              size="md"
+              aria-label="Confirm guess"
               onClick={handleGuessSubmit}
               disabled={finished || guess.trim() === ""}
             >
@@ -357,7 +355,7 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
           <ScorePanel
             score={endState?.score ?? 0}
             outOf={FAN_FAVORITES_MAX}
-            label={endState?.win ? "Board cleared!" : undefined}
+            label={WIN_LABEL.board}
             won={endState?.win}
             onPlayAgain={onPlayAgain}
             onClose={onClose}
@@ -368,7 +366,7 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
       />
       </GameFrame.Action>
 
-      <SubmitGuessPopup show={showPointsAnimation} text={popUpInfo.Text} color={popUpInfo.Color} />
+      <SubmitGuessPopup show={showPointsAnimation} text={popUpInfo.Text} color={popUpInfo.Color} popKey={popKey} />
     </GameFrame>
   );
 }

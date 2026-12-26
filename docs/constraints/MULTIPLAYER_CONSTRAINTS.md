@@ -82,7 +82,7 @@ sent with `findMatch`/`createFriendRoom`/`changeFriendGame`/`proposeSwitch`. The
 server state in `MpState` and never derives a room fact locally. The relay emits
 `turnReject` (`{ message }`) for illegal turn moves (`turnHelpers.reject` in `index.js`); the
 client's `turnReject` handler in `MultiplayerContext.tsx` dispatches a transient `warn` `NOTICE`,
-shown by `OnlineMatch.tsx`'s `NoticeBar` (Acceptance check 4).
+shown by `OnlineMatch.tsx`'s `NoticeSlot` (MP-18, Acceptance check 4).
 
 The relay sends `remainingMs` with every `turnState` (`wireState` in `turnGames.js`) and
 `photo_version`, never an image, in every player object (`publicUser`). `MultiplayerContext.tsx`
@@ -160,7 +160,7 @@ socket.emit("proposeSwitch", { code: codeRef.current, game: serializeGame(game) 
 results | ended`) drives every screen (`MiniGame.tsx`'s `online`/`inLobby`, `OnlineMatch.tsx`'s
 stage switch, `FriendPlay.tsx`'s `inMatch`/`lobby`, `MultiplayerPanel.tsx`). It changes only in
 `reducer()`, dispatched from socket handlers and the provider's own callbacks. Components may keep
-UI-only state (`FriendPlay`'s `mode`/`size`/`collapsed`; game switching is the `gamePicker` modal,
+UI-only state (`FriendPlay`'s `mode`/`size`, `MultiplayerPanel`'s `friendMode`/`collapsed`; game switching is the `gamePicker` modal,
 not a `picking` state) but no parallel "am I in a match".
 
 ```tsx
@@ -451,7 +451,106 @@ review shown mid-round would leak them. Single-player ignores `review`. A new on
 
 ✅ src/components/MultiPlayer/OnlineMatch.tsx: the snapshot arrives with the score, the button follows it
 onGameEnd: (score, opts) => submitScore(score, Date.now() - startRef.current, opts?.review),
-const ReviewButton = mp.review ? <button className="om-review" onClick={() => open("answerReview")}>…</button> : null;
+const reviewPill = mp.review ? <button className="om-pill om-review" onClick={() => open("answerReview")}>See answers</button> : null;
+```
+
+## Rule MP-17: A new online stage is brought into view, and so is the room card; the player's own input always wins
+
+Below 1200px the Multiplayer card sits under the game, so opening a room scrolls the page down to it and
+the match then starts in the stage above. Each moment has one owner, so the page moves once, in one direction:
+the round's own board belongs to the shared game parts (`src/utils/bringIntoView.ts`, called by `GameFrame`,
+`SubmitGuessPopup` and `AutocompleteInput`), exactly as in a solo game (GAME_DESIGN_CONSTRAINTS Rule 4.9). Everything
+else in online play belongs to `src/components/MultiPlayer/useInView.ts`.
+
+- **Stage** (`useStageInView`, called once by `OnlineMatch.tsx`): each new screen (`phase` + game id:
+  searching, intro, waiting, results, ended, and the first mount after a reload or reconnect)
+  is brought into view. Not `playing`: there Rule 4.9 shows the game with its timer, opponents and way out
+  (`.om-stage--play`); if only those make it too tall, the whole game from its top; if the game itself is
+  taller than the screen, its answer row. A steer to the stage's top would pull that row off the screen again. Already fully visible under the 64px nav: nothing moves. Title and stage fit:
+  the title goes just under the nav. They don't: the stage's top goes 16px under it. From 1200px up it
+  acts only when the stage's top is hidden above the nav.
+- **Notice** (same hook, during a round too, when it comes in): one that is below the screen 600 ms after it appears (once the swaps inside the stage
+  are over) is glided to, only as far as the stage's first line (headline, the game's top row) stays in view;
+  otherwise the page is left alone. An error stays until it is dismissed, so it is brought
+  into view even past that line, once, as it appears; left open, it doesn't pull the next screens down.
+- **Card** (`useCardInView`, called once by `MultiplayerPanel.tsx`; from 1200px up, where it is sticky beside the
+  stage, it acts only when the card's top is hidden under the nav, and shows it from its top): when the lobby or
+  the code entry opens, or the room is expanded again, the whole card is shown with up to 10px of room; a
+  card that doesn't fit gets its top under the nav. When it grows (a seat added) its actions stay in view
+  if they were in view before. When the room is collapsed ("Hide") the page glides up, so the slim card ends
+  just above the bottom of the screen with the game over it, never past the stage's title.
+- **Message in the card** (same hook, `.mp-hint`; below 1200px only: from there up a message never moves the
+  page by itself, the sticky card stays on screen): text that appears there while it is out of view brings the
+  card's end into view, but only when it answers the player: a search that just ended ("No opponent found" or an
+  error, after Play 1v1 had moved the page up to the stage), a blocked press in the card, or anything while the
+  open lobby or the code entry shows. A notice during a solo run, with the room collapsed, or "+N pts" leaves the
+  page alone, as does a message that is already visible.
+- **One at a time:** a new steer ends the one that is running, so two never pull against each other.
+- **Measured from layout** (the `offsetTop` chain, plus what an `AutoHeight` box still has to glide), never
+  from a rect of a box that is mid-animation, and checked again for about a second while the screen settles.
+- **The player wins:** the first wheel, touch, press or key ends it at once, a running glide included. A
+  text field that has focus stays visible. Reduced motion scrolls instantly (`behavior: "instant"`): every
+  scroll names its behavior, since `"auto"` would follow the page's `scroll-behavior`, which stays unset (UI-25).
+- **The open room has to fit** under the nav: two columns from 640px to 1199px (at most about 310px high
+  with four players), low seats (38px) and tighter gaps on short phones (`max-width: 639px` and
+  `max-height: 620px`). Something new in the lobby must keep four players within 504px at 320x568 and
+  326px at 844x390. "Hide" sits in the card's head row, so it takes no row of its own.
+
+```tsx
+❌ real, before: MultiplayerPanel measured the card while it still had the menu's height
+cardRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" }); // Start game ends up below the screen
+
+✅ src/components/MultiPlayer/OnlineMatch.tsx
+useStageInView(omRef, inMatch ? `${mp.phase}:${mp.game?.id ?? ""}` : null, mp.phase === "playing", notice && notice.text, notice?.kind === "error"); // simplified
+```
+
+## Rule MP-18: A match's notices sit in the flow under the stage; nothing overlays the game or the result
+
+`NoticeSlot` in `OnlineMatch.tsx` is where a notice shows while a match screen is up, in every phase and of every kind
+(`.om-notice` with `is-info` / `is-warn` / `is-error`). It follows the `AnimatePresence` of the stage, inside
+an `AutoHeight` that holds the gap above the notice too: empty, it has no height; filled, only the card's
+bottom edge glides (UI-23). The screen above it has its own `AutoHeight` (`.om-body`), so a notice rides along when
+one screen replaces another; 0.9 s after that it follows its content without a glide of its own (`is-settled`). A notice that replaces another swaps its text in the same box (UI-21), which glides
+to the new line count. Long texts wrap. The error's X fades in room that is always kept for it. Errors are
+`role="alert"` and stay until their X; the rest are `role="status"` and clear themselves. Two notices show elsewhere. "+N pts" (`.om-points`) sits inside the card's top-right corner,
+above the headline, and takes no taps; below 820px it is only "+N pts". And what takes the player back to the room or the
+idle screen ("The host ended the match.") shows in the Multiplayer card only (`.mp-hint`, once its new view is in).
+
+The Multiplayer card follows the match in one `SwapText` each. Friend room: "Private match in progress.",
+then "Match finished. The room is still open." (results) or "Match ended.". Its Play 1v1 button: "In a match",
+"Match finished", "Match ended", always blocked; a press says `GAME_IN_PROGRESS`, or `LEAVE_MATCH_FIRST` once
+the match is over (`src/constants/messages.ts`).
+
+```tsx
+❌ real, before: an absolute bar over "You win!" on the results, over "Leave room" during play
+<motion.div className="om-notice om-notice--play">…</motion.div>
+
+✅ src/components/MultiPlayer/OnlineMatch.tsx
+<AutoHeight className="om-body"><div className="om-bodypad"><AnimatePresence mode="wait">{body}</AnimatePresence></div></AutoHeight>
+<NoticeSlot notice={screen ? notice : null} onClose={clearNotice} />
+```
+
+## Rule MP-19: Equal actions look equal (`.om-pill`), and every online control has a 44px tap area on touch
+
+- The after-play screens end in one `.om-pills` row of identical pills, no icon on any: See answers first,
+  then Back to lobby (friend host, results), then the way out (Close room / Leave room / Exit game; the host
+  waiting for others: Change game, Stop match). `om-review`, `om-link` and `om-exit` stay as names of the
+  action, without a look of their own on a pill. "Match ended" keeps its `.om-btn` pair, See answers under it.
+- Player names (up to 20 letters, no spaces) go through `PlayerName` and wrap where their words meet, never an ellipsis;
+  the cards of a `.om-matchup` share its grid rows, so they stay equally tall with their parts level.
+- While a round is on (intro, playing) the way out is the quiet underlined `.om-exit` link, never a pill.
+- `@media (pointer: coarse)`: every control in the Multiplayer card and the match screens reaches 44x44 without
+  looking different, through an `::after` (or `.om-exit`'s own box). Areas never overlap: a new control or a
+  smaller gap needs its neighbours' reach checked with `elementFromPoint` (stepper 8px and small buttons 3px
+  beyond their box, pills 6px above and below).
+
+```css
+❌ hypothetical: a one-off look for one of the three
+.om-link { color: var(--brand); }
+
+✅ src/styles/Multiplayer.css
+.om-pill { height: 32px; border: 1px solid var(--line2); border-radius: 999px; … }
+@media (pointer: coarse) { .om-pill::after { inset: -7px -1px; } }
 ```
 
 ---
@@ -562,3 +661,20 @@ Observed: provider wraps `ModalProvider` at the app root; `socket.ts` returns `n
 grep -n "objectiveForQid\|hashStr" "src/Game Renderers/SuperDraft.tsx" src/utils/gameData.ts multiplayer_server/src/gameData.js
 ```
 Observed: `objectiveForQid(qid)` uses `hashStr(qid) % OBJECTIVES.length` in `SuperDraft.tsx`.
+
+**14. Each moment of online play scrolls from one place (MP-17).**
+```bash
+grep -rlnE "scrollIntoView|scrollTo\(|scrollBy\(" src/components/MultiPlayer src/components/ui src/utils
+```
+Expected: `useInView.ts` (online play) and `bringIntoView.ts` (the game itself, Rule 4.9), plus `navHistory.ts` and
+`ScrolllToSection.tsx` (page navigation). In the browser at 390x664, open a friend room: the
+whole card is visible under the nav. Start the match: the page moves at most once, in one direction, and the whole
+game, or its answer row when it is too tall (Fan Favorites at 844x390), is visible to host and guest. Scroll
+while the page is gliding: it stops and stays where you put it.
+
+**15. No overlay notices, one pill style (MP-18, MP-19).**
+```bash
+grep -n "om-notice--play\|placement" src/components/MultiPlayer/OnlineMatch.tsx src/styles/Multiplayer.css
+```
+Expected: no output. In the browser, decline a rematch: the notice appears under the actions, and the headline
+and buttons do not move. On the results every `.om-pills > button` has the same height, font size and colour.

@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import { useDispatch } from "react-redux";
 import type { AppDispatch } from "../store";
 import { updateProfilePhoto } from "../store/userSlice";
@@ -22,6 +22,9 @@ function warmPhotoCheck() {
 export function useProfilePhoto() {
   const dispatch = useDispatch<AppDispatch>();
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [removingPhoto, setRemovingPhoto] = useState(false);
+  // One photo action at a time. A ref, not the states: a double tap lands before the re-render.
+  const busy = useRef(false);
 
   const sendPhoto = async (photo: Blob) => {
     const formData = new FormData();
@@ -49,8 +52,10 @@ export function useProfilePhoto() {
 
   const handlePhotoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    e.target.value = ""; // first, also for a pick that is dropped below: the same file must fire a change again
+    if (!file || busy.current) return;
 
+    busy.current = true;
     setUploadingPhoto(true);
     try {
       let photo: Blob;
@@ -62,12 +67,15 @@ export function useProfilePhoto() {
       }
       await sendPhoto(photo);
     } finally {
+      busy.current = false;
       setUploadingPhoto(false);
-      e.target.value = "";
     }
   };
 
   const handleRemovePhoto = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    setRemovingPhoto(true);
     try {
       const res = await apiFetch(`${BACKEND_URL}/account/remove-photo/`, { method: "POST" });
       if (!res.ok) throw new Error(`remove-photo ${res.status}`);
@@ -75,8 +83,11 @@ export function useProfilePhoto() {
     } catch (err) {
       console.error("Photo removal failed:", err);
       showErrorAlert("We couldn't remove your photo. Please try again.", "Something went wrong");
+    } finally {
+      busy.current = false;
+      setRemovingPhoto(false);
     }
   };
 
-  return { uploadingPhoto, handlePhotoUpload, handleRemovePhoto, warmPhotoCheck };
+  return { uploadingPhoto, removingPhoto, handlePhotoUpload, handleRemovePhoto, warmPhotoCheck };
 }

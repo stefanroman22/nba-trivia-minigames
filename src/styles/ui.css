@@ -18,7 +18,7 @@
   white-space: nowrap;
   border-radius: 10px;
   border: 1px solid transparent;
-  transition: filter 0.2s ease, background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  transition: filter 0.2s ease, background 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
   user-select: none;
 }
 .btn:disabled, .btn.is-blocked { opacity: 0.5; cursor: not-allowed; }
@@ -31,13 +31,18 @@
 /* Dark-on-orange: white on var(--brand) is 2.86:1 and fails WCAG AA (4.5:1);
    this near-black warm tone reads ~6:1 while keeping the brand background. */
 .btn-primary { background: var(--brand); color: #201005; box-shadow: 0 12px 30px -12px var(--brand); }
-.btn-primary:hover:not(:disabled):not(.is-blocked) { filter: brightness(1.07); }
 .btn-secondary { background: transparent; color: var(--text); border-color: var(--line2); }
-.btn-secondary:hover:not(:disabled):not(.is-blocked) { background: var(--surface2); border-color: var(--brand); }
 .btn-ghost { background: transparent; color: var(--muted); }
-.btn-ghost:hover:not(:disabled):not(.is-blocked) { color: var(--text); background: var(--surface2); }
-.btn-danger { background: var(--bad); color: #fff; }
-.btn-danger:hover:not(:disabled):not(.is-blocked) { filter: brightness(1.06); }
+/* Dark on red for the same reason: white on var(--bad) is 3.27:1. */
+.btn-danger { background: var(--bad); color: #201005; }
+/* A hover look only where there is a mouse: after a tap a touch screen keeps :hover on what was tapped (UI-37). The press
+   itself shows through whileTap (Button.tsx), and through :active on the plain buttons of the other stylesheets. */
+@media (hover: hover) {
+  .btn-primary:hover:not(:disabled):not(.is-blocked) { filter: brightness(1.07); }
+  .btn-secondary:hover:not(:disabled):not(.is-blocked) { background: var(--surface2); border-color: var(--brand); }
+  .btn-ghost:hover:not(:disabled):not(.is-blocked) { color: var(--text); background: var(--surface2); }
+  .btn-danger:hover:not(:disabled):not(.is-blocked) { filter: brightness(1.06); }
+}
 
 /* ---------- Chips / badges ---------- */
 .chip {
@@ -67,22 +72,71 @@
 }
 .surface-2 { background: var(--surface2); border: 1px solid var(--line); border-radius: 16px; }
 
-/* ---------- Inputs ---------- */
-.field {
+/* ---------- Inputs (UI-27) ----------
+   One field design for every form field of the shell: .field (search, admin, ui/Field), .modal-input and
+   .modal-textarea (modals, friends), .ps-input (the username on /profile, only while it is edited). */
+.field,
+.modal-input,
+.modal-textarea,
+.ps-input.is-editing {
   width: 100%;
-  height: 46px;
-  padding: 0 14px;
+  height: 48px;
+  padding: 0 16px;
   border-radius: 10px;
   border: 1px solid var(--line2);
   background: var(--surface2);
   color: var(--text);
-  font-size: 14px;
+  font-size: 14.5px;
   font-family: inherit;
+  text-overflow: ellipsis; /* a placeholder longer than the field */
   outline: none;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
-.field:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+/* :where() keeps an owner's own textarea size (admin) stronger. */
+:where(textarea).field,
+.modal-textarea { height: auto; min-height: 48px; padding: 12px 16px; line-height: 1.5; resize: vertical; }
+.field:focus,
+.modal-input:focus,
+.modal-textarea:focus,
+.ps-input.is-editing:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+.modal-input:disabled,
+.modal-textarea:disabled { opacity: 0.6; cursor: not-allowed; }
 .field-search { padding-left: 38px; }
+/* Below 16px, iOS zooms the page in when a field takes focus. */
+@media (pointer: coarse) {
+  .field,
+  .modal-input,
+  .modal-textarea,
+  .ps-input.is-editing { font-size: 16px; }
+}
+
+/* ---------- Touch targets (UI-28) ----------
+   On a touch screen every control answers in a box of at least 44x44, also where it is drawn smaller: a
+   centred ::after grows the area that takes the tap and leaves the layout alone. Two neighbours must not
+   grow into each other: where they would (stars, stacked menu items, footer links), and where a parent
+   clips, give them real size in their own stylesheet instead. */
+@media (pointer: coarse) {
+  /* :where() so a control that is already positioned (camera badge, show password) keeps its own rule. */
+  :where(.modal-close, .info-btn, .auth-pw-toggle, .nav-icon-btn, .nav3-user, .nav3-brand, .btn-sm, .fr-btn,
+    .pc-settings, .pc-copy, .pc-photo-btn, .pc-stat-btn, .rail-chip, .ld-link, .lb-viewall, .lb-refresh,
+    .ps-link-btn, .auth-switch, .nav-link, .auth-tab, .fr-tab, .profile-view-btn, .lb-scope-btn) { position: relative; }
+  .modal-close::after, .info-btn::after, .auth-pw-toggle::after, .nav-icon-btn::after, .nav3-user::after,
+  .nav3-brand::after, .btn-sm::after, .fr-btn::after, .pc-settings::after, .pc-copy::after, .pc-photo-btn::after,
+  .pc-stat-btn::after, .rail-chip::after, .ld-link::after, .lb-viewall::after, .lb-refresh::after,
+  .ps-link-btn::after, .auth-switch::after, .nav-link::after, .auth-tab::after, .fr-tab::after,
+  .profile-view-btn::after, .lb-scope-btn::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+
+  /* The strip scrolls sideways, so it would clip the chips' extra 3px above and below. */
+  .rail-strip { padding-top: 4px; margin-top: -4px; }
+}
 
 /* ---------- Game tile (grid card) — namespaced .gtile to avoid the Wordle .tile ---------- */
 .gtile {
@@ -110,22 +164,30 @@
   object-position: center;
   transition: transform 0.4s var(--ease-out), filter 0.3s var(--ease-out);
 }
-.gtile:hover .gtile-img { transform: scale(1.08); }
 .gtile.is-disabled { cursor: not-allowed; }
-.gtile.is-disabled:hover .gtile-img { transform: none; }
-.gtile.is-disabled:hover .gtile-cta { gap: 6px; }
+@media (hover: hover) {
+  .gtile:not(.is-disabled):hover .gtile-img { transform: scale(1.08); }
+  .gtile:not(.is-disabled):hover .gtile-cta { gap: 11px; }
+}
 .gtile-scrim {
   position: absolute;
   inset: 0;
   z-index: 1;
   background: linear-gradient(180deg, rgba(8, 8, 8, 0.25), rgba(8, 8, 8, 0.55) 45%, rgba(8, 8, 8, 0.9));
 }
-.gtile-body { position: relative; z-index: 2; display: flex; flex-direction: column; height: 100%; justify-content: flex-end }
-/* Max-points chip, top right: the idle screen's "up to N pts" chip, on a dark blurred backing so it reads over any photo. */
-.gtile-pts { position: absolute; top: 12px; right: 12px; z-index: 3; color: #fff; border-color: rgba(255,255,255,.22); background: rgba(16,16,16,.62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.gtile-body { position: relative; z-index: 2; display: flex; flex-direction: column; height: 100%; justify-content: flex-end; container-type: inline-size; }
+/* Title, description and CTA start at the same height in every tile of a row: the title stays on one line (the
+   longest, "Guess the Series Winner", is 13.03em, so the type follows the tile's own width) and the description
+   always has its two lines. Phones have their own two-line title slot (LandPage.css). */
+.gtile-name { font-size: clamp(16px, 7.6cqi, 18px); color: #fff; }
+.gtile-desc { font-size: 12.5px; line-height: 1.4; min-height: 2.8em; color: rgba(255,255,255,.78); }
+/* Max-points chip, top right: the idle screen's "up to N pts" chip, on a dark backing (see-through only with blur, UI-26) so it reads over any photo. */
+.gtile-pts { position: absolute; top: 12px; right: 12px; z-index: 3; color: #fff; border-color: rgba(255,255,255,.22); background: rgba(16,16,16,.86); }
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .gtile-pts { background: rgba(16,16,16,.62); backdrop-filter: blur(6px); }
+}
 .gtile-pts-num { color: var(--brand2); font-weight: 700; margin-left: 2px; }
 .gtile-cta { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.5px; color: var(--brand2); transition: gap 0.25s ease, color 0.2s var(--ease-out); }
-.gtile:hover .gtile-cta { gap: 11px; }
 /* One line in every state, at a fixed line box (12px x the inherited 1.5), so
    swapping to the longer/smaller countdown label never moves the title above it. */
 .gtile-cta-text { white-space: nowrap; line-height: 18px; }
@@ -202,6 +264,13 @@
   /* mobile adds the horizontal game-chip strip above the stage */
   .stage-inner { --stage-max: calc(100dvh - 216px); --stage-pad: clamp(14px, 2.6vw, 30px); }
 }
+/* Sideways phones (Rule 1.2): the shell tightens and drops every height cap, fill games included, so the game
+   takes the height it needs and the page scrolls. Nothing is squeezed into 390px or hidden behind an inner scroller. */
+@media (max-height: 480px) {
+  .stage-inner { --stage-pad: 14px; }
+  .stage-inner, .stage-inner:has(.gf) { max-height: none; }
+  .stage-inner:has(.gf) { min-height: 0; }
+}
 /* The motion wrapper and playing container inherit the budget so a game's root
    can rely on height:100% / max-height:100% resolving to the viewport. */
 .stage-inner > * { max-height: 100%; min-height: 0; }
@@ -241,14 +310,25 @@
 .scorepanel-num { position: relative; display: inline-block; }
 .scorepanel-num::before { content: attr(data-final); visibility: hidden; }
 .scorepanel-num-live { position: absolute; inset: 0; text-align: right; }
-.scorepanel-actions { display: flex; gap: 10px; }
-/* Play again + Share result + Close game measure ~338px at the sm size, more than a phone's stage
-   content (298px at 360, 328px at 390): below 420px a three-button row trims each button's side
-   padding (15px -> 7px, ~290px), so the row stays one 38px line and nothing around it moves.
-   Two-button rows (the daily Wordle / Contexto) are untouched. */
-@media (max-width: 419px) {
-  .scorepanel-actions:has(> :nth-child(3)) > .btn { padding-inline: 7px; }
+.scorepanel-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 100%; }
+@media (pointer: coarse) { .scorepanel-actions > .btn { height: 44px; } }
+/* Share result · Play again · Close game (owner, 2026-12-25): two equal side columns keep Play again on the centre line
+   however wide its neighbours are. Two buttons (the daily games) stay a centred pair. */
+.scorepanel-actions:has(> :nth-child(3)) { display: grid; grid-template-columns: 1fr auto 1fr; width: 100%; }
+@media (min-width: 460px) {
+  .scorepanel-actions > :first-child { justify-self: end; }
+  .scorepanel-actions > :nth-child(3) { justify-self: start; }
 }
+/* On a phone the buttons fill the card's width in one line (258px at 320, there with 12px type); a label is never cut. */
+@media (max-width: 459px) {
+  .scorepanel-actions { gap: 6px; width: 100%; }
+  .scorepanel-actions:has(> :nth-child(3)) { grid-template-columns: repeat(3, 1fr); }
+  .scorepanel-actions > .btn { flex: 1 1 auto; padding-inline: 3px; }
+}
+@media (max-width: 345px) {
+  .scorepanel-actions > .btn { font-size: 12px; }
+}
+.endseq-score { width: 100%; display: flex; flex-direction: column; align-items: center; }
 /* "4 days in a row" (DailyStreakLine.tsx): one fixed-height line, also while it waits for its count.
    In the panel it sits 4px under the score (8 of the 12px gap taken back), which keeps Contexto's end
    inside its reserved 100px action slot (Rule 6.2). */
@@ -268,11 +348,16 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 20px;            /* the rhythm — do not override per game */
+  --gf-gap: 20px;
+  gap: var(--gf-gap);   /* the rhythm — do not override per game */
 }
 /* Only for boards that genuinely scroll internally (Rule 4.1). A fixed-size
    board must NOT be a fill game: flex:1 strands it in dead space. */
 .gf--fill { height: 100%; max-height: 100%; }
+@media (max-height: 480px) {
+  .gf { --gf-gap: 8px; }
+  .gf--fill { height: auto; max-height: none; }
+}
 
 .gf-status {
   display: flex;
@@ -282,13 +367,23 @@
   width: 100%;
   min-height: 22px;     /* reserved so a game without a status row keeps the rhythm */
 }
-.gf-status-left, .gf-status-right { display: inline-flex; align-items: center; gap: 8px; }
+.gf-status-left, .gf-status-center, .gf-status-right { display: inline-flex; align-items: center; gap: 8px; }
+/* With a center item (hearts, a clock): three fixed places. Equal side columns keep the center on the frame's centre
+   line whatever the sides measure; max-content keeps each side whole. */
+.gf-status--three { display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); gap: 8px; }
+.gf-status--three > .gf-status-left { grid-column: 1; justify-self: start; }
+.gf-status--three > .gf-status-center { grid-column: 2; }
+.gf-status--three > .gf-status-right { grid-column: 3; justify-self: end; }
+.gf-lives { display: inline-flex; align-items: center; gap: 5px; }
+.gf-life { flex: none; fill: var(--bad); stroke: var(--bad); stroke-width: 2; transition: fill 0.3s ease, stroke 0.3s ease, opacity 0.3s ease; }
+.gf-life.is-lost { fill: transparent; stroke: var(--line2); opacity: 0.55; }
 /* One slot only: a lone label centres in the row (it reads as a heading, not as
    something pinned to the left edge of an otherwise empty bar), while a lone
    score group keeps its right alignment so it never jumps sides when a game
    gains or loses its left label mid-run. Both slots present → space-between. */
-.gf-status > .gf-status-left:only-child { margin-inline: auto; }
-.gf-status > .gf-status-right:only-child { margin-inline-start: auto; }
+.gf-status:not(.gf-status--three) > .gf-status-left:only-child { margin-inline: auto; }
+.gf-status:not(.gf-status--three) > .gf-status-right:only-child { margin-inline-start: auto; }
+.gf-status-label, .gf-score { white-space: nowrap; }
 .gf-status-label { font-size: 11px; letter-spacing: 1px; color: var(--muted); font-weight: 600; }
 .gf-score { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
 .gf-score-label { color: var(--muted); font-weight: 500; font-size: 11px; letter-spacing: 0.5px; }
@@ -298,14 +393,18 @@
   display: flex; flex-direction: column; align-items: center;
   gap: 6px; width: 100%; text-align: center;
 }
-.gf-eyebrow { font-size: 11px; letter-spacing: 1.5px; color: var(--brand); font-weight: 600; }
-.gf-title { font-size: 19px; }
+.gf-eyebrow { text-wrap: balance; font-size: 11px; line-height: 1.35; letter-spacing: 1.5px; color: var(--brand); font-weight: 600; }
+.gf-title { font-size: clamp(17px, 4.3vw, 19px); line-height: 1.25; text-wrap: balance; }
 
 .gf-board {
   width: 100%; min-height: 0;
   display: flex; flex-direction: column; align-items: center;
 }
 .gf--fill .gf-board { flex: 1 1 auto; }
+/* A sideways phone: the fill board (and the scroller in it) takes its content's height; the page scrolls (Rule 1.2). */
+@media (max-height: 480px) {
+  .gf--fill .gf-board, .gf--fill .gf-board > * { flex: 0 0 auto; }
+}
 
 /* Bottom slot. Renders only when it has content (GameFrame.Action returns null
    when empty) so games WITHOUT an input row don't inherit a phantom root gap and
@@ -320,26 +419,31 @@
   --gf-side: 0px;
   display: grid;
   grid-template-columns: var(--gf-side) minmax(0, var(--gf-input-max, 300px)) var(--gf-side);
-  column-gap: 10px;
+  column-gap: 8px;
   justify-content: center;
   align-items: stretch;
   width: 100%;
   container-type: inline-size;
   position: relative; z-index: 1;  /* the container makes a stacking context: keep the field's dropdown above what follows the row */
 }
+/* The open list may lie over the board above or whatever comes below (Rule 4.8), under the nav (40). .ac-pop: also
+   while it fades out. */
+.gf-inputrow:has([aria-expanded="true"]), .gf-inputrow:has(.ac-pop) { z-index: 30; }
 .gf-inputrow > :first-child { grid-column: 2; width: 100%; min-width: 0; }
 .gf-inputrow-actions { grid-column: 3; justify-self: start; display: flex; align-items: center; gap: 10px; }
-.gf-inputrow .btn { flex: none; }
-/* A row with more than one action cannot be mirrored without crushing the field: it keeps the
-   old field-then-actions flow (centred as a group). Only TicTacToe's online duel (Steal + Claim). */
-.gf-inputrow:has(> .gf-inputrow-actions > :nth-child(2)) { grid-template-columns: minmax(0, var(--gf-input-max, 300px)) auto; }
-.gf-inputrow:has(> .gf-inputrow-actions > :nth-child(2)) > :first-child { grid-column: 1; }
-.gf-inputrow:has(> .gf-inputrow-actions > :nth-child(2)) > .gf-inputrow-actions { grid-column: 2; }
+.gf-inputrow .btn { flex: none; height: 46px; }
+/* On the narrowest phones (320 to 360px) the mirrored column would cut the placeholder: field and button fill the card
+   as one block. */
+@media (max-width: 365px) {
+  .gf-inputrow { grid-template-columns: minmax(0, var(--gf-input-max, 300px)) auto; }
+  .gf-inputrow > :first-child { grid-column: 1; }
+  .gf-inputrow > .gf-inputrow-actions { grid-column: 2; }
+}
 /* Narrow row: a mirrored text button would leave a ~106px field on a phone, so the button
-   collapses to a 44px icon. The text stays in the DOM (font-size 0) as its accessible name. */
+   collapses to an icon as tall as the field. The text stays in the DOM (font-size 0) as its accessible name. */
 @container (max-width: 459px) {
   .gf-inputrow-actions .btn {
-    position: relative; width: 44px; height: 44px; padding: 0; gap: 0;
+    position: relative; width: 46px; height: 46px; padding: 0; gap: 0;
     font-size: 0; overflow: hidden;
   }
   .gf-inputrow-actions .btn::before {
@@ -350,14 +454,122 @@
 }
 :root { --gf-icon-go: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 
+/* ---------- AutocompleteInput (AutoCompleteInput.tsx): one look in every game ---------- */
+.ac { position: relative; flex: 1; width: 100%; max-width: 300px; }
+.ac-input {
+  display: block;
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--surface2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 16px;      /* never less: iOS zooms the page into a smaller field */
+  font-weight: 500;
+  text-overflow: clip;
+  transition: opacity 0.3s ease;
+}
+.ac-input.is-locked { opacity: 0.6; cursor: default; }
+.ac-pop { position: absolute; left: 0; width: 100%; z-index: 30; }
+.ac-pop.is-down { top: 100%; padding-top: 6px; }
+.ac-pop.is-up { bottom: 100%; padding-bottom: 6px; }
+/* Opened up, the shadow falls away from the field, not over it. */
+.ac-pop.is-up .ac-list { box-shadow: 0 -22px 60px -18px rgba(0, 0, 0, 0.65); }
+/* max-height comes from the room there is (placeList). */
+.ac-list {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  background: var(--surface2);
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  color: var(--text);
+}
+.ac-option {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+.ac-option:last-child { border-bottom: none; }
+.ac-option.is-active { background-color: var(--brand-soft); }
+@media (pointer: coarse) { .ac-option { min-height: 44px; } }
+
+/* ---------- Feedback line (SubmitGuessPopUp.tsx) ----------
+   Lives in the gap above the leave link (.feedback-slot, MiniGame.css), or online in the gap under the game. 14px;
+   a message longer than the line steps down (0.53em is Chakra Petch's average bold advance), to 11px at the least,
+   and only then takes a second line: 2 x 12px still fits the 28px gap. */
+.gf-feedback {
+  display: block;
+  max-width: 100%;
+  font-size: clamp(11px, calc(100cqi / (var(--fb-chars, 20) * 0.53)), 14px);
+  font-weight: 700;
+  line-height: 1.12;
+  text-align: center;
+  text-wrap: balance;
+}
+.feedback-inline {
+  position: absolute;
+  top: calc(-1 * var(--gf-gap, 20px));
+  left: 0;
+  right: 0;
+  height: calc(var(--gf-gap, 20px) + 8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: inline-size;
+}
+
+/* ---------- RoundRecap (RoundRecap.tsx): the final board of a rounds game ---------- */
+.recap { width: 100%; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.recap-row {
+  --recap-tone: var(--muted);
+  --recap-soft: var(--surface3);
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  padding: 7px 12px 7px 10px;
+  background: var(--surface2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.recap-row.is-right { --recap-tone: var(--good); --recap-soft: var(--good-soft); }
+.recap-row.is-wrong { --recap-tone: var(--bad); --recap-soft: var(--bad-soft); }
+.recap-num {
+  display: flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; border-radius: 50%;
+  background: var(--recap-soft); color: var(--text);
+  font-size: 12px; font-weight: 700;
+  transition: background-color 0.3s ease;
+}
+.recap-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; text-align: left; }
+.recap-question { font-size: 12px; line-height: 1.35; color: var(--muted); }
+/* The note sits after the answer on the same line when both fit, else it drops under it. */
+.recap-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+.recap-answer { font-size: 15px; font-weight: 700; line-height: 1.25; color: var(--recap-tone); text-wrap: pretty; transition: color 0.3s ease; }
+.recap-note { font-size: 12px; line-height: 1.35; color: var(--muted); }
+.recap-points { font-size: 14px; font-weight: 700; color: var(--recap-tone); white-space: nowrap; transition: color 0.3s ease; }
+.recap-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
 /* ---------- Progress bar ---------- */
 .progress { height: 5px; border-radius: 5px; background: var(--surface3); overflow: hidden; }
 .progress > span { display: block; height: 100%; background: linear-gradient(90deg, var(--brand), var(--brand2)); border-radius: 5px; transition: width 0.4s var(--ease-out); }
-
-/* ---------- Leaderboard rows ---------- */
-.lb-row { display: flex; align-items: center; gap: 11px; padding: 9px 12px; border-radius: 10px; transition: background 0.15s ease; }
-.lb-row:hover { background: var(--surface2); }
-.lb-row.is-self { background: var(--brand-soft); border: 1px solid var(--brand); }
 
 /* ---------- Responsive helpers ---------- */
 @media (max-width: 480px) { .hide-xs { display: none !important; } }

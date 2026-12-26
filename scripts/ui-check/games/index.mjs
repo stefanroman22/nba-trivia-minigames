@@ -13,7 +13,8 @@
 //     async giveUp(page, ctx)?,  async timeout(page, ctx)?,
 //     // optional extensions read by the driver (defaults in brackets):
 //     pointsPerCorrect,                 // number | null — "Correct! +N" copy and the expected final score [null]
-//     feedback: { selector, copy },     // per-answer feedback element and whether Rule 6.0 copy applies
+//     feedback: { selector, copy, afterMs },     // per-answer feedback element, whether Rule 6.0 copy applies, and how long the
+//                                       //   reveal it must wait for lasts (Wordle's tiles, Rule 11.5) [0]
 //                                       //   [{ selector: '.feedback-slot > *', copy: true }]
 //     endsInPlace,                      // [not in scripts/game-result-allowlist.json]
 //     playAgain,                        // false: the end screen legitimately has no Play again (Wordle) [true]
@@ -22,6 +23,11 @@
 //     giveUpAfter, timeoutAfter, timeoutPlan(turn) → right?   // turns played before Give up / before the clock is run out
 //     freshAccount,                     // true | ['daily-lock', …]: run those scenarios as a brand-new throwaway
 //                                       //   account (per-account state such as Wordle's daily play) [none]
+//     next: [{ selector, what, part?, after? }],   // what the player needs on the screen to go on [answer field and submit]
+//     ready(page),                      // the press that makes the answer field live, for GM-SAME-01 (Tic-Tac-Toe: a square) [none]
+//     typed,                            // false: no answer is typed on the phone's keyboard (no keyboard-390 run) [true]
+//     endMarks: { got, missed },         // selectors of the answers on the end board: got is green, missed is red (Rule 7.1)
+//     longest: [{ selector, text }],    // the longest name the data can put there, beside the shortest; the playing scan runs with it too
 //     labels: { <scenario>: 'title' },  // test-title wording per scenario [the generic wording]
 //     latencyPlan,                      // optional (turn) → right?  for GM-LATENCY-<game> [right, wrong, right]
 //     expectedScore(turns, ctx) → number|null,         // [right answers × pointsPerCorrect]

@@ -188,7 +188,7 @@ test('files → services', () => {
   const of = (p) => mapFile({ status: 'M', path: p }, ctx, { onlineGames: ['x'] });
   const table = {
     'src/Game Renderers/Wordle.tsx': ['games.wordle'], 'src/styles/Wordle.css': ['games.wordle'], 'src/Game Renderers/PlayOffSeries.tsx': ['games.series-winner'],
-    'src/styles/NameLogo.css': ['games.name-logo', 'games.guess-mvps'], 'src/views/ProfileSettings.tsx': ['profile'], 'src/views/Landpage.tsx': ['pages', 'leaderboard', 'friends', 'auth'],
+    'src/styles/NameLogo.css': ['games.name-logo'], 'src/components/RoundRecap.tsx': ['games.guess-mvps', 'games.name-logo', 'games.series-winner', 'games.who-would-win'], 'src/views/ProfileSettings.tsx': ['profile'], 'src/views/Landpage.tsx': ['pages', 'leaderboard', 'friends', 'auth'],
     'src/app/credits/page.tsx': ['pages'], 'backend/trivia/games/who_are_ya.py': ['games.who-are-ya'], 'backend/users/friends.py': ['friends'], 'multiplayer_server/src/questions.js': ['relay', 'rooms', 'matchmaking', 'games.x'],
   };
   for (const [f, services] of Object.entries(table)) assert.deepEqual(new Set(of(f).services), new Set(services), f);

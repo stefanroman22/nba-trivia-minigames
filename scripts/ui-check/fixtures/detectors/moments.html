@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>moments</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0;background:#111;color:#eee;font:16px/1.4 sans-serif}@keyframes in{from{opacity:0}to{opacity:1}}.in{animation:in .3s both}.card{display:block;width:200px;text-align:center;background:#222}.t,.k{display:inline-block;width:40px;height:40px;background:#333}</style></head>
+<body><main><div id="snap">Before</div><div id="fade">Before</div>
+<p id="pale" style="background:#ff6b1a;color:#fff;font-size:12px">Add</p><p id="dark" style="background:#ff6b1a;color:#1a0b02;font-size:12px">Add</p>
+<div id="on"><input aria-label="a"><button>Go</button></div><div id="off"><input aria-label="b" disabled><button disabled>Go</button></div>
+<div id="tiles"><i class="t"></i><i class="t"></i></div><div id="keys"><i class="k"></i><i class="k"></i></div>
+<div class="card"><span id="mid" style="display:inline-block">Counting</span></div><div class="card"><span id="left" style="display:block;width:80px">Counting</span></div>
+<div id="jump" style="height:40px">Jump</div><div id="smooth" style="height:40px;transition:height .3s">Smooth</div>
+<div style="position:relative;height:60px"><p id="under" style="margin:0;height:40px;width:200px">It was Kobe</p><ul id="over" style="position:absolute;top:20px;left:0;margin:0;width:200px;height:40px;background:#222"></ul></div>
+<p class="got" style="color:#2fc762">got</p><p class="got" style="color:#ff6a1a">got</p><p class="missed" style="color:#ff4d4d">missed</p><p class="missed" style="color:#999">missed</p>
+<p>12,345 pts</p><p>12345</p><p>12.345 pts, player 912345</p>
+</main><script>
+for(const id of ['jump','smooth'])document.getElementById(id).onclick=e=>{e.target.style.height='200px'};
+document.querySelector('#snap').onclick=e=>{e.target.textContent='After'};
+document.querySelector('#fade').onclick=e=>{e.target.innerHTML='<span class="in">Later</span>'};
+document.querySelector('#tiles').onclick=()=>{const t=document.querySelectorAll('.t'),k=document.querySelectorAll('.k');k[0].style.background='green';setTimeout(()=>{t[0].style.background='green'},400);setTimeout(()=>{t[1].style.background='gold'},500);setTimeout(()=>{k[1].style.background='gold'},700)};
+</script></body></html>

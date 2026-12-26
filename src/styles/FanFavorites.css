@@ -1,17 +1,12 @@
-/* ===== Fan Favorites — survey board ===== */
-/* The root, status row, prompt and action row come from <GameFrame> (ui.css) —
-   do not re-add a .ff-wrap/.ff-head here. The board stacks the lives row over
-   the survey grid, so it owns the gap between them (.gf-board is gapless). */
-.gf-board:has(.ff-board) { gap: clamp(8px, 1.6dvh, 16px); }
-
-/* Lives */
-.ff-lives { display: flex; gap: 8px; }
-
-/* ===== Survey board ===== */
+/* ===== Fan Favorites: survey board ===== */
+/* The root, status row, prompt and answer row come from <GameFrame> (ui.css);
+   do not re-add a .ff-wrap/.ff-head here. The sizes below follow the board's own width: a sidebar or an online
+   match makes it narrower than the screen says. */
+.gf-board:has(.ff-board) { container: ff-board / inline-size; }
 .ff-board {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(6px, 1.2vw, 10px);
+  gap: 8px;
   width: 100%;
 }
 .ff-slot {
@@ -24,9 +19,13 @@
   background: var(--surface2);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  transition: background-color 0.3s ease, border-color 0.3s ease;
 }
-.ff-slot.is-hit { background: var(--brand-soft); border-color: var(--brand); }
-.ff-slot.is-missed { opacity: 0.65; }
+/* Green = the player named it, red = he missed it (Rule 7.1); rank and count follow. */
+.ff-slot.is-hit { --ff-tone: var(--good); --ff-soft: var(--good-soft); }
+.ff-slot.is-missed { --ff-tone: var(--bad); --ff-soft: var(--bad-soft); }
+.ff-slot.is-hit,
+.ff-slot.is-missed { background: var(--ff-soft); border-color: var(--ff-tone); }
 
 .ff-rank {
   flex: none;
@@ -41,80 +40,79 @@
   font-size: 10.5px;
   font-weight: 700;
   color: var(--muted);
+  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease;
 }
-.ff-slot.is-hit .ff-rank { background: var(--brand); border-color: var(--brand); color: #fff; }
+.ff-slot.is-hit .ff-rank,
+.ff-slot.is-missed .ff-rank { background: var(--ff-soft); border-color: transparent; color: var(--text); }
 
 /* Hidden slot: a blank bar */
 .ff-blank { flex: 1; height: 9px; border-radius: 999px; background: var(--surface3); }
 
-/* Revealed slot: answer + fan-count badge */
+/* Revealed slot: answer + fan count */
 .ff-answer {
   flex: 1;
   min-width: 0;
-  font-size: clamp(11px, 1.7dvh, 12.5px);
+  font-size: 12.5px;
   font-weight: 700;
   line-height: 1.15;
   color: var(--text);
-  overflow: hidden;
 }
-.ff-slot.is-hit .ff-answer { color: var(--brand); }
-.ff-slot.is-missed .ff-answer { color: var(--muted); }
+.ff-slot.is-hit .ff-answer,
+.ff-slot.is-missed .ff-answer { color: var(--ff-tone); }
 
 .ff-count {
   flex: none;
-  padding: 3px 8px;
+  min-width: 27px;
+  padding: 3px 6px;
   border-radius: 999px;
-  background: var(--brand);
-  color: #fff;
-  font-size: 11px;
+  background: var(--ff-soft);
+  color: var(--ff-tone);
+  font-size: 11.5px;
   font-weight: 700;
+  text-align: center;
 }
-.ff-slot.is-missed .ff-count { background: var(--surface3); color: var(--muted); }
 
-/* ===== Input row ===== */
-/* The submission row now comes from GameFrame.InputRow (ui.css .gf-inputrow). */
-.ff-input {
-  flex: 1;
-  min-width: 0;
-  height: 40px;
-  padding: 0 12px;
-  font-size: 0.85rem;
-  font-family: inherit;
-  color: var(--text);
-  background: var(--surface2);
-  border: 1px solid var(--line2);
-  border-radius: 10px;
-  transition: border-color 0.2s ease;
+/* The live board (.gf-board; the answer review reuses the slot and lets it grow): the slot height is fixed, so a
+   reveal never moves a row (Rule 6.2), and the board's text steps its size down until its longest answer fits two
+   lines (--em: that answer's width in two lines, utils/nameFit.ts; Rule 4.11). Each answer is a container too, for
+   that cqi, so the width rules below ask for the board by name. */
+.gf-board .ff-slot { height: 44px; min-height: 0; padding-block: 0; }
+.gf-board .ff-answer { container-type: inline-size; }
+.ff-answer-text { display: block; font-size: min(13px, calc(100cqi / var(--em))); }
+
+/* Narrow boards, and 11 to 17 answers: tighter rows. */
+@container ff-board (max-width: 519px) {
+  .gf-board .ff-board { gap: 6px; }
+  .gf-board .ff-slot { padding-inline: 7px; gap: 6px; }
+  .gf-board .ff-board.is-long { gap: 5px 6px; }
+  .gf-board .ff-board.is-long .ff-slot { height: 37px; }
 }
-.ff-input:focus { border-color: var(--brand); }
-.ff-input:disabled { opacity: 0.55; }
-
-/* Phones (up to 480px, so 414 too): tighter rows so the whole board fits without scroll, and more of
-   the ~150px column for the answer so 'Chamberlain' and 'Antetokounmpo' fit in two lines */
-@media (max-width: 480px) {
-  .ff-board { gap: 6px; }
-  .ff-slot { min-height: 42px; padding: 4px 6px; gap: 6px; }
-  .ff-rank { width: 18px; height: 18px; font-size: 9.5px; }
-  .ff-count { padding: 3px 6px; font-size: 10.5px; }
-  .ff-answer { font-size: 11px; }
-  /* Live board only (.gf-board): fixed height (not min-height) so a revealed long answer never
-     grows the row (Rule 6.2). The 2-line clamp is a cap that fits the 32px content box, not a
-     guarantee the whole name shows. The answer-review modal reuses .ff-slot/.ff-answer outside
-     .gf-board, is a static recap with no Rule 6.2 constraint, and keeps growing to show full names. */
-  .gf-board .ff-slot { height: 42px; min-height: 0; }
-  .gf-board .ff-answer {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow-wrap: anywhere;
+/* A phone held upright: 17 answers make nine rows, so each gives up what its two lines of text do not need. */
+@container ff-board (max-width: 429px) {
+  .gf-board .ff-board.is-long { gap: 4px 6px; }
+  .gf-board .ff-board.is-long .ff-slot { height: 32px; }
+  .gf-board .ff-board.is-long .ff-answer-text { font-size: min(12px, calc(100cqi / var(--em))); line-height: 1.1; }
+}
+/* A long board takes a third column where three answers fit beside each other; a sideways phone gives it to every board. */
+@container ff-board (min-width: 430px) {
+  .gf-board .ff-board.is-long { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-height: 480px) {
+  .gf-board .ff-board, .gf-board .ff-board.is-long { gap: 4px 6px; }
+  .gf-board .ff-slot, .gf-board .ff-board.is-long .ff-slot { height: 32px; }
+  .gf-board .ff-answer-text { font-size: min(12px, calc(100cqi / var(--em))); line-height: 1.1; }
+  @container ff-board (min-width: 430px) {
+    .gf-board .ff-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
-  /* A very long single word (tsx adds .is-long) gets a smaller font so it fits on one line */
-  .ff-answer.is-long { font-size: 10px; }
 }
-
-/* 360px phones: the answer box is only ~73px, narrower than 'Antetokounmpo' at 10px (~76px); claw back
-   4px from the slot padding and gap so it fits on one line without growing the 42px slot */
-@media (max-width: 380px) {
-  .ff-slot { padding: 4px 5px; gap: 4px; }
+/* Columns under ~150px (two on a small phone, three on a mid-size board): rank and count drop their pills, which leaves
+   "Antetokounmpo" and "Oklahoma City" a readable size. */
+@container ff-board (max-width: 305px) {
+  .gf-board .ff-slot { padding-inline: 5px; gap: 4px; }
+  .gf-board .ff-slot .ff-rank { width: 13px; background: none; border-color: transparent; }
+  .gf-board .ff-count { min-width: 15px; padding: 0; background: none; }
+}
+@container ff-board (min-width: 430px) and (max-width: 519px) {
+  .gf-board .ff-slot .ff-rank { width: 13px; background: none; border-color: transparent; }
+  .gf-board .ff-count { min-width: 15px; padding: 0; background: none; }
 }

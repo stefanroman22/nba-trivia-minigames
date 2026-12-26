@@ -1,10 +1,13 @@
 .game-page { padding-top: 22px; }
 
-/* ===== Layout: rail + stage + aside ===== */
+/* ===== Layout: rail + stage + aside =====
+   Below 820px .game-grid stacks strip, stage and aside, with How to play under it. From 820px up
+   .game-layout is the grid and .game-grid is display: contents, so How to play is a cell in the stage's
+   column: both its edges are the stage's by construction. */
 .game-grid {
   display: grid;
   gap: 18px;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
 }
 /* Stacked layout: useHoldHeightAfterRoom pins a min-height after a room/match ends and gives it back
@@ -18,12 +21,24 @@
   .game-grid { transition: none; }
 }
 @media (min-width: 820px) {
-  .game-grid { grid-template-columns: 260px minmax(0, 1fr); }
-  .game-aside { grid-column: 1 / -1; flex-direction: row; }
+  .game-layout {
+    display: grid;
+    gap: 18px;
+    grid-template-columns: 260px minmax(0, 1fr);
+    align-items: start;
+  }
+  .game-grid { display: contents; }
+  /* The rail's cell is as tall as the two rows beside it and never makes them taller (contain: size). The
+     sticky rail stops at the end of its own cell, so it can't slide over the Multiplayer card below. */
+  .rail-cell { grid-area: 1 / 1 / span 2; align-self: stretch; contain: size; }
+  .stage-col { grid-area: 1 / 2; }
+  .game-layout > .how-to-play { grid-area: 2 / 2; margin: 0; }
+  .game-aside { grid-area: 3 / 1 / auto / -1; flex-direction: row; }
 }
 @media (min-width: 1200px) {
-  .game-grid { grid-template-columns: 260px minmax(0, 1fr) 290px; }
-  .game-aside { grid-column: auto; flex-direction: column; position: sticky; top: 84px; }
+  /* 1fr: an aside taller than the stage (an open room) lengthens the last row, not the gap under the stage. */
+  .game-layout { grid-template-columns: 260px minmax(0, 1fr) 290px; grid-template-rows: auto 1fr; }
+  .game-aside { grid-area: 1 / 3 / span 2; flex-direction: column; position: sticky; top: 84px; }
 }
 
 /* ===== Mobile game strip ===== */
@@ -49,21 +64,17 @@
 .rail-chip.is-active { border-color: var(--brand); color: var(--brand); background: var(--brand-soft); }
 
 /* ===== Desktop rail ===== */
-.rail { display: none; }
+.rail-cell { display: none; }
 @media (min-width: 820px) {
+  .rail-cell { display: block; }
   .rail {
     display: flex;
     flex-direction: column;
     gap: 8px;
     position: sticky;
     top: 84px;
-    align-self: start;
-    /* Height is set inline from JS to match the stage's actual rendered
-       height (MiniGame.tsx measures .stage-col via ResizeObserver) — the
-       list's own content is usually much taller, so it needs a real target
-       to stretch to, not just "the tallest item in the row". This is the
-       pre-mount / safety fallback. */
-    max-height: calc(100dvh - 104px);
+    /* As tall as its cell (the stage and How to play rows), at most what the viewport shows. */
+    height: min(100%, calc(100dvh - 104px));
   }
   /* The list can now run longer than it's tall; fade its bottom edge into the
      page background instead of clipping the last row hard. */
@@ -79,7 +90,8 @@
   }
 }
 .rail-head { display: flex; align-items: center; justify-content: space-between; padding: 0 2px; font-size: 10px; letter-spacing: 1.5px; color: var(--muted); font-weight: 600; flex: none; }
-.rail-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; scrollbar-width: thin; padding: 2px 2px 6px; flex: 1; min-height: 0; }
+/* The bottom padding is the fade's height, so the last game can scroll clear of it (MiniGame.tsx reads it too). */
+.rail-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; scrollbar-width: thin; padding: 2px 2px 52px; scroll-padding-block: 2px 52px; flex: 1; min-height: 0; }
 .rail-item {
   display: flex;
   align-items: center;
@@ -93,10 +105,10 @@
   text-align: left;
   transition: all 0.2s ease;
 }
-.rail-item:hover { border-color: var(--brand); }
+@media (hover: hover) { .rail-item:hover:not(:disabled) { border-color: var(--brand); } }
+.rail-item:active:not(:disabled), .rail-chip:active:not(:disabled) { border-color: var(--brand); }
 .rail-item.is-active { border-color: var(--brand); background: var(--brand-soft); }
 .rail-item:disabled { cursor: not-allowed; opacity: 0.55; }
-.rail-item:disabled:hover { border-color: var(--line); }
 .rail-thumb { width: 40px; height: 40px; border-radius: 9px; background-size: cover; background-position: center; flex: none; }
 .rail-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
 .rail-name { font-weight: 700; font-size: 13.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -109,7 +121,9 @@
 /* ===== Stage column ===== */
 .stage-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .stage-title { display: flex; align-items: center; gap: 11px; }
+/* Looks small, takes a 44x44 press on touch: it is in the shared list of ui.css ("Touch targets", UI-28). */
 .info-btn {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -123,10 +137,15 @@
   cursor: pointer;
   transition: all 0.2s ease;
 }
-.info-btn:hover { color: var(--brand); border-color: var(--brand); }
+@media (hover: hover) { .info-btn:hover { color: var(--brand); border-color: var(--brand); } }
+.info-btn:active { color: var(--brand); border-color: var(--brand); }
 
 /* ===== Stage states ===== */
-.idle { display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
+/* Two groups, what the game is (.idle-about) over what to do (.idle-go), on one rhythm. */
+.idle { --idle-gap: 18px; text-align: center; }
+.idle, .idle-about, .idle-go { display: flex; flex-direction: column; align-items: center; gap: var(--idle-gap); width: 100%; }
+/* 6vw: the longest name ("Guess the Series Winner") stays on one line down to 320px. */
+.idle-name { margin: 0; font-size: min(23px, 6vw); line-height: 1.3; }
 /* Capped at 340px so it always downscales (even at 2x DPI the smallest source
    image, 728px, stays crisp); 16:9 keeps the ratio clean; vignette hides JPEG edges. */
 .idle-thumb {
@@ -139,6 +158,37 @@
   border: 1px solid var(--line2);
   box-shadow: var(--shadow);
   overflow: hidden;
+}
+/* Short screens: the thumbnail and the gaps give height back, so Play sits on the first screen. svh, not dvh: the
+   picture must not resize while the browser's bars slide. A game with the level switch needs ~100px more. */
+@media (max-height: 760px) and (max-width: 819px) {
+  .idle { --idle-rest: 484px; --idle-gap: 12px; }
+  .idle:has(.idle-diff-wrap) { --idle-rest: 560px; }
+  .idle-thumb { width: min(340px, 82vw, calc(clamp(84px, 100svh - var(--idle-rest), 191px) * 16 / 9)); }
+}
+@media (max-height: 699px) and (min-width: 820px) {
+  .idle:has(.idle-diff-wrap) .idle-thumb { width: calc(clamp(84px, 100svh - 510px, 191px) * 16 / 9); }
+}
+/* The shortest phones and phones held sideways: the space around the title row tightens too. */
+@media (max-height: 620px) and (max-width: 819px), (max-height: 480px) {
+  .game-page { padding-top: 12px; }
+  .game-grid, .stage-col { gap: 12px; }
+  .idle { --idle-rest: 444px; --idle-gap: 10px; }
+  .idle:has(.idle-diff-wrap) { --idle-rest: 508px; }
+  .idle-thumb { width: calc(clamp(56px, 100svh - var(--idle-rest), 191px) * 16 / 9); }
+}
+@media (max-height: 480px) {
+  .idle .idle-thumb, .idle:has(.idle-diff-wrap) .idle-thumb { width: calc(clamp(56px, 14svh, 96px) * 16 / 9); }
+}
+/* Held sideways the two groups stand side by side: the level and Play next to the game they start. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .idle { flex-direction: row; justify-content: center; gap: 20px; }
+  .idle-about { flex: 1 1 0; min-width: 0; max-width: 340px; }
+  .idle-go { flex: 0 0 180px; width: auto; }
+  .idle:has(.idle-diff-wrap) .idle-go { flex-basis: 236px; }
+  .stage-inner:has(.idle) { min-height: 0; }
+  .idle-name { font-size: 19px; }
+  .idle .idle-diff-pays { font-size: 13px; } /* one line in 236px at every level */
 }
 .idle-thumb::after {
   content: "";
@@ -178,7 +228,8 @@
   cursor: pointer;
   transition: color 0.3s ease;
 }
-.idle-diff-item:hover:not(.is-active) { color: var(--text); }
+@media (hover: hover) { .idle-diff-item:hover:not(.is-active) { color: var(--text); } }
+.idle-diff-item:active:not(.is-active) { color: var(--text); }
 .idle-diff-item.is-active { color: #fff; }
 @media (pointer: coarse) { .idle-diff-item { height: 44px; } }
 /* What the picked level pays (games whose levels pay differently), one reserved line under the switch. */
@@ -219,22 +270,31 @@
    list existed before and silently drifted out of sync, which is how games ended
    up with 100–230px of dead space above Exit. One source of truth: the prop. */
 .playing-wrap:has(> .gf:not(.gf--fill)) { --pw-gap: 28px; }
-/* Shell-owned slot the game feedback popups portal into — floats centered in the
-   gap above Exit, takes no layout space (absolute + pointer-events:none). */
+/* Sideways phones (Rule 1.2): no height budget, the game grows and the page scrolls. */
+@media (max-height: 480px) {
+  .playing-wrap { height: auto; max-height: none; }
+  .playing-wrap:has(> .gf:not(.gf--fill)) { --pw-gap: 22px; }
+}
+/* Shell-owned slot the game feedback popups portal into: exactly the gap between the game and the leave link
+   (18px, then --pw-gap), its message centred in it. Takes no layout space (absolute + pointer-events:none) and
+   covers neither neighbour. The container gives a long message its size (.gf-feedback, ui.css). */
 .feedback-slot {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 22px;
+  bottom: 18px;
+  height: var(--pw-gap);
   display: flex;
+  align-items: center;
   justify-content: center;
+  container-type: inline-size;
   pointer-events: none;
   z-index: 5;
 }
 /* In-place game over: the ScorePanel buttons take this spot, so a popup still mid-life
-   (e.g. "Board cleared!" lives 1500 ms) must be gone first. 0.15s < EndSequence's 0.16s
-   input exit, so it is fully hidden before the score phase can paint (Rule 6.4). */
-.feedback-slot.is-ended { opacity: 0; visibility: hidden; transition: opacity 0.15s ease, visibility 0s 0.15s; }
+   (e.g. "Correct! +60" on the last square lives 1400 ms) must be gone first. 0.08s stays under
+   EndSequence's 0.12s input exit, so it is fully hidden before the score phase can paint (Rule 6.4). */
+.feedback-slot.is-ended { opacity: 0; visibility: hidden; transition: opacity 0.08s ease, visibility 0s 0.08s; }
 /* Compact games (VS cards, single prompt + input, survey board…) hug their
    content so the stage sits snug with the stage-inner clamp padding above and
    below + a small gap to the exit, instead of stretching into the tall board
@@ -254,22 +314,28 @@
    game (the 12px gap) exactly like Series Winner; on filling games it rests at
    the bottom of the filled area. Same Exit→bottom distance everywhere. */
 .playing-wrap .exit-link { flex: none; margin-top: auto; height: 18px; line-height: 18px; }
-/* WCAG 2.5.8 while playing: a 24px-tall hit area through ::after (the 18px box, and so the Rule 4.2
-   distances measured during play, do not move). */
-.exit-link { position: relative; }
-.exit-link::after { content: ""; position: absolute; inset: -3px -6px; }
-/* Ended in place ("Report a problem" under the end buttons): the box itself is 24px tall (WCAG 2.5.8).
+/* A 44px-tall press through ::after (Rule 4.10): the 18px box, and so the Rule 4.2 distances, do not move. It reaches
+   up at most a third of the gap to the game's own controls (8 of 28px, 4 of 12px in a fill game) and down the rest,
+   over the stage padding and the empty space under the card. */
+.exit-link { --hit-up: 8px; --hit-box: 18px; position: relative; }
+.playing-wrap:has(> .gf--fill) .exit-link { --hit-up: 4px; }
+.exit-link::after { content: ""; position: absolute; inset: calc(-1 * var(--hit-up)) -6px calc(var(--hit-box) + var(--hit-up) - 44px); }
+/* Ended in place ("Report a problem" under the end buttons): the box itself is 24px tall.
    It grows into the stage padding below (padding-bottom) and margin-bottom gives the 6px back, so its
    margin box, the text position and the stage height stay exactly as with the 18px box. */
-.playing-wrap .exit-link.is-report { height: 24px; padding-bottom: 6px; margin-bottom: -6px; }
+.playing-wrap .exit-link.is-report { --hit-box: 24px; height: 24px; padding-bottom: 6px; margin-bottom: -6px; }
 .exit-link { transition: opacity 0.2s ease; font-size: 12px; color: var(--muted); background: none; border: none; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-.exit-link:hover { color: var(--text); }
+@media (hover: hover) { .exit-link:hover { color: var(--text); } }
+.exit-link:active { color: var(--text); }
 /* The label swaps through SwapText (an inline-block span), which a parent's underline does not reach. */
 .exit-link span { text-decoration: inherit; }
 /* "Report a problem" under GameResult's buttons: the same quiet text link as .exit-link. A 24px box
-   (WCAG 2.5.8) that takes the old 6px top margin as padding, so the text sits exactly where it did. */
+   that takes the old 6px top margin as padding, so the text sits exactly where it did. */
 .report-link { height: 24px; line-height: 18px; font-size: 12px; color: var(--muted); background: none; border: none; padding: 6px 0 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; transition: color 0.2s ease; }
-.report-link:hover { color: var(--text); }
+.report-link { position: relative; }
+.report-link::after { content: ""; position: absolute; inset: -2px -6px -18px; }
+@media (hover: hover) { .report-link:hover { color: var(--text); } }
+.report-link:active { color: var(--text); }
 /* In-place game over: the ScorePanel owns the only Close game. With a reportable question the
    link stays in its place as "Report a problem" (.is-report, no visible change); otherwise
    visibility hides it and it leaves the tab order and accessibility tree. */
@@ -299,6 +365,10 @@
 
 /* ---- MultiplayerPanel: the "Play 1v1" choice vs. FriendPlay's own flow ---- */
 .mp-panel { gap: 12px; }
+/* The card's height glide reaches 11px over its content on every side: while it clips, the back arrow in the corner
+   keeps its whole 44px tap area (24px drawn, FriendPlay.css) and a focus ring stays whole. */
+.mp-glide { margin: -11px; }
+.mp-glide > div { padding: 11px; }
 .mp-choice, .mp-friend { display: flex; flex-direction: column; gap: 10px; align-items: center; }
 /* "Close or finish current game first." under the choice buttons, shown on a blocked press. */
 .mp-hint { margin: 0; font-size: 12.5px; text-align: center; }
@@ -328,11 +398,12 @@
   cursor: pointer;
   transition: color 0.18s ease, border-color 0.18s ease;
 }
-.mp-back:hover { color: var(--text); border-color: var(--line); }
+@media (hover: hover) { .mp-back:hover { color: var(--text); border-color: var(--line); } }
+.mp-back:active { color: var(--text); border-color: var(--line); }
 
 /* ── How to play (server-rendered text below the shell; HowToPlay.tsx) ── */
-.how-to-play { max-width: 720px; margin: 28px 0 0; padding: 4px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; transition: border-color 0.3s ease; }
-.how-to-play:has(.how-to-play-summary:hover) { border-color: var(--line2); }
+.how-to-play { margin: 28px 0 0; padding: 4px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; transition: border-color 0.3s ease; }
+@media (hover: hover) { .how-to-play:has(.how-to-play-summary:hover) { border-color: var(--line2); } }
 .how-to-play-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; list-style: none; cursor: pointer; }
 .how-to-play-summary::-webkit-details-marker { display: none; }
 .how-to-play-summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 8px; }
@@ -344,7 +415,7 @@
 .how-to-play-details::details-content { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.3s var(--ease-out), content-visibility 0.3s allow-discrete; }
 .how-to-play-details[open]::details-content { grid-template-rows: 1fr; }
 .how-to-play-body { min-height: 0; overflow: hidden; }
-.how-to-play-inner { padding: 4px 0 14px; }
+.how-to-play-inner { max-width: 720px; padding: 4px 0 14px; }
 .how-to-play-intro { font-size: 14px; color: var(--text); line-height: 1.55; margin: 0 0 10px; }
 .how-to-play-rules { margin: 0 0 10px; padding-left: 20px; list-style: decimal; font-size: 13.5px; color: var(--muted); line-height: 1.5; }
 .how-to-play-rules li::marker { color: var(--muted); }

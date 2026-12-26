@@ -30,6 +30,16 @@ async function toResults(pair, tag = '') {
 /** The joiner has received its `n`-th play-again / switch request (a new socket frame, not a prompt left on screen). */
 const newRequest = (p, n) => expect.poll(() => p.cap.frames('proposalReceived', { dir: 'in' }).length, { timeout: 5000, message: `request #${n} reaches the ${p.label}` }).toBe(n);
 
+/** A passing notice may not lie on the result (it hid most of "You win!" for its 3.7 s): judged while it is up, with the
+ *  headline on the screen, and the page left where it was. */
+async function headlineClear(p) {
+  const was = await p.page.evaluate(() => window.scrollY);
+  await L(p.page, 'multiplayer.headline').evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await p.audit.layout({ scope: '.stage-inner', rules: ['text-covered', 'covered-part'], settle: false });
+  await p.audit.shot('notice');
+  await p.page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), was);
+}
+
 /** The default result actions (Play again + Change game) are back on a player's screen. */
 const actionsBack = (p) => expect(L(p.page, 'multiplayer.playAgain')).toBeVisible({ timeout: 5000 });
 
@@ -62,6 +72,7 @@ test('[MP-PROP-01] rematch: request → decline (notice on the host) → request
     await actionsBack(host);
   }, WATCH);
   const declined = await waitNotice(host, /declined\.$/);
+  await headlineClear(host);
   if (declined !== `${shownName(joiner, 'match')} declined.`) host.audit.violation('notice', { selector: '.om-notice', measured: `"${declined}"`, expected: `"${shownName(joiner, 'match')} declined."` });
   await expect(L(host.page, 'multiplayer.prompt')).toHaveCount(0);
   const stale = await expect(L(joiner.page, 'multiplayer.prompt')).toHaveCount(0, { timeout: 5000 }).then(() => false, () => true);

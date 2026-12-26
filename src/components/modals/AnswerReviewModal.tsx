@@ -42,7 +42,7 @@ export default function AnswerReviewModal() {
       <div className="ar-meta">
         <span className="ar-game font-display">{mp.game?.name ?? "This round"}</span>
         {mp.yourScore != null && (
-          <span className="ar-score tnum"><span>Your score </span>{mp.yourScore.toLocaleString()}</span>
+          <span className="ar-score tnum"><span>Your score </span>{mp.yourScore.toLocaleString("en-US")}</span>
         )}
       </div>
       <ReviewBody review={mp.review} />

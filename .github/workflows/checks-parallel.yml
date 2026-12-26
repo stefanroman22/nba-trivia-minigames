@@ -1,0 +1,182 @@
+name: Checks side by side
+# Logic Check and UI check divided over machines that run at the same time (docs/testers/PARALLEL_CHECKS.md). Which machine
+# has which checks: scripts/check-parallel/lanes.mjs, never here. First one short check: does the site build, and can the
+# pages, the game data, log in and the relay be reached? Then every lane at once, each with its own site, database, relay
+# and test accounts, then one summary.
+#
+# It reads and tests, nothing else: a read-only token, no secret, no ticket, no board, no deploy. A push to `dev` runs what
+# the changes since the last passed run can touch, and everything when that is unclear or the last full pass is more than
+# a week old (scripts/release-select). "Run workflow" runs everything unless told otherwise.
+# The Sunday run (checks-weekly.yml) is separate and unchanged.
+#
+# The repo is public: standard runners cost nothing, and logs and artifacts are readable by anyone, so no screenshots.
+# Tests: a push to a branch `ci-test/checks-parallel**` runs it.
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: "everything, or only what changed since the last passed run"
+        type: choice
+        options: [full, affected]
+        default: full
+  push:
+    branches: [dev, "ci-test/checks-parallel**"]
+
+permissions:
+  contents: read
+  actions: read # the last passed run (its artifact's commit and date)
+
+concurrency:
+  group: checks-parallel-${{ github.ref }}
+  cancel-in-progress: true # a newer push replaces the older one: the range starts at the last PASSED run, so nothing is lost
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      lanes: ${{ steps.plan.outputs.lanes }}
+      scope: ${{ steps.plan.outputs.scope }}
+      full: ${{ steps.plan.outputs.full }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: Every check is in exactly one lane
+        run: npm run -s test:check-parallel
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCOPE: ${{ inputs.scope || 'affected' }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          newest() { gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$1&per_page=100" --jq "[.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == env.BRANCH)] | sort_by(.created_at) | last | $2 // empty" || true; }
+          base="$(newest checks-passed .workflow_run.head_sha)"
+          at="$(newest checks-passed-full .created_at)"
+          if [ -n "$base" ] && ! git merge-base --is-ancestor "$base" HEAD; then base=""; fi
+          args=(--scope "$SCOPE" --base "$base")
+          if [ -n "$at" ]; then
+            printf '{ "result": "pass", "at": "%s" }\n' "$at" > "$RUNNER_TEMP/last-full.json"
+            args+=(--last-full "$RUNNER_TEMP/last-full.json")
+          fi
+          node scripts/check-parallel/run.mjs plan "${args[@]}"
+
+  first:
+    name: Backend reachable
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/check-machine
+      - name: Build the site, then reach the backend
+        run: node scripts/check-parallel/run.mjs lane reach --home "$RUNNER_TEMP/lane"
+      # The lanes use the same ports, so this build is theirs too (its stamp says so): the site is built once.
+      - run: tar -C . --exclude=.next/cache/turbopack --exclude=.next/cache/webpack --exclude=.next/dev -cf "$RUNNER_TEMP/site.tar" .next
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: ${{ runner.temp }}/site.tar
+          retention-days: 1
+          overwrite: true
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: lane-reach
+          path: |
+            ${{ runner.temp }}/lane/lane-*.json
+            ${{ runner.temp }}/lane/logs
+            ${{ runner.temp }}/lane/runs/*/digest.md
+          retention-days: 7
+          if-no-files-found: warn
+          overwrite: true
+
+  lanes:
+    name: ${{ matrix.title }}
+    needs: [plan, first]
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ matrix.timeout }}
+    strategy:
+      fail-fast: false # one failing lane must not hide what the others find
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/check-machine
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: ${{ runner.temp }}/site
+      - run: |
+          tar -xf "$RUNNER_TEMP/site/site.tar"
+          node scripts/copy-data.mjs
+      - name: Checks
+        env:
+          LANE: ${{ matrix.lane }}
+        run: node scripts/check-parallel/run.mjs lane "$LANE" --home "$RUNNER_TEMP/lane"
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: lane-${{ matrix.id }}
+          path: |
+            ${{ runner.temp }}/lane/lane-*.json
+            ${{ runner.temp }}/lane/logs
+            ${{ runner.temp }}/lane/runs/*/digest.md
+          retention-days: 7
+          if-no-files-found: warn # no file: the summary calls the lane unfinished
+          overwrite: true # "Re-run failed jobs" replaces it
+
+  report:
+    name: Summary
+    needs: [plan, first, lanes]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - uses: actions/download-artifact@v4
+        continue-on-error: true # nothing there = no lane reported: the summary says so
+        with:
+          pattern: lane-*
+          path: ${{ runner.temp }}/lanes
+      - name: Summary (red unless everything passed)
+        env:
+          LANES: ${{ needs.plan.outputs.lanes }}
+          SCOPE: ${{ needs.plan.outputs.scope }}
+        run: |
+          node scripts/check-parallel/run.mjs report --dir "$RUNNER_TEMP/lanes" --lanes "$LANES" --scope "$SCOPE"
+          echo "$GITHUB_SHA" > "$RUNNER_TEMP/passed.txt"
+      # What the next run on this branch starts from.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checks-passed
+          path: ${{ runner.temp }}/passed.txt
+          retention-days: 30
+          overwrite: true
+      - uses: actions/upload-artifact@v4
+        if: ${{ needs.plan.outputs.full == 'true' }}
+        with:
+          name: checks-passed-full
+          path: ${{ runner.temp }}/passed.txt
+          retention-days: 30
+          overwrite: true

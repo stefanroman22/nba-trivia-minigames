@@ -10,7 +10,7 @@
 // (src/utils/criteria.ts, answerMatch.ts), one player per cell. Misses: listed players who do not fit the cell.
 // The catalogue entry is hidden, so the games suite runs this adapter only on a build where the game is visible.
 import { L } from '../lib/pagemap.mjs';
-import { answerFrom, fiberRound, noTruth, shellIsOver } from './helpers.mjs';
+import { answerFrom, fiberRound, noTruth, shellIsOver, typeAndConfirm } from './helpers.mjs';
 import { playerMatches } from '../../../src/utils/criteria.ts';
 import { matchAnswer } from '../../../src/utils/answerMatch.ts';
 
@@ -110,9 +110,7 @@ export default {
     const pick = correct ? st.plan[cell] : st.players.find((p) => !st.fits(p, cell) && !st.missed.has(p) && !st.plan.includes(p));
     if (!pick) throw new Error('nba-grid: no listed player outside the cell');
     if (!before.cells[cell].active) await page.locator('.playing-wrap .ng-cell').nth(cell).click();
-    await L(page, 'games.comboInput').fill(pick.full_name);
-    await page.keyboard.press('Escape'); // close the suggestion list so it never covers Place
-    await page.locator('.playing-wrap .gf-inputrow button', { hasText: 'Place' }).click();
+    await typeAndConfirm(page, pick.full_name, { confirm: page.locator('.playing-wrap .gf-inputrow button', { hasText: 'Place' }) });
     if (correct) {
       st.solved[cell] = pick.full_name;
       await settle(page, (b) => b.cells[cell].solved);

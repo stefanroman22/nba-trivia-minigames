@@ -8,10 +8,23 @@
   gap: 16px;
   height: 64px;
   padding: 0 clamp(16px, 2.4vw, 28px);
-  background: color-mix(in srgb, var(--bg) 80%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: var(--bg);
   border-bottom: 1px solid var(--line);
+}
+/* See-through only where the browser blurs what is behind it (UI-26). On ::before, 40px taller than the bar and
+   clipped back to it: a blur fades out towards its own edge, where the text behind would show sharp. */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .nav3 { background: none; }
+  .nav3::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 -40px;
+    z-index: -1;
+    background: color-mix(in srgb, var(--bg) 86%, transparent);
+    backdrop-filter: blur(16px); /* the standard property alone: the build adds -webkit-, and written by hand after it drops this one */
+    clip-path: inset(0 0 40px);
+    pointer-events: none;
+  }
 }
 
 .nav3-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
@@ -35,9 +48,11 @@
   background: none;
   font-family: inherit;
 }
-.nav-link:hover { color: var(--text); background: var(--surface2); }
+@media (hover: hover) { .nav-link:hover { color: var(--text); background: var(--surface2); } }
+.nav-link:active { color: var(--text); background: var(--surface2); }
 .nav-link--admin { color: var(--brand); }
-.nav-link--admin:hover { color: var(--brand2); background: var(--brand-soft); }
+@media (hover: hover) { .nav-link--admin:hover { color: var(--brand2); background: var(--brand-soft); } }
+.nav-link--admin:active { color: var(--brand2); background: var(--brand-soft); }
 
 .nav3-right { display: flex; align-items: center; gap: 10px; }
 
@@ -55,7 +70,8 @@
   transition: all 0.2s ease;
   flex: none;
 }
-.nav-icon-btn:hover { border-color: var(--brand); color: var(--brand); }
+@media (hover: hover) { .nav-icon-btn:hover { border-color: var(--brand); color: var(--brand); } }
+.nav-icon-btn:active { border-color: var(--brand); color: var(--brand); }
 
 .nav3-user {
   display: flex;
@@ -115,14 +131,23 @@
   padding: max(env(safe-area-inset-top), 8px) clamp(16px, 5vw, 28px) max(env(safe-area-inset-bottom), 16px);
 }
 .drawer-head { display: flex; align-items: center; justify-content: space-between; height: 64px; flex: none; }
+/* Scrolls between the bar and the button on a short screen (a phone held sideways). Auto margins centre the
+   links while they fit; justify-content: center would push the first ones out of reach. The 4px keeps focus rings whole. */
 .drawer-body {
   display: flex;
   flex-direction: column;
   gap: 10px;
   flex: 1;
-  justify-content: center;
+  min-height: 0;
+  margin: 0 -4px;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
+.drawer-body > :first-child { margin-top: auto; }
+.drawer-body > :last-child { margin-bottom: auto; }
 .drawer-link {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -138,10 +163,11 @@
   cursor: pointer;
   transition: border-color 0.2s, background 0.2s, transform 0.1s;
 }
-.drawer-link:hover { border-color: var(--brand); background: var(--brand-soft); }
-.drawer-link:active { transform: scale(0.99); }
+@media (hover: hover) { .drawer-link:hover { border-color: var(--brand); background: var(--brand-soft); } }
+.drawer-link:active { border-color: var(--brand); background: var(--brand-soft); transform: scale(0.99); }
 .drawer-link svg { color: var(--muted); }
-.drawer-link:hover svg { color: var(--brand); }
+@media (hover: hover) { .drawer-link:hover svg { color: var(--brand); } }
+.drawer-link:active svg { color: var(--brand); }
 .drawer-foot { padding-top: 16px; border-top: 1px solid var(--line); flex: none; }
 
 /* ---- Profile menu (Navigation ProfileMenu): the chip opens a small dropdown ---- */
@@ -181,6 +207,9 @@
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
-.nav3-menu-item:hover, .nav3-menu-item:focus-visible { background: var(--surface2); }
+@media (pointer: coarse) { .nav3-menu-item { min-height: 44px; } }
+@media (hover: hover) { .nav3-menu-item:hover { background: var(--surface2); } }
+.nav3-menu-item:active, .nav3-menu-item:focus-visible { background: var(--surface2); }
 .nav3-menu-item--muted { color: var(--muted); }
-.nav3-menu-item--muted:hover { color: var(--text); }
+@media (hover: hover) { .nav3-menu-item--muted:hover { color: var(--text); } }
+.nav3-menu-item--muted:active { color: var(--text); }

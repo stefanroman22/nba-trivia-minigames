@@ -98,7 +98,7 @@ each finding's `fix.rules` lists the constraint rules that apply. There is no pi
 blocker or major → resume the engine with it (it re-verifies), at most 2 review rounds; a blocker
 left → restore the cluster's files and record `blocked: review`.
 
-**c. Regression** on all 7 viewports (dev stack from the worktree, kept):
+**c. Regression** on every viewport (7 full sizes, plus the 5 look sizes for the checks tagged for them) (dev stack from the worktree, kept):
 ```
 node scripts/ui-check/run.mjs --suite <suites of the ids> --only "<ids>" --vp all --mode dev --repo <worktree> --keep-stack --skip-slow
 ```

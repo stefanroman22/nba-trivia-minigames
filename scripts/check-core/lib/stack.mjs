@@ -289,6 +289,8 @@ function prodBuildEnv(ports, repo) {
     VITE_SOCKET_URL: `http://localhost:${ports.socket}`,
     NBA_DEV_ENV_SKIP: '1',
   });
+  // A copy of the public game data to build against: the real host's bot protection turns away some of a checker's requests.
+  if (process.env.UI_CHECK_DATA_BASE) env.VITE_DATA_BASE = process.env.UI_CHECK_DATA_BASE;
   const files = BUILD_ENV_FILES.map((f) => parseEnvFile(f, repo));
   const resolved = {};
   for (const k of INLINED_ENV) resolved[k] = env[k] ?? files.find((f) => k in f)?.[k] ?? '';
@@ -532,7 +534,7 @@ export async function ensureStack(mode = 'prod', { repo = ROOT, ports = PORT_SET
     if (prev && !started.length && known.length === prevStarted.length && sameMeta(prev, meta)) return;
     updateStack(ports, meta, [...known, ...started]);
   };
-  const reuse = (what, port) => log(`${what} :${port} already up — reusing${ours(port) ? ' (started by ui-check)' : ` (not ours: never stopped${sameDir(repo, ROOT) ? '' : `; its code may not be ${repo}`})`}`);
+  const reuse = (what, port) => log(`${what} :${port} already up — reusing${ours(port) ? ' (started by ui-check)' : ` (not ours: never stopped; make sure it runs the code of ${repo})`}`);
 
   if (mode === 'prod') {
     const owner = busyBuildOwner(prevRaw, repo, ports);

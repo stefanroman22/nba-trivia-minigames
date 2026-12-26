@@ -24,6 +24,12 @@ SEO-only config change). Gate 2, on an SEO diff with the production build served
 check against the lane's build as swishquest.com before the browser starts: IX failures are QA failures
 (`seo IX-nn: …`); on-page results, infra and transient results are notes; a non-SEO diff runs neither.
 
+**The look of changed screens** (owner, 2026-12-25). On a frontend diff that is not a check card, gate 2 also runs
+`scripts/ui-check/look.mjs` on every touched route and audited game at small phone, phone, phone sideways, tablet and computer;
+a game is measured idle, playing, after a wrong answer and at the end. With findings the lane then serves
+the base commit and looks at those routes again: what was there before the card is a note for the reviewer, what is new is a QA
+failure (`look: …`). Pictures are in `.team/qa/<slug>/look/`. It sees the logged-out app only: `/admin` is skipped, `/profile` shows its guest view.
+
 ## 2. Daily use
 
 Tell Claude in a chat what you want ("make tickets", "ticket this", a list of asks, screenshots); the

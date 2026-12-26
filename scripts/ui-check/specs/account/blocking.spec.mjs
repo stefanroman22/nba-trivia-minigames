@@ -1,6 +1,7 @@
 // Account suite: every submit in the suite blocks a second submit. Each server answer is held back 1.5 s
 // (page.route) so the busy window is long enough to see; the button must show it within 100 ms of the
 // click, and a second click while it is busy must not send a second request.
+import { fileURLToPath } from 'node:url';
 import { test, expect, L, createAudit, seedContext } from '../../lib/fixtures.mjs';
 import { contextOptions } from '../../lib/viewports.mjs';
 import { mintTokens, credentials, soloUsername } from '../../lib/accounts.mjs';
@@ -9,7 +10,7 @@ import { HASHING, apiCall, clearFriendship, openSignupTab, fillSignup, throwaway
 
 const HOLD_MS = 1500;
 /** The 1.5 s answers are held back by this test on purpose, so the generic 1 s slow-api rule does not apply to them. */
-const HELD = [/^slow POST \S+\/api\/(update-profile|send-friend-request|account\/delete|login|signup)\/$/];
+const HELD = [/^slow (POST|GET) \S+\/api\/(update-profile|send-friend-request|account\/(delete|export|remove-photo)|login|signup)\/$/];
 const BUSY_MS = 100;
 
 /**
@@ -43,9 +44,9 @@ async function submitGuard(audit, { label, button, busy, urlRe, method = 'POST' 
   const onRequest = (r) => { if (r.method() === method && urlRe.test(r.url())) sent.push(r.url()); };
   page.on('request', onRequest);
   await page.route(urlRe, async (route) => {
-    if (route.request().method() !== method) { await route.continue(); return; }
+    if (route.request().method() !== method) { await route.fallback(); return; }
     await new Promise((r) => setTimeout(r, HOLD_MS));
-    await route.continue().catch(() => {});
+    await route.fallback().catch(() => {});
   });
   try {
     await routeLatency(audit, `${label}: busy after click`, () => button.click(), busy, BUSY_MS);
@@ -190,6 +191,32 @@ test('[AC-BLOCK-01] @perf every submit disables or shows its busy label within 1
   await audit.done();
 });
 
+test.describe(() => {
+  test.skip(({ vpId }) => !['phone-390', 'desktop-1366'].includes(vpId), 'one phone and one computer size');
+  test('[AC-BLOCK-04] Download my data and Remove photo show that they are working and ignore a second tap', async ({ page, audit, request, session }) => {
+    test.setTimeout(120_000);
+    // Answered here: the backend allows ten exports an hour per account, and what counts is what the button does meanwhile.
+    await page.route(/\/api\/account\/export\/$/, (route) => (route.request().method() === 'GET' ? route.fulfill({ json: {}, headers: { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true' } }) : route.fallback()));
+    const busy = (sel, label) => `(() => { const b = document.querySelector(${JSON.stringify(sel)}); return !b || b.disabled || b.getAttribute('aria-busy') === 'true' || b.innerText.trim() !== '${label}'; })()`;
+    // A button that never shows it is working is a finding, not a check that breaks off: routeLatency throws after 15 s.
+    const guard = async (o) => { await submitGuard(audit, o).catch((e) => { if (!/content never appeared/.test(String(e))) throw e; audit.violation('no-busy-state', { selector: o.label, measured: 'the button looks the same while the request runs', expected: `off, or another label, within ${BUSY_MS} ms` }); }); };
+    try {
+      await audit.goto('/profile', { waitFor: 'section.ps-hero' });
+      await L(page, 'account.psPhotoInput').setInputFiles(fileURLToPath(new URL('../../fixtures/upload/avatar.png', import.meta.url)));
+      await expect(L(page, 'account.psPhotoRemove')).toBeVisible({ timeout: 20_000 });
+      await page.locator('.ps-row:has(#ps-photo) .ps-link-btn--muted').evaluate((b) => b.setAttribute('data-check', 'remove'));
+      await L(page, 'account.psDownload').evaluate((b) => b.setAttribute('data-check', 'download'));
+      await guard({ label: 'Download my data', button: L(page, 'account.psDownload'), method: 'GET', urlRe: /\/api\/account\/export\/$/, busy: busy('[data-check="download"]', 'Download') });
+      await guard({ label: 'Remove photo', button: L(page, 'account.psPhotoRemove'), urlRe: /\/api\/account\/remove-photo\/$/, busy: busy('[data-check="remove"]', 'Remove') });
+      await expect(L(page, 'account.psPhotoState')).toContainText('No photo', { timeout: 10_000 });
+      await audit.console({ allow: [...LOCAL_LOAD, ...HELD] });
+    } finally {
+      await removePhoto(audit, request, session.username);
+    }
+    await audit.done();
+  });
+});
+
 // ---------------------------------------------------------------------------------------------------
 // No action waits more than 400 ms on an animation: from the click (or from the server's answer, for the
 // log-in close) until the next control is interactable = enabled, visible and not covered (elementFromPoint).
@@ -223,15 +250,30 @@ test.describe('animation waits', () => {
     await openLogin(page, vp);
     await L(page, 'account.loginId').fill(who.username);
     await L(page, 'account.password').fill(who.password);
-    await L(page, 'account.submit').click();
-    await expect(L(page, 'account.successTitle')).toBeVisible({ timeout: 15_000 });
-    // From the moment the success message shows (the server has answered) until the nav avatar can be pressed.
-    const ms = Math.round(await page.evaluate(({ predicate }) => new Promise((resolve, reject) => {
-      const t0 = performance.now();
+    // Watched from inside the page, from before the click: the message is up for less time than Playwright takes between
+    // two looks, so a look from outside could miss it, or start the clock late.
+    await page.evaluate(({ predicate }) => {
       const ok = new Function(`return (${predicate});`);
-      const tick = () => { if (ok()) resolve(performance.now() - t0); else if (performance.now() - t0 > 10000) reject(new Error('never usable')); else requestAnimationFrame(tick); };
-      tick();
-    }), { predicate: interactable('nav.nav3 button.nav3-user') }));
+      const shown = () => { const el = document.querySelector('.modal-panel .auth-success-title'); return !!el && el.getClientRects().length > 0; };
+      window.__loginWait = new Promise((resolve, reject) => {
+        const start = performance.now();
+        let t0 = null, since = null; // since: usable without a break from here on
+        const tick = () => {
+          const now = performance.now();
+          if (t0 === null && shown()) t0 = now;
+          if (t0 !== null) since = ok() ? since ?? now : null;
+          // Judged once the modal is gone: its head may slide over the avatar after a first frame that left it free.
+          if (since !== null && !document.querySelector('.modal-panel')) resolve(since - t0);
+          else if (now - start > 25_000) reject(new Error(t0 === null ? 'the success message never showed' : 'the nav avatar never became usable'));
+          else requestAnimationFrame(tick);
+        };
+        tick();
+      });
+      window.__loginWait.catch(() => {}); // read below
+    }, { predicate: interactable('nav.nav3 button.nav3-user') });
+    await L(page, 'account.submit').click();
+    // From the first frame of the success message (the server has answered) until the nav avatar can be pressed.
+    const ms = Math.round(await page.evaluate(() => window.__loginWait));
     audit.metrics.push({ kind: 'timing', label: 'log in success -> nav avatar usable', value: ms, unit: 'ms', budget: WAIT_MS, route: audit.route });
     if (ms > WAIT_MS) audit.violation('slow-action', { selector: 'log in success -> nav avatar usable', measured: `${ms}ms (success pane hold + modal exit)`, expected: `<= ${WAIT_MS}ms` });
     await audit.console({ allow: [...LOCAL_LOAD, ...HASHING] });

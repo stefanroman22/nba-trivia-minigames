@@ -1,5 +1,3 @@
-html { scroll-behavior: smooth; }
-
 /* ===== Shell & page container ===== */
 .app-shell {
   min-height: 100dvh;
@@ -39,6 +37,8 @@ html { scroll-behavior: smooth; }
   will-change: opacity;
   transform: translateZ(0);
 }
+/* Still behind an open window: a moving glow makes the browser blur the whole backdrop again every frame. */
+body:has(.modal-backdrop) .hero-grain { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
   .hero-grain { animation: none; }
 }
@@ -76,9 +76,12 @@ html { scroll-behavior: smooth; }
   .hero-badge-t-short { display: inline; }
 }
 .hero-h1 { font-size: clamp(30px, 6vw, 58px); line-height: 1.03; }
+.hero-h1-iq { color: var(--brand); white-space: nowrap; } /* "IQ." never lands alone on a line */
 .hero-lead { font-size: clamp(14px, 2vw, 18px); color: var(--muted); max-width: 520px; line-height: 1.55; }
 .hero-cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
 .hero-cta-row .btn { flex: 0 1 auto; }
+/* On a 320px phone the hero leaves 234px: "Play today's game" with the 30px side padding needs 239px. */
+@container hero (max-width: 249px) { .hero-cta-row .btn { padding-inline: 22px; } }
 .hero-foot { margin-top: 4px; }
 .hero-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 22px; }
 .hero-stat { display: flex; flex-direction: column; }
@@ -89,6 +92,8 @@ html { scroll-behavior: smooth; }
    measures it. Always one row: the type follows the hero's own width (cqi of .hero-inner), so the longest
    line (three digits, LeContexto: 24em) fits the 274px a 360px phone leaves; 14px from a 341px hero up. */
 .dstreak-home { padding-top: 16px; font-size: clamp(10px, 4.1cqi, 14px); line-height: 20px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+/* A 320px phone: the longest line takes a second row instead of running into the card's padding. */
+@container hero (max-width: 249px) { .dstreak-home { white-space: normal; } }
 
 /* ===== Games section ===== */
 /* scroll-margin-top = sticky .nav3 height (64px) + a 12px gap, so "Browse all
@@ -139,6 +144,8 @@ html { scroll-behavior: smooth; }
   gap: 18px;
   padding: 24px;
 }
+/* A phone's card spends its width on the friends' names, not on padding. */
+@media (max-width: 480px) { .profile-wrap { padding: 18px 16px; } }
 /* Profile/Friends toggle — fixed at the top of the card, whichever view is
    active fills the rest (Profile is the default view). */
 .profile-view-toggle {
@@ -202,10 +209,12 @@ html { scroll-behavior: smooth; }
   width: 28px; height: 28px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   background: var(--surface3); color: var(--text);
-  border: 2px solid var(--surface); cursor: pointer;
+  border: 2px solid var(--surface); padding: 0; cursor: pointer;
   transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
 }
-.pc-photo-btn:hover { background: var(--brand); color: #fff; transform: scale(1.06); }
+@media (hover: hover) { .pc-photo-btn:hover:not(:disabled) { background: var(--brand); color: #201005; } }
+.pc-photo-btn:active:not(:disabled) { background: var(--brand); color: #201005; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .pc-photo-btn:hover:not(:disabled) { transform: scale(1.06); } }
 
 .pc-meta { grid-area: meta; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 /* One line: the size follows the card's width, and a name too long for it ends in an ellipsis (the
@@ -219,7 +228,8 @@ html { scroll-behavior: smooth; }
   border: 0; border-radius: 8px; background: transparent; color: var(--muted);
   cursor: pointer; transition: color 0.2s ease, background 0.2s ease;
 }
-.pc-copy:hover { color: var(--text); background: var(--surface2); }
+@media (hover: hover) { .pc-copy:hover { color: var(--text); background: var(--surface2); } }
+.pc-copy:active { color: var(--text); background: var(--surface2); }
 .pc-copy.is-copied { color: var(--good); }
 
 /* Points over rank on the right: two compact "label  value" rows split by a hairline. */
@@ -238,8 +248,12 @@ html { scroll-behavior: smooth; }
    tap target to 32px+ and the equal negative margin keeps the stat row exactly where it was. */
 .pc-stat-btn { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 6px 0; margin: -6px 0; min-height: 32px; font-weight: inherit; line-height: inherit; cursor: pointer; transition: color 0.2s ease; }
 .pc-stat-btn .chev { flex: none; opacity: 0.7; transition: transform 0.2s ease, opacity 0.2s ease; }
-.pc-stat-btn:hover .chev { transform: translateX(2px); opacity: 1; }
-.pc-stat-btn:hover { color: var(--brand); }
+@media (hover: hover) {
+  .pc-stat-btn:hover .chev { transform: translateX(2px); opacity: 1; }
+  .pc-stat-btn:hover { color: var(--brand); }
+}
+.pc-stat-btn:active .chev { opacity: 1; }
+.pc-stat-btn:active { color: var(--brand); }
 .pc-progress { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; }
 .pc-progress-note { font-size: 11.5px; color: var(--muted); }
 .pc-badges { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -254,7 +268,8 @@ html { scroll-behavior: smooth; }
   font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
   transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
 }
-.pc-settings:hover { color: var(--brand); border-color: var(--brand); background: var(--brand-soft); }
+@media (hover: hover) { .pc-settings:hover { color: var(--brand); border-color: var(--brand); background: var(--brand-soft); } }
+.pc-settings:active { color: var(--brand); border-color: var(--brand); background: var(--brand-soft); }
 
 /* A narrow card (beside the leaderboard, or a phone): same layout, just tighter. The photo stays
    level with the name block and the stats stay on the right; a long name wraps rather than moving
@@ -319,18 +334,22 @@ html { scroll-behavior: smooth; }
   transition: transform 0.2s, filter 0.2s;
   box-shadow: 0 8px 22px -8px var(--brand);
 }
-.guest-panel-cta:hover { transform: translateY(-1px); filter: brightness(1.06); }
+@media (hover: hover) { .guest-panel-cta:hover { transform: translateY(-1px); filter: brightness(1.06); } }
+.guest-panel-cta:active { transform: none; filter: brightness(1.06); }
 .guest-panel-note { position: relative; font-size: 11px; color: var(--muted); text-align: center; }
 /* Text links into the ladder modal: GuestPanel "See the rank ladder →", RankUpModal "See where you stand →".
    Here (global via layout.tsx) so they never depend on LadderModal's stylesheet being loaded. A 32px tap target
    around the 19.5px line; the margins take back the extra 12.5px so the text and what follows don't move. */
 .ld-link { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; background: none; border: 0; padding: 6px 0; margin: 1.75px 0 -6.25px; color: var(--brand); font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
 .ld-link .chev { flex: none; transition: transform 0.2s ease; }
-.ld-link:hover { text-decoration: underline; }
-.ld-link:hover .chev { transform: translateX(2px); }
+@media (hover: hover) {
+  .ld-link:hover { text-decoration: underline; }
+  .ld-link:hover .chev { transform: translateX(2px); }
+}
+.ld-link:active { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { .pc-stat-btn .chev, .ld-link .chev { transition: none; } .pc-stat-btn:hover .chev, .ld-link:hover .chev { transform: none; } }
 
-/* ===== Feedback band + floating button ===== */
+/* ===== Feedback band ===== */
 .feedback-section { margin-top: 24px; }
 .feedback-band {
   display: flex;
@@ -366,27 +385,9 @@ html { scroll-behavior: smooth; }
   cursor: pointer;
   transition: transform 0.2s, background 0.2s, color 0.2s, box-shadow 0.2s;
 }
-.feedback-band-btn:hover { background: var(--brand); color: #fff; transform: translateY(-2px); box-shadow: 0 10px 24px -8px var(--brand); }
-
-.feedback-fab {
-  position: fixed;
-  right: 18px;
-  bottom: 18px;
-  z-index: 35;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  border: none;
-  background: var(--brand);
-  color: #fff;
-  cursor: pointer;
-  box-shadow: 0 14px 30px -8px var(--brand);
-  transition: transform 0.2s;
-}
-.feedback-fab:hover { transform: translateY(-2px) scale(1.04); }
+@media (hover: hover) { .feedback-band-btn:hover { background: var(--brand); color: #201005; box-shadow: 0 10px 24px -8px var(--brand); } }
+.feedback-band-btn:active { background: var(--brand); color: #201005; box-shadow: 0 10px 24px -8px var(--brand); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .feedback-band-btn:hover:not(:active) { transform: translateY(-2px); } }
 
 @media (max-width: 640px) {
   .games-search { max-width: none; width: 100%; }
@@ -411,19 +412,23 @@ html { scroll-behavior: smooth; }
   .games-grid3 .gtile { height: 158px; padding: 12px; }
   /* Fixed two-line title slot: every title starts at the same height across a row, and a
      one-line title just leaves a larger gap above the CTA. */
-  .games-grid3 .gtile h3 { font-size: 15px; line-height: 1.2; min-height: 2.4em; }
-  /* "Guess the Series Winner" would wrap to three lines in the ~129px body on narrow phones.
-     !important because GameTile sets the title size inline. */
-  @media (max-width: 380px) { .games-grid3 .gtile h3 { font-size: 15px !important; } }
+  .games-grid3 .gtile h3 { font-size: 18px; line-height: 1.2; min-height: 2.4em; }
+  /* "Guess the Series Winner" would wrap to three lines in the ~129px body on narrow phones. */
+  @media (max-width: 380px) { .games-grid3 .gtile h3 { font-size: 15px; } }
   /* At 320-340px the body is only ~111-121px wide, so "Guess the Series Winner" still wraps to three
      lines at 15px and overflows the two-line slot. 13.5px keeps every title on at most two lines; the slot
      is 2.4em so it shrinks with the font and rows stay aligned. */
-  @media (max-width: 340px) { .games-grid3 .gtile h3 { font-size: 13.5px !important; letter-spacing: -0.005em; } }
+  @media (max-width: 340px) { .games-grid3 .gtile h3 { font-size: 13.5px; letter-spacing: -0.005em; } }
   .games-grid3 .gtile p { display: none; }
   /* A played daily tile is disabled, so its CTA drops the arrow: the longest label, "Next Contexto in 23h 59m"
      (117px at 9.5px), then fits one line on the 129px-wide tile body at 360px. */
   .games-grid3 .gtile-cta--muted { font-size: 9.5px; letter-spacing: 0; }
   .games-grid3 .gtile-cta--muted svg { display: none; }
+  /* At 320px the body needs the tile's side padding for that label (it reached the border). */
+  @media (max-width: 340px) {
+    .games-grid3 .gtile { padding-inline: 8px; }
+    .games-grid3 .gtile-cta--muted { letter-spacing: -0.015em; }
+  }
 
 }
 
@@ -432,7 +437,6 @@ html { scroll-behavior: smooth; }
 .swal2-container.swal2-backdrop-show > .swal2-popup ~ * {
   background: rgba(0, 0, 0, 0.6) !important;
   backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
 }
 .swal2-custom-popup {
   border: 1px solid var(--line2) !important;
@@ -451,7 +455,7 @@ html { scroll-behavior: smooth; }
 .swal2-custom-popup .swal2-html-container { color: var(--muted) !important; }
 .swal2-custom-button {
   background-color: var(--brand) !important;
-  color: #fff !important;
+  color: #201005 !important; /* dark-on-orange for WCAG AA contrast, matching .btn-primary */
   border-radius: 10px !important;
   padding: 0.7rem 1.6rem !important;
   font-weight: 700 !important;
@@ -459,9 +463,11 @@ html { scroll-behavior: smooth; }
   box-shadow: 0 12px 30px -12px var(--brand) !important;
   transition: filter 0.2s ease, transform 0.2s ease;
 }
-.swal2-custom-button:hover { filter: brightness(1.08); transform: translateY(-1px); }
+@media (hover: hover) { .swal2-custom-button:hover { filter: brightness(1.08); transform: translateY(-1px); } }
+.swal2-custom-button:active { filter: brightness(1.08); transform: none; }
 .swal2-custom-button--ghost { background: transparent !important; color: var(--muted) !important; border: 1px solid var(--line2) !important; box-shadow: none !important; margin-right: 10px; }
-.swal2-custom-button--ghost:hover { color: var(--text) !important; border-color: var(--line) !important; }
+@media (hover: hover) { .swal2-custom-button--ghost:hover { color: var(--text) !important; border-color: var(--line) !important; } }
+.swal2-custom-button--ghost:active { color: var(--text) !important; border-color: var(--line) !important; }
 
 /* ===== Loader spinner (used by profile/logout) ===== */
 .loader {

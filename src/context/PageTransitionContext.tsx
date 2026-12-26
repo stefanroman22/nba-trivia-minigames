@@ -8,14 +8,20 @@
  * instead navigate() flags the current page as `leaving`, src/app/template.tsx
  * plays the exit fade, and the route change is pushed once that fade is done.
  * The template mounts fresh for the new route and plays the enter fade itself.
+ *
+ * Every route change ends in navHistory.committed(), which puts the page where it belongs before it
+ * paints: the top (or the #section) for a new page, the y it was left at for Back/Forward (UI-25).
+ * That is why the router's own scrolling is always off here.
  */
 import {
-  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
+  createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { durations } from "../motion/tokens";
+import { hashId, navHistory } from "../utils/navHistory";
+import { glideTo, sectionTop } from "../utils/ScrolllToSection";
 
-/** The exit transition duration in src/app/template.tsx (durations.slow = 300 ms). */
+/** The exit transition duration in components/motion/PageFade.tsx (durations.slow = 300 ms). */
 const EXIT_MS = durations.slow * 1000;
 
 export type NavigateFn = (to: string, opts?: { state?: unknown }) => void;
@@ -40,24 +46,65 @@ export function PageTransitionProvider({ children }: { children: ReactNode }) {
   const leaving = leavingFrom !== null && leavingFrom === pathname;
   const [hasNavigated, setHasNavigated] = useState(false);
 
-  // A route change (ours or browser back/forward) ends any pending exit.
+  const exitTimer = useRef(0);
+
+  // Runs before the first paint of the new page. A route change (ours or browser back/forward) ends any pending exit.
+  useLayoutEffect(() => {
+    navHistory.setSectionTop(sectionTop);
+    navHistory.committed(pathname);
+  }, [pathname]);
   useEffect(() => {
     pathRef.current = pathname;
     setLeavingFrom(null);
   }, [pathname]);
 
+  // Back/Forward: the page it lands on fades in like any other, and a link pressed just before is dropped.
+  useEffect(() => navHistory.onTraverse(() => {
+    window.clearTimeout(exitTimer.current);
+    setLeavingFrom(null);
+    setHasNavigated(true);
+  }), []);
+
+  // Back from another site can bring this page back exactly as it was left, mid-fade included.
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      window.clearTimeout(exitTimer.current);
+      setLeavingFrom(null);
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
+
   // Same call shape as react-router's navigate(). The `state` option is
   // accepted for source compatibility but ignored: every game page resolves
   // its game from the URL path.
   const navigate = useCallback<NavigateFn>((to) => {
-    if (to === pathRef.current) {
-      router.push(to);
+    window.clearTimeout(exitTimer.current);
+    const url = new URL(to, window.location.href);
+    // An open window's history entry becomes the new page, so Back never lands on it.
+    const go = () => router[navHistory.onOverlayEntry() ? "replace" : "push"](to, { scroll: false });
+    if (url.pathname === pathRef.current) {
+      setLeavingFrom(null); // a page change that was still fading out is dropped
+      navHistory.whenSettled(() => {
+        navHistory.mark();
+        if (url.hash && url.search === window.location.search) {
+          navHistory.openHash(to); // the entry exists before the glide starts
+          glideTo(() => sectionTop(hashId(url.hash)));
+        } else {
+          go();
+          glideTo(() => 0);
+        }
+      });
       return;
     }
     setHasNavigated(true);
     setLeavingFrom(pathRef.current);
     router.prefetch(to); // load the next route while the fade runs
-    setTimeout(() => router.push(to), EXIT_MS);
+    exitTimer.current = window.setTimeout(() => navHistory.whenSettled(() => {
+      navHistory.mark();
+      go();
+    }), EXIT_MS);
   }, [router]);
 
   const value = useMemo(() => ({ leaving, hasNavigated, navigate }), [leaving, hasNavigated, navigate]);

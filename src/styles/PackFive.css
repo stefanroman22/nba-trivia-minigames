@@ -155,7 +155,7 @@
   cursor: pointer;
   transition: background 160ms ease, border-color 160ms ease, transform 120ms ease;
 }
-.pf-stat:hover:not(:disabled) { border-color: var(--brand); }
+@media (hover: hover) { .pf-stat:hover:not(:disabled) { border-color: var(--brand); } }
 .pf-stat:active:not(:disabled) { transform: scale(0.96); }
 .pf-stat:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .pf-stat:disabled { cursor: default; }

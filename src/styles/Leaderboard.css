@@ -30,7 +30,8 @@
   padding: 4px 6px;
   margin: -4px -6px;
 }
-.lb-viewall:hover { text-decoration: underline; }
+@media (hover: hover) { .lb-viewall:hover { text-decoration: underline; } }
+.lb-viewall:active { text-decoration: underline; }
 
 /* Global/Friends scope toggle — centered between the header and the list. */
 .lb-scope-row {
@@ -56,10 +57,13 @@
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.2px;
+  white-space: nowrap;
   cursor: pointer;
   transition: all 0.2s;
 }
 .lb-scope-btn.is-active { color: #fff; }
+/* Three scopes side by side at 320px without "This week" breaking over two lines. */
+@media (max-width: 480px) { .lb-scope-btn { padding: 6px 13px; } }
 /* The card hugs its content (no height floor): Leaderboard.tsx tweens the
    body's height to the measured .lb-body-inner, so a 10-row <-> 1-row scope
    switch resizes smoothly. Basis `auto` = that height; grow still fills a
@@ -79,8 +83,9 @@
   border-radius: 10px;
   border: 1px solid transparent;
   margin-bottom: 2px;
+  transition: background 0.15s ease;
 }
-.lb-row:hover { background: var(--surface2); }
+@media (hover: hover) { .lb-row:hover { background: var(--surface2); } }
 .lb-row.is-self { background: var(--brand-soft); border-color: var(--brand); }
 .lb-self {
   display: flex;
@@ -89,6 +94,14 @@
   padding: 12px 16px;
   border-top: 1px solid var(--line2);
   background: var(--brand-soft);
+}
+/* The smallest phones: tighter gaps and edges give a 20-letter name the room it needs beside its points.
+   Header, rows and self bar keep one left and one right edge (11px). */
+@media (max-width: 359px) {
+  .lb-head { padding-inline: 11px; }
+  .lb-body-inner { padding-inline: 4px; }
+  .lb-card .lb-row { gap: 6px; padding-inline: 6px; }
+  .lb-self { gap: 6px; padding-inline: 11px; }
 }
 
 /* Footer: manual refresh + "refreshed x ago" note (auto-refreshes every 5 min) */
@@ -116,7 +129,8 @@
   cursor: pointer;
   transition: color 0.2s, border-color 0.2s, background 0.2s;
 }
-.lb-refresh:hover:not(:disabled) { color: var(--brand); border-color: var(--brand); background: var(--brand-soft); }
+@media (hover: hover) { .lb-refresh:hover:not(:disabled) { color: var(--brand); border-color: var(--brand); background: var(--brand-soft); } }
+.lb-refresh:active:not(:disabled) { color: var(--brand); border-color: var(--brand); background: var(--brand-soft); }
 .lb-refresh:disabled { opacity: 0.7; cursor: default; }
 .lb-refresh-spin { animation: spin 0.8s linear infinite; transform-origin: center; }
 .lb-foot-note { font-size: 11px; color: var(--muted); }

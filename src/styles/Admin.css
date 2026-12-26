@@ -19,7 +19,8 @@
   cursor: pointer;
   transition: all 0.2s ease;
 }
-.admin-tab:hover { color: var(--text); border-color: var(--line2); background: var(--surface2); }
+@media (hover: hover) { .admin-tab:hover { color: var(--text); border-color: var(--line2); background: var(--surface2); } }
+.admin-tab:active { color: var(--text); border-color: var(--line2); background: var(--surface2); }
 .admin-tab.is-active { border-color: var(--brand); color: var(--brand); background: var(--brand-soft); }
 
 /* Toolbar */
@@ -57,7 +58,8 @@
   text-align: left;
   cursor: pointer;
 }
-.admin-card-head:hover { background: var(--surface2); }
+@media (hover: hover) { .admin-card-head:hover { background: var(--surface2); } }
+.admin-card-head:active { background: var(--surface2); }
 .admin-card-name { font-weight: 700; font-size: 14.5px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .admin-chip { font-size: 10px; padding: 3px 8px; color: var(--brand); border-color: var(--brand); }
 .admin-card-source { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -94,7 +96,8 @@
 .admin-kind--db { background: var(--brand-soft); color: var(--brand); }
 .admin-kind--pool { background: rgba(47, 199, 98, 0.14); color: var(--good); }
 .admin-source-label { font-size: 13px; font-weight: 600; color: var(--text); text-decoration: none; }
-a.admin-source-label:hover { color: var(--brand); text-decoration: underline; }
+@media (hover: hover) { a.admin-source-label:hover { color: var(--brand); text-decoration: underline; } }
+a.admin-source-label:active { color: var(--brand); text-decoration: underline; }
 .admin-source-meta { color: var(--muted); font-size: 12.5px; }
 .admin-browse {
   margin-left: auto;
@@ -108,7 +111,8 @@ a.admin-source-label:hover { color: var(--brand); text-decoration: underline; }
   cursor: pointer;
   transition: all 0.2s ease;
 }
-.admin-browse:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); background: var(--brand-soft); }
+@media (hover: hover) { .admin-browse:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); background: var(--brand-soft); } }
+.admin-browse:active:not(:disabled) { border-color: var(--brand); color: var(--brand); background: var(--brand-soft); }
 .admin-browse:disabled { opacity: 0.5; cursor: default; }
 .admin-sync { font-size: 12px; margin-top: 6px; }
 .admin-sync.is-good { color: var(--good); }
@@ -150,7 +154,7 @@ a.admin-source-label:hover { color: var(--brand); text-decoration: underline; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.admin-table tbody tr:hover { background: var(--surface2); }
+@media (hover: hover) { .admin-table tbody tr:hover { background: var(--surface2); } }
 .admin-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px 20px; margin: 14px 0 0; }
 .admin-fact { min-width: 0; }
 .admin-fact dt { color: var(--muted); font-size: 11.5px; }

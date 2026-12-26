@@ -1,5 +1,1 @@
-{
-  "series-winner": "Every round already reveals the winning team (green/red card) before it advances, so at the end there is only a total left and nothing unrevealed; the full-screen GameResult is correct.",
-  "name-logo": "Every round already reveals the team name in a per-round answer flash before it advances, so nothing is left to reveal at the end; the full-screen GameResult is correct.",
-  "guess-mvps": "Every round already reveals the MVP in a per-round answer flash before it advances, so nothing is left to reveal at the end; the full-screen GameResult is correct."
-}
+{}

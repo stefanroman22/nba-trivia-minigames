@@ -41,6 +41,7 @@ export default function ReportQuestionModal({ game, rounds, onClose }: ReportQue
   const formRef = useRef<HTMLDivElement>(null);
   const errorSeq = useRef(0);
   const listLabel = useId();
+  const noteId = useId();
 
   const showError = (message: string) => setError({ id: ++errorSeq.current, message });
 
@@ -112,8 +113,10 @@ export default function ReportQuestionModal({ game, rounds, onClose }: ReportQue
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <span className="fb-label">WHAT'S WRONG? (OPTIONAL)</span>
+              <label className="fb-label" htmlFor={noteId}>WHAT'S WRONG? (OPTIONAL)</label>
               <textarea
+                id={noteId}
+                name="note"
                 className="modal-textarea"
                 rows={3}
                 value={note}

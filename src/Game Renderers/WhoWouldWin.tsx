@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Button, GameFrame, ProgressBar, Spinner } from "../components/ui";
 import EndSequence, { type EndSequencePhase } from "../components/EndSequence";
+import RoundRecap, { type RoundRecapRow } from "../components/RoundRecap";
 import ScorePanel from "../components/ScorePanel";
 import SwapText from "../components/motion/SwapText";
+import { fadeIn } from "../motion/variants";
 import { BACKEND_ORIGIN } from "../configurations/backend";
 import { apiFetch } from "../utils/Api";
 // Scoring constants (WWW_POINTS_MAJORITY = 10, WWW_POINTS_MINORITY = 5) live in
@@ -53,6 +55,8 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
   // "error" = the tally request failed (play continues without a split).
   const [tallies, setTallies] = useState<TallyMap>({});
   const [phase, setPhase] = useState<EndSequencePhase>("input");
+  // The last board has faded out: only then does the result come in, with the final board and in the same step.
+  const [boardGone, setBoardGone] = useState(false);
   // Tallies frozen when the game ends, so a late tally can never make the list
   // disagree with the score that was awarded.
   const [endTallies, setEndTallies] = useState<TallyMap | null>(null);
@@ -68,6 +72,10 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
   // Set by Next: once the next matchup is on screen its first card takes the focus Next leaves behind.
   const focusCardRef = useRef(false);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  // The decided result from the last matchup's vote (or its Skip) until the final loader ends: leaving in
+  // that window (Close game), See results pressed or not, still hands the points to the shell
+  // (flushPendingEnd, on unmount).
+  const pendingEndRef = useRef<(() => void) | null>(null);
   const reduce = useReducedMotion();
   const { shareLabel, share } = useShareButton();
 
@@ -81,15 +89,24 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
     timersRef.current = [];
   };
 
+  // A game already decided is not abandoned: its end-call runs now instead of being dropped.
+  const flushPendingEnd = () => {
+    const end = pendingEndRef.current;
+    pendingEndRef.current = null;
+    end?.();
+  };
+
   // Fresh state whenever a new matchup set loads (e.g. play-again).
   useEffect(() => {
     sessionRef.current += 1;
     clearTimers();
+    pendingEndRef.current = null;
     setIdx(0);
     setPicked(null);
     setPicks([]);
     setTallies({});
     setPhase("input");
+    setBoardGone(false);
     setEndTallies(null);
     talliesRef.current = {};
     pendingVotesRef.current = new Set();
@@ -111,6 +128,7 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
     return () => {
       sessionRef.current += 1;
       clearTimers();
+      flushPendingEnd();
     };
   }, []);
 
@@ -153,13 +171,39 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
     setTallies(talliesRef.current);
   };
 
-  // GAME END CONTRACT: exactly once, in place. The loader waits for any vote
-  // still in flight (bounded by the tally timeout) with a 1.5s floor; then the
-  // score is computed from the tallies as they stand and frozen.
+  // GAME END CONTRACT: exactly once, in place. The score is computed from the
+  // tallies as they stand (a missing one counts as the majority).
+  const end = (finalPicks: PickRecord[]) => {
+    if (endedRef.current) return;
+    endedRef.current = true;
+    onGameEnd?.(totalScore(finalPicks, talliesRef.current), {
+      inPlace: true,
+      review: {
+        game: "who-would-win",
+        rounds: gameInfo.map((m) => ({
+          qid: m.qid,
+          a: m.a.label,
+          b: m.b.label,
+          pick: finalPicks.find((p) => p.qid === m.qid)?.choice ?? null,
+        })),
+      },
+    });
+  };
+
+  // Every matchup is decided: from here closing the game counts. Solo only (the
+  // shell passes onClose; an online match does not): there, leaving the match or
+  // the host's restart must not submit a round that is gone.
+  const armPendingEnd = (finalPicks: PickRecord[]) => {
+    pendingEndRef.current = onClose ? () => end(finalPicks) : null;
+  };
+
+  // The loader waits for any vote still in flight (bounded by the tally timeout)
+  // with a 1.5s floor; then the game ends and its tallies are frozen.
   const startEnd = (finalPicks: PickRecord[]) => {
     if (endedRef.current) return;
     setPhase("loader");
     const sess = sessionRef.current;
+    armPendingEnd(finalPicks);
     const votesSettled = Promise.race([
       Promise.all([...pendingVotesRef.current]),
       new Promise<void>((resolve) => later(resolve, TALLY_TIMEOUT_MS)),
@@ -167,21 +211,9 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
     const floor = new Promise<void>((resolve) => later(resolve, END_LOADER_MS));
     void Promise.all([votesSettled, floor]).then(() => {
       if (sess !== sessionRef.current || endedRef.current) return;
-      endedRef.current = true;
-      const frozen = talliesRef.current;
-      setEndTallies(frozen);
-      onGameEnd?.(totalScore(finalPicks, frozen), {
-        inPlace: true,
-        review: {
-          game: "who-would-win",
-          rounds: gameInfo.map((m) => ({
-            qid: m.qid,
-            a: m.a.label,
-            b: m.b.label,
-            pick: finalPicks.find((p) => p.qid === m.qid)?.choice ?? null,
-          })),
-        },
-      });
+      pendingEndRef.current = null;
+      setEndTallies(talliesRef.current);
+      end(finalPicks);
       setPhase("score");
     });
   };
@@ -199,7 +231,9 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
   const handlePick = (side: Side) => {
     if (picked || !matchup || ended) return;
     setPicked(side);
-    setPicks((prev) => [...prev, { qid: matchup.qid, choice: side }]);
+    const nextPicks: PickRecord[] = [...picks, { qid: matchup.qid, choice: side }];
+    setPicks(nextPicks);
+    if (idx + 1 >= total) armPendingEnd(nextPicks);
     const vote = castVote(matchup.qid, side, Date.now() - startRef.current);
     const pending = pendingVotesRef.current;
     pending.add(vote);
@@ -265,73 +299,24 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
     </div>
   );
 
-  const action = (
-    <GameFrame.Action>
-      {/* Skip/Next → spinner → score (shared answers-shown end sequence) */}
-      <EndSequence
-        phase={phase}
-        input={actionsRow}
-        score={<ScorePanel score={score} outOf={WWW_MAX_POINTS} onPlayAgain={onPlayAgain} onClose={onClose} onShare={onShare} shareLabel={shareLabel} />}
-      />
-    </GameFrame.Action>
-  );
+  // ===== End in place: one recap row per matchup is the final board =====
+  const recapRow = (p: PickRecord): RoundRecapRow | null => {
+    const m = gameInfo.find((g) => g.qid === p.qid);
+    if (!m) return null;
+    const base = { key: p.qid, question: `${m.a.label} vs ${m.b.label}` };
+    if (p.choice === null) return { ...base, answer: "Skipped", points: 0, state: "neutral" };
+    const [mine, theirs] = p.choice === "a" ? [m.a, m.b] : [m.b, m.a];
+    const t = shownTallies[p.qid];
+    // The last vote can still be in flight when the list appears; its points land with it.
+    if (!t && !endTallies) return { ...base, answer: mine.label, note: "counting votes…", points: 0, state: "neutral" };
+    const points = pointsFor(p.choice, t);
+    if (!t || t === "error") return { ...base, answer: mine.label, note: "split unknown", points, state: "neutral" };
+    return points === WWW_POINTS_MAJORITY
+      ? { ...base, answer: mine.label, note: "with the crowd", points, state: "right" }
+      : { ...base, answer: mine.label, note: `crowd took ${theirs.label}`, points, state: "neutral" };
+  };
 
-  // ===== End in place: the per-matchup list is the final board =====
-  if (ended) {
-    return (
-      <GameFrame fill>
-        <GameFrame.Status
-          left={<GameFrame.Label>MATCHUPS COMPLETE</GameFrame.Label>}
-          right={<GameFrame.Score value={score} />}
-        />
-        <ProgressBar value={total} max={total} label="Matchups played" />
-        <GameFrame.Prompt title="How you voted" />
-        <GameFrame.Board>
-          <motion.div
-            className="www-summary-list"
-            initial={reduce ? false : { opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.25 }}
-          >
-            {picks.map((p, i) => {
-              const m = gameInfo.find((g) => g.qid === p.qid);
-              if (!m) return null;
-              const t = shownTallies[p.qid];
-              const pts = pointsFor(p.choice, t);
-              let pick: string;
-              let crowd: string;
-              let cls = "";
-              if (p.choice === null) {
-                pick = `${m.a.label} vs ${m.b.label}`;
-                crowd = "skipped";
-                cls = " is-skipped";
-              } else {
-                const mine = p.choice === "a" ? m.a : m.b;
-                const theirs = p.choice === "a" ? m.b : m.a;
-                pick = mine.label;
-                if (!t || t === "error") crowd = "split unknown";
-                else if (pts === WWW_POINTS_MAJORITY) {
-                  crowd = "with the crowd";
-                  cls = " is-agreed";
-                } else crowd = `crowd took ${theirs.label}`;
-              }
-              return (
-                <div key={p.qid} className={`www-summary-row${cls}`}>
-                  <span className="www-summary-num tnum">{i + 1}</span>
-                  <span className="www-summary-pick">{pick}</span>
-                  <span className="www-summary-crowd">{crowd}</span>
-                  <span className="www-summary-pts tnum">{pts > 0 ? `+${pts}` : "0"}</span>
-                </div>
-              );
-            })}
-          </motion.div>
-        </GameFrame.Board>
-        {action}
-      </GameFrame>
-    );
-  }
-
-  const tally = tallies[matchup!.qid];
+  const tally = matchup ? tallies[matchup.qid] : undefined;
   const hasSplit = !!tally && tally !== "error";
   const loading = !!picked && !tally;
 
@@ -344,6 +329,7 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
     };
   };
 
+  const subs = gameInfo.flatMap((m) => [m.a.sub ?? "\u00a0", m.b.sub ?? "\u00a0"]);
   const sideCard = (side: Side) => {
     const info = side === "a" ? matchup!.a : matchup!.b;
     const isMine = picked === side;
@@ -360,12 +346,14 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
         whileTap={!picked && !reduce ? { scale: 0.96 } : undefined}
       >
         <span className="www-card-label font-display"><SwapText>{info.label}</SwapText></span>
-        <span className="www-card-sub"><SwapText>{info.sub ?? " "}</SwapText></span>
+        {/* The line count of the longest roster is held for the whole game, so a card never resizes (Rule 6.2). */}
+        <span className="www-card-sub"><SwapText reserveWidth={subs}>{info.sub ?? "\u00a0"}</SwapText></span>
         {/* Reserved before the vote so the reveal never shifts layout (Rule 6.2).
             The picked card shows its loading / error line in the same space. */}
         <span className="www-split" aria-hidden={!hasSplit}>
+          <AnimatePresence mode="wait" initial={false}>
           {hasSplit ? (
-            <>
+            <motion.span key="split" className="www-split-part" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
               <span className="www-bar-track" aria-hidden="true">
                 <motion.span
                   className={`www-bar-fill${isMine ? " is-mine" : ""}`}
@@ -377,15 +365,16 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
               <span className="www-split-nums tnum">
                 {pct}% · {votes} {votes === 1 ? "vote" : "votes"}
               </span>
-            </>
+            </motion.span>
           ) : isMine && loading ? (
-            <span className="www-split-state">
+            <motion.span key="loading" className="www-split-state" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
               <Spinner size={14} />
               Counting votes…
-            </span>
+            </motion.span>
           ) : isMine && tally === "error" ? (
-            <span className="www-split-state">No split yet</span>
+            <motion.span key="error" className="www-split-state" variants={fadeIn} initial="hidden" animate="visible" exit="exit">No split yet</motion.span>
           ) : null}
+          </AnimatePresence>
         </span>
       </motion.button>
     );
@@ -404,28 +393,39 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
   }
 
   return (
-    <GameFrame fill>
+    <GameFrame>
       <GameFrame.Status
         left={<GameFrame.Label>MATCHUP <SwapText className="tnum">{idx + 1}</SwapText><span className="tnum">/{total}</span></GameFrame.Label>}
         right={<GameFrame.Score value={score} />}
       />
-      <ProgressBar value={idx + (picked ? 1 : 0)} max={total} label="Matchups played" />
-      <GameFrame.Prompt title="Who would win?" />
+      <ProgressBar value={ended ? total : idx + (picked ? 1 : 0)} max={total} label="Matchups played" />
+      <GameFrame.Prompt title={<SwapText>{ended ? "How you voted" : "Who would win?"}</SwapText>} />
 
       <GameFrame.Board>
-        <div className="www-arena">
-          {sideCard("a")}
-          <span className="www-vs font-display" aria-hidden="true">
-            VS
-          </span>
-          {sideCard("b")}
-        </div>
-        <span className="www-sr" aria-live="polite">
-          {srNote}
-        </span>
+        <AnimatePresence mode="wait" initial={false} onExitComplete={() => setBoardGone(true)}>
+          {ended ? (
+            <RoundRecap key="recap" label="How you voted" rows={picks.map(recapRow).filter((row) => row !== null)} />
+          ) : (
+            <motion.div key="arena" variants={fadeIn} exit="exit" className={`www-arena${picked ? " is-picked" : ""}`}>
+              {sideCard("a")}
+              <span className="www-vs font-display" aria-hidden="true">
+                VS
+              </span>
+              {sideCard("b")}
+            </motion.div>
+          )}
+        </AnimatePresence>
+        {!ended && <span className="www-sr" aria-live="polite">{srNote}</span>}
       </GameFrame.Board>
 
-      {action}
+      <GameFrame.Action>
+        {/* Skip/Next → spinner → score (shared answers-shown end sequence) */}
+        <EndSequence
+          phase={phase === "input" || boardGone ? phase : "leaving"}
+          input={actionsRow}
+          score={<ScorePanel score={score} outOf={WWW_MAX_POINTS} onPlayAgain={onPlayAgain} onClose={onClose} onShare={onShare} shareLabel={shareLabel} />}
+        />
+      </GameFrame.Action>
     </GameFrame>
   );
 }

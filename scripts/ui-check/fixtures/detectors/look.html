@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>look rules</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.3 sans-serif;background:#111;color:#eee}
+section{position:relative;margin:24px 16px;min-height:60px}
+.card{border:1px solid #888;padding:12px;background:#222}.row{display:flex;gap:8px;align-items:center}
+button{height:48px;padding:0 12px;font:inherit}
+</style></head><body><main>
+<!-- each rule: #bad-<rule> must be reported, #good-<rule> must not -->
+<section id="bad-covered-part"><button style="width:200px">Confirm</button><div style="position:absolute;left:150px;top:0;width:80px;height:48px;background:#c33"></div></section>
+<section id="good-covered-part"><button style="width:200px">Confirm</button><div style="position:absolute;left:210px;top:0;width:80px;height:48px;background:#c33"></div></section>
+<section id="bad-text-covered"><p style="margin:0">A line of text that is covered</p><div style="position:absolute;left:60px;top:0;width:120px;height:24px;background:#c33"></div></section>
+<style>.reach { position:absolute;left:2px;top:30px;width:20px;height:20px;background:#555;border:0;padding:0 } .reach::after { content:"";position:absolute;inset:-28px } .reach.is-drawn::after { background:#c33 }</style>
+<section id="bad-text-covered-after"><p style="margin:0">A line of text under a drawn after</p><button class="reach is-drawn" aria-label="More"></button></section>
+<section id="good-text-covered-after"><p style="margin:0">A line of text under a tap area</p><button class="reach" aria-label="More"></button></section>
+<section id="good-text-covered"><p style="margin:0">A line of text that is free</p><div style="position:absolute;left:60px;top:30px;width:120px;height:24px;background:#c33"></div></section>
+<section id="bad-text-over-text"><p style="margin:0">Your score 50</p><p style="margin:-14px 0 0">Report a problem</p></section>
+<section id="good-text-over-text"><p style="margin:0">Your score 50</p><p style="margin:0">Report a problem</p></section>
+<section id="bad-card-spill"><div class="card" style="width:200px"><div class="row"><button style="flex:none;width:120px">One</button><button style="flex:none;width:120px">Two</button></div></div></section>
+<section id="good-card-spill"><div class="card" style="width:290px"><div class="row"><button style="flex:none;width:120px">One</button><button style="flex:none;width:120px">Two</button></div></div></section>
+<section id="bad-squeezed"><div style="display:flex;flex-direction:column;height:20px"><div style="flex:1;min-height:0"><div style="height:120px">board</div></div></div><div style="height:110px"></div></section>
+<section id="good-squeezed"><div style="display:flex;flex-direction:column;height:140px"><div style="flex:1;min-height:0"><div style="height:120px">board</div></div></div><style>@keyframes ball{from{transform:translateY(52px)}to{transform:translateY(56px)}}</style><div style="height:20px"><div style="width:20px;height:20px;border-radius:50%;background:#c60;animation:ball 1s infinite alternate"></div></div><div style="height:70px"></div></section>
+<section id="bad-row-uneven"><div class="row"><div class="card a" style="height:60px;width:90px">One</div><div class="card a" style="height:70px;width:90px">Two</div></div></section>
+<section id="good-row-uneven"><div class="row"><div class="card a" style="height:60px;width:90px">One</div><div class="card a" style="height:60px;width:90px">Two</div></div></section>
+<section id="bad-row-parts"><div class="row"><div class="team" style="width:90px"><i class="badge" aria-hidden="true" style="display:block;height:30px">A</i><span class="name">Bulls</span></div><div class="team" style="width:90px"><i class="badge" aria-hidden="true" style="display:block;height:30px">B</i><span class="name">Oklahoma City Thunder</span></div></div></section>
+<section id="good-row-parts"><div class="row" style="align-items:flex-start"><div class="team" style="width:90px"><i class="badge" aria-hidden="true" style="display:block;height:30px">A</i><span class="name" style="display:block">Bulls</span></div><div class="team" style="width:90px"><i class="badge" aria-hidden="true" style="display:block;height:30px">B</i><span class="name" style="display:block">Oklahoma City Thunder</span></div></div></section>
+<section id="bad-chip-orphan"><div class="row" style="flex-wrap:wrap;width:200px"><b class="card">Team</b><b class="card">Age</b><b class="card">Draft</b></div></section>
+<section id="good-chip-orphan"><div class="row" style="flex-wrap:wrap;width:280px"><b class="card">Team</b><b class="card">Age</b><b class="card">Draft</b></div></section>
+<section id="bad-empty-section"><div class="card" style="height:80px;width:240px"></div></section>
+<section id="good-empty-section"><div class="card" style="height:80px;width:240px">Something</div></section>
+<section id="bad-image-broken"><img src="does-not-exist.png" alt="" width="60" height="60"></section>
+<section id="good-image-broken"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Crect width='60' height='60' fill='red'/%3E%3C/svg%3E" alt="" width="60" height="60"></section>
+<section id="bad-image-squashed"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Crect width='60' height='60' fill='red'/%3E%3C/svg%3E" alt="" style="width:120px;height:60px"></section>
+<section id="good-image-squashed"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Crect width='60' height='60' fill='red'/%3E%3C/svg%3E" alt="" style="width:120px;height:60px;object-fit:contain"></section>
+<section id="bad-placeholder-cut"><input aria-label="a" placeholder="Guess the player…" style="box-sizing:border-box;width:180px;padding:0 44px;height:44px;font-size:16px"></section>
+<section id="good-placeholder-cut"><input aria-label="a" placeholder="Guess the player…" style="width:220px;height:44px;font-size:16px"><input aria-label="b" placeholder="Guess the player…" style="box-sizing:border-box;width:240px;padding:0 44px;height:44px;font-size:16px"></section>
+<section id="bad-word-broken"><p style="width:50px;overflow-wrap:anywhere;margin:0">Antetokounmpo</p></section>
+<section id="good-word-broken"><p style="width:140px;overflow-wrap:anywhere;margin:0">Giannis Antetokounmpo</p><p style="width:140px;overflow-wrap:anywhere;margin:0">https://example.com/wiki/File:Giannis_Antetokounmpo_2024.jpg</p></section>
+<section id="bad-label-wraps"><button style="width:70px;height:60px">Play again</button></section>
+<section id="good-label-wraps"><button style="width:130px">Play again</button><button style="width:110px;height:60px">Gilgeous-Alexander</button></section>
+<section id="bad-line-gap"><p style="width:70px;line-height:3;margin:0">Kevin Durant</p></section>
+<section id="good-line-gap"><p style="width:70px;margin:0">Kevin Durant</p></section>
+</main></body></html>

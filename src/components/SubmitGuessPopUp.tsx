@@ -1,7 +1,9 @@
-import { useContext } from "react";
+import { useContext, useEffect, useRef, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
+import { durations } from "../motion/tokens";
 import { FeedbackSlotContext } from "../context/FeedbackSlotContext";
+import { bringIntoView } from "../utils/bringIntoView";
 
 interface SubmitGuessPopupProps {
   /** controls mount/unmount so the exit animation actually plays */
@@ -18,11 +20,22 @@ interface SubmitGuessPopupProps {
  * the shell's feedback slot — a fixed spot in the gap just above the Exit button
  * — so it renders in the SAME place for every game and, being an overlay there
  * (pointer-events:none, no flow), never shifts the container or any element,
- * regardless of message length. Falls back to a 0-height inline overlay for the
- * brief moment before the slot mounts.
+ * regardless of message length. Falls back to a 0-height inline overlay where there
+ * is no slot (an online match) or for the brief moment before it mounts.
+ *
+ * It stays inside that gap: a long message steps its size down (`--fb-chars`, ui.css
+ * .gf-feedback) and at the smallest size takes two tight lines, so it never covers the
+ * answer row or the leave link. When the gap is off screen (a small phone, the keyboard),
+ * a new message brings it into view (Rule 4.9).
  */
 const SubmitGuessPopup = ({ show, text, color, popKey }: SubmitGuessPopupProps) => {
   const slot = useContext(FeedbackSlotContext);
+  const inlineRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const line = slot ?? inlineRef.current;
+    if (show && line) bringIntoView(line);
+  }, [show, text, popKey, slot]);
 
   const content = (
     <AnimatePresence mode="wait">
@@ -32,8 +45,9 @@ const SubmitGuessPopup = ({ show, text, color, popKey }: SubmitGuessPopupProps) 
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 6 }}
-          className="font-accent"
-          style={{ fontSize: 14, fontWeight: 700, color, whiteSpace: "nowrap" }}
+          transition={{ duration: durations.base }}
+          className="font-accent gf-feedback"
+          style={{ color, "--fb-chars": text.length } as CSSProperties}
         >
           {text}
         </motion.span>
@@ -45,20 +59,8 @@ const SubmitGuessPopup = ({ show, text, color, popKey }: SubmitGuessPopupProps) 
 
   return (
     <div style={{ position: "relative", width: "100%", height: 0 }}>
-      <div
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        style={{
-          position: "absolute",
-          bottom: 0,
-          left: 0,
-          right: 0,
-          display: "flex",
-          justifyContent: "center",
-          pointerEvents: "none",
-        }}
-      >
+      {/* pointer-events stays inline: the multiplayer ui-check finds this line by it (scripts/ui-check/lib/mp-play.mjs). */}
+      <div ref={inlineRef} role="status" aria-live="polite" aria-atomic="true" className="feedback-inline" style={{ pointerEvents: "none" }}>
         {content}
       </div>
     </div>

@@ -13,7 +13,7 @@ interface AnimatedNumberProps {
 const AnimatedNumber = ({ value, duration = 0.9, from = 0 }: AnimatedNumberProps) => {
   const reduce = useReducedMotion();
   const mv = useMotionValue(from);
-  const rounded = useTransform(mv, (v) => Math.round(v).toLocaleString());
+  const rounded = useTransform(mv, (v) => Math.round(v).toLocaleString("en-US"));
 
   useEffect(() => {
     if (reduce) {

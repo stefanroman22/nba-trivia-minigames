@@ -2,16 +2,29 @@
 .om {
   position: relative;
   width: 100%;
-  max-width: 560px;
-  margin: 0 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 
+/* The screen's own height glide (OnlineMatch). It reaches over the stage's padding on every side: it clips while
+   it glides, and that way it does so at the card's edge, not through a glow, a focus ring, the "+N pts" pill or
+   the last row of buttons. A notice sits over the bottom part (.om-notice is positioned, so it takes the taps). */
+.om-body {
+  flex: none;
+  width: calc(100% + 2 * var(--stage-pad, 30px));
+  margin: calc(0px - var(--stage-pad, 30px));
+}
+/* Between screen changes (0.9 s after the last one) it follows its content in the same frame, over AutoHeight's
+   inline height: a third glide between a growing part and the stage's own made the stage lag and cut the last row. */
+.om-body.is-settled { height: auto !important; overflow: visible !important; }
+.om-bodypad { padding: var(--stage-pad, 30px); }
+
 /* Every non-playing stage shares one min-height so swaps don't resize the box. */
 .om-stage {
   width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
   min-height: clamp(264px, 42dvh, 380px);
   display: flex;
   flex-direction: column;
@@ -36,28 +49,38 @@
   text-transform: uppercase;
 }
 
-/* ---- Matchup (VS) ---- */
+/* ---- Matchup (VS) ----
+   One grid for all cards: each card's rows (avatar, name, #id, side, points line, state, score, and the time under
+   it) are the matchup's rows, so a name on two lines keeps the other card just as tall and its parts level. */
 .om-matchup {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(0, 190px) auto minmax(0, 190px);
   justify-content: center;
-  gap: clamp(12px, 4vw, 24px);
+  column-gap: clamp(12px, 4vw, 24px);
   width: 100%;
 }
+.om-matchup > * { grid-row: span 8; }
 .om-vs {
+  align-self: center;
   font-size: clamp(15px, 4vw, 19px);
   color: var(--muted);
   letter-spacing: 1px;
   flex: none;
 }
-/* 3-player rooms: three tighter cards, no VS divider. */
-.om-matchup.is-trio { gap: clamp(8px, 2.5vw, 14px); }
-.om-matchup.is-trio .om-pc { padding: 13px 8px; max-width: 148px; }
+/* 3-player rooms: three tighter cards, no VS divider. Four players: four across, two by two on a phone. */
+.om-matchup.is-trio { grid-template-columns: repeat(3, minmax(0, 172px)); column-gap: clamp(8px, 2.5vw, 14px); }
+.om-matchup.is-trio .om-pc { padding: 13px 8px; }
+.om-matchup.is-quad { grid-template-columns: repeat(4, minmax(0, 148px)); }
+.om-matchup.is-quad .om-pc-name { font-size: 13px; }
+@media (max-width: 559px) {
+  .om-matchup.is-quad { grid-template-columns: repeat(2, minmax(0, 172px)); }
+  .om-matchup.is-quad > :nth-child(n + 3) { margin-top: 8px; }
+}
 
 /* ---- Final scoreboard (3-player rooms) ---- */
 .om-standings {
   width: 100%;
-  max-width: 400px;
+  max-width: 440px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -92,7 +115,7 @@
   text-overflow: ellipsis;
 }
 .om-st-namecol { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
-.om-st-uname { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.om-st-uname { max-width: 100%; white-space: normal; line-height: 1.2; overflow-wrap: anywhere; }
 .om-st-id { flex: none; font-size: 10px; font-weight: 600; color: var(--muted); letter-spacing: 0.4px; }
 .om-st-you {
   flex: none;
@@ -117,16 +140,17 @@
 }
 .om-st-score { flex: none; font-size: 18px; font-weight: 800; color: var(--brand); }
 .om-st-time { flex: none; font-size: 11px; font-weight: 600; color: var(--muted); }
+.om-st-end { flex: none; display: inline-flex; align-items: center; gap: 11px; }
 
 /* ---- Player card ---- */
 .om-pc {
   position: relative;
-  flex: 1 1 0;
-  max-width: 168px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
+  min-width: 0;
+  display: grid;
+  grid-row: span 8;
+  grid-template: subgrid / minmax(0, 1fr);
+  justify-items: center;
+  align-items: start;
   padding: 16px 12px;
   border: 1px solid var(--line2);
   border-radius: 16px;
@@ -135,7 +159,10 @@
 }
 .om-pc.is-win { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand), 0 10px 30px -12px var(--brand); }
 .om-pc.is-tie { border-color: var(--line2); }
+/* No row gap: a row that is empty on both cards takes no room. */
+.om-pc > :not(.om-pc-avatar) { margin-top: 4px; }
 .om-pc-avatar {
+  grid-row: 1;
   position: relative;
   width: 60px;
   height: 60px;
@@ -161,23 +188,24 @@
   box-shadow: 0 4px 10px -3px var(--brand);
 }
 .om-pc-name {
+  grid-row: 2;
   font-weight: 700;
   font-size: 14px;
+  line-height: 1.25;
   color: var(--text);
   max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
-.om-pc-tag { font-size: 10px; font-weight: 600; color: var(--muted); letter-spacing: 0.4px; }
-.om-pc-side { font-size: 11px; color: var(--muted); }
-.om-pc-sub { font-size: 10.5px; color: var(--muted); }
-.om-pc-score { font-size: 24px; font-weight: 800; color: var(--brand); margin-top: 4px; }
-.om-pc-status {
+.om-pc-tag { grid-row: 3; font-size: 10px; font-weight: 600; color: var(--muted); letter-spacing: 0.4px; }
+.om-pc-side { grid-row: 4; font-size: 11px; color: var(--muted); }
+.om-pc-sub { grid-row: 5; font-size: 10.5px; color: var(--muted); text-wrap: balance; }
+.om-pc > .om-pc-score { grid-row: 7; font-size: 24px; font-weight: 800; color: var(--brand); margin-top: 8px; }
+.om-pc > .om-pc-status {
+  grid-row: 6;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-top: 4px;
+  margin-top: 8px;
   padding: 3px 9px;
   border-radius: 999px;
   font-size: 10.5px;
@@ -220,17 +248,21 @@
   transition: transform 0.15s ease, filter 0.2s ease, background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 .om-btn:active { transform: scale(0.97); }
-.om-btn--primary { background: var(--brand); color: #fff; box-shadow: 0 10px 24px -10px var(--brand); }
-.om-btn--primary:hover { filter: brightness(1.06); }
+.om-btn--primary { background: var(--brand); color: #201005; box-shadow: 0 10px 24px -10px var(--brand); }
+@media (hover: hover) { .om-btn--primary:hover { filter: brightness(1.06); } }
+.om-btn--primary:active { filter: brightness(1.06); }
 .om-btn--secondary { background: transparent; border-color: var(--brand); color: var(--brand); }
-.om-btn--secondary:hover { background: var(--brand-soft); }
+@media (hover: hover) { .om-btn--secondary:hover { background: var(--brand-soft); } }
+.om-btn--secondary:active { background: var(--brand-soft); }
 .om-btn--ghost { background: transparent; color: var(--muted); border-color: var(--line2); }
-.om-btn--ghost:hover { color: var(--text); border-color: var(--line); }
+@media (hover: hover) { .om-btn--ghost:hover { color: var(--text); border-color: var(--line); } }
+.om-btn--ghost:active { color: var(--text); border-color: var(--line); }
 
-/* Hit area: the box is --om-exit-h tall (24px; 44px on touch) around a text line of --om-exit-line. The extra
+/* The quiet links while a round is on (the after-play screens show the same actions as pills, below).
+   Hit area: the box is --om-exit-h tall (24px; 44px on touch) around a text line of --om-exit-line. The extra
    height goes mostly below the text: at most 10px (the gap above the link, play stage included) reaches up, so
    the box never covers the element above. Negative margins cancel the extra height, so nothing moves. */
-.om-exit {
+.om-exit:where(:not(.om-pill)) {
   --om-exit-h: 24px;
   --om-exit-line: 18px; /* the link's height before this change (measured in the browser) */
   --om-exit-extra: calc(var(--om-exit-h) - var(--om-exit-line));
@@ -252,8 +284,9 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.om-exit:hover { color: var(--text); }
-@media (pointer: coarse) { .om-exit { --om-exit-h: 44px; } }
+@media (hover: hover) { .om-exit:where(:not(.om-pill)):hover { color: var(--text); } }
+.om-exit:where(:not(.om-pill)):active { color: var(--text); }
+@media (pointer: coarse) { .om-exit:where(:not(.om-pill)) { --om-exit-h: 44px; } }
 /* The host's in-match links (Change game · Stop match): one line, same spot and spacing as a lone link. */
 .om-exitrow { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 10px; }
 .om-exitrow > .om-exit { margin-top: calc(0px - var(--om-exit-up)); }
@@ -315,63 +348,44 @@
 .om-dots i:nth-child(3) { animation-delay: 0.3s; }
 @keyframes omDot { 0%, 100% { opacity: 0.3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-2px); } }
 
-/* ---- Notice banner ---- */
-/* Centred by auto margins, not translateX(-50%): framer-motion's `y` entrance writes the element's
-   transform and dropped that translate, so notices sat right of centre and wrapped early. */
+/* ---- Notices ----
+   Under the stage and in the flow (OnlineMatch NoticeSlot, MP-18): nothing is covered. The gap above is inside the
+   slot, so an empty slot takes no room. */
+.om-noticeslot {
+  width: 100%;
+  pointer-events: none; /* its gap lets a tap through to the link above */
+  overflow: visible !important; /* over AutoHeight's inline clip: the box inside glides too, its border stays whole */
+}
+.om-notice-row { display: flex; justify-content: center; padding-top: 12px; }
 .om-notice {
-  position: absolute;
-  top: -6px;
-  left: 0;
-  right: 0;
-  margin-inline: auto;
-  width: max-content;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: 94%;
-  padding: 9px 14px;
+  /* One fixed width, so a text that replaces another never resizes the box sideways. The X's room is kept on
+     both sides for every kind, so the text stays centred and never shifts when the X comes or goes. */
+  position: relative;
+  width: 100%;
+  max-width: 400px;
+  padding: 8px 34px;
   border-radius: 10px;
   font-size: 12.5px;
+  line-height: 1.4;
   font-weight: 600;
+  text-align: center;
   border: 1px solid var(--line2);
   background: var(--surface3);
   color: var(--text);
-  box-shadow: var(--shadow);
+  pointer-events: auto;
+  transition: border-color 0.3s ease, background-color 0.3s ease;
 }
+.om-notice-text { overflow-wrap: anywhere; }
 .om-notice.is-info { border-color: var(--brand); }
-.om-notice.is-warn { border-color: var(--bad); color: var(--text); }
+.om-notice.is-warn { border-color: var(--bad); }
 .om-notice.is-error { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 16%, var(--surface3)); }
-.om-notice-x { background: none; border: none; color: var(--muted); cursor: pointer; display: flex; }
-.om-notice-x:hover { color: var(--text); }
-/* Phones: the notice may span the card's padding band too (6px in from its edges, like the points
-   pill), so a typical notice ("The host switched to Guess the Series Winner.") stays on one line,
-   and a longer one that wraps is short enough to stay clear of the eyebrow under it. */
-@media (max-width: 480px) {
-  .om-notice {
-    top: calc(6px - var(--stage-pad, 30px));
-    max-width: calc(100% + 2 * var(--stage-pad, 30px) - 12px);
-    padding: 6px 12px;
-    font-size: 12px;
-    line-height: 1.3;
-  }
-}
-/* Live play: the notice covers the exit line at the bottom of .om, so it hides neither the game's status
-   row (turn label, clock, score) nor the presence row (session timer, opponent chips). It is anchored to
-   .om's bottom edge (the exit line's bottom), not to the stage padding, so it sits the same at every
-   --stage-pad: from 12px below that edge (inside the padding band, which is at least 14px) up to +18px
-   for one line (the 30px floor) or +26px for two (14px lines: 28 + 8 padding + 2 border = 38px). Both
-   cover the whole 18px exit line and stay under the presence row, which ends 28px above the edge (18px
-   exit line + the stage's 10px gap). After the phone rule so its `top` no longer applies. */
-.om-notice.om-notice--play {
-  top: auto;
-  bottom: -12px;
-  min-height: 30px;
-  max-width: calc(100% + 2 * var(--stage-pad, 30px) - 12px);
-  padding: 4px 12px;
-  font-size: 12px;
-  line-height: 14px;
-}
+.om-notice-x { position: absolute; inset: 0 12px 0 auto; margin: auto 0; height: 13px; padding: 0; background: none; border: none; color: var(--muted); cursor: pointer; display: flex; }
+@media (hover: hover) { .om-notice-x:hover { color: var(--text); } }
+.om-notice-x:active { color: var(--text); }
+/* A fill game keeps the stage at the viewport cap: the card grows by the notice instead of letting it spill out. */
+.stage-inner:has(.om-notice) { max-height: none; }
+/* On touch the exit link's hit area reaches 16px below its text: the notice starts under it. */
+@media (pointer: coarse) { .om-notice-row { padding-top: 16px; } }
 
 /* ---- Ended ---- */
 .om-ended-icon {
@@ -385,35 +399,57 @@
 .om-ended-msg { font-size: 13.5px; color: var(--muted); max-width: 320px; line-height: 1.5; }
 
 @media (max-width: 480px) {
-  .om-matchup { gap: 12px; }
-  .om-pc { padding: 13px 9px; max-width: none; }
+  .om-matchup { column-gap: 12px; }
+  .om-pc { padding: 13px 9px; }
   .om-chip { padding: 5px 12px 5px 5px; }
-  .om-chip-name { max-width: 150px; }
   /* Trio fits phones: slimmer cards + smaller avatars, no horizontal scroll. */
-  .om-matchup.is-trio { gap: 8px; }
+  .om-matchup.is-trio { column-gap: 8px; }
   .om-matchup.is-trio .om-pc { padding: 11px 6px; }
   .om-matchup.is-trio .om-pc-avatar { width: 46px; height: 46px; }
   .om-matchup.is-trio .om-pc-name { font-size: 12.5px; }
-  .om-playbar .om-chip-name { max-width: 110px; }
-  .om-strow { padding: 9px 11px; }
+  .om-strow { position: relative; gap: 8px; padding: 9px 11px; }
+  /* The name gets the row's width: YOU moves to the #id line, the time goes under the score, the crown sits on the
+     photo as it does on the cards. */
+  .om-st-crown { position: absolute; left: 53px; top: calc(50% - 23px); width: 19px; height: 19px; }
+  .om-st-crown svg { width: 11px; height: 11px; }
+  .om-st-place { width: 16px; }
+  .om-st-name { display: grid; grid-template-columns: auto 1fr; gap: 1px 6px; justify-items: start; }
+  .om-st-namecol { display: contents; }
+  .om-st-uname { grid-column: 1 / -1; }
+  .om-st-you { padding-block: 1px; }
+  .om-st-end { flex-direction: column-reverse; align-items: flex-end; gap: 2px; }
+  .om-st-score { line-height: 1.15; }
+  .om-st-time { line-height: 1.2; }
+}
+/* The smallest phones: a step smaller, so the parts of a name (HeadbandOf, TripleDouble) stay whole. */
+@media (max-width: 359px) {
+  .om-pc-name { font-size: 13px; }
+  .om-matchup.is-trio { column-gap: 6px; }
+  .om-matchup.is-trio .om-pc { padding-inline: 3px; }
+  .om-matchup.is-trio .om-pc-name { font-size: 12px; }
+  .om-st-uname { font-size: 12.5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .om-dots i { animation: none; opacity: 0.7; }
 }
 
-/* ---- Results: "+N pts" toast overlaid in the card corner; times under the cards; actions ---- */
+/* ---- Results: "+N pts" toast in the card's top-right corner; times under the cards; actions ---- */
 /* Content-sized from the top: only the stage's own padding sits above the headline (no shared
    min-height centring the results inside extra space). */
-.om-stage--results { position: relative; gap: 12px; min-height: auto; justify-content: flex-start; }
-/* Floats in the stage's padding band (6px in from the card's top-right corner), above the
-   content and out of the flow: showing or hiding it never shifts anything. */
+/* As wide as the card, for the toast's corner: everything in it is centred and has its own width. */
+.om-stage--results { position: relative; gap: 12px; max-width: none; min-height: auto; justify-content: flex-start; }
+/* Inside the card's corner, 3px from the top and 6px from the right, out of the flow: showing or hiding it never
+   shifts anything, and no glide cuts it. On the 30px padding it ends above the headline. */
 .om-points {
   position: absolute;
-  top: calc(6px - var(--stage-pad, 30px));
+  top: calc(3px - var(--stage-pad, 30px));
   right: calc(6px - var(--stage-pad, 30px));
   z-index: 3;
-  padding: 6px 12px;
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 12px;
   border: 1px solid var(--brand);
   border-radius: 999px;
   background: var(--surface);
@@ -421,27 +457,68 @@
   color: var(--text);
   font-size: 12px;
   font-weight: 700;
-  white-space: nowrap;
+  white-space: pre; /* keeps the space before the tail */
   pointer-events: none;
 }
-/* Phones: just "+N pts", so the pill stays clear of the centred headline. */
-@media (max-width: 480px) {
+/* The padding is only 14 to 21px here, so the pill reaches the headline's row: just "+N pts", clear of its middle. */
+@media (max-width: 819px) {
   .om-points-tail { display: none; }
 }
-.om-pc-col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.om-pc-time { font-size: 15px; font-weight: 800; color: var(--text); letter-spacing: 0.3px; }
+.om-pc-col { min-width: 0; display: grid; grid-template: subgrid / minmax(0, 1fr); justify-items: center; }
+.om-pc-col > .om-pc { grid-row: 1 / 8; width: 100%; }
+.om-pc-time { grid-row: 8; margin-top: 8px; font-size: 15px; font-weight: 800; color: var(--text); letter-spacing: 0.3px; }
 .om-result-actions { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.om-link { background: none; border: 0; padding: 2px 4px; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--brand); cursor: pointer; }
-.om-link:hover { filter: brightness(1.2); }
 
-/* ---- "See answers": a quiet pill above the exit links on the waiting / results / ended screens.
-   It opens the answerReview modal (styles/AnswerReview.css). ---- */
-.om-review {
+/* A phone held sideways has 326px under the nav: the headline, every player and what comes next share the screen.
+   Each card is a row (photo, name over #id and side, score over time), four standings stand two by two, and a
+   request puts its buttons beside its text. */
+@media (min-width: 560px) and (max-height: 480px) {
+  .om-stage--results { gap: 8px; }
+  .om-stage--results .om-headline { font-size: 24px; line-height: 1.2; }
+  .om-stage--results .om-matchup { grid-template-columns: minmax(0, 260px) auto minmax(0, 260px); column-gap: 12px; }
+  .om-stage--results .om-pc {
+    grid-template: subgrid / 44px auto minmax(0, 1fr) auto;
+    justify-items: start;
+    column-gap: 6px;
+    padding: 9px 12px;
+    text-align: left;
+  }
+  .om-stage--results .om-pc > :not(.om-pc-avatar) { margin-top: 0; }
+  .om-stage--results .om-pc-avatar { grid-area: 1 / 1 / 4 / 2; align-self: center; width: 40px; height: 40px; margin: 0; }
+  .om-stage--results .om-pc-avatar img { box-shadow: none; }
+  .om-stage--results .om-pc-crown { top: -6px; right: -6px; width: 19px; height: 19px; }
+  .om-stage--results .om-pc-crown svg { width: 11px; height: 11px; }
+  .om-stage--results .om-pc-name { grid-area: 1 / 2 / 2 / 4; }
+  .om-stage--results .om-pc-tag { grid-area: 2 / 2; }
+  .om-stage--results .om-pc-side { grid-area: 2 / 3; font-size: 10px; }
+  .om-stage--results .om-pc-side:nth-child(3) { grid-column: 2 / 4; } /* no #id before it */
+  .om-stage--results .om-pc > .om-pc-score { grid-area: 1 / 4; justify-self: end; font-size: 20px; line-height: 1; }
+  .om-stage--results .om-pc-col > .om-pc { grid-column: 1; } /* the time shares its cell */
+  .om-stage--results .om-pc-time { position: relative; grid-area: 2 / 1; justify-self: end; margin: 0 13px 0 0; font-size: 12px; line-height: 1.2; }
+
+  .om-standings { gap: 6px; }
+  .om-strow { padding-block: 5px; }
+  .om-st-av { width: 28px; height: 28px; }
+  .om-standings:has(> :nth-child(4)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 560px; }
+  .om-standings:has(> :nth-child(4)) .om-strow { gap: 8px; padding-inline: 10px; }
+  .om-standings:has(> :nth-child(4)) .om-st-end { flex-direction: column-reverse; align-items: flex-end; gap: 2px; }
+  .om-standings:has(> :nth-child(4)) .om-st-score { font-size: 16px; line-height: 1.15; }
+
+  .om-prompt { flex-direction: row; justify-content: center; max-width: 480px; padding: 8px 14px; text-align: left; }
+  .om-prompt > .om-actions { flex: none; flex-wrap: nowrap; }
+  .om-prompt > .om-btn { flex: none; }
+}
+
+/* ---- After-play actions: one row of equal, quiet pills on the waiting / results / ended screens (MP-19).
+   .om-review, .om-link and .om-exit only name the action (the answerReview modal is styles/AnswerReview.css). ---- */
+.om-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 8px; }
+.om-pill {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  justify-content: center;
   height: 32px;
-  padding: 0 14px 0 12px;
+  padding: 0 14px;
   border: 1px solid var(--line2);
   border-radius: 999px;
   background: var(--surface2);
@@ -449,11 +526,31 @@
   font: inherit;
   font-size: 12.5px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
-  transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
 }
-.om-review svg { color: var(--brand); flex: none; }
-.om-review:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.om-pill:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 @media (hover: hover) {
-  .om-review:hover { border-color: var(--brand); background: var(--brand-soft); }
+  .om-pill:hover { border-color: var(--brand); background: var(--brand-soft); }
+}
+.om-pill:active { border-color: var(--brand); background: var(--brand-soft); }
+/* Phones: three pills share one line, down to the 258px inside the card at 320px. */
+@media (max-width: 480px) {
+  .om-pills { column-gap: 6px; }
+  .om-pill { padding: 0 9px; font-size: 12px; }
+}
+@media (max-width: 359px) {
+  .om-pills { column-gap: 4px; }
+  .om-pill { padding: 0 5px; font-size: 11.5px; }
+}
+
+/* ---- Touch: 44px tap areas, same looks (MP-19). An invisible ::after grows each control into the free space
+   around it; neighbours keep at least that much room between them, so no two areas overlap. ---- */
+@media (pointer: coarse) {
+  .om-btn { position: relative; }
+  .om-btn::after, .om-pill::after, .om-notice-x::after { content: ""; position: absolute; }
+  .om-btn::after { inset: -2px -1px; }        /* 42 -> 44 */
+  .om-pill::after { inset: -7px -1px; }       /* 32 -> 44: 6px above and below, half the 12px row gap */
+  .om-notice-x::after { inset: -15.5px; }     /* 13 -> 44 */
 }

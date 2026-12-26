@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useReducedMotion } from 'framer-motion';
 import "../styles/Wordle.css";
 import EndSequence, { type EndSequencePhase } from '../components/EndSequence';
 import ScorePanel from '../components/ScorePanel';
@@ -7,6 +8,7 @@ import SwapText from '../components/motion/SwapText';
 import { GameFrame } from '../components/ui';
 import { createGuessLogger } from '../utils/guessLog';
 import { gradeGuess, shareResult, wordleShareText } from '../utils/shareResult';
+import { FEEDBACK, WIN_LABEL } from '../constants/messages';
 import type { OnGameEnd } from '../types/types';
 import { WORDLE_MAX_GUESSES as MAX_GUESSES, wordlePoints } from '../utils/gameScoring';
 import { clearDailyBoard, updateDailyGuesses } from '../utils/dailyResume';
@@ -100,6 +102,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
   const endTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Every guess, sent to the guess log on game end / unmount; timed from when the puzzle is shown.
   const [guessLog] = useState(() => createGuessLogger("wordle"));
+  const reduce = useReducedMotion();
   const startRef = useRef(Date.now());
   // The decided result while the end beat runs (row flip, loader): leaving in that window
   // (Close game) still hands the points to the shell (flushPendingEnd, on unmount).
@@ -122,7 +125,8 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
 
   // Ends in place (Rule 7.3): the tile board stays. The keyboard stays up until the
   // last row has finished flipping, then gives way to a short loader and the
-  // ScorePanel, and the status label reveals the answer.
+  // ScorePanel, and the status label reveals the answer. "Correct! +N" waits for the last tile too, or it
+  // would give the row away (Rule 11.5); with reduced motion nothing turns, so it shows at once.
   const endGame = useCallback((points: number, won: boolean, played: string[]) => {
     lockedRef.current = true;
     // A finished daily board is never resumable: its save goes now, before the reveal timers.
@@ -132,7 +136,10 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
     // Solo only (the shell passes onClose; an online match does not): online, leaving
     // the match or the host's restart must not submit a round that is gone.
     pendingEndRef.current = onClose ? end : null;
+    const sayCorrect = () => { if (won) setFeedback({ text: FEEDBACK.correct(points), color: "var(--good)" }); };
+    if (reduce) sayCorrect();
     endTimerRef.current = setTimeout(() => {
+      if (!reduce) sayCorrect();
       setBottomPhase("loader");
       endTimerRef.current = setTimeout(() => {
         pendingEndRef.current = null;
@@ -142,7 +149,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
         setBottomPhase("score");
       }, LOADER_MS);
     }, ROW_LANDED_MS);
-  }, [onGameEnd, onClose, solution, guessLog, day]);
+  }, [onGameEnd, onClose, solution, guessLog, day, reduce]);
 
   // Initialize solution (guarded against empty payloads)
   useEffect(() => {
@@ -185,7 +192,6 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
     if (day) updateDailyGuesses("wordle", day, played);
     if (solved) {
       const points = wordlePoints(firstNullIndex, !!multiplayer);
-      setFeedback({ text: `Correct! +${points}`, color: "var(--good)" });
       endGame(points, true, played);
     } else if (firstNullIndex === MAX_GUESSES - 1) {
       // No popup: the answer stays on screen in the status label once the game ends.
@@ -234,9 +240,10 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
       }
     : undefined;
 
-  // Best-known status for each letter, for keyboard coloring.
+  // Best-known grade of each letter, and the tile it came from: its key takes the colour after that tile has turned.
   const letterStatuses = computeLetterStatuses(guesses, submitted, solution);
   const activeRow = guesses.findIndex((g) => g === null);
+  const guessesLeft = guesses.filter((g) => g === null).length;
   const ended = bottomPhase !== "input";
   // Screen readers: what no popup says. A miss speaks its graded row and a loss reveals the word here;
   // a win is spoken once, by the shell's feedback slot ("Correct! +N"), so this stays empty then.
@@ -255,9 +262,10 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
       <GameFrame.Status
         left={
           <GameFrame.Label>
-            <SwapText>{endState ? `ANSWER: ${solution}` : "GUESS THE PLAYER’S LAST NAME"}</SwapText>
+            <SwapText>{endState ? `ANSWER: ${solution}` : "PLAYER'S LAST NAME"}</SwapText>
           </GameFrame.Label>
         }
+        right={<GameFrame.Score label="GUESSES LEFT" value={guessesLeft} from={guessesLeft} />}
       />
 
       <GameFrame.Board>
@@ -287,11 +295,12 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
           <div className="wk-row" key={r}>
             {row.map((key) => {
               const wide = key === "ENTER" || key === "DEL";
-              const status = letterStatuses[key] || "";
+              const { grade: status = "", tile = 0 } = letterStatuses[key] ?? {};
               return (
                 <button
                   key={key}
                   className={`wk-key${wide ? " wk-key--wide" : ""}${status ? ` ${status}` : ""}`}
+                  style={{ '--i': tile } as CSSProperties}
                   onClick={() => handleKey(key)}
                   type="button"
                   aria-label={key === "DEL" ? "Delete" : key === "ENTER" ? "Enter" : status ? `${key}, ${GRADE_TEXT[status]}` : key}
@@ -313,7 +322,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
             <ScorePanel
               score={endState?.score ?? 0}
               outOf={wordlePoints(0, !!multiplayer)}
-              label={endState?.won ? "Solved!" : undefined}
+              label={endState?.won ? WIN_LABEL.answer : undefined}
               won={endState?.won}
               onClose={onClose}
               onShare={onShare}
@@ -341,15 +350,15 @@ function computeLetterStatuses(
   guesses: Array<string | null>,
   submitted: boolean[],
   solution: string
-): Record<string, string> {
-  const out: Record<string, string> = {};
+): Record<string, { grade: string; tile: number }> {
+  const out: Record<string, { grade: string; tile: number }> = {};
   guesses.forEach((guess, idx) => {
     if (!submitted[idx] || !guess) return;
     const grade = gradeGuess(guess, solution);
     for (let i = 0; i < WORD_LENGTH; i++) {
       const ch = guess[i];
       if (!ch) continue;
-      if (!out[ch] || RANK[grade[i]] > RANK[out[ch]]) out[ch] = grade[i];
+      if (!out[ch] || RANK[grade[i]] > RANK[out[ch].grade]) out[ch] = { grade: grade[i], tile: i };
     }
   });
   return out;

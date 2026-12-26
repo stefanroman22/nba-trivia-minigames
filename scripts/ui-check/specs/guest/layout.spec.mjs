@@ -9,6 +9,7 @@ const ROUTES = [
   { path: '/', ready: '#games-grid .gtile', shell: true },
   { path: '/privacy', ready: 'main article h1' },
   { path: '/terms', ready: 'main article h1' },
+  { path: '/credits', ready: 'main article h1' },
   { path: '/coming-soon', ready: 'h1:text-is("Soon")', heading: 'guest.comingSoonTitle' },
   { path: '/profile', ready: 'section.ps-empty', shell: true },
   { path: '/admin', ready: '.admin-placeholder', shell: true },
@@ -16,7 +17,7 @@ const ROUTES = [
   ...playableGames().map((g) => ({ path: g.path, ready: '.stage-col .idle', shell: true, game: g })),
 ];
 
-test('[G-LAYOUT-01] @live every public route and each game idle screen lays out cleanly', async ({ page, audit }) => {
+test('[G-LAYOUT-01] @live @sizes every public route and each game idle screen lays out cleanly', async ({ page, audit }) => {
   test.setTimeout(300_000);
   for (const r of ROUTES) {
     await test.step(r.path, async () => {
@@ -51,9 +52,9 @@ const scrollTo = (page, y) => page.evaluate((y) => {
   };
 }, y);
 
-test('[G-LAYOUT-02] @live pages scroll to the footer, the nav stays at the top, nothing is wider than the viewport', async ({ page, audit }) => {
-  test.setTimeout(120_000);
-  const routes = [{ path: '/', ready: '#games-grid .gtile' }, { path: '/privacy', ready: 'main article h1' }, { path: gameById('series-winner').path, ready: '.stage-col .idle' }];
+test('[G-LAYOUT-02] @live @sizes pages scroll to the footer in small steps: the nav stays at the top, nothing sticky covers content, nothing is wider than the viewport', async ({ page, audit }) => {
+  test.setTimeout(180_000);
+  const routes = [{ path: '/', ready: '#games-grid .gtile' }, { path: '/privacy', ready: 'main article h1' }, { path: '/credits', ready: 'main article h1' }, { path: gameById('series-winner').path, ready: '.stage-col .idle' }];
   for (const r of routes) {
     await test.step(r.path, async () => {
       await audit.goto(r.path, { waitFor: r.ready });
@@ -75,6 +76,7 @@ test('[G-LAYOUT-02] @live pages scroll to the footer, the nav stays at the top, 
           break;
         }
       }
+      await audit.scrollCover(); // 80 px at a time: what a sticky or fixed part covers on the way
       // Bottom: the footer is on screen and the page really reached its end.
       const end = await scrollTo(page, 1e6);
       if (end.footTop === null || end.footBottom > end.vh + 1 || end.footTop >= end.vh) {

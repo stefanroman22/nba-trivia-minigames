@@ -91,7 +91,7 @@ test('[ST-MP-CLIPPED-SETTLE] layout() waits for a gliding overflow box before cl
   expect(await page.evaluate(() => document.querySelector('.stage-shell > div:nth-of-type(2)').getBoundingClientRect().height)).toBeCloseTo(80, 0);
   // … and the AutoHeight way (overflow: visible once it rests: the box leaves the watched set mid-wait).
   await page.evaluate(() => window.glide(80, { release: true }));
-  expect(await audit.layout()).toEqual([]);
+  expect(await audit.layout({ rules: ['overflow-x', 'offscreen', 'clipped', 'occluded', 'tap-target'] })).toEqual([]);
   expect(capNotes(audit)).toHaveLength(0);
 
   // (b) The rule is not loosened: a glide that rests at 20px (the label cut by ~18px, over 0.3 em) is still `clipped`,

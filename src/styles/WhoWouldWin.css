@@ -1,65 +1,34 @@
 /* ===== Who Would Win — opinion matchups (prefix: www-) ===== */
-/* The root, status row, progress bar, prompt and action row come from
-   <GameFrame fill> (ui.css) — do not add a .www-wrap here. The arena is the
-   fill board's scroller: the two cards share the spare stage height but never
-   shrink below their content, so on a very short stage the arena scrolls
-   instead of letting card text spill onto the action row. */
+/* The root, status row, progress bar, prompt and action row come from <GameFrame>
+   (ui.css) — do not add a .www-wrap here. A content game (Rule 4.1): the cards take
+   the height they need, nothing scrolls inside, the page does on a short phone. */
 
-/* ===== Arena: two stacked half-cards with a VS badge between ===== */
+/* ===== Arena: two equal cards with VS between; side by side on a sideways phone ===== */
 .www-arena {
-  flex: 1 1 0;
-  min-height: 0;
-  overflow-y: auto; /* last resort only — the short-viewport block below makes 360x640 fit */
   width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: clamp(4px, 0.8dvh, 8px);
-  /* Room for the top card's hover lift (y:-2) inside the scroller's clip; the
-     negative margin cancels it, so the board's layout is unchanged. */
-  padding-block: 3px;
-  margin-block: -3px;
-  /* Scroll cue: a bottom fade, only while there is more to scroll (see below). */
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--www-fade)), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--www-fade)), transparent);
-}
-/* --www-fade is 0 unless the arena actually overflows: a scroll timeline on a
-   container with nothing to scroll is inactive, so the animation never applies.
-   When it does overflow, the fade shrinks to 0 as the player reaches the end. */
-@property --www-fade {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-@keyframes www-arena-fade {
-  from { --www-fade: 32px; }
-  to { --www-fade: 0px; }
-}
-@supports (animation-timeline: scroll()) {
-  .www-arena {
-    animation: www-arena-fade linear both;
-    animation-timeline: scroll(self);
-  }
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+  gap: 6px;
 }
 .www-vs {
-  flex: none;
   align-self: center;
+  justify-self: center;
   font-size: 13px;
+  line-height: 16px;
   letter-spacing: 1.5px;
   color: var(--muted);
 }
 
-/* The whole half-card is the tap target. The two cards share the arena
-   equally (basis 0) but never shrink below their content (the default
-   min-height:auto) — no fixed floor the content could exceed. */
+/* The whole half-card is the tap target. */
 .www-card {
-  flex: 1 1 0;
-  width: 100%;
+  min-width: 0;
+  min-height: clamp(96px, 14dvh, 140px);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  padding: clamp(8px, 1.6dvh, 16px) 14px;
+  padding: 10px 14px;
   background: var(--surface2);
   border: 1px solid var(--line2);
   border-radius: var(--radius);
@@ -68,24 +37,28 @@
   cursor: pointer;
   transition: background 0.35s ease, border-color 0.35s ease, opacity 0.35s ease;
 }
-.www-card:focus-visible { outline: 2px solid var(--brand); outline-offset: -3px; } /* inset: the arena scroller clips anything outside the card */
+.www-card:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .www-card:disabled { cursor: default; }
 .www-card.is-mine { border-color: var(--brand); background: var(--brand-soft); }
 .www-card.is-other { opacity: 0.6; }
 
+/* The split's room (28px + the 4px gap) is held under the text from the start, so until the vote the text rides
+   half of it lower: centred in the card, then up as the split comes in. No layout moves. */
+.www-card-label, .www-card-sub { transform: translateY(16px); transition: transform 0.3s var(--ease-out); }
+.www-arena.is-picked :is(.www-card-label, .www-card-sub) { transform: none; }
+@media (prefers-reduced-motion: reduce) { .www-card-label, .www-card-sub { transition: none; } }
 .www-card-label {
   font-size: clamp(17px, 2.6dvh, 22px);
   line-height: 1.2;
   text-align: center;
-  overflow-wrap: anywhere;
 }
 .www-card.is-mine .www-card-label { color: var(--brand); }
 .www-card-sub {
-  min-height: 1.3em; /* reserved even when empty — no shift between cards */
   font-size: 12px;
   line-height: 1.3;
   color: var(--muted);
   text-align: center;
+  text-wrap: balance;
 }
 
 /* Split area: height reserved BEFORE the vote so the reveal costs zero pixels. */
@@ -97,6 +70,7 @@
   width: min(100%, 300px);
   min-height: 28px;
 }
+.www-split-part { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; }
 .www-bar-track {
   display: block;
   width: 100%;
@@ -112,8 +86,9 @@
 .www-card.is-other .www-split-nums { color: var(--muted); }
 /* "Counting votes…" spinner / "No split yet" line, inside the reserved split area. */
 .www-split-state {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   min-height: 28px;
   font-size: 12px;
@@ -121,19 +96,9 @@
   color: var(--muted);
 }
 
-/* ===== Short viewports (e.g. 360x640): both cards + VS fit the arena with no
-   scroll. Tighter padding/gaps, a slightly smaller lineup, and the split as one
-   14px row (bar beside the numbers). Taller screens (390x844 up) are untouched. ===== */
-@media (max-height: 700px) {
-  .www-arena { gap: 2px; }
-  .www-vs { font-size: 11px; line-height: 12px; }
-  .www-card { gap: 3px; padding: 6px 10px; }
-  .www-card-label { font-size: 16px; line-height: 1.1; }
-  .www-card-sub { font-size: 11px; line-height: 1.25; }
-  .www-split { flex-direction: row; gap: 8px; min-height: 14px; }
-  .www-bar-track { flex: 1 1 auto; width: auto; min-width: 0; }
-  .www-split-nums { font-size: 11px; line-height: 14px; white-space: nowrap; }
-  .www-split-state { min-height: 14px; font-size: 11px; line-height: 14px; }
+/* ===== Sideways phones: the cards side by side ===== */
+@media (max-height: 480px) and (min-width: 560px) {
+  .www-arena { grid-template-rows: none; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; }
 }
 
 /* Screen-reader live text for the split (visually hidden). */
@@ -155,70 +120,3 @@
 }
 .www-skip { flex: 0 0 auto; min-width: 96px; }
 .www-next { flex: 1 1 auto; min-width: 0; }
-
-/* ===== Summary (the final board, shown in place) ===== */
-.www-summary-list {
-  flex: 1 1 0;
-  min-height: 0;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  overflow-y: auto; /* this fill game's scroller — the page never scrolls */
-}
-.www-summary-row {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 4px 10px;
-  background: var(--surface2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-.www-summary-row.is-agreed { border-color: var(--brand); background: var(--brand-soft); }
-.www-summary-num {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 21px;
-  height: 21px;
-  border-radius: 999px;
-  background: var(--surface3);
-  border: 1px solid var(--line2);
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--muted);
-}
-.www-summary-row.is-agreed .www-summary-num { background: var(--brand); border-color: var(--brand); color: #fff; }
-.www-summary-pick {
-  flex: 1;
-  min-width: 0;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.www-summary-crowd {
-  flex: none;
-  max-width: 45%;
-  font-size: 11px;
-  color: var(--muted);
-  text-align: right;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.www-summary-pts {
-  flex: none;
-  width: 34px;
-  text-align: right;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--brand);
-}
-.www-summary-row.is-skipped .www-summary-pts { color: var(--muted); }

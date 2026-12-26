@@ -101,6 +101,32 @@ Rules:
   points to. Gate 2 runs the layout audit (`scripts/ui-audit.mjs`) on the games you touched — do not
   run `npm run ui:audit` yourself. Outside the pipeline, read the doc first and run the audit.
 
+## Look before you hand over (always when a screen changed)
+Stefan judges what he sees on his own screens (owner, 2026-12-25), and code that reads right has shipped layouts that broke. Before you
+write the build report or say you are done:
+1. List every screen your change shows on, and every state of it you touched: idle, playing, right and wrong answer, end, Play
+   again; empty, loading, error; each window, tab and menu. A shared component shows on many: take one of each kind.
+2. With the app running (outside the pipeline `npm run dev` + Django; in a pipeline task start them on your lane's ports if they
+   are free and stop them after), run the scan at the five hand-over sizes, small phone 320×568, phone 390×664, phone
+   sideways 844×390, tablet 820×1180, computer 1366×657:
+   `node scripts/ui-check/look.mjs --at /<route>,/<route> --url <app url> --out .team/look/<slug>`
+   A game is played to its end by itself. For another state add `--click "<selector>"`, once per step (open the window, pick
+   the tab). For a state it cannot reach (signed in, online play) run the matching check on those sizes:
+   `node scripts/ui-check/run.mjs --only "<ids from scripts/ui-check/CHECKS.md>" --vp phone-320,phone-390,sideways-844,tablet-820,desktop-1366 --mode dev`.
+   In a pipeline task add `--repo <your worktree> --ports django=<port>,socket=<port>,web=<port>` with your lane's ports: without them it
+   uses whatever already runs on 8000/4000/5173, which is another checkout. Read its first lines: "not ours" or "NOT RUN" means that
+   screen or size was not checked, and you may not report it as looked at. Not every check has a test for every size.
+3. Open the pictures yourself (Read tool), every one of a changed state. The scan does not see an ugly gap, a colour that says
+   the wrong thing or a line that reads badly. Ask: is anything covered, cut, crowded or out of line? Is what the person needs
+   next on the screen?
+4. A game is compared with its reference side by side: Wordle for boards, the majority of the games for the answer row, the
+   messages and the end screen (GAME_DESIGN_CONSTRAINTS 11.3). Different without a listed reason is wrong.
+5. Fix what you see and look again. In the build report's `did`, name the screens, sizes and states you looked at, and anything
+   you saw and did not fix with the reason. Never write that you looked when the app did not run: say so instead.
+
+Gate 2 runs the same scan (`scripts/team/qa.mjs`); a finding there is a fix round you could have saved. ui-fix and check cards
+follow their own steps below instead.
+
 ## Fixing a UI-check finding
 When the `ui-fix` skill hands you finding ids, a `runDir`, a `runId` and a `worktree`, the finding is your brief:
 this replaces "Required reading" above and the outside-the-pipeline doc read and audit run for

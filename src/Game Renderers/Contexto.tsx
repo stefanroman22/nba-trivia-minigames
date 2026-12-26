@@ -22,6 +22,7 @@ import SubmitGuessPopup from "../components/SubmitGuessPopUp";
 import { Button, GameFrame, Spinner } from "../components/ui";
 import PlayerPhoto from "../components/ui/PlayerPhoto";
 import { BACKEND_ORIGIN } from "../configurations/backend";
+import { FEEDBACK, PLACEHOLDER, WIN_LABEL } from "../constants/messages";
 import { useNames } from "../hooks/useNames";
 import { apiFetch } from "../utils/Api";
 import { normalizeAnswer } from "../utils/answerMatch";
@@ -274,12 +275,12 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
     if (!normalizeAnswer(raw)) return;
     const resolved = resolveGuess(raw);
     if (!resolved) {
-      flash("Not in our player pool", "var(--muted)"); // costs nothing: neutral (Rule 6.0)
+      flash(FEEDBACK.notFound, "var(--muted)"); // costs nothing: neutral (Rule 6.0)
       return;
     }
     const { pid, name, rank } = resolved;
     if (guessedIds.has(pid)) {
-      flash("Already tried", "var(--muted)");
+      flash(FEEDBACK.alreadyTried, "var(--muted)");
       setGuess("");
       return;
     }
@@ -299,7 +300,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
     if (rank === 1) {
       setWon(true);
       const finalScore = contextoScore(nextCount);
-      flash(`Got it in ${nextCount}! +${finalScore}`, "var(--good)");
+      flash(FEEDBACK.correct(finalScore), "var(--good)");
       sendGuessLog();
       endOnce(finalScore, true, [...rows, { pid, name, rank }].sort((a, b) => a.rank - b.rank));
     } else {
@@ -310,7 +311,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
   const handleGiveUp = () => {
     if (!secret || won || gaveUp) return;
     setGaveUp(true);
-    flash(`It was ${secret.full_name}`, "var(--bad)");
+    flash(FEEDBACK.was(secret.full_name), "var(--bad)");
     sendGuessLog();
     endOnce(0, false, rows);
   };
@@ -340,7 +341,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
   return (
     <GameFrame>
       <GameFrame.Status
-        left={<GameFrame.Label>HOME IN BY SIMILARITY</GameFrame.Label>}
+        left={<GameFrame.Label>NAME THE PLAYER</GameFrame.Label>}
         right={<GameFrame.Score value={guessedIds.size} from={restoredIds.size} label="GUESSES" />}
       />
 
@@ -412,22 +413,21 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
             <div className="cx-controls">
               <GameFrame.InputRow>
                 <AutocompleteInput
-                  placeholder="Guess a player…"
+                  placeholder={PLACEHOLDER.player}
                   value={guess}
                   setValue={setGuess}
                   suggestions={suggestions}
                   onSubmit={(v) => handleGuess(v)}
                   maxResults={8}
-                  customStyleInput={{ width: "100%", height: "44px", padding: "0 12px", fontSize: "0.9rem" }}
-                  customStyleSuggestion={{ fontSize: "0.82rem", maxHeight: "180px", minWidth: "100%" }}
+                  locked={revealed}
                 />
                 <Button
                   size="md"
-                  aria-label="Submit guess"
+                  aria-label="Confirm guess"
                   onClick={() => handleGuess(guess)}
                   disabled={won || gaveUp || guess.trim() === ""}
                 >
-                  Guess
+                  Confirm
                 </Button>
               </GameFrame.InputRow>
 
@@ -445,7 +445,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
             <ScorePanel
               score={endState?.score ?? 0}
               outOf={CONTEXTO_MAX}
-              label={endState?.won ? "Found it!" : undefined}
+              label={endState?.won ? WIN_LABEL.answer : undefined}
               won={endState?.won}
               onClose={onClose}
               onShare={onShare}

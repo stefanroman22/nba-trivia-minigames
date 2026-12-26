@@ -2,16 +2,16 @@
 import { test, expect, L } from '../../lib/fixtures.mjs';
 import { drawerMode, openDrawer, openLogin, overlayState, recordFrames, fadeSummary, gameById, LOCAL_LOAD } from '../../lib/guest.mjs';
 
-const Z = { fab: 35, nav: 40, modal: 60, drawer: 70 };
+const Z = { nav: 40, modal: 60, drawer: 70 };
 
-test('[G-MODAL-01] login, feedback, leaderboard, instructions and multiplayer-info modals follow the overlay contract', async ({ page, audit, vp }) => {
+test('[G-MODAL-01] @sizes login, feedback, leaderboard, instructions and multiplayer-info modals follow the overlay contract', async ({ page, audit, vp }) => {
   test.setTimeout(240_000);
   const game = gameById('series-winner');
 
   /** The five modals: where to open them and what their title says. */
   const modals = [
     { kind: 'login', title: 'Welcome back', route: '/', ready: '#games-grid .gtile', open: () => openLogin(page, vp) },
-    { kind: 'feedback', title: 'Share feedback', route: '/', ready: '#games-grid .gtile', open: async () => { const t = L(page, 'guest.feedbackFab'); await t.click(); return t; } },
+    { kind: 'feedback', title: 'Share feedback', route: '/', ready: '#games-grid .gtile', open: async () => { const t = L(page, 'guest.footerFeedback'); await t.click(); return t; } },
     { kind: 'leaderboard', title: 'Global Top 100', route: '/', ready: '#games-grid .gtile', open: async () => { const t = L(page, 'guest.leaderboardViewAll'); await t.scrollIntoViewIfNeeded(); await t.click(); return t; } },
     { kind: 'instructions', title: 'How to play', route: game.path, ready: '.stage-col .idle', open: async () => { const t = L(page, 'guest.gameInfoBtn'); await t.click(); return t; } },
     { kind: 'multiplayer-info', title: 'How multiplayer works', route: game.path, ready: '.stage-col .idle', open: async () => { const t = L(page, 'guest.mpInfoBtn'); await t.click(); return t; }, titleRe: /multiplayer/i },
@@ -49,8 +49,8 @@ test('[G-MODAL-01] login, feedback, leaderboard, instructions and multiplayer-in
         if (closeWith === 'escape') {
           if (!zChecked && m.route === '/') {
             zChecked = true;
-            if (open.z.fab !== Z.fab || open.z.nav !== Z.nav || open.z.modal !== Z.modal) {
-              audit.violation('z-index', { selector: '.feedback-fab / .nav3 / .modal-backdrop', measured: `fab ${open.z.fab}, nav ${open.z.nav}, modal ${open.z.modal}`, expected: `fab ${Z.fab}, nav ${Z.nav}, modal ${Z.modal} (UI-12)` });
+            if (open.z.nav !== Z.nav || open.z.modal !== Z.modal) {
+              audit.violation('z-index', { selector: '.nav3 / .modal-backdrop', measured: `nav ${open.z.nav}, modal ${open.z.modal}`, expected: `nav ${Z.nav}, modal ${Z.modal} (UI-12)` });
             }
           }
           await audit.layout({ scope: '.modal-panel' });

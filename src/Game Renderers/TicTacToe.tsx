@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useSelector } from "react-redux";
 import AutocompleteInput from "../components/AutoCompleteInput";
 import EndSequence, { type EndSequencePhase } from "../components/EndSequence";
-import { ScoreLine, ScoreActions } from "../components/ScorePanel";
+import ScorePanel from "../components/ScorePanel";
 import SubmitGuessPopup from "../components/SubmitGuessPopUp";
 import { Button, GameFrame, Spinner } from "../components/ui";
 import SwapText from "../components/motion/SwapText";
@@ -20,6 +20,8 @@ import { tttReview } from "../utils/turnReview";
 import { popIn } from "../motion/variants";
 import { TTT_CELL_POINTS as CELL_POINTS, TTT_SOLO_MAX } from "../utils/gameScoring";
 import { boardShareText } from "../utils/shareResult";
+import { widestPart } from "../utils/nameFit";
+import { FEEDBACK, PLACEHOLDER, WIN_LABEL } from "../constants/messages";
 import { useShareButton } from "../hooks/useShareButton";
 import "../styles/TicTacToe.css";
 
@@ -97,6 +99,18 @@ interface TttBoardProps {
   animateClaim: boolean;
 }
 
+/** A player in a square: the first name on its own line, the rest under it. The type steps down for a wide part
+ *  ("Antetokounmpo"), so a name never breaks inside a word (TicTacToe.css .ttt-cell-name). */
+function CellName({ name }: { name: string }) {
+  const cut = name.indexOf(" ");
+  const { em, letters } = widestPart(name);
+  return (
+    <span className="ttt-cell-name" style={{ "--ttt-em": em, "--ttt-letters": letters } as CSSProperties}>
+      {cut < 0 ? name : <>{name.slice(0, cut)} <span className="ttt-cell-last">{name.slice(cut + 1)}</span></>}
+    </span>
+  );
+}
+
 /** The single 3x3 criteria grid shared by solo and duel, so the two modes cannot drift.
  *  Empty cells show an orange "?" (aria-hidden; the button's aria-label carries the meaning).
  *  A group of plain toggle buttons (no grid role: there is no arrow-key navigation); the picked
@@ -106,15 +120,11 @@ export function TttBoard({ ariaLabel, rows, cols, cell, selectedCell, onSelect, 
     <div className="ttt-grid" role="group" aria-label={ariaLabel}>
       <span className="ttt-corner" aria-hidden="true" />
       {cols.map((c, i) => (
-        <span key={`c${i}`} className="ttt-crit ttt-crit--col" lang="en">
-          {c.label}
-        </span>
+        <span key={`c${i}`} className="ttt-crit ttt-crit--col">{c.label}</span>
       ))}
       {rows.map((r, ri) => (
         <div key={`r${ri}`} className="ttt-rowgroup">
-          <span className="ttt-crit ttt-crit--row" lang="en">
-            {r.label}
-          </span>
+          <span className="ttt-crit ttt-crit--row">{r.label}</span>
           {[0, 1, 2].map((ci) => {
             const index = ri * 3 + ci;
             const { name, mine, theirs, stealable, revealed, disabled } = cell(index);
@@ -142,7 +152,7 @@ export function TttBoard({ ariaLabel, rows, cols, cell, selectedCell, onSelect, 
                   duration={revealed ? 0.35 : undefined}
                 >
                   {name ? (
-                    <span className="ttt-cell-name">{name}</span>
+                    <CellName name={name} />
                   ) : (
                     <span className="ttt-cell-blank" aria-hidden="true">
                       ?
@@ -174,11 +184,11 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
   const [popKey, setPopKey] = useState(0);
   const popTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  // Solo end (Rule 7.3, in place): the final board stays; the input row swaps to
-  // Play again / Close game and the status row shows the score line.
+  // Solo end (Rule 7.3, in place): the final board stays; the input row swaps to the score panel.
   const [bottomPhase, setBottomPhase] = useState<EndSequencePhase>("input");
   const [endState, setEndState] = useState<{ score: number; secondsLeft: number } | null>(null);
   const usedIdsRef = useRef<Set<number>>(new Set());
+  const triedRef = useRef<Set<string>>(new Set()); // "cell:id" of every player who did not fit that square
   const guessLogRef = useRef<GuessEntry[]>([]);
   const endedRef = useRef(false);
   // The solo clock starts once the names list is in (the board is on screen); null until then.
@@ -228,6 +238,7 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
     setBottomPhase("input");
     setEndState(null);
     usedIdsRef.current = new Set();
+    triedRef.current = new Set();
     guessLogRef.current = [];
     endedRef.current = false;
     soloDeadlineRef.current = null; // armed by the effect below once the names list is in
@@ -298,17 +309,15 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
     }
   };
 
-  // Ends in place (Rule 7.3, Career Path split): the final board stays on screen,
-  // the score line takes the status row's right slot and Play again / Close game
-  // take the input row's slot. Both fit their slot, so nothing resizes (Rule 6.2).
-  const finishSolo = (score: number, text: string, color: string, finalSolved: Record<number, string> = solved) => {
+  // Ends in place (Rule 7.3): the final board stays on screen and the score panel takes the input row's place.
+  // The clock running out says nothing of its own: it stands at 0:00 and the missed answers fade in (Rule 6.3).
+  const finishSolo = (score: number, finalSolved: Record<number, string> = solved) => {
     if (endedRef.current) return;
     endedRef.current = true;
     setFinished(true);
     setSelectedCell(null);
     revealRemaining();
     sendGuessLog();
-    flashPopup(text, color);
     // The solo answer review: the dealt grid (its qid), the cells you filled; a cleared board is the win.
     const review: AnswerReview | undefined = question
       ? {
@@ -328,7 +337,7 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
   // Clock expiry ends the solo game exactly once.
   useEffect(() => {
     if (isMultiplayer || !question || finished || soloDeadlineRef.current == null) return;
-    if (soloSecondsLeft <= 0) finishSolo(soloScore, "Time!", "var(--bad)");
+    if (soloSecondsLeft <= 0) finishSolo(soloScore);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [soloSecondsLeft, finished, question, isMultiplayer]);
 
@@ -344,27 +353,34 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
     const id = ids.find((x) => question.valid[selectedCell].includes(x) && !usedIdsRef.current.has(x)) ?? ids[0] ?? null;
     if (id === null) {
       guessLogRef.current.push({ question_id: qid, answer: normalizeAnswer(raw), correct: false, elapsed_ms: elapsed });
-      flashPopup("Not in our player index", "var(--muted)");
+      flashPopup(FEEDBACK.notFound, "var(--muted)");
       return;
     }
     const displayName = lookup!.nameOf(id) ?? raw;
+    // One square per player: a right answer of another square.
     if (usedIdsRef.current.has(id)) {
-      flashPopup(`${displayName} already used`, "var(--muted)");
+      flashPopup(FEEDBACK.alreadyFound, "var(--muted)");
+      return;
+    }
+    if (triedRef.current.has(`${selectedCell}:${id}`)) {
+      flashPopup(FEEDBACK.alreadyTried, "var(--muted)");
       return;
     }
     const ok = question.valid[selectedCell].includes(id);
     guessLogRef.current.push({ question_id: qid, answer: displayName, correct: ok, elapsed_ms: elapsed });
     if (!ok) {
-      flashPopup(`${displayName} doesn't fit`, "var(--bad)");
+      triedRef.current.add(`${selectedCell}:${id}`);
+      flashPopup(FEEDBACK.notAFit, "var(--bad)");
       return;
     }
     usedIdsRef.current.add(id);
     const nextSolved = { ...solved, [selectedCell]: displayName };
     setSolved(nextSolved);
     setSelectedCell(null);
-    const n = Object.keys(nextSolved).length;
-    if (n === 9) finishSolo(TTT_SOLO_MAX, `Board cleared! +${TTT_SOLO_MAX}`, "var(--good)", nextSolved);
-    else flashPopup(`Correct! +${CELL_POINTS}`, "var(--good)");
+    const cleared = Object.keys(nextSolved).length === 9;
+    // The ninth square also pays the board-clear bonus.
+    flashPopup(FEEDBACK.correct(cleared ? TTT_SOLO_MAX - soloScore : CELL_POINTS), "var(--good)");
+    if (cleared) finishSolo(TTT_SOLO_MAX, nextSolved);
   };
 
   // ---------- MULTIPLAYER (server authoritative) ----------
@@ -409,7 +425,7 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
     const p = id !== null ? lookup!.getEntry(id) : null;
     setGuess("");
     if (!p) {
-      flashPopup("Not in our player index", "var(--muted)");
+      flashPopup(FEEDBACK.notFound, "var(--muted)");
       return;
     }
     if (stealMode && occupant && normalizeAnswer(occupant.playerName) === normalizeAnswer(p.full_name)) {
@@ -433,21 +449,21 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
       <GameFrame>
         <GameFrame.Status
           left={
-            <>
-              <GameFrame.Label>
-                <span className={`ttt-turn ttt-label${myTurn ? " is-you" : ""}`}>
-                  <SwapText>{terminal ? "FINAL" : myTurn ? "YOUR TURN" : "OPPONENT'S TURN"}</SwapText>
-                </span>
-              </GameFrame.Label>
-              <span
-                className="ttt-clock tnum"
-                role="timer"
-                aria-label={`${mpSecondsLeft} seconds left`}
-                data-low={mpSecondsLeft <= 5 || undefined}
-              >
-                0:{String(mpSecondsLeft).padStart(2, "0")}
+            <GameFrame.Label>
+              <span className={`ttt-turn${myTurn ? " is-you" : ""}`}>
+                <SwapText>{terminal ? "FINAL" : myTurn ? "YOUR TURN" : "OPPONENT'S TURN"}</SwapText>
               </span>
-            </>
+            </GameFrame.Label>
+          }
+          center={
+            <span
+              className="ttt-clock tnum"
+              role="timer"
+              aria-label={`${mpSecondsLeft} seconds left`}
+              data-low={mpSecondsLeft <= 5 || undefined}
+            >
+              0:{String(mpSecondsLeft).padStart(2, "0")}
+            </span>
           }
           right={<GameFrame.Score value={myCells} label="CELLS" />}
         />
@@ -504,29 +520,16 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
                   : selectedCell == null
                     ? stealMode
                       ? "Pick a cell to steal…"
-                      : "Pick a square…"
-                    : "Name a player…"
+                      : PLACEHOLDER.pickSquare
+                    : PLACEHOLDER.player
               }
               value={guess}
               setValue={setGuess}
               suggestions={suggestions}
               onSubmit={handleMpSubmit}
               maxResults={8}
-              customStyleInput={{ width: "100%", maxWidth: "none", height: "44px", padding: "0 12px", fontSize: "0.85rem" }}
-              customStyleSuggestion={{ fontSize: "0.8rem", maxHeight: "150px", minWidth: "100%" }}
+              locked={terminal}
             />
-            <button
-              type="button"
-              className={`ttt-steal${stealMode ? " is-on" : ""}`}
-              disabled={!myTurn || myStealsLeft <= 0 || terminal}
-              aria-pressed={stealMode}
-              onClick={() => {
-                setStealMode((s) => !s);
-                setSelectedCell(null);
-              }}
-            >
-              Steal <span className="tnum"><SwapText swapKey={myStealsLeft}>x{myStealsLeft}</SwapText></span>
-            </button>
             <Button
               size="md"
               aria-label="Confirm move"
@@ -536,6 +539,19 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
               <SwapText reserveWidth={["Claim", "Steal"]}>{stealMode ? "Steal" : "Claim"}</SwapText>
             </Button>
           </GameFrame.InputRow>
+          {/* The secondary action has its own line (Rule 4.8), so the field keeps room for its text on a phone. */}
+          <button
+            type="button"
+            className={`ttt-steal${stealMode ? " is-on" : ""}`}
+            disabled={!myTurn || myStealsLeft <= 0 || terminal}
+            aria-pressed={stealMode}
+            onClick={() => {
+              setStealMode((s) => !s);
+              setSelectedCell(null);
+            }}
+          >
+            Steal <span className="tnum"><SwapText swapKey={myStealsLeft}>x{myStealsLeft}</SwapText></span>
+          </button>
         </GameFrame.Action>
 
         <SubmitGuessPopup show={showPopup} text={popUpInfo.Text} color={popUpInfo.Color} popKey={popKey} />
@@ -570,31 +586,21 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
     <GameFrame>
       <GameFrame.Status
         left={
-          <>
-            <GameFrame.Label>
-              <span className="ttt-label">
-                <SwapText>{endState ? "FINAL BOARD" : "FILL THE BOARD"}</SwapText>
-              </span>
-            </GameFrame.Label>
-            <span
-              className="ttt-clock tnum"
-              role="timer"
-              aria-label={`${clockSeconds} seconds left`}
-              data-low={clockSeconds <= 30 || undefined}
-            >
-              {Math.floor(clockSeconds / 60)}:{String(clockSeconds % 60).padStart(2, "0")}
-            </span>
-          </>
+          <GameFrame.Label>
+            FILLED <SwapText className="tnum">{Object.keys(solved).length}</SwapText><span className="tnum">/9</span>
+          </GameFrame.Label>
         }
-        right={
-          <SwapText swapKey={endState ? "result" : "score"}>
-            {endState ? (
-              <ScoreLine score={endState.score} outOf={TTT_SOLO_MAX} />
-            ) : (
-              <GameFrame.Score value={soloScore} />
-            )}
-          </SwapText>
+        center={
+          <span
+            className="ttt-clock tnum"
+            role="timer"
+            aria-label={`${clockSeconds} seconds left`}
+            data-low={clockSeconds <= 30 || undefined}
+          >
+            {Math.floor(clockSeconds / 60)}:{String(clockSeconds % 60).padStart(2, "0")}
+          </span>
         }
+        right={<GameFrame.Score value={endState?.score ?? soloScore} />}
       />
 
       <GameFrame.Board>
@@ -612,26 +618,23 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
       </GameFrame.Board>
 
       <GameFrame.Action>
-        {/* Input → score (shared answers-shown end sequence; no loader beat, as in
-            Career Path: the 38px buttons fit the 46px input slot, a labelled
-            spinner would not) */}
+        {/* Input → score (shared end sequence); no loader beat: the score is known at once. */}
         <EndSequence
           phase={bottomPhase}
           input={
             <GameFrame.InputRow>
               <AutocompleteInput
-                placeholder={selectedCell == null ? "Pick a square first…" : "Name a player…"}
+                placeholder={selectedCell == null ? PLACEHOLDER.pickSquare : PLACEHOLDER.player}
                 value={guess}
                 setValue={setGuess}
                 suggestions={suggestions}
                 onSubmit={handleSoloSubmit}
                 maxResults={8}
-                customStyleInput={{ width: "100%", maxWidth: "none", height: "44px", padding: "0 12px", fontSize: "0.85rem" }}
-                customStyleSuggestion={{ fontSize: "0.8rem", maxHeight: "150px", minWidth: "100%" }}
+                locked={finished}
               />
               <Button
                 size="md"
-                aria-label="Confirm player"
+                aria-label="Confirm guess"
                 onClick={handleSoloSubmit}
                 disabled={finished || selectedCell == null || guess.trim() === ""}
               >
@@ -639,7 +642,18 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
               </Button>
             </GameFrame.InputRow>
           }
-          score={<ScoreActions onPlayAgain={onPlayAgain} onClose={onClose} onShare={onShare} shareLabel={shareLabel} />}
+          score={
+            <ScorePanel
+              score={endState?.score ?? 0}
+              outOf={TTT_SOLO_MAX}
+              label={endState?.score === TTT_SOLO_MAX ? WIN_LABEL.board : undefined}
+              won={endState?.score === TTT_SOLO_MAX}
+              onPlayAgain={onPlayAgain}
+              onClose={onClose}
+              onShare={onShare}
+              shareLabel={shareLabel}
+            />
+          }
         />
       </GameFrame.Action>
 

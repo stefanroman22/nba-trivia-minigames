@@ -2,8 +2,8 @@
 
 Every game renderer (`src/Game Renderers/*.tsx`) fits into one shared shell: idle screen, loading,
 playing frame, feedback, end of game. The shell and the shared components own the layout; a game
-owns only its board. Reference renderers: `PlayOffSeries.tsx` (Guess the Series Winner — standard
-path) and `FanFavorites.tsx` (in-place end with a progressive reveal).
+owns only its board. Reference renderers: `PlayOffSeries.tsx` (Guess the Series Winner — a rounds
+game, ends on its recap) and `FanFavorites.tsx` (a board with a progressive reveal).
 
 Verify layout with the harness, not by reading code: `npm run dev`, then `npm run ui:audit` (every
 visible game, at 1100×900, 854×694 and 390×844, one screenshot each). Never call a game compliant
@@ -16,36 +16,46 @@ without a rendered screenshot. History and rationale for these rules live in `do
 | 0 | Your root MUST be `<GameFrame>`; a game MUST NOT set its own root width, gap, margin or padding | `ui:audit` (`usesGameFrame`, root gap 20 px) |
 | 0.1 | Colours MUST come from `theme.css` tokens, with one accent; every number MUST carry `.tnum` | review |
 | 1.0 | Children MUST size against `--stage-avail`, never `--stage-max` | review (`grep stage-max src/styles`) |
-| 1.1 | The play area MUST fit 390×844 with no in-game scroll | `ui:audit` mobile (`playAreaFitsViewport`, reported) + QA |
-| 1.2 | A game that cannot fit MUST let the shell grow (content game, page scrolls) — never clip, never squash — and MUST have a deviations entry | `ui:audit` (`shellContainsGame`) + review |
+| 1.1 | The play area MUST fit 390×844 with no in-game scroll (sideways phones: Rule 1.2) | `ui:audit` mobile (`playAreaFitsViewport`, reported) + QA |
+| 1.2 | A game that cannot fit MUST let the shell grow (content game, page scrolls) — never clip, never squash — and MUST have a deviations entry; under 480 px of height every game grows | `ui:audit` (`shellContainsGame`) + review |
 | 2.1 | The idle screen is shell-owned; a game MUST NOT build its own | review |
 | 3.1 | Loading is shell-owned (`CourtLoader`, 800 ms minimum hold); a game MUST NOT add a full-stage loader | review |
 | 3.2 | Every game MUST enter and resize through the shared shell (the stage height glides, the frame fades in with its phase); a game MUST NOT animate its own entrance or container height, nor wrap its own wait in `<GameFrame>` | manual rAF check (snippet in the rule) |
 | 4.1 | Every game MUST be classified: a board that scrolls internally → `<GameFrame fill>`; anything else → `<GameFrame>` | `ui:audit` (`gameToExit` per family) |
 | 4.2 | The three shell distances MUST be identical in every game | `ui:audit` (`shellTop`, `gameToExit`, `exitToBottom`) |
 | 4.2a | An empty slot MUST be omitted, never rendered | `ui:audit` (lone-slot alignment) |
+| 4.2c | The status row has three fixed places: progress left, lives or clock centre, the number right; it MUST NOT wrap | review + `ui:audit` (`status`) |
 | 4.2b | A content game MUST NOT be given a height floor | `ui:audit` (`shellTop`) |
 | 4.3 | Column counts MUST be explicit per breakpoint; media MUST keep its aspect ratio | review |
 | 4.4 | Labels above repeated cells MUST reserve their maximum line count | manual DevTools check |
 | 4.5 | Space above the first and below the last component MUST equal `--stage-pad` in every state | `ui:audit` (playing) + manual (idle, loading, ended) |
 | 4.6 | One leave control per screen, labelled `Close game`; a game MUST NOT render its own | review |
 | 4.7 | Every component MUST sit on the frame's centre line, judged by its visible content; the status row is the only left/right element | `ui:audit` + ui-check (`off-centre`, `GM-SHELL-01`, `GM-<game>-<scenario>`) |
-| 4.8 | The input field MUST be centred on the frame, its one submit button hanging to its right and never counted; always `GameFrame.InputRow` | `off-centre` (the field) |
+| 4.8 | The input field MUST be centred on the frame, its one submit button hanging to its right and never counted; always `GameFrame.InputRow` with `AutocompleteInput`, one look, one placeholder pattern, `locked` while an answer shows | `off-centre` (the field) + review |
+| 4.9 | What the player needs now (the game, the answer field, the message, the result) MUST be in view; a game MUST NOT scroll the page itself | manual check (in the rule) |
+| 4.10 | Everything a thumb taps MUST take a 44×44 px press on touch, and two press areas MUST NOT overlap | manual DevTools check |
+| 4.11 | A name or an answer MUST NOT be cut: it wraps between words or steps its size down | manual check at 320 px |
 | 5.0 | A progress bar MUST be the shared `<ProgressBar>` in the frame's second slot, or omitted | review |
 | 5.1 | Between rounds only the content that changed MUST animate | motion-reviewer |
-| 6.0 | Feedback copy MUST be `Correct! +N`, a statement of the truth, or neutral, in the fixed colours | review |
+| 6.0 | Feedback copy MUST come from `FEEDBACK` (`src/constants/messages.ts`), in the fixed colours | review |
 | 6.1 | Per-guess feedback MUST be `<SubmitGuessPopup>` in the shell's `.feedback-slot` | manual DevTools check |
 | 6.2 | Transient content MUST NOT resize the container | manual ResizeObserver check / QA |
 | 6.3 | Running out of lives MUST NOT be announced anywhere | review (`grep` the banned strings) |
 | 6.4 | Feedback MUST NOT outlive play: the shell hides `.feedback-slot` when a game ends in place | ui-check `feedback-over-end` (`GM-<game>-<scenario>`) |
 | 7.0 | The score line MUST sit above Play again / Close game | review |
-| 7.1 | The result MUST NOT restate a count the board already shows; `label` renders only on a win | `ScoreLine` (renders `label` only when `won`) + games suite `loss-label` |
+| 7.1 | The result MUST NOT restate a count the board already shows; `label` is a `WIN_LABEL` and renders only on a win | `ScoreLine` (renders `label` only when `won`) + games suite `loss-label` |
 | 7.2 | A reveal MUST NOT re-animate what the player already earned | review |
-| 7.3 | A game that reveals something at the end MUST end in place (`{ inPlace: true }`, `EndSequence`, `ScorePanel`) | `scripts/check-game-results.mjs` (`npm run lint`) |
+| 7.3 | Every visible game MUST end in place (`{ inPlace: true }`, `EndSequence`, `ScorePanel`); a rounds game's final board is `<RoundRecap>` | `scripts/check-game-results.mjs` (`npm run lint`) |
 | 7.4 | A full-screen result MUST appear at once — no "Calculating" beat, no loader, no timeout | review |
 | 8.1 | Shared components MUST be reused, never re-implemented | review + `docs/team/CODE_MAP.md` |
 | 9.1 | `pointsPerCorrect × rounds` (the best-paid level's `points`, when levels pay differently) MUST equal `maxPoints`; time MUST NOT add points | `scripts/check-game-points.mjs` (`npm run lint`) + review |
 | 10.1 | An ad MUST be the one `<AdSlot>` of its page, on the approved map (home: between sections; game: below the whole game area), at least 150 px from every control, link and drop-down; never in the shell, a modal, the nav or the footer; no pre-roll | manual DevTools check (snippet in the rule) |
+| 11.1 | A game MUST hold in every state at the five hand-over sizes: nothing covered, cut, squeezed or spilled | `scripts/ui-check/look.mjs` + ui-check `GM-<game>-look` |
+| 11.2 | What the player needs next MUST be on the screen after Play, a wrong answer, the end, Play again and a match start | ui-check `out-of-view` |
+| 11.3 | The same part MUST look and read the same in every game | ui-check `inconsistent` (`GM-SAME-01`) |
+| 11.4 | The suggestion list MUST be on the screen, MUST NOT cover the submit button and MUST close on submit | ui-check `list-out-of-view`, `list-covers`, `list-stays-open` |
+| 11.5 | During the reveal the field and submit MUST be disabled, and a Wordle key MUST NOT be coloured before its tile | ui-check `live-during-reveal`, `key-before-tile`, `off-centre` |
+| 11.6 | Tic-Tac-Toe MUST keep its column names on top and its team names on the left, and Wordle its keyboard below the tiles, at every size | manual check (in the rule) |
 
 "Review" means the code reviewer checks it by reading; "manual" means a DevTools snippet given in the
 rule. Neither is automated — treat them as the rules most likely to regress.
@@ -59,7 +69,7 @@ rule. Neither is automated — treat them as the rules most likely to regress.
 | **fill game** | `<GameFrame fill>`. Its board takes the remaining height and scrolls internally. |
 | **slot** | One of `GameFrame`'s fixed children: `Status`, `ProgressBar`, `Prompt`, `Board`, `Action`. |
 | **transient content** | Anything that appears and then goes away: feedback, reveal label, hint, badge, spinner, error. |
-| **standard path** | The game calls `onGameEnd(score)`; the shell swaps in the full-screen `GameResult`. |
+| **full-screen path** | The game calls `onGameEnd(score)`; the shell swaps in the full-screen `GameResult`. No visible game uses it (Rule 7.3). |
 | **in place** | The game calls `onGameEnd(score, { inPlace: true })`; the game UI stays and `EndSequence` → `ScorePanel` shows the points under it. |
 | **Close game** | The one control that leaves a game. Never "Exit", "Leave" or "Quit" in UI copy. |
 
@@ -156,6 +166,14 @@ stage has no height cap for content games (`ui.css`: `.stage-inner:has(.gf:not(.
 shell grows and the page scrolls. Never leave content clipped by `max-height` or rendered outside the
 shell border, and never shrink media to fit. Record the overflow in Accepted deviations.
 
+**Sideways phones.** Under 480 px of viewport height (`@media (max-height: 480px)`, `ui.css` + `MiniGame.css`) the shell
+tightens (`--stage-pad` 14 px, frame gap 8 px, `Close game` gap 22 px, a smaller idle thumbnail) and drops every height cap, fill games
+included: `.stage-inner`, `.playing-wrap` and `.gf--fill` take their content's height and a fill board stops scrolling
+inside. Every game grows and the page scrolls; this needs no deviations entry. A game's own `dvh` sizes keep a floor
+that stays legible there.
+A game whose board and input together are taller than that screen puts them side by side from 560 px of width (Who Are Ya,
+LeContexto): the player answers without scrolling. Wordle never does: its keyboard stays below the tiles and both get lower (Rule 11.6).
+
 **Why:** a page scroll is a small cost; content outside the shell border or a squashed photo is broken.
 **Check:** `exit.bottom <= shell.bottom` (`ui:audit` `shellContainsGame`) at every viewport.
 
@@ -169,6 +187,9 @@ shell border, and never shrink media to fit. Record the overflow in Accepted dev
 `up to {maxPoints} pts` chip, and the Play button. In a friend room the Play button is replaced by the
 room note. A game whose format differs changes its `Game` entry (e.g. `roundsLabel: "10 matchups"`),
 never the idle markup.
+
+Play is on the screen without scrolling at every size from 320×568 and 667×375 up, levels or not: the thumbnail and the gaps
+give way first, and on a phone held sideways what the game is (`.idle-about`) stands beside what to do (`.idle-go`).
 
 **Difficulty.** A game that declares `difficulties` in its `Game` entry also gets the shell's one
 Easy / Medium / Hard switch (`src/components/DifficultySwitch.tsx`, state in
@@ -269,10 +290,10 @@ it in dead space with `Close game` pushed to the bottom.
 | Distance | Value | Owned by |
 |---|---|---|
 | Stage top → first component | `--stage-pad` | `.stage-inner` padding |
-| Game bottom → `Close game` | 28 px (content) / 12 px (fill) | `.playing-wrap` gap (`--pw-gap`) |
+| Game bottom → `Close game` | 28 px (content; 22 px sideways) / 12 px (fill) | `.playing-wrap` gap (`--pw-gap`) |
 | `Close game` (or last component) → stage bottom | `--stage-pad` | `.stage-inner` padding |
 
-`--stage-pad` is **30 px** at ≥ 820 px wide and `clamp(14px, 2.6vw, 30px)` below (`ui.css`). It is
+`--stage-pad` is **30 px** at ≥ 820 px wide, `clamp(14px, 2.6vw, 30px)` below, and 14 px under 480 px of height (`ui.css`). It is
 the same in every game whether or not it has a progress bar or a status row. A different top offset
 is a classification bug (Rule 4.1), never a reason to add margin or padding.
 
@@ -293,6 +314,27 @@ centres, a lone score stays flush right. Never pass `""`, `<span />` or `&nbsp;`
 **Why:** an empty node still takes a flex position and a gap, so alignment lands half a gap off.
 **Check:** `ui:audit` fails a lone left slot more than 1.5 px off centre or a lone right slot not flush.
 
+### RULE 4.2c — The status row has three fixed places
+`<GameFrame.Status left center right>`: `left` is the progress, `center` the lives (`<GameFrame.Lives left={n} max={3} />`)
+or a clock, `right` the number (`<GameFrame.Score>`). Never put one of them anywhere else, and never on a row of its own.
+
+| Game | `left` | `center` | `right` |
+|---|---|---|---|
+| Series Winner, Name the Logo, Award Winner | `ROUND n/5` | – | `SCORE` |
+| Who Would Win | `MATCHUP n/10` | – | `SCORE` |
+| Starting Five | `FOUND n/5` | hearts | `SCORE` |
+| Fan Favorites | `FOUND n/N` | hearts | `SCORE` |
+| Tic-Tac-Toe | `FILLED n/9` | clock | `SCORE` |
+| Career Path, Who Are Ya | `NAME THE PLAYER` | – | `GUESSES LEFT n` |
+| Wordle (its board takes only a last name, so the label says it; 18 characters, measured to fit at 320 px) | `PLAYER'S LAST NAME` | – | `GUESSES LEFT n` |
+| Contexto | `NAME THE PLAYER` | – | `GUESSES n` |
+
+The centre item sits on the frame's centre line whatever the sides measure. Nothing in the row wraps: a label is at
+most about 15 characters, so the row holds at 320 px.
+
+**Why:** the player finds the same fact in the same corner of every game.
+**Check:** at 320 px every slot is one line; `.gf-status-center`'s centre is `.gf`'s centre within 1.5 px.
+
 ### RULE 4.2b — A content game must never be given a height floor
 Nothing above a content game may impose a `min-height`; `ui.css` removes the stage floor for content
 games (`.stage-inner:has(.gf:not(.gf--fill)) { min-height: 0 }`). The floor stays for idle, loading
@@ -312,7 +354,7 @@ allowed only for genuinely open-ended lists (a results feed, a guess list).
 ```css
 ❌ .s5-cards { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
 ✅ .s5-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-   @media (max-width: 620px) { .s5-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+   @media (max-width: 480px) { .s5-cards { grid-template-columns: repeat(6, minmax(0, 1fr)); } }   /* 3 + 2, centred */
 ❌ @media (max-width: 620px) { .s5-card-stage { aspect-ratio: auto; height: clamp(58px, 8dvh, 116px); } }
 ```
 
@@ -351,7 +393,9 @@ Exception: the multiplayer `OnlineMatch` leave-match control.
 Every component in the frame sits on the frame's centre line, judged by its **visible content** (ink),
 not its box. A reserved width (a count-up, a text swap) is either symmetric or sized to the value it
 ends on, so the line is stable while it changes and dead centre when it lands. The status row (left
-label, right score, Rule 4.2a) is the only left/right element.
+label, right score, Rule 4.2a) is the only left/right element. On a low, wide screen a board may put its
+parts beside each other (Who Are Ya, LeContexto): together they are one block, centred on the frame,
+and what stands inside a part is centred on that part.
 
 ```tsx
 ❌ <span style={{ minWidth: "3ch", textAlign: "right" }}>0</span>/500 pts   {/* reserves 3 digits, shows 1: ink sits right of centre */}
@@ -365,21 +409,76 @@ label, right score, Rule 4.2a) is the only left/right element.
 ### RULE 4.8 — The input row: the field is centred, the button hangs beside it
 The answer field is centred on the frame. Its submit button hangs to the field's right and is never
 counted when centring. One submit button per row: a secondary action (Give up) goes on its own centred
-line below the row (Contexto, Heatmap). Below a 460 px row width the button collapses to a 44×44 icon
-with the same accessible name (the label stays in the DOM). Always `GameFrame.InputRow`, never a
-hand-built row: it renders the first child as the field and the rest as actions, in a 3-column grid
-whose side columns are both as wide as the actions.
-Known exception: a row with more than one action (TicTacToe's online duel, Steal + Claim) keeps the
-field-then-actions flow, because mirroring both would crush the field.
+line below the row (Contexto, Heatmap). Always `GameFrame.InputRow`, never a hand-built row: it renders the first
+child as the field and the rest as actions, in a 3-column grid whose side columns are both as wide as the actions.
+A game with several answers on screen still has one row, under the board (Starting Five).
+TicTacToe's online duel follows it too: Steal sits on its own line. Known exception: up to 365 px of viewport width
+field and button fill the card as one block, because the mirrored column would cut the placeholder.
+
+| Part | Value |
+|---|---|
+| Field | `AutocompleteInput`, 46 px high, 16 px text (iOS zooms the page into anything smaller), padding `0 14px`; no style props in a visible game |
+| Button | `Confirm`, `aria-label="Confirm guess"`; below a 460 px row a 46×46 icon with the same name (the label stays in the DOM) |
+| Placeholder | `PLACEHOLDER` (`src/constants/messages.ts`): `Name the player…` / `Name the team…` / `Name the winner…` / `Name an answer…` / `Pick a square…` |
+| Answer on screen | `locked` on the field (dimmed, no typing, no submit, focus kept) and `disabled` on the button; never `disabled` on the field, never unmount the row |
+
+The suggestion list is the component's. It opens down when there is room between the field and the bottom of what the
+player sees (the keyboard left out), else up, never taller than that room (5 rows at most, 2 at least). It is the one thing
+that may lie over the board. It closes on a pick, a press anywhere else, focus leaving, Enter or Confirm, Escape,
+Tab, `value` cleared by the game, and `locked`.
 
 ```tsx
-❌ <div className="xx-row"><AutoCompleteInput … /><Button>Guess</Button></div>   {/* field lands half a button left of centre */}
-✅ <GameFrame.InputRow><AutoCompleteInput … /><Button aria-label="Submit guess">Guess</Button></GameFrame.InputRow>
+❌ <div className="xx-row"><AutocompleteInput … /><Button>Guess</Button></div>   {/* field lands half a button left of centre */}
+✅ <GameFrame.InputRow>
+     <AutocompleteInput placeholder={PLACEHOLDER.player} locked={revealing} … />
+     <Button aria-label="Confirm guess" disabled={revealing || !guess.trim()} onClick={submit}>Confirm</Button>
+   </GameFrame.InputRow>
 ```
 
 **Why:** a flex row centres field plus button as one block, so the field the player types into sits off
-the centre line.
-**Check:** `off-centre` on the field in `ui:audit` and ui-check; or `field.centre − .gf.centre` within 1 px at 1100 and 390 px.
+the centre line; and a list left open covered the board, the message and Close game after every answer.
+**Check:** `off-centre` on the field in `ui:audit` and ui-check, or `field.centre − .gf.centre` within 1 px at 1100 and 390 px.
+Type two letters, press Confirm without Escape: `document.querySelector('[role=listbox]')` is `null`.
+
+### RULE 4.9 — What the player needs now is in view. **HARD RULE.**
+The visible band runs from the bottom of the sticky nav to the bottom of the visual viewport (above the keyboard). The
+shared parts scroll the page for every game, all through `src/utils/bringIntoView.ts`:
+
+| Moment | Brought into the band | Owner |
+|---|---|---|
+| Play / Play again | the stage, for the loader | `MiniGame.tsx` |
+| the game mounts | the whole game (`.playing-wrap`; online `.om-stage--play`, with the timer and opponents: if only those don't fit, from the game's top); too tall: the answer row and its message line at the band's bottom; no row: its top | `GameFrame` |
+| a message shows | the message line | `SubmitGuessPopup` |
+| the result shows | the whole game if it fits, else the score panel with its buttons | `EndSequence` |
+| the field gets focus on touch, the keyboard opens | the field, with room for its list | `AutocompleteInput` |
+| the keyboard closes (an answer was sent) | the whole game again, or its result, as in the rows above | `GameFrame` |
+
+It scrolls the least that shows the thing, not at all when it is visible, smoothly (at once under reduced motion), and
+drops a pending scroll the moment the player scrolls or types. An online round follows the same table; the screens
+around it (intro, waiting, results) and the match's notices are `useInView.ts`'s (MULTIPLAYER_CONSTRAINTS MP-17). A game never calls `scrollIntoView`,
+`scrollTo` or `scrollBy` on the page.
+
+**Why:** on a phone the board ended under the fold, the answer under the keyboard, and the result nobody saw.
+**Check:** at 390×664 and 844×390, after Play: `.playing-wrap` is inside the band, or `.gf-inputrow` and `.feedback-slot` are.
+`grep -nE 'scrollIntoView|window\.scroll' "src/Game Renderers/<Game>.tsx"` finds nothing.
+
+### RULE 4.10 — A thumb gets 44×44 px
+On touch (`@media (pointer: coarse)`) every control takes a press of at least 44×44 px. A control that must look smaller
+(the info button, `Close game`, `Report a problem`) keeps its box and grows its press area with `::after` and a negative inset,
+so no distance moves (Rule 4.2). Two press areas never overlap: `Close game` reaches 8 px up (4 px in a
+fill game) and the rest down. Keys and board cells too many to be 44 px wide on a phone (a keyboard) get the height.
+Exception: on a phone held sideways Wordle's keys are 36 px high, so the tiles and the keyboard share the screen (Rule 11.6).
+
+**Why:** a missed tap next to `Close game` ends the run.
+**Check:** `document.elementFromPoint` 21 px from a control's centre, up, down, left and right, returns that control.
+
+### RULE 4.11 — Names and answers are never cut
+No `text-overflow: ellipsis` and no `line-clamp` on a name or an answer. It wraps between words (reserve the lines,
+Rule 6.2) or its size steps down (`src/utils/nameFit.ts`, `.gf-feedback`); a word never breaks in the middle.
+
+**Why:** "Los Angeles…" is two teams.
+**Check:** at 320 px with the longest entries (`Portland Trail Blazers`, `Giannis Antetokounmpo`, `Shai Gilgeous-Alexander`):
+no text node's box is wider than its element, and none ends in `…`.
 
 ---
 
@@ -428,28 +527,33 @@ position (`key={i}`). Reference: `PlayOffSeries.tsx`.
 | Reveal dwell (lock → next round) | 1800 ms | game timer; `PlayOffSeries.tsx` |
 | In-place loader beat | 1.5 s | game timer (Rule 7.3) |
 | End-of-game stagger | 260 ms per item, ~300 ms lead-in | game timer (Rule 7.2) |
-| Feedback slot | `bottom: 22px`, absolute, `pointer-events: none` | `MiniGame.css` (Rule 6.1) |
+| Feedback slot | the gap above the leave link (`bottom: 18px`, `height: var(--pw-gap)`), absolute, `pointer-events: none` | `MiniGame.css` (Rule 6.1) |
 
 ---
 
 ## 6. Feedback
 
 ### RULE 6.0 — Feedback copy and colour are fixed
-- Correct → `` `Correct! +${pointsPerCorrect}` `` in `var(--good)`.
-- Wrong → a short statement of the truth in `var(--bad)` (`It was the ${winner}`, `Not on the board`).
-  Never a bare "Wrong".
-- Neutral / no-op → `var(--muted)` (`Already tried`).
-- The guess that empties the last life follows Rule 6.3.
+Every message comes from `FEEDBACK` in `src/constants/messages.ts`; a game never writes its own string.
 
-`SubmitGuessPopup` owns the type and motion; never restyle it.
+| Outcome | Copy | Colour |
+|---|---|---|
+| Right | `correct(points)` → `Correct! +60`; Fan Favorites `fansSaid(count)` → `+34 fans said it!` (a find names its fans, not points) | `var(--good)` |
+| Answer revealed | `was(name)` → `It was X`; `wasThe(team)` → `It was the X` | `var(--bad)` |
+| Wrong, answer still hidden | `notInLineup`, `notOnBoard`, `notHim`, `notAFit` ("Not …") | `var(--bad)` |
+| No-op | `alreadyTried` (a wrong answer again), `alreadyFound` (a right one again), `notFound` (nobody we know) | `var(--muted)` |
+
+No full stops, never a bare "Wrong". A new outcome is a new entry in `FEEDBACK`, in the same pattern. The guess that
+empties the last life follows Rule 6.3. `SubmitGuessPopup` owns the type and motion; never restyle it.
 
 **Why:** the same outcome reads the same in every game, and a wrong answer teaches the right one.
-**Check:** `grep -n 'SubmitGuessPopup\|setPopUpInfo\|flashPopup' "src/Game Renderers/<Game>.tsx"` and read the strings.
+**Check:** `grep -n 'SubmitGuessPopup\|setPopUpInfo\|flashPopup' "src/Game Renderers/<Game>.tsx"`: every text is a `FEEDBACK` entry.
 
 ### RULE 6.1 — Feedback is an overlay in the shell slot. There is exactly one placement.
 Per-guess feedback is `<SubmitGuessPopup show text color />`, a direct child of `<GameFrame>` after
-`<GameFrame.Action>`. It portals into the shell's `.feedback-slot` (absolute, `bottom: 22px`,
-`pointer-events: none`) in the empty gap above `Close game`, so it has zero layout footprint. Never
+`<GameFrame.Action>`. It portals into the shell's `.feedback-slot` (absolute, `pointer-events: none`), which is exactly
+the empty gap above `Close game`, so it has zero layout footprint and covers neither the answer row nor the link: a long
+message steps its size down from 14 px, to two lines of 11 px at the least. It is always in view (Rule 4.9). Never
 build a per-game popup and never reserve an in-flow row for the message. End-of-game panels are
 covered by Rule 7.3, not this rule.
 
@@ -492,8 +596,8 @@ life is spent (Pack 5's `Missed.`) is ordinary feedback and is allowed.
 **Check:** `grep -rniE 'out of (guesses|lives|hearts)|game over|run over' "src/Game Renderers"` finds no user-facing string (hits inside code comments are fine).
 
 ### RULE 6.4 — Feedback never outlives play
-When a game ends in place the shell hides `.feedback-slot` (`is-ended`, a 0.15 s fade then
-`visibility: hidden`), because `ScorePanel`'s buttons take the spot above `Close game` where the popup
+When a game ends in place the shell hides `.feedback-slot` (`is-ended`, a 0.08 s fade then
+`visibility: hidden`, always shorter than `EndSequence`'s 0.12 s input exit), because `ScorePanel`'s buttons take the spot above `Close game` where the popup
 floats. A popup can therefore never paint over the end panel, and a game must not rely on a popup still
 showing after `onGameEnd` (Contexto flashes `It was <name>` and ends 1500 ms later, so it is gone
 anyway). Do not shorten or extend a game's own popup timers for this.
@@ -510,8 +614,8 @@ over Play again / Close game for 27 frames.
 A game ends exactly once, through `onGameEnd`. Which path it takes is decided by Rule 7.3.
 
 ### RULE 7.4 — A full-screen result appears at once
-Standard path: `onGameEnd(finalScore)` with no options; the shell swaps in `GameResult`
-(`src/components/ui/GameResult.tsx` — shell-owned, never restyle). Nothing sits between the last
+No visible game takes this path any more (Rule 7.3); a hidden one that does: `onGameEnd(finalScore)` with no options; the shell swaps in `GameResult`
+(`src/components/GameResult.tsx` — shell-owned, never restyle). Nothing sits between the last
 round and the result except the `Stage` cross-fade: no "Calculating…" beat, no loader, no artificial
 timeout. Points are logged and awarded in the background (`awardPoints` in `MiniGame.tsx`); a slow or
 failed request never delays or breaks the screen.
@@ -520,16 +624,21 @@ failed request never delays or breaks the screen.
 **Check:** no `setTimeout` between the final answer's dwell and `onGameEnd`; the result shows with the
 network throttled.
 
-### RULE 7.3 — A game that reveals something at the end MUST end in place. **HARD RULE.**
-If the end reveals an answer, solution or final board, there is no screen change: call
+### RULE 7.3 — Every visible game ends in place. **HARD RULE.**
+There is no screen change at the end: call
 `onGameEnd(finalScore, { inPlace: true })` and drive `<EndSequence phase input score />` through
 `input` (the live action row) → `loader` (`<Spinner label="Calculating score…" />`, 1.5 s, while the
 answers reveal — Rule 7.2) → `score` (`<ScorePanel>` with `onPlayAgain` and `onClose`). A game that
 puts its result at the top renders `ScoreLine` in `Status` and `ScoreActions` in the score slot.
-`EndSequence`, `ScorePanel` and `Spinner` are shell-owned; never restyle them.
+`EndSequence`, `ScorePanel` and `Spinner` are shell-owned; never restyle them. The buttons are one row at every
+width from 320 px up, 44 px high on touch.
 
-A game whose every round already reveals its answer before advancing may keep `GameResult`, with a
-written reason in `scripts/game-result-allowlist.json`. A call that ends through another flow is
+**Rounds games** (Series Winner, Name the Logo, Award Winner, Who Would Win) have no board left at the end, so their final
+board is `<RoundRecap rows label />` (`src/components/RoundRecap.tsx`) in `Board`: one row per round with its number, the
+question, the answer (green right, red wrong, muted neither) and the points. Nothing is left to reveal, so they go
+straight from the last round to `score`, with no `loader` (Who Would Win keeps it: its score waits for the last votes). The recap hugs its content and never scrolls inside.
+
+A hidden game may keep `GameResult`, with a written reason in `scripts/game-result-allowlist.json`. A call that ends through another flow is
 exempted with `// game-results: online-duel` on its line (TicTacToe's online duel).
 
 ```tsx
@@ -550,13 +659,14 @@ beside them and never reordered by wrapping.
 
 ### RULE 7.1 — The answers carry the result; don't restate it as a count
 The result line shows final points only. Colour each revealed answer (`var(--good)` got,
-`var(--bad)` missed) and omit any "Found 3/5" tally. Use `ScorePanel`'s `label` only for a win state
-colour cannot convey (`Board cleared!`, `That's him!`) — never for a loss (Rule 6.3) and never for a
+`var(--bad)` missed) and omit any "Found 3/5" tally. `ScorePanel`'s `label` is a `WIN_LABEL`
+(`src/constants/messages.ts`): `Got it!` in a game with one answer, `Board cleared!` in a game with a board to fill, none in a
+rounds game — never for a loss (Rule 6.3) and never for a
 count. `ScoreLine`/`ScorePanel` enforces it: `label` renders only when `won` is true, and the games
 suite flags `loss-label`. With nothing to say, pass no `label` at all (Rule 4.2a).
 
 **Why:** the board already shows the count; repeating it competes with the reveal.
-**Check:** `loss-label` in ui-check; read the `ScorePanel`/`ScoreLine` props and the result copy for digits or loss words.
+**Check:** `loss-label` and `end-colour` in ui-check; read the `ScorePanel`/`ScoreLine` props and the result copy for digits or loss words.
 
 ### RULE 7.2 — Never animate a reveal the player has already earned
 The end-of-game stagger applies only to answers the player never got; solved items are already face
@@ -575,10 +685,11 @@ up and cost zero reveal time. Step 260 ms with a ~300 ms lead-in.
 ## 8. Shared components
 
 ### RULE 8.1 — Reuse the shared components; never re-implement them
-`GameFrame`, `Stage`, `Button`, `Chip`, `ProgressBar`, `AutoCompleteInput` (pass `maxResults` for
-large pools), `EndSequence`, `ScorePanel` / `ScoreLine` / `ScoreActions`, `Spinner`,
+`GameFrame` (`Lives` for hearts), `Stage`, `Button`, `Chip`, `ProgressBar`, `AutoCompleteInput` (pass `maxResults` for
+large pools), `EndSequence`, `ScorePanel` / `ScoreLine` / `ScoreActions`, `RoundRecap`, `Spinner`,
 `SubmitGuessPopup`, `CourtLoader` (full-stage loading only), `TeamCrest`, `SessionTimer`,
-`AnimatedNumber`, `SwapText`, `motion/*`. Alias-aware answer matching: `src/utils/answerMatch.ts`.
+`AnimatedNumber`, `SwapText`, `motion/*`. Alias-aware answer matching: `src/utils/answerMatch.ts`. Messages,
+win labels and placeholders: `src/constants/messages.ts`. Numbers print with `toLocaleString("en-US")`.
 
 **Why:** a copy drifts from the shell the first time the original changes.
 **Check:** search `docs/team/CODE_MAP.md` and `src/` before writing a component (reuse-first).
@@ -606,18 +717,18 @@ switch. An ad is only ever `<AdSlot placement>` (`src/components/ads/AdSlot.tsx`
 | Page | Allowed | Mount |
 |---|---|---|
 | Home (`/`) | Between two sections | `landing`: after `#games-grid`, before `#leaderboard` (`Landpage.tsx`) |
-| Game (`/<game>`) | Below the end-of-game panel and below the how-to-play text | `game`: after `.game-grid`, still inside `<main>` (`MiniGame.tsx`) |
+| Game (`/<game>`) | Below the end-of-game panel and below the how-to-play text | `game`: after `.game-layout`, still inside `<main>` (`MiniGame.tsx`) |
 
 - **150 px.** The slot's box sits at least 150 px (`AD_MIN_CLEARANCE`) from every game control, link,
   navigation item, input and drop-down above and below it, measured in document flow at scroll 0. `AdSlot`
-  owns that space as its own top and bottom margin, so a page never adds or trims it. The sticky nav and
-  fixed buttons (`.feedback-fab`) follow the viewport and are judged by their flow position.
+  owns that space as its own top and bottom margin, so a page never adds or trims it. The sticky nav
+  follows the viewport and is judged by its flow position.
 - **Never inside the game.** Not in a renderer, `<GameFrame>`, `.stage-col` / `.stage-shell`, the
   result panel (`EndSequence`, `ScorePanel`, `GameResult`), between rounds, a modal, the nav or the footer
   link rows.
 - **Below the game.** The how-to-play text is the instructions modal (the stage title's info button), and
   the end-of-game panel ends in place inside the stage (Rule 7.3), so "below both" means below the whole
-  `.game-grid`: the stage, the rail and the Multiplayer card. On a phone the slot comes after the game, never
+  `.game-layout`: the stage, the rail and the Multiplayer card. On a phone the slot comes after the game, never
   before it.
 - **No pre-roll.** Nothing ad-related stands between opening a page and playing: no interstitial, no
   overlay, no wait.
@@ -628,7 +739,7 @@ passing at every viewport.
 ```tsx
 ❌ <GameFrame.Action><AdSlot placement="game" /></GameFrame.Action>   // inside the shell, next to the controls
 ❌ <div style={{ marginTop: 24 }}><AdSlot placement="game" /></div>    // a page-set gap under the Multiplayer buttons
-✅ </div>{/* .game-grid */}
+✅ </div>{/* .game-layout */}
    <AdSlot placement="game" />                                       // below the whole game; AdSlot owns the 150 px
 ```
 
@@ -659,6 +770,68 @@ With the flag off, `document.querySelectorAll('aside[aria-label="Advertisement"]
 
 ---
 
+## 11. Every size, every state, every game the same (owner, 2026-12-25)
+
+His words: "no overlay, no section unshown, no breakage in pages. Perfect alignment", and "we must not have games that are
+not consistent". The rules for pages are UI-30 to UI-37 in `docs/constraints/UI_SHELL_CONSTRAINTS.md`; they hold inside games too.
+
+### RULE 11.1 — Every state holds at the five hand-over sizes
+Idle, playing, after a right and a wrong answer, the end and Play again, at 320×568, 390×664, 844×390, 820×1180 and
+1366×657. When there is not enough height the page grows and scrolls (Rule 1.2); a board never shrinks to fit.
+
+**Why:** the boards were measured at 390×844 and on computers, and broke at the sizes in between and sideways.
+**Check:** `node scripts/ui-check/look.mjs --at /<game> --url <running app>` prints no finding.
+
+### RULE 11.2 — What the player needs next is on the screen
+Play when the game opens; the board or question with the answer field and its button after Play, after Play again and when a match
+starts; the message and the field after a wrong answer; the score at the end. Scroll only when it is not in view.
+
+**Why:** on phones a match started with the game off screen, and Play again left the player at the bottom of the lineup.
+**Check:** ui-check `out-of-view` in `GM-<game>-*` and `MP-LOOK-01`.
+
+### RULE 11.3 — The same part is the same in every game
+Title, status row, answer field (height, text size, hint from `PLACEHOLDER`, Rule 4.8), submit label and height, wrong-answer message, end buttons
+(Share result · Play again · Close game, Play again on the centre line; owner, 2026-12-25), end screen. A board game is compared with Wordle. Use the shared part (Rule 8.1), never
+a size of its own.
+
+**Why:** one game with another button height or word reads as another product.
+**Check:** `node scripts/ui-check/run.mjs --suite games --only GM-SAME-01 --vp phone-390,desktop-1366 --mode prod`. Approved
+differences: `CONSISTENCY_EXCEPTIONS` in `scripts/ui-check/lib/consistency.mjs` (the owner decides).
+
+### RULE 11.4 — The suggestion list helps and then leaves
+It opens where there is room (above the field when the keyboard takes the space below), shows at least one whole
+suggestion, never covers the submit button, and closes when the guess is submitted.
+
+**Why:** with the keyboard open, eight games showed no suggestion at all, and the list stayed open over the result.
+**Check:** ui-check `list-out-of-view`, `list-covers`, `list-stays-open` in `GM-<game>-look` at `--vp keyboard-390`;
+`message-covered` and `list-next-round` in `GM-LIST-01`.
+
+### RULE 11.5 — The answer is shown before anything else moves on
+While the answer is on the screen the field and the submit button are disabled; they come back with the next round. A Wordle
+key takes its colour only after the tile of that letter has turned, and its "Correct! +N" comes once the last tile has turned
+(at once with reduced motion). A waiting line ("Counting votes…") sits on the centre
+line of its card, like the text above it.
+
+**Why:** a coloured key gives the word away before the tiles do, and a live field during the reveal takes a guess for a
+round that is over.
+**Check:** ui-check `live-during-reveal` (`GM-REVEAL-01`), `key-before-tile` (`GM-KEYS-01`), `off-centre` (`GM-COUNT-01`).
+
+### RULE 11.6 — Two boards keep their shape at every size (owner, 2026-12-25)
+- **Tic-Tac-Toe always has an x axis and a y axis:** column names on top, team names in a column on the left, a 4-column
+  grid, solo, online and in the answer review. Team names never move above or inside their row. Both axes have one look
+  (`var(--text)`, bold, 10 to 12 px).
+- **Wordle's keyboard is always below the tiles**, never beside them.
+
+They give way in size only, never in layout. Tic-Tac-Toe on a phone: the board takes the card's side padding down to 3 or 4 px, the left
+column is as wide as its widest text, type steps down to 10 px and wraps between words, squares stay at least 44 px high
+and wide. Wordle on a phone held sideways: 36 px keys as wide as the frame, and tiles that take the height that is left (`Wordle.css`).
+
+**Why:** "we should always have x axis an y axis", "keep keyboard below the container always".
+**Check:** at 320×568, 390×664, 844×390 and 667×375: each `.ttt-crit--row` ends left of its squares and no word has two client
+rects; `.wk` starts below `.wordle-board`, and at 844×390 and 667×375 `.gf-status` to `.wk` is on the screen at once.
+
+---
+
 ## Accepted deviations
 
 Deliberate and reviewed — do not "fix" these. A game may break a rule only with a row here.
@@ -666,15 +839,16 @@ Deliberate and reviewed — do not "fix" these. A game may break a rule only wit
 | Game | Deviation | Rule | Reason | Date |
 |---|---|---|---|---|
 | Starting Five | root `max-width: 720px` (`.gf:has(.s5-cards)`) | 0 | the five-card lineup wraps below ~720 px | ≤ 2026-10 |
-| Starting Five | taller than 390×844; the page scrolls | 1.1 | five 1:1 cards cannot fit without squashing the photo (Rule 4.3); as a content game the shell grows (Rule 1.2) | ≤ 2026-10 |
-| Contexto | `.endseq` min-height 100 px (`.gf:has(.cx-list)`) | 6.2 | its Give up + input row is taller than the default end slot | ≤ 2026-10 |
+| Contexto | `.endseq` min-height 100 px, 106 px on touch (`.gf:has(.cx-list)`) | 6.2 | its Give up + input row is taller than the default end slot | ≤ 2026-10 |
 | Heatmap, Contexto, TicTacToe, Who Are Ya, Connections, Wordle, Starting Five, Fan Favorites | no progress bar | 5.0 | no linear progression, or the board, rows or lives already are the progress | ≤ 2026-10 |
 | Connections, Heatmap, Contexto, Wordle, Who Are Ya, Career Path, TicTacToe, Bingo, SuperDraft, Imposter | no `ROUND n/total` label | 0 | these games have no rounds | ≤ 2026-10 |
-| Fan Favorites, SuperDraft, Contexto | correct copy is not `Correct! +N` | 6.0 | no per-answer points exist, so `+N` would be false | ≤ 2026-10 |
+| SuperDraft | correct copy is not `Correct! +N` | 6.0 | no per-answer points exist, so `+N` would be false | ≤ 2026-10 |
+| Contexto | a miss shows its rank (`#214`) in a rank colour instead of a "Not …" message | 6.0 | the rank is the clue the game is played on | 2026-12-25 |
 | Bingo | keeps `Dabbed!` | 6.0 | scoring is terminal-only; there is no per-dab constant | ≤ 2026-10 |
 | Who Would Win | no per-matchup popup; points (10 with the crowd, 5 against, 0 for Skip) show in the Score slot and the split bar | 6.1 | there is no right answer to flash; the crowd split is the feedback | 2026-10 |
-| Who Would Win | fill game; `.www-arena` is the scroller; tightens under 700 px of viewport height; scrolls (with a bottom fade) only at 320×568 | 4.1, 1.1 | its stacked arena genuinely fills; converting it would be a redesign | 2026-10 |
-| Who Would Win | ends in place with the per-matchup list as the final board; `ScorePanel` has no label or count | 7.1 | the rows already carry the outcome | 2026-10 |
+| Who Would Win | taller than a short phone; the page scrolls, the board never scrolls inside | 1.1 | two cards with their split cannot be squeezed further (Rule 1.2) | 2026-12-25 |
+| Who Would Win | `ScorePanel` has no label | 7.1 | the recap rows already carry the outcome | 2026-10 |
+| TicTacToe | up to 480 px wide the board reaches 10 or 11 px into the card's side padding (`.gf .ttt-grid`) | 0, 4.5 | the left column and three squares need the width to keep every word whole (Rule 11.6) | 2026-12-25 |
 | TicTacToe | solo `maxPoints` 300 = 9 cells × `pointsPerCorrect` 30 + a 30 board-clear bonus (`TTT_CLEAR_BONUS`); online pays the relay's fixed 300 / 180 / 45 | 9.1 | a cleared board earns a round 300; a partial board is 30 × cells | 2026-10-18 |
 | Contexto | `pointsPerCorrect` 10 is the cost per guess past the tenth, not a per-answer reward; `maxPoints` 350 (floor 100) | 9.1 | one open-ended solve; owner-set scale (`contextoScore` in `src/utils/gameScoring.ts`) | 2026-10-20 |
 | Starting Five, Who Are Ya, TicTacToe, Contexto | a perfect game above the 100–200 aim (300 / 250 / 300 / 350) | 9.1 | owner-set values, progression spec §1 "Amended 2026-10-18" | 2026-10-20 |
@@ -684,7 +858,7 @@ Deliberate and reviewed — do not "fix" these. A game may break a rule only wit
 | SuperDraft | bespoke `.sd-result` panel | 8.1 | it has a Share action with no shared equivalent; it ends in place, so there is one end screen | ≤ 2026-10 |
 | Imposter | custom explainer screen | 2.1 | multiplayer-only rules screen inside the room, not the shell idle | ≤ 2026-10 |
 | Wordle, Contexto | `ScorePanel` without Play again | 7.3 | once per day solo: a replay POSTs `daily-play` and hits the 423 lock | 2026-10 |
-| Wordle, Fan Favorites, TicTacToe, Heatmap, Who Would Win | `color: #fff` on brand/good fills | 0.1 | no white token exists; `ui.css` sets the same precedent | ≤ 2026-10 |
+| Wordle, TicTacToe, Heatmap, Who Would Win | `color: #fff` on brand/good fills | 0.1 | no white token exists; `ui.css` sets the same precedent | ≤ 2026-10 |
 | All games showing teams | team colours from nbaTeamColors as badge fill, ring and name gradient (not tokens) | 0.1 | team identity is data; contrast is computed per theme/surface (teamBadge.ts, teamNameGradient.ts), ≥4.5:1 text, ≥3:1 ring | 2026-10 |
 
 ---

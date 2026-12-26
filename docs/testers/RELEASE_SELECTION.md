@@ -4,7 +4,7 @@
 reason. A small, isolated release runs the checks its changes can affect. A big or unclear one runs everything, and so
 does anything the script cannot work out. Numbers and lists, each with its reason: `scripts/release-select/config.mjs`.
 
-**Not wired in yet.** No workflow calls it. The release gate is still on `review/release-gate-no-release-goes`; "Using it
+The checks side by side use it on every push to `dev` (`PARALLEL_CHECKS.md`). **The release gate does not yet**: it is still on `review/release-gate-no-release-goes`; "Using it
 in a gate job" below is the contract for when that is on `dev`. The Sunday run is not touched: it stays complete.
 
 ## Use
@@ -19,7 +19,7 @@ node --test "scripts/release-select/*.test.mjs"
 - **Hotfix**: the same command with the hotfix branch as `--head`. The branch is cut from `main`, so the range is the fix.
 - **After a release**: use the `selection.json` made before it. Afterwards `main..candidate` is empty, which is a full run.
 - `--last-full`: `{ "result": "pass", "at": "2026-12-20T05:57:40Z" }`, the last complete run on this line. Without the
-  file, or with a failed or older one, the run is full. Nothing records this file yet.
+  file, or with a failed or older one, the run is full. `checks-parallel.yml` keeps it as the artifact `checks-passed-full`.
 - Check out the candidate with its whole history (`fetch-depth: 0`). A shallow clone is a full run, and so is a checkout
   whose game list or `CHECKS.md` differs from the candidate's.
 - A flag with an empty or blank value (an unset shell variable: `--head "$SHA"`) is a full run, never the default range.

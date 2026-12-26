@@ -16,12 +16,14 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect } from '@playwright/test';
+import { tap } from './person.mjs';
 import { L } from './pagemap.mjs';
 import { REPO_ROOT } from './run-id.mjs';
 import { recordFrames, fadeSummary } from './guest.mjs';
 import { mintTokens } from './accounts.mjs';
 import { deleteAccountApi, runDigits } from './account.mjs';
 import { capPool } from '../games/helpers.mjs';
+import { overlap, wrongHue } from './moments.mjs';
 import { MODES } from './stack.mjs';
 import { CENTRE_TOL, measureInPage, offCentre } from '../../lib/game-shell.mjs';
 import { activePorts } from '../../check-core/lib/ports.mjs';
@@ -98,9 +100,10 @@ function installResizeWatch() {
   const w = (window.__gmRO = { log: [], turn: 0, h: shell.getBoundingClientRect().height, ro: null });
   // A phase change (end of game) may resize the stage; a resize while still playing may not (Rule 6.2).
   const ending = () => !document.querySelector('.playing-wrap')
-    || !!document.querySelector('.playing-wrap .endseq [role="status"], .playing-wrap .scorepanel, .playing-wrap .scorepanel-actions, .exit-link.is-ended');
+    || !!document.querySelector('.playing-wrap .endseq [role="status"], .playing-wrap .scorepanel, .playing-wrap .scorepanel-actions, .exit-link.is-ended, .exit-link.is-report');
   w.ro = new ResizeObserver(() => {
     const h = shell.getBoundingClientRect().height;
+    if (w.paused) return; // scanLongest writes other names in for a moment: its change of height is not the game's
     if (Math.abs(h - w.h) > 0.5) { w.log.push({ from: +w.h.toFixed(1), to: +h.toFixed(1), turn: w.turn, ending: ending() }); w.h = h; }
   });
   w.ro.observe(shell);
@@ -329,21 +332,85 @@ function endGeometry() {
 /** Press Play and wait for the playing shell (qa-browser.mjs startGame: Play → .playing-wrap → 1.2 s settle). */
 export async function startGame(page) {
   const play = L(page, 'games.playBtn');
-  await play.waitFor({ timeout: 15_000 });
-  await play.click();
+  await tap(play);
   await page.waitForSelector('.playing-wrap', { timeout: 30_000 });
   await page.waitForTimeout(1200);
 }
 
 /** Wait until no element matches `selector` (an exiting popup from the previous turn), ≤ 3 s. → gone? */
+const ANSWER_ROW = [{ selector: '.playing-wrap .gf-inputrow input', what: 'the answer field' }, { selector: '.playing-wrap .gf-inputrow button', what: 'the submit button' }];
+/**
+ * What the player needs next while playing (audit.inView): the answer field and its button, or the adapter's `next`
+ * ([{ selector, what, part?, after? }]; `after: 'wrong'` = only once a guess was made, e.g. a field that opens then).
+ */
+export const nextNeeds = (adapter, { afterWrong = false } = {}) => (adapter.next || ANSWER_ROW).filter((n) => !n.after || afterWrong).map(({ after, ...n }) => n);
+/** What a message may not lie on. The board itself is not in it: some games show the message over it (Rule 6.4). */
+const CONTROLS = '.playing-wrap .gf-inputrow input, .playing-wrap .gf-inputrow button, .playing-wrap .scorepanel-actions button, .playing-wrap .exit-link';
+/** The start of a game, a wrong answer, Play again: what comes next is on the screen without scrolling. */
+export async function checkFeedbackInView(audit, adapter, correct) {
+  const fb = feedbackOf(adapter);
+  const what = correct ? 'after a right answer' : 'after a wrong answer';
+  await audit.page.waitForFunction((sel) => [...document.querySelectorAll(sel)].some((e) => { let o = 1; for (let n = e; n; n = n.parentElement) o *= +getComputedStyle(n).opacity; return o > 0.9; }), fb.selector, { timeout: 700 }).catch(() => {}); // its entrance
+  // An answer that ends the game at once (Career Path) is told by the result line: the shell hides the popup (Rule 6.4).
+  const told = await audit.page.evaluate((sel) => ![...document.querySelectorAll(sel)].some((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden') && !!document.querySelector('.playing-wrap .scorepanel-line'), fb.selector);
+  await audit.inView(what, [told ? { selector: '.playing-wrap .scorepanel-line', what: 'the result line', part: 0.9 } : { selector: fb.selector, what: 'the message', part: 0.9 }], { typing: true });
+  const under = told ? null : await audit.page.evaluate(overlap, { part: fb.selector, other: CONTROLS });
+  if (under > 0.05) audit.violation('message-over-control', { selector: fb.selector, measured: `${what} ${Math.round(under * 100)}% of the message lies on a button or field`, expected: 'the message has room of its own' });
+  // A right answer may bring the next round, so only a miss leaves the same field to go on with.
+  if (!correct && !adapter.nextAfterWrong) await audit.inView(what, nextNeeds(adapter, { afterWrong: true }), { typing: true });
+}
+
+/**
+ * The layout scan while playing, then once more with the longest name the data has in the adapter's `longest` places
+ * ([{ selector, text }]): a round drawn at random rarely has it, and the layout has to hold for it too.
+ */
+export async function scanPlaying(audit, adapter, ctx = null, { late = false } = {}) {
+  const st = ctx ? ctx.state : {};
+  if (late && (!adapter.longest || st.longestSeen)) return; // only for the names that were not on the board before
+  await audit.layout({ scope: 'section.stage-col' });
+  if (adapter.longest && await scanLongest(audit, adapter.longest, 'section.stage-col')) st.longestSeen = true;
+}
+/** `not-measured`: the adapter names a longest text, and the place for it was never on the screen while scanning. */
+export function checkScanned(audit, adapter, ctx, turns) {
+  if (adapter.longest && turns.some((t) => t.correct) && !ctx.state.longestSeen) audit.violation('not-measured', { selector: adapter.longest[0].selector, measured: 'nothing there to put the longest name in, before or after a right answer', expected: 'the layout is also scanned with the longest name' });
+}
+
+/** The layout scan of `scope` with other texts in it for a moment: `longest` is [{ selector, text, nth = 0 }]. → were all places there? */
+export async function scanLongest(audit, longest, scope) {
+  const swap = (list) => audit.page.evaluate((items) => items.map(({ selector, text, nth = 0 }) => {
+    const el = [...document.querySelectorAll(selector)].filter((e) => e.getClientRects().length)[nth];
+    if (!el) return null;
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let best = null;
+    for (let n; (n = walk.nextNode());) if (n.parentElement.getClientRects().length && (!best || n.nodeValue.trim().length > best.nodeValue.trim().length)) best = n;
+    const was = best ? best.nodeValue : null;
+    if (best) best.nodeValue = text;
+    return was;
+  }), list);
+  await audit.page.evaluate(() => { if (window.__gmRO) window.__gmRO.paused = true; });
+  const was = await swap(longest);
+  const before = audit.violations.length;
+  try {
+    await audit.page.waitForTimeout(350); // a box that glides to its new height
+    await audit.layout({ scope, rules: ['overflow-x', 'clipped', 'card-spill', 'text-over-text', 'row-uneven', 'word-broken', 'squeezed', 'line-gap'] });
+    for (const v of audit.violations.slice(before)) v.note = `with the longest name, "${longest[0].text}"${v.note ? `; ${v.note}` : ''}`;
+  } finally {
+    await swap(longest.map((x, i) => ({ ...x, text: was[i] })).filter((x) => x.text != null));
+    await audit.page.waitForTimeout(350);
+    await audit.page.evaluate(() => { if (window.__gmRO) window.__gmRO.paused = false; });
+  }
+  return was.every((x) => x != null);
+}
+
 const feedbackGone = (page, selector) => page.waitForFunction((s) => ![...document.querySelectorAll(s)].some((e) => e.getBoundingClientRect().height > 0), selector, { timeout: 3000 }).then(() => true, () => false);
 
 /**
  * Play turns until the adapter says over (≤ MAX_TURNS). Records per turn: {correct, truth, feedback:{latency,
  * text, color, texts}}. `stopAfter` ends the loop early (latency test, give-up). `onFirstFeedback` runs once while
- * the first feedback is on screen (the feedback shot).
+ * the first feedback is on screen (the feedback shot), `onSecondTurn` once it is gone: the board with one answer on it, `onAfterRight` the
+ * same after the first right answer (a name that only a right answer puts on the board).
  */
-export async function playTurns(page, adapter, ctx, { plan, stopAfter = MAX_TURNS, onFirstFeedback } = {}) {
+export async function playTurns(page, adapter, ctx, { plan, stopAfter = MAX_TURNS, onFirstFeedback, onSecondTurn, onAfterRight } = {}) {
   const fb = feedbackOf(adapter);
   const turns = [];
   let over = false;
@@ -354,10 +421,13 @@ export async function playTurns(page, adapter, ctx, { plan, stopAfter = MAX_TURN
       // Still on screen 3 s into the next turn: the next turn's latency may be read off this element. Noted, not failed.
       ctx.audit.metrics.push({ kind: 'note', label: 'previous feedback still visible after 3 s', value: t + 1, unit: 'turn', route: ctx.audit.route });
     }
+    if (t === 1 && onSecondTurn) await onSecondTurn();
+    if (onAfterRight && !turns.some((x) => x.wasSeen) && turns.length && turns[turns.length - 1].correct) { turns[turns.length - 1].wasSeen = true; await onAfterRight(); }
     await page.evaluate(armFeedback, { selector: fb.selector, turn: t });
     const shot = t === 0 && onFirstFeedback
-      ? page.waitForFunction(() => window.__gmFb && window.__gmFb.at !== null, null, { timeout: 10_000 }).then(onFirstFeedback).catch(() => null)
+      ? page.waitForFunction(() => window.__gmFb && window.__gmFb.at !== null, null, { timeout: 10_000 }).then(() => true, () => false).then((seen) => { ctx.state.firstMessage = seen; return seen ? onFirstFeedback(correct) : null; })
       : null;
+    if (shot) shot.catch(() => {}); // it may fail while the answer is still being given: thrown at the await below
     const res = await adapter.answer(page, ctx, { correct });
     if (shot) await shot;
     const rec = await page.evaluate(readFeedback);
@@ -388,9 +458,10 @@ export async function checkTurns(audit, adapter, turns, { enforceLatency = false
       audit.violation('feedback-missing', { selector: fb.selector, measured: `no feedback after the answer on ${where}`, expected: 'feedback shown for every answer (Rule 6.1)' });
       continue;
     }
-    lat.push(r.latency);
-    if (enforceLatency && r.latency > FEEDBACK_BUDGET_MS) {
-      audit.violation('slow-action', { selector: `${adapter.id} feedback`, measured: `${r.latency}ms on ${where}`, expected: `≤ ${FEEDBACK_BUDGET_MS}ms from the answer to feedback on screen` });
+    const late = r.latency - (fb.afterMs || 0);
+    lat.push(late);
+    if (enforceLatency && late > FEEDBACK_BUDGET_MS) {
+      audit.violation('slow-action', { selector: `${adapter.id} feedback`, measured: `${late}ms on ${where}`, expected: `≤ ${FEEDBACK_BUDGET_MS}ms from the ${fb.afterMs ? 'end of the reveal' : 'answer'} to feedback on screen` });
     }
     for (const text of r.texts && r.texts.length ? r.texts : [r.text]) {
       if (BANNED_LOSS.test(text || '')) audit.violation('loss-announced', { selector: fb.selector, measured: `"${text}" on ${where}`, expected: 'running out of lives is never announced (Rule 6.3)' });
@@ -474,6 +545,7 @@ export async function checkEnd(audit, adapter, ctx, { turns, over, sessionLog, l
   await page.waitForTimeout(700); // end entrance (Stage cross-fade / EndSequence) settles
   const geo = await page.evaluate(endGeometry);
   await audit.shot('end');
+  await audit.inView('at the end', [{ selector: geo.inPlace ? '.playing-wrap .scorepanel-line' : '.stage-inner .tnum', what: 'the score' }]);
   await audit.layout({ scope: 'section.stage-col' });
 
   const inPlace = endsInPlace(adapter);
@@ -524,6 +596,10 @@ export async function checkEnd(audit, adapter, ctx, { turns, over, sessionLog, l
     }
   } else if (inPlace) {
     audit.violation('answer-hidden', { selector: adapter.id, measured: 'adapter has no endReveal', expected: 'an in-place game\'s adapter checks that the answers stay visible at the end (Rule 7.3)' });
+  }
+  for (const [mark, want] of adapter.endMarks ? [['got', 'green'], ['missed', 'red']] : []) {
+    const n = await page.evaluate(wrongHue, { selector: adapter.endMarks[mark], want });
+    if (n) audit.violation('end-colour', { selector: adapter.endMarks[mark], measured: `${n} answers the player ${mark} without any ${want}`, expected: 'got is green, missed is red (Rule 7.1)' });
   }
   // Rule 6.2: the stage never resized while playing (end-of-game phase change excepted).
   if (resize) {
@@ -660,31 +736,36 @@ async function playScenario({ page, audit, cap, fiber, vp }, adapter, scenario, 
   if (scenario === 'timeout') await page.clock.install(); // before the first load, so the game's clock is ours
   await audit.goto(adapter.path, { waitFor: '.stage-col .idle' });
   await audit.shot('idle');
+  await audit.inView('on opening the game', [{ selector: '.stage-col .idle button.btn.btn-primary.btn-lg', what: 'Play' }]);
   await startGame(page);
+  await audit.inView('after Play', nextNeeds(adapter));
   await watchStage(page);
   await watchEndOverlay(page);
   await audit.shot('playing');
-  await audit.layout({ scope: 'section.stage-col' });
+  await scanPlaying(audit, adapter, ctx);
 
   let result = { turns: [], over: false };
   const plan = planFor(adapter, scenario);
+  const onFirstFeedback = async (correct) => { await checkFeedbackInView(audit, adapter, correct); await audit.shot('feedback'); };
+  const onSecondTurn = () => scanPlaying(audit, adapter, ctx), onAfterRight = () => scanPlaying(audit, adapter, ctx, { late: true });
   const added = await audit.motion(async () => {
     if (scenario === 'timeout') {
       // `timeoutAfter` turns first (adapter.timeoutPlan: right?), then the clock runs out.
-      if (adapter.timeoutAfter) result = await playTurns(page, adapter, ctx, { plan: adapter.timeoutPlan || plan, stopAfter: adapter.timeoutAfter, onFirstFeedback: () => audit.shot('feedback') });
+      if (adapter.timeoutAfter) result = await playTurns(page, adapter, ctx, { plan: adapter.timeoutPlan || plan, stopAfter: adapter.timeoutAfter, onFirstFeedback, onSecondTurn, onAfterRight });
       await adapter.timeout(page, ctx);
       result.over = await waitOver(page, adapter);
     } else if (scenario === 'giveup' || (scenario === 'daily-lock' && adapter.lives == null && adapter.giveUp)) {
       // A daily game whose misses never end it (Contexto) finishes its daily-lock play the only way it can lose: Give up.
-      result = await playTurns(page, adapter, ctx, { plan, stopAfter: adapter.giveUpAfter ?? 1, onFirstFeedback: () => audit.shot('feedback') });
+      result = await playTurns(page, adapter, ctx, { plan, stopAfter: adapter.giveUpAfter ?? 1, onFirstFeedback, onSecondTurn, onAfterRight });
       if (!result.over) { await adapter.giveUp(page, ctx); result.over = await waitOver(page, adapter); }
     } else {
-      result = await playTurns(page, adapter, ctx, { plan, onFirstFeedback: () => audit.shot('feedback') });
+      result = await playTurns(page, adapter, ctx, { plan, onFirstFeedback, onSecondTurn, onAfterRight });
     }
   }, { watch: ['.stage-shell', '.playing-wrap'], settleMs: 800 });
   demoteLoaf(audit, added);
 
   await checkTurns(audit, adapter, result.turns, { scenario });
+  checkScanned(audit, adapter, ctx, result.turns);
   const known = scenario === 'perfect' || scenario === 'wrong' || scenario === 'partial' || (scenario === 'timeout' && !!adapter.timeoutAfter && !!adapter.expectedScore);
   await checkEnd(audit, adapter, ctx, { ...result, sessionLog, logged: logSession, scoreKnown: known });
   if (ctx.state.sources) audit.metrics.push({ kind: 'note', label: 'answer source', value: JSON.stringify(ctx.state.sources), unit: '', route: audit.route });
@@ -716,17 +797,19 @@ async function playScenario({ page, audit, cap, fiber, vp }, adapter, scenario, 
  *  that may close it twice in one test passes distinct names: a shot name is claimed once per test). */
 export async function closeRankUp(audit, { timeout = 1500, shot = 'rank-up' } = {}) {
   const keep = L(audit.page, 'common.rankUpKeepPlaying').first();
-  if (!(await keep.waitFor({ state: 'visible', timeout }).then(() => true, () => false))) return;
+  if (!(await keep.waitFor({ state: 'visible', timeout }).then(() => true, () => false))) return false;
   await audit.shot(shot);
   await keep.click();
   await keep.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
   audit.metrics.push({ kind: 'note', label: 'rank-up modal closed after the end', value: 1, unit: '', route: audit.route });
+  return true;
 }
 
 /** After the end: Play again → playing shell → Close game → idle; or (closeFromEnd, or `playAgain: false`) the end screen's Close game → idle. */
 export async function afterEnd(audit, adapter, { closeFromEnd = false } = {}) {
   const page = audit.page;
-  await closeRankUp(audit);
+  // While "Rank up!" lies over the end screen, the scan in checkEnd sees only the dialog: look again once it is gone.
+  if (await closeRankUp(audit)) { await audit.layout({ scope: 'section.stage-col' }); await audit.shot('end-clear'); }
   const again = L(page, 'games.endPlayAgain');
   // A daily game (Wordle) is locked once its play is used: closing lands on the countdown note, not on a Play button.
   const idleReady = async () => { await expect(L(page, adapter.idleAfterPlay || 'games.playBtn')).toBeVisible({ timeout: 10_000 }); };
@@ -738,7 +821,7 @@ export async function afterEnd(audit, adapter, { closeFromEnd = false } = {}) {
     }
   }
   if (!closeFromEnd && adapter.playAgain !== false) {
-    await again.click();
+    await tap(again);
     // The ended board stays mounted for the Stage cross-fade (its exit-link visible as "Report a problem"): let it leave first.
     await page.waitForSelector('.playing-wrap .scorepanel, .playing-wrap .scorepanel-actions', { state: 'detached', timeout: 10_000 }).catch(() => {});
     await page.waitForSelector('.playing-wrap', { timeout: 30_000 });
@@ -753,6 +836,7 @@ export async function afterEnd(audit, adapter, { closeFromEnd = false } = {}) {
       audit.violation('replay', { selector: '.playing-wrap', measured: `after Play again: ${JSON.stringify(r)}`, expected: 'a fresh game at round 1' });
     }
     await page.waitForTimeout(800);
+    await audit.inView('after Play again', nextNeeds(adapter));
     await audit.shot('replay');
     await phaseChange(audit, 'Close game', () => L(page, 'games.exitLink').click(), idleReady);
   } else {

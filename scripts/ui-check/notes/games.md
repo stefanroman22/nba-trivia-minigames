@@ -50,8 +50,8 @@ adapter limit) as one bullet `- (<runId>) …` under the matching heading; it ne
    `page.clock.setSystemTime(Date.now() + timerMs + 1000)`; do NOT `fastForward` / `runFor` it. Those also jump
    `performance.now()`, framer-motion starts its native (WAAPI) animations at `performance.now()` while the document timeline
    stays real, so after a 180 s jump every enter/exit animation (SwapText, EndSequence, the popup) sits 180 s in the future:
-   the end sequence never arrives (probed: `Time!` shown, then the stage frozen mid-transition for the rest of the test; the
-   same game timed out for real shows `FINAL BOARD` 1 s later). The fixture in `[ST-GAMES]` has no framer-motion, which is
+   the end sequence never arrives (probed on the old build: `Time!` shown, then the stage frozen mid-transition for the rest of the test; the
+   same game timed out for real ended 1 s later). The fixture in `[ST-GAMES]` has no framer-motion, which is
    why `runFor` was fine there. A game that counts ticks instead of reading `Date.now()` needs `runFor`.
 9. `daily-lock`: the driver finishes a play with wrong answers, closes from the end screen, reloads and expects
    (`toBeVisible`) `.idle .idle-room-note` and no Play button. Wordle's scenarios must use `freshAccount` (each one
@@ -90,9 +90,9 @@ ScorePanel, in the log-session body and as `awarded`. Its feedback is the picked
 (`.www-card.is-mine`): accepted deviation 6.1 (no popup), so no Rule 6.0 copy check for it. Its end is in place: the
 summary list must hold one visible row per matchup with the skipped ones marked (`endReveal`).
 
-Series Winner, Name the NBA Club and Guess the Award Winner are allowlisted for the full-screen `GameResult`
-(`scripts/game-result-allowlist.json`: every round already reveals its answer), so "answer visible at the end" is
-checked per round through the feedback copy; the driver flags `not-in-place` only for non-allowlisted games.
+Series Winner, Name the NBA Club and Guess the Award Winner end in place since 2026-12-25: their final board is the round
+recap (`.recap`), checked by `recapReveal` in `games/helpers.mjs`; the driver flags `not-in-place` for every game that is not
+in `scripts/game-result-allowlist.json` (empty now).
 
 ## Scenario coverage (Task 5)
 
@@ -251,12 +251,11 @@ Contract and driver additions (all optional; the Task 5 adapters are unaffected)
 - Answer result `correct` (the adapter overrode the plan: Career Path never spends its last guess in `partial`) and
   `points` (the `+N` of this turn's `Correct!` popup: Career Path `200 - 40 x misses` (floor 40), Who Are Ya
   `250 - 30 x misses`).
-- `feedback.copy: 'wrong'`: check the copy and colour of misses only (Fan Favorites: its hit popup `+N fans said it!` is the
-  documented 6.0 deviation, constraints doc).
+- `feedback.copy: 'wrong'`: check the copy and colour of misses only (no adapter needs it since 2026-12-25).
 - `endGeometry` / `shellIsOver` / the ResizeObserver `ending()` also accept `.scorepanel-actions` alone: Career Path ends
   with the result line in the status row and Play again / Close game in the action slot (no `.scorepanel`).
-- The `replay` round-label check runs only when the label contains an `n/m` counter (these games say `FILL THE LINEUP`,
-  `NAME THE TOP ANSWERS`, ... no round number).
+- The `replay` round-label check runs only when the label contains an `n/m` counter (these games say `FOUND n/m`,
+  `NAME THE PLAYER`, ... no round number).
 - `games/helpers.mjs`: `normAnswer` (answerMatch.ts), `capQuestions(ctx, game)`, `capNames(ctx)`; `typeAndConfirm` takes
   `{ input, confirm }` (Starting Five types into the card's own input; Who Are Ya's button reads `Guess`, its aria-label
   is `Confirm guess`, hence the `confirmGuess` locator).
@@ -320,8 +319,8 @@ Answer methods: Wordle = the `daily-play` POST response `{series:[WORD]}` (by de
 fallback; misses are fixed non-solution strings (no dictionary), even guesses typed on the physical keyboard, odd ones on the
 on-screen keys. Contexto = the question payload (`secret` + whole `ranking`) captured; misses are players ranked ~20/80/400/5
 whose `resolveIds(name)` is exactly `[their id]` (never a namesake). The secret is typed (name or alias) when `pickGuessId(resolveIds(text), secret id)` is the secret, so a duplicate name resolves to the target. Tic-Tac-Toe = payload `valid[9][ids]` matched to the board by its criteria
-labels; a one-player-per-cell matching (augmenting paths) over names the game claims for that cell (the app's rule: the first id of `resolveIds(name)` that is in `valid[cell]` and unused, else the first id); a miss outside `valid[cell]` needs no id of its name in `valid[cell]`; misses: outside `valid[cell]` ("doesn't fit"),
-synthetic name ("Not in our player index"), a solved player reused ("already used"). All answers came from captured data.
+labels; a one-player-per-cell matching (augmenting paths) over names the game claims for that cell (the app's rule: the first id of `resolveIds(name)` that is in `valid[cell]` and unused, else the first id); a miss outside `valid[cell]` needs no id of its name in `valid[cell]`; misses: outside `valid[cell]` ("Not a fit here"),
+synthetic name ("Player not found"), a solved player reused ("Already found"). All answers came from captured data.
 
 Wordle gate/throttle: the daily gate is per account OR per device id (`WordlePlay` union in `wordle_daily.has_played_today`; id =
 localStorage `nba-mg:wordle-device-id`, fresh per browser context). The throttle `wordle-play` 20/h is a DRF UserRateThrottle: per
@@ -335,7 +334,7 @@ Contexto (since 2026-10-18) has the same solo gate (`WordlePlay.game = "contexto
 bucket `contexto-play` 20/h, so its scenarios are `freshAccount: true` too and GM-SHELL-01 adds one guest play to that bucket.
 
 Clock path (tictactoe `timeout`): see adapter rule 8: `page.clock.setSystemTime`, not `fastForward`/`runFor` (framer-motion WAAPI
-vs a jumped `performance.now`). Proven: after the shift `Time!` (bad) shows, clock 0:00, `FINAL BOARD`, unsolved cells revealed one by
+vs a jumped `performance.now`). Proven: after the shift the game ends with the clock at 0:00 and `FILLED n/9`, unsolved cells revealed one by
 one, solved ones unchanged, score 40 logged, Play again -> Close game.
 
 Rotation re-count (title path = file + title, same class for every viewport; computed for the 34 driven checks, Wordle excluded as it

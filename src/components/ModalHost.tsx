@@ -6,6 +6,7 @@ import { useModal, type ConfirmLogoutPayload, type FeedbackPayload, type GamePic
 import type { RootState } from "../store";
 import { clearRankUp } from "../store/userSlice";
 import { useMultiplayer } from "../context/MultiplayerContext";
+import { useBackToClose } from "../hooks/useBackToClose";
 import type { LeaderboardScope } from "../hooks/useLeaderboard";
 import type { AuthPhase } from "./LogInSignUp";
 import InstructionsModal from "./modals/InstructionsModal";
@@ -50,6 +51,8 @@ const preloadModalContents = () => {
 export default function ModalHost() {
   const { kind, payload, open, close } = useModal();
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
+  // Also while its body is still loading: Back then drops it.
+  useBackToClose(kind !== null, close);
 
   // Fetch the split modal bodies after first paint: when the browser goes idle, or at the first press or
   // key (which may be the one opening a modal), whichever comes first.

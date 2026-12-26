@@ -3,7 +3,7 @@
 import path from 'node:path';
 import { defineConfig } from '@playwright/test';
 import { pickChannel } from './lib/browser-channel.mjs';
-import { VIEWPORTS, MP_PAIRS, CORE, contextOptions } from './lib/viewports.mjs';
+import { VIEWPORTS, MP_PAIRS, LOOK_PAIRS, CORE, contextOptions } from './lib/viewports.mjs';
 import { UIC_ROOT, isolateSelftest, runId } from './lib/run-id.mjs';
 import { MODES } from './lib/stack.mjs';
 import { activePorts } from '../check-core/lib/ports.mjs';
@@ -24,11 +24,12 @@ const LIVE_URL = process.env.UI_CHECK_LIVE_URL || 'https://swishquest.com';
 /** Browser channel (installed Chrome / Edge on win32, else bundled Chromium; UI_CHECK_CHANNEL overrides). */
 export { pickChannel };
 
-/** One project per viewport for a suite: `<suite>@<vpId>`, carrying {vpId, persona, suite} in `use`. */
+/** One project per viewport for a suite: `<suite>@<vpId>`, carrying {vpId, persona, suite} in `use`. A look size loads only its tagged tests. */
 export function suiteProjects(suite, { vps = Object.keys(VIEWPORTS), persona = 'guest', testDir = `./specs/${suite}` } = {}) {
   return vps.map((id) => ({
     name: `${suite}@${id}`,
     testDir,
+    ...(VIEWPORTS[id].look ? { grep: new RegExp(`@${VIEWPORTS[id].look}\\b`) } : {}),
     use: { ...contextOptions(id), vpId: id, persona, suite },
   }));
 }
@@ -54,6 +55,9 @@ export default defineConfig({
   use: {
     channel: pickChannel(),
     headless: true,
+    // Letters as wide as on a phone. Without it Chromium on Linux fits them to whole pixels, up to 3% wider (a GitHub machine
+    // did, 2026-12-25), and a line that fits every player's screen "overflows".
+    launchOptions: { args: ['--font-render-hinting=none'] },
     trace: 'off',
     screenshot: 'off',
     video: 'off',
@@ -76,12 +80,12 @@ export default defineConfig({
     // off; run.mjs also gives mp one worker) without the skip-the-rest of serial mode: a finding in one test never
     // hides the next. One full match per online game (games.spec), the real-time timeouts (timeouts.spec) and the
     // lost-connection / two-device / three-player edge cases (edges.spec) run on
-    // pair A only (spec §5); the other pairs do not load those files.
+    // pair A only (spec §5); the other pairs do not load those files, and the look pairs load look.spec only.
     ...Object.keys(MP_PAIRS).map((pair) => onApp({
       name: `mp@${pair}`,
       testDir: './specs/multiplayer',
       fullyParallel: false,
-      ...(pair === 'pairA' ? {} : { testIgnore: /[\\/](games|timeouts|edges)\.spec\.mjs$/ }),
+      ...(LOOK_PAIRS.includes(pair) ? { testMatch: /[\\/]look\.spec\.mjs$/ } : pair === 'pairA' ? {} : { testIgnore: /[\\/](games|timeouts|edges)\.spec\.mjs$/ }),
       use: { mpPair: pair, persona: 'pair', suite: 'multiplayer' },
     })),
     // Acceptance assertions (verify.mjs / probe.mjs / report.mjs --validate): the spec sets each assertion's

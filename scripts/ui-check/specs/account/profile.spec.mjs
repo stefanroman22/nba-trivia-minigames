@@ -83,10 +83,10 @@ test('[AC-PROFILE-01] @perf /profile layout; username change saves and shows in 
       await motionStep(audit, 'rename', async () => {
         await editBtn.click(); // Save
         await expect(L(page, 'account.psTitle')).toHaveText(renamed);
-        await expect(editBtn).toHaveText('Saved', { timeout: 10_000 });
+        await expect(editBtn).toHaveText('Saved', { timeout: 10_000, useInnerText: true });
       }, { watch: ['.ps-card', '.ps-hero'], settleMs: 700 });
       await expect(L(page, 'common.navUserChip')).toHaveAttribute('aria-label', new RegExp(`^${renamed} #`));
-      await expect(editBtn).toHaveText('Change', { timeout: 6000 });
+      await expect(editBtn).toHaveText('Change', { timeout: 6000, useInnerText: true });
       await audit.shot('renamed');
       // The server has it, and the landing card shows it after a reload.
       const me = await apiCall(request, session.access, 'GET', 'me/');
@@ -110,13 +110,13 @@ test('[AC-PROFILE-02] @perf player ID copy swaps to "Copied!" and back; a photo 
     await openProfile(audit);
     const copy = L(page, 'account.psCopyBtn');
     await test.step('copy player ID', async () => {
-      await expect(copy).toHaveText('Copy');
+      await expect(copy).toHaveText('Copy', { useInnerText: true });
       await motionStep(audit, 'copy ID', async () => {
         await copy.click();
-        await expect(copy).toHaveText('Copied!', { timeout: 2000 });
+        await expect(copy).toHaveText('Copied!', { timeout: 2000, useInnerText: true });
       }, { watch: ['.ps-row', '.ps-card'], settleMs: 300 });
       await audit.shot('copied');
-      await expect(copy).toHaveText('Copy', { timeout: 5000 });
+      await expect(copy).toHaveText('Copy', { timeout: 5000, useInnerText: true });
     });
 
     const avatar = L(page, 'account.psAvatar');

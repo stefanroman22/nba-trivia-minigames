@@ -65,7 +65,7 @@ function Leaderboard() {
       <div className="lb-head">
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--brand)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17M14 14.66V17M18 2H6v7a6 6 0 0 0 12 0V2z" /></svg>
-          <h3 className="font-display" style={{ fontSize: 17 }}><SwapText>{scope === "friends" ? "Friends Leaderboard" : scope === "weekly" ? "This Week" : "Global Top 100"}</SwapText></h3>
+          <h3 className="font-display" style={{ fontSize: 17 }}><SwapText>{scope === "friends" ? "Friends leaderboard" : scope === "weekly" ? "This week" : "Global Top 100"}</SwapText></h3>
         </div>
         <button className="lb-viewall" onClick={() => open("leaderboard", { scope })}>View all →</button>
       </div>
@@ -101,7 +101,7 @@ function Leaderboard() {
                         <span style={{ fontWeight: 600, fontSize: 13.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.name}</span>
                         {(u.id || u.rankName) && <span className="tnum" style={{ fontSize: 10, fontWeight: 600, color: "var(--muted)" }}>{[u.id && `#${u.id}`, u.rankName].filter(Boolean).join(" · ")}</span>}
                       </span>
-                      <span className="tnum" style={{ fontWeight: 700, fontSize: 13.5, color: "var(--brand)" }}>{u.points.toLocaleString()}</span>
+                      <span className="tnum" style={{ fontWeight: 700, fontSize: 13.5, color: "var(--brand)" }}>{u.points.toLocaleString("en-US")}</span>
                     </motion.div>
                   ))}
                 </motion.div>
@@ -112,16 +112,16 @@ function Leaderboard() {
           {/* Inside the measured block so its appear/disappear is part of the same height tween. */}
           {!loading && self && !selfInList && !noWeeklyPosition && (
             <div className="lb-self">
-              <span className="tnum" style={{ minWidth: 34, textAlign: "center", fontWeight: 700, fontSize: 13, color: "var(--brand)" }}>{self.rank.toLocaleString()}</span>
+              <span className="tnum" style={{ minWidth: 34, textAlign: "center", fontWeight: 700, fontSize: 13, color: "var(--brand)" }}>{self.rank.toLocaleString("en-US")}</span>
               <Avatar initials={initials(self.name)} size={26} bg={SELF_AVATAR_BG} src={myPhoto} />
               <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", lineHeight: 1.2 }}>
                 <span style={{ fontWeight: 700, fontSize: 13.5 }}>{self.name}</span>
                 <span style={{ fontWeight: 500, color: "var(--muted)", fontSize: 11.5 }}>
                   {self.id && <span className="tnum" style={{ fontSize: 10, fontWeight: 600 }}>#{self.id} · </span>}
-                  of {self.total.toLocaleString()}
+                  of {self.total.toLocaleString("en-US")}
                 </span>
               </span>
-              <span className="tnum" style={{ fontWeight: 700, fontSize: 13.5, color: "var(--brand)" }}>{self.points.toLocaleString()}</span>
+              <span className="tnum" style={{ fontWeight: 700, fontSize: 13.5, color: "var(--brand)" }}>{self.points.toLocaleString("en-US")}</span>
             </div>
           )}
         </div>

@@ -1,6 +1,6 @@
 ---
 name: ui-check
-description: Run the full automated UI audit of nba-minigames (guest, account, games, multiplayer suites on 7 viewports), have the four ui-check judges turn the digest into validated findings, and hand the owner REPORT.md. Use when asked for a UI check, UI audit, or "check the UI".
+description: Run the full automated UI audit of nba-minigames (guest, account, games, multiplayer suites on 7 viewports plus 5 look sizes), have the four ui-check judges turn the digest into validated findings, and hand the owner REPORT.md. Use when asked for a UI check, UI audit, or "check the UI".
 ---
 
 # UI check (orchestrator)

@@ -21,6 +21,10 @@
 // --skip-blocked (default; --no-skip-blocked turns it off): checks tagged (CHECKS.md `services`) with a service Logic Check
 // has blocked in <uicHome>/channel.json are left out (--grep-invert), recorded with channel.defer(), written to
 // <runDir>/blocked.json and listed in the digest's Coverage gaps as `blocked by LC-… (card …)` (check-core/lib/blocked.mjs).
+// --perf skip | only: leave out the @perf tests, or run nothing else (scripts/check-parallel gives them machines of their
+// own). Default: both, one after the other.
+// --skips-ok: an asked check that skips itself at every asked size is no error (scripts/check-parallel, whose other machines hold
+// the size it runs at, and which counts every listed test itself). Without it such a run exits 2.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -31,7 +35,7 @@ import { codeState, ensureStack, stopStack } from './lib/stack.mjs';
 import { ensureCheckout } from '../check-core/lib/checkout.mjs';
 import { PORT_SETS, formatPorts, parsePorts } from '../check-core/lib/ports.mjs';
 import { JPEG } from './lib/evidence.mjs';
-import { UIC, grepFor, installEmergencyStop, playwright } from './lib/runner.mjs';
+import { UIC, grepFor, installEmergencyStop, notRun, playwright } from './lib/runner.mjs';
 import { blockedChecks, grepInvertFor, inSelection, recordDeferrals } from '../check-core/lib/blocked.mjs';
 
 const SUITES = ['guest', 'account', 'games', 'multiplayer'];
@@ -39,7 +43,7 @@ const SUITE_PREFIX = { guest: 'G-', account: 'AC-', games: 'GM-', multiplayer: '
 const SHEET_MAX = 24;
 
 function parseArgs(argv) {
-  const opts = { suite: 'all', vp: 'all', only: null, mode: 'prod', keepStack: false, headed: false, skipSlow: false, ref: null, repo: null, ports: null, skipBlocked: true };
+  const opts = { suite: 'all', vp: 'all', only: null, mode: 'prod', keepStack: false, headed: false, skipSlow: false, ref: null, repo: null, ports: null, skipBlocked: true, perf: null, skipsOk: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const val = () => { const v = argv[++i]; if (v === undefined || v.startsWith('--')) throw new Error(`${a} needs a value`); return v; };
@@ -55,6 +59,8 @@ function parseArgs(argv) {
     else if (a === '--skip-slow') opts.skipSlow = true;
     else if (a === '--skip-blocked') opts.skipBlocked = true;
     else if (a === '--no-skip-blocked') opts.skipBlocked = false;
+    else if (a === '--skips-ok') opts.skipsOk = true;
+    else if (a === '--perf') { opts.perf = val(); if (!['skip', 'only'].includes(opts.perf)) throw new Error('--perf skip|only'); }
     else if (a === '--stop') opts.stop = true;
     else if (a === '--where') opts.where = true;
     else if (a === '--live') {
@@ -198,7 +204,7 @@ async function main() {
   let opts;
   try { opts = parseArgs(process.argv.slice(2)); } catch (e) { console.error(`ui-check: ${e.message}`); process.exit(2); }
   if (opts.help) {
-    console.log('usage: node scripts/ui-check/run.mjs [--suite guest,account,games,multiplayer|all] [--vp ids|core|all] [--only ID,ID] [--mode prod|dev] [--ref main|dev|.|<sha>] [--repo <dir>] [--ports django=…,socket=…,web=…] [--keep-stack] [--headed] [--skip-slow] [--no-skip-blocked] [--stop] [--where] [--live [url]]');
+    console.log('usage: node scripts/ui-check/run.mjs [--suite guest,account,games,multiplayer|all] [--vp ids|core|all] [--only ID,ID] [--mode prod|dev] [--ref main|dev|.|<sha>] [--repo <dir>] [--ports django=…,socket=…,web=…] [--keep-stack] [--headed] [--skip-slow] [--perf skip|only] [--no-skip-blocked] [--stop] [--where] [--live [url]]');
     console.log('  --skip-blocked     (default) leave out checks whose services Logic Check blocked (channel.json), defer them, list them');
     console.log('                     under Coverage gaps; --no-skip-blocked runs them anyway');
     console.log('  --ref         app code under test, checked out in a worktree (default main; dev mode: . = this checkout)');
@@ -206,6 +212,8 @@ async function main() {
     console.log('  --ports       stack ports (default prod 8200/4200/5374, dev 8000/4000/5173)');
     console.log('  --keep-stack  leave the local stack running after the run');
     console.log('  --skip-slow   leave out tests tagged @slow (real-time waits, e.g. MP-TIMEOUT-01) for quick verify loops');
+    console.log('  --perf        skip = without the tests tagged @perf (timing, one worker), only = nothing but those');
+    console.log('  --skips-ok    an asked check that skips itself at every asked size is no error');
     console.log('  --where       print where runs and the stack file live (uicHome) and the latest run directory');
     console.log('  --live [url]  the guest checks tagged @live against the live site (default https://swishquest.com), core vps,');
     console.log('                no stack, no accounts, GET/HEAD only: any other request is aborted / websocket refused and fails the test (live-write)');
@@ -271,8 +279,8 @@ async function main() {
     let ran = false;
     if (projects.length) {
       // Timing-sensitive tests (title tag @perf) run last and alone, so parallel browsers cannot distort them.
-      exit = Math.max(exit, await playwright(projects, { workers: 4, grep, grepInvert: invert(PERF_TAG), headed: opts.headed, env: childEnv }));
-      exit = Math.max(exit, await playwright(projects, { workers: 1, grep: perfGrep(opts.only), grepInvert: invert(null), headed: opts.headed, env: { ...childEnv, UI_CHECK_APPEND: '1' } }));
+      if (opts.perf !== 'only') exit = Math.max(exit, await playwright(projects, { workers: 4, grep, grepInvert: invert(PERF_TAG), headed: opts.headed, env: childEnv }));
+      if (opts.perf !== 'skip') exit = Math.max(exit, await playwright(projects, { workers: 1, grep: perfGrep(opts.only), grepInvert: invert(null), headed: opts.headed, env: { ...childEnv, ...(opts.perf ? {} : { UI_CHECK_APPEND: '1' }) } }));
       ran = true;
     }
     if (mpProjects.length) {
@@ -291,7 +299,13 @@ async function main() {
     // A failed stack-setup is infrastructure (nothing under test ran): exit 2, so the nightly skips the judges.
     const setup = results.find((r) => /^stack-/.test(r.project) && isFail(r));
     if (setup) { console.error(`ui-check: ${setup.project} failed: ${String(setup.error || '').split('\n')[0]}`); exit = 2; }
-    else if (results.some(isFail)) exit = Math.max(exit, 1);
+    else {
+      if (results.some(isFail)) exit = Math.max(exit, 1);
+      // Asked for but never run: a wrong id, or a size that check has no test for. Never a silent pass.
+      const { never, sizes } = notRun(results, { only: opts.only, projects: [...projects, ...mpProjects], skipsOk: opts.skipsOk });
+      for (const s of sizes) console.log(`ui-check: NOT RUN ${s}`);
+      if (never.length) { console.error(`ui-check: no test ran for ${never.join(', ')} — a wrong id, or a check without a test at --vp ${opts.vp}`); exit = exit || 2; } // failures (1) keep their own exit: the judges still have to read them
+    }
     try {
       const sheets = await contactSheets(results);
       if (sheets.length) console.log(`ui-check: ${sheets.length} contact sheet(s) in ${path.join(runDir(), 'sheets')}`);
