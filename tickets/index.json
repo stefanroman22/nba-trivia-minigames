@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T10:27:30.849Z",
+  "updatedAt": "2026-12-26T10:27:32.793Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1196,6 +1196,25 @@
       "model": "",
       "createdAt": "2026-12-26T10:27:30.849Z",
       "updatedAt": "2026-12-26T10:27:30.849Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261226-check-bug-gm-starting-five-perfect-gm",
+      "title": "[check-bug] GM-starting-five-perfect, GM-fan-favorites-perfect, GM-tictactoe-perfect, GM-contexto-perfect, GM…",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "pipeline",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "check-bug fp:f8774d78abac cb:GM-starting-five-perfect; cb:GM-fan-favorites-perfect; cb:GM-tictactoe-perfect; cb:GM-contexto-perfect; cb:GM-who-would-win-perfect; cb:GM-series-winner-perfect; cb:GM-guess-mvps-perfect; cb:GM-name-logo-perfect; checker:ui run:20261226-1009",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-26T10:27:32.793Z",
+      "updatedAt": "2026-12-26T10:27:32.793Z",
       "doneAt": ""
     },
     {
