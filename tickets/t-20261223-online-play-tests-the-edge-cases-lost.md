@@ -1,7 +1,7 @@
 ---
 id: "t-20261223-online-play-tests-the-edge-cases-lost"
 title: "Online play tests: the edge cases (lost connection, two tabs, 3+ players, host leaves)"
-status: "QA"
+status: "Done"
 priority: "P1"
 category: "multiplayer"
 difficulty: ""
@@ -14,8 +14,8 @@ branch: "team/online-play-tests-the-edge"
 commit: "4df2f87e5e8589ce93c7ed82fe8f42f0b576ce36"
 model: "opus · medium"
 createdAt: "2026-12-23T13:02:45.529Z"
-updatedAt: "2026-12-23T17:06:09.098Z"
-doneAt: ""
+updatedAt: "2026-12-26T10:11:36.480Z"
+doneAt: "2026-12-26T10:11:36.480Z"
 ---
 ## Goal
 The online-play tests cover the ways a real match goes wrong, not only the ways it goes right.

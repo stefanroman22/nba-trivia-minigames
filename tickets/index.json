@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T10:11:34.964Z",
+  "updatedAt": "2026-12-26T10:11:36.480Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -724,25 +724,6 @@
       "doneAt": ""
     },
     {
-      "id": "t-20261223-online-play-tests-the-edge-cases-lost",
-      "title": "Online play tests: the edge cases (lost connection, two tabs, 3+ players, host leaves)",
-      "status": "QA",
-      "priority": "P1",
-      "category": "multiplayer",
-      "difficulty": "",
-      "target": "dev",
-      "source": "owner chat 2026-12-23",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/online-play-tests-the-edge",
-      "commit": "4df2f87e5e8589ce93c7ed82fe8f42f0b576ce36",
-      "model": "opus · medium",
-      "createdAt": "2026-12-23T13:02:45.529Z",
-      "updatedAt": "2026-12-23T17:06:09.098Z",
-      "doneAt": ""
-    },
-    {
       "id": "t-20261223-google-sign-in-tested-end-to-end",
       "title": "Google sign-in tested end to end against a stand-in for Google",
       "status": "QA",
@@ -1273,6 +1254,25 @@
       "createdAt": "2026-12-25T17:44:16.331Z",
       "updatedAt": "2026-12-25T17:44:16.331Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261223-online-play-tests-the-edge-cases-lost",
+      "title": "Online play tests: the edge cases (lost connection, two tabs, 3+ players, host leaves)",
+      "status": "Done",
+      "priority": "P1",
+      "category": "multiplayer",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-23",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/online-play-tests-the-edge",
+      "commit": "4df2f87e5e8589ce93c7ed82fe8f42f0b576ce36",
+      "model": "opus · medium",
+      "createdAt": "2026-12-23T13:02:45.529Z",
+      "updatedAt": "2026-12-26T10:11:36.480Z",
+      "doneAt": "2026-12-26T10:11:36.480Z"
     },
     {
       "id": "t-20261222-fan-favorites-count-only-answers-on-the",
