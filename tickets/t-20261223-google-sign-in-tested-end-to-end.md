@@ -1,7 +1,7 @@
 ---
 id: "t-20261223-google-sign-in-tested-end-to-end"
 title: "Google sign-in tested end to end against a stand-in for Google"
-status: "QA"
+status: "Done"
 priority: "P1"
 category: "backend"
 difficulty: ""
@@ -14,8 +14,8 @@ branch: "team/google-sign-in-tested-end-to"
 commit: "4d8ba77ff0d1e26cd4d7e504d60bbb8e7b6347fd"
 model: "opus · medium"
 createdAt: "2026-12-23T13:02:47.780Z"
-updatedAt: "2026-12-23T14:22:25.118Z"
-doneAt: ""
+updatedAt: "2026-12-26T10:11:38.209Z"
+doneAt: "2026-12-26T10:11:38.209Z"
 ---
 ## Goal
 We know that signing in and signing up with Google works before a release, up to the point where Google itself takes over.
