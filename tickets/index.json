@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T10:11:19.252Z",
+  "updatedAt": "2026-12-26T10:11:20.697Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -417,25 +417,6 @@
       "model": "opus · medium",
       "createdAt": "2026-12-09T01:09:28.968Z",
       "updatedAt": "2026-12-23T14:34:22.108Z",
-      "doneAt": ""
-    },
-    {
-      "id": "t-20261209-bring-nba-grid-back-with-a-rarity-score",
-      "title": "Bring NBA Grid back with a rarity score",
-      "status": "QA",
-      "priority": "P2",
-      "category": "frontend",
-      "difficulty": "",
-      "target": "dev",
-      "source": "marketing proposal P-06",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/bring-nba-grid-back-with-a",
-      "commit": "93504e1480f8dd9bd6657a85de2b50dcb71952b3",
-      "model": "opus · medium",
-      "createdAt": "2026-12-09T01:09:31.173Z",
-      "updatedAt": "2026-12-25T02:38:42.252Z",
       "doneAt": ""
     },
     {
@@ -1463,6 +1444,25 @@
       "createdAt": "2026-12-25T17:44:16.331Z",
       "updatedAt": "2026-12-25T17:44:16.331Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261209-bring-nba-grid-back-with-a-rarity-score",
+      "title": "Bring NBA Grid back with a rarity score",
+      "status": "Done",
+      "priority": "P2",
+      "category": "frontend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "marketing proposal P-06",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/bring-nba-grid-back-with-a",
+      "commit": "93504e1480f8dd9bd6657a85de2b50dcb71952b3",
+      "model": "opus · medium",
+      "createdAt": "2026-12-09T01:09:31.173Z",
+      "updatedAt": "2026-12-26T10:11:20.697Z",
+      "doneAt": "2026-12-26T10:11:20.697Z"
     },
     {
       "id": "t-20261209-daily-streak-for-guests-too-with-a",

@@ -1,7 +1,7 @@
 ---
 id: "t-20261209-bring-nba-grid-back-with-a-rarity-score"
 title: "Bring NBA Grid back with a rarity score"
-status: "QA"
+status: "Done"
 priority: "P2"
 category: "frontend"
 difficulty: ""
@@ -14,8 +14,8 @@ branch: "team/bring-nba-grid-back-with-a"
 commit: "93504e1480f8dd9bd6657a85de2b50dcb71952b3"
 model: "opus · medium"
 createdAt: "2026-12-09T01:09:31.173Z"
-updatedAt: "2026-12-25T02:38:42.252Z"
-doneAt: ""
+updatedAt: "2026-12-26T10:11:20.697Z"
+doneAt: "2026-12-26T10:11:20.697Z"
 ---
 ## Goal
 NBA Grid (the 3x3 criteria grid) is playable again, fits today's shell rules, and shows how rare each pick was plus a total rarity score, because the grid is the best-known format in NBA trivia.
