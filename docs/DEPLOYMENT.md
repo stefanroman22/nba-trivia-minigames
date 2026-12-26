@@ -69,7 +69,7 @@ set `VITE_SOCKET_URL` on the frontend (+ `API_BASE_URL`/`CORS_ORIGINS` on the ho
 | Service | Trigger | Notes |
 |---|---|---|
 | Frontend | push to `main` → production; push to `dev` → dev alias | Vercel git integration; `vercel.json` selects the Next.js preset |
-| Django API | push to `main` → production; other pushes → preview builds | Vercel git integration with Root Directory `backend` (verified 2026-10-15: deploys in lockstep with the frontend on every push, alias `backend-git-main-…`, runs as a PR check) |
+| Django API | push to `main` → production; push to `dev` → the test site's backend (project `backend-test`) and a throwaway preview | Vercel git integration with Root Directory `backend` (verified 2026-10-15: deploys in lockstep with the frontend on every push, alias `backend-git-main-…`, runs as a PR check) |
 | Multiplayer | push to `main` that changes `multiplayer_server/` → production, after the frontend (`.github/workflows/relay-deploy.yml`, since 2026-10-25); by hand: `cd multiplayer_server && railway up`, or run the workflow | Railway, not git-connected: the workflow runs `railway up` with the project token secret `RAILWAY_TOKEN`; env vars set with `railway variable set` |
 
 So a push to `main` — the manual dev→main promotion, or a checker hotfix shipped with `Target = main` —
@@ -386,12 +386,10 @@ Design background: `docs/superpowers/specs/2026-08-29-three-environment-strategy
 | | Frontend | Backend | Socket | Database |
 |---|---|---|---|---|
 | **local** | Next `:5173` | local `:8000`, else **prod fallback** | **always local `:4000`** (started by `npm run dev`; never the deployed one) | sqlite (default) or local Postgres |
-| **dev** | dev-branch Vercel URL (`https://nba-minigames-git-dev-stefanromanpers-5412s-projects.vercel.app`) | production backend | production socket | production Supabase |
+| **dev** (the test site, [TEST_SITE.md](TEST_SITE.md)) | `https://dev.swishquest.com` (the dev-branch Vercel URL serves the same build, but a login does not survive a reload there) | `https://api-dev.swishquest.com/api` (project `backend-test`) | none: the production socket refuses this address | schema `swish_test`, made-up players only |
 | **production** | `https://swishquest.com` (the old `nba-minigames.vercel.app` 301-redirects here) | `https://backend-kappa-one-42.vercel.app/api` | production socket | production Supabase |
 
-`dev` and `production` differ only in which frontend build is served — deliberately: there is no
-separate deployed dev backend, because a deployed backend needs a hosted database and that
-reintroduces the cost/pause problem below. "Isolated backend work" happens locally.
+Since 2026-12-26 `dev` has its own backend and database and never touches real accounts. It costs nothing extra.
 
 **Note on the socket row:** the production socket accepts only the origins in its Railway `CORS_ORIGINS`:
 swishquest.com, www.swishquest.com and the dev-branch URL above (never localhost).
@@ -410,8 +408,8 @@ refuses browsers whose origin is not in its `CORS_ORIGINS` (localhost is never l
 server verifies players against whichever backend the site uses, so sign in works either way.
 `NBA_DEV_ENV_SKIP=1` (pipeline QA) runs plain `next dev` and starts nothing extra.
 
-**Why dev and production intentionally share one backend and one Supabase project:** there is no
-second Supabase project. Decision, not oversight — an extra free-tier project can auto-pause
+**Why local runs fall back to the production backend and there is no Supabase project just for tests:** there is no
+second Supabase project for the game. Decision, not oversight — an extra free-tier project can auto-pause
 itself or start costing money, and this design adds no such surface. Local writes made against
 the production fallback can reach real production data; the badge and banner exist to make that
 impossible to miss, not to block it.
