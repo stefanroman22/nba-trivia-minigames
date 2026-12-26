@@ -755,7 +755,9 @@ Never call `Swal.fire` outside `Alerts.tsx`, `history.pushState` / `history.back
   `@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))`. Text behind a bar must not be
   readable: a blur fades out near its own edge, so a bar's blur sits on a `::before` taller than the bar and clipped back
   to it (`.nav3::before` in `Navigation.css`). Dimming layers (`.modal-backdrop`, the swal container) need no fallback.
-  An endless animation on the page (the hero glow) pauses while a window is open: every frame of it re-blurs the screen.
+- **A full-screen backdrop is a plain dark colour, never blurred** (`.modal-backdrop`: `rgba(0, 0, 0, 0.72)`). The browser
+  blurs the whole screen again on every animated frame above or behind it: 84-146 ms a frame at 1920x1080, under 50 without.
+  An endless animation on the page (the hero glow) still pauses while a window is open: it is hardly seen there.
 - **No floating buttons.** Feedback lives in the page: "Feedback" in the nav or menu, the "Share feedback" band on home,
   and "Feedback" in the footer of every page (`FeedbackButton`). All open the same form.
 - **The footer is lower than the screen minus the 64px bar** (504px at 320x568). A taller one pushes the sticky bar out

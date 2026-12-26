@@ -37,7 +37,7 @@
   will-change: opacity;
   transform: translateZ(0);
 }
-/* Still behind an open window: a moving glow makes the browser blur the whole backdrop again every frame. */
+/* Still behind an open window: under the dark backdrop the glow is hardly seen, so it takes no frames. */
 body:has(.modal-backdrop) .hero-grain { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
   .hero-grain { animation: none; }
