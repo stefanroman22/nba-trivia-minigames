@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-difficulty-t4-code-part-question-levels"
 title: "Difficulty T4 (code part): question levels in the index for any question game"
-status: "QA"
+status: "Done"
 priority: "P2"
 category: "backend"
 difficulty: ""
@@ -14,8 +14,8 @@ branch: "team/difficulty-t4-code-part"
 commit: "3619679a349a01aa778350b74f3138d546b37534"
 model: "opus · medium"
 createdAt: "2026-12-07T08:36:30.392Z"
-updatedAt: "2026-12-23T14:05:57.003Z"
-doneAt: ""
+updatedAt: "2026-12-26T10:11:14.187Z"
+doneAt: "2026-12-26T10:11:14.187Z"
 ---
 ## Goal
 Publish each question's level in a `bands` map in the question index, so any question game can deal by level without reading `item[1]`.

@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T10:11:12.670Z",
+  "updatedAt": "2026-12-26T10:11:14.187Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -189,25 +189,6 @@
       "model": "",
       "createdAt": "2026-12-07T08:36:26.342Z",
       "updatedAt": "2026-12-24T01:10:32.060Z",
-      "doneAt": ""
-    },
-    {
-      "id": "t-20261207-difficulty-t4-code-part-question-levels",
-      "title": "Difficulty T4 (code part): question levels in the index for any question game",
-      "status": "QA",
-      "priority": "P2",
-      "category": "backend",
-      "difficulty": "",
-      "target": "dev",
-      "source": "difficulty-plan 2026-12-07",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/difficulty-t4-code-part",
-      "commit": "3619679a349a01aa778350b74f3138d546b37534",
-      "model": "opus · medium",
-      "createdAt": "2026-12-07T08:36:30.392Z",
-      "updatedAt": "2026-12-23T14:05:57.003Z",
       "doneAt": ""
     },
     {
@@ -1539,6 +1520,25 @@
       "createdAt": "2026-12-25T17:44:16.331Z",
       "updatedAt": "2026-12-25T17:44:16.331Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261207-difficulty-t4-code-part-question-levels",
+      "title": "Difficulty T4 (code part): question levels in the index for any question game",
+      "status": "Done",
+      "priority": "P2",
+      "category": "backend",
+      "difficulty": "",
+      "target": "dev",
+      "source": "difficulty-plan 2026-12-07",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/difficulty-t4-code-part",
+      "commit": "3619679a349a01aa778350b74f3138d546b37534",
+      "model": "opus · medium",
+      "createdAt": "2026-12-07T08:36:30.392Z",
+      "updatedAt": "2026-12-26T10:11:14.187Z",
+      "doneAt": "2026-12-26T10:11:14.187Z"
     },
     {
       "id": "t-20261207-difficulty-t5-report-only-derived",
