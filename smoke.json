@@ -1,9 +1,5 @@
 {
-  "lease": {
-    "holder": "smoke-cloud-51932427380-1",
-    "since": "2026-12-26T10:08:22.823Z",
-    "until": "2026-12-26T13:08:22.823Z"
-  },
+  "lease": null,
   "runs": [
     {
       "holder": "smoke-cloud-48082432659-1",
@@ -504,8 +500,133 @@
       "where": "github-actions",
       "scheduled": true,
       "startedAt": "2026-12-26T10:08:22.823Z",
-      "status": "running"
+      "status": "ok",
+      "endedAt": "2026-12-26T10:27:35.836Z",
+      "summary": {
+        "checkers": {
+          "logic": {
+            "id": "20261226-1008-logic",
+            "code": 0,
+            "failing": []
+          },
+          "ui": {
+            "id": "20261226-1009",
+            "code": 1,
+            "failing": [
+              "AC-LOGIN-01",
+              "AC-PROFILE-01",
+              "GM-career-path-perfect",
+              "GM-contexto-perfect",
+              "GM-fan-favorites-perfect",
+              "GM-guess-mvps-perfect",
+              "GM-name-logo-perfect",
+              "GM-series-winner-perfect",
+              "GM-starting-five-perfect",
+              "GM-tictactoe-perfect",
+              "GM-who-are-ya-perfect",
+              "GM-who-would-win-perfect",
+              "GM-wordle-perfect",
+              "MP-RESULT-01"
+            ]
+          }
+        },
+        "known": 0,
+        "cards": {
+          "ui": {
+            "new": 1,
+            "regression": 0,
+            "skipped": 0,
+            "errors": 0
+          }
+        },
+        "cleared": 0
+      }
     }
   ],
-  "open": {}
+  "open": {
+    "AC-LOGIN-01": {
+      "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+      "since": "2026-12-26T10:27:33.895Z",
+      "lastSeen": "2026-12-26T10:27:33.895Z",
+      "run": "20261226-1009"
+    },
+    "AC-PROFILE-01": {
+      "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+      "since": "2026-12-26T10:27:33.895Z",
+      "lastSeen": "2026-12-26T10:27:33.895Z",
+      "run": "20261226-1009"
+    },
+    "GM-career-path-perfect": {
+      "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+      "since": "2026-12-26T10:27:33.895Z",
+      "lastSeen": "2026-12-26T10:27:33.895Z",
+      "run": "20261226-1009"
+    },
+    "GM-contexto-perfect": {
+      "card": "t-20261226-check-bug-gm-starting-five-perfect-gm",
+      "since": "2026-12-26T10:27:33.895Z",
+      "lastSeen": "2026-12-26T10:27:33.895Z",
+      "run": "20261226-1009"
+    },
+    "GM-fan-favorites-perfect": {
+      "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+      "since": "2026-12-26T10:27:33.895Z",
+      "lastSeen": "2026-12-26T10:27:33.895Z",
+      "run": "20261226-1009"
+    },
+    "GM-guess-mvps-perfect": {
+      "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+      "since": "2026-12-26T10:27:33.895Z",
+      "lastSeen": "2026-12-26T10:27:33.895Z",
+      "run": "20261226-1009"
+    },
+    "GM-name-logo-perfect": {
+      "card": "t-20261226-check-bug-gm-starting-five-perfect-gm",
+      "since": "2026-12-26T10:27:33.895Z",
+      "lastSeen": "2026-12-26T10:27:33.895Z",
+      "run": "20261226-1009"
+    },
+    "GM-series-winner-perfect": {
+      "card": "t-20261226-check-bug-gm-starting-five-perfect-gm",
+      "since": "2026-12-26T10:27:33.895Z",
+      "lastSeen": "2026-12-26T10:27:33.895Z",
+      "run": "20261226-1009"
+    },
+    "GM-starting-five-perfect": {
+      "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+      "since": "2026-12-26T10:27:33.895Z",
+      "lastSeen": "2026-12-26T10:27:33.895Z",
+      "run": "20261226-1009"
+    },
+    "GM-tictactoe-perfect": {
+      "card": "t-20261226-check-bug-gm-starting-five-perfect-gm",
+      "since": "2026-12-26T10:27:33.895Z",
+      "lastSeen": "2026-12-26T10:27:33.895Z",
+      "run": "20261226-1009"
+    },
+    "GM-who-are-ya-perfect": {
+      "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+      "since": "2026-12-26T10:27:33.895Z",
+      "lastSeen": "2026-12-26T10:27:33.895Z",
+      "run": "20261226-1009"
+    },
+    "GM-who-would-win-perfect": {
+      "card": "t-20261226-check-bug-gm-starting-five-perfect-gm",
+      "since": "2026-12-26T10:27:33.895Z",
+      "lastSeen": "2026-12-26T10:27:33.895Z",
+      "run": "20261226-1009"
+    },
+    "GM-wordle-perfect": {
+      "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+      "since": "2026-12-26T10:27:33.895Z",
+      "lastSeen": "2026-12-26T10:27:33.895Z",
+      "run": "20261226-1009"
+    },
+    "MP-RESULT-01": {
+      "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+      "since": "2026-12-26T10:27:33.895Z",
+      "lastSeen": "2026-12-26T10:27:33.895Z",
+      "run": "20261226-1009"
+    }
+  }
 }
