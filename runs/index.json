@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-25T22:22:58.038Z",
+  "updatedAt": "2026-12-26T01:06:39.612Z",
   "divisions": {
     "checks": [
       {
@@ -1121,6 +1121,30 @@
     ],
     "team": [
       {
+        "id": "team-20261226T0106Z",
+        "division": "team",
+        "name": "team-run",
+        "startedAt": "2026-12-26T01:06:33.000Z",
+        "finishedAt": "2026-12-26T01:06:39.000Z",
+        "status": "skipped",
+        "summary": "Pipeline is paused; nothing was picked.",
+        "counts": {
+          "shipped": 0,
+          "held": 0,
+          "failed": 0,
+          "leftTodo": 0
+        },
+        "items": [],
+        "needsOwner": 23,
+        "url": null,
+        "notes": [
+          {
+            "at": "2026-12-25T10:16:48.388Z",
+            "text": "Cloud run without the setup script: deps installed in-run. Gate 1 needs backend/requirements-pipeline.txt (pandas, nba_api) on Python 3.12; infra/routine/setup.sh installs only requirements.txt. Repo Playwright expects a newer-than-installed browser path; mapped with PLAYWRIGHT_BROWSERS_PATH. qa.mjs still fails on hidden games' 404s (/heatmap, /nba-grid)."
+          }
+        ]
+      },
+      {
         "id": "team-20261225T0906Z",
         "division": "team",
         "name": "team-run",
@@ -2106,25 +2130,6 @@
         "name": "team-run",
         "startedAt": "2026-12-18T01:06:00.000Z",
         "finishedAt": "2026-12-18T01:07:02.000Z",
-        "status": "skipped",
-        "summary": "Nothing to do.",
-        "counts": {
-          "shipped": 0,
-          "held": 0,
-          "failed": 0,
-          "leftTodo": 0
-        },
-        "items": [],
-        "needsOwner": 31,
-        "url": null,
-        "notes": []
-      },
-      {
-        "id": "team-20261217T0906Z",
-        "division": "team",
-        "name": "team-run",
-        "startedAt": "2026-12-17T09:06:20.000Z",
-        "finishedAt": "2026-12-17T09:06:29.000Z",
         "status": "skipped",
         "summary": "Nothing to do.",
         "counts": {
