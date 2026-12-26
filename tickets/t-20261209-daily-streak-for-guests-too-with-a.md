@@ -1,7 +1,7 @@
 ---
 id: "t-20261209-daily-streak-for-guests-too-with-a"
 title: "Daily streak for guests too, with a 'still open today' line on the home page"
-status: "QA"
+status: "Done"
 priority: "P1"
 category: "fullstack"
 difficulty: ""
@@ -14,8 +14,8 @@ branch: "team/daily-streak-for-guests-too"
 commit: "aa1dd2cd5426d6da787025592c3863aeb273b653"
 model: "owner-approved held card · rebase"
 createdAt: "2026-12-09T01:09:26.569Z"
-updatedAt: "2026-12-23T14:06:45.499Z"
-doneAt: ""
+updatedAt: "2026-12-26T10:11:19.252Z"
+doneAt: "2026-12-26T10:11:19.252Z"
 ---
 ## Goal
 A guest who finishes a daily game sees a day counter ("N days in a row") that survives a reload, and on the home page, before Paris midnight, one plain line says today's daily is still open. Daily products keep players with a streak; today a guest, who never signed up, sees none.

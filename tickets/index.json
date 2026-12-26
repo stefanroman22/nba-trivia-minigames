@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T10:11:17.700Z",
+  "updatedAt": "2026-12-26T10:11:19.252Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -398,25 +398,6 @@
       "model": "",
       "createdAt": "2026-12-08T08:18:22.559Z",
       "updatedAt": "2026-12-08T08:18:22.559Z",
-      "doneAt": ""
-    },
-    {
-      "id": "t-20261209-daily-streak-for-guests-too-with-a",
-      "title": "Daily streak for guests too, with a 'still open today' line on the home page",
-      "status": "QA",
-      "priority": "P1",
-      "category": "fullstack",
-      "difficulty": "",
-      "target": "dev",
-      "source": "marketing proposal P-01",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/daily-streak-for-guests-too",
-      "commit": "aa1dd2cd5426d6da787025592c3863aeb273b653",
-      "model": "owner-approved held card · rebase",
-      "createdAt": "2026-12-09T01:09:26.569Z",
-      "updatedAt": "2026-12-23T14:06:45.499Z",
       "doneAt": ""
     },
     {
@@ -1482,6 +1463,25 @@
       "createdAt": "2026-12-25T17:44:16.331Z",
       "updatedAt": "2026-12-25T17:44:16.331Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261209-daily-streak-for-guests-too-with-a",
+      "title": "Daily streak for guests too, with a 'still open today' line on the home page",
+      "status": "Done",
+      "priority": "P1",
+      "category": "fullstack",
+      "difficulty": "",
+      "target": "dev",
+      "source": "marketing proposal P-01",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/daily-streak-for-guests-too",
+      "commit": "aa1dd2cd5426d6da787025592c3863aeb273b653",
+      "model": "owner-approved held card · rebase",
+      "createdAt": "2026-12-09T01:09:26.569Z",
+      "updatedAt": "2026-12-26T10:11:19.252Z",
+      "doneAt": "2026-12-26T10:11:19.252Z"
     },
     {
       "id": "t-20261208-delete-the-four-retired-question",
