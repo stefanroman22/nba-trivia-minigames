@@ -1,7 +1,7 @@
 ---
 id: "t-20261207-difficulty-t1-record-the-level-of-every"
 title: "Difficulty T1: record the level of every finished game"
-status: "QA"
+status: "Done"
 priority: "P1"
 category: "fullstack"
 difficulty: ""
@@ -14,8 +14,8 @@ branch: "team/difficulty-t1-record-the"
 commit: "209403f9a520c496011d34b9c9a60f8907e2275c"
 model: "sonnet · medium"
 createdAt: "2026-12-07T08:36:34.512Z"
-updatedAt: "2026-12-23T12:41:59.705Z"
-doneAt: ""
+updatedAt: "2026-12-26T10:11:16.082Z"
+doneAt: "2026-12-26T10:11:16.082Z"
 ---
 ## Goal
 Store which level each game was played on, so adoption and score per level can be measured before points per level are decided.

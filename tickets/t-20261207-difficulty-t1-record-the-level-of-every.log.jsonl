@@ -13,3 +13,4 @@
 {"at":"2026-12-23T12:11:08.968Z","by":"pipeline","kind":"claim","text":"started · sonnet · medium"}
 {"at":"2026-12-23T12:29:12.709Z","by":"pipeline","kind":"comment","text":"Progress: rebased on dev (migration stays 0022, single leaf), fresh and upgrade migrate OK, verify passed. Running browser QA next."}
 {"at":"2026-12-23T12:41:59.705Z","by":"pipeline","kind":"ship","text":"✅ on dev (209403f) — check https://nba-minigames-git-dev-stefanromanpers-5412s-projects.vercel.app","commit":"209403f9a520c496011d34b9c9a60f8907e2275c","target":"dev"}
+{"at":"2026-12-26T10:11:16.082Z","by":"pipeline","kind":"comment","text":"🚀 in production"}
