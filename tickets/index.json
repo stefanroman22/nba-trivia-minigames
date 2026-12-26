@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T10:11:16.082Z",
+  "updatedAt": "2026-12-26T10:11:17.700Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -246,25 +246,6 @@
       "model": "",
       "createdAt": "2026-12-08T07:58:41.770Z",
       "updatedAt": "2026-12-08T07:58:41.770Z",
-      "doneAt": ""
-    },
-    {
-      "id": "t-20261208-delete-the-four-retired-question",
-      "title": "Delete the four retired question-factory workflows",
-      "status": "QA",
-      "priority": "P2",
-      "category": "devops",
-      "difficulty": "",
-      "target": "dev",
-      "source": "owner chat 2026-12-08",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/delete-the-four-retired",
-      "commit": "fd7b3aaca183486ffd76adab970c3b56c2ecf0e9",
-      "model": "sonnet · medium",
-      "createdAt": "2026-12-08T07:59:31.315Z",
-      "updatedAt": "2026-12-25T01:59:43.042Z",
       "doneAt": ""
     },
     {
@@ -1501,6 +1482,25 @@
       "createdAt": "2026-12-25T17:44:16.331Z",
       "updatedAt": "2026-12-25T17:44:16.331Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261208-delete-the-four-retired-question",
+      "title": "Delete the four retired question-factory workflows",
+      "status": "Done",
+      "priority": "P2",
+      "category": "devops",
+      "difficulty": "",
+      "target": "dev",
+      "source": "owner chat 2026-12-08",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/delete-the-four-retired",
+      "commit": "fd7b3aaca183486ffd76adab970c3b56c2ecf0e9",
+      "model": "sonnet · medium",
+      "createdAt": "2026-12-08T07:59:31.315Z",
+      "updatedAt": "2026-12-26T10:11:17.700Z",
+      "doneAt": "2026-12-26T10:11:17.700Z"
     },
     {
       "id": "t-20261207-difficulty-t1-record-the-level-of-every",

@@ -1,7 +1,7 @@
 ---
 id: "t-20261208-delete-the-four-retired-question"
 title: "Delete the four retired question-factory workflows"
-status: "QA"
+status: "Done"
 priority: "P2"
 category: "devops"
 difficulty: ""
@@ -14,8 +14,8 @@ branch: "team/delete-the-four-retired"
 commit: "fd7b3aaca183486ffd76adab970c3b56c2ecf0e9"
 model: "sonnet · medium"
 createdAt: "2026-12-08T07:59:31.315Z"
-updatedAt: "2026-12-25T01:59:43.042Z"
-doneAt: ""
+updatedAt: "2026-12-26T10:11:17.700Z"
+doneAt: "2026-12-26T10:11:17.700Z"
 ---
 ## Goal
 The four retired question-factory workflows are gone from `.github/workflows`, so no one (a person or an agent) can switch one back on and have questions generated, checked or renamed outside a session the owner starts.
