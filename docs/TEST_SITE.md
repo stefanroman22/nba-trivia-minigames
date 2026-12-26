@@ -1,13 +1,14 @@
 # Test site
 
 A full copy of the app that never touches real accounts: `dev` runs there before it goes live.
-**Status (2026-12-26): the code is ready, the site is not switched on. The database (step 1) is the owner's.**
+**Status: on since 2026-12-26.** Open `https://dev.swishquest.com` (it asks for the owner's Vercel login first) and log in
+as `testplayertwo@swishquest.test`; the password is `TEST_PLAYER_PASSWORD` in the Vercel project `backend-test`.
 
 | Part | Live | Test site | Cost |
 |---|---|---|---|
 | Frontend | `swishquest.com`, branch `main` | `dev.swishquest.com`, branch `dev` | 0: Vercel builds `dev` already |
-| Backend | `api.swishquest.com`, branch `main` | `api-dev.swishquest.com`, branch `dev` | 0: Vercel builds `dev` already |
-| Database | Supabase | its own Neon project, free plan | 0: no card, writes stop at the limit, it sleeps when unused |
+| Backend | `api.swishquest.com`, project `backend`, branch `main` | `api-dev.swishquest.com`, its own project `backend-test`, branch `dev` only | 0: free plan |
+| Database | Supabase project of the game | schema `swish_test` with its own login, inside the owner's CMS Supabase project | 0: free plan, already in use |
 | Game data | `nba-minigames-data` | the same files, read only | 0 |
 | Game server (Play Online) | Railway | none yet, see Phase 2 | - |
 
@@ -15,7 +16,11 @@ Why: until now the `dev` address used the live backend and the live database, so
 use on the live site, and playing on `dev` wrote to real accounts. A test build also runs the new migrations on a
 Postgres before the live database gets them.
 
-Why not a second Supabase project: the free plan allows two active ones and both are in use.
+Why not its own Supabase project: the free plan allows two active ones and both are in use. The owner chose the schema
+inside the CMS project over a Neon database (2026-12-26). The login `swish_test` can't read the CMS tables and holds at
+most 10 connections; the two do share that project's free limits (size, connections, traffic).
+Why its own Vercel project: a browser can only call the backend when Vercel Authentication is off, and that setting
+covers a whole project. `backend-test` has test settings only, so it can be open. **Keep it on for `backend`.**
 Why not a copy of the live data: it is personal data. `seed_test_site` makes up players instead.
 
 ## Safeguards (code)
@@ -24,21 +29,22 @@ Why not a copy of the live data: it is personal data. `seed_test_site` makes up 
 - Test accounts use `@swishquest.test`, an ending that can't exist. Their password is only in Vercel (`TEST_PLAYER_PASSWORD`).
 - `next.config.ts` sends `noindex` for every host except `swishquest.com`.
 
-## Switching it on (Phase 1)
-1. **Owner:** Vercel → Storage → Create → Neon → Free plan, region Frankfurt; connect it to the project `backend`
-   for **Preview only**, never Production. It adds `DATABASE_URL`.
-2. Project `backend`, Preview, branch `dev`: `DJANGO_SECRET_KEY` (a new one), `DJANGO_DEBUG=False`, `TEST_SITE=True`,
-   `TEST_PLAYER_PASSWORD`; domain `api-dev.swishquest.com` on branch `dev`.
-3. Redeploy `dev`, read the build log (migrate, then `seed_test_site: 6 new`), open `/api/get-users/`.
-4. Only then project `nba-minigames`, Preview, branch `dev`: `VITE_BACKEND_URL=https://api-dev.swishquest.com/api`;
-   domain `dev.swishquest.com` on branch `dev`; redeploy. Doing this before step 3 breaks the `dev` address.
-5. Log in as a test player, finish a game, check the points and the leaderboard. Update `docs/DEPLOYMENT.md`
-   "Environments" and `docs/CREDENTIALS.md`.
+## How it is set up
+1. Database: role and schema `swish_test` (`search_path` set on the role), reached through the transaction pooler (6543).
+2. Vercel project `backend-test`: root directory `backend`, builds `dev` only (ignored build step), Vercel Authentication
+   off. Preview, branch `dev`: `DATABASE_URL`, `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=False`, `TEST_SITE=True`,
+   `TEST_PLAYER_PASSWORD`. Nothing in Production: a production build there stops, by design.
+3. Project `nba-minigames`, Preview, branch `dev`: `VITE_BACKEND_URL=https://api-dev.swishquest.com/api`.
+4. Project `backend`, Preview, branch `dev`: a throwaway sqlite file. It only proves that the build works.
 
-Undo: remove `VITE_BACKEND_URL` from step 4 and redeploy; `dev` then uses the live backend again.
+Every push to `dev` migrates and seeds the test database, then serves the new code. A new test-player password: change
+the variable and redeploy `backend-test`. After a new database password, the pooler can refuse it for about a minute.
+
+Undo: remove `VITE_BACKEND_URL` (step 3) and redeploy; `dev` then uses the live backend again. To remove everything, also
+delete the project `backend-test` and drop the schema and role `swish_test`.
 
 ## Not on the test site
-- Play Online: the live game server refuses this address. The checks on GitHub do play every online game.
+- Play Online: `dev.swishquest.com` is not in the live game server's `CORS_ORIGINS`, so it refuses this address. The checks on GitHub do play every online game.
 - Profile photo upload (answers 503: no photo check there) and Google log in, until both get their own settings.
 
 ## Phase 2: a test game server, only when needed
