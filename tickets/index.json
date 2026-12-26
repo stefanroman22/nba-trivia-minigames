@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T10:11:25.635Z",
+  "updatedAt": "2026-12-26T10:11:27.196Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -569,25 +569,6 @@
       "model": "opus · medium",
       "createdAt": "2026-12-13T01:10:15.388Z",
       "updatedAt": "2026-12-23T15:16:12.696Z",
-      "doneAt": ""
-    },
-    {
-      "id": "t-20261221-marketing-privacy-policy-and-record-of",
-      "title": "[marketing] Privacy Policy and record of processing for first-party game events",
-      "status": "QA",
-      "priority": "P2",
-      "category": "docs",
-      "difficulty": "standard",
-      "target": "dev",
-      "source": "marketing fp:[mkt-events-privacy] run:20261221-1758-mkt",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/marketing-privacy-policy-and",
-      "commit": "b0deae66cba2143203dac8611518d8e0b967430c",
-      "model": "sonnet · medium",
-      "createdAt": "2026-12-21T17:59:28.900Z",
-      "updatedAt": "2026-12-23T13:24:39.607Z",
       "doneAt": ""
     },
     {
@@ -1387,6 +1368,25 @@
       "createdAt": "2026-12-25T17:44:16.331Z",
       "updatedAt": "2026-12-25T17:44:16.331Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261221-marketing-privacy-policy-and-record-of",
+      "title": "[marketing] Privacy Policy and record of processing for first-party game events",
+      "status": "Done",
+      "priority": "P2",
+      "category": "docs",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "marketing fp:[mkt-events-privacy] run:20261221-1758-mkt",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/marketing-privacy-policy-and",
+      "commit": "b0deae66cba2143203dac8611518d8e0b967430c",
+      "model": "sonnet · medium",
+      "createdAt": "2026-12-21T17:59:28.900Z",
+      "updatedAt": "2026-12-26T10:11:27.196Z",
+      "doneAt": "2026-12-26T10:11:27.196Z"
     },
     {
       "id": "t-20261221-marketing-vercel-web-analytics",

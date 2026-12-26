@@ -1,7 +1,7 @@
 ---
 id: "t-20261221-marketing-privacy-policy-and-record-of"
 title: "[marketing] Privacy Policy and record of processing for first-party game events"
-status: "QA"
+status: "Done"
 priority: "P2"
 category: "docs"
 difficulty: "standard"
@@ -14,8 +14,8 @@ branch: "team/marketing-privacy-policy-and"
 commit: "b0deae66cba2143203dac8611518d8e0b967430c"
 model: "sonnet · medium"
 createdAt: "2026-12-21T17:59:28.900Z"
-updatedAt: "2026-12-23T13:24:39.607Z"
-doneAt: ""
+updatedAt: "2026-12-26T10:11:27.196Z"
+doneAt: "2026-12-26T10:11:27.196Z"
 ---
 ## Goal
 The Privacy Policy and the record of processing describe the first-party game events before a single event is collected, in the words the owner approved. The policy today promises that there are no analytics, so collecting events first and explaining later would break a promise made to every player.
