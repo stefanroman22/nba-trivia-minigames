@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T12:16:12.424Z",
+  "updatedAt": "2026-12-26T13:44:34.594Z",
   "items": [
     {
       "id": "i-20261223-instagram-reels-weekly-drafts-rendered",
@@ -441,6 +441,19 @@
       "open": [],
       "branch": "review/run-the-game-data-freshness",
       "rounds": 1
+    },
+    {
+      "id": "i-20261226-game-data-waiting-to-be-published",
+      "kind": "question",
+      "ticket": null,
+      "division": "data",
+      "title": "Game data waiting to be published",
+      "why": "The database has changes that tictactoe do not show yet (live data version 2026-12-22.1). Run Publish game data with games tictactoe (or empty for all) and dry_run unticked.",
+      "look": "https://github.com/stefanroman22/nba-trivia-minigames/actions/workflows/publish-game-data.yml",
+      "askedAt": "2026-12-26T13:44:34.594Z",
+      "updatedAt": "2026-12-26T13:44:34.594Z",
+      "state": "open",
+      "answer": null
     },
     {
       "id": "i-20261223-online-play-countdown-from-the-server-s",

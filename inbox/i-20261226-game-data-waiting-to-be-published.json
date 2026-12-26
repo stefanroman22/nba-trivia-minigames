@@ -1,0 +1,13 @@
+{
+  "id": "i-20261226-game-data-waiting-to-be-published",
+  "kind": "question",
+  "ticket": null,
+  "division": "data",
+  "title": "Game data waiting to be published",
+  "why": "The database has changes that tictactoe do not show yet (live data version 2026-12-22.1). Run Publish game data with games tictactoe (or empty for all) and dry_run unticked.",
+  "look": "https://github.com/stefanroman22/nba-trivia-minigames/actions/workflows/publish-game-data.yml",
+  "askedAt": "2026-12-26T13:44:34.594Z",
+  "updatedAt": "2026-12-26T13:44:34.594Z",
+  "state": "open",
+  "answer": null
+}
