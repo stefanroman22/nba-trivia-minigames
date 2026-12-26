@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T10:27:32.793Z",
+  "updatedAt": "2026-12-26T10:27:37.500Z",
   "divisions": {
     "checks": [
       {
@@ -2145,6 +2145,96 @@
       }
     ],
     "testers": [
+      {
+        "id": "testers-20261226T1008Z",
+        "division": "testers",
+        "name": "smoke-daily",
+        "startedAt": "2026-12-26T10:08:22.814Z",
+        "finishedAt": "2026-12-26T10:27:37.229Z",
+        "status": "ok",
+        "summary": "The daily smoke test found 14 failing checks: 1 new ticket was filed.",
+        "counts": {
+          "failing": 14,
+          "filed": 1,
+          "known": 0,
+          "passingAgain": 0
+        },
+        "items": [
+          {
+            "title": "AC-LOGIN-01",
+            "result": "failed",
+            "ref": ""
+          },
+          {
+            "title": "AC-PROFILE-01",
+            "result": "failed",
+            "ref": ""
+          },
+          {
+            "title": "GM-career-path-perfect",
+            "result": "failed",
+            "ref": ""
+          },
+          {
+            "title": "GM-contexto-perfect",
+            "result": "failed",
+            "ref": ""
+          },
+          {
+            "title": "GM-fan-favorites-perfect",
+            "result": "failed",
+            "ref": ""
+          },
+          {
+            "title": "GM-guess-mvps-perfect",
+            "result": "failed",
+            "ref": ""
+          },
+          {
+            "title": "GM-name-logo-perfect",
+            "result": "failed",
+            "ref": ""
+          },
+          {
+            "title": "GM-series-winner-perfect",
+            "result": "failed",
+            "ref": ""
+          },
+          {
+            "title": "GM-starting-five-perfect",
+            "result": "failed",
+            "ref": ""
+          },
+          {
+            "title": "GM-tictactoe-perfect",
+            "result": "failed",
+            "ref": ""
+          },
+          {
+            "title": "GM-who-are-ya-perfect",
+            "result": "failed",
+            "ref": ""
+          },
+          {
+            "title": "GM-who-would-win-perfect",
+            "result": "failed",
+            "ref": ""
+          },
+          {
+            "title": "GM-wordle-perfect",
+            "result": "failed",
+            "ref": ""
+          },
+          {
+            "title": "MP-RESULT-01",
+            "result": "failed",
+            "ref": ""
+          }
+        ],
+        "needsOwner": 0,
+        "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/51932427380",
+        "notes": []
+      },
       {
         "id": "testers-20261225T1041Z",
         "division": "testers",
