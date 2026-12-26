@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T10:11:22.287Z",
+  "updatedAt": "2026-12-26T10:11:24.104Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -569,25 +569,6 @@
       "model": "opus · medium",
       "createdAt": "2026-12-13T01:10:15.388Z",
       "updatedAt": "2026-12-23T15:16:12.696Z",
-      "doneAt": ""
-    },
-    {
-      "id": "t-20261221-seo-rs-seo-geo-research-idea-indexnow",
-      "title": "[seo] RS SEO/GEO research idea: indexnow-first-full-ping on 1 page(s)",
-      "status": "QA",
-      "priority": "P2",
-      "category": "frontend",
-      "difficulty": "standard",
-      "target": "dev",
-      "source": "seo-check fp:1891a951d78a run:20261221-1132-seo",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/seo-rs-seo-geo-research-idea",
-      "commit": "5a05bdcb32ae41a29daf4beb4ba7bd58546c738f",
-      "model": "sonnet · medium",
-      "createdAt": "2026-12-21T11:40:27.451Z",
-      "updatedAt": "2026-12-23T12:46:14.321Z",
       "doneAt": ""
     },
     {
@@ -1425,6 +1406,25 @@
       "createdAt": "2026-12-25T17:44:16.331Z",
       "updatedAt": "2026-12-25T17:44:16.331Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261221-seo-rs-seo-geo-research-idea-indexnow",
+      "title": "[seo] RS SEO/GEO research idea: indexnow-first-full-ping on 1 page(s)",
+      "status": "Done",
+      "priority": "P2",
+      "category": "frontend",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "seo-check fp:1891a951d78a run:20261221-1132-seo",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/seo-rs-seo-geo-research-idea",
+      "commit": "5a05bdcb32ae41a29daf4beb4ba7bd58546c738f",
+      "model": "sonnet · medium",
+      "createdAt": "2026-12-21T11:40:27.451Z",
+      "updatedAt": "2026-12-26T10:11:24.104Z",
+      "doneAt": "2026-12-26T10:11:24.104Z"
     },
     {
       "id": "t-20261213-online-play-relay-dead-room-after",

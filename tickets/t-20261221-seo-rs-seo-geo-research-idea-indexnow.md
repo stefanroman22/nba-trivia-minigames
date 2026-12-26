@@ -1,7 +1,7 @@
 ---
 id: "t-20261221-seo-rs-seo-geo-research-idea-indexnow"
 title: "[seo] RS SEO/GEO research idea: indexnow-first-full-ping on 1 page(s)"
-status: "QA"
+status: "Done"
 priority: "P2"
 category: "frontend"
 difficulty: "standard"
@@ -14,8 +14,8 @@ branch: "team/seo-rs-seo-geo-research-idea"
 commit: "5a05bdcb32ae41a29daf4beb4ba7bd58546c738f"
 model: "sonnet · medium"
 createdAt: "2026-12-21T11:40:27.451Z"
-updatedAt: "2026-12-23T12:46:14.321Z"
-doneAt: ""
+updatedAt: "2026-12-26T10:11:24.104Z"
+doneAt: "2026-12-26T10:11:24.104Z"
 ---
 SEO run 20261221-1132-seo (site https://swishquest.com) proposes an SEO/GEO research idea: indexnow-first-full-ping for 1 page(s), checked against the sources below. Finding SEO-20261221-1132-seo-004, severity minor. Target: dev.
 ## Current
