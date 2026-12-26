@@ -405,5 +405,229 @@
     "decision": "skip:open",
     "run": "20261224-1030",
     "at": "2026-12-24T10:36:32.620Z"
+  },
+  "tap-target-touch|/profile|div.app-shell > nav.nav3 > div.nav3-mobile-right.show-md > div.nav3-menu-wrap > button.nav3-user": {
+    "key": "fcb7281884ec",
+    "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:29.697Z",
+    "id": "UIC-20261226-1009-001"
+  },
+  "tap-target-touch|/|div.auth-stack > form.auth-stack.auth-form > div:nth-of-type(2) > div.auth-pw-wrap > button.auth-pw-toggle": {
+    "key": "07d415a7450a",
+    "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:29.697Z",
+    "id": "UIC-20261226-1009-002"
+  },
+  "tap-target-touch|/profile|div.site-footer-inner > nav.site-footer-col:nth-of-type(1) > ul > li:nth-of-type(1) > a": {
+    "key": "c1ef7f6afd25",
+    "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:29.697Z",
+    "id": "UIC-20261226-1009-008"
+  },
+  "tap-target-touch|/profile|main.page.ps-page > div.ps-stack > section.ps-card:nth-of-type(2) > div.ps-row:nth-of-type(1) > button.ps-link-btn": {
+    "key": "523cb0f552db",
+    "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:29.697Z",
+    "id": "UIC-20261226-1009-009"
+  },
+  "list-out-of-view|/career-path|[role=\"listbox\"]": {
+    "key": "0583b18b27d6",
+    "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:29.697Z",
+    "id": "UIC-20261226-1009-003"
+  },
+  "list-stays-open|/guess-mvps|[role=\"listbox\"]": {
+    "key": "fd299b725c0d",
+    "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:29.697Z",
+    "id": "UIC-20261226-1009-004"
+  },
+  "tap-target-touch|/career-path|div.gf > div.gf-prompt > span.gf-eyebrow > span > button.chip.cp-toggle": {
+    "key": "b62544a06113",
+    "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:29.697Z",
+    "id": "UIC-20261226-1009-012"
+  },
+  "out-of-view|/fan-favorites|div.endseq > div.endseq-slot > div.gf-inputrow > div:nth-of-type(1) > input": {
+    "key": "bf2a91661f2e",
+    "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:29.697Z",
+    "id": "UIC-20261226-1009-005"
+  },
+  "tap-target-touch|/fan-favorites|div.endseq > div.endseq-slot > div.gf-inputrow > div:nth-of-type(1) > input": {
+    "key": "6078f0f176e2",
+    "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:29.697Z",
+    "id": "UIC-20261226-1009-013"
+  },
+  "out-of-view|/who-are-ya|div.endseq > div.endseq-slot > div.gf-inputrow > div:nth-of-type(1) > input": {
+    "key": "4327c39a06cb",
+    "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:29.697Z",
+    "id": "UIC-20261226-1009-006"
+  },
+  "chip-orphan|/who-are-ya|div.waya-board > div.waya-trail > div.waya-feed > div.waya-row.is-correct > div.waya-chips": {
+    "key": "35925c153536",
+    "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:29.697Z",
+    "id": "UIC-20261226-1009-010"
+  },
+  "row-uneven|/starting-five|div.gf > div.gf-board > div.s5-board > div.s5-team:nth-of-type(1) > span.tbadge.tbadge--circle": {
+    "key": "d956abba95c8",
+    "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:29.697Z",
+    "id": "UIC-20261226-1009-011"
+  },
+  "tap-target-touch|/starting-five|div > div.stage-inner > div > div.playing-wrap > button.exit-link": {
+    "key": "d3bb0dbc8ab1",
+    "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:29.697Z",
+    "id": "UIC-20261226-1009-014"
+  },
+  "tap-target-touch|/starting-five|div.s5-card:nth-of-type(1) > div.s5-card-foot > div.s5-card-input > div > input": {
+    "key": "f4de3b45327d",
+    "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:29.697Z",
+    "id": "UIC-20261226-1009-015"
+  },
+  "tap-target-touch|/starting-five|main.page.game-page > div.game-grid > section.stage-col > div.stage-title > button.info-btn": {
+    "key": "928afdb4feb9",
+    "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:29.697Z",
+    "id": "UIC-20261226-1009-016"
+  },
+  "tap-target-touch|/who-are-ya|div.gf-board > div.waya-board > div.waya-photo-card > div.waya-photo-meta > button.btn.btn-secondary": {
+    "key": "f6021352cac0",
+    "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:29.697Z",
+    "id": "UIC-20261226-1009-017"
+  },
+  "tap-target-touch|/wordle|div.endseq > div.endseq-slot > div.scorepanel > div.scorepanel-actions > button.btn.btn-primary": {
+    "key": "208ceeca04f8",
+    "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:29.697Z",
+    "id": "UIC-20261226-1009-018"
+  },
+  "results|/series-winner|aside.game-aside": {
+    "key": "4e5eab787cf2",
+    "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:29.697Z",
+    "id": "UIC-20261226-1009-007"
+  },
+  "card-spill|/series-winner|div:nth-of-type(2) > div > div.mp-choice > div.mp-row > button.btn.btn-secondary": {
+    "key": "0d387bb53a6c",
+    "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:29.697Z",
+    "id": "UIC-20261226-1009-019"
+  },
+  "tap-target-touch|/series-winner|div > div > div.om-result-actions > div.om-actions > button.om-btn.om-btn--primary": {
+    "key": "c5d4d08ee139",
+    "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:29.697Z",
+    "id": "UIC-20261226-1009-020"
+  },
+  "tap-target-touch|/series-winner|div.game-grid > aside.game-aside > div.aside-card.mp-panel > div.aside-card-head > button.info-btn": {
+    "key": "32777fe5c078",
+    "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:29.697Z",
+    "id": "UIC-20261226-1009-021"
+  },
+  "tap-target-touch|/series-winner|div.modal-panel.modal-panel--wide > div.modal-head > button.modal-close": {
+    "key": "4529613d004c",
+    "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:29.697Z",
+    "id": "UIC-20261226-1009-022"
+  },
+  "tap-target-touch|/series-winner|div.stage-inner > div > div.om > div.om-stage.om-stage--results > button.om-review": {
+    "key": "9c92cd483c81",
+    "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:29.697Z",
+    "id": "UIC-20261226-1009-023"
+  },
+  "tap-target-touch|/series-winner|main.page.game-page > div.game-grid > section.stage-col > div.stage-title > button.info-btn": {
+    "key": "a98311d7d758",
+    "card": "t-20261226-ui-check-phone-nav-bar-when-logged-in",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:29.697Z",
+    "id": "UIC-20261226-1009-024"
+  },
+  "check-bug|env|games-dev-adapters-vs-main-app": {
+    "key": "f8774d78abac",
+    "card": "t-20261226-check-bug-gm-starting-five-perfect-gm",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261226-1009",
+    "at": "2026-12-26T10:27:32.254Z"
   }
 }
