@@ -6,3 +6,4 @@
 {"at":"2026-12-23T14:01:56.001Z","by":"pipeline","kind":"comment","text":"Release day (owner told 2026-12-23): when the legal dates are set for the promotion, the home-page notice and the 'What changed' text each get one sentence on Vercel page-view counting, and one that the browser also keeps the unfinished daily board and the guest streak. After the release: owner clicks Enable in Vercel and sets NEXT_PUBLIC_VERCEL_ANALYTICS=1."}
 {"at":"2026-12-23T14:07:03.524Z","by":"pipeline","kind":"claim","text":"started · owner-approved held card · rebase"}
 {"at":"2026-12-23T14:08:54.315Z","by":"pipeline","kind":"ship","text":"✅ on dev (7f78f23) — check https://nba-minigames-git-dev-stefanromanpers-5412s-projects.vercel.app","commit":"7f78f232ef0f8a51b2729242d2fbf70db33befdc","target":"dev"}
+{"at":"2026-12-26T10:11:25.635Z","by":"pipeline","kind":"comment","text":"🚀 in production"}

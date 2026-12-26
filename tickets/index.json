@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T10:11:24.104Z",
+  "updatedAt": "2026-12-26T10:11:25.635Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -569,25 +569,6 @@
       "model": "opus · medium",
       "createdAt": "2026-12-13T01:10:15.388Z",
       "updatedAt": "2026-12-23T15:16:12.696Z",
-      "doneAt": ""
-    },
-    {
-      "id": "t-20261221-marketing-vercel-web-analytics",
-      "title": "[marketing] Vercel Web Analytics (cookieless page views) with the policy line first",
-      "status": "QA",
-      "priority": "P2",
-      "category": "frontend",
-      "difficulty": "trivial",
-      "target": "dev",
-      "source": "marketing fp:[mkt-vercel-analytics] run:20261221-1758-mkt",
-      "needsOwner": false,
-      "paused": false,
-      "attempts": 0,
-      "branch": "team/marketing-vercel-web",
-      "commit": "7f78f232ef0f8a51b2729242d2fbf70db33befdc",
-      "model": "owner-approved held card · rebase",
-      "createdAt": "2026-12-21T17:59:27.146Z",
-      "updatedAt": "2026-12-23T14:08:54.315Z",
       "doneAt": ""
     },
     {
@@ -1406,6 +1387,25 @@
       "createdAt": "2026-12-25T17:44:16.331Z",
       "updatedAt": "2026-12-25T17:44:16.331Z",
       "doneAt": ""
+    },
+    {
+      "id": "t-20261221-marketing-vercel-web-analytics",
+      "title": "[marketing] Vercel Web Analytics (cookieless page views) with the policy line first",
+      "status": "Done",
+      "priority": "P2",
+      "category": "frontend",
+      "difficulty": "trivial",
+      "target": "dev",
+      "source": "marketing fp:[mkt-vercel-analytics] run:20261221-1758-mkt",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "team/marketing-vercel-web",
+      "commit": "7f78f232ef0f8a51b2729242d2fbf70db33befdc",
+      "model": "owner-approved held card · rebase",
+      "createdAt": "2026-12-21T17:59:27.146Z",
+      "updatedAt": "2026-12-26T10:11:25.635Z",
+      "doneAt": "2026-12-26T10:11:25.635Z"
     },
     {
       "id": "t-20261221-seo-rs-seo-geo-research-idea-indexnow",
