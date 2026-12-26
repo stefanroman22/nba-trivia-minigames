@@ -1,0 +1,63 @@
+"""Fill the test site's database with made-up players (docs/TEST_SITE.md).
+
+Runs in every backend build (backend/vercel.json) and does nothing unless settings.TEST_SITE is on, which
+production can never be. Safe to repeat: a player that exists is left alone, except for the password.
+"""
+import os
+from datetime import timedelta
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core.management.base import BaseCommand
+from django.db import transaction
+from django.utils import timezone
+
+from trivia.models import GameSession
+from users.consent import stamp_consent
+from users.progression_recount import recount_progression
+
+User = get_user_model()
+
+# name, number of played days, points per day. `.test` is a reserved ending: no such address can exist.
+PLAYERS = [
+    ("TestPlayerOne", 0, 0),
+    ("TestPlayerTwo", 3, 40),
+    ("TestRookie", 1, 10),
+    ("TestStarter", 12, 90),
+    ("TestAllStar", 30, 120),
+    ("TestVeryLongPlayerNameForTheLayout", 6, 60),
+]
+
+
+class Command(BaseCommand):
+    help = "Test site only: create the made-up players, their games and points."
+
+    def handle(self, *args, **opts):
+        if not settings.TEST_SITE:
+            self.stdout.write("seed_test_site: not the test site, nothing to do.")
+            return
+        password = os.environ.get("TEST_PLAYER_PASSWORD")
+        created = 0
+        for name, days, points in PLAYERS:
+            created += self._player(name, days, points, password)
+        recount_progression(User, GameSession)
+        self.stdout.write(self.style.SUCCESS(f"seed_test_site: {created} new, {len(PLAYERS)} players in all."))
+
+    @transaction.atomic
+    def _player(self, name, days, points, password):
+        user, new = User.objects.get_or_create(email=f"{name.lower()}@swishquest.test", defaults={"username": name})
+        # No password set in the environment: the account exists on the boards but nobody can log in to it.
+        user.set_password(password)
+        if new:
+            stamp_consent(user, "signup_text")
+            user.points = days * points
+        user.save()
+        if new:
+            now = timezone.now()
+            for back in range(days):
+                row = GameSession.objects.create(
+                    user=user, game="starting-five", score=points, awarded=points, duration_ms=60_000,
+                )
+                # finished_at is auto_now_add: only an update can set a day in the past.
+                GameSession.objects.filter(pk=row.pk).update(finished_at=now - timedelta(days=back))
+        return int(new)
