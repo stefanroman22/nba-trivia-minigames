@@ -15,10 +15,10 @@ Pre-flight:
   before triggering step 1, and keep the output for the report.
 - **Legal version dates.** If the promotion carries a new terms/privacy version (`TERMS_VERSION` in
   `backend/users/consent.py` differs from production's), on the day the production frontend is promoted reset
-  every date in `src/configurations/legal.ts`: `updated` and `UPDATED_ISO` to that day, `changeNotice.effective` and
-  `changeNotice.effectiveIso` to at least 15 days later, and `version` (the same value as `TERMS_VERSION` in
-  `consent.py`) to `<that day>.1`; `npm run check:legal` fails if they disagree. Promote the backend + relay no
-  earlier than `effective`, or record an owner waiver (docs/legal/OPEN_ITEMS.md).
+  the dates in `src/configurations/legal.ts`: `updated` and `UPDATED_ISO` to that day and `version` (the same value as
+  `TERMS_VERSION` in `consent.py`) to `<that day>.1`; if `changeNotice` is not null, also `noticeFromIso` to that day and
+  `effective` / `effectiveIso` to at least 15 days later. `npm run check:legal` fails if they disagree. With a `changeNotice`,
+  promote the backend + relay no earlier than `effective`, or record an owner waiver (docs/legal/OPEN_ITEMS.md).
 
 1. Trigger it (`gh workflow run dev-ci.yml --ref dev`, then `gh run list --workflow dev-ci.yml` / `gh run
    watch <id>`) or confirm the owner already ran it. `main` deploys the frontend AND the backend

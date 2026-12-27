@@ -13,6 +13,7 @@ Done: operator name, address and country are set; the Google consent screen is p
 | **Git history cleaned (done 2026-10-08).** Remaining: rotate the Google OAuth client secret (it was public) and ask GitHub Support to purge cached views and old PR refs | Audit finding C2; see HISTORY-CLEANUP-2026-10-08.md for the exact steps and the request text | Google Cloud Console, Vercel env `CLIENT_SECRET`, GitHub Support |
 | **NBA assets** (logos, headshots, the scraping workaround) | Audit finding C5; the most likely takedown | Section D.1 |
 | **Dedicated privacy mailbox** instead of the personal Gmail (kept for now by choice). Higher priority once ads are on: ad-related requests would land in a personal Gmail | Public and permanent | `contactEmail` in `legal.ts` |
+| **Terms/Privacy version 2026-12-27.1: the game events are withdrawn.** Owner, 2026-12-27: "let's remove it for now - will put it when it's closer to actually change". Nothing applies on 10 January 2027 and there is no home-page notice: the version only removes a planned collection, so it is not a significant change. Accounts created on or after 2026-12-26 accepted 2026-12-26.1, which promised to collect more than this one, so they need nothing. Set the dates to the promotion day | A version may not announce a collection that is not planned | `src/configurations/legal.ts`, `backend/users/consent.py TERMS_VERSION` |
 | **Terms/Privacy version 2026-12-26.1, promoted 2026-12-26 with an owner waiver.** It announces the game events (none collected before `effective`). The dates are the promotion day (effective 10 January 2027, 15 days later; the home-page notice shows until then). Because `main` deploys the backend with the frontend, the backend and relay changes apply from 2026-12-26, before `effective`. Waiver: the owner approved exactly this on 2026-12-26 in the session ("Approve and go live"). | Terms section 12 promises existing accounts the change applies from `effective` | `src/configurations/legal.ts`, `backend/users/consent.py TERMS_VERSION` |
 | **Terms/Privacy version 2026-10-29.1, promoted 2026-10-29 with an owner waiver.** It carries the ads text (ads still off) and the NBA headshots from cdn.nba.com. The dates are the promotion day (effective 12 November 2026, 14 days later; no home-page notice before launch, see the notice-mechanism row below). Because `main` deploys the backend with the frontend, the backend applies the new version from 2026-10-29, before `effective`. Waiver: the owner instructed the promotion on 2026-10-29 in the session ("push everything"). | Terms section 12 promises existing accounts the change applies from `effective` | `src/configurations/legal.ts`, `backend/users/consent.py TERMS_VERSION` |
 | **Terms/Privacy version 2026-10-20.1, promoted 2026-10-20 with an owner waiver.** The dates are the promotion day (effective 3 November 2026; the home-page notice was removed before launch, see the notice-mechanism row below). Because `main` deploys the backend with the frontend, the backend and relay changes apply from 2026-10-20, before `effective`. Waiver: the owner instructed the promotion on 2026-10-20 in the session ("promote to production"); production had 4 accounts. | Terms section 12 promises existing accounts the change applies from `effective` | `src/configurations/legal.ts`, `backend/users/consent.py TERMS_VERSION` |
@@ -41,15 +42,21 @@ rows is done.
 
 ## A3. Before game events are collected
 
-The Privacy Policy (version 2026-12-26.1) and row 18 of RECORD_OF_PROCESSING.md describe the game events; the table, the
-endpoint and the client are not built (`mkt-events-backend`, `mkt-events-client`). Nothing may be collected before
-`LEGAL.changeNotice.effective`, nor before every row here is done.
+Postponed by the owner on 2026-12-27 and taken out of the Privacy Policy (it was announced in version 2026-12-26.1). Row 18
+of RECORD_OF_PROCESSING.md keeps the plan; the table, the endpoint and the client are not built (`mkt-events-backend`,
+`mkt-events-client`). Nothing may be collected before the policy text is back ([GAME_EVENTS_TEXT.md](GAME_EVENTS_TEXT.md)),
+**a new home-page notice has been up for at least 14 days** (the days shown in December 2026 do not count), and every row
+here is done.
 
 | Item | Why | Where |
 |---|---|---|
 | **Hard precondition: events in the data export, and deleted or unlinked with the account.** To be built by `mkt-events-backend`, whose ticket does not say so today. **Open owner decision:** delete the account's events, or keep them without the account ID; unlinking must also deal with the per-tab code (`sid`), which still groups the events of one visit | Privacy section 8 says Download my data gives everything we hold, and that Delete account works straight away; GDPR Arts 15, 17, 20 | `backend/users/account_data.py` |
 | **`page_landed.path` is one of a fixed list**, never a URL or a path as typed | The policy says we never keep the web address; the ticket lists no fixed values yet | `mkt-events-backend` |
 | **DPIA for the game events: owner/lawyer to confirm** | The screening states the facts but not the conclusion: ANSPDCP Decision 174/2018 Art 1(1)(d) names automated monitoring of minors' behaviour, and guests can be any age | RECORD_OF_PROCESSING.md section 4; section D.12 |
+
+**Page views counted by Vercel** (row 19) are described in the policy but off. The owner approved them on 2026-12-23 to share
+the game events' notice; that notice never named them and is gone, and the policy before 2026-12-26 said "There are no
+third-party analytics". So give them their own 14-day notice (RUNBOOKS F) before setting `NEXT_PUBLIC_VERCEL_ANALYTICS`.
 
 ## B. Decisions that are yours
 
@@ -92,7 +99,7 @@ endpoint and the client are not built (`mkt-events-backend`, `mkt-events-client`
 | Item | Risk it addresses |
 |---|---|
 | Existing accounts (created before the consent step) have no consent record and no age check; also needed for the 14-day change notice. Show the Terms and an age prompt on next sign-in and store acceptance | Pre-existing users are not covered by a recorded agreement |
-| Notice mechanism for changes to Terms/Privacy: the home-page banner exists again since 2026-12-22 (`src/components/LegalChangeNotice.tsx`; the first one was removed on 2026-10-20, before launch). It shows between the dates in `LEGAL.changeNotice`; for each significant change rewrite its text, reset the dates and promote it at least 15 days before the change applies (RUNBOOKS F) | Terms section 12 |
+| Notice mechanism for changes to Terms/Privacy: the home-page banner exists again since 2026-12-22 (`src/components/LegalChangeNotice.tsx`; the first one was removed on 2026-10-20, before launch). It shows while `LEGAL.changeNotice` is set (null since 2026-12-27); for each significant change fill it in and promote it at least 15 days before the change applies (RUNBOOKS F) | Terms section 12 |
 | In-product "Report" button for players, names, photos | DSA notice-and-action is email-only today |
 | Email sending (verification, password reset, notices) | No password reset, no email change, no email verification today; also enables inactive-account warnings |
 | "Log out everywhere" and change-password | Account security basics |

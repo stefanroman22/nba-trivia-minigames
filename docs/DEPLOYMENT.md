@@ -179,7 +179,7 @@ VITE_SOCKET_URL=https://nba-multiplayer-production.up.railway.app   # set in .en
 Both ads variables are read at build time (the footer and `<head>` are final on the server), so changing them needs a
 redeploy. Keep them unset in production until launch: the Privacy Policy describes ads as "not live yet" (docs/legal/OPEN_ITEMS.md "Before ads go live").
 `NEXT_PUBLIC_VERCEL_ANALYTICS` is also read at build time, so setting or removing it takes effect only after a redeploy.
-Set it only after the Privacy Policy text about page views is live and Web Analytics is enabled on the frontend project.
+Set it only after a home-page notice about page views has been up for 14 days (docs/legal/OPEN_ITEMS.md A3) and Web Analytics is enabled on the frontend project.
 It is free on the Hobby plan, which pauses collection at its monthly cap instead of charging; a paid plan or add-on is an
 owner money decision.
 The `VITE_*` names predate the Next.js migration and are kept on purpose: `next.config.ts`
