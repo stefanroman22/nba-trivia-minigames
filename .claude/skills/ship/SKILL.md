@@ -77,9 +77,18 @@ Model text and `<ticketId>` as in the Target = dev procedure.
    docs/security/README.md): `git -C <worktree> push origin HEAD:refs/heads/security-gate/<slug>` (a stale remote one from
    an earlier attempt: `git push origin --delete security-gate/<slug>` first; never force), then
    `node scripts/security/wait-status.mjs <SHA>` (up to 60 min; security.yml scans the diff against `main`; no auto-fix
-   on a gate branch). Exit 0 → step 7. Exit 1 → `git push origin --delete security-gate/<slug>` and
+   on a gate branch). Exit 0 → the release gate below. Exit 1 → `git push origin --delete security-gate/<slug>` and
    `SHIP-FAIL security gate: <its output line>` (the gate already commented the findings on the card, so the next attempt
    has them). Exit 3 → the same with `SHIP-FAIL security gate timed out`.
+   Release gate: the same push started it (`release-gate.yml`: login, profile, every game and online play on `<SHA>`,
+   docs/testers/README.md). First `git -C <worktree> cat-file -e <SHA>:.github/workflows/release-gate.yml`; missing (the
+   gate is not on `main` yet) → delete the gate branch and `SHIP-FAIL release gate is not on main yet: promote dev first`.
+   Then `node scripts/security/wait-status.mjs <SHA> --context release-gate/functional --timeout-min 40`. Exit 0 → step 7.
+   Exit 1 → `git push origin --delete security-gate/<slug>` and `SHIP-FAIL release gate: <its description>`. Exit 3 → the
+   same with `SHIP-FAIL release gate timed out`. Never push `main` without both.
+   **[CLOUD]** when the script cannot reach GitHub: poll
+   `gh api repos/stefanroman22/nba-trivia-minigames/commits/<SHA>/statuses --jq '[.[] | select(.context == "release-gate/functional")][0] | "\(.state) \(.description)"'`
+   once a minute with the same limit; only `success` is a pass.
 7. `git -C <worktree> push origin HEAD:main`, then `git push origin --delete security-gate/<slug>`. Rejected (main moved)
    → repeat steps 2–5 **once**, re-run steps 6 and 6b with the new `<SHA>`, push again; rejected again →
    `SHIP-FAIL main moved twice during ship`.
@@ -123,6 +132,7 @@ after the production frontend of the commit, then `railway up`, a /health check 
    `git push origin --delete team/<slug>` first; never force).
 2. `gh pr create --base main --head team/<slug> --title "<type>: <task title>" --body "Check ticket: <ticket id>
    relay change: merge this PR with a merge commit (not squash/rebase); the merge deploys the relay by itself (relay-deploy.yml). A squash or rebase rewrites the SHA: then set the card Done by hand."` → `<url>`.
+   The PR runs the `Release gate` check on this branch's relay and shows the result.
    Do NOT merge it. **[CLOUD]** without a working `gh`: skip the PR, keep the same bookkeeping (step 3: `ship-card ... --target main --branch team/<slug>`, no `--pr`), then `board.mjs comment <ticketId> "open the PR to main from team/<slug> by hand (merge commit); the merge deploys the relay"` followed by `set-props --needs-human` (it opens his inbox item with that comment as the reason), and end with `SHIPPED-PR <branch>` instead of `<url>`.
 3. `node scripts/board.mjs ship-card <ticketId> --commit <SHA> --branch team/<slug> --target main --pr <url> --model "<model text>"`
    (status QA with the PR's head SHA: `main-sync` marks the card Done once the owner merges the PR; its

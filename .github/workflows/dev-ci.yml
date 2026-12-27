@@ -8,15 +8,32 @@ name: Dev CI and Promote
 # docs/team/PIPELINE.md §17) and passes the commit it checked as `auto_sha`.
 # One uncleared commit on dev (a session PR, a change to an owner-only
 # surface) keeps everything on dev until the owner promotes by hand.
+#
+# A promotion goes: lint + gitleaks → promotion PR → security gate → release gate → push to main. The release gate
+# (release-gate-run.yml, docs/testers/README.md "Release gate") plays login, the profile, every game and online play on
+# exactly the commit the security gate scanned; without its pass nothing is pushed, main stays as it is and the owner
+# gets one inbox item. Only the owner can leave it out, by hand, with a reason (skip_functional_gate): that goes in the
+# run record, and auto-promote.yml never sets it.
+#
+# Test of the gate: a push to a branch `ci-test/release-gate**` runs lint, gitleaks and the same gate on that commit,
+# then only prints whether a promotion would go on. Every job that can write anywhere needs a dispatch.
 on:
   push:
-    branches: [dev]
+    branches: [dev, "ci-test/release-gate**"]
   pull_request:
     branches: [dev]
   workflow_dispatch:
     inputs:
       auto_sha:
         description: "Set only by auto-promote.yml: the dev commit the owner gate cleared. Leave empty to promote by hand."
+        required: false
+        default: ""
+      skip_functional_gate:
+        description: "Emergency, owner only: promote without the release gate (login, games, profile, online play). Needs a reason."
+        type: boolean
+        default: false
+      skip_reason:
+        description: "Why the release gate is skipped (written to the run record, public)"
         required: false
         default: ""
 
@@ -43,6 +60,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      # what guards the promotion below: its condition, the skip, the push to main, and the release gate's own rules
+      - run: node --test scripts/release-gate/*.test.mjs
 
   security:
     name: Secret scan (gitleaks)
@@ -66,7 +85,7 @@ jobs:
   # IX failures fail the job; on-page (OP) results are warnings in the job summary. Not a promotion prerequisite.
   seo-pages:
     name: SEO built-page check
-    if: github.event_name != 'workflow_dispatch'
+    if: github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/ci-test/')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -195,10 +214,143 @@ jobs:
       statuses: write
       pull-requests: write
 
+  # Login, staying signed in, the profile, every game and online play, on the commit the security gate scanned (which may
+  # hold its auto-fix). Read-only; gate-report below writes what came out of it.
+  functional-gate:
+    name: Release gate (dev → main)
+    needs: security-gate
+    if: github.event_name == 'workflow_dispatch' && needs.security-gate.outputs.result == 'pass' && !inputs.skip_functional_gate
+    uses: ./.github/workflows/release-gate-run.yml
+    with:
+      sha: ${{ needs.security-gate.outputs.sha }}
+    permissions:
+      contents: read
+
+  # The status on the tested commit, one run record, and one inbox item when the release is blocked, also when the gate
+  # broke halfway. The promotion needs this job, so a pass whose status could not be posted does not go on. The run record
+  # and the inbox item are best effort: the board being unreachable is a warning in the log, never a red job.
+  gate-report:
+    name: Release gate report
+    needs: [security-gate, functional-gate]
+    if: github.event_name == 'workflow_dispatch' && !cancelled() && needs.functional-gate.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # the board (branch team-state) only
+      statuses: write
+    env:
+      SHA: ${{ needs.security-gate.outputs.sha }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Status release-gate/functional
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ needs.functional-gate.result == 'success' && needs.functional-gate.outputs.result == 'pass' && 'success' || 'failure' }}
+          DESC: ${{ needs.functional-gate.outputs.description || 'the gate did not finish' }}
+        run: |
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state="$STATE" -f context=release-gate/functional \
+            -f description="$DESC" -f target_url="$RUN_URL" >/dev/null
+          echo "$STATE: $DESC"
+      - uses: actions/checkout@v5
+        if: ${{ !cancelled() }}
+        with:
+          ref: ${{ needs.security-gate.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        if: ${{ !cancelled() }}
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        if: ${{ !cancelled() }}
+        continue-on-error: true # none: the gate broke before its verdict, and the report says so
+        with:
+          name: release-gate-verdict
+          path: ${{ runner.temp }}/verdict
+      - name: Run record, and an inbox item for a blocked release
+        if: ${{ !cancelled() }}
+        env:
+          TEAM_STATE_TOKEN: ${{ github.token }}
+        run: node scripts/release-gate/run.mjs report --verdict "$RUNNER_TEMP/verdict/verdict.json" --sha "$SHA" --run-url "$RUN_URL"
+
+  # The way around the gate: the owner, by hand, with a reason, on the record. Anything else fails here, and the
+  # promotion with it. The record is not best effort here: the last step reads it back from the board and fails without it.
+  gate-skip:
+    name: Release gate skipped by the owner
+    needs: security-gate
+    if: github.event_name == 'workflow_dispatch' && needs.security-gate.outputs.result == 'pass' && inputs.skip_functional_gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # the run record (branch team-state) only
+    outputs:
+      skipped: ${{ steps.allowed.outputs.skipped }}
+    steps:
+      - name: Only the owner, with a reason
+        id: allowed
+        env:
+          ACTOR: ${{ github.actor }}
+          TRIGGERED_BY: ${{ github.triggering_actor }}
+          OWNER: ${{ github.repository_owner }}
+          AUTO_SHA: ${{ inputs.auto_sha }}
+          REASON: ${{ inputs.skip_reason }}
+        run: |
+          set -euo pipefail
+          no() { echo "::error::$1"; exit 1; }
+          [ -z "$AUTO_SHA" ] || no "an automatic promotion never skips the release gate"
+          { [ "$ACTOR" = "$OWNER" ] && [ "$TRIGGERED_BY" = "$OWNER" ]; } || no "only $OWNER can skip the release gate"
+          reason=$(printf '%s' "$REASON" | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//')
+          [ "${#reason}" -ge 10 ] || no "skipping the release gate needs a reason (skip_reason, at least 10 characters)"
+          { echo "## Release gate: skipped"; echo; echo "By $ACTOR. Reason: $reason"; } >> "$GITHUB_STEP_SUMMARY"
+          echo "skipped=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.security-gate.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Run record
+        env:
+          TEAM_STATE_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.security-gate.outputs.sha }}
+          ACTOR: ${{ github.actor }}
+          REASON: ${{ inputs.skip_reason }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/release-gate/run.mjs report --skipped --sha "$SHA" --actor "$ACTOR" --reason "$REASON" --run-url "$RUN_URL"
+
+  # The gate's own test (ci-test/release-gate**): the same call as a promotion, on the pushed commit, with nothing after
+  # it that can push, promote or write.
+  functional-gate-test:
+    name: Release gate (test)
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/ci-test/release-gate')
+    uses: ./.github/workflows/release-gate-run.yml
+    with:
+      sha: ${{ github.sha }}
+      mode: test
+    permissions:
+      contents: read
+
+  promote-dry:
+    name: Promotion (test, prints only)
+    needs: functional-gate-test
+    if: github.event_name == 'push' && needs.functional-gate-test.outputs.result == 'pass'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - run: echo "The release gate passed. In a promotion main would be pushed now; this is a test, nothing is."
+
+  # `!cancelled()` replaces the implicit success(), which a skipped need (one of gate-report and gate-skip always is)
+  # would turn false; so every need is checked by name, and one that is neither `success` nor an allowed skip blocks.
   promote:
     name: Promote dev to main
-    needs: [lint, security, security-gate]
-    if: github.event_name == 'workflow_dispatch' && needs.security-gate.outputs.result == 'pass'
+    needs: [lint, security, security-gate, functional-gate, gate-report, gate-skip]
+    if: >-
+      github.event_name == 'workflow_dispatch' && !cancelled() &&
+      needs.lint.result == 'success' && needs.security.result == 'success' &&
+      needs.security-gate.result == 'success' && needs.security-gate.outputs.result == 'pass' &&
+      ((needs.functional-gate.result == 'success' && needs.functional-gate.outputs.result == 'pass' && needs.gate-report.result == 'success') ||
+      (needs.gate-skip.result == 'success' && needs.gate-skip.outputs.skipped == 'true'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -216,17 +368,19 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-      # The promotion PR is opened with GITHUB_TOKEN, so security.yml's own pull_request run for it waits for an
-      # approval nobody gives and turns into a failure once the PR closes. The gate above already scanned this
-      # promotion (workflow_call), so the waiting run is deleted while it can still be told apart. Never blocking.
-      - name: Drop the promotion PR's unapproved Security run
+      # The promotion PR is opened with GITHUB_TOKEN, so the pull_request runs of security.yml and release-gate.yml for it
+      # wait for an approval nobody gives and turn into a failure once the PR closes. The gates above already covered this
+      # promotion (workflow_call), so the waiting runs are deleted while they can still be told apart. Never blocking.
+      - name: Drop the promotion PR's unapproved gate runs
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/security.yml/runs?event=pull_request&branch=dev&status=action_required" \
-            --jq '.workflow_runs[].id' | while read -r id; do
-            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/runs/$id" && echo "deleted run $id" || echo "could not delete run $id"
-          done || true
+          for wf in security.yml release-gate.yml; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$wf/runs?event=pull_request&branch=dev&status=action_required" \
+              --jq '.workflow_runs[].id' | while read -r id; do
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/runs/$id" && echo "deleted run $id" || echo "could not delete run $id"
+            done || true
+          done
       # An automatic promotion (auto-promote.yml) may push only the commit the owner gate cleared. Between that check
       # and this step dev can move (a PR merged in a session with the owner, a security auto-fix by the gate above):
       # then nothing is pushed and the owner promotes by hand. The gate is run once more here, with main's own copy of
@@ -256,6 +410,7 @@ jobs:
       - name: Merge dev into main and push
         env:
           SCANNED: ${{ needs.security-gate.outputs.sha }}
+          TESTED: ${{ needs.functional-gate.outputs.result }} # empty when the owner skipped the release gate
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -267,11 +422,20 @@ jobs:
           else
             echo "Fast-forward not possible; creating a merge commit."
             git merge --no-ff "$SCANNED" -m "Auto-merge dev into main [skip ci]"
+            # main holds something dev does not (a hotfix not merged back): the merge is not what the release gate tested
+            if [ "$TESTED" = pass ] && ! git diff --quiet "$SCANNED" HEAD; then
+              echo "::error::main has changes dev lacks, so what would go live is not the commit the release gate tested. Merge main into dev, then promote again."
+              exit 1
+            fi
             # main requires security/pr-scan on the pushed commit; the merge adds nothing the gate did not scan
             tmp="promote/$(git rev-parse --short HEAD)"
             git push origin "HEAD:refs/heads/$tmp"
             gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$(git rev-parse HEAD)" -f state=success \
               -f context=security/pr-scan -f description="promotion merge of scanned ${SCANNED:0:7}" >/dev/null
+            if [ "$TESTED" = pass ]; then
+              gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$(git rev-parse HEAD)" -f state=success \
+                -f context=release-gate/functional -f description="same files as tested ${SCANNED:0:7}" >/dev/null
+            fi
           fi
           git push origin main
           [ -n "${tmp:-}" ] && git push origin --delete "$tmp" || true

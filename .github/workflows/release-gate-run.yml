@@ -1,0 +1,158 @@
+name: Release gate (run)
+# The release gate itself (docs/testers/README.md "Release gate", scripts/release-gate/run.mjs): login, staying signed in,
+# every game, the profile and online play, tested on a production build of exactly one commit. What runs, in which parallel
+# jobs, with which limits: scripts/release-gate/lib/selection.mjs, never here.
+#
+# Called by release-gate.yml (hotfixes and PRs to main) and dev-ci.yml (a promotion, and its test on ci-test/release-gate**).
+# It reads the commit and answers; it can change nothing: its token is read-only, it uses no secret, and the app under
+# test has its own sqlite, relay and users. Whoever calls it posts the status, writes to the board or promotes. (GitHub
+# also refuses a called workflow that asks for more than its caller grants, so a write permission here would break
+# the test call.)
+#
+# It fails closed: `result` is `pass` only when every job reported every check as passed on that commit; the run is red
+# otherwise. A job that crashed can be run again with "Re-run failed jobs".
+# The repo is public: logs show check ids only; the artifacts are the results and digests, no screenshots, 7 days.
+on:
+  workflow_call:
+    inputs:
+      sha:
+        description: "the full commit id to test"
+        type: string
+        required: true
+      mode:
+        description: "release, or test (a test never writes to the board)"
+        type: string
+        default: release
+    outputs:
+      result:
+        description: "pass | fail; empty when the gate did not finish, which is not a pass"
+        value: ${{ jobs.verdict.outputs.result }}
+      description:
+        value: ${{ jobs.verdict.outputs.description }}
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - id: matrix
+        run: node scripts/release-gate/run.mjs matrix
+
+  checks:
+    name: ${{ matrix.title }}
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ matrix.timeoutMin }}
+    strategy:
+      fail-fast: false # one blocked job must not hide what the others found
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    services:
+      # Only for a job that asks for one (`postgres` in the selection): an empty image starts nothing.
+      postgres:
+        image: ${{ matrix.postgres }}
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust # a throwaway database on the runner, gone with the job
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install (app, relay, Django venv, Chromium)
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npm ci --prefix multiplayer_server --no-audit --no-fund
+          python -m venv backend/.venv
+          backend/.venv/bin/pip install -q --upgrade pip
+          backend/.venv/bin/pip install -q -r backend/requirements.txt
+          node node_modules/playwright-core/cli.js install --with-deps chromium
+      - name: Checks (scripts/release-gate/run.mjs job)
+        env:
+          JOB: ${{ matrix.id }}
+          GATE_DATABASE_URL: ${{ matrix.postgres && 'postgres://postgres@localhost:5432/postgres' || '' }}
+        run: node scripts/release-gate/run.mjs job "$JOB" --home "$RUNNER_TEMP/gate"
+      # always(), here and below: a job that ran out of time counts as cancelled, and its file names what had failed by then.
+      - name: The job's result
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-${{ matrix.id }}
+          path: ${{ runner.temp }}/gate/gate-${{ matrix.id }}.json
+          retention-days: 7
+          if-no-files-found: warn # no file: the verdict blocks the release
+          overwrite: true # "Re-run failed jobs" replaces it
+      - name: Logs and digests (7 days; no screenshots)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-gate-logs-${{ matrix.id }}-${{ github.run_attempt }}
+          retention-days: 7
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/gate/logs/gate-*.log
+            ${{ runner.temp }}/gate/runs/*/digest.md
+
+  verdict:
+    name: Verdict
+    needs: [plan, checks]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      result: ${{ steps.verdict.outputs.result }}
+      description: ${{ steps.verdict.outputs.description }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        continue-on-error: true # nothing to download = no job reported: the verdict says so
+        with:
+          pattern: gate-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/gate-results
+      - id: verdict
+        env:
+          SHA: ${{ inputs.sha }}
+          MODE: ${{ inputs.mode }}
+          JOBS_RESULT: ${{ needs.checks.result }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/gate-results"
+          node scripts/release-gate/run.mjs verdict --dir "$RUNNER_TEMP/gate-results" --sha "$SHA" --mode "$MODE" --jobs-result "$JOBS_RESULT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-gate-verdict
+          path: ${{ runner.temp }}/gate-results/verdict.json
+          retention-days: 7
+          overwrite: true
+      - name: Red unless it passed
+        env:
+          RESULT: ${{ steps.verdict.outputs.result }}
+        run: '[ "$RESULT" = pass ] || { echo "::error::the release gate blocks this commit (see the summary)"; exit 1; }'
