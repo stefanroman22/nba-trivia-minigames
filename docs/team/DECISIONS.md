@@ -1604,3 +1604,10 @@ Context: new ui-check MP-* and LC-ROOMS checks only; they drive the relay but mo
 Weighed: needsDesignRound false vs true (multi-area: backend test tooling plus multiplayer).
 Decision: false; areas multiplayer only, standard, risk low, opus, sonnet plan. The card numbers its gaps and follows existing spec patterns.
 Consequences: test-only checker work is one area; a needed product or relay change is its own ticket.
+
+## 2026-12-27 — Test players exist only on the test site (owner)
+Context: a finished card played a daily match on production with two hidden accounts.
+Decision: dropped. The seeded players of the test site do login, solo and online checks there, with a rare sign-up that
+is deleted. The game server runs as a free Vercel project (`relay-test`). Alternatives: Render free (sleeps, a new
+account) and a second Railway service (can cost money).
+Consequences: no check proves a full match on production; live keeps the read-only probes.

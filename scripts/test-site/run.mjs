@@ -58,9 +58,11 @@ export function targets(o, live = prodEnv(ROOT)) {
 
 async function vercel(p) {
   const { VERCEL_TOKEN: token, VERCEL_ORG_ID: team } = process.env;
-  if (!token || !team) throw new Error('VERCEL_TOKEN and VERCEL_ORG_ID are needed');
-  const res = await fetch(`https://api.vercel.com${p}${p.includes('?') ? '&' : '?'}teamId=${team}`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20_000) });
-  if (!res.ok) throw new Error(`Vercel answered ${res.status} to ${p.split('?')[0]}`);
+  if (!token) throw new Error('VERCEL_TOKEN is needed');
+  const url = new URL(p, 'https://api.vercel.com');
+  if (team?.startsWith('team_')) url.searchParams.set('teamId', team); // a personal account id is not a team
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20_000) });
+  if (!res.ok) throw new Error(`Vercel answered ${res.status} to ${url.pathname} (${url.searchParams.has('teamId') ? 'as the team' : 'as the account of the token'})`);
   return res.json();
 }
 

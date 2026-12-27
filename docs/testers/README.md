@@ -2,7 +2,7 @@
 
 The automated testers of nba-minigames: what checks the app on a schedule, what it costs, how a failure becomes a card
 and how the fix is re-checked. The checks themselves are Logic Check (`docs/logic-check/README.md`) and UI check
-(`docs/ui-check/README.md`); the testers add one check of their own (the live match check, below) and otherwise pick and
+(`docs/ui-check/README.md`); the testers add one check of their own (the test-site checks, below) and otherwise pick and
 schedule those. The same checks also stand between a commit and production: see "Release gate".
 
 ## What runs when
@@ -14,7 +14,7 @@ schedule those. The same checks also stand between a commit and production: see 
 | Security scan | `security.yml` (weekly job) → `scripts/security/run.mjs` | Friday 12:00 Europe/Amsterdam | Fri 11:05, backup Fri 15:35 | `docs/security/README.md` |
 | Checks side by side | `checks-parallel.yml` → `scripts/check-parallel/run.mjs` | none (a push to `dev`, or by hand) | none | every Logic and UI check at once, or what a change can touch: `PARALLEL_CHECKS.md` |
 | Live probes | `logic-live.yml` | none (no period) | every 6 h | the read-only `LC-LIVE-` checks against production |
-| **Live match check** | `live-match.yml` → `scripts/live-match/run.mjs` | none (no period) | 05:23, and after every release and relay deploy | two hidden test players play one match on production (below) |
+| **Test-site checks** | `test-site.yml` → `scripts/test-site/run.mjs` | none (no period) | Mon 05:41, and after every push to `dev` | the made-up test players log in, play alone and play each other online on the test site (below) |
 
 **Once per period, whenever the trigger arrives.** GitHub fires this repo's crons 3-23 h late and sometimes not at
 all, so no job has a start-time window any more (the old one skipped every late trigger). Each scheduled job has a
@@ -43,7 +43,7 @@ the job also opens an inbox item (named below).
 |---|---|---|---|
 | `testers` / `smoke-daily` | `smoke-daily.yml` | "The daily smoke test passed every basic check on the live code (…)." | never |
 | `testers` / `release-gate` | `dev-ci.yml` (each promotion) | "The release gate passed <commit>: login, profile, every game and online play work (…)."; `skipped` with the reason when the owner promoted without it | a blocked release (one item per commit) |
-| `testers` / `live-match` | `live-match.yml` (daily, and after a release or relay deploy) | "Two test players signed in and played a match on the live site." | two failures in a row (one item, closed by the next pass) |
+| `testers` / `test-site` | `test-site.yml` (each push to `dev`, and Mondays) | "On the test site the test players could log in and play alone, play each other online." | a check that failed twice (one item, closed by the next pass) |
 | `checks` / `checks-weekly` | `checks-weekly.yml` (or the PC task) | "The weekly checks ran on the live code and found no new problem." | never |
 | `checks` / `logic-live` | `logic-live.yml` (4 a day) | the live probes passed, or which checks failed and whether a ticket was filed | never |
 | `security` / `security-weekly` | `security.yml` | "The weekly security scan found nothing new, …" | a leaked credential (only the owner can revoke it) |
@@ -132,52 +132,37 @@ creates a deployment in both projects, and those count against the daily limit. 
 `"git": { "deploymentEnabled": false }` in `vercel.json` and `backend/vercel.json` creates none: push such a throwaway commit,
 never the task branch itself, and never merge it. Delete the branch afterwards. Never dispatch `dev-ci.yml` to test: that is a real promotion.
 
-## The live match check
+## The test-site checks
 
-`MP-LIVE-01` (`scripts/ui-check/specs/live/match.spec.mjs`), the only check that writes to production. The site, the API
-and the relay are deployed separately; every other check tests them together only on a local copy, or reads one of them.
+`TS-*` (`scripts/ui-check/specs/test-site/site.spec.mjs`). Test players exist only on the test site (`docs/TEST_SITE.md`):
+**never in the production database or on swishquest.com** (owner, 2026-12-27). The run refuses production addresses, and
+its browser blocks every request to them.
 
-**What it proves.** Two players, one on a desktop and one on a phone screen, sign in on the real form, stay signed in
-after a reload, connect to the relay, meet in a private room with its code, play one round of Series Winner, both see
-the right result, and start a second game. One leaves it halfway and the other is told so. Both sign out.
+| Check | What it proves |
+|---|---|
+| TS-SOLO-01 | TestPlayerOne logs in on the form, plays a game alone to the end, the score is saved, logs out |
+| TS-ONLINE-01 | TestPlayerOne and TestPlayerTwo log in on two screens, meet in a private room, finish a match, start a second one that one of them leaves halfway |
+| TS-SIGNUP-01 | A `SignupCheck…` player signs up, logs out, logs in again, and is deleted. Only on Mondays, by hand, or when a push changed the account code |
 
-**What it does not prove.** A random 1v1 match is tested only on the local copy (`MP-MATCH-01` in the weekly checks,
-`MP-RESULT-01` in the daily smoke): on production the opponent could be a real player. Other games, points, and how the
-screens look are the other checks' work.
+**What is real.** The deployed test backend, its Postgres, and the deployed test game server. The site itself is built
+from the same commit on the runner: `dev.swishquest.com` asks for the owner's Vercel login.
 
-**When.** Every day; after a promotion (the promote job starts "Logic live probes" once the new version is live, and this
-listens to that run, so starting the probes by hand starts it too); after a direct merge or hotfix to main (it waits up
-to 10 minutes for the site of that commit, else records `skipped`); after every completed relay deploy, a failed one too; and with "Run
-workflow". A release with a relay deploy still in progress is left to the run after that deploy.
+**What it does not prove.** Anything about production: its settings, database and game server. There, only the read-only
+live probes look (`logic-live.yml`: no user, no write), so a full match on live is not proven by any check. Random
+matchmaking and every other game run on a private copy in the release gate.
 
-**What the owner sees.** Nothing when it passes, or when it fails once and then passes: it retries once in a fresh browser. Two
-failures open one inbox item that names the step, the release and how to go back. While it is open no second one is
-added, and the next pass closes it. When the job cannot open the two accounts, nothing was checked: that opens the same
-one item, with that reason. The run page keeps the result and one screenshot per player for 7 days.
+**Clean-up.** Each deploy of the test backend (`seed_test_site`) puts TestPlayerOne back to 0 points and deletes any
+`SignupCheck…` account a broken run left behind.
 
-**The two players.** `LiveCheckA` and `LiveCheckB` (`CustomUser.is_test`). They are on no leaderboard, in no rank, count or
-statistic, and friend search does not find them; the relay refuses them a random match, so they never meet a real
-player. The backend stores no game session, activity day, guess or seen question for them, and nobody can sign up with
-their email domain. The check loads no ads and no page-view counter. `manage.py live_test_accounts open` creates them on
-first use and gives both a random password, `lock` makes the passwords unusable and ends their sessions; the workflow
-always locks. Only those two steps have the database secrets: the browser step has none.
-
-**First run in production.** Nothing has to be run by hand. The backend's Vercel `DATABASE_URL` is set for production
-only and `backend/vercel.json`'s `buildCommand` runs `migrate`, so the production build of the promotion adds the
-`is_test` column before the new code serves; a dev build does not touch the production database. The check then starts
-by itself after that promotion and creates the two accounts.
-
-By hand it runs only against a local copy (Django, relay and site on localhost; a run on any other address needs
-`LIVE_MATCH_PRODUCTION=1`, which only the workflow sets):
+**By hand.** "Run workflow" (once the file is on `main`), or:
 
 ```bash
-cd backend && python manage.py live_test_accounts open --out <file outside the repo>
-LIVE_MATCH_ACCOUNTS=<that file> node scripts/live-match/run.mjs --no-notify \
-  --url http://localhost:5273 --api http://localhost:8100 --relay http://localhost:4100
-npm run test:live-match                                     # the unit tests
+TEST_PLAYER_PASSWORD=<from Vercel, backend-test> node scripts/test-site/run.mjs --signup --no-notify
+npm run test:test-site                                      # the unit tests
 ```
 
-`scripts/ui-check/fixtures/stub-relay.mjs` stands in for a relay that does not understand the site's messages.
+Against a local copy, add `--api http://localhost:8000 --relay http://localhost:4000` (Django with `TEST_SITE=True`,
+seeded). A failure on GitHub keeps the result and masked screenshots for 7 days.
 
 ## What it costs
 

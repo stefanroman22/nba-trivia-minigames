@@ -13,6 +13,8 @@ Pre-flight:
 - **One-off tasks, before-part.** Read `docs/team/NEXT_PROMOTION.md` now; run any "before promoting" command on its
   lines (e.g. the migrations diff `git fetch origin && git diff --name-only origin/main origin/dev -- '*/migrations/*.py'`)
   before triggering step 1, and keep the output for the report.
+- **Test site green.** The latest `Test site` run on `dev` (`test-site.yml`, docs/testers/README.md) must have passed on the
+  commit to be promoted. Red: fix it on `dev` first.
 - **Legal version dates.** If the promotion carries a new terms/privacy version (`TERMS_VERSION` in
   `backend/users/consent.py` differs from production's), on the day the production frontend is promoted reset
   every date in `src/configurations/legal.ts`: `updated` and `UPDATED_ISO` to that day, `changeNotice.effective` and
