@@ -1,0 +1,144 @@
+{
+  "checker": "ui",
+  "runId": "20261227-0700",
+  "mode": "prod",
+  "ref": "main",
+  "head": "843345ef8a8208b4cc4e8b5387e67821b44e450f",
+  "source": "ui-check fp:282dce38b560 ids:UIC-20261227-0700-001 run:20261227-0700",
+  "generatedAt": "2026-12-27T09:01:22.196Z",
+  "findings": [
+    {
+      "category": "visual",
+      "owner": "frontend",
+      "suite": "account",
+      "rule": "alignment",
+      "title": "Rule-list icons (check, cross, dash) sit in the top-left of their circles",
+      "severity": "minor",
+      "persona": "guest",
+      "where": {
+        "route": "/profile",
+        "state": "Sign up tab, text typed in the password or username field (also the new-name pane after a first Google sign-in, and Change username on /profile)",
+        "viewports": [
+          "phone-390",
+          "tablet-768",
+          "desktop-1366"
+        ],
+        "selector": ".pw-rule-icon"
+      },
+      "current": "The 13 px icon sits against the top-left of its 18 px circle, about 2.5 px off centre both ways: SwapText sets display: inline-block inline, which beats the display: inline-flex and centring of .pw-rule-icon (computed display is \"block\").",
+      "expected": "The icon is centred in its circle in all three states (met, not met, checking); the circle computes to display: flex.",
+      "evidence": {
+        "checkId": "AC-SIGNUP-01",
+        "metrics": [
+          {
+            "label": "computed display of .pw-rule-icon",
+            "value": "block (flex expected)",
+            "vp": "phone-390"
+          },
+          {
+            "label": "circle / icon size in the source",
+            "value": "18 px / 13 px"
+          }
+        ],
+        "shots": [
+          "shots/AC-SIGNUP-01/account@phone-390-username-reserved.jpg",
+          "shots/AC-GOOGLE-02/account@tablet-768-google-name.jpg",
+          "shots/AC-GOOGLE-02/account@desktop-1366-google-name.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/components/PasswordRules.tsx",
+          "line": 10,
+          "why": "passes pw-rule-icon to SwapText, so the circle itself gets the inline display"
+        },
+        {
+          "path": "src/styles/Modal.css",
+          "line": 353,
+          "why": ".pw-rule-icon asks for inline-flex centring that never applies"
+        },
+        {
+          "path": "src/components/motion/SwapText.tsx",
+          "line": 152,
+          "why": "sets style display: inline-block on the element that carries className"
+        }
+      ],
+      "fix": {
+        "change": [
+          "In PasswordRules.tsx RuleIcon, render <span className=\"pw-rule-icon\"> around <SwapText swapKey={state}> and drop className from SwapText, so the circle stays put and centres the swapping glyph.",
+          "Leave SwapText.tsx unchanged: its inline display is what other callers rely on."
+        ],
+        "reuse": [
+          "SwapText in src/components/motion/SwapText.tsx",
+          ".pw-rule-icon and .pw-rule-icon svg in src/styles/Modal.css"
+        ],
+        "build": [],
+        "rules": [
+          "UI-34",
+          "UI-21"
+        ]
+      },
+      "acceptance": {
+        "assertions": [
+          {
+            "persona": "guest",
+            "viewport": "phone-390",
+            "route": "/profile",
+            "steps": [
+              {
+                "click": "@guest.profileLoginBtn"
+              },
+              {
+                "waitFor": ".modal-panel input[aria-label='Email or username']"
+              },
+              {
+                "click": ".modal-panel .seg-item:has-text('Sign up')"
+              },
+              {
+                "waitFor": ".modal-panel input[aria-label='Username']"
+              },
+              {
+                "fill": [
+                  ".modal-panel input[aria-label='Password']",
+                  "abc"
+                ]
+              },
+              {
+                "waitFor": ".modal-panel .pw-rule-icon >> nth=0"
+              },
+              {
+                "wait": 800
+              }
+            ],
+            "expect": [
+              {
+                "count": [
+                  ".modal-panel .pw-rule-icon",
+                  ">=",
+                  3
+                ]
+              },
+              {
+                "style": [
+                  ".modal-panel .pw-rule-icon >> nth=0",
+                  "display",
+                  "flex"
+                ]
+              }
+            ]
+          }
+        ],
+        "criteria": [
+          ".pw-rule-icon computes to display: flex, with its icon centred in the circle",
+          "The icon still swaps through SwapText when a rule changes state"
+        ]
+      },
+      "fingerprint": "alignment|/profile|.pw-rule-icon",
+      "id": "UIC-20261227-0700-001",
+      "status": "open",
+      "validatedAt": "2026-12-27T09:01:12.386Z",
+      "validatedHash": "29bc8e6af68c",
+      "validatedMode": "prod"
+    }
+  ]
+}

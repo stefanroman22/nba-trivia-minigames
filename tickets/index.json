@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-27T03:51:50.808Z",
+  "updatedAt": "2026-12-27T09:01:22.476Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1215,6 +1215,25 @@
       "model": "",
       "createdAt": "2026-12-26T10:27:32.793Z",
       "updatedAt": "2026-12-26T10:27:32.793Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261227-ui-check-rule-list-icons-check-cross",
+      "title": "[ui-check] Rule-list icons (check, cross, dash) sit in the top-left of their circles",
+      "status": "To Do",
+      "priority": "P2",
+      "category": "frontend",
+      "difficulty": "standard",
+      "target": "main",
+      "source": "ui-check fp:282dce38b560 ids:UIC-20261227-0700-001 run:20261227-0700",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-27T09:01:22.476Z",
+      "updatedAt": "2026-12-27T09:01:22.476Z",
       "doneAt": ""
     },
     {
