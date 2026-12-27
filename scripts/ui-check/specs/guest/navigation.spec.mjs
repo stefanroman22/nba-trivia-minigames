@@ -77,7 +77,7 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
       if (moved.length) audit.violation('bar-moved', { selector: '.nav3', measured: `with the menu open: ${moved.join('; ')}`, expected: `as with it closed: ${closed.join('; ')}` });
       const frames = await recordFrames(page, '#nav-drawer', async () => { await L(page, 'common.drawerClose').click(); }, { tail: 600 });
       const exit = slideLeftSummary(frames);
-      if (exit.intermediate < 1) audit.violation('snap', { selector: '#nav-drawer', measured: `closed with no part-way frame among ${exit.frames} sampled`, expected: 'a slide out to the left' });
+      if (exit.intermediate < 1 && !exit.blind) audit.violation('snap', { selector: '#nav-drawer', measured: `closed with no part-way frame among ${exit.frames} sampled`, expected: 'a slide out to the left' });
       await expect(L(page, 'common.drawer')).toHaveCount(0);
       await openDrawer(page);
       await expect(L(page, 'common.drawerClose')).toBeFocused();

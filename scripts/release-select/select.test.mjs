@@ -1,5 +1,5 @@
 // node --test "scripts/release-select/*.test.mjs"
-// File mapping is tried on this checkout's real files; the changes, the last full run and the clock are given by the test.
+// File mapping is tried on this checkout's real files; the changes are given by the test.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -7,10 +7,10 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ALSO, ALWAYS, API, DISPATCHERS, FULL, MAX_COMMITS, MAX_LAST_FULL_AGE_DAYS, MAX_SERVICES, ROUTES, ROUTE_CHECKS, SHARED } from './config.mjs';
+import { ALSO, ALWAYS, API, DISPATCHERS, FULL, GROUPS, ROUTES, ROUTE_CHECKS, SHARED } from './config.mjs';
 import { buildGraph, importsOf, rendererGames } from './lib/graph.mjs';
 import { context, mapFile } from './lib/map.mjs';
-import { expand, holes, lastFullProblem, loadCatalogue, matches, narrow, select, universeOf } from './lib/select.mjs';
+import { expand, holes, loadCatalogue, matches, narrow, select, universeOf } from './lib/select.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const listed = spawnSync('git', ['ls-files', '-z'], { cwd: ROOT, maxBuffer: 1 << 28 }).stdout.toString().split('\0').filter((f) => f && existsSync(path.join(ROOT, f)));
@@ -19,11 +19,8 @@ const tree = { listFiles: () => listed, readFile: (f) => { if (!cache.has(f)) ca
 /** The real files with some replaced or added. */
 const treeWith = (files) => ({ listFiles: () => [...new Set([...listed, ...Object.keys(files)])], readFile: (f) => files[f] ?? tree.readFile(f) });
 
-const NOW = Date.parse('2026-12-23T12:00:00Z');
-const daysAgo = (n) => new Date(NOW - n * 86_400_000).toISOString();
-const GOOD = { result: 'pass', at: daysAgo(2) };
 const M = (...paths) => paths.map((p) => ({ status: 'M', path: p }));
-const run = (changes, more = {}) => select({ changes, commits: 1, tree, lastFull: GOOD, now: NOW, ...more });
+const run = (changes, more = {}) => select({ changes, commits: 1, tree, ...more });
 const cat = loadCatalogue();
 const all = expand(cat);
 const universe = universeOf(cat);
@@ -50,7 +47,7 @@ const isSmall = (r) => { sound(r); assert.equal(r.mode, 'small', r.summary); ret
 test('one game\'s renderer only: that game, on top of what always runs', () => {
   const r = isSmall(run(M('src/Game Renderers/Wordle.tsx', 'src/styles/Wordle.css')));
   assert.deepEqual(r.services, ['games.wordle']);
-  for (const id of ['GM-wordle-*', 'GM-LATENCY-wordle', 'MP-GAME-wordle', 'GM-streak-first', 'GM-SHELL-01', 'LC-GAMEDATA-01', 'LC-GAMEDATA-04']) assert.ok(ids(r).includes(id), id);
+  for (const id of ['GM-wordle-*', 'GM-LATENCY-wordle', 'MP-GAME-wordle', 'GM-streak-first', 'GM-SHELL-01']) assert.ok(ids(r).includes(id), id);
   assert.ok(!ids(r).some((id) => /contexto|tictactoe|^G-|PROFILE|SHARE-ALL/.test(id)), ids(r).join());
   for (const id of ['GM-contexto-*', 'G-LAYOUT-01', 'AC-PROFILE-01', 'MP-GAME-tictactoe']) assert.ok(r.leftOut.includes(id), id);
   assert.match(r.checks.find((c) => c.id === 'MP-GAME-wordle').why, /Wordle/);
@@ -59,17 +56,28 @@ test('one game\'s renderer only: that game, on top of what always runs', () => {
 test('a profile change', () => {
   const r = isSmall(run(M('src/views/ProfileSettings.tsx')));
   assert.deepEqual(r.services, ['profile']);
-  for (const id of ['AC-PROFILE-01', 'AC-PROFILE-02', 'AC-PROFILE-03', 'AC-SURF-01', 'LC-PROFILE-01', 'LC-PROFILE-06', 'G-PERM-03', 'G-LAYOUT-01']) assert.ok(ids(r).includes(id), id);
+  for (const id of ['AC-PROFILE-01', 'AC-PROFILE-02', 'AC-PROFILE-03', 'AC-SURF-01', 'G-PERM-03', 'G-LAYOUT-01']) assert.ok(ids(r).includes(id), id);
+  assert.ok(r.leftOut.includes('LC-PROFILE-01'), 'a screen cannot change the backend');
+  assert.ok(ids(isSmall(run(M('src/views/ProfileSettings.tsx', 'backend/users/photos.py')))).includes('LC-PROFILE-01'));
   assert.ok(r.leftOut.includes('GM-wordle-*') && r.leftOut.includes('MP-ROOM-01'));
 });
 
-test('the relay: rooms, matchmaking and every online game; its protocol file is a full run', () => {
-  const r = isSmall(run(M('multiplayer_server/src/turnGames.js')));
-  const has = (id) => ids(r).some((p) => matches(p, id));
-  for (const [id, services] of all) if (services.some((s) => ['rooms', 'matchmaking', 'relay'].includes(s))) assert.ok(has(id), id);
-  for (const g of cat.games) assert.equal(has(`GM-${g.id}-perfect`), g.online || g.id === 'series-winner', g.id);
-  for (const f of ['multiplayer_server/src/index.js', 'multiplayer_server/src/identity.js']) isFull(run(M(f)), 'shared');
+const runs = (r, id) => ids(r).some((p) => matches(p, id));
+
+test('the game server: every online check, and nothing a player does alone', () => {
+  for (const f of ['multiplayer_server/src/turnGames.js', 'multiplayer_server/src/index.js', 'multiplayer_server/src/identity.js']) {
+    const r = isSmall(run(M(f)));
+    for (const [id] of all) if (/^(MP-|LC-ROOMS-)/.test(id)) assert.ok(runs(r, id), `${f}: ${id}`);
+    for (const id of ['GM-wordle-*', 'AC-PROFILE-01', 'G-LAYOUT-01', 'LC-PROFILE-01']) assert.ok(r.leftOut.includes(id), id);
+  }
   for (const f of ['multiplayer_server/Procfile', 'multiplayer_server/.railwayignore', 'multiplayer_server/Dockerfile']) isFull(run(M(f)), 'unmapped'); // how it is built
+});
+
+test('nothing online runs when nothing online can be affected (owner, 2026-12-27)', () => {
+  const online = (r) => [...ids(r)].filter((id) => /^(MP-|LC-ROOMS-)/.test(id));
+  for (const f of ['docs/a.md', 'src/views/ProfileSettings.tsx', 'src/components/Leaderboard.tsx', 'src/app/privacy/page.tsx', 'backend/users/friends.py']) assert.deepEqual(online(isSmall(run(M(f)))), [], f);
+  // the header, the footer and the shared styles: only how the online screens look
+  for (const f of ['src/components/Navigation.tsx', 'src/components/SiteFooter.tsx', 'src/styles/ui.css']) assert.deepEqual(online(isSmall(run(M(f)))), ['MP-LOOK-*'], f);
 });
 
 test('a page brings the checks that look at it under another service\'s tag', () => {
@@ -102,9 +110,13 @@ test('every file this selection runs on is a full run', () => {
   for (const f of seen) isFull(run(M(f)));
 });
 
-test('a shared file is a full run, named or reached through imports', () => {
-  for (const f of ['src/views/Trivia/MiniGame.tsx', 'src/utils/Api.tsx', 'src/store/userSlice.tsx', 'src/components/LogInSignUp.tsx', 'src/utils/onlineWire.ts', 'src/styles/theme.css', 'src/components/ui/Button.tsx',
-    'src/constants/nbaTeams.ts', 'src/app/layout.tsx', 'next.config.ts', 'backend/backend/settings.py', '.github/workflows/dev-ci.yml', 'tsconfig.json', '.env.production']) isFull(run(M(f)), 'shared');
+test('a file the whole site uses: every screen, online play too, but not the servers; a server file or a setting: everything', () => {
+  for (const f of ['src/views/Trivia/MiniGame.tsx', 'src/utils/Api.tsx', 'src/store/userSlice.tsx', 'src/components/LogInSignUp.tsx', 'src/utils/onlineWire.ts', 'src/socket.ts', 'src/components/ui/Button.tsx', 'src/components/MultiPlayer/OnlineMatch.tsx', 'src/app/[game]/page.tsx', 'src/app/new-page/page.tsx']) {
+    const r = isSmall(run(M(f), { tree: treeWith({ 'src/app/new-page/page.tsx': 'export default 1' }) }));
+    for (const p of GROUPS.site.checks) assert.ok(ids(r).includes(p), `${f}: ${p}`);
+    assert.ok(r.leftOut.includes('LC-PROFILE-01'), f);
+  }
+  for (const f of ['next.config.ts', 'backend/backend/settings.py', 'backend/users/models.py', '.github/workflows/dev-ci.yml', 'tsconfig.json', '.env.production']) isFull(run(M(f)), 'shared');
 });
 
 test('a migration', () => { isFull(run([{ status: 'A', path: 'backend/trivia/migrations/0099_new.py' }]), 'shared'); });
@@ -121,29 +133,14 @@ test('documentation, agent and pipeline files alone: only what always runs', () 
 });
 
 test('an unknown file', () => {
-  for (const f of ['something/new.xyz', 'public/logo.png', 'backend/users/views.py', 'src/app/new-page/page.tsx', 'src/types/types.tsx', 'infra/routine/setup.sh', 'scripts/dev.mjs']) isFull(run(M(f)), 'unmapped');
+  for (const f of ['something/new.xyz', 'public/logo.png', 'backend/users/views.py', 'src/types/types.tsx', 'infra/routine/setup.sh', 'scripts/dev.mjs']) isFull(run(M(f)), 'unmapped');
   isFull(run([...M('docs/a.md'), { status: 'M', path: 'something/new.xyz' }]), 'unmapped'); // one is enough
 });
 
-test('a large range: too many commits, too many services', () => {
-  const doc = M('docs/a.md');
-  isSmall(run(doc, { commits: MAX_COMMITS }));
-  isFull(run(doc, { commits: MAX_COMMITS + 1 }), 'commits');
-  const games = ['Wordle', 'TicTacToe', 'WhoAreYa', 'Contexto', 'PlayOffSeries'].map((g) => `src/Game Renderers/${g}.tsx`);
-  isSmall(run(M(...games.slice(0, MAX_SERVICES))));
-  isFull(run(M(...games)), 'services');
-  isSmall(run(M('src/views/Landpage.tsx')));
-  isFull(run(M('src/views/Landpage.tsx', 'src/views/ProfileSettings.tsx')), 'services');
-});
-
-// ---- the last full run
-
-test('a last full run that is missing, failed, too old, in the future or unreadable is a full run', () => {
-  const doc = M('docs/a.md');
-  isSmall(run(doc, { lastFull: { result: 'pass', at: daysAgo(MAX_LAST_FULL_AGE_DAYS) } }));
-  for (const lastFull of [null, undefined, {}, [], 'pass', { result: 'fail', at: daysAgo(1) }, { result: 'pass' }, { at: daysAgo(1) }, { result: 'pass', at: daysAgo(8) },
-    { result: 'pass', at: daysAgo(-1) }, { result: 'pass', at: 'yesterday' }, { result: 'pass', at: NOW }]) isFull(run(doc, { lastFull }), 'last-full');
-  assert.equal(lastFullProblem(GOOD, NOW), null);
+test('the size of a release does not count, only what it touches', () => {
+  isSmall(run(M('docs/a.md'), { commits: 40 }));
+  const r = isSmall(run(M('src/Game Renderers/Wordle.tsx', 'src/Game Renderers/TicTacToe.tsx', 'src/Game Renderers/Contexto.tsx', 'src/views/Landpage.tsx', 'src/views/ProfileSettings.tsx')));
+  assert.ok(runs(r, 'GM-contexto-perfect') && runs(r, 'AC-PROFILE-02') && !runs(r, 'GM-who-are-ya-perfect'));
 });
 
 // ---- never empty, never without the always-run set
@@ -155,11 +152,11 @@ test('whatever is asked, the answer holds the always-run set', () => {
   isFull(run(M('src/Game Renderers/Wordle.tsx'), { tree: null }), 'error');
   isFull(run(M('docs/a.md'), { catalogue: { maps: [], games: null } }), 'error');
   isFull(run([]), 'no-changes'); isFull(run(null), 'no-changes'); isFull(run([{}]));
-  for (const commits of [undefined, NaN, -1, '3']) isFull(run(M('docs/a.md'), { commits }), 'commits');
+  const ctx = context(tree);
   for (const f of listed) { // every file of the repository, alone and removed
     sound(run(M(f)), f);
     const gone = sound(run([{ status: 'D', path: f }]), `D ${f}`);
-    if (/^(src|backend|multiplayer_server)\//.test(f)) assert.equal(gone.mode, 'full', f);
+    if (/^(src|backend|multiplayer_server)\//.test(f)) assert.ok(gone.mode === 'full' || (mapFile({ status: 'M', path: f }, ctx).groups || []).length || mapFile({ status: 'M', path: f }, ctx).none, f);
   }
 });
 
@@ -177,7 +174,7 @@ test('every id or pattern that can be chosen names a row of the two CHECKS.md fi
 });
 
 test('every file the config names exists', () => {
-  const named = [...SHARED.filter((p) => !p.includes('*')), ...DISPATCHERS, ...Object.keys(ROUTES), ...Object.keys(API), ...Object.values(API).flatMap((a) => a.importedBy)];
+  const named = [...[...SHARED, ...Object.values(GROUPS).flatMap((g) => g.files)].filter((p) => !p.includes('*')), ...DISPATCHERS, ...Object.keys(ROUTES), ...Object.keys(API), ...Object.values(API).flatMap((a) => a.importedBy)];
   for (const f of named) assert.ok(listed.includes(f), f);
 });
 
@@ -185,16 +182,17 @@ test('every file the config names exists', () => {
 
 test('files → services', () => {
   const ctx = context(tree);
-  const of = (p) => mapFile({ status: 'M', path: p }, ctx, { onlineGames: ['x'] });
+  const of = (p) => mapFile({ status: 'M', path: p }, ctx);
   const table = {
     'src/Game Renderers/Wordle.tsx': ['games.wordle'], 'src/styles/Wordle.css': ['games.wordle'], 'src/Game Renderers/PlayOffSeries.tsx': ['games.series-winner'],
     'src/styles/NameLogo.css': ['games.name-logo'], 'src/components/RoundRecap.tsx': ['games.guess-mvps', 'games.name-logo', 'games.series-winner', 'games.who-would-win'], 'src/views/ProfileSettings.tsx': ['profile'], 'src/views/Landpage.tsx': ['pages', 'leaderboard', 'friends', 'auth'],
-    'src/app/credits/page.tsx': ['pages'], 'backend/trivia/games/who_are_ya.py': ['games.who-are-ya'], 'backend/users/friends.py': ['friends'], 'multiplayer_server/src/questions.js': ['relay', 'rooms', 'matchmaking', 'games.x'],
+    'src/app/credits/page.tsx': ['pages'], 'backend/trivia/games/who_are_ya.py': ['games.who-are-ya'], 'backend/users/friends.py': ['friends'],
   };
   for (const [f, services] of Object.entries(table)) assert.deepEqual(new Set(of(f).services), new Set(services), f);
   // shown to every page, or by the answer review as well as by the game
-  for (const f of ['src/constants/nbaTeams.ts', 'src/styles/FanFavorites.css', 'src/components/ui/PlayerPhoto.tsx', 'src/Game Renderers/RenderGame.tsx', 'src/components/review/BoardReviews.tsx', 'backend/trivia/games/__init__.py', 'backend/trivia/games/players_index.py']) assert.ok(of(f).full, f);
-  for (const status of ['D', 'R100', 'T', 'U']) assert.equal(mapFile({ status, path: 'src/Game Renderers/Wordle.tsx' }, ctx, { onlineGames: [] }).code, 'removed');
+  for (const f of ['src/constants/nbaTeams.ts', 'src/styles/FanFavorites.css', 'src/components/ui/PlayerPhoto.tsx', 'src/Game Renderers/RenderGame.tsx', 'src/components/review/BoardReviews.tsx']) assert.ok(of(f).groups.includes('site'), f);
+  for (const f of ['backend/trivia/games/__init__.py', 'backend/trivia/games/players_index.py']) assert.ok(of(f).full, f);
+  for (const status of ['D', 'R100', 'T', 'U']) assert.equal(mapFile({ status, path: 'src/Game Renderers/Wordle.tsx' }, ctx).code, 'removed');
 });
 
 test('a hidden game has no check to add, and says so', () => {
@@ -237,7 +235,8 @@ test('a new use of a mapped file is followed: from another page, from another se
 test('narrow: a gate job keeps what both lists name; a full or unreadable selection changes nothing', () => {
   const small = run(M('src/Game Renderers/Wordle.tsx'));
   assert.deepEqual(narrow(['GM-*-perfect'], small, universe).sort(), ['GM-series-winner-perfect', 'GM-wordle-perfect']);
-  assert.deepEqual(narrow(['MP-GAME-*'], small, universe).sort(), ['MP-GAME-series-winner', 'MP-GAME-wordle']);
+  assert.deepEqual(narrow(['MP-GAME-*'], small, universe).sort(), ['MP-GAME-wordle']);
+  assert.deepEqual(narrow(['MP-*', 'G-*'], run(M('src/utils/Api.tsx')), universe), ['MP-*', 'G-*']);
   assert.deepEqual(narrow(['LC-AUTH-*'], small, universe), ['LC-AUTH-01', 'LC-AUTH-04']);
   assert.deepEqual(narrow(['LC-PROFILE-*'], small, universe), []);
   for (const s of [run([]), null, {}]) assert.deepEqual(narrow(['LC-PROFILE-*'], s, universe), ['LC-PROFILE-*']);
@@ -258,7 +257,7 @@ test('the command: exit 0 and a full run on any problem, one line in the job sum
     const summary = path.join(dir, 'summary.md'), out = path.join(dir, 'out.json');
     const cli = (...args) => spawnSync(process.execPath, [path.join(ROOT, 'scripts/release-select/select.mjs'), ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: summary } });
     const cases = [['--base', 'nosuchref'], ['--head'], ['--nonsense'], ['--base', '--output=x'], ['--base', 'HEAD', '--head', 'HEAD'],
-      ...['--base', '--head', '--last-full', '--out'].flatMap((flag) => [[flag, ''], [flag, '  ']]), ['--base', '', '--head', 'HEAD'], ['--base', 'HEAD', '--head', '', '--json']];
+      ...['--base', '--head', '--out'].flatMap((flag) => [[flag, ''], [flag, '  ']]), ['--base', '', '--head', 'HEAD'], ['--base', 'HEAD', '--head', '', '--json']];
     for (const args of cases) {
       rmSync(out, { force: true });
       const r = cli(...args, ...(args.includes('--out') ? [] : ['--out', out]));

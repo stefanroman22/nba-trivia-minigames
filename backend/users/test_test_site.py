@@ -37,6 +37,21 @@ class SeedTestSiteTests(TestCase):
         self.assertTrue(two.check_password("Test-pass-123"))
 
     @override_settings(TEST_SITE=True)
+    def test_takes_out_what_the_checks_left_and_nothing_else(self):
+        self.seed()
+        one, two = (User.objects.get(username=n) for n in ("TestPlayerOne", "TestPlayerTwo"))
+        for user in (one, two):
+            GameSession.objects.create(user=user, game="series-winner", score=90, awarded=90)
+        User.objects.filter(pk=one.pk).update(points=90)
+        User.objects.create(username="SignupCheckab12", email="signupcheckab12@swishquest.test")
+        User.objects.create(username="SignupCheckFan", email="fan@example.com")
+        self.seed()
+        one.refresh_from_db()
+        self.assertEqual((one.points, one.active_days, GameSession.objects.filter(user=one).count()), (0, 0, 0))
+        self.assertEqual(GameSession.objects.filter(user=two).count(), 4)
+        self.assertEqual(list(User.objects.filter(username__startswith="SignupCheck").values_list("email", flat=True)), ["fan@example.com"])
+
+    @override_settings(TEST_SITE=True)
     def test_no_password_means_no_login(self):
         self.seed(password=None)
         self.assertFalse(User.objects.first().has_usable_password())

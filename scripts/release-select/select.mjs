@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-// Which checks a release has to run (docs/testers/RELEASE_SELECTION.md): a small, isolated one only those its changes can
-// affect, a big or unclear one everything. Numbers and lists: config.mjs.
-//   node scripts/release-select/select.mjs [--base origin/main] [--head HEAD] [--last-full <file>] [--json] [--out <file>]
-//        --last-full  JSON { "result": "pass", "at": "<ISO time>" } of the last full run on this line. Without it: full.
+// Which checks a release has to run (docs/testers/RELEASE_SELECTION.md): only those its changes can affect,
+// and everything when that is unclear. The lists: config.mjs.
+//   node scripts/release-select/select.mjs [--base origin/main] [--head HEAD] [--json] [--out <file>]
 //        --out        also write the JSON there. The summary line goes to $GITHUB_STEP_SUMMARY when that is set.
 //        Exit 0 whatever is chosen; anything that goes wrong is a full run. Exit 1 only when --out could not be written.
 //   node scripts/release-select/select.mjs holes --selection <file> --failed <id,id>
@@ -76,12 +75,10 @@ function readRange(baseRef, headRef) {
 
 async function decide(argv, o) {
   try {
-    parse(argv, { base: '', head: '', 'last-full': '', out: '', json: false }, o);
+    parse(argv, { base: '', head: '', out: '', json: false }, o);
     delete process.env.UI_CHECK_REPO; // the game catalogue is this checkout's
     const { select } = await import('./lib/select.mjs');
-    let lastFull = null;
-    if (o['last-full']) { try { lastFull = JSON.parse(readFileSync(o['last-full'], 'utf8')); } catch { /* not known: full */ } }
-    return select({ ...readRange(o.base ?? 'origin/main', o.head ?? 'HEAD'), lastFull });
+    return select({ ...readRange(o.base ?? 'origin/main', o.head ?? 'HEAD') });
   } catch (e) {
     return fullRun([{ code: 'error', text: `the range could not be read: ${String(e?.message ?? e).split('\n')[0]}` }], { base: o.base ?? null, head: o.head ?? null });
   }

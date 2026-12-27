@@ -69,6 +69,8 @@
     "marketing:status": "node scripts/marketing/run.mjs status",
     "marketing:tickets": "node scripts/marketing/file-tickets.mjs",
     "smoke": "node scripts/smoke/run.mjs",
+    "check:test-site": "node scripts/test-site/run.mjs",
+    "test:test-site": "node --test \"scripts/test-site/*.test.mjs\"",
     "test:smoke": "node --test \"scripts/smoke/*.test.mjs\"",
     "seo:audit": "node scripts/seo/audit.mjs",
     "ui:audit": "node scripts/ui-audit.mjs --label desktop --width 1100 --height 900 && node scripts/ui-audit.mjs --label laptop --width 854 --height 694 && node scripts/ui-audit.mjs --label mobile --width 390 --height 844",

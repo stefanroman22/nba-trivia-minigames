@@ -94,6 +94,8 @@ backend/media/
 .difficulty/
 # UI check runs, accounts and evidence (scripts/ui-check)
 .ui-check/
+# The test-site checks' result and failure screenshots (scripts/test-site/run.mjs)
+test-site-out/
 # Logic Check live-probe state carried between GitHub Actions runs (.github/workflows/logic-live.yml)
 .logic-live-state/
 

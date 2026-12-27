@@ -1,0 +1,75 @@
+name: Release gate
+# The two ways to main that are not a promotion get every Logic Check and UI check too (checks-parallel.yml), on exactly
+# that commit (docs/testers/README.md "Release gate"). A promotion runs them inside dev-ci.yml.
+#
+#   push to security-gate/**   the pipeline's hotfix (the ship skill, Target = main) waits for the status before it pushes main
+#   PR to main                 ui-fix hotfixes and relay changes: the PR shows the result. Not the promotion PR that
+#                              dev-ci.yml opens itself (its own gate tests that commit); a dev → main PR opened by hand is.
+#
+# Result: the commit status `release-gate/functional` on the tested commit. A fork PR gets the red or green run, no status
+# (its token is read-only). Nothing here can push, promote or write to the board, and no secret is used.
+on:
+  push:
+    branches: ["security-gate/**"]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: release-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # An earlier result on the same commit (a branch pushed again) must not be read as this run's.
+  pending:
+    name: Status pending
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      !(github.head_ref == 'dev' && github.event.pull_request.user.login == 'github-actions[bot]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state=pending -f context=release-gate/functional \
+            -f description="every check is running" -f target_url="$RUN_URL" >/dev/null
+
+  gate:
+    name: Gate
+    if: >-
+      github.event_name != 'pull_request' ||
+      !(github.head_ref == 'dev' && github.event.pull_request.user.login == 'github-actions[bot]')
+    uses: ./.github/workflows/checks-parallel.yml
+    with:
+      sha: ${{ github.event.pull_request.head.sha || github.sha }}
+    permissions:
+      contents: read
+      actions: read
+
+  status:
+    name: Status
+    needs: [pending, gate]
+    if: ${{ !cancelled() && needs.pending.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          STATE: ${{ needs.gate.result == 'success' && needs.gate.outputs.result == 'pass' && 'success' || 'failure' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state="$STATE" -f context=release-gate/functional \
+            -f description="every check: see the run" -f target_url="$RUN_URL" >/dev/null
+          echo "$STATE"
