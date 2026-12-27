@@ -3,8 +3,7 @@ name: Test site
 # game server (scripts/test-site/run.mjs; docs/testers/README.md, "The test-site checks"). After every push to dev, once
 # both have that commit; every Monday, with a sign-up; and with "Run workflow". Never production: the run refuses its
 # addresses, no page can reach them, and no production secret is here.
-# VERCEL_TOKEN reads the test players' password and whether the deploys are done. Only the check's own script gets it, never
-# npm or the browser. Logs and artifacts are public: the password is masked, screenshots are taken on a failure only.
+# TEST_PLAYER_PASSWORD opens the made-up players of the test site and nothing else. Logs and artifacts are public: the password is masked, screenshots are taken on a failure only.
 # The schedule and "Run workflow" work once this file is on main.
 on:
   push:
@@ -18,6 +17,7 @@ on:
         type: boolean
         default: true
 permissions:
+  statuses: read # whether Vercel has deployed the commit
   contents: write # the board branch team-state only (notify.mjs pushes it with the checkout's token)
 concurrency:
   group: test-site # the players are shared: two runs must never overlap
@@ -55,8 +55,8 @@ jobs:
           echo "args=$args" >> "$GITHUB_OUTPUT"
       - name: Play on the test site
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          TEST_PLAYER_PASSWORD: ${{ secrets.TEST_PLAYER_PASSWORD }}
+          GITHUB_TOKEN: ${{ github.token }}
           ARGS: ${{ steps.what.outputs.args }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/test-site/run.mjs $ARGS --run-url "$RUN_URL"

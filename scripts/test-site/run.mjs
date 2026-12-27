@@ -8,7 +8,7 @@
 //   --wait     first wait until the test backend and game server run that commit of dev (15 minutes at most)
 //   --site     a site that is already running; without it this checkout is built and served on localhost:5173, because
 //              dev.swishquest.com asks for the owner's Vercel log-in
-// Env: TEST_PLAYER_PASSWORD, or VERCEL_TOKEN and VERCEL_ORG_ID to read it from the Vercel project `backend-test`.
+// Env: TEST_PLAYER_PASSWORD, the same value as in the Vercel project `backend-test` (docs/CREDENTIALS.md).
 // It refuses production, and no page can reach it (lib/test-site.mjs). A failed check runs once more; failed twice opens
 // one inbox item, the next pass closes it. Exit 0 passed, 1 failed twice, 2 could not run.
 // Writes test-site-out/: result.json and, on a failure, masked screenshots. The logs are public: everything is sanitized.
@@ -26,6 +26,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const OUT = path.join(ROOT, 'test-site-out');
 const API = 'https://api-dev.swishquest.com';
 const RELAY = 'https://relay-test-git-dev-stefanromanpers-5412s-projects.vercel.app';
+const REPO = 'stefanroman22/nba-trivia-minigames';
+const DEPLOYS = ['backend-test', 'relay-test'];
 const LOCAL_SITE = 'http://localhost:5173'; // one of the two addresses the test backend and game server accept
 export const CHECKS = ['TS-SOLO-01', 'TS-ONLINE-01'];
 export const SIGNUP = 'TS-SIGNUP-01';
@@ -56,40 +58,28 @@ export function targets(o, live = prodEnv(ROOT)) {
   return { ...t, forbidden };
 }
 
-async function vercel(p) {
-  const { VERCEL_TOKEN: token, VERCEL_ORG_ID: team } = process.env;
-  if (!token) throw new Error('VERCEL_TOKEN is needed');
-  const url = new URL(p, 'https://api.vercel.com');
-  if (team?.startsWith('team_')) url.searchParams.set('teamId', team); // a personal account id is not a team
-  const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20_000) });
-  if (!res.ok) throw new Error(`Vercel answered ${res.status} to ${url.pathname} (${url.searchParams.has('teamId') ? 'as the team' : 'as the account of the token'})`);
-  return res.json();
-}
-
-async function readPassword() {
-  if (process.env.TEST_PLAYER_PASSWORD) return process.env.TEST_PLAYER_PASSWORD;
-  const { envs } = await vercel('/v10/projects/backend-test/env');
-  const row = envs.find((e) => e.key === 'TEST_PLAYER_PASSWORD');
-  if (!row) throw new Error('the Vercel project backend-test has no TEST_PLAYER_PASSWORD');
-  const { value } = await vercel(`/v1/projects/backend-test/env/${row.id}`);
-  if (!value) throw new Error('TEST_PLAYER_PASSWORD cannot be read (a "sensitive" variable never can: store it as a plain encrypted one)');
-  return value;
-}
-
-/** Until both test deployments of `sha` serve. */
+/** Until Vercel says both test deployments of `sha` are live (the commit's public status on GitHub). */
 async function waitForDeploys(sha, log) {
+  const token = process.env.GITHUB_TOKEN;
   const end = Date.now() + WAIT_MS;
-  for (const project of ['backend-test', 'relay-test']) {
-    for (;;) {
-      const { deployments: [d] } = await vercel(`/v6/deployments?app=${project}&sha=${sha}&limit=1`);
-      const state = d?.state || 'not there yet';
-      if (state === 'READY') break;
-      if (['ERROR', 'CANCELED'].includes(state)) throw new Error(`${project} of ${sha.slice(0, 7)} did not deploy (${state})`);
-      if (Date.now() > end) throw new Error(`${project} of ${sha.slice(0, 7)} was not live after 15 minutes (${state})`);
-      log(`waiting for ${project} (${state})`);
-      await sleep(15_000);
-    }
+  for (;;) {
+    const res = await fetch(`https://api.github.com/repos/${REPO}/commits/${sha}/status?per_page=100`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: AbortSignal.timeout(20_000) });
+    if (!res.ok) throw new Error(`GitHub answered ${res.status} for the deploy status of ${sha.slice(0, 7)}`);
+    const { ready, failed, waiting } = deployState((await res.json()).statuses);
+    if (failed.length) throw new Error(`${failed.join(' and ')} of ${sha.slice(0, 7)} did not deploy`);
+    if (ready) return;
+    if (Date.now() > end) throw new Error(`${waiting.join(' and ')} of ${sha.slice(0, 7)} was not live after 15 minutes`);
+    log(`waiting for ${waiting.join(' and ')}`);
+    await sleep(15_000);
   }
+}
+
+/** A commit's statuses → where the two test deployments are. */
+export function deployState(statuses) {
+  const of = (project) => statuses.find((s) => s.context === `Vercel – ${project}`)?.state || 'pending';
+  const failed = DEPLOYS.filter((p) => ['failure', 'error'].includes(of(p)));
+  const waiting = DEPLOYS.filter((p) => of(p) === 'pending');
+  return { ready: !failed.length && !waiting.length, failed, waiting };
 }
 
 const kill = (child) => {
@@ -102,7 +92,7 @@ async function serveSite(t, log) {
   const next = path.join(ROOT, 'node_modules', 'next', 'dist', 'bin', 'next');
   if (await fetch(t.site).then(() => true, () => false)) throw new Error(`something already runs on ${t.site}: stop it, or pass it as --site`);
   const env = { ...process.env, NBA_DEV_ENV_SKIP: '1', VITE_BACKEND_URL: `${t.api}/api`, VITE_SOCKET_URL: t.relay };
-  for (const k of ['TEST_PLAYER_PASSWORD', 'VERCEL_TOKEN']) delete env[k];
+  delete env.TEST_PLAYER_PASSWORD;
   log('building the site for the test backend and game server');
   const built = spawnSync('npm', ['run', 'build'], { cwd: ROOT, env, encoding: 'utf8', shell: process.platform === 'win32' });
   if (built.status !== 0) throw new Error(`the site did not build:\n${`${built.stdout}${built.stderr}`.split('\n').slice(-15).join('\n')}`);
@@ -121,7 +111,7 @@ function play(check, t, password, clean) {
   rmSync(stageFile, { force: true });
   const env = { ...process.env, UI_CHECK_MODE: 'prod', UI_CHECK_BASE: t.site, UI_CHECK_REPO: ROOT, UI_CHECK_RUN: `../test-site/${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}`,
     TEST_SITE_API: t.api, TEST_SITE_RELAY: t.relay, TEST_SITE_FORBIDDEN: t.forbidden.join(','), TEST_SITE_OUT: OUT, TEST_PLAYER_PASSWORD: password };
-  for (const k of ['VERCEL_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN', 'TEAM_STATE_TOKEN']) delete env[k];
+  for (const k of ['GH_TOKEN', 'GITHUB_TOKEN', 'TEAM_STATE_TOKEN']) delete env[k];
   const t0 = Date.now();
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [path.join(ROOT, 'node_modules', '@playwright', 'test', 'cli.js'), 'test', '-c', 'scripts/ui-check', '--project', 'test-site', '--workers', '1', '--grep', `\\[${check}\\]`],
@@ -138,7 +128,6 @@ function play(check, t, password, clean) {
       try { stage = JSON.parse(readFileSync(stageFile, 'utf8')); } catch { /* it never reached the first step */ }
       rmSync(stageFile, { force: true });
       const ok = code === 0 && !!stage?.ok;
-      // eslint-disable-next-line no-control-regex
       const message = ok ? '' : clean((stage?.message || `the browser process ended with ${code} before the first step`).replace(/\x1b\[[0-9;]*m/g, ''));
       resolve({ ok, step: ok || !stage ? null : stage.step || 'finish the check', message, ms: Date.now() - t0 });
     });
@@ -173,7 +162,8 @@ export async function main(argv) {
   try {
     o = parseArgs(argv);
     t = targets(o);
-    password = await readPassword();
+    password = process.env.TEST_PLAYER_PASSWORD;
+    if (!password) throw new Error('TEST_PLAYER_PASSWORD is not set (docs/CREDENTIALS.md, row 12)');
     if (process.env.GITHUB_ACTIONS) console.log(`::add-mask::${password}`);
     if (o.wait) await waitForDeploys(o.wait, log);
     if (!o.site) server = await serveSite(t, log);

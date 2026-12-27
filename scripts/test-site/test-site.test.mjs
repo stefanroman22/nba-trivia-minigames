@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { inboxItem, sanitize, summary } from './lib/outcome.mjs';
-import { parseArgs, targets, tell } from './run.mjs';
+import { deployState, parseArgs, targets, tell } from './run.mjs';
 import { testSitePolicy } from '../ui-check/lib/test-site.mjs';
 
 const live = { VITE_BACKEND_URL: 'https://live-api.invalid/api', VITE_SOCKET_URL: 'https://live-relay.invalid' };
@@ -35,6 +35,14 @@ test('sign-up runs only when asked', () => {
   assert.throws(() => parseArgs(['--only', 'TS-NOPE']), /unknown check/);
 });
 
+test('the run starts only when both test deployments of the commit are live', () => {
+  const st = (project, state) => ({ context: `Vercel – ${project}`, state });
+  assert.equal(deployState([st('backend-test', 'success'), st('backend', 'failure')]).ready, false);
+  assert.deepEqual(deployState([st('backend-test', 'success')]).waiting, ['relay-test']);
+  assert.deepEqual(deployState([st('backend-test', 'failure'), st('relay-test', 'success')]).failed, ['backend-test']);
+  assert.equal(deployState([st('backend-test', 'success'), st('relay-test', 'success')]).ready, true);
+});
+
 test('nothing secret is printed', () => {
   assert.equal(sanitize(`fill("pa.ss") as a@swishquest.test with eyJ${'a'.repeat(9)}.eyJb.c`, ['pa.ss']), 'fill("***") as *** with ***');
 });
@@ -59,5 +67,5 @@ test('the owner reads what a player could not do; one open item while it lasts, 
 
 test('the workflow never holds a production secret', () => {
   const text = readFileSync(new URL('../../.github/workflows/test-site.yml', import.meta.url), 'utf8');
-  assert.deepEqual([...new Set([...text.matchAll(/secrets\.(\w+)/g)].map((m) => m[1]))].sort(), ['VERCEL_ORG_ID', 'VERCEL_TOKEN']);
+  assert.deepEqual([...new Set([...text.matchAll(/secrets\.(\w+)/g)].map((m) => m[1]))].sort(), ['TEST_PLAYER_PASSWORD']);
 });
