@@ -1,12 +1,12 @@
 "use client";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useNavigate } from "../hooks/useNavigate";
 import { useSelector } from "react-redux";
 import { AnimatePresence, motion } from "framer-motion";
 import "../styles/LandPage.css";
 import "../styles/GlobalStyles.css";
 import { playableGames, visibleGames as games } from "../utils/GameUtils";
-import { dailyGameId } from "../utils/dailyGame";
+import { dailyGameId, parisDateKey } from "../utils/dailyGame";
 import Navigation from "../components/Navigation";
 import UserProfile from "../components/UserProfile";
 import Leaderboard from "../components/Leaderboard";
@@ -29,11 +29,28 @@ import { useLoginReveal } from "../hooks/useLoginReveal";
 import { scrollToSection } from "../utils/ScrolllToSection";
 import type { RootState } from "../store";
 
+// The Paris day, checked again when a tab returns to view and twice a minute, so an open page follows midnight.
+const subscribeDay = (cb: () => void) => {
+  const timer = window.setInterval(cb, 30_000);
+  document.addEventListener("visibilitychange", cb);
+  return () => {
+    window.clearInterval(timer);
+    document.removeEventListener("visibilitychange", cb);
+  };
+};
+const readDay = () => parisDateKey(new Date());
+
+/** Runs before the first paint: a cached page from an earlier Paris day marks <html>, so LandPage.css hides that day's
+ *  game name until today's has replaced it. Same date as `parisDateKey`, inline because no bundle has loaded yet. */
+const oldDayScript = (renderedDay: string) =>
+  `try{if(new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())!=="${renderedDay}")document.documentElement.dataset.oldDay=""}catch(e){}`;
+
 // A search result that stays glides to its new place on the same beat as the grid's height (AutoHeight).
 const TILE_MOVE = { layout: { duration: durations.slow, ease: easing.out } };
 
-/** `notice`: server-rendered bar above the hero (LegalChangeNotice), passed in so it stays a server component. */
-const Landpage = ({ notice }: { notice?: ReactNode }) => {
+/** `notice`: server-rendered bar above the hero (LegalChangeNotice), passed in so it stays a server component.
+ *  `renderedDay`: the Paris day the server rendered this page for ("YYYY-MM-DD"), so its HTML names that day's game. */
+const Landpage = ({ notice, renderedDay }: { notice?: ReactNode; renderedDay: string }) => {
   const navigate = useNavigate();
   // Opacity-only swap under reduced motion; null (pre-hydration) counts as not reduced (UI-20).
   const swapVariants = useReducedMotionSafe() ? reducedFade : swap;
@@ -51,19 +68,16 @@ const Landpage = ({ notice }: { notice?: ReactNode }) => {
   const openDaily = streak > 0 ? dailyCards.openDaily : null;
 
   const openGame = (id: string, urlPath: string) => navigate(urlPath, { state: { id } });
-  // Computed at call time (click / render), so a tab left open across Paris midnight picks the right game.
-  const todaysGame = () => {
-    const id = dailyGameId(games, new Date());
+  // The hero's main button names today's game and opens the game it names. The page is cached, so its HTML can be from
+  // an earlier day: oldDayScript then hides that name before the first paint, until the right one is here.
+  const day = useSyncExternalStore(subscribeDay, readDay, () => renderedDay);
+  const todaysGame = useMemo(() => {
+    const id = dailyGameId(games, new Date(day));
     return games.find((g) => g.id === id) ?? games[0];
-  };
-  // The label is date-derived, so it is set after mount (not during SSR) and refreshed when a tab returns to view.
-  const [todaysName, setTodaysName] = useState("");
-  useEffect(() => {
-    const sync = () => setTodaysName(todaysGame().name);
-    sync();
-    document.addEventListener("visibilitychange", sync);
-    return () => document.removeEventListener("visibilitychange", sync);
-  }, []);
+  }, [day]);
+  useLayoutEffect(() => {
+    if (day === readDay()) delete document.documentElement.dataset.oldDay;
+  }, [day]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -73,6 +87,8 @@ const Landpage = ({ notice }: { notice?: ReactNode }) => {
 
   return (
     <div className="app-shell">
+      {/* Only in the server's HTML: a script rendered in the browser never runs. */}
+      {heroAuth === "unknown" && <script dangerouslySetInnerHTML={{ __html: oldDayScript(renderedDay) }} />}
       <Navigation type="full" />
 
       <main className="page">
@@ -99,9 +115,10 @@ const Landpage = ({ notice }: { notice?: ReactNode }) => {
               NBA trivia. Build a streak, climb the global board, and challenge friends when you're ready.
             </motion.p>
             <motion.div className="hero-cta-row" initial={{ y: 14 }} animate={{ y: 0 }} transition={{ duration: 0.4, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}>
-              <Button size="lg" aria-label={todaysName ? `Play today's game: ${todaysName}` : undefined} onClick={() => { const g = todaysGame(); openGame(g.id, g.urlPath); }}>
+              <Button size="lg" className="hero-today" aria-label={`Play ${todaysGame.name}, today's game`} onClick={() => openGame(todaysGame.id, todaysGame.urlPath)}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
-                Play today's game
+                {/* The key: a cached page's old name is replaced on the spot, never faded out in view; midnight still swaps. */}
+                <SwapText key={heroAuth === "unknown" ? "server" : "browser"} className="hero-today-name">{`Play ${todaysGame.name}`}</SwapText>
               </Button>
               {/* Guests get the way in; signed-in players browse. One button, the label swaps in a box
                   sized for both, so the row never resizes when the session resolves. Until the browser knows
