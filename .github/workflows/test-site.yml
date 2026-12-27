@@ -7,7 +7,7 @@ name: Test site
 # The schedule and "Run workflow" work once this file is on main.
 on:
   push:
-    branches: [dev, claude/project-thread-yv0j2g]
+    branches: [dev]
   schedule:
     - cron: "41 5 * * 1"
   workflow_dispatch:
@@ -49,9 +49,7 @@ jobs:
           # A sign-up on Mondays, when asked, and when a push changed how accounts are made.
           if [ "$EVENT" = schedule ] || [ "$ASKED" = true ]; then args="--signup"
           elif [ "$EVENT" = push ] && ! git diff --quiet "$BEFORE" "$GITHUB_SHA" -- backend/users src/components/LogInSignUp.tsx; then args="--signup"; fi
-          # Temporary, until this is on dev: the branch has its own game server and plays against dev's backend.
-          if [ "$GITHUB_REF_NAME" = claude/project-thread-yv0j2g ]; then args="$args --no-notify --relay https://relay-test-git-claude-pro-fb2fdb-stefanromanpers-5412s-projects.vercel.app"
-          elif [ "$EVENT" = push ]; then args="$args --wait $GITHUB_SHA"; fi
+          [ "$EVENT" = push ] && args="$args --wait $GITHUB_SHA"
           echo "args=$args" >> "$GITHUB_OUTPUT"
       - name: Play on the test site
         env:
@@ -59,7 +57,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           ARGS: ${{ steps.what.outputs.args }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: node scripts/test-site/run.mjs $ARGS --run-url "$RUN_URL"
+        run: TEST_PLAYER_PASSWORD="Aa1-$(openssl rand -hex 12)" node scripts/test-site/run.mjs $ARGS --run-url "$RUN_URL"
       - uses: actions/upload-artifact@v6
         if: failure()
         with:
