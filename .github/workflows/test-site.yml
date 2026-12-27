@@ -1,0 +1,69 @@
+name: Test site
+# The made-up players of the test site log in, play alone and play each other online, against the real test backend and its
+# game server (scripts/test-site/run.mjs; docs/testers/README.md, "The test-site checks"). After every push to dev, once
+# both have that commit; every Monday, with a sign-up; and with "Run workflow". Never production: the run refuses its
+# addresses, no page can reach them, and no production secret is here.
+# VERCEL_TOKEN reads the test players' password and whether the deploys are done. Only the check's own script gets it, never
+# npm or the browser. Logs and artifacts are public: the password is masked, screenshots are taken on a failure only.
+# The schedule and "Run workflow" work once this file is on main.
+on:
+  push:
+    branches: [dev, claude/project-thread-yv0j2g]
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      signup:
+        description: "Also sign up a new player (it is deleted again)"
+        type: boolean
+        default: true
+permissions:
+  contents: write # the board branch team-state only (notify.mjs pushes it with the checkout's token)
+concurrency:
+  group: test-site # the players are shared: two runs must never overlap
+  cancel-in-progress: false
+jobs:
+  play:
+    if: github.repository == 'stefanroman22/nba-trivia-minigames'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event_name == 'push' && github.sha || 'dev' }}
+          fetch-depth: 50
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: What to run
+        id: what
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          ASKED: ${{ inputs.signup }}
+        run: |
+          args=""
+          # A sign-up on Mondays, when asked, and when a push changed how accounts are made.
+          if [ "$EVENT" = schedule ] || [ "$ASKED" = true ]; then args="--signup"
+          elif [ "$EVENT" = push ] && ! git diff --quiet "$BEFORE" "$GITHUB_SHA" -- backend/users src/components/LogInSignUp.tsx; then args="--signup"; fi
+          # Temporary, until this is on dev: the branch has its own game server and plays against dev's backend.
+          if [ "$GITHUB_REF_NAME" = claude/project-thread-yv0j2g ]; then args="$args --no-notify --relay https://relay-test-git-claude-pro-fb2fdb-stefanromanpers-5412s-projects.vercel.app"
+          elif [ "$EVENT" = push ]; then args="$args --wait $GITHUB_SHA"; fi
+          echo "args=$args" >> "$GITHUB_OUTPUT"
+      - name: Play on the test site
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          ARGS: ${{ steps.what.outputs.args }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/test-site/run.mjs $ARGS --run-url "$RUN_URL"
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: test-site
+          path: test-site-out/
+          if-no-files-found: ignore
+          retention-days: 7

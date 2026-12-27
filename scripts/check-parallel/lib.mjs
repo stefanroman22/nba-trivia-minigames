@@ -22,7 +22,7 @@ export function listTests(kind, env = process.env) {
     for (const t of s.specs || []) for (const p of t.tests) out.push({ id: idOf(t.title), project: p.projectName, title: t.title, perf: /@perf\b/.test(t.title) });
   };
   walk(doc);
-  return out.filter((t) => t.id && !/^(selftest|stack-|accept|live$|guest-live@)/.test(t.project));
+  return out.filter((t) => t.id && !/^(selftest|stack-|accept|live$|test-site$|guest-live@)/.test(t.project));
 }
 
 /** The Playwright projects of a lane's `ui` part. */

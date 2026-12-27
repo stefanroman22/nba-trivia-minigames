@@ -40,8 +40,16 @@ class Command(BaseCommand):
         created = 0
         for name, days, points in PLAYERS:
             created += self._player(name, days, points, password)
+        self._tidy_up()
         recount_progression(User, GameSession)
         self.stdout.write(self.style.SUCCESS(f"seed_test_site: {created} new, {len(PLAYERS)} players in all."))
+
+    def _tidy_up(self):
+        """The test-site checks (scripts/test-site/run.mjs) play as TestPlayerOne and sign up a `SignupCheck…` player.
+        Take their traces out, so the database never fills up. Reached only with TEST_SITE on (handle)."""
+        User.objects.filter(username__startswith="SignupCheck", email__startswith="signupcheck", email__endswith="@swishquest.test").delete()
+        GameSession.objects.filter(user__email="testplayerone@swishquest.test").delete()
+        User.objects.filter(email="testplayerone@swishquest.test").update(points=0)
 
     @transaction.atomic
     def _player(self, name, days, points, password):

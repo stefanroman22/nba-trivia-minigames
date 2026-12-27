@@ -111,7 +111,7 @@ const LIVE_GUARDS = new WeakMap(); // browser context → its live-write guard (
  * error) and reported to the guard's listeners (audits turn it into a `live-write` violation; the `context` fixture
  * fails the test). Remote websockets are refused by routeWebSocket (closed before they reach a server). `block: false`
  * (tests tagged @perf: a route disables the HTTP cache and would skew warm numbers) keeps detection only.
- * `policy` (MP-LIVE-01 only, lib/live-match.mjs liveMatchPolicy) decides per request instead: `isGuarded(url)` replaces
+ * `policy` (the test-site checks only, lib/test-site.mjs testSitePolicy) decides per request instead: `isGuarded(url)` replaces
  * "remote", `classify(method, url)` answers read | allow (both pass, counted), quiet (aborted, nothing recorded), note
  * (aborted, kept in `notes`) or block (aborted, a live-write). Guard the context with it BEFORE createAudit: a context
  * has one guard, the first.
