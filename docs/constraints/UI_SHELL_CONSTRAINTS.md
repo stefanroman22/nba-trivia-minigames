@@ -981,9 +981,10 @@ selected tabs, not for buttons.
 ## Rule UI-43: The first phone screen shows what to do
 
 At 390×664 a page opens with its title, its main action, and the top of what comes next, so people see there is more. Text that sells comes
-after what does. The home page must show the first games there: open, the owner has not chosen the shorter top yet.
+after what does. The home page is the exception (owner, 2026-12-27): it keeps its full intro, so the first games may start
+below the screen. Its main button stays in view, and the intro does not grow.
 
-**Check:** first screen at 390×664, no scrolling: main button in view, and part of the next section in view?
+**Check:** first screen at 390×664, no scrolling: main button in view, and (not on home) part of the next section in view?
 
 ## Rule UI-44: One name for one thing
 
@@ -1029,7 +1030,6 @@ A list, not an order to fix: each is its own ticket. Delete the row when it is f
 | 40 | `showErrorAlert` in `Alerts.tsx` | the button says "Try Again" by default but only closes ("Photo not allowed", "Upload Error") |
 | 41, 45 | `ConfirmLogoutModal.tsx` | "Are you sure you want to log out?" repeats the title and doesn't say what happens |
 | 42 | `.modal-primary-btn` in `Modal.css` (Log in, Create account, Got it, Send feedback) | dark orange with white text instead of the one orange |
-| 43 | Home at 390×664 | no game in view: the first one starts at 809 px with the notice (about 670 px without) |
 | 44 | Nav and window titles (`ModalHost.tsx`) | Leaderboard opens "Global Top 100", Ranks opens "The ladder", Log in opens "Welcome back" |
 | 45 | `Alerts.tsx` callers | "Unable to Log Out!", "Saving your score failed!", "Upload Error" |
 | 45 | Home badge on phones, leaderboard ID and rank line, tagline under the logo | 10 px (9.5 px for the ID in the desktop header) |
