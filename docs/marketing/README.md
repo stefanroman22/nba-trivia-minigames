@@ -174,7 +174,7 @@ list with the tickets waiting on each is `docs/marketing/owner-decisions.md`):
   Clarity, session replay, PostHog, self-hosted Plausible/Umami). **D9, the ad placement map.**
 
 Setup (all free):
-- **Vercel Web Analytics (D3)**, only once the Privacy Policy text about page views is live on swishquest.com:
+- **Vercel Web Analytics (D3)**, only once a home-page notice about page views has been up for 14 days (docs/legal/OPEN_ITEMS.md A3):
   (1) Vercel dashboard → the frontend project → **Analytics** → **Enable** (no Speed Insights, no add-on, no paid plan);
   (2) Settings → Environment Variables → add `NEXT_PUBLIC_VERCEL_ANALYTICS` = `1` for Production;
   (3) redeploy Production (the value is read at build time). See `docs/DEPLOYMENT.md`.

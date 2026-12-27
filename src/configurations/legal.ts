@@ -1,5 +1,17 @@
 /** The day the current version of the legal pages was published, as ISO. */
-const UPDATED_ISO = "2026-12-26";
+const UPDATED_ISO = "2026-12-27";
+
+/** A significant change that is announced but does not apply yet (Terms section 12, Privacy section 15). */
+type ChangeNotice = {
+  /** When it applies to existing accounts, e.g. "10 January 2027"; new accounts accept it at sign-up. */
+  effective: string;
+  /** The same date as `effective`, as ISO. */
+  effectiveIso: string;
+  /** First day of the home-page notice; at least 15 days before `effectiveIso`. */
+  noticeFromIso: string;
+  /** What changes, in one short sentence: the text of the notice. */
+  summary: string;
+};
 
 /** Facts the Privacy Policy and Terms state about the operator. Edit them here, nowhere else.
  *
@@ -20,26 +32,20 @@ export const LEGAL = {
   operatorRegistration: "",
   /** Optional: tax ID (CUI), only if the operator registers a business. Empty = not shown. */
   operatorTaxId: "",
-  /* ⚠ PROMOTION STEP: on the day the production frontend is promoted, set updated and UPDATED_ISO to that day
-   * (+ the version here AND in backend/users/consent.py) and changeNotice.effective/effectiveIso to at least
-   * 15 days later (so the notice is up for 14 full days whatever the hour); `npm run check:legal` fails if these
-   * dates disagree. Promote the backend + relay no earlier than `effective`, or record an owner waiver. See
-   * docs/legal/OPEN_ITEMS.md and the promote-to-prod runbook. The values below assume publication on 2026-12-26. */
+  /* ⚠ PROMOTION STEP: on the day the production frontend is promoted, set updated and UPDATED_ISO to that day (+ the
+   * version here AND in backend/users/consent.py). Only for a significant change, set changeNotice too, with
+   * effective/effectiveIso at least 15 days later (so the notice is up for 14 full days whatever the hour), and
+   * promote the backend + relay no earlier than `effective`, or record an owner waiver. `npm run check:legal` fails
+   * if these dates disagree. See docs/legal/OPEN_ITEMS.md and the promote-to-prod runbook. */
   /** Must equal TERMS_VERSION in backend/users/consent.py (checked by `npm run check:legal`). */
-  version: "2026-12-26.1",
-  updated: "26 December 2026",
+  version: "2026-12-27.1",
+  updated: "27 December 2026",
   /** The same date as ISO, for the sitemap. */
   updatedIso: UPDATED_ISO,
-  /** When a significant change applies to existing accounts (Terms section 12, Privacy section 15).
-   *  Accounts created from `updated` on accept the new version at sign-up; older accounts from `effective`.
-   *  The home-page notice (components/LegalChangeNotice.tsx) shows from `noticeFromIso` until the day before
-   *  `effectiveIso`; its text describes this change, so rewrite it for the next one (docs/legal/RUNBOOKS.md F). */
-  changeNotice: {
-    effective: "10 January 2027",
-    /** The same date as `effective`, as ISO. */
-    effectiveIso: "2027-01-10",
-    noticeFromIso: UPDATED_ISO,
-  },
+  /** The significant change being announced, or null when there is none. While set, the home page shows a notice
+   *  (components/LegalChangeNotice.tsx) from `noticeFromIso` until the day before `effectiveIso` (docs/legal/RUNBOOKS.md F).
+   *  Game events were announced on 2026-12-26 and withdrawn on 2026-12-27: docs/legal/GAME_EVENTS_TEXT.md. */
+  changeNotice: null as ChangeNotice | null,
   /** The age the Terms require for an account. The app does not check it (owner decision 2026-10-11). */
   minimumAge: 13,
 } as const;

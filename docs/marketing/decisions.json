@@ -17,9 +17,9 @@
       "question": "Approve the first-party event table as a new processing purpose: the event list in docs/marketing/tickets/mkt-events-backend.md, no identifier for guests (an in-memory per-tab id only), raw events kept 13 months, and the Privacy Policy and record-of-processing wording in mkt-events-privacy.md. Is it a significant change that needs the 14-day home-page notice (Privacy Policy, changes section)?",
       "why": "Activation, games per session, share rate and the sign-up funnel cannot be measured without it; the policy today promises no analytics, so the wording must change first.",
       "cost": "none",
-      "status": "approved",
-      "answeredOn": "2026-12-08",
-      "note": "Yes, with the 14-day notice",
+      "status": "declined",
+      "answeredOn": "2026-12-27",
+      "note": "Postponed by the owner on 2026-12-27 (approved 2026-12-08): the announced change is withdrawn until the counting is close. \"approve D2\" brings it back; then docs/legal/GAME_EVENTS_TEXT.md and a new 14-day notice come first.",
       "proposedOn": "2026-12-07",
       "proposedBy": "research 2026-12-07"
     },

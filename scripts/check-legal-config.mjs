@@ -2,7 +2,8 @@
 //   - FAILS if the terms version there differs from the one the backend stamps on sign-ups
 //     (backend/users/consent.py), because acceptances would then point at the wrong document;
 //   - FAILS if the hand-kept dates disagree: `updated` / UPDATED_ISO / the version's date, `effective` /
-//     `effectiveIso`, or a home-page notice window shorter than 15 days (the pages promise at least 14);
+//     `effectiveIso`, or a home-page notice window shorter than 15 days (the pages promise at least 14).
+//     `changeNotice: null` means no change is announced, so there is no window to check;
 //   - WARNS (does not fail) while the operator identity is still empty, which must be filled in
 //     before the service is promoted to production at scale.
 //   npm run check:legal
@@ -39,17 +40,18 @@ const display = (iso) => {
 const MIN_NOTICE_DAYS = 15;
 const effectiveIso = isoField("effectiveIso");
 const noticeFromIso = isoField("noticeFromIso");
+const announced = !/^\s*changeNotice:\s*null\b/m.test(legal);
 const noticeDays = (dayTime(effectiveIso) - dayTime(noticeFromIso)) / 86_400_000;
 const dateProblems = [
   [display(updatedIso) !== null && field("updated") === display(updatedIso), `updated "${field("updated")}" is not UPDATED_ISO ${updatedIso}`],
   [isoField("updatedIso") === updatedIso, `updatedIso ${isoField("updatedIso")} is not UPDATED_ISO ${updatedIso}`],
   [frontVersion?.startsWith(`${updatedIso}.`), `version ${frontVersion} does not start with UPDATED_ISO ${updatedIso}`],
-  [display(effectiveIso) !== null && field("effective") === display(effectiveIso), `changeNotice.effective "${field("effective")}" is not effectiveIso ${effectiveIso}`],
-  [noticeDays >= MIN_NOTICE_DAYS, `the notice runs ${noticeDays} days (${noticeFromIso} to ${effectiveIso}); it needs at least ${MIN_NOTICE_DAYS}`],
+  [!announced || display(effectiveIso) !== null && field("effective") === display(effectiveIso), `changeNotice.effective "${field("effective")}" is not effectiveIso ${effectiveIso}`],
+  [!announced || noticeDays >= MIN_NOTICE_DAYS, `the notice runs ${noticeDays} days (${noticeFromIso} to ${effectiveIso}); it needs at least ${MIN_NOTICE_DAYS}`],
 ].filter(([ok]) => !ok);
 for (const [, why] of dateProblems) console.error(`check-legal: ${why}`);
 if (dateProblems.length) failed = true;
-else console.log(`check-legal: dates agree, notice window ${noticeDays} days (${noticeFromIso} to ${effectiveIso})`);
+else console.log(`check-legal: dates agree, ${announced ? `notice window ${noticeDays} days (${noticeFromIso} to ${effectiveIso})` : "no change announced"}`);
 
 const missing = ["operatorName", "operatorAddress", "country"].filter((name) => !field(name));
 if (missing.length) {

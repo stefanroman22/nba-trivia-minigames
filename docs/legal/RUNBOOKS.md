@@ -55,7 +55,7 @@ Awareness starts the clock: **72 hours** to the supervisory authority if the bre
 ## F. Changing the Privacy Policy or Terms
 
 1. Edit the pages, bump `LEGAL.version` and `TERMS_VERSION` (same value), update `docs/legal/`.
-2. For a significant change, put a notice on the site's home page for **at least 14 days before** the change takes effect (the text promises this): set `updated`, `UPDATED_ISO` and `LEGAL.changeNotice.effective` / `effectiveIso` (at least 15 days after publication) in `src/configurations/legal.ts`, rewrite the text of the home-page banner (`src/components/LegalChangeNotice.tsx`, shown between those dates) for the new change, run `npm run check:legal`, then promote.
+2. For a significant change, put a notice on the site's home page for **at least 14 days before** the change takes effect (the text promises this): fill in `LEGAL.changeNotice` in `src/configurations/legal.ts` (`effective` / `effectiveIso` at least 15 days after publication, `noticeFromIso`, a one-sentence `summary`; null = no notice), set `updated` and `UPDATED_ISO`, run `npm run check:legal`, then promote. The owner dislikes the big box of December 2026: make the next one a single slim line with a close button (`src/components/LegalChangeNotice.tsx`).
 3. Keep the previous text (git history) and send it to anyone who asks.
 
 ## G. Ads consent and opt-out requests
