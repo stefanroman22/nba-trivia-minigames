@@ -1,6 +1,6 @@
 # Multiplayer suite notes (for spec authors and the judge agents)
 
-Specs: `specs/multiplayer/{matchmaking,rooms,results,proposals,resilience,timeouts,games}.spec.mjs` (catalogue in
+Specs: `specs/multiplayer/{matchmaking,rooms,results,proposals,resilience,timeouts,edges,games}.spec.mjs` (catalogue in
 `CHECKS.md`, "Multiplayer (MP-)"). Helpers: `lib/mp.mjs` (pair lifecycle, room / match steps, screen state, results
 reader, frame recorders), `lib/mp-play.mjs` (an online round with the single-player game adapters), `lib/mp-pool.mjs`
 (round data from socket frames). Locators: `pagemap/multiplayer.json` (+ `guest.json` for the modal shell, `games.json`
@@ -55,6 +55,16 @@ judging it appends what a later run can reuse (a false positive and why, a flaky
   both contexts (sockets disconnect while idle: the relay deletes the player). Anything still held (a crash mid-step)
   is resumed and left by the next test's `openPair`; at worst the relay's own grace (30 s match, 10 s lobby) or lobby
   TTL (15 min) frees it.
+- More than two browsers (edges.spec, pair A only): `openExtra(mp, { username, vpId, label, idle })` opens another
+  account (`testuser3w90`, minted on demand) or a second device of one already playing (`idle: false`: keep what the relay
+  resumed). `releasePair()` leaves the extra seats first and `finishBoth()` finishes their audits too. After a second
+  device took a seat, the first page's socket is ignored by the relay: only the newest one acts and gets events.
+- `networkSwitch(p)` (call it in openPair's `prepare`, before the first navigation) cuts and restores one player's
+  network: `context.setOffline` plus closing the live websocket (offline alone leaves it alive). Do not refuse a new
+  websocket with a routed `close()` instead: it fires no `error` event, so socket.io waits out its 20 s connect timeout
+  and the player seems to need 20 s to come back, which no real dropped network causes.
+- An expected failure is `test.fail(true, reason)` on the line before the one assertion that shows the bug, after
+  `finishBoth`. The digest lists it under "Expected failures" and run.mjs stays green; when it passes, the run goes red.
 - `both(pair, fn)` runs host then joiner and throws once with both errors; `finishBoth` runs `console()` + `done()` on
   both audits (each attaches even when the other fails) and fails once with both messages.
 
@@ -136,9 +146,9 @@ on arrival, usually before its searching screen or the button's "Cancel" label p
   never name the same person. `playDuel(pair, adapter, { script })` plays `DUEL_SCRIPTS.win` (MP-GAME-tictactoe) or
   `DUEL_SCRIPTS.draw` (MP-RESULT-02: both claim, `X O X / X O O / O X X`, no line → 180 / 180; the duel submits no play
   times, so the relay's rankRoom calls it a tie: the only deterministic way to the draw headline, no clock waited out).
-- The decided duel board: the relay settles a duel in the same tick as its last move and MultiplayerContext switches to
-  the results at once, so TicTacToe.tsx's 1.8 s "hold the banner" never happens: the mover sees no banner at all, the
-  other player ~0.4 s (dev). `watchBanner` records the banner per frame on both pages; `duel-banner` (< 1 s or never) is
+- The decided duel board: the relay broadcasts the decided board, then settles the duel after its TTT_END_HOLD_MS
+  (1.8 s) board hold, the same 1.8 s TicTacToe.tsx holds the banner, so both players see the banner for about 1.8 s
+  (before that hold, on main@710a6a0, the relay settled in the same tick: the mover saw no banner, the other ~0.4 s). `watchBanner` records the banner per frame on both pages; `duel-banner` (< 1 s or never) is
   a REAL finding, not a timing flake. A claim after which the results are already up counts as landed.
 - MP-MATCH-01's intro is asserted from a snapshot the in-page state log takes on the first complete intro frame
   (`readIntro`): the 2.6 s intro is often over before the test can look at it (pair A matched in 3.8 s once).

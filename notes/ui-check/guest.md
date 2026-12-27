@@ -16,14 +16,14 @@ appends what a later run can reuse (a false positive and why, a selector that wo
 
 - The app has no `data-testid`. Stable hooks: `.nav3`, `.nav3-links`, `#nav-drawer` / `.drawer-panel`,
   `.modal-backdrop` > `.modal-panel` (role=dialog, aria-label = title), `.modal-title`, `.modal-close`,
-  `.feedback-fab`, `aside.rail .rail-item` (desktop), `.rail-strip .rail-chip` (mobile), `section.stage-col h1`
+  `.site-footer-feedback`, `aside.rail .rail-item` (desktop), `.rail-strip .rail-chip` (mobile), `section.stage-col h1`
   (game title), `.stage-col .idle` (idle screen), `#games-grid .gtile` (landing cards, `<a href>` unless disabled),
   `footer.site-footer`, `.auth-tabs` / `.seg-thumb` (segmented tabs).
 - Breakpoints: nav desktop links vs hamburger at 900px (so phone-* and tablet-768 get the drawer, tablet-1280 and
   desktop get links); rail vs chips at 820px (tablet-768 gets chips).
 - The template wrapper is `#root > div` (framer `motion.div.w-full.h-full` from `src/app/template.tsx`).
 - A modal opened from the mobile drawer has no surviving trigger (the drawer unmounts), so focus-return is tested
-  with triggers that stay mounted: nav Log in (desktop) or the guest panel CTA (<=900px), `.feedback-fab`,
+  with triggers that stay mounted: nav Log in (desktop) or the guest panel CTA (<=900px), `.site-footer-feedback`,
   `.lb-viewall`, the game page `(i)` buttons. The `/` page is the only one with the guest panel.
 - `/coming-soon` renders the "Soon" variant of `NoPageFound` (title "Nothing here yet") with HTTP 200; `/definitely-not-a-route` and hidden slugs
   return a real 404. Legal pages (`/privacy`, `/terms`) use a plain `<main>` (no `.page`), so `audit.goto` waits on
