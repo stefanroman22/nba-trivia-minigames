@@ -4,7 +4,7 @@
   "maxAttempts": 2,
   "ownerGate": {
     "maxRounds": 3,
-    "autoPromote": "approved"
+    "autoPromote": "off"
   },
   "board": {
     "branch": "team-state",

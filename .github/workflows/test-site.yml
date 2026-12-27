@@ -1,24 +1,25 @@
 name: Test site
-# The made-up players of the test site log in, play alone and play each other online, against the real test backend and its
-# game server (scripts/test-site/run.mjs; docs/testers/README.md, "The test-site checks"). After every push to dev, once
-# both have that commit; every Monday, with a sign-up; and with "Run workflow". Never production: the run refuses its
-# addresses, no page can reach them, and no production secret is here.
-# TEST_PLAYER_PASSWORD opens the made-up players of the test site and nothing else. Logs and artifacts are public: the password is masked, screenshots are taken on a failure only.
-# The schedule and "Run workflow" work once this file is on main.
+# The made-up players of the test site log in, play alone, play each other online, and one signs up and is deleted again
+# (online and sign-up only when the release can affect them),
+# against the real test backend and its game server (scripts/test-site/run.mjs; docs/testers/README.md, "The test-site
+# checks"). On a release, called by dev-ci.yml once both have that commit; and with "Run workflow". Never production: the run
+# refuses its addresses, no page can reach them, and no production secret is here.
+# TEST_PLAYER_PASSWORD opens the made-up players of the test site and nothing else. Logs and artifacts are public: the
+# password is masked, screenshots are taken on a failure only. It writes nothing on GitHub.
 on:
-  push:
-    branches: [dev]
-  schedule:
-    - cron: "41 5 * * 1"
-  workflow_dispatch:
+  workflow_call:
     inputs:
-      signup:
-        description: "Also sign up a new player (it is deleted again)"
-        type: boolean
-        default: true
+      sha:
+        description: "the commit of dev that has to be live on the test site first"
+        type: string
+        required: true
+    secrets:
+      TEST_PLAYER_PASSWORD:
+        required: false # missing: the run says so and fails
+  workflow_dispatch:
 permissions:
+  contents: read
   statuses: read # whether Vercel has deployed the commit
-  contents: write # the board branch team-state only (notify.mjs pushes it with the checkout's token)
 concurrency:
   group: test-site # the players are shared: two runs must never overlap
   cancel-in-progress: false
@@ -30,34 +31,25 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event_name == 'push' && github.sha || 'dev' }}
-          fetch-depth: 50
+          ref: ${{ inputs.sha || 'dev' }}
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: Which checks this release needs
+        id: needed
+        if: inputs.sha != ''
+        run: git fetch -q origin main && node scripts/check-parallel/run.mjs players --live origin/main
       - run: npx playwright install --with-deps chromium
-      - name: What to run
-        id: what
-        env:
-          EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
-          ASKED: ${{ inputs.signup }}
-        run: |
-          args=""
-          # A sign-up on Mondays, when asked, and when a push changed how accounts are made.
-          if [ "$EVENT" = schedule ] || [ "$ASKED" = true ]; then args="--signup"
-          elif [ "$EVENT" = push ] && ! git diff --quiet "$BEFORE" "$GITHUB_SHA" -- backend/users src/components/LogInSignUp.tsx; then args="--signup"; fi
-          [ "$EVENT" = push ] && args="$args --wait $GITHUB_SHA"
-          echo "args=$args" >> "$GITHUB_OUTPUT"
       - name: Play on the test site
         env:
           TEST_PLAYER_PASSWORD: ${{ secrets.TEST_PLAYER_PASSWORD }}
           GITHUB_TOKEN: ${{ github.token }}
-          ARGS: ${{ steps.what.outputs.args }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: node scripts/test-site/run.mjs $ARGS --run-url "$RUN_URL"
+          CHECKS: ${{ steps.needed.outputs.checks || 'TS-SOLO-01,TS-ONLINE-01,TS-SIGNUP-01' }}
+        run: node scripts/test-site/run.mjs --only "$CHECKS" --wait "$(git rev-parse HEAD)"
       - uses: actions/upload-artifact@v6
         if: failure()
         with:

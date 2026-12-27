@@ -522,7 +522,7 @@ form), database migrations, the multiplayer relay (everything but its tests and 
 (workflows, `vercel.json`, `next.config.*`, the moderation service), dependency pins (the root lockfile,
 `backend/requirements*.txt`), the pipeline's own rules (the gate scripts and their `lib/` modules, intake,
 hold, `board.mjs`, `notify.mjs`, the board store and model, the team config, the release gate
-(`scripts/release-gate/` and the smoke's `smoke-state.mjs`, which reads its results), the security scripts
+(`scripts/release-gate/`, `scripts/check-parallel/`, `scripts/test-site/`), the security scripts
 and `.security/`, the `stefan` and `code-reviewer` agents, the `ship`, `team-run`, `team-report` and owner
 skills, `OWNER_PROFILE.md`, `CLAUDE.md`), question and game data and the code that builds it, and the
 motion tokens and variants. They are the things Stefan has said are his (money, legal, feel, question

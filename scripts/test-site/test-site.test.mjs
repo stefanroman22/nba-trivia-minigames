@@ -1,11 +1,9 @@
 // node --test scripts/test-site/*.test.mjs (npm run test:test-site)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { inboxItem, sanitize, summary } from './lib/outcome.mjs';
-import { deployState, parseArgs, targets, tell } from './run.mjs';
+import { readFileSync } from 'node:fs';
+import { sanitize, summary } from './lib/outcome.mjs';
+import { deployState, parseArgs, targets } from './run.mjs';
 import { testSitePolicy } from '../ui-check/lib/test-site.mjs';
 
 const live = { VITE_BACKEND_URL: 'https://live-api.invalid/api', VITE_SOCKET_URL: 'https://live-relay.invalid' };
@@ -47,22 +45,8 @@ test('nothing secret is printed', () => {
   assert.equal(sanitize(`fill("pa.ss") as a@swishquest.test with eyJ${'a'.repeat(9)}.eyJb.c`, ['pa.ss']), 'fill("***") as *** with ***');
 });
 
-test('the owner reads what a player could not do; one open item while it lasts, closed by the next pass', () => {
+test('the summary says what a player could not do', () => {
   assert.match(summary([ok, bad]), /could not play each other online \(stopped at "log in"\)/);
-  assert.ok(inboxItem([bad, { ...bad, check: 'TS-SOLO-01' }]).why.length <= 600);
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'test-site-test-')), prev = process.env.BOARD_DIR;
-  process.env.BOARD_DIR = path.join(dir, 'board');
-  const states = () => JSON.parse(readFileSync(path.join(dir, 'board', 'inbox', 'index.json'), 'utf8')).items.map((i) => i.state);
-  const about = { startedAt: new Date().toISOString() };
-  try {
-    tell([ok, bad], about); tell([ok, bad], about);
-    assert.deepEqual(states(), ['open']);
-    tell([ok], about);
-    assert.deepEqual(states(), ['answered']);
-  } finally {
-    if (prev === undefined) delete process.env.BOARD_DIR; else process.env.BOARD_DIR = prev;
-    rmSync(dir, { recursive: true, force: true });
-  }
 });
 
 test('the workflow never holds a production secret', () => {

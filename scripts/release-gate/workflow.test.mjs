@@ -7,11 +7,11 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { STATUS_CONTEXT } from './lib/selection.mjs';
+import { STATUS_CONTEXT } from './lib/gate.mjs';
 
 const read = (f) => readFileSync(new URL(`../../.github/workflows/${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const code = (yml) => yml.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
-const DEV = code(read('dev-ci.yml')), GATE = code(read('release-gate.yml')), RUN = code(read('release-gate-run.yml')), AUTO = code(read('auto-promote.yml'));
+const DEV = code(read('dev-ci.yml')), GATE = code(read('release-gate.yml')), RUN = code(read('checks-parallel.yml')), PLAYERS = code(read('test-site.yml')), AUTO = code(read('auto-promote.yml'));
 
 /** { job id: its text }, and what comes before `jobs:`. */
 function split(yml) {
@@ -44,22 +44,18 @@ function script(job, marker) {
 const dev = split(DEV), gate = split(GATE), run = split(RUN);
 const writes = (t) => /:\s*write\b|write-all/.test(t);
 
-test('the gate itself: read-only, no secret, only called', () => {
-  assert.ok(!writes(RUN), 'release-gate-run.yml asks for a write permission');
-  assert.match(run.head, /^permissions:\n {2}contents: read$/m);
+test('the checks: read-only, no secret, on the commit they are given, and not on a push to dev', () => {
+  assert.ok(!writes(RUN) && !writes(PLAYERS), 'a check workflow asks for a write permission');
   for (const y of [RUN, GATE]) assert.ok(!/secrets/.test(y), 'a gate workflow uses a secret');
-  assert.match(run.head, /^on:\n {2}workflow_call:/m);
-  assert.ok(!/^ {2}(push|pull_request|schedule|workflow_dispatch):/m.test(run.head));
+  assert.match(run.head, /^ {2}workflow_call:/m);
+  assert.match(run.head, /push:\n {4}branches: \["ci-test\/checks-parallel\*\*"\]/);
+  assert.ok(!/^ {2}(push|schedule|pull_request):/m.test(split(PLAYERS).head));
   // every checkout: the tested commit, and no token left in the checkout the app runs in
   const checkouts = RUN.split(/- uses: actions\/checkout@/).slice(1);
-  assert.equal(checkouts.length, 3);
-  for (const c of checkouts) assert.match(c, /^v5\n\s+with:\n\s+ref: \$\{\{ inputs\.sha \}\}\n(\s+fetch-depth: 0\n)?\s+persist-credentials: false/);
-  assert.match(run.jobs.checks, /fail-fast: false/);
-  assert.match(run.jobs.checks, /matrix: \$\{\{ fromJSON\(needs\.plan\.outputs\.matrix\) \}\}/);
-  assert.match(run.jobs.verdict, /--jobs-result "\$JOBS_RESULT"/);
-  assert.equal(key(run.jobs.verdict, 'if'), '${{ !cancelled() }}');
-  // a job that ran out of time still hands over what it knew (its file blocks: gate.test.mjs)
-  assert.match(run.jobs.checks, /name: The job's result\n\s+if: \$\{\{ always\(\) \}\}/);
+  assert.equal(checkouts.length, 4);
+  for (const c of checkouts) assert.match(c.slice(0, 160), /ref: \$\{\{ inputs\.sha \|\| github\.sha \}\}\n\s+persist-credentials: false/);
+  assert.match(run.jobs.lanes, /fail-fast: false/);
+  assert.match(run.jobs.plan, /head_repository_id == \.workflow_run\.repository_id/); // a fork's artifact is never built on
 });
 
 test('release-gate.yml: hotfix branches and PRs to main; writes one commit status and nothing else', () => {
@@ -67,7 +63,7 @@ test('release-gate.yml: hotfix branches and PRs to main; writes one commit statu
   assert.match(gate.head, /pull_request:\n {4}branches: \[main\]/);
   assert.ok(!/pull_request_target|workflow_dispatch/.test(GATE));
   for (const [id, j] of Object.entries(gate.jobs)) assert.ok(!/(contents|actions|pull-requests|deployments): write/.test(j), id);
-  assert.equal(key(gate.jobs.gate, 'permissions'), 'contents: read');
+  assert.equal(key(gate.jobs.gate, 'permissions'), 'contents: read actions: read');
   for (const id of ['pending', 'status']) assert.ok(gate.jobs[id].includes(`context=${STATUS_CONTEXT}`), id);
   assert.match(gate.jobs.status, /needs\.gate\.result == 'success' && needs\.gate\.outputs\.result == 'pass' && 'success' \|\| 'failure'/);
 });
@@ -90,8 +86,7 @@ test('dev-ci.yml: every job that can write runs on a dispatch only', () => {
 
 test('dev-ci.yml: the test run calls the gate read-only and only prints', () => {
   const t = dev.jobs['functional-gate-test'];
-  assert.equal(key(t, 'permissions'), 'contents: read');
-  assert.match(t, /mode: test/);
+  assert.equal(key(t, 'permissions'), 'contents: read actions: read');
   assert.match(key(t, 'if'), /^github\.event_name == 'push' && startsWith\(github\.ref, 'refs\/heads\/ci-test\/release-gate'\)$/);
   assert.equal(key(dev.jobs['promote-dry'], 'permissions'), '{}');
   assert.equal((dev.jobs['promote-dry'].match(/run:/g) || []).length, 1);
@@ -106,24 +101,24 @@ test('dev-ci.yml: these tests run in the lint job, which the promotion needs', (
 
 test('dev-ci.yml: the promotion needs the gate\'s pass on the scanned commit, or the owner\'s skip', () => {
   const p = dev.jobs.promote;
-  for (const n of ['lint', 'security', 'security-gate', 'functional-gate', 'gate-report', 'gate-skip']) assert.match(key(p, 'needs'), new RegExp(`[\\[ ]${n}[\\],]`), n);
+  for (const n of ['lint', 'security', 'security-gate', 'same-ui', 'functional-gate', 'test-site', 'gate-report', 'gate-skip']) assert.match(key(p, 'needs'), new RegExp(`[\\[ ]${n}[\\],]`), n);
   assert.match(dev.jobs['functional-gate'], /sha: \$\{\{ needs\.security-gate\.outputs\.sha \}\}/);
-  assert.ok(!/mode:/.test(dev.jobs['functional-gate']));
+  assert.match(dev.jobs['test-site'], /sha: \$\{\{ needs\.security-gate\.outputs\.sha \}\}/);
 
   // The condition itself, for every way the needed jobs can end.
   const cond = key(p, 'if');
   const allowed = (o = {}) => {
-    const s = { event: 'workflow_dispatch', cancelled: false, lint: 'success', security: 'success', sg: 'success', sgOut: 'pass', fg: 'success', fgOut: 'pass', report: 'success', skip: 'skipped', skipped: '', ...o };
+    const s = { event: 'workflow_dispatch', cancelled: false, lint: 'success', security: 'success', sg: 'success', sgOut: 'pass', ui: 'success', players: 'success', fg: 'success', fgOut: 'pass', report: 'success', skip: 'skipped', skipped: '', ...o };
     const github = { event_name: s.event };
-    const needs = { lint: { result: s.lint }, security: { result: s.security }, 'security-gate': { result: s.sg, outputs: { result: s.sgOut } }, 'functional-gate': { result: s.fg, outputs: { result: s.fgOut } }, 'gate-report': { result: s.report }, 'gate-skip': { result: s.skip, outputs: { skipped: s.skipped } } };
+    const needs = { lint: { result: s.lint }, security: { result: s.security }, 'security-gate': { result: s.sg, outputs: { result: s.sgOut } }, 'same-ui': { result: s.ui }, 'test-site': { result: s.players }, 'functional-gate': { result: s.fg, outputs: { result: s.fgOut } }, 'gate-report': { result: s.report }, 'gate-skip': { result: s.skip, outputs: { skipped: s.skipped } } };
     const js = cond.replace(/needs\.([\w-]+)/g, "needs['$1']").replace(/==/g, '===');
     return new Function('github', 'needs', 'cancelled', `return (${js});`)(github, needs, () => s.cancelled);
   };
   assert.equal(allowed(), true);
-  const skip = { fg: 'skipped', fgOut: '', report: 'skipped', skip: 'success', skipped: 'true' };
+  const skip = { fg: 'skipped', fgOut: '', players: 'skipped', report: 'skipped', skip: 'success', skipped: 'true' };
   assert.equal(allowed(skip), true);
   for (const bad of [{ event: 'push' }, { cancelled: true }, { lint: 'failure' }, { security: 'failure' }, { sg: 'failure' }, { sgOut: 'fail' }, { sgOut: '' },
-    { fg: 'failure', fgOut: 'fail' }, { fg: 'failure' }, { fg: 'cancelled', fgOut: '' }, { fg: 'skipped', fgOut: '' }, { fgOut: '' }, { report: 'failure' },
+    { fg: 'failure', fgOut: 'fail' }, { fg: 'failure' }, { fg: 'cancelled', fgOut: '' }, { fg: 'skipped', fgOut: '' }, { fgOut: '' }, { report: 'failure' }, { ui: 'failure' }, { players: 'failure' }, { players: 'skipped' }, { ...skip, ui: 'failure' },
     { ...skip, skip: 'failure' }, { ...skip, skipped: '' }, { ...skip, lint: 'failure' }, { ...skip, sgOut: 'fail' }]) assert.equal(allowed(bad), false, JSON.stringify(bad));
 });
 
@@ -133,7 +128,7 @@ test('auto-promote.yml cannot skip the gate, and no ci-test branch starts it or 
   assert.match(code(read('relay-deploy.yml')), /push:\n {4}branches: \[main\]/);
 });
 
-// --- the two steps that decide ---------------------------------------------------------------------------------------
+// --- the steps that decide ---------------------------------------------------------------------------------------
 const posix = { skip: process.platform === 'win32' && 'the steps run on GitHub\'s Linux runner' };
 const bash = (text, env, cwd) => spawnSync('bash', ['-e', '-c', text], { cwd, encoding: 'utf8', env: { ...process.env, ...env } });
 
@@ -149,6 +144,17 @@ test('the skip: the owner, by hand, with a reason; anyone or anything else fails
   assert.deepEqual(go(), [0, 'skipped=true']);
   assert.deepEqual(go({ REASON: '$(touch pwned) "; exit 0 #' }), [0, 'skipped=true']); // text, never run
   for (const bad of [{ REASON: '' }, { REASON: '            ' }, { REASON: 'hotfix' }, { ACTOR: 'github-actions[bot]' }, { TRIGGERED_BY: 'someone' }, { AUTO_SHA: 'abc' }]) assert.deepEqual(go(bad), [1, ''], JSON.stringify(bad));
+});
+
+test('something visible that came in after the start stops the release', posix, () => {
+  const text = script(dev.jobs['same-ui'], 'name: Compare with the commit');
+  const work = mkdtempSync(path.join(os.tmpdir(), 'release-gate-'));
+  const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { cwd: work, encoding: 'utf8' }).trim();
+  const commit = (f) => { mkdirSync(path.dirname(path.join(work, f)), { recursive: true }); writeFileSync(path.join(work, f), f); git('add', '-A'); git('commit', '-qm', f); return git('rev-parse', 'HEAD'); };
+  git('init', '-q');
+  const start = commit('src/a.tsx'), backend = commit('backend/a.py'), ui = commit('src/b.tsx');
+  const go = (to) => bash(text, { GITHUB_SHA: start, SCANNED: to }, work).status;
+  assert.deepEqual([go(start), go(backend), go(ui)], [0, 0, 1]);
 });
 
 test('the push to main: only what the gate tested', posix, () => {

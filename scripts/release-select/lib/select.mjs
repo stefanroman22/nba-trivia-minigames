@@ -1,5 +1,5 @@
-// The decision, pure: what changed + the last full run → the checks to run. Any doubt is a full run.
-import { ALSO, ALWAYS, MAX_COMMITS, MAX_LAST_FULL_AGE_DAYS, MAX_SERVICES, NOT_A_RELEASE_CHECK, ROUTE_CHECKS } from '../config.mjs';
+// The decision, pure: what changed → the checks to run. Any doubt is a full run.
+import { ALSO, ALWAYS, GROUPS, NOT_A_RELEASE_CHECK, ROUTE_CHECKS } from '../config.mjs';
 import { PLACEHOLDER, checksForServices, loadServiceMaps } from '../../check-core/lib/services.mjs';
 import { visibleGames } from '../../ui-check/lib/games-catalog.mjs';
 import { grepFor } from '../../ui-check/lib/runner.mjs';
@@ -42,60 +42,48 @@ export function expand({ maps, games }, { scenarios = false } = {}) {
   return out;
 }
 
-/** Why the last full run does not count, or null. */
-export function lastFullProblem(lastFull, now) {
-  if (!lastFull || typeof lastFull !== 'object') return 'the last full run on this line is not known';
-  if (lastFull.result !== 'pass') return `the last full run did not pass (${lastFull.result ?? 'no result'})`;
-  const at = typeof lastFull.at === 'string' ? Date.parse(lastFull.at) : NaN;
-  const age = (now - at) / 86_400_000;
-  if (!Number.isFinite(age) || age < 0) return `the date of the last full run cannot be used (${lastFull.at ?? 'none'})`;
-  return age > MAX_LAST_FULL_AGE_DAYS ? `the last full run is older than ${MAX_LAST_FULL_AGE_DAYS} days` : null;
-}
-
 /**
  *   changes    [{ status, path }] of the range · commits  how many it has · tree  the candidate's files (lib/graph.mjs)
- *   lastFull   { result: 'pass' | …, at: ISO time } of the last full run on this line, null when not known
  * → { version, mode, base, head, commits, reasons, services, checks, logic, ui, leftOut, summary } (docs/testers/RELEASE_SELECTION.md)
  */
-export function select({ changes, commits, tree, lastFull = null, now = Date.now(), base = null, head = null, catalogue = null }) {
-  const meta = { base, head, commits: commits ?? null };
+export function select({ changes, commits = null, tree, base = null, head = null, catalogue = null }) {
+  const meta = { base, head, commits };
   try {
     const cat = catalogue || loadCatalogue();
+    if (!Array.isArray(changes) || !changes.length) return fullRun([{ code: 'no-changes', text: 'no changed file was found' }], meta);
     const reasons = [];
-    const last = lastFullProblem(lastFull, +now);
-    if (last) reasons.push({ code: 'last-full', text: last });
-    if (!Number.isInteger(commits) || commits < 0) reasons.push({ code: 'commits', text: 'the number of commits is not known' });
-    else if (commits > MAX_COMMITS) reasons.push({ code: 'commits', text: `${commits} commits, more than ${MAX_COMMITS}` });
-    if (!Array.isArray(changes) || !changes.length) return fullRun([...reasons, { code: 'no-changes', text: 'no changed file was found' }], meta);
-
     const ctx = context(tree);
-    const onlineGames = cat.games.filter((g) => g.online).map((g) => g.id);
     const from = new Map(); // service → the first file that brought it
     const routes = new Map(); // page → the first file that reached it
-    const counted = new Set(); // the relay's games are one thing, not ten
+    const groups = new Map(); // group → the first file that reached it
+    const server = new Set(); // services a server file brought: only then their API checks run, a screen cannot change an answer
+    const put = (map, key, file) => { if (!map.has(key)) map.set(key, file); };
     for (const c of changes) {
-      const r = mapFile(c, ctx, { onlineGames });
+      const r = mapFile(c, ctx);
       if (r.full) { reasons.push({ code: r.code, text: r.why, file: c.path }); continue; }
-      for (const p of r.routes || []) if (!routes.has(p)) routes.set(p, c.path);
+      for (const p of r.routes || []) put(routes, p, c.path);
+      for (const g of r.groups || []) put(groups, g, c.path);
       for (const s of r.services || []) {
-        if (!from.has(s)) from.set(s, c.path);
-        if (!(r.relay && s.startsWith('games.'))) counted.add(s);
+        put(from, s, c.path);
+        if (!c.path.startsWith('src/')) server.add(s);
       }
     }
-    const services = [...from.keys()];
-    if (counted.size > MAX_SERVICES) reasons.push({ code: 'services', text: `${counted.size} services affected, more than ${MAX_SERVICES}` });
-    if (reasons.length) return fullRun(reasons, { ...meta, services });
-    return smallRun({ from, routes, cat, meta, files: changes.length });
+    if (reasons.length) return fullRun(reasons, { ...meta, services: [...from.keys()] });
+    return smallRun({ from, server, routes, groups, cat, meta, files: changes.length });
   } catch (e) {
     return fullRun([{ code: 'error', text: `the selection failed: ${String(e?.message ?? e).split('\n')[0]}` }], meta);
   }
 }
 
-function smallRun({ from, routes, cat, meta, files }) {
+const GROUP_WORDS = { site: 'used by the whole site', look: 'how every page looks', online: 'the game server' };
+
+function smallRun({ from, server, routes, groups, cat, meta, files }) {
   const all = expand(cat);
   const services = [...from.keys()];
   const why = new Map([...ALWAYS.logic, ...ALWAYS.ui].map((id) => [id, 'always runs']));
-  const add = (id, service, note = '') => { if (!why.has(id)) why.set(id, `${service}${note}: ${from.get(service)}`); };
+  // An online check that also names log in or a page (MP-NET-01) needs a change to online play or to a game.
+  const offTopic = (id, service) => /^(MP-|LC-ROOMS-)/.test(id) && !/^(games\.|rooms$|relay$|matchmaking$)/.test(service);
+  const add = (id, service, note = '') => { if (!why.has(id) && !offTopic(id, service) && (server.has(service) || kindOf(id) === 'ui')) why.set(id, `${service}${note}: ${from.get(service)}`); };
   const playable = new Set(cat.games.map((g) => `games.${g.id}`));
   const active = services.filter((s) => !s.startsWith('games.') || playable.has(s));
   for (const s of active) {
@@ -103,14 +91,16 @@ function smallRun({ from, routes, cat, meta, files }) {
     for (const id of [...(ALSO[s] || []), ...(s.startsWith('games.') ? ALSO['games.*'] : [])]) add(id, s, ' (also looks at it)');
   }
   for (const [page, file] of routes) for (const id of ROUTE_CHECKS[page] || []) if (!why.has(id)) why.set(id, `looks at ${page}: ${file}`);
+  for (const [g, file] of groups) for (const id of GROUPS[g].checks) if (!why.has(id)) why.set(id, `${GROUP_WORDS[g]}: ${file}`);
   const always = [...ALWAYS.logic, ...ALWAYS.ui];
   const ids = compact([...why.keys()], always);
   const checks = ids.map((id) => ({ id, kind: kindOf(id), why: why.get(id) }));
   const leftOut = [...all.keys()].filter((id) => !ids.some((p) => matches(p, id.replace(/\*/g, 'x'))));
   const hidden = services.filter((s) => !active.includes(s));
+  const affected = [...[...groups.keys()].map((g) => GROUP_WORDS[g]), ...active];
   const reasons = [{
     code: 'small',
-    text: active.length ? `${plural(files, 'changed file')} in ${plural(meta.commits, 'commit')}, affecting ${active.join(', ')}`
+    text: affected.length ? `${plural(files, 'changed file')}, affecting ${affected.join(', ')}`
       : hidden.length ? 'only hidden games changed' : 'only documentation, agent or pipeline files changed',
   }];
   if (hidden.length) reasons.push({ code: 'hidden', text: `${hidden.map((s) => s.slice(6)).join(', ')}: hidden from players, so there is no check to add` });
@@ -129,7 +119,9 @@ export const universeOf = (catalogue = loadCatalogue()) => [...expand(catalogue,
 export function narrow(jobPatterns, selection, universe) {
   if (selection?.mode !== 'small') return [...jobPatterns];
   const chosen = [...selection.logic, ...selection.ui];
-  return universe.filter((id) => jobPatterns.some((p) => matches(p, id)) && chosen.some((p) => matches(p, id)));
+  const whole = jobPatterns.filter((p) => chosen.includes(p)); // a family both name stays a family
+  const rest = jobPatterns.filter((p) => !whole.includes(p));
+  return [...whole, ...universe.filter((id) => rest.some((p) => matches(p, id)) && chosen.some((p) => matches(p, id)))];
 }
 
 /**

@@ -9,13 +9,14 @@ name: Dev CI and Promote
 # One uncleared commit on dev (a session PR, a change to an owner-only
 # surface) keeps everything on dev until the owner promotes by hand.
 #
-# A promotion goes: lint + gitleaks → promotion PR → security gate → release gate → push to main. The release gate
-# (release-gate-run.yml, docs/testers/README.md "Release gate") plays login, the profile, every game and online play on
-# exactly the commit the security gate scanned; without its pass nothing is pushed, main stays as it is and the owner
-# gets one inbox item. Only the owner can leave it out, by hand, with a reason (skip_functional_gate): that goes in the
-# run record, and auto-promote.yml never sets it.
+# A push to dev is for looking at the change on the test site: only lint, the secret scan and (SEO paths) the built-page
+# check run. Everything else runs when the owner says "push dev to main" (owner, 2026-12-27), on exactly that commit:
+# lint + gitleaks → promotion PR → security gate → nothing visible changed since the start (same-ui) → the release gate
+# (every check, checks-parallel.yml, and the test players on the test site, test-site.yml) → push to main. Without a pass
+# nothing is pushed, main stays as it is and the owner gets one inbox item. Only the owner can leave the gate out, by hand,
+# with a reason (skip_functional_gate): that goes in the run record, and auto-promote.yml never sets it.
 #
-# Test of the gate: a push to a branch `ci-test/release-gate**` runs lint, gitleaks and the same gate on that commit,
+# Test of the gate: a push to a branch `ci-test/release-gate**` runs lint, gitleaks and every check on that commit,
 # then only prints whether a promotion would go on. Every job that can write anywhere needs a dispatch.
 on:
   push:
@@ -29,7 +30,7 @@ on:
         required: false
         default: ""
       skip_functional_gate:
-        description: "Emergency, owner only: promote without the release gate (login, games, profile, online play). Needs a reason."
+        description: "Emergency, owner only: promote without the release gate (every check, and the test players). Needs a reason."
         type: boolean
         default: false
       skip_reason:
@@ -214,24 +215,62 @@ jobs:
       statuses: write
       pull-requests: write
 
-  # Login, staying signed in, the profile, every game and online play, on the commit the security gate scanned (which may
-  # hold its auto-fix). Read-only; gate-report below writes what came out of it.
+  # The owner started this release for the dev he had looked at. When dev got other files under src/ or public/ since then
+  # (the security gate's auto-fix, a merge), he has not seen what would go live: stop, he looks first (owner, 2026-12-27).
+  same-ui:
+    name: Nothing visible changed since the start
+    needs: security-gate
+    if: github.event_name == 'workflow_dispatch' && needs.security-gate.outputs.result == 'pass'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.security-gate.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare with the commit the release was started for
+        env:
+          SCANNED: ${{ needs.security-gate.outputs.sha }}
+        run: |
+          if ! git diff --quiet "$GITHUB_SHA" "$SCANNED" -- src public; then
+            git diff --stat "$GITHUB_SHA" "$SCANNED" -- src public
+            echo "::error::the site's own files changed after this release was started (${GITHUB_SHA:0:7} → ${SCANNED:0:7}). The owner looks at dev.swishquest.com first, then starts it again."
+            exit 1
+          fi
+
+  # Every Logic Check and UI check, on the commit the security gate scanned. Read-only; gate-report writes what came out.
   functional-gate:
     name: Release gate (dev → main)
-    needs: security-gate
-    if: github.event_name == 'workflow_dispatch' && needs.security-gate.outputs.result == 'pass' && !inputs.skip_functional_gate
-    uses: ./.github/workflows/release-gate-run.yml
+    needs: [security-gate, same-ui]
+    if: github.event_name == 'workflow_dispatch' && needs.same-ui.result == 'success' && !inputs.skip_functional_gate
+    uses: ./.github/workflows/checks-parallel.yml
     with:
       sha: ${{ needs.security-gate.outputs.sha }}
     permissions:
       contents: read
+      actions: read
+
+  # The made-up players of the test site log in, play alone, play each other online and sign up, on the deployed dev.
+  test-site:
+    name: Test players on the test site
+    needs: [security-gate, same-ui]
+    if: github.event_name == 'workflow_dispatch' && needs.same-ui.result == 'success' && !inputs.skip_functional_gate
+    uses: ./.github/workflows/test-site.yml
+    with:
+      sha: ${{ needs.security-gate.outputs.sha }}
+    secrets:
+      TEST_PLAYER_PASSWORD: ${{ secrets.TEST_PLAYER_PASSWORD }}
+    permissions:
+      contents: read
+      statuses: read
 
   # The status on the tested commit, one run record, and one inbox item when the release is blocked, also when the gate
   # broke halfway. The promotion needs this job, so a pass whose status could not be posted does not go on. The run record
   # and the inbox item are best effort: the board being unreachable is a warning in the log, never a red job.
   gate-report:
     name: Release gate report
-    needs: [security-gate, functional-gate]
+    needs: [security-gate, functional-gate, test-site]
     if: github.event_name == 'workflow_dispatch' && !cancelled() && needs.functional-gate.result != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -245,12 +284,12 @@ jobs:
       - name: Status release-gate/functional
         env:
           GH_TOKEN: ${{ github.token }}
-          STATE: ${{ needs.functional-gate.result == 'success' && needs.functional-gate.outputs.result == 'pass' && 'success' || 'failure' }}
-          DESC: ${{ needs.functional-gate.outputs.description || 'the gate did not finish' }}
+          PASSED: ${{ needs.functional-gate.result == 'success' && needs.functional-gate.outputs.result == 'pass' && needs.test-site.result == 'success' }}
         run: |
-          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state="$STATE" -f context=release-gate/functional \
-            -f description="$DESC" -f target_url="$RUN_URL" >/dev/null
-          echo "$STATE: $DESC"
+          if [ "$PASSED" = true ]; then state=success desc="every check and the test players passed"; else state=failure desc="blocked: see the run"; fi
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state="$state" -f context=release-gate/functional \
+            -f description="$desc" -f target_url="$RUN_URL" >/dev/null
+          echo "$state: $desc"
       - uses: actions/checkout@v5
         if: ${{ !cancelled() }}
         with:
@@ -270,14 +309,15 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           TEAM_STATE_TOKEN: ${{ github.token }}
-        run: node scripts/release-gate/run.mjs report --verdict "$RUNNER_TEMP/verdict/verdict.json" --sha "$SHA" --run-url "$RUN_URL"
+          TEST_SITE: ${{ needs.test-site.result }}
+        run: node scripts/release-gate/run.mjs report --verdict "$RUNNER_TEMP/verdict/verdict.json" --test-site "$TEST_SITE" --sha "$SHA" --run-url "$RUN_URL"
 
   # The way around the gate: the owner, by hand, with a reason, on the record. Anything else fails here, and the
   # promotion with it. The record is not best effort here: the last step reads it back from the board and fails without it.
   gate-skip:
     name: Release gate skipped by the owner
-    needs: security-gate
-    if: github.event_name == 'workflow_dispatch' && needs.security-gate.outputs.result == 'pass' && inputs.skip_functional_gate
+    needs: [security-gate, same-ui]
+    if: github.event_name == 'workflow_dispatch' && needs.same-ui.result == 'success' && inputs.skip_functional_gate
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -323,12 +363,12 @@ jobs:
   functional-gate-test:
     name: Release gate (test)
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/ci-test/release-gate')
-    uses: ./.github/workflows/release-gate-run.yml
+    uses: ./.github/workflows/checks-parallel.yml
     with:
       sha: ${{ github.sha }}
-      mode: test
     permissions:
       contents: read
+      actions: read
 
   promote-dry:
     name: Promotion (test, prints only)
@@ -344,12 +384,13 @@ jobs:
   # would turn false; so every need is checked by name, and one that is neither `success` nor an allowed skip blocks.
   promote:
     name: Promote dev to main
-    needs: [lint, security, security-gate, functional-gate, gate-report, gate-skip]
+    needs: [lint, security, security-gate, same-ui, functional-gate, test-site, gate-report, gate-skip]
     if: >-
       github.event_name == 'workflow_dispatch' && !cancelled() &&
       needs.lint.result == 'success' && needs.security.result == 'success' &&
       needs.security-gate.result == 'success' && needs.security-gate.outputs.result == 'pass' &&
-      ((needs.functional-gate.result == 'success' && needs.functional-gate.outputs.result == 'pass' && needs.gate-report.result == 'success') ||
+      needs.same-ui.result == 'success' &&
+      ((needs.functional-gate.result == 'success' && needs.functional-gate.outputs.result == 'pass' && needs.test-site.result == 'success' && needs.gate-report.result == 'success') ||
       (needs.gate-skip.result == 'success' && needs.gate-skip.outputs.skipped == 'true'))
     runs-on: ubuntu-latest
     permissions:

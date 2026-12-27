@@ -3,31 +3,20 @@
 // in a pattern `*` matches within one folder and `**` across folders (globToRegExp of scripts/team/lib/qa-map.mjs).
 // Imports nothing on purpose: a full run must be possible when everything else fails.
 
-/** More affected services than this = full. Four is what the home page alone brings (pages, leaderboard, friends, auth);
- *  a fifth means the release touches two separate parts of the app at once. */
-export const MAX_SERVICES = 4;
+// Owner, 2026-12-27: a check runs only when the changes can affect what it looks at. So the size of a release does not count,
+// only what its files reach. A wrong mapping stays hidden for a week at most: the Sunday run is always complete.
 
-/** More commits than this = full. The small releases of 2026-12 were 1 to 3 commits, the collected one was 20: past ten
- *  nobody can say what a release depends on, however few files it touches. */
-export const MAX_COMMITS = 10;
-
-/** A last full run older than this = full. The Sunday run is complete, so a week is the longest a wrong mapping stays
- *  hidden (owner's card, 2026-12-23). */
-export const MAX_LAST_FULL_AGE_DAYS = 7;
-
-/** Run whatever changed: the four things a player cannot do without, by the cheapest check that proves each. */
+/** Run whatever changed: the site opens, somebody logs in and stays logged in, one game is played to the end. Nothing online:
+ *  that runs only when something it uses changed. */
 export const ALWAYS = {
   logic: [
     'LC-PAGES-01', // every page opens (each game's page included; not /credits, which no check opens)
     'LC-AUTH-01', //  log in
     'LC-AUTH-04', //  stay signed in (the session refresh)
-    'LC-ROOMS-07', // a private room starts a match and deals the round
-    'LC-ROOMS-08', // both scores arrive and both players get the result
   ],
   ui: [
     'AC-LOGIN-01', //             log in through the form, survive a reload, log out
-    'GM-series-winner-perfect', // one game played to the end; Series Winner, because the online checks play it too
-    'MP-GAME-series-winner', //   one private-room match in two browsers
+    'GM-series-winner-perfect', // one game played to the end
   ],
 };
 
@@ -40,19 +29,9 @@ export const NOT_A_RELEASE_CHECK = /^(ST-|LC-ST-|ACCEPT|LC-LIVE-|TS-|GM-.+-adapt
 
 /** A change to one of these = full, and so is a change that reaches one through imports: everything stands on them. */
 export const SHARED = [
-  // the game shell, the API client, the store
-  'src/views/Trivia/MiniGame.tsx', 'src/utils/Api.tsx', 'src/store/**',
-  // sign-in: the client's session and form, the server's tokens, sessions and user model
-  'src/utils/session.ts', 'src/components/LogInSignUp.tsx',
+  // the server's tokens, sessions and user model
   'backend/users/authentication.py', 'backend/users/google_auth.py', 'backend/users/identity.py',
   'backend/users/session_cookie.py', 'backend/users/tokens.py', 'backend/users/models.py', 'backend/trivia/models.py',
-  'multiplayer_server/src/identity.js',
-  // the socket protocol: both ends and the wire format
-  'src/socket.ts', 'src/utils/onlineWire.ts', 'multiplayer_server/src/index.js',
-  // styles every page loads (one game's own stylesheet in src/styles is not here)
-  'src/index.css', 'src/App.css', 'src/styles/GlobalStyles.css', 'src/styles/theme.css', 'src/styles/ui.css', 'src/styles/MiniGame.css',
-  // every page renders inside these
-  'src/app/layout.tsx', 'src/app/providers.tsx',
   // dependencies, build and framework config, settings, migrations, workflows
   '**/package.json', '**/package-lock.json', '**/requirements*.txt', '**/.python-version',
   'next.config.*', '**/tsconfig*.json', 'postcss.config.*', '**/vercel.json', '**/.vercelignore', '**/.env*',
@@ -61,11 +40,39 @@ export const SHARED = [
   'scripts/team/lib/qa-map.mjs', 'scripts/team/lib/touched.mjs', 'scripts/seo/lib/seo-paths.mjs',
 ];
 
+/**
+ * Shared by the whole site but not by the servers: a change here, or one that reaches it through imports, runs whole
+ * families instead of everything. First match wins.
+ */
+export const GROUPS = {
+  // what the screens do: the game shell, the API client, the store, the session, the client's end of online play
+  site: {
+    files: ['src/views/Trivia/MiniGame.tsx', 'src/utils/Api.tsx', 'src/store/**', 'src/utils/session.ts', 'src/components/LogInSignUp.tsx', 'src/socket.ts', 'src/utils/onlineWire.ts', 'src/app/providers.tsx'],
+    checks: ['G-*', 'AC-*', 'GM-*', 'MP-*'],
+  },
+  // how every screen looks: styles every page loads, pictures, and the frame around it (header, footer; the admin page). Of online play only its look:
+  // rooms, matchmaking and results do not depend on it. (One game's own stylesheet in src/styles is not here.)
+  look: {
+    files: ['src/index.css', 'src/App.css', 'src/styles/GlobalStyles.css', 'src/styles/theme.css', 'src/styles/ui.css', 'src/styles/MiniGame.css', 'src/app/layout.tsx', 'src/components/Navigation.tsx', 'src/components/admin/**', 'src/assets/**'],
+    checks: ['G-*', 'AC-*', 'GM-*', 'MP-LOOK-*'],
+  },
+  // the game server: rooms, matchmaking and every online game, nothing a player does alone. Anything beside these folders
+  // (Procfile, .railwayignore, …) decides how it is built, so it is a full run.
+  online: {
+    files: ['multiplayer_server/src/**', 'multiplayer_server/api/**', 'multiplayer_server/test/**', 'multiplayer_server/scripts/**'],
+    checks: ['LC-ROOMS-*', 'MP-*'],
+  },
+};
+
 /** Nothing a player loads: these alone run only ALWAYS. The checkers themselves (scripts/{ui-check,logic-check,check-core,
  *  smoke,release-select}) are deliberately absent: a changed checker has to prove itself on everything. */
 export const NO_CHECKS = [
   'docs/**', '*.md', '.claude/**', 'scripts/team/**', 'scripts/board.mjs', 'scripts/board.test.mjs', 'scripts/notify.mjs',
   'scripts/notify.test.mjs', 'scripts/lib/board-*', 'scripts/marketing/**', 'scripts/seo/**',
+  // the release's own steps (a lane that changed is not here: scripts/check-parallel), and lint
+  'scripts/release-gate/**', 'scripts/test-site/**', 'scripts/check-*.mjs',
+  // server code no request reaches
+  'backend/**/management/**', 'backend/**/tests/**', 'backend/**/test_*.py', 'backend/users/tests.py', 'backend/scripts/**',
 ];
 
 /**
@@ -105,7 +112,7 @@ export const API = {
  *  import an API file without making it serve more. */
 export const OFFLINE_PY = ['backend/**/management/**', 'backend/trivia/questions/**', 'backend/trivia/data_pipeline/**', 'backend/trivia/data_static/**', 'backend/**/tests/**', 'backend/**/test_*.py', 'backend/users/tests.py', 'backend/scripts/**', 'backend/**/validate_*.py', 'backend/**/*_validate.py'];
 
-/** Route folder or file under src/app → what a player does there. A route that is not listed = full. */
+/** Route folder or file under src/app → what a player does there. A route that is not listed = every screen (GROUPS.site). */
 export const ROUTES = {
   'src/app/page.tsx': ['pages', 'leaderboard', 'friends', 'auth'], // the home page: board, friends panel, log-in card
   'src/app/profile/page.tsx': ['profile'],
@@ -126,10 +133,6 @@ export const ROUTE_CHECKS = {
 /** Files that hold every game at once. Their import of one renderer says "this is that game", not "this affects all";
  *  reached any other way they are followed like any file (and end in a full run). */
 export const DISPATCHERS = ['src/Game Renderers/RenderGame.tsx', 'src/components/review/BoardReviews.tsx', 'src/components/review/RoundReviews.tsx'];
-
-/** The relay's code without its protocol and sign-in files: rooms, matchmaking and every online game (added from the
- *  catalogue). Anything beside these folders (Procfile, .railwayignore, …) decides how it is built, so it is a full run. */
-export const RELAY = { paths: ['multiplayer_server/src/**', 'multiplayer_server/test/**', 'multiplayer_server/scripts/**'], services: ['relay', 'rooms', 'matchmaking'] };
 
 /** Checks that also look at a service but are not tagged with it (tagging them would defer them on every block). */
 export const ALSO = {

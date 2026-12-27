@@ -4,31 +4,42 @@ name: Checks side by side
 # pages, the game data, log in and the relay be reached? Then every lane at once, each with its own site, database, relay
 # and test accounts, then one summary.
 #
-# It reads and tests, nothing else: a read-only token, no secret, no ticket, no board, no deploy. A push to `dev` runs what
-# the changes since the last passed run can touch, and everything when that is unclear or the last full pass is more than
-# a week old (scripts/release-select). "Run workflow" runs everything unless told otherwise.
-# The Sunday run (checks-weekly.yml) is separate and unchanged.
+# It reads and tests, nothing else: a read-only token, no secret, no ticket, no board, no deploy. When it runs (owner,
+# 2026-12-27): on a release, called by dev-ci.yml (and by release-gate.yml for a hotfix or a PR to main) with the exact
+# commit, and then it decides whether that commit may go live (`result`). Not on a push to `dev`: that is for looking at it.
+# A release runs only what its changes can touch, and after a fix only what failed and what the fix can touch
+# (docs/testers/PARALLEL_CHECKS.md). "Run workflow" does the same, or everything. The Sunday run (checks-weekly.yml) is separate.
 #
 # The repo is public: standard runners cost nothing, and logs and artifacts are readable by anyone, so no screenshots.
 # Tests: a push to a branch `ci-test/checks-parallel**` runs it.
 on:
+  workflow_call:
+    inputs:
+      sha:
+        description: "the full commit id to test"
+        type: string
+        required: true
+    outputs:
+      result:
+        description: "pass | fail; empty when it did not finish, which is not a pass"
+        value: ${{ jobs.report.outputs.result }}
   workflow_dispatch:
     inputs:
       scope:
-        description: "everything, or only what changed since the last passed run"
+        description: "what the changes since the live version can touch, or everything"
         type: choice
-        options: [full, affected]
-        default: full
+        options: [needed, full]
+        default: needed
   push:
-    branches: [dev, "ci-test/checks-parallel**"]
+    branches: ["ci-test/checks-parallel**", "claude/project-thread-yv0j2g"]
 
 permissions:
   contents: read
-  actions: read # the last passed run (its artifact's commit and date)
+  actions: read # the verdict of an earlier run
 
 concurrency:
-  group: checks-parallel-${{ github.ref }}
-  cancel-in-progress: true # a newer push replaces the older one: the range starts at the last PASSED run, so nothing is lost
+  group: checks-parallel-${{ github.workflow }}-${{ github.ref }} # called: its caller's name, so a run by hand never cancels a release
+  cancel-in-progress: ${{ !inputs.sha }}
 
 jobs:
   plan:
@@ -39,11 +50,12 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       lanes: ${{ steps.plan.outputs.lanes }}
       scope: ${{ steps.plan.outputs.scope }}
-      full: ${{ steps.plan.outputs.full }}
+      live: ${{ steps.plan.outputs.live }}
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+          ref: ${{ inputs.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v5
         with:
@@ -55,18 +67,16 @@ jobs:
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          SCOPE: ${{ inputs.scope || 'affected' }}
+          SCOPE: ${{ inputs.scope || 'needed' }}
           BRANCH: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          newest() { gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$1&per_page=100" --jq "[.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == env.BRANCH)] | sort_by(.created_at) | last | $2 // empty" || true; }
-          base="$(newest checks-passed .workflow_run.head_sha)"
-          at="$(newest checks-passed-full .created_at)"
-          if [ -n "$base" ] && ! git merge-base --is-ancestor "$base" HEAD; then base=""; fi
-          args=(--scope "$SCOPE" --base "$base")
-          if [ -n "$at" ]; then
-            printf '{ "result": "pass", "at": "%s" }\n' "$at" > "$RUNNER_TEMP/last-full.json"
-            args+=(--last-full "$RUNNER_TEMP/last-full.json")
+          # The newest verdict made for this branch by this repository's own runs. None, or an unreadable one: from the live version.
+          git fetch -q origin main
+          args=(--scope "$SCOPE" --live origin/main)
+          id="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=release-gate-verdict&per_page=100" --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == env.BRANCH and .workflow_run.head_repository_id == .workflow_run.repository_id)] | sort_by(.created_at) | last | .id // empty' || true)"
+          if [ -n "$id" ] && gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/last.zip" && unzip -qo "$RUNNER_TEMP/last.zip" -d "$RUNNER_TEMP/last"; then
+            args+=(--last "$RUNNER_TEMP/last/verdict.json")
           fi
           node scripts/check-parallel/run.mjs plan "${args[@]}"
 
@@ -78,6 +88,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+          ref: ${{ inputs.sha || github.sha }}
           persist-credentials: false
       - uses: ./.github/actions/check-machine
       - name: Build the site, then reach the backend
@@ -114,6 +125,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+          ref: ${{ inputs.sha || github.sha }}
           persist-credentials: false
       - uses: ./.github/actions/check-machine
       - uses: actions/download-artifact@v4
@@ -145,9 +157,12 @@ jobs:
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      result: ${{ steps.summary.outputs.result }}
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: ${{ inputs.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v5
         with:
@@ -160,23 +175,17 @@ jobs:
           pattern: lane-*
           path: ${{ runner.temp }}/lanes
       - name: Summary (red unless everything passed)
+        id: summary
         env:
           LANES: ${{ needs.plan.outputs.lanes }}
           SCOPE: ${{ needs.plan.outputs.scope }}
+          LIVE: ${{ needs.plan.outputs.live }}
         run: |
-          node scripts/check-parallel/run.mjs report --dir "$RUNNER_TEMP/lanes" --lanes "$LANES" --scope "$SCOPE"
-          echo "$GITHUB_SHA" > "$RUNNER_TEMP/passed.txt"
-      # What the next run on this branch starts from.
-      - uses: actions/upload-artifact@v4
+          node scripts/check-parallel/run.mjs report --dir "$RUNNER_TEMP/lanes" --lanes "$LANES" --scope "$SCOPE" --live "$LIVE" --out "$RUNNER_TEMP/verdict.json"
+      - uses: actions/upload-artifact@v4 # read by dev-ci.yml's gate-report, and by the next run on this branch
+        if: ${{ always() }}
         with:
-          name: checks-passed
-          path: ${{ runner.temp }}/passed.txt
-          retention-days: 30
-          overwrite: true
-      - uses: actions/upload-artifact@v4
-        if: ${{ needs.plan.outputs.full == 'true' }}
-        with:
-          name: checks-passed-full
-          path: ${{ runner.temp }}/passed.txt
-          retention-days: 30
+          name: release-gate-verdict
+          path: ${{ runner.temp }}/verdict.json
+          retention-days: 14
           overwrite: true

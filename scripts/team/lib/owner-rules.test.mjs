@@ -28,8 +28,8 @@ test("owner-only surfaces are found by path", () => {
     "scripts/team/lib/owner-rules.mjs", "scripts/team/lib/clear-classes.mjs", "scripts/team/lib/diff-read.mjs", "scripts/team/lib/finding-scope.mjs", "scripts/team/lib/patch-id.mjs", "scripts/team/owner-gate.mjs", "scripts/team/promote-gate.mjs",
     "scripts/lib/team-config.mjs", "scripts/lib/board-store.mjs", "scripts/lib/board-model.mjs", "scripts/board.mjs",
     "scripts/notify.mjs", "scripts/check-core/lib/state-store.mjs", ".claude/skills/team-report/SKILL.md", "CLAUDE.md",
-    // what decides whether a release passes: its list of checks, its rules, its tests, and the reading of a check's result
-    "scripts/release-gate/lib/selection.mjs", "scripts/release-gate/lib/gate.mjs", "scripts/release-gate/run.mjs", "scripts/release-gate/workflow.test.mjs", "scripts/smoke/lib/smoke-state.mjs"]) assert.deepEqual(ids([f]), ["gate"], f);
+    // what decides whether a release passes: its list of checks, its rules, its tests
+    "scripts/check-parallel/lanes.mjs", "scripts/test-site/run.mjs", "scripts/release-gate/lib/gate.mjs", "scripts/release-gate/run.mjs", "scripts/release-gate/workflow.test.mjs"]) assert.deepEqual(ids([f]), ["gate"], f);
   for (const f of ["backend/trivia/data/wordle.json", "backend/trivia/data_static/x.json", "backend/trivia/questions/specs/who-are-ya.json", "backend/trivia/data_pipeline/publish_v3.py"]) assert.deepEqual(ids([f]), ["game-data"], f);
   assert.deepEqual(ids(["src\\motion\\tokens.ts"]), ["timing"]);
   assert.deepEqual(ids(["src/motion/variants.ts"]), ["timing"]);

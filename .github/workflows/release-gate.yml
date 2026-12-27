@@ -1,7 +1,6 @@
 name: Release gate
-# No release reaches players unless login, staying signed in, every game, the profile and online play passed on exactly
-# that commit (docs/testers/README.md "Release gate"). This file covers the two ways to main that are not a promotion; the
-# promotion runs the same checks inside dev-ci.yml. The checks themselves: release-gate-run.yml.
+# The two ways to main that are not a promotion get every Logic Check and UI check too (checks-parallel.yml), on exactly
+# that commit (docs/testers/README.md "Release gate"). A promotion runs them inside dev-ci.yml.
 #
 #   push to security-gate/**   the pipeline's hotfix (the ship skill, Target = main) waits for the status before it pushes main
 #   PR to main                 ui-fix hotfixes and relay changes: the PR shows the result. Not the promotion PR that
@@ -42,18 +41,19 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state=pending -f context=release-gate/functional \
-            -f description="login, games, profile and online play are being tested" -f target_url="$RUN_URL" >/dev/null
+            -f description="every check is running" -f target_url="$RUN_URL" >/dev/null
 
   gate:
     name: Gate
     if: >-
       github.event_name != 'pull_request' ||
       !(github.head_ref == 'dev' && github.event.pull_request.user.login == 'github-actions[bot]')
-    uses: ./.github/workflows/release-gate-run.yml
+    uses: ./.github/workflows/checks-parallel.yml
     with:
       sha: ${{ github.event.pull_request.head.sha || github.sha }}
     permissions:
       contents: read
+      actions: read
 
   status:
     name: Status
@@ -68,9 +68,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           STATE: ${{ needs.gate.result == 'success' && needs.gate.outputs.result == 'pass' && 'success' || 'failure' }}
-          DESC: ${{ needs.gate.outputs.description || 'the gate did not finish' }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state="$STATE" -f context=release-gate/functional \
-            -f description="$DESC" -f target_url="$RUN_URL" >/dev/null
-          echo "$STATE: $DESC"
+            -f description="every check: see the run" -f target_url="$RUN_URL" >/dev/null
+          echo "$STATE"

@@ -1,26 +1,22 @@
 #!/usr/bin/env node
 // The test-site checks (TS-*, scripts/ui-check/specs/test-site/site.spec.mjs): the made-up players of the test site log in,
 // play alone and play each other online, against the real test backend and its game server. docs/testers/README.md, "The
-// test-site checks". .github/workflows/test-site.yml runs it after every push to dev.
+// test-site checks". .github/workflows/test-site.yml runs it on a release.
 //   node scripts/test-site/run.mjs [--signup] [--only TS-SOLO-01,…] [--wait <sha>] [--api <origin>] [--relay <origin>]
-//        [--site <origin>] [--run-url <url>] [--no-notify]
+//        [--site <origin>]
 //   --signup   also TS-SIGNUP-01, which makes one account and deletes it
 //   --wait     first wait until the test backend and game server run that commit of dev (15 minutes at most)
 //   --site     a site that is already running; without it this checkout is built and served on localhost:5173, because
 //              dev.swishquest.com asks for the owner's Vercel log-in
 // Env: TEST_PLAYER_PASSWORD, the same value as in the Vercel project `backend-test` (docs/CREDENTIALS.md).
-// It refuses production, and no page can reach it (lib/test-site.mjs). A failed check runs once more; failed twice opens
-// one inbox item, the next pass closes it. Exit 0 passed, 1 failed twice, 2 could not run.
+// It refuses production, and no page can reach it (lib/test-site.mjs). A failed check runs once more. Exit 0 passed, 1 failed twice, 2 could not run.
 // Writes test-site-out/: result.json and, on a failure, masked screenshots. The logs are public: everything is sanitized.
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { backendOrigin, prodEnv } from '../logic-check/lib/app.mjs';
-import { allItems } from '../lib/board-model.mjs';
-import { openStore } from '../lib/board-store.mjs';
-import { KEY, inboxItem, sanitize, summary } from './lib/outcome.mjs';
+import { sanitize, summary } from './lib/outcome.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = path.join(ROOT, 'test-site-out');
@@ -36,10 +32,9 @@ const WAIT_MS = 15 * 60_000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function parseArgs(argv) {
-  const o = { notify: true, signup: false, api: API, relay: RELAY, site: null, only: null };
-  const value = { '--api': 'api', '--relay': 'relay', '--site': 'site', '--only': 'only', '--wait': 'wait', '--run-url': 'runUrl' };
+  const o = { signup: false, api: API, relay: RELAY, site: null, only: null };
+  const value = { '--api': 'api', '--relay': 'relay', '--site': 'site', '--only': 'only', '--wait': 'wait' };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--no-notify') { o.notify = false; continue; }
     if (argv[i] === '--signup') { o.signup = true; continue; }
     if (!value[argv[i]] || argv[i + 1] === undefined) throw new Error(`unknown or incomplete argument ${argv[i]}`);
     o[value[argv[i]]] = argv[++i];
@@ -134,29 +129,7 @@ function play(check, t, password, clean) {
   });
 }
 
-const notify = (...args) => {
-  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'notify.mjs'), ...args], { cwd: ROOT, encoding: 'utf8' });
-  for (const l of `${r.stdout}${r.stderr}`.trim().split('\n').filter(Boolean)) console.log(`notify ${args[0]}: ${l}`);
-};
-const withJson = (data, fn) => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'test-site-'));
-  const file = path.join(dir, 'data.json');
-  writeFileSync(file, JSON.stringify(data));
-  try { fn(file); } finally { rmSync(dir, { recursive: true, force: true }); }
-};
-
-/** The board: one run record, and one inbox item while a check keeps failing. */
-export function tell(results, { runUrl = null, startedAt }) {
-  const failed = results.filter((r) => !r.ok);
-  withJson({ startedAt, url: runUrl }, (f) => notify('run', '--division', 'testers', '--name', 'test-site', '--status', failed.length ? 'failed' : 'ok', '--summary', summary(results), '--record', f));
-  if (!failed.length) { notify('resolve', '--key', KEY, '--note', 'the test-site checks pass again'); return; }
-  let open = false;
-  try { open = allItems(openStore().read()).some((i) => i.state === 'open' && i.key === KEY); } catch (e) { console.log(`test-site: the inbox could not be read (${e.message})`); }
-  if (!open) withJson(inboxItem(failed, runUrl), (f) => notify('fail', f));
-}
-
 export async function main(argv) {
-  const startedAt = new Date().toISOString();
   let o, t, password, server = null;
   const log = (m) => console.log(`test-site: ${sanitize(m, [password])}`);
   try {
@@ -184,7 +157,6 @@ export async function main(argv) {
     }
     writeFileSync(path.join(OUT, 'result.json'), `${JSON.stringify(results, null, 2)}\n`);
     log(summary(results));
-    if (o.notify) tell(results, { runUrl: o.runUrl, startedAt });
     return results.every((r) => r.ok) ? 0 : 1;
   } finally { if (server) kill(server); }
 }
