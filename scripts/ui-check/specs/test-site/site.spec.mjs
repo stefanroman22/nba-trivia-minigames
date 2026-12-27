@@ -26,7 +26,21 @@ const target = (baseURL) => {
 
 const openSite = (p) => p.audit.goto('/', { waitFor: '#games-grid .gtile' });
 
+const made = new Map();
 async function logIn(p, account) {
+  if (/^TestPlayer/.test(account.username)) { // ONE-OFF PROOF, reverted: a sign-up that is deleted plays instead
+    let me = made.get(p);
+    if (!me) {
+      me = throwaway(); me.username += p.label[0]; me.email = `${me.username.toLowerCase()}@swishquest.test`;
+      made.set(p, me); account.username = me.username; account.email = me.email; p.username = me.username;
+      await openLogin(p.page, p.vp); await openSignupTab(p.page);
+      await fillSignup(p.page, { ...me, password: password() });
+      await L(p.page, 'account.submit').click();
+      await expectSignedIn(p.page, me.username);
+      await expect(L(p.page, 'guest.modalBackdrop')).toHaveCount(0, { timeout: 15_000 });
+      return;
+    }
+  }
   const { page, vp } = p;
   await openLogin(page, vp);
   await L(page, 'account.loginId').fill(account.email);
@@ -64,6 +78,13 @@ async function run(check, players, totalMs, steps, leave = async () => {}) {
     throw e;
   } finally {
     for (const p of players) {
+      const me = made.get(p), api = process.env.TEST_SITE_API;
+      if (me) {
+        const r = await p.context.request.post(`${api}/api/login/`, { data: { id: me.email, password: password() }, failOnStatusCode: false });
+        const { access } = await r.json().catch(() => ({}));
+        const d = await p.context.request.post(`${api}/api/account/delete/`, { headers: { Authorization: `Bearer ${access}` }, data: { confirm_username: me.username, confirm_text: 'delete' }, failOnStatusCode: false });
+        console.log(`throwaway ${p.label}: login ${r.status()}, delete ${d.status()}`);
+      }
       await p.audit.finalize().catch(() => {});
       await p.context.close().catch(() => {});
     }
