@@ -998,6 +998,11 @@ io.on("connection", (socket) => {
       socket.emit("matchError", { message: "You need to be signed in to play online." });
       return;
     }
+    // The live match check's test players (Django: CustomUser.is_test) must never meet a real player.
+    if (players.get(uid)?.user?.is_test) {
+      socket.emit("matchError", { message: "Test accounts can't play random matches." });
+      return;
+    }
     const game = cleanGame(sent);
     if (!game) {
       socket.emit("matchError", { message: "That game can't be played online." });

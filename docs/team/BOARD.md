@@ -131,6 +131,8 @@ JSON as before, with a ticket id where a Notion page id was: `list-todo`, `list-
 
 - `needs-you <json file>`: an inbox item (a held ticket, a question). This is what reaches the owner.
 - `fail <json file>`: a failure the triage could not resolve; an inbox item of kind `failed`.
+- `resolve --key <key> [--note <text>]`: closes the open items a check filed with that `key` in their JSON, once the
+  check passes again (the live match check). `answer.by` is the key, not the owner.
 - `run --division <d> --name <n> --status <s> --summary-file <file> [--record <json file>]`: a run record.
 - `note --division <d> (<text> | --note-file <file>)`: goes into the division's current run record (its
   `notes` list); never reaches the owner.

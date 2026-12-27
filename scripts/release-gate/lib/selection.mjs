@@ -60,6 +60,9 @@ export const GATE_JOBS = [
 /** Families that run whole: every id of them in a CHECKS.md is in exactly one job (gate.test.mjs). */
 export const EVERY = ['LC-AUTH-', 'LC-SIGNUP-', 'LC-PROFILE-', 'LC-GAMEDATA-', 'LC-ROOMS-', 'MP-'];
 
+/** Runs on production after a release, so never here: the live match check (docs/testers/README.md). */
+export const AFTER_RELEASE = /^MP-LIVE-/;
+
 /** Its own port set, so a run by hand never meets the smoke (8220/…), the weekly run (8210/…), the checkers or a lane. */
 export const GATE_PORTS = 'django=8230,socket=4230,web=5404';
 

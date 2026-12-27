@@ -6,7 +6,7 @@
 //   outcome  pass | flaky (failed, then passed when run again on its own) | fail
 //   infra    null, or why the job's result cannot be trusted (the app did not start, a check did not run): blocked
 import { checkOutcomes } from '../../smoke/lib/smoke-state.mjs';
-import { DEFAULT_TIMEOUT_MIN, GATE_JOBS, RETRY_CAP } from './selection.mjs';
+import { AFTER_RELEASE, DEFAULT_TIMEOUT_MIN, GATE_JOBS, RETRY_CAP } from './selection.mjs';
 
 const uniq = (a) => [...new Set(a)];
 const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
@@ -28,7 +28,7 @@ const sample = (id) => id.replace(/<[a-z]+>/g, 'x');
 /** `families` (id prefixes) against the selection → the problems, one line each ([] = every id is in exactly one job). */
 export function coverage(ids, families, jobs = GATE_JOBS) {
   const out = [];
-  for (const id of uniq(ids).filter((i) => families.some((f) => i.startsWith(f)))) {
+  for (const id of uniq(ids).filter((i) => !AFTER_RELEASE.test(i) && families.some((f) => i.startsWith(f)))) {
     const by = jobs.filter((j) => [...(j.logic || []), ...(j.ui || [])].some((p) => matches(p, sample(id)))).map((j) => j.id);
     if (by.length !== 1) out.push(by.length ? `${id} is run by ${by.join(' and ')}: once is enough` : `${id} is run by no job`);
   }

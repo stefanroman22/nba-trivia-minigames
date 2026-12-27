@@ -36,7 +36,7 @@ export const FULL = { logic: ['LC-*'], ui: ['G-*', 'AC-*', 'GM-*', 'MP-*'] };
 
 /** Rows that are never a release check: the harness's own tests, acceptance runs, the live-site suite (it can only look
  *  at what is already released), and the row that stands in for a game the checker cannot play yet. */
-export const NOT_A_RELEASE_CHECK = /^(ST-|LC-ST-|ACCEPT|LC-LIVE-|GM-.+-adapter$)/;
+export const NOT_A_RELEASE_CHECK = /^(ST-|LC-ST-|ACCEPT|LC-LIVE-|MP-LIVE-|GM-.+-adapter$)/;
 
 /** A change to one of these = full, and so is a change that reaches one through imports: everything stands on them. */
 export const SHARED = [

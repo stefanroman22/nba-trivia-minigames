@@ -33,6 +33,7 @@ from users.consent import (
     stamp_consent,
 )
 from users.google_auth import GoogleAuthError, verify_google_code
+from users.models import TEST_ACCOUNT_DOMAIN
 from users.moderation_text import MESSAGE_SIGNUP_SEVERE, MESSAGE_STRIKE, check_username, message_for, strip_accents
 from users.photos import InvalidPhoto, MAX_PHOTO_UPLOAD_BYTES, normalize_profile_photo, profile_photo_data_url
 from users.session_cookie import clear_refresh_cookie, session_origin_ok, set_refresh_cookie
@@ -92,6 +93,8 @@ def user_payload(request, user):
         # Always false since the age rules were dropped (owner decision 2026-10-11). Kept for clients
         # that still read it.
         "is_teen": False,
+        # Only ever in a test player's own answer: the relay refuses its random matches on it.
+        **({"is_test": True} if user.is_test else {}),
     }
 
 
@@ -353,8 +356,8 @@ def signup_view(request):
             return Response({"error": " ".join(e.messages)}, status=status.HTTP_400_BAD_REQUEST)
 
         # Usernames may repeat (players are distinguished by public id) — only
-        # the email has to be unique.
-        if User.objects.filter(email__iexact=email).exists():
+        # the email has to be unique. The test players' domain is always taken.
+        if email.endswith(f"@{TEST_ACCOUNT_DOMAIN}") or User.objects.filter(email__iexact=email).exists():
             return Response({"error": EMAIL_IN_USE}, status=status.HTTP_409_CONFLICT)
 
         try:

@@ -3,6 +3,7 @@
 // network but git, and it never fails a run: any error is a warning on stderr and exit 0.
 //   needs-you <json file>    an inbox item (a held ticket, a question): what reaches him
 //   fail <json file>         a failure only he can unblock: an inbox item of kind `failed`
+//   resolve --key <key> [--note <text>]   close the open item(s) a check opened with that `key`, once it passes again
 //   run --division <d> --name <n> --status ok|partial|failed|skipped --summary-file <file> [--record <json file>]
 //   note --division <d> <text…> | --note-file <file>     into the division's current run record; never reaches him
 //   report [--window morning|evening] [--inbox] [--now <iso>] [--no-git]   his overview as Markdown
@@ -64,6 +65,20 @@ function cmdItem(defaultKind) {
     did: j.did, open: Array.isArray(j.open) ? j.open.slice(0, 5) : undefined, branch: j.branch, priority: j.priority, category: j.category, rounds: j.rounds, key: j.key,
   }));
   console.log(JSON.stringify({ id: item.id, kind: item.kind, state: item.state }));
+}
+
+/** resolve: the check that opened an item (its JSON's `key`) passes again. Not his answer: `decisions` never lists it. */
+function cmdResolve() {
+  const key = arg("--key");
+  if (!key) warn("resolve: --key required");
+  const isOpen = (i) => i.state === "open" && i.key === key;
+  if (!allItems(store.read()).some(isOpen)) { console.log(JSON.stringify({ closed: 0 })); return; }
+  const closed = write(`resolve ${key}`, (ed) => {
+    const open = ed.items().filter(isOpen);
+    for (const i of open) ed.closeItem(i, { decision: "answer", note: oneLine(arg("--note") || "passes again", 300), by: key });
+    return open.length;
+  });
+  console.log(JSON.stringify({ closed }));
 }
 
 const compact = (iso) => iso.replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z").replace(/(T\d{4})\d{2}Z$/, "$1Z");
@@ -196,10 +211,11 @@ function cmdDecisions() {
 const run = {
   "needs-you": () => cmdItem(null),
   "fail": () => cmdItem("failed"),
+  "resolve": cmdResolve,
   "run": cmdRun,
   "note": cmdNote,
   "report": cmdReport,
   "decisions": cmdDecisions,
 }[cmd];
-if (!run) warn(`unknown command ${cmd ?? "(none)"}: needs-you, fail, run, note, report, decisions`);
+if (!run) warn(`unknown command ${cmd ?? "(none)"}: needs-you, fail, resolve, run, note, report, decisions`);
 try { run(); } catch (e) { warn(String(e?.message || e).split("\n")[0]); }

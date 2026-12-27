@@ -6,6 +6,10 @@ from django.db import IntegrityError, models
 from .identity import PUBLIC_ID_LENGTH, generate_public_id
 from .ranks import rank_for
 
+# The live match check's test players (manage.py live_test_accounts). `.invalid` never resolves (RFC 2606), so nobody
+# receives mail there; sign-up refuses the domain, so nobody can take a test player's address first.
+TEST_ACCOUNT_DOMAIN = "swishquest.invalid"
+
 RANK_CHOICES = [
     ("Rookie", "Rookie"),
     ("Role Player", "Role Player"),
@@ -97,6 +101,10 @@ class CustomUser(AbstractUser):
     # tick-box flow; "" on older accounts. db_default so the previous backend (same shared database)
     # can still insert rows while both versions are live.
     consent_source = models.CharField(max_length=30, blank=True, default="", db_default="", editable=False)
+    # A hidden test player of the live match check (manage.py live_test_accounts is the only writer; no API sets
+    # it). Left out of every board, rank, total, statistic and search (users.leaderboard.real_users) and refused
+    # by the relay's random matchmaking. db_default so the previous backend can still insert rows.
+    is_test = models.BooleanField(default=False, db_default=False, editable=False)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["username"]

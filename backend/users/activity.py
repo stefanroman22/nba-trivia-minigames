@@ -43,7 +43,10 @@ def country_from_request(request):
 
 
 def record_activity(user, seconds, country=""):
-    """Add `seconds` (clamped) to the player's row for today; keep the latest known country."""
+    """Add `seconds` (clamped) to the player's row for today; keep the latest known country. A test player
+    (CustomUser.is_test) has no row: it is in no statistic."""
+    if user.is_test:
+        return
     seconds = max(0, min(int(seconds), MAX_REPORT_SECONDS))
     now = timezone.now()
     day = cet_today()

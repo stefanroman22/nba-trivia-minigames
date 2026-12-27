@@ -2,8 +2,8 @@
 
 The automated testers of nba-minigames: what checks the app on a schedule, what it costs, how a failure becomes a card
 and how the fix is re-checked. The checks themselves are Logic Check (`docs/logic-check/README.md`) and UI check
-(`docs/ui-check/README.md`); the testers add no checks of their own, they pick and schedule them. The same checks also
-stand between a commit and production: see "Release gate".
+(`docs/ui-check/README.md`); the testers add one check of their own (the live match check, below) and otherwise pick and
+schedule those. The same checks also stand between a commit and production: see "Release gate".
 
 ## What runs when
 
@@ -14,6 +14,7 @@ stand between a commit and production: see "Release gate".
 | Security scan | `security.yml` (weekly job) → `scripts/security/run.mjs` | Friday 12:00 Europe/Amsterdam | Fri 11:05, backup Fri 15:35 | `docs/security/README.md` |
 | Checks side by side | `checks-parallel.yml` → `scripts/check-parallel/run.mjs` | none (a push to `dev`, or by hand) | none | every Logic and UI check at once, or what a change can touch: `PARALLEL_CHECKS.md` |
 | Live probes | `logic-live.yml` | none (no period) | every 6 h | the read-only `LC-LIVE-` checks against production |
+| **Live match check** | `live-match.yml` → `scripts/live-match/run.mjs` | none (no period) | 05:23, and after every release and relay deploy | two hidden test players play one match on production (below) |
 
 **Once per period, whenever the trigger arrives.** GitHub fires this repo's crons 3-23 h late and sometimes not at
 all, so no job has a start-time window any more (the old one skipped every late trigger). Each scheduled job has a
@@ -42,6 +43,7 @@ the job also opens an inbox item (named below).
 |---|---|---|---|
 | `testers` / `smoke-daily` | `smoke-daily.yml` | "The daily smoke test passed every basic check on the live code (…)." | never |
 | `testers` / `release-gate` | `dev-ci.yml` (each promotion) | "The release gate passed <commit>: login, profile, every game and online play work (…)."; `skipped` with the reason when the owner promoted without it | a blocked release (one item per commit) |
+| `testers` / `live-match` | `live-match.yml` (daily, and after a release or relay deploy) | "Two test players signed in and played a match on the live site." | two failures in a row (one item, closed by the next pass) |
 | `checks` / `checks-weekly` | `checks-weekly.yml` (or the PC task) | "The weekly checks ran on the live code and found no new problem." | never |
 | `checks` / `logic-live` | `logic-live.yml` (4 a day) | the live probes passed, or which checks failed and whether a ticket was filed | never |
 | `security` / `security-weekly` | `security.yml` | "The weekly security scan found nothing new, …" | a leaked credential (only the owner can revoke it) |
@@ -79,14 +81,16 @@ No release reaches players unless login, staying signed in, every game, the prof
 that commit. The gate runs existing checks on a production build of the commit (its own sqlite, a local relay, no
 secret, so test users never reach production) and answers with the commit status `release-gate/functional`.
 
-**What runs** is one file, `scripts/release-gate/lib/selection.mjs`: five parallel jobs today. Add a check, a family or a
+**What runs** is one file, `scripts/release-gate/lib/selection.mjs`: seven parallel jobs today. Add a check, a family or a
 whole job (a list of checks, or a `command` with an optional Postgres) there; no workflow changes.
 
 | Job | Checks |
 |---|---|
 | login, signup, profile | every `LC-AUTH-`, `LC-SIGNUP-`, `LC-PROFILE-`; UI `AC-LOGIN-01`, `AC-LOGIN-02` (stays signed in), `AC-SIGNUP-02`, `AC-PROFILE-01`, `AC-GOOGLE-01`, `AC-GOOGLE-02` (Google sign-in against a stand-in) on one phone and one desktop |
 | every game, phone / every game, desktop | UI `GM-*-perfect`: each game is played to the end; the phone job also runs `LC-GAMEDATA-*` |
-| online play: rooms, matchmaking, results | every `LC-ROOMS-`; every UI `MP-` check that is not a single game |
+| online play: rooms, matchmaking, results | every `LC-ROOMS-`; the UI `MP-` checks no other job has |
+| online play: lost connections, a second device | UI `MP-NET-*`, `MP-TABS-*` |
+| online play: small phone and sideways screens | UI `MP-LOOK-*` on its own two pairs |
 | online play: every game | UI `MP-GAME-*`: a two-player match of each game |
 
 **When.**
@@ -127,6 +131,53 @@ minutes. Nothing is built on Vercel (its ignored build step skips every branch b
 creates a deployment in both projects, and those count against the daily limit. A commit that sets
 `"git": { "deploymentEnabled": false }` in `vercel.json` and `backend/vercel.json` creates none: push such a throwaway commit,
 never the task branch itself, and never merge it. Delete the branch afterwards. Never dispatch `dev-ci.yml` to test: that is a real promotion.
+
+## The live match check
+
+`MP-LIVE-01` (`scripts/ui-check/specs/live/match.spec.mjs`), the only check that writes to production. The site, the API
+and the relay are deployed separately; every other check tests them together only on a local copy, or reads one of them.
+
+**What it proves.** Two players, one on a desktop and one on a phone screen, sign in on the real form, stay signed in
+after a reload, connect to the relay, meet in a private room with its code, play one round of Series Winner, both see
+the right result, and start a second game. One leaves it halfway and the other is told so. Both sign out.
+
+**What it does not prove.** A random 1v1 match is tested only on the local copy (`MP-MATCH-01` in the weekly checks,
+`MP-RESULT-01` in the daily smoke): on production the opponent could be a real player. Other games, points, and how the
+screens look are the other checks' work.
+
+**When.** Every day; after a promotion (the promote job starts "Logic live probes" once the new version is live, and this
+listens to that run, so starting the probes by hand starts it too); after a direct merge or hotfix to main (it waits up
+to 10 minutes for the site of that commit, else records `skipped`); after every completed relay deploy, a failed one too; and with "Run
+workflow". A release with a relay deploy still in progress is left to the run after that deploy.
+
+**What the owner sees.** Nothing when it passes, or when it fails once and then passes: it retries once in a fresh browser. Two
+failures open one inbox item that names the step, the release and how to go back. While it is open no second one is
+added, and the next pass closes it. When the job cannot open the two accounts, nothing was checked: that opens the same
+one item, with that reason. The run page keeps the result and one screenshot per player for 7 days.
+
+**The two players.** `LiveCheckA` and `LiveCheckB` (`CustomUser.is_test`). They are on no leaderboard, in no rank, count or
+statistic, and friend search does not find them; the relay refuses them a random match, so they never meet a real
+player. The backend stores no game session, activity day, guess or seen question for them, and nobody can sign up with
+their email domain. The check loads no ads and no page-view counter. `manage.py live_test_accounts open` creates them on
+first use and gives both a random password, `lock` makes the passwords unusable and ends their sessions; the workflow
+always locks. Only those two steps have the database secrets: the browser step has none.
+
+**First run in production.** Nothing has to be run by hand. The backend's Vercel `DATABASE_URL` is set for production
+only and `backend/vercel.json`'s `buildCommand` runs `migrate`, so the production build of the promotion adds the
+`is_test` column before the new code serves; a dev build does not touch the production database. The check then starts
+by itself after that promotion and creates the two accounts.
+
+By hand it runs only against a local copy (Django, relay and site on localhost; a run on any other address needs
+`LIVE_MATCH_PRODUCTION=1`, which only the workflow sets):
+
+```bash
+cd backend && python manage.py live_test_accounts open --out <file outside the repo>
+LIVE_MATCH_ACCOUNTS=<that file> node scripts/live-match/run.mjs --no-notify \
+  --url http://localhost:5273 --api http://localhost:8100 --relay http://localhost:4100
+npm run test:live-match                                     # the unit tests
+```
+
+`scripts/ui-check/fixtures/stub-relay.mjs` stands in for a relay that does not understand the site's messages.
 
 ## What it costs
 

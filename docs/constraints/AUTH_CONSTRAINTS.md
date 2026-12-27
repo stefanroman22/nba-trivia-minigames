@@ -400,6 +400,24 @@ if getattr(user, "banned_at", None):
 
 ---
 
+## Rule AUTH-14: `is_test` accounts are invisible: every list, rank or count of players starts from `leaderboard.real_users()`
+
+`CustomUser.is_test` marks the live match check's two players (`manage.py live_test_accounts`, the only writer). They sign in
+like anyone (no bypass in login or in the relay's token check) but are on no board, in no rank, total or statistic, and not
+in friend search, and a friend request or a block answers "not found"; the relay refuses them `findMatch`; nothing they play
+is stored (`log_session`, `log_guesses`, `seen_add`, `multiplayer_result`, `record_activity`). Sign-up answers their email
+domain (`users.models.TEST_ACCOUNT_DOMAIN`) as taken. A query that lists, ranks or counts players starts from
+`leaderboard.real_users()`; a ranked one from `leaderboard._ranked()`, which also leaves out banned players. Signing in and
+resolving a token do not filter.
+
+```python
+❌ WRONG
+return User.objects.count()
+
+✅ RIGHT — backend/users/leaderboard.py
+return _ranked().count()   # _ranked() = real_users() without banned players
+```
+
 ## Acceptance checks
 
 Run from the repo root. Expected outputs are from the current working tree.
@@ -509,3 +527,9 @@ Run from the repo root. Expected outputs are from the current working tree.
     ```
     Expect `OK` (three severe renames ban; `/me/`, login, Google login and refresh each 403; signup IP lock;
     hidden from boards/search/photo; unban restores; 0 severe hits on the 5208 player names).
+
+17. **Test accounts are hidden everywhere (AUTH-14).**
+    ```bash
+    cd backend && python manage.py test users.test_test_accounts
+    ```
+    Expect `OK`.
