@@ -23,6 +23,7 @@ test('[G-PERM-01] /admin shows "Admins only" to a guest and the admin API refuse
     await openDrawer(page);
     await expect(L(page, 'common.drawer').locator('button.drawer-link', { hasText: /^Admin$/ })).toHaveCount(0);
     await L(page, 'common.drawerClose').click();
+    await expect(L(page, 'common.drawer')).toHaveCount(0); // gone, not mid-slide, in the picture
   }
   await audit.shot('admin-guest');
   await L(page, 'guest.adminBack').click();

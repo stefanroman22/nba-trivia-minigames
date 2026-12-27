@@ -59,13 +59,13 @@ export const slugOf = (p) => (p === '/' ? 'home' : p.replace(/^\//, '').replace(
 export async function openDrawer(page) {
   await L(page, 'common.navMenuButton').click();
   await expect(L(page, 'common.drawer')).toBeVisible();
-  // Wait for the slide-in to finish: opaque and the same left edge on three consecutive frames.
+  // Wait for the slide-in to finish: opaque, at the left edge of the screen and still on three consecutive frames.
   await page.waitForFunction(() => new Promise((resolve) => {
     const el = document.getElementById('nav-drawer');
     let last = null, same = 0;
     const tick = () => {
       const r = el.getBoundingClientRect().left, o = +getComputedStyle(el).opacity;
-      same = last !== null && Math.abs(r - last) < 0.1 && o > 0.99 ? same + 1 : 0;
+      same = last !== null && Math.abs(r) < 1 && Math.abs(r - last) < 0.1 && o > 0.99 ? same + 1 : 0;
       last = r;
       if (same >= 3) resolve(true); else requestAnimationFrame(tick);
     };
@@ -145,6 +145,18 @@ export function fadeSummary(rows) {
     first: ops.length ? ops[0] : null,
     last: ops.length ? ops[ops.length - 1] : null,
     vanished: rows.some((r, i) => !r.present && i > 0 && rows[i - 1].present),
+  };
+}
+
+/**
+ * Did a sideways slide play? `intermediate` = frames caught part-way (3% to 97% of its own width left of the
+ * screen's left edge, where it rests). Recorded from rest, an instant unmount leaves none.
+ */
+export function slideLeftSummary(rows) {
+  const present = rows.filter((r) => r.present);
+  return {
+    frames: present.length,
+    intermediate: present.filter((r) => r.w > 0 && -r.x / r.w > 0.03 && -r.x / r.w < 0.97).length,
   };
 }
 

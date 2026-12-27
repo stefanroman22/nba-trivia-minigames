@@ -5,6 +5,8 @@ import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useBackToClose } from "../hooks/useBackToClose";
 import { useLoginReveal } from "../hooks/useLoginReveal";
 import { useAuthStatus } from "../hooks/useAuthStatus";
+import { useReducedMotionSafe } from "../hooks/useReducedMotionSafe";
+import { reducedFade, slideInLeft } from "../motion/variants";
 import { AnimatePresence, motion } from "framer-motion";
 import { useSelector } from "react-redux";
 import logo from "../assets/basketballLogo.webp";
@@ -48,13 +50,13 @@ function UserAvatar({ photo, name, size = 28 }: { photo?: string | null; name?: 
 /** Avatar + username + #id chip — the same identity summary on desktop; avatar-only on mobile. */
 type ChipUser = { username: string; id: string | number; profile_photo?: string | null; points?: number };
 
-function UserChip({ user, onClick, reveal, expanded }: { user: ChipUser; onClick: () => void; reveal: ReturnType<typeof useLoginReveal>; expanded?: boolean }) {
+function UserChip({ user, onClick, reveal, expanded }: { user: ChipUser; onClick: () => void; reveal: ReturnType<typeof useLoginReveal>; expanded: boolean }) {
   return (
     <motion.button
       onClick={onClick}
       className="nav3-user"
       aria-label={`${user.username} #${user.id}`}
-      aria-haspopup={expanded === undefined ? undefined : "menu"}
+      aria-haspopup="menu"
       aria-expanded={expanded}
       data-focus-fallback
       {...reveal}
@@ -69,19 +71,23 @@ function UserChip({ user, onClick, reveal, expanded }: { user: ChipUser; onClick
 }
 
 /** The header's profile chip opens this menu: who you are at a glance, Profile settings, Log out.
- *  Closes on an outside press, Escape, or picking an item. */
+ *  Closes on an outside press, Escape (which then leaves the mobile menu under it open), or picking an item. */
 function ProfileMenu({ user, reveal, onSettings, onLogout }: { user: ChipUser; reveal: ReturnType<typeof useLoginReveal>; onSettings: () => void; onLogout: () => void }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => { if (!wrapRef.current?.contains(e.target as Node)) setOpen(false); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      setOpen(false);
+    };
     document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true); // capture: before the mobile menu's own Escape
     return () => {
       document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, true);
     };
   }, [open]);
   const pick = (fn: () => void) => () => { setOpen(false); fn(); };
@@ -133,14 +139,25 @@ function Navigation({ type = "full" }: NavigationProps) {
   const { confirmLeave } = useRoomGuard();
   const { requestLogOut } = useLogout();
   const [drawer, setDrawer] = useState(false);
-  const drawerRef = useRef<HTMLDivElement>(null);
+  const drawerVariants = useReducedMotionSafe() ? reducedFade : slideInLeft;
+  const navRef = useRef<HTMLElement>(null);
   const closeDrawer = useCallback(() => setDrawer(false), []);
-  // The drawer is a modal dialog: focus moves in, Tab wraps, Escape closes, focus returns to the hamburger.
+  // The bar stays in use above the open menu, so the trap holds the whole <nav>: its first control is the
+  // hamburger (now the X), Tab wraps through the bar and the menu, Escape closes, focus ends on the hamburger.
   // Scroll lock stays off so the drawer keeps its current scrolling behaviour.
-  useFocusTrap(drawerRef, closeDrawer, { active: drawer, lockScroll: false });
+  useFocusTrap(navRef, closeDrawer, { active: drawer, lockScroll: false });
   useBackToClose(drawer, closeDrawer);
+  // Past 900px the hamburger is hidden (.show-md): a menu left open there would have no X.
+  useEffect(() => {
+    if (!drawer) return;
+    const mq = window.matchMedia("(max-width: 900px)");
+    const onChange = () => { if (!mq.matches) closeDrawer(); };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [drawer, closeDrawer]);
 
   const goHome = async () => {
+    setDrawer(false);
     if (!(await confirmLeave())) return; // asks only while in a room or match
     navigate("/");
   };
@@ -172,6 +189,11 @@ function Navigation({ type = "full" }: NavigationProps) {
     navigate(path);
   };
 
+  const logOut = () => {
+    setDrawer(false);
+    requestLogOut();
+  };
+
   const navLinks = (
     <>
       <button type="button" onClick={() => go("games-grid")} className="nav-link">Games</button>
@@ -185,11 +207,11 @@ function Navigation({ type = "full" }: NavigationProps) {
   );
 
   return (
-    <nav className="nav3">
+    <nav ref={navRef} className="nav3">
       <div className="nav3-left">
-        {/* Mobile only: the hamburger comes first, before the brand */}
-        <button onClick={() => setDrawer(true)} aria-label="Open menu" aria-expanded={drawer} aria-controls="nav-drawer" className="nav-icon-btn show-md">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
+        {/* Mobile only: the hamburger comes first, before the brand. It turns into the X that closes the menu. */}
+        <button onClick={() => setDrawer((v) => !v)} aria-label={drawer ? "Close menu" : "Open menu"} aria-expanded={drawer} aria-controls="nav-drawer" className="nav-icon-btn show-md">
+          <svg className="nav-burger" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M3 6h18" /><path d="M3 12h18" /><path d="M3 18h18" /></svg>
         </button>
         <a
           href="/"
@@ -219,7 +241,7 @@ function Navigation({ type = "full" }: NavigationProps) {
       {/* Mobile, far right: a player's avatar-only chip (meta hidden ≤900px via hide-md), a guest's Sign up.
           Nothing while the session is unknown or being restored, so a returning player never sees Sign up. */}
       <div className="nav3-mobile-right show-md">
-        {user && <ProfileMenu user={user} reveal={reveal} onSettings={() => goPage("/profile")} onLogout={requestLogOut} />}
+        {user && <ProfileMenu user={user} reveal={reveal} onSettings={() => goPage("/profile")} onLogout={logOut} />}
         <AnimatePresence mode="popLayout" initial={false}>
           {authStatus === "guest" && (
             <Button key="signup" size="sm" variants={reveal.variants} initial="hidden" animate="visible" exit="exit" onClick={() => openModal("login", { mode: "signup" })}>Sign up</Button>
@@ -227,41 +249,19 @@ function Navigation({ type = "full" }: NavigationProps) {
         </AnimatePresence>
       </div>
 
-      {/* Mobile full-screen menu */}
+      {/* Mobile menu: slides in under the bar, which stays as it is */}
       <AnimatePresence>
         {drawer && (
           <motion.div
-            ref={drawerRef}
             id="nav-drawer"
-            role="dialog"
-            aria-modal="true"
+            role="group"
             aria-label="Menu"
             className="drawer-panel"
-            initial={{ opacity: 0, x: "8%" }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: "8%" }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            variants={drawerVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
           >
-            <div className="drawer-head">
-              <a
-                href="/"
-                className="nav3-brand"
-                onClick={(e) => { if (isModifiedClick(e)) return; e.preventDefault(); setDrawer(false); void goHome(); }}
-              >
-                <img src={logo.src} alt="" className="nav3-logo" width={38} height={38} />
-                <div className="nav3-brand-text">
-                  <span className="font-display" style={{ fontSize: 15, letterSpacing: 1 }}>{SITE_NAME.toUpperCase()}</span>
-                  <span className="nav3-tag">{SITE_TAGLINE}</span>
-                </div>
-              </a>
-              <div className="drawer-head-right">
-                {user && <UserChip user={user} onClick={() => goPage("/profile")} reveal={reveal} />}
-                <button onClick={() => setDrawer(false)} aria-label="Close" className="nav-icon-btn" style={{ width: 40, height: 40 }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
-                </button>
-              </div>
-            </div>
-
             <div className="drawer-body">
               <button onClick={() => go("games-grid")} className="drawer-link">
                 <span>Games</span>
@@ -301,7 +301,7 @@ function Navigation({ type = "full" }: NavigationProps) {
               </div>
             ) : (
               <div className="drawer-foot">
-                <Button block size="lg" variant="secondary" onClick={() => { setDrawer(false); requestLogOut(); }}>Log out</Button>
+                <Button block size="lg" variant="secondary" onClick={logOut}>Log out</Button>
               </div>
             )}
           </motion.div>
