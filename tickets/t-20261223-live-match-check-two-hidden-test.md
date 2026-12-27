@@ -1,20 +1,20 @@
 ---
 id: "t-20261223-live-match-check-two-hidden-test"
 title: "Live match check: two hidden test players play each other on the live site after every release"
-status: "QA"
+status: "Backlog"
 priority: "P1"
 category: "fullstack"
 difficulty: ""
 target: "dev"
 source: "owner chat 2026-12-23"
-needsOwner: true
-paused: false
+needsOwner: false
+paused: true
 attempts: 0
 branch: "review/live-match-check-two-hidden"
 commit: ""
 model: "opus · medium"
 createdAt: "2026-12-23T13:39:31.364Z"
-updatedAt: "2026-12-23T18:02:57.106Z"
+updatedAt: "2026-12-27T10:50:53.114Z"
 doneAt: ""
 ---
 ## Goal

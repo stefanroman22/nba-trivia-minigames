@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-27T10:50:50.637Z",
+  "updatedAt": "2026-12-27T10:50:53.114Z",
   "items": [
     {
       "id": "i-20261223-instagram-reels-weekly-drafts-rendered",
@@ -162,36 +162,6 @@
       "open": [],
       "branch": "review/automate-the-owner-s",
       "rounds": 2
-    },
-    {
-      "id": "i-20261223-live-match-check-two-hidden-test",
-      "kind": "held",
-      "ticket": "t-20261223-live-match-check-two-hidden-test",
-      "division": "team",
-      "title": "Live match check: two hidden test players play each other on the live site after every release",
-      "why": "Approving lets your next promotion create on the live site: one \"test player\" column and two permanent hidden accounts (LiveCheckA, LiveCheckB). They are left out of leaderboards, ranks, totals, admin, marketing numbers and friend search; nothing they play is saved. After each release and daily they play one private match; two failures put one item here. Proven on a local copy only (pass, plus 3 deliberate failures), never on GitHub or live. A: ship to dev. B: first put the \"how to go back\" line in plain words. C: no, keep checking by hand.",
-      "look": "branch review/live-match-check-two-hidden · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/live-match-check-two-hidden",
-      "askedAt": "2026-12-23T18:02:57.106Z",
-      "updatedAt": "2026-12-23T18:02:59.226Z",
-      "state": "open",
-      "answer": null,
-      "priority": "P1",
-      "category": "fullstack",
-      "did": [
-        "Backend: CustomUser.is_test + migration 0017; leaderboard.real_users()/_ranked()/without_test_users() behind boards, totals, ranks, friend search, admin counts and the marketing numbers; manage.py live_test_accounts open/lock (its JSON now carries public_id).",
-        "Review M1: sign-up answers any @swishquest.invalid address exactly like a taken email (users.models.TEST_ACCOUNT_DOMAIN); when the job cannot open the accounts, run.mjs --no-accounts opens the live-match inbox item (one while it lasts, closed by the next pass) and writes a failed run record.",
-        "Review M2: record_activity, log_session, log_guesses, seen_add and multiplayer_result store nothing for a test player; product_stats.py leaves test players out of plays, active players and retention too; on a failure the spec clears the stored tokens before the contexts close.",
-        "Review M4: README, design risk 1 (and its steps 11-12) and this report no longer ask for a DB migrate by hand.",
-        "Relay: findMatch refuses a test account, read from players.get(uid).user.is_test (no second await); its test.",
-        "Friends: _get_target never finds a test player, so a friend request or block answers 404 like an unknown id.",
-        "Check: guardLive policy with an allow-list on every origin, ad networks aborted and noted; MP-LIVE-01 (12 named steps, assertClean after every step, seats compared by public id); stub relay; CHECKS.md rows.",
-        "Runner: scripts/live-match/run.mjs (--decide, play, --no-accounts) + lib/outcome.mjs; notify.mjs resolve --key.",
-        "Workflow live-match.yml: only in this repository; decide (wait/skip) before any password exists; accounts opened before npm ci; runs after every completed relay deploy; locks whenever the open step ran. dev-ci.yml and relay-deploy.yml unchanged.",
-        "Docs: docs/testers/README.md, AUTH-14, BOARD.md, CHECKS.md, the design doc."
-      ],
-      "open": [],
-      "branch": "review/live-match-check-two-hidden",
-      "rounds": 1
     },
     {
       "id": "i-20261223-a-failed-check-after-a-release-restore",
@@ -435,6 +405,41 @@
       "updatedAt": "2026-12-26T13:44:34.594Z",
       "state": "open",
       "answer": null
+    },
+    {
+      "id": "i-20261223-live-match-check-two-hidden-test",
+      "kind": "held",
+      "ticket": "t-20261223-live-match-check-two-hidden-test",
+      "division": "team",
+      "title": "Live match check: two hidden test players play each other on the live site after every release",
+      "why": "Approving lets your next promotion create on the live site: one \"test player\" column and two permanent hidden accounts (LiveCheckA, LiveCheckB). They are left out of leaderboards, ranks, totals, admin, marketing numbers and friend search; nothing they play is saved. After each release and daily they play one private match; two failures put one item here. Proven on a local copy only (pass, plus 3 deliberate failures), never on GitHub or live. A: ship to dev. B: first put the \"how to go back\" line in plain words. C: no, keep checking by hand.",
+      "look": "branch review/live-match-check-two-hidden · https://github.com/stefanroman22/nba-trivia-minigames/compare/dev...review/live-match-check-two-hidden",
+      "askedAt": "2026-12-23T18:02:57.106Z",
+      "updatedAt": "2026-12-27T10:50:53.114Z",
+      "state": "answered",
+      "answer": {
+        "decision": "dropped",
+        "note": "Answered in a session on 2026-12-27: no test users in the production database or on the production website, \"used everywhere on test environment only\". Replaced by the test-site checks (PR 203).",
+        "at": "2026-12-27T10:50:53.114Z",
+        "by": "owner"
+      },
+      "priority": "P1",
+      "category": "fullstack",
+      "did": [
+        "Backend: CustomUser.is_test + migration 0017; leaderboard.real_users()/_ranked()/without_test_users() behind boards, totals, ranks, friend search, admin counts and the marketing numbers; manage.py live_test_accounts open/lock (its JSON now carries public_id).",
+        "Review M1: sign-up answers any @swishquest.invalid address exactly like a taken email (users.models.TEST_ACCOUNT_DOMAIN); when the job cannot open the accounts, run.mjs --no-accounts opens the live-match inbox item (one while it lasts, closed by the next pass) and writes a failed run record.",
+        "Review M2: record_activity, log_session, log_guesses, seen_add and multiplayer_result store nothing for a test player; product_stats.py leaves test players out of plays, active players and retention too; on a failure the spec clears the stored tokens before the contexts close.",
+        "Review M4: README, design risk 1 (and its steps 11-12) and this report no longer ask for a DB migrate by hand.",
+        "Relay: findMatch refuses a test account, read from players.get(uid).user.is_test (no second await); its test.",
+        "Friends: _get_target never finds a test player, so a friend request or block answers 404 like an unknown id.",
+        "Check: guardLive policy with an allow-list on every origin, ad networks aborted and noted; MP-LIVE-01 (12 named steps, assertClean after every step, seats compared by public id); stub relay; CHECKS.md rows.",
+        "Runner: scripts/live-match/run.mjs (--decide, play, --no-accounts) + lib/outcome.mjs; notify.mjs resolve --key.",
+        "Workflow live-match.yml: only in this repository; decide (wait/skip) before any password exists; accounts opened before npm ci; runs after every completed relay deploy; locks whenever the open step ran. dev-ci.yml and relay-deploy.yml unchanged.",
+        "Docs: docs/testers/README.md, AUTH-14, BOARD.md, CHECKS.md, the design doc."
+      ],
+      "open": [],
+      "branch": "review/live-match-check-two-hidden",
+      "rounds": 1
     },
     {
       "id": "i-20261223-release-gate-no-release-goes-live",
@@ -1134,25 +1139,6 @@
       "open": [],
       "branch": "review/ad-placement-map-as-a-design",
       "rounds": 1
-    },
-    {
-      "id": "i-20261215-keyboard-focus-is-lost-when-confirm-or",
-      "kind": "failed",
-      "ticket": "t-20261207-keyboard-focus-is-lost-when-confirm-or",
-      "division": "team",
-      "title": "Keyboard: focus is lost when Confirm or a choice button disables itself",
-      "why": "The keyboard-focus card (Confirm and choice buttons keep focus, 28 files, verify green) is built but can't be tested in the cloud, because the sandbox blocks the data host (nba-minigames-data.vercel.app) and the questions store (roscfxiuxsbrymdtqmth.supabase.co). The same block has stopped cards since October (RETRO 2026-10-25, 11-22, 12-12, 12-14). Which do you want? (a) Allow both hosts in the cloud routine's network policy, then set this card back to To Do; it will test from the saved patch. (b) Run it on your PC with `npm run team`: apply docs/team/patches/keyboard-focus-is-lost-when.patc…",
-      "look": null,
-      "askedAt": "2026-12-15T01:29:11.589Z",
-      "updatedAt": "2026-12-22T07:37:32.103Z",
-      "state": "answered",
-      "answer": {
-        "decision": "approved",
-        "note": "Retry",
-        "at": "2026-12-22T07:37:32.103Z",
-        "by": "owner"
-      },
-      "category": "frontend"
     }
   ]
 }
