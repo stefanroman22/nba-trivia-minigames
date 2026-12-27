@@ -237,8 +237,8 @@ first when it opens a modal.
 
 Errors and one-shot confirmations go through `showErrorAlert` in
 `src/utils/Alerts.tsx`, which lazy-imports `sweetalert2` (kept out of the startup bundle) and style it
-with `swal2-custom-popup` / `swal2-custom-button`. `MiniGame.tsx` uses it for "Finish your current
-game first." Reserve `ModalHost` for in-app content (forms, lists, instructions). There is no toast
+with `swal2-custom-popup` / `swal2-custom-button`. `MiniGame.tsx` uses it for `GAME_IN_PROGRESS`
+("Close or finish current game first."). An error that has a place on the screen goes there instead (UI-40). Reserve `ModalHost` for in-app content (forms, lists, instructions). There is no toast
 library; the in-game "Correct! +10" line is the shell-owned feedback slot
 (`GAME_DESIGN_CONSTRAINTS.md` Rule 6.1), not a toast.
 
@@ -248,10 +248,10 @@ pane (`SuccessBadge`), never a SweetAlert.
 
 ```tsx
 ❌ WRONG — a one-off error routed through the modal system
-open("error", { message: "Finish your current game first." });
+open("error", { message: GAME_IN_PROGRESS });
 
 ✅ RIGHT — src/views/Trivia/MiniGame.tsx
-showErrorAlert("Finish your current game first.", "Game in progress", "Continue playing");
+showErrorAlert(GAME_IN_PROGRESS, "Game in progress", "Continue playing");
 ```
 
 The `.swal2-*` overrides live in `src/styles/LandPage.css` (global via `layout.tsx`) even though the
@@ -296,7 +296,7 @@ import { faBell } from "@fortawesome/free-solid-svg-icons";
 </svg>
 ```
 
-**Exceptions:** `src/components/Footer.tsx` imports FontAwesome but is unmounted. `src/components/LogInSignUp.tsx`
+**Exception:** `src/components/LogInSignUp.tsx`
 is live (rendered by `ModalHost` for `login`) and imports `FontAwesomeIcon` (`faEye`/`faEyeSlash`,
 `faGoogle`). Don't extend FontAwesome into new chrome and don't drive-by rewrite that file.
 
@@ -462,7 +462,7 @@ from client trees. Keep `layout.tsx` a server component: providers go in `provid
 Route files also own SEO: `metadataBase`, canonical, Open Graph and Twitter tags come from `layout.tsx`
 plus each route's `generateMetadata`; every absolute URL derives from `src/configurations/site.ts`
 (`SITE_URL`); JSON-LD is rendered with `<JsonLd>` in the route's `page.tsx`; `src/app/sitemap.ts` is built
-from `visibleGames`. `robots.txt` stays in `public/` — adding `src/app/robots.ts` would fail the build.
+from `visibleGames`. `robots.txt` comes from `src/app/robots.ts`; a second one in `public/` would fail the build.
 
 ```tsx
 ❌ WRONG — UI logic in a route file
@@ -917,6 +917,122 @@ reports no `text-snap`, `height-jump`, `no-busy-state`, `double-submit`, `contra
 
 ---
 
+## What we put in front of the player (owner, 2026-12-27)
+
+Stefan's words about the privacy notice above the hero: "I really hate having this popup at top". UI-30 to UI-37 say how a screen
+is laid out; UI-38 to UI-46 say what may be on it at all. Every rule is a question to answer yes or no on the changed screen, on
+a phone first. No script checks them yet: the reviewer answers them. Places that break them today: end of this section.
+
+## Rule UI-38: Nothing opens by itself
+
+The player came to play. A window, bar or bubble appears only after a press that asked for it. No bar above the content, no
+sign-up, rating or feedback request that opens on its own, no "new" announcement over the page. Allowed without a press:
+
+| What | Why |
+|---|---|
+| Ban screen | the account can't be used |
+| Consent question for ads, once ads are on | the law and Google require it |
+| Something ended that the player was in (the match, the connection) | the screen under it is no longer true |
+| Rank up, after a finished game | open: the owner has not chosen between the window and a line in the result |
+
+**Check:** open the page in a private window, wait 10 seconds, scroll to the end: did only the page itself appear? Another row in
+the table is the owner's decision.
+
+## Rule UI-39: News waits in its own place
+
+News about the site (a changed policy, a new feature) stands where people look for it: a small label beside its link in the footer,
+or on the page it is about. It never pushes the page down. When the legal pages promise a notice on the home page, keep the promise in the
+smallest form: one line on a phone, plain words, a close button, for the promised period and no longer. Don't announce a change
+before it is really coming.
+
+**Check:** with the news on, does the first section start at the same height as without it? For a promised legal notice: is it one line at 390 px,
+and can it be closed? What the law or our own policy requires wins over looks: change the policy first, never skip the notice.
+
+## Rule UI-40: The answer to a press appears where the press was
+
+A field's error stands under the field, a button's result in or beside the button. The alert window (UI-9) is only for a failure that has no
+place on the screen, and for the questions of UI-41. Its button does what it says: "Try again" tries again; if it only closes, it says "OK".
+
+```tsx
+❌ showErrorAlert("Username must be 3-20 characters…", "Invalid Username");   // a window over the field it is about
+✅ <p role="alert">Use 3 to 20 letters, numbers or underscores.</p>   // under the field
+```
+
+**Check:** make the action fail: can the player read why while still seeing the field or button?
+
+## Rule UI-41: Ask "are you sure" only when something is lost
+
+Ask before deleting, before ending a running match or room, before leaving a daily game, and before logging out. Nothing else asks.
+The question names what happens ("Your opponent's match ends too."), the button names the action ("Leave match", never "Yes" or "OK"), the safe
+choice has the focus, and a step that can't be undone is red (`danger`).
+
+**Check:** does the text say what is lost, and does the button repeat the action?
+
+## Rule UI-42: One main button per view
+
+A view (the first screen of a page, a card, a window) has at most one filled orange button: the thing most people came for. The rest is
+outlined or text. Same action, same look and same words everywhere.
+Which orange is open: pages use `--brand` with dark text, windows `--brand-deep` with white text (UI-10, UI-27). Until the owner
+chooses, follow the surface you are on and add no third.
+
+**Check:** squint at the view: is exactly one thing filled orange? (A selected tab is not a button.)
+
+## Rule UI-43: The first phone screen shows what to do
+
+At 390×664 a page opens with its title, its main action, and the top of what comes next, so people see there is more. Text that sells comes
+after what does. The home page must show the first games there: open, the owner has not chosen the shorter top yet.
+
+**Check:** first screen at 390×664, no scrolling: main button in view, and part of the next section in view?
+
+## Rule UI-44: One name for one thing
+
+The word on the button is the title of what it opens, and a thing has one name on every screen.
+
+| Say | Not |
+|---|---|
+| Leaderboard | Global Top 100 (fine as a line under the title) |
+| Ranks | The ladder |
+| Log in, Sign up | Welcome back, Create account |
+| Feedback | |
+| Close game | Exit, Leave, Quit |
+| the game's `name` in `GameUtils.tsx` | a shorter or older name |
+
+**Check:** press it: does the title repeat the word that was pressed?
+
+## Rule UI-45: Short, plain, true, and big enough to read
+
+- Words a 12-year-old knows. One idea per sentence. No "please", no exclamation mark on an error, no "Are you sure".
+- An error says what happened and what to do next. Never a code or a bare "Error".
+- A claim on the page is true today ("new game every week" only while that happens).
+- Say a thing once per view.
+- Nothing under 11 px; what must be read to play or decide is at least 13 px.
+
+**Check:** read it aloud: could a word go? DevTools: no visible text under 11 px?
+
+## Rule UI-46: Nothing important hides behind hover
+
+A phone has no hover. A tooltip or hover effect may repeat something, never be the only place it stands. An info icon opens on a press,
+holds a few short bullets, and is never needed to finish the task. Everything pressable still changes colour clearly under a mouse (UI-37).
+
+**Check:** use the screen by touch only: is anything missing?
+
+### Where the site breaks UI-38 to UI-46 (seen 2026-12-27 on `dev`, 390×844 and 1366×768)
+
+A list, not an order to fix: each is its own ticket. Delete the row when it is fixed.
+
+| Rule | Where | What |
+|---|---|---|
+| 39 | Home, `LegalChangeNotice` | five lines on a phone (123 px) above the hero, can't be closed. Being removed in its own work |
+| 40 | `/profile`, `ProfileSettings.tsx` | a wrong or refused username opens an alert window over the field |
+| 40 | `showErrorAlert` in `Alerts.tsx` | the button says "Try Again" by default but only closes ("Photo not allowed", "Upload Error") |
+| 41, 45 | `ConfirmLogoutModal.tsx` | "Are you sure you want to log out?" repeats the title and doesn't say what happens |
+| 43 | Home at 390×664 | no game in view: the first one starts at 809 px with the notice (about 670 px without) |
+| 44 | Nav and window titles (`ModalHost.tsx`) | Leaderboard opens "Global Top 100", Ranks opens "The ladder", Log in opens "Welcome back" |
+| 45 | `Alerts.tsx` callers | "Unable to Log Out!", "Saving your score failed!", "Upload Error" |
+| 45 | Home badge on phones, leaderboard ID and rank line, tagline under the logo | 10 px (9.5 px for the ID in the desktop header) |
+
+---
+
 ## Acceptance checks
 
 Concrete DevTools/console/grep checks a QA agent can run.
@@ -953,13 +1069,13 @@ At ≤900px viewport tap the hamburger: `z('.drawer-panel')` → `70`.
 ```bash
 grep -rl "@fortawesome\|react-icons\|lucide-react" src --include=*.tsx
 ```
-Expect exactly `src/components/Footer.tsx` (unmounted) and `src/components/LogInSignUp.tsx`.
+Expect exactly `src/components/LogInSignUp.tsx`.
 
 **6. No new Tailwind utilities in shell code (Rule UI-5).**
 ```bash
 grep -rnE 'className="[^"]*\b(flex|grid|px-[0-9]|py-[0-9]|w-full|h-full|text-(sm|lg|white)|bg-\[)' src/app src/components/*.tsx src/views src/components/modals src/components/ui
 ```
-Expected hits only: `src/app/template.tsx` (`w-full h-full`), `src/components/Footer.tsx`, and
+Expected hits only: `src/app/template.tsx` (`w-full h-full`) and
 false positives whose class merely contains "grid" (`games-grid3` in `Landpage.tsx`,
 `fb-detail-grid` in `FeedbackTab.tsx` if that path is included). Anything else is a violation.
 
@@ -1008,7 +1124,7 @@ grep -nE "#[0-9a-fA-F]{3,6}\b" src/styles/Navigation.css src/styles/Modal.css sr
 Any hit that duplicates a `theme.css` token (`#101010`, `#1c1c1e`, `#9c9a95`, `#ff6a1a`, …) is a
 violation. Also confirm `document.documentElement.classList.contains('light')` is `false` after load.
 
-**13. Swal styling (Rule UI-9).** Trigger "Finish your current game first." (start a game, click
+**13. Swal styling (Rule UI-9).** Trigger "Close or finish current game first." (start a game, click
 another rail item on desktop): the popup has `.swal2-custom-popup`, its background resolves to
 `var(--surface)`, and no `.modal-backdrop` is added.
 
