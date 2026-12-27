@@ -24,7 +24,7 @@ from rest_framework.response import Response
 from trivia import awarding
 from trivia.models import Feedback, GameSession, QuestionReport
 from trivia.wordle_daily import CET, cet_today
-from users import leaderboard, strikes
+from users import strikes
 from users.friends import _relationship_map
 from users.models import RANK_CHOICES, BlockedUser, DailyActivity, FriendRequest, Friendship, ModerationEvent
 
@@ -61,7 +61,7 @@ def _period(request):
         period = "30d"
     today = cet_today()
     if period == "all":
-        first = leaderboard.real_users().order_by("date_joined").values_list("date_joined", flat=True).first()
+        first = User.objects.order_by("date_joined").values_list("date_joined", flat=True).first()
         start_day = first.astimezone(CET).date() if first else today
     else:
         start_day = today - datetime.timedelta(days=PERIOD_DAYS[period] - 1)
@@ -130,11 +130,10 @@ def admin_users_overview(request):
     """Everything above the Users tab's list for ?period=7d|30d|90d|12m|all (default 30d)."""
     period, start_day, start_dt, today, gran = _period(request)
 
-    # The live match check's test players are in no statistic (leaderboard.real_users).
-    users = leaderboard.real_users()
-    activity = leaderboard.without_test_users(DailyActivity.objects.all())
+    users = User.objects.all()
+    activity = DailyActivity.objects.all()
     period_activity = activity.filter(day__gte=start_day)
-    sessions = leaderboard.without_test_users(GameSession.objects.filter(finished_at__gte=start_dt))
+    sessions = GameSession.objects.filter(finished_at__gte=start_dt)
     online = sessions.filter(mode__in=ONLINE_MODES)
 
     def active_since(days):
@@ -254,7 +253,7 @@ def _annotated_users():
     activity = DailyActivity.objects.filter(user=OuterRef("pk"))
     sessions = GameSession.objects.filter(user=OuterRef("pk"))
     month_ago = cet_today() - datetime.timedelta(days=29)
-    return leaderboard.real_users().defer("profile_photo_data").annotate(
+    return User.objects.defer("profile_photo_data").annotate(
         games=_int(sessions.values("user").annotate(n=Count("id")).values("n")),
         online_games=_int(sessions.filter(mode__in=ONLINE_MODES).values("user").annotate(n=Count("id")).values("n")),
         game_ms=_int(sessions.values("user").annotate(ms=Sum("duration_ms")).values("ms")),
