@@ -32,6 +32,7 @@
 .nav3-brand { display: flex; align-items: center; gap: 11px; cursor: pointer; min-width: 0; color: inherit; text-decoration: none; }
 .nav3-logo { width: 38px; height: 38px; object-fit: contain; flex: none; }
 .nav3-brand-text { display: flex; flex-direction: column; line-height: 1; min-width: 0; }
+.nav3-name { font-size: 16px; letter-spacing: 1px; }
 .nav3-tag { font-size: 10px; letter-spacing: 2.5px; color: var(--brand); font-weight: 600; margin-top: 3px; }
 
 .nav3-links { display: flex; align-items: center; gap: 4px; }
@@ -107,9 +108,25 @@
 .show-md { display: none; }
 @media (max-width: 900px) { .show-md { display: inline-flex; } }
 
-/* Mobile top bar: avatar-only identity chip (the meta span's own .hide-md
-   hides username/#id at ≤900px), spaced from the hamburger it sits left of. */
+/* Mobile top bar: hamburger, brand, then at the far right the avatar-only identity chip (the meta
+   span's own .hide-md hides username/#id at ≤900px) or a guest's Sign up button. */
 .nav3-mobile-right { align-items: center; gap: 10px; }
+.nav3-mobile-right .btn { box-shadow: none; } /* the glow would spill over the bar's bottom line onto the page */
+
+@media (max-width: 900px) {
+  .nav3 { gap: 8px; }
+  .nav3-left { gap: 12px; }
+  .nav3-name { white-space: nowrap; }
+}
+/* Small phones: hamburger + brand + Sign up on one line, at least 8px between each. */
+@media (max-width: 365px) {
+  .nav3-left { gap: 8px; }
+}
+@media (max-width: 345px) {
+  .nav3-left .nav3-brand { gap: 8px; }
+  .nav3-name { font-size: 13px; letter-spacing: 0.5px; }
+  .nav3-left .nav3-tag { display: none; }
+}
 
 /* Drawer header: same avatar-only chip, right beside Close. */
 .drawer-head-right { display: flex; align-items: center; gap: 10px; }

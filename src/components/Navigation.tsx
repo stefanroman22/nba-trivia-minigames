@@ -4,13 +4,14 @@ import { useNavigate } from "../hooks/useNavigate";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useBackToClose } from "../hooks/useBackToClose";
 import { useLoginReveal } from "../hooks/useLoginReveal";
+import { useAuthStatus } from "../hooks/useAuthStatus";
 import { AnimatePresence, motion } from "framer-motion";
 import { useSelector } from "react-redux";
 import logo from "../assets/basketballLogo.webp";
 import defaultAvatar from "../assets/default.png";
 import type { RootState } from "../store";
 import { scrollToSection } from "../utils/ScrolllToSection";
-import { useModal, type ModalKind } from "../context/ModalContext";
+import { useModal, type ModalKind, type ModalPayload } from "../context/ModalContext";
 import { useRoomGuard } from "../hooks/useRoomGuard";
 import Button from "./ui/Button";
 import { useLogout } from "../hooks/useLogout";
@@ -127,6 +128,7 @@ function Navigation({ type = "full" }: NavigationProps) {
   const { user } = useSelector((state: RootState) => state.user);
   // The chip fades in on a fresh login only (never on a cold load of an existing session).
   const reveal = useLoginReveal();
+  const authStatus = useAuthStatus();
   const { open } = useModal();
   const { confirmLeave } = useRoomGuard();
   const { requestLogOut } = useLogout();
@@ -157,9 +159,9 @@ function Navigation({ type = "full" }: NavigationProps) {
   };
 
   // Open an overlay (also closes the mobile drawer if it's open).
-  const openModal = (kind: ModalKind) => {
+  const openModal = (kind: ModalKind, payload?: ModalPayload) => {
     setDrawer(false);
-    open(kind);
+    open(kind, payload);
   };
 
   // Route to a page (closes the mobile drawer if it's open).
@@ -185,6 +187,10 @@ function Navigation({ type = "full" }: NavigationProps) {
   return (
     <nav className="nav3">
       <div className="nav3-left">
+        {/* Mobile only: the hamburger comes first, before the brand */}
+        <button onClick={() => setDrawer(true)} aria-label="Open menu" aria-expanded={drawer} aria-controls="nav-drawer" className="nav-icon-btn show-md">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
+        </button>
         <a
           href="/"
           className="nav3-brand"
@@ -192,7 +198,7 @@ function Navigation({ type = "full" }: NavigationProps) {
         >
           <img src={logo.src} alt={SITE_NAME} className="nav3-logo" width={38} height={38} />
           <div className="nav3-brand-text">
-            <span className="font-display" style={{ fontSize: 16, letterSpacing: 1 }}>{SITE_NAME.toUpperCase()}</span>
+            <span className="font-display nav3-name">{SITE_NAME.toUpperCase()}</span>
             <span className="nav3-tag">{SITE_TAGLINE}</span>
           </div>
         </a>
@@ -210,12 +216,15 @@ function Navigation({ type = "full" }: NavigationProps) {
         )}
       </div>
 
-      {/* Mobile: avatar-only chip (meta hidden ≤900px via hide-md), then the hamburger */}
+      {/* Mobile, far right: a player's avatar-only chip (meta hidden ≤900px via hide-md), a guest's Sign up.
+          Nothing while the session is unknown or being restored, so a returning player never sees Sign up. */}
       <div className="nav3-mobile-right show-md">
         {user && <ProfileMenu user={user} reveal={reveal} onSettings={() => goPage("/profile")} onLogout={requestLogOut} />}
-        <button onClick={() => setDrawer(true)} aria-label="Open menu" aria-expanded={drawer} aria-controls="nav-drawer" className="nav-icon-btn">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
-        </button>
+        <AnimatePresence mode="popLayout" initial={false}>
+          {authStatus === "guest" && (
+            <Button key="signup" size="sm" variants={reveal.variants} initial="hidden" animate="visible" exit="exit" onClick={() => openModal("login", { mode: "signup" })}>Sign up</Button>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* Mobile full-screen menu */}
@@ -284,7 +293,7 @@ function Navigation({ type = "full" }: NavigationProps) {
               )}
             </div>
 
-            {/* Logged-in identity now lives in the top bar, next to the hamburger —
+            {/* Logged-in identity now lives in the top bar, at the far right —
                 no need to repeat it down here. */}
             {!user ? (
               <div className="drawer-foot">

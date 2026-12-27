@@ -60,6 +60,12 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
     await expect(L(page, 'common.navGames')).toBeHidden();
     await expect(L(page, 'common.navMenuButton')).toBeVisible();
 
+    await test.step('Sign up opens the login modal on its Sign up tab', async () => {
+      await L(page, 'common.navSignup').click();
+      await expect(modalTitle(page)).toHaveText('Create account');
+      await page.keyboard.press('Escape');
+      await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
+    });
     await test.step('the drawer opens and closes with an animation', async () => {
       await audit.motion(async () => { await L(page, 'common.navMenuButton').click(); await expect(L(page, 'common.drawer')).toBeVisible(); }, { watch: ['#nav-drawer'] });
       const frames = await recordFrames(page, '#nav-drawer', async () => { await L(page, 'common.drawerClose').click(); }, { tail: 600 });
