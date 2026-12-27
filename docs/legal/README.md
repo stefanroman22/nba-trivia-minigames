@@ -28,4 +28,4 @@ system does.** When behaviour changes, change the code, these documents and the 
 1. Edit `src/app/privacy/page.tsx` / `terms/page.tsx`.
 2. Bump `LEGAL.version`, `LEGAL.updated` and `UPDATED_ISO` in `src/configurations/legal.ts` and `TERMS_VERSION` in `backend/users/consent.py` (same value).
 3. Update `RECORD_OF_PROCESSING.md` and `retention.py` if data or periods changed.
-4. A material change needs notice to players before it applies (Terms section 12): set `LEGAL.changeNotice.effective` and `effectiveIso` at least 15 days after publication and rewrite the text of the home-page banner (`src/components/LegalChangeNotice.tsx`), which shows between those dates (RUNBOOKS F).
+4. A material change needs notice to players before it applies (Terms section 12): fill in `LEGAL.changeNotice`, with `effectiveIso` at least 15 days after publication; the home page shows the notice between its dates (RUNBOOKS F). Otherwise leave it null.

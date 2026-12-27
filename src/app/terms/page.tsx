@@ -165,9 +165,10 @@ export default function TermsPage() {
         are available on request.
       </p>
       <p>
-        This version was published on {LEGAL.updated}. Accounts created from that date accept it when they sign up. For
-        accounts created before, it applies from {LEGAL.changeNotice.effective}; until then the previous version applies
-        to them.
+        This version was published on {LEGAL.updated}.{" "}
+        {LEGAL.changeNotice
+          ? <>Accounts created from that date accept it when they sign up. For accounts created before, it applies from {LEGAL.changeNotice.effective}; until then the previous version applies to them.</>
+          : "It applies to everyone from that date."}
       </p>
 
       <LegalHeading id="liability">13. Our responsibility</LegalHeading>
