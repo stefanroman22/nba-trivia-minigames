@@ -17,7 +17,7 @@ import '../../styles/Multiplayer.css';
 import MultiplayerPanel from '../../components/MultiPlayer/MultiplayerPanel';
 import { renderGame, preloadGameRenderer } from '../../Game Renderers/RenderGame';
 import type { AppDispatch } from '../../store';
-import { applyAward, type AwardReceipt } from '../../store/userSlice';
+import { applyAward, clearRankUp, type AwardReceipt } from '../../store/userSlice';
 import { showErrorAlert } from '../../utils/Alerts';
 import type { Difficulty, Game, GameData } from '../../types/types';
 import type { AnswerReview } from '../../types/review';
@@ -296,6 +296,7 @@ function MiniGame({ children }: { children?: ReactNode }) {
     if (!game || startingRef.current) return;
     setLoading(true);
     setGameStarted(true);
+    dispatch(clearRankUp());
     setScore(0);
     setShowResult(false);
     setEndedInPlace(false);
@@ -384,6 +385,7 @@ function MiniGame({ children }: { children?: ReactNode }) {
   };
 
   const handleRestart = async () => {
+    dispatch(clearRankUp());
     setGameStarted(false);
     setGameData([]);
     setScore(0);
@@ -406,6 +408,7 @@ function MiniGame({ children }: { children?: ReactNode }) {
   };
 
   useEffect(() => {
+    dispatch(clearRankUp()); // the previous page's result is left
     setLoading(false);
     setGameStarted(false);
     setGameData([]);
@@ -416,7 +419,7 @@ function MiniGame({ children }: { children?: ReactNode }) {
     awardedRef.current = false;
     runIdRef.current += 1;
     startingRef.current = 0;
-  }, [gameId]);
+  }, [gameId, dispatch]);
 
   // Log a finished single-player game exactly once (guarded by awardedRef).
   // The session log is also what awards the points: the server records the
@@ -458,18 +461,19 @@ function MiniGame({ children }: { children?: ReactNode }) {
       // Only complain about the run the player is still looking at.
       const current = mountedRef.current && runIdRef.current === runId;
       if (data.error) {
-        if (current) showErrorAlert(data.error, "Saving your score failed!");
+        if (current) showErrorAlert(data.error, "Your score wasn't saved");
       } else if (!response.ok) {
         // Refused without our own `error` body: a throttle (429) or a server failure. Say so, rather
         // than let the score vanish; a guest has nothing saved either way.
         const why = response.status === 429
           ? "You've played a lot in a short time, so this score wasn't saved. Take a short break, then play on."
           : typeof data.detail === "string" ? data.detail : "Please try again later.";
-        if (current && signedIn) showErrorAlert(why, "Saving your score failed!");
+        if (current && signedIn) showErrorAlert(why, "Your score wasn't saved");
       } else if (typeof data.awarded === "number") {
         // The server has already credited the account; the receipt carries its totals, the new rank
         // and progress, so applying it late (even after Play again) can't drift from the backend.
-        dispatch(applyAward(data as AwardReceipt));
+        // Its rank-up line belongs to this run's result only.
+        dispatch(applyAward(current ? data as AwardReceipt : { ...(data as AwardReceipt), rank_up: null }));
       }
     } catch (err) {
       console.error("Network error:", err);

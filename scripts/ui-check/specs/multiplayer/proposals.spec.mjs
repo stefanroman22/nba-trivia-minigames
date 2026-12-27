@@ -18,9 +18,8 @@ const adapter = adapterFor('series-winner');
 const text = (loc) => loc.first().textContent({ timeout: 3000 }).then((t) => (t || '').replace(/\s+/g, ' ').trim(), () => null);
 const WATCH = ['.stage-shell', '.stage-inner .om-stage--results', '.stage-inner .om-stage--results .om-prompt, .stage-inner .om-stage--results .om-result-actions'];
 
-/** Both players on the results of a finished 1v1 (host all right, joiner all wrong). checkResults also closes a
- *  "Rank up!" modal a fresh account's first scored match opens over the results (closeRankUpBoth in lib/mp.mjs), so the
- *  results controls below are not clicked behind its backdrop; they time out in 10 s if anything else covers them. */
+/** Both players on the results of a finished 1v1 (host all right, joiner all wrong). The results controls
+ *  below time out in 10 s if anything covers them. */
 async function toResults(pair, tag = '') {
   await startMatch(pair);
   const { h, j } = await playBoth(pair, adapter, { tag });

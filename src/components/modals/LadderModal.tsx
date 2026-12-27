@@ -37,10 +37,10 @@ export default function LadderModal({ onClose }: LadderModalProps) {
         ) : state === "error" || !data ? (
           <div className="ld-center ld-error">
             {unavailable ? (
-              <p>The rank ladder isn't available on this server yet.</p>
+              <p>Ranks aren't available right now.</p>
             ) : (
               <>
-                <p>Couldn't load the ladder.</p>
+                <p>Couldn't load the ranks.</p>
                 <Button size="sm" variant="secondary" onClick={refresh}>Try again</Button>
               </>
             )}
@@ -92,8 +92,8 @@ function Ladder({ data, onClose, onSignUp }: { data: LadderData; onClose: () => 
       <div className="ld-cols">
         {/* The ladder: one series (share of players), one bar colour; the rank's own colour rides the dot.
             The bars are decorative (aria-hidden): each row's share is also its text. */}
-        <section aria-label="Rank ladder">
-          <h4 className="ld-h">The ladder</h4>
+        <section aria-label="All ranks">
+          <h4 className="ld-h">All ranks</h4>
           <motion.ol className="ld-rows" variants={staggerContainer} initial="hidden" animate="visible">
             {ladder.map((row, i) => {
               const state = myIndex < 0 ? "" : i < myIndex ? " is-passed" : i === myIndex ? " is-you" : i === myIndex + 1 ? " is-next" : "";

@@ -13,6 +13,7 @@ import SwapText from "../motion/SwapText";
 import AutoHeight from "../motion/AutoHeight";
 import PlayerCard from "./PlayerCard";
 import PlayerName from "./PlayerName";
+import RankUpLine from "../RankUpLine";
 import AnimatedNumber from "../motion/AnimatedNumber";
 import { useStageInView } from "./useInView";
 import defaultAvatar from "../../assets/default.png";
@@ -246,6 +247,7 @@ export default function OnlineMatch() {
           )}
         </AnimatePresence>
         <ResultHeadline outcome={mp.outcome} />
+        <RankUpLine />
         {timeBrokeTie && <p className="om-time-note">Same score, faster time wins</p>}
         {mp.roomSize > 2 && mp.standings ? (
           <Standings mp={mp} />

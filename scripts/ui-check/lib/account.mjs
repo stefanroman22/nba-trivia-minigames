@@ -195,17 +195,6 @@ export async function fillSignup(page, { email, username, password }) {
   await L(page, 'account.password').fill(password);
 }
 
-/** Dismiss a sweetalert popup if one is showing (waits briefly for it). Returns its text or null. */
-export async function dismissSwal(page, { wait = 4000 } = {}) {
-  const popup = L(page, 'account.swalPopup');
-  const seen = await popup.first().waitFor({ state: 'visible', timeout: wait }).then(() => true, () => false);
-  if (!seen) return null;
-  const text = (await popup.first().innerText()).replace(/\s+/g, ' ').trim();
-  await L(page, 'account.swalConfirm').click();
-  await expect(popup).toHaveCount(0, { timeout: 5000 });
-  return text;
-}
-
 /**
  * Run `trigger` (a tab click) while recording the tab thumb and the watched boxes: the thumb must end
  * at another x with at least one frame in between (a slide, not a jump), and `watch` boxes must not snap.

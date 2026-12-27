@@ -26,7 +26,7 @@ function timeAgo(ts: number, now: number): string {
   return `${hr} hr${hr === 1 ? "" : "s"} ago`;
 }
 
-/** Home "Global Top 100" card. "View all →" opens the full leaderboard modal. */
+/** Home "Leaderboard" card. "View all →" opens the full leaderboard modal. */
 function Leaderboard() {
   const [pickedScope, setScope] = useState<LeaderboardScope>("global");
   const loggedIn = useSelector((s: RootState) => s.user.user) !== null;
@@ -65,7 +65,7 @@ function Leaderboard() {
       <div className="lb-head">
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--brand)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17M14 14.66V17M18 2H6v7a6 6 0 0 0 12 0V2z" /></svg>
-          <h3 className="font-display" style={{ fontSize: 17 }}><SwapText>{scope === "friends" ? "Friends leaderboard" : scope === "weekly" ? "This week" : "Global Top 100"}</SwapText></h3>
+          <h3 className="font-display" style={{ fontSize: 17 }}>Leaderboard</h3>
         </div>
         <button className="lb-viewall" onClick={() => open("leaderboard", { scope })}>View all →</button>
       </div>
@@ -99,7 +99,7 @@ function Leaderboard() {
                       <Avatar initials={initials(u.name)} size={26} bg={avatarBg(u.rank)} color={avatarFg(u.rank)} src={u.id ? friendPhotoUrl(u.id, u.photoVersion ?? 0) : null} />
                       <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", lineHeight: 1.2 }} title={u.id ? `${u.name} #${u.id}` : u.name}>
                         <span style={{ fontWeight: 600, fontSize: 13.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.name}</span>
-                        {(u.id || u.rankName) && <span className="tnum" style={{ fontSize: 10, fontWeight: 600, color: "var(--muted)" }}>{[u.id && `#${u.id}`, u.rankName].filter(Boolean).join(" · ")}</span>}
+                        {(u.id || u.rankName) && <span className="tnum" style={{ fontSize: 11, fontWeight: 600, color: "var(--muted)" }}>{[u.id && `#${u.id}`, u.rankName].filter(Boolean).join(" · ")}</span>}
                       </span>
                       <span className="tnum" style={{ fontWeight: 700, fontSize: 13.5, color: "var(--brand)" }}>{u.points.toLocaleString("en-US")}</span>
                     </motion.div>
@@ -117,7 +117,7 @@ function Leaderboard() {
               <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", lineHeight: 1.2 }}>
                 <span style={{ fontWeight: 700, fontSize: 13.5 }}>{self.name}</span>
                 <span style={{ fontWeight: 500, color: "var(--muted)", fontSize: 11.5 }}>
-                  {self.id && <span className="tnum" style={{ fontSize: 10, fontWeight: 600 }}>#{self.id} · </span>}
+                  {self.id && <span className="tnum" style={{ fontSize: 11, fontWeight: 600 }}>#{self.id} · </span>}
                   of {self.total.toLocaleString("en-US")}
                 </span>
               </span>

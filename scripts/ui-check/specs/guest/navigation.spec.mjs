@@ -29,19 +29,19 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
     });
     await test.step('Leaderboard opens the leaderboard modal', async () => {
       await L(page, 'common.navLeaderboard').click();
-      await expect(modalTitle(page)).toHaveText('Global Top 100');
+      await expect(modalTitle(page)).toHaveText('Leaderboard');
       await page.keyboard.press('Escape');
       await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
     });
     await test.step('Feedback opens the feedback modal', async () => {
       await L(page, 'common.navFeedback').click();
-      await expect(modalTitle(page)).toHaveText('Share feedback');
+      await expect(modalTitle(page)).toHaveText('Feedback');
       await page.keyboard.press('Escape');
       await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
     });
     await test.step('Log in opens the login modal', async () => {
       await L(page, 'common.navLogin').click();
-      await expect(modalTitle(page)).toHaveText('Welcome back');
+      await expect(modalTitle(page)).toHaveText('Log in');
       await page.keyboard.press('Escape');
       await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
     });
@@ -81,7 +81,7 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
       await openDrawer(page);
       await L(page, 'common.drawerLeaderboard').click();
       await expect(L(page, 'common.drawer')).toHaveCount(0);
-      await expect(modalTitle(page)).toHaveText('Global Top 100');
+      await expect(modalTitle(page)).toHaveText('Leaderboard');
       await page.keyboard.press('Escape');
       await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
     });
@@ -89,7 +89,7 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
       await openDrawer(page);
       await L(page, 'common.drawerFeedback').click();
       await expect(L(page, 'common.drawer')).toHaveCount(0);
-      await expect(modalTitle(page)).toHaveText('Share feedback');
+      await expect(modalTitle(page)).toHaveText('Feedback');
       await page.keyboard.press('Escape');
       await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
     });
@@ -98,7 +98,7 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
       await expect(L(page, 'common.drawerProfile')).toHaveCount(0);
       await L(page, 'common.drawerLogin').click();
       await expect(L(page, 'common.drawer')).toHaveCount(0);
-      await expect(modalTitle(page)).toHaveText('Welcome back');
+      await expect(modalTitle(page)).toHaveText('Log in');
       await page.keyboard.press('Escape');
       await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
     });

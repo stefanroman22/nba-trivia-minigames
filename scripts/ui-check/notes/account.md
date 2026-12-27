@@ -51,8 +51,8 @@ several times in one hour on one stack hits the limit and shows up as HTTP 429 i
   as the desktop one; the drawer has its own Log out button.
 - Auth modal fields are found by `aria-label`: `Email or username`, `Email`, `Username`, `Password`; rules lists by
   `ul[aria-label='Password requirements' | 'Username requirements']`; errors are `p.auth-error-msg`.
-- `/profile` rows: `#ps-username`, `#ps-photo`, `.ps-row:has(.ps-label:text-is('Player ID'))`. A username error is a
-  SweetAlert popup (`.swal2-popup`), not inline; the live rules under the field are inline.
+- `/profile` rows: `#ps-username`, `#ps-photo`, `.ps-row:has(.ps-label:text-is('Player ID'))`. A wrong or refused
+  username shows `#ps-username-error` under the field, in place of the live rules, until the player types.
 - Landing profile card is `.profile-card` inside `#leaderboard`; friends panel `.fr-tabs` (Friends, Requests, Find,
   Blocked); leaderboard scope tabs `#leaderboard .lb-scope`. The card remembers its view in
   `localStorage['sq:profile-view']`.

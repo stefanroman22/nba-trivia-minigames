@@ -6,7 +6,7 @@ import { mintTokens, credentials, forgetAge } from '../../lib/accounts.mjs';
 import { fileURLToPath } from 'node:url';
 import { LOCAL_LOAD } from '../../lib/guest.mjs';
 import {
-  THROTTLED, HASHING, motionStep, throwawayName, apiCall, restoreUsername, removePhoto, deleteThrowaway, accountExists, navState, ruleStates, dismissSwal,
+  THROTTLED, HASHING, motionStep, throwawayName, apiCall, restoreUsername, removePhoto, deleteThrowaway, accountExists, navState, ruleStates,
 } from '../../lib/account.mjs';
 
 const AVATAR = fileURLToPath(new URL('../../fixtures/upload/avatar.png', import.meta.url));
@@ -42,8 +42,10 @@ test('[AC-PROFILE-01] @perf /profile layout; username change saves and shows in 
       expect((await ruleStates(page, NAME_RULES)).map((r) => r.state).slice(0, 2)).toEqual(['ok', 'bad']);
       await audit.shot('invalid-chars');
       await editBtn.click(); // Save
-      const alert = await dismissSwal(page);
-      expect(alert, 'the save is refused with an alert').toMatch(/Invalid Username|3-20/);
+      await expect(L(page, 'account.psNameError'), 'the save is refused under the field').toHaveText('Use 3 to 20 letters, numbers or underscores.');
+      await expect(L(page, 'account.swalPopup'), 'no window over the field').toHaveCount(0);
+      await expect(input).toHaveClass(/is-editing/);
+      await audit.shot('refused');
       await expect(L(page, 'account.psTitle')).toHaveText(original);
     });
 
@@ -51,6 +53,7 @@ test('[AC-PROFILE-01] @perf /profile layout; username change saves and shows in 
       // One insert event of 26 characters (per-key typing dropped characters when the machine was busy);
       // the field's maxLength must cut it at 20 (fill() would bypass maxLength).
       await input.fill('');
+      await expect(L(page, 'account.psNameError'), 'typing clears the error').toHaveCount(0);
       await input.focus();
       await page.keyboard.insertText('abcdefghijklmnopqrstuvwxyz');
       const value = await input.inputValue();

@@ -17,7 +17,8 @@ async function fire(Swal: SwalStatic, options: SweetAlertOptions) {
   }
 }
 
-export async function showErrorAlert(message: string, title: string = "Error", confirmButtonText: string = "Try Again") {
+/** The button only closes the alert, so it says "OK" (UI-40). */
+export async function showErrorAlert(message: string, title: string = "Something went wrong", confirmButtonText: string = "OK") {
   const Swal = await getSwal();
   return fire(Swal, {
     icon: "error",

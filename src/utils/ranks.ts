@@ -23,9 +23,12 @@ export function rankLabel(rank: string, division?: number | null): string {
   return division ? `${rank} ${ROMAN[division] ?? ""}`.trim() : rank;
 }
 
-/** The rank-up share line (navigator.share / clipboard). */
-export function shareText(rank: string): string {
-  return `I just made ${rank} on Swish Quest 🏀 Think you know the NBA better? Play free at swishquest.com`;
+/** The word before a rank in "You are now …": "an All-Star", "the GOAT", and none for "All-NBA". */
+const RANK_ARTICLE: Record<string, string> = { "All-Star": "an ", "All-NBA": "", "MVP": "an ", "GOAT": "the " };
+
+/** The line under a result that lifted the player a rank (RankUpLine). */
+export function rankUpText(rank: string, division?: number | null): string {
+  return `Rank up! You are now ${RANK_ARTICLE[rank] ?? "a "}${rankLabel(rank, division)}`;
 }
 
 /** One line per rank for the ladder rows (marketing copy; keep each under 40 characters). */

@@ -92,7 +92,7 @@ test('[G-PERM-03] @live a guest gets the log-in prompt on /profile and "Log in t
   await expect(page.getByText(/delete (my )?account|export (my )?data/i)).toHaveCount(0);
   await audit.shot('profile-guest');
   await L(page, 'guest.profileLoginBtn').click();
-  await expect(L(page, 'guest.modalTitle')).toHaveText('Welcome back');
+  await expect(L(page, 'guest.modalTitle')).toHaveText('Log in');
   await page.keyboard.press('Escape');
 
   for (const g of playableGames().filter((x) => x.online)) {
@@ -106,7 +106,7 @@ test('[G-PERM-03] @live a guest gets the log-in prompt on /profile and "Log in t
   }
   await audit.shot('game-mp-guest');
   await L(page, 'guest.mpLoginBtn').click();
-  await expect(L(page, 'guest.modalTitle')).toHaveText('Welcome back');
+  await expect(L(page, 'guest.modalTitle')).toHaveText('Log in');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(800);
 

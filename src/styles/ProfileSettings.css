@@ -32,7 +32,7 @@
   display: flex; flex-direction: column; align-items: center; gap: 1px;
   padding: 7px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface2);
 }
-.ps-stat-lbl { font-size: 10.5px; color: var(--muted); }
+.ps-stat-lbl { font-size: 11px; color: var(--muted); }
 .ps-stat-num { font-size: 16px; color: var(--text); }
 .ps-stat-num.is-brand { color: var(--brand); }
 
@@ -86,6 +86,8 @@
 
 /* Username checklist (components/PasswordRules) under the field while a new name is typed. */
 .ps-note-slot .pw-rules { padding: 0 2px 12px; }
+/* A refused username, under the field in place of the checklist (UI-40). */
+.ps-name-error .auth-error-msg { padding: 0 0 12px; }
 
 .ps-delete { overflow: hidden; }
 .ps-delete-inner { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 6px; }

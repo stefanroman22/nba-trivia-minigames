@@ -46,6 +46,7 @@ without a rendered screenshot. History and rationale for these rules live in `do
 | 7.1 | The result MUST NOT restate a count the board already shows; `label` is a `WIN_LABEL` and renders only on a win | `ScoreLine` (renders `label` only when `won`) + games suite `loss-label` |
 | 7.2 | A reveal MUST NOT re-animate what the player already earned | review |
 | 7.3 | Every visible game MUST end in place (`{ inPlace: true }`, `EndSequence`, `ScorePanel`); a rounds game's final board is `<RoundRecap>` | `scripts/check-game-results.mjs` (`npm run lint`) |
+| 7.5 | A rank up MUST be the one `RankUpLine` under the points, never a window | ui-check `rank-up-line` |
 | 7.4 | A full-screen result MUST appear at once — no "Calculating" beat, no loader, no timeout | review |
 | 8.1 | Shared components MUST be reused, never re-implemented | review + `docs/team/CODE_MAP.md` |
 | 9.1 | `pointsPerCorrect × rounds` (the best-paid level's `points`, when levels pay differently) MUST equal `maxPoints`; time MUST NOT add points | `scripts/check-game-points.mjs` (`npm run lint`) + review |
@@ -449,7 +450,7 @@ shared parts scroll the page for every game, all through `src/utils/bringIntoVie
 | Play / Play again | the stage, for the loader | `MiniGame.tsx` |
 | the game mounts | the whole game (`.playing-wrap`; online `.om-stage--play`, with the timer and opponents: if only those don't fit, from the game's top); too tall: the answer row and its message line at the band's bottom; no row: its top | `GameFrame` |
 | a message shows | the message line | `SubmitGuessPopup` |
-| the result shows | the whole game if it fits, else the score panel with its buttons | `EndSequence` |
+| the result shows, or its rank-up line arrives (Rule 7.5) | the whole game if it fits, else the score panel with its buttons | `EndSequence`, `RankUpLine` |
 | the field gets focus on touch, the keyboard opens | the field, with room for its list | `AutocompleteInput` |
 | the keyboard closes (an answer was sent) | the whole game again, or its result, as in the rows above | `GameFrame` |
 
@@ -657,6 +658,16 @@ beside them and never reordered by wrapping.
 **Why:** the player reads the result, then chooses an action.
 **Check:** `scoreLine.getBoundingClientRect().bottom <= buttonRow.getBoundingClientRect().top` at 390 and 1100 px.
 
+### RULE 7.5 — A rank up is one line under the points
+`<RankUpLine />` (`src/components/RankUpLine.tsx`, shell-owned): a small star in the new rank's colour and "Rank up! You are
+now a Sixth Man". It reads `pendingRankUp` from the store and sits directly under the points: in `ScorePanel`, in a game that
+shows its `ScoreLine` at the top (Career Path), and under the headline of an online result. The award answers after the result
+is on screen, so the line glides open and fades in then, and the buttons stay in view (Rule 4.9). It stays for that result and is
+cleared by the next run or match. It is news, not a button, and never a window (UI_SHELL_CONSTRAINTS UI-38).
+
+**Why:** a window over the result hides the points and the answers the player just earned.
+**Check:** `GM-<game>-share` (`rank-up-line`): the line shows and no window is open.
+
 ### RULE 7.1 — The answers carry the result; don't restate it as a count
 The result line shows final points only. Colour each revealed answer (`var(--good)` got,
 `var(--bad)` missed) and omit any "Found 3/5" tally. `ScorePanel`'s `label` is a `WIN_LABEL`
@@ -686,7 +697,7 @@ up and cost zero reveal time. Step 260 ms with a ~300 ms lead-in.
 
 ### RULE 8.1 — Reuse the shared components; never re-implement them
 `GameFrame` (`Lives` for hearts), `Stage`, `Button`, `Chip`, `ProgressBar`, `AutoCompleteInput` (pass `maxResults` for
-large pools), `EndSequence`, `ScorePanel` / `ScoreLine` / `ScoreActions`, `RoundRecap`, `Spinner`,
+large pools), `EndSequence`, `ScorePanel` / `ScoreLine` / `ScoreActions`, `RankUpLine`, `RoundRecap`, `Spinner`,
 `SubmitGuessPopup`, `CourtLoader` (full-stage loading only), `TeamCrest`, `SessionTimer`,
 `AnimatedNumber`, `SwapText`, `motion/*`. Alias-aware answer matching: `src/utils/answerMatch.ts`. Messages,
 win labels and placeholders: `src/constants/messages.ts`. Numbers print with `toLocaleString("en-US")`.

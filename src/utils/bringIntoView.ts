@@ -119,13 +119,18 @@ export function bringEndIntoView(panel: Element): () => void {
   return whenSettled(panel, () => {
     const band = visibleBand();
     const box = panel.getBoundingClientRect();
-    const game = panel.closest(".playing-wrap, .om-stage--play")?.getBoundingClientRect() ?? box;
+    const game = panel.closest(".playing-wrap, .om-stage--play, .om-stage--results")?.getBoundingClientRect() ?? box;
     if (game.height <= band.bottom - band.top) return bringIntoView(game);
     const shown = box.top >= band.top && box.bottom <= band.bottom;
     // Shown with room to spare under the game while the board is cut above: scrolled too far, come back up.
     if (shown && (game.top >= band.top || game.bottom >= band.bottom - MARGIN)) return;
     bringIntoView(game, "bottom");
   }, durations.base * 1000);
+}
+
+/** A line joined a result that is already shown (RankUpLine): its score panel, or the online results, stays in view. */
+export function keepEndInView(line: Element): () => void {
+  return bringEndIntoView(line.closest(".gf")?.querySelector(".endseq-score") ?? line);
 }
 
 /** A keyboard is at least this tall; the browser's own bars sliding away stay well under it. */

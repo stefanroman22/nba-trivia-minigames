@@ -25,7 +25,7 @@ import { friendPhotoUrl } from "../hooks/useFriends";
 import { useNavigate } from "../hooks/useNavigate";
 import socket, { socketConfigured } from "../socket";
 import type { AppDispatch, RootState } from "../store";
-import { applyAward, type AwardReceipt } from "../store/userSlice";
+import { applyAward, clearRankUp, type AwardReceipt } from "../store/userSlice";
 import { getAccessToken, refreshSession } from "../utils/Api";
 import { BAN_CODE, reportBan } from "../utils/ban";
 import { rebaseTurnClock, withPhoto } from "../utils/onlineWire";
@@ -721,7 +721,8 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
       // The relay credited this match to the account (Django already saved it); the receipt carries the totals.
       pointsAwarded: (d: AwardReceipt) => {
         if (!d || typeof d.awarded !== "number" || d.awarded <= 0) return;
-        reduxDispatch(applyAward(d));
+        // The rank-up line belongs to this match's results: once those are left, only the totals count.
+        reduxDispatch(applyAward(mpRef.current.phase === "results" ? d : { ...d, rank_up: null }));
         dispatch({ t: "NOTICE", notice: { kind: "points", text: `+${d.awarded} pts added to your profile` } });
       },
       // The relay refused our token. A ban ends the session app-wide (BanNotice); the relay
@@ -748,6 +749,11 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
     (Object.entries(on)).forEach(([evt, fn]) => socket.on(evt, fn as (...args: unknown[]) => void));
     return () => { Object.entries(on).forEach(([evt, fn]) => socket.off(evt, fn as (...args: unknown[]) => void)); };
   }, [reduxDispatch]);
+
+  // ---- A rank up shows on the result that earned it (RankUpLine), never on a later one. ----
+  useEffect(() => {
+    if (mp.phase !== "results") reduxDispatch(clearRankUp());
+  }, [mp.phase, reduxDispatch]);
 
   // ---- VS intro timer: hold the matchup card briefly, then start once data is in. ----
   useEffect(() => {

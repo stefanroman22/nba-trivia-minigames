@@ -61,7 +61,7 @@ function UserChip({ user, onClick, reveal, expanded }: { user: ChipUser; onClick
       <UserAvatar photo={user.profile_photo} name={user.username} />
       <span className="nav3-user-meta hide-md">
         <span style={{ fontSize: 12, fontWeight: 700 }}>{user.username}</span>
-        <span className="tnum" style={{ fontSize: 9.5, fontWeight: 600, color: "var(--muted)" }}>#{user.id}</span>
+        <span className="tnum" style={{ fontSize: 11, fontWeight: 600, color: "var(--muted)" }}>#{user.id}</span>
       </span>
     </motion.button>
   );
