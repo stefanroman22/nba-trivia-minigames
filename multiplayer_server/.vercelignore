@@ -1,0 +1,5 @@
+# The test site's game server (Vercel project relay-test, docs/TEST_SITE.md). Without this file the repository's own
+# .vercelignore applies, and that one leaves this whole folder out. Railway (live) does not read it.
+scripts
+test
+node_modules
