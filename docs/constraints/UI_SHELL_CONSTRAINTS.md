@@ -277,7 +277,7 @@ chips — are plain `<button className="…">` styled by the owning page CSS.
 ```
 
 Exception: modal forms use `.modal-primary-btn` (`Modal.css`) rather than `<Button>`. Follow that
-inside modals.
+inside modals; its colour is the one of UI-42.
 
 ## Rule UI-11: Icons in shell chrome are hand-written inline SVG, not an icon library
 
@@ -972,8 +972,8 @@ choice has the focus, and a step that can't be undone is red (`danger`).
 
 A view (the first screen of a page, a card, a window) has at most one filled orange button: the thing most people came for. The rest is
 outlined or text. Same action, same look and same words everywhere.
-Which orange is open: pages use `--brand` with dark text, windows `--brand-deep` with white text (UI-10, UI-27). Until the owner
-chooses, follow the surface you are on and add no third.
+One orange (owner, 2026-12-27): every main button is `--brand` with `#201005` text, on pages and in windows. `--brand-deep` is for
+selected tabs, not for buttons.
 
 **Check:** squint at the view: is exactly one thing filled orange? (A selected tab is not a button.)
 
@@ -1026,6 +1026,7 @@ A list, not an order to fix: each is its own ticket. Delete the row when it is f
 | 40 | `/profile`, `ProfileSettings.tsx` | a wrong or refused username opens an alert window over the field |
 | 40 | `showErrorAlert` in `Alerts.tsx` | the button says "Try Again" by default but only closes ("Photo not allowed", "Upload Error") |
 | 41, 45 | `ConfirmLogoutModal.tsx` | "Are you sure you want to log out?" repeats the title and doesn't say what happens |
+| 42 | `.modal-primary-btn` in `Modal.css` (Log in, Create account, Got it, Send feedback) | dark orange with white text instead of the one orange |
 | 43 | Home at 390×664 | no game in view: the first one starts at 809 px with the notice (about 670 px without) |
 | 44 | Nav and window titles (`ModalHost.tsx`) | Leaderboard opens "Global Top 100", Ranks opens "The ladder", Log in opens "Welcome back" |
 | 45 | `Alerts.tsx` callers | "Unable to Log Out!", "Saving your score failed!", "Upload Error" |
