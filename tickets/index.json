@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-27T09:01:22.476Z",
+  "updatedAt": "2026-12-27T09:01:24.414Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1234,6 +1234,25 @@
       "model": "",
       "createdAt": "2026-12-27T09:01:22.476Z",
       "updatedAt": "2026-12-27T09:01:22.476Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261227-check-bug-g-modal-01-g-modal-01-calls-a",
+      "title": "[check-bug] G-MODAL-01: G-MODAL-01 calls a real modal fade a snap when the runner draws too few frames",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "pipeline",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "check-bug fp:13e6bb458d76 cb:G-MODAL-01; checker:ui run:20261227-0700",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-27T09:01:24.414Z",
+      "updatedAt": "2026-12-27T09:01:24.414Z",
       "doneAt": ""
     },
     {
