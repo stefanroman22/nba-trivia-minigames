@@ -933,7 +933,8 @@ sign-up, rating or feedback request that opens on its own, no "new" announcement
 | Ban screen | the account can't be used |
 | Consent question for ads, once ads are on | the law and Google require it |
 | Something ended that the player was in (the match, the connection) | the screen under it is no longer true |
-| Rank up, after a finished game | open: the owner has not chosen between the window and a line in the result |
+
+A rank up is not an exception: it is one line in the result, under the points (owner, 2026-12-27).
 
 **Check:** open the page in a private window, wait 10 seconds, scroll to the end: did only the page itself appear? Another row in
 the table is the owner's decision.
@@ -1022,6 +1023,7 @@ A list, not an order to fix: each is its own ticket. Delete the row when it is f
 
 | Rule | Where | What |
 |---|---|---|
+| 38 | After a game, `ModalHost.tsx` (`rankUp`) | the "Rank up!" window opens by itself over the result; it becomes a line under the points |
 | 39 | Home, `LegalChangeNotice` | five lines on a phone (123 px) above the hero, can't be closed. Being removed in its own work |
 | 40 | `/profile`, `ProfileSettings.tsx` | a wrong or refused username opens an alert window over the field |
 | 40 | `showErrorAlert` in `Alerts.tsx` | the button says "Try Again" by default but only closes ("Photo not allowed", "Upload Error") |
