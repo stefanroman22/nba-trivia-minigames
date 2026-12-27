@@ -205,6 +205,14 @@
   .cp-stage .cp-stat { font-size: 10.5px; }
   .cp-stage .cp-card-logo { width: 44px; height: 44px; }
 }
+/* Four stops share a frame that is just wide enough: their cards are as narrow as on a phone. */
+@container (min-width: 540px) and (max-width: 639px) {
+  .cp-stage .cp-rail[data-stops="4"] .cp-card { min-height: 186px; }
+  .cp-stage .cp-rail[data-stops="4"] .cp-face { gap: 5px; padding: 8px 6px; }
+  .cp-stage .cp-rail[data-stops="4"] .cp-card-stats { gap: 6px; }
+  .cp-stage .cp-rail[data-stops="4"] .cp-stat { font-size: 10.5px; }
+  .cp-stage .cp-rail[data-stops="4"] .cp-card-logo { width: 44px; height: 44px; }
+}
 /* A sideways phone: cards as low as their content allows, so result, cards and answer row (or buttons) share the screen. */
 @media (max-height: 480px) {
   .cp-stage .cp-card { aspect-ratio: auto; height: 144px; min-height: 0; }
