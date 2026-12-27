@@ -295,7 +295,7 @@ function LogInSignUp({ mode, onModeChange, onClose, onPhaseChange }: LogInSignUp
       const response = await fetch(`${BACKEND_URL}/signup/`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        // Pressing "Create account" is the agreement: the text under the buttons says so.
+        // Pressing "Sign up" is the agreement: the text under the buttons says so.
         body: JSON.stringify({ username: signupUsername, email: signupEmail, password: userPassword, accepted_terms: true, guest_points: readGuestPoints() }),
       });
       const data = await response.json();
@@ -387,8 +387,8 @@ function LogInSignUp({ mode, onModeChange, onClose, onPhaseChange }: LogInSignUp
   const busy = phase === "submitting" || phase === "success";
   const field = reduce ? reducedFade : swap;
   const pane = reduce ? reducedFade : fadeIn;
-  const submitLabel = isSignup ? "Create account" : "Log in";
-  const busyLabel = isSignup ? "Creating…" : "Logging in…";
+  const submitLabel = isSignup ? "Sign up" : "Log in";
+  const busyLabel = isSignup ? "Signing up…" : "Logging in…";
 
   return (
     <div ref={outerRef}>

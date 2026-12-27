@@ -2,7 +2,7 @@
 //   npm run test:ranks      (node --experimental-strip-types; Node >= 22.6)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { RANK_ORDER, RANK_COLORS, rankLabel, shareText } from "../src/utils/ranks.ts";
+import { RANK_ORDER, RANK_COLORS, rankLabel, rankUpText } from "../src/utils/ranks.ts";
 
 test("nine ranks, Rookie to GOAT, each with a colour", () => {
   assert.equal(RANK_ORDER.length, 9);
@@ -18,9 +18,11 @@ test("rankLabel adds the roman division only when there is one", () => {
   assert.equal(rankLabel("GOAT", undefined), "GOAT");
 });
 
-test("shareText names the rank and the site", () => {
-  const t = shareText("All-NBA");
-  assert.match(t, /All-NBA/);
-  assert.match(t, /swishquest\.com/);
-  assert.doesNotMatch(t, /undefined/);
+test("rankUpText reads as a sentence for every rank", () => {
+  const said = Object.fromEntries(RANK_ORDER.map((r) => [r, rankUpText(r, null).replace("Rank up! You are now ", "")]));
+  assert.deepEqual(said, {
+    "Rookie": "a Rookie", "Role Player": "a Role Player", "Sixth Man": "a Sixth Man", "Starter": "a Starter",
+    "All-Star": "an All-Star", "All-NBA": "All-NBA", "MVP": "an MVP", "Hall of Famer": "a Hall of Famer", "GOAT": "the GOAT",
+  });
+  assert.equal(rankUpText("All-Star", 3), "Rank up! You are now an All-Star III");
 });

@@ -95,15 +95,15 @@
   height: 48px;
   border: none;
   border-radius: 10px;
-  background: var(--brand-deep);
-  color: #fff;
+  background: var(--brand);
+  color: #201005; /* dark-on-orange, as .btn-primary (UI-27, UI-42) */
   font-weight: 700;
   font-size: 15px;
   cursor: pointer;
   transition: transform 0.2s, filter 0.2s;
-  box-shadow: 0 10px 26px -10px var(--brand-deep);
+  box-shadow: 0 10px 26px -10px var(--brand);
 }
-@media (hover: hover) { .modal-primary-btn:hover { transform: translateY(-1px); box-shadow: 0 12px 28px -10px var(--brand-deep); } }
+@media (hover: hover) { .modal-primary-btn:hover { transform: translateY(-1px); box-shadow: 0 12px 28px -10px var(--brand); filter: brightness(1.07); } }
 .modal-primary-btn:active { transform: none; filter: brightness(0.92); }
 .modal-primary-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; filter: none; }
 

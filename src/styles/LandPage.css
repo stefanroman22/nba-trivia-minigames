@@ -62,7 +62,7 @@ body:has(.modal-backdrop) .hero-grain { animation-play-state: paused; }
 .hero-badge-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 4px var(--brand-soft); }
 /* One copy variant is visible at a time, chosen by the hero's own width (CSS
    only, so the server-rendered HTML needs no measuring). The text always ends
-   on a whole word and the type never drops below 10px. These are container
+   on a whole word and the type never drops below 11px. These are container
    widths, not viewport breakpoints, so they are not part of the UI-13 set. */
 .hero-badge-t-mid, .hero-badge-t-short { display: none; }
 @container hero (max-width: 539px) {
@@ -71,7 +71,7 @@ body:has(.modal-backdrop) .hero-grain { animation-play-state: paused; }
   .hero-badge-t-mid { display: inline; }
 }
 @container hero (max-width: 399px) {
-  .hero-badge { font-size: 10px; letter-spacing: 0.4px; padding: 6px 8px; gap: 6px; }
+  .hero-badge { letter-spacing: 0.4px; padding: 6px 8px; gap: 6px; }
   .hero-badge-t-mid { display: none; }
   .hero-badge-t-short { display: inline; }
 }
@@ -337,7 +337,7 @@ body:has(.modal-backdrop) .hero-grain { animation-play-state: paused; }
 @media (hover: hover) { .guest-panel-cta:hover { transform: translateY(-1px); filter: brightness(1.06); } }
 .guest-panel-cta:active { transform: none; filter: brightness(1.06); }
 .guest-panel-note { position: relative; font-size: 11px; color: var(--muted); text-align: center; }
-/* Text links into the ladder modal: GuestPanel "See the rank ladder →", RankUpModal "See where you stand →".
+/* Text links into the ladder modal: GuestPanel "See all ranks →".
    Here (global via layout.tsx) so they never depend on LadderModal's stylesheet being loaded. A 32px tap target
    around the 19.5px line; the margins take back the extra 12.5px so the text and what follows don't move. */
 .ld-link { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; background: none; border: 0; padding: 6px 0; margin: 1.75px 0 -6.25px; color: var(--brand); font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
@@ -421,13 +421,13 @@ body:has(.modal-backdrop) .hero-grain { animation-play-state: paused; }
   @media (max-width: 340px) { .games-grid3 .gtile h3 { font-size: 13.5px; letter-spacing: -0.005em; } }
   .games-grid3 .gtile p { display: none; }
   /* A played daily tile is disabled, so its CTA drops the arrow: the longest label, "Next Contexto in 23h 59m"
-     (117px at 9.5px), then fits one line on the 129px-wide tile body at 360px. */
-  .games-grid3 .gtile-cta--muted { font-size: 9.5px; letter-spacing: 0; }
+     (132px), then fits one line at 360px: the 129px-wide tile body plus 4px of its side padding. */
+  .games-grid3 .gtile-cta--muted { letter-spacing: -0.015em; margin-right: -4px; font-size: 11px; }
   .games-grid3 .gtile-cta--muted svg { display: none; }
-  /* At 320px the body needs the tile's side padding for that label (it reached the border). */
+  /* At 320px the body is 117px with the tile's side padding given up: that label fits one line at 9.5px only. */
   @media (max-width: 340px) {
     .games-grid3 .gtile { padding-inline: 8px; }
-    .games-grid3 .gtile-cta--muted { letter-spacing: -0.015em; }
+    .games-grid3 .gtile-cta--muted { font-size: 9.5px; margin-right: 0; }
   }
 
 }

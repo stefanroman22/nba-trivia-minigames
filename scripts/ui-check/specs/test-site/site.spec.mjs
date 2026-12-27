@@ -4,7 +4,7 @@
 // Production is on the block list of every page here (lib/test-site.mjs).
 import { test, expect, L } from '../../lib/fixtures.mjs';
 import { drawerMode, expectSignedIn, fillSignup, navState, openDrawer, openSignupTab } from '../../lib/account.mjs';
-import { closeRankUp, newCtx, planFor, playTurns, realUserAgent, startGame, waitOver, watchLogSession } from '../../lib/game-driver.mjs';
+import { newCtx, planFor, playTurns, realUserAgent, startGame, waitOver, watchLogSession } from '../../lib/game-driver.mjs';
 import { fiberReader } from '../../lib/fiber.mjs';
 import { openLogin } from '../../lib/guest.mjs';
 import { both, checkResults, createRoom, ensureIdle, joinRoom, sleep, startRoom, waitIdentified, waitNotice, waitState } from '../../lib/mp.mjs';
@@ -93,7 +93,7 @@ test('[TS-SOLO-01] a test player logs in, plays a game alone to the end, the sco
       if (sent.status !== 200 && sent.status !== 201) throw new Error(`the backend answered ${sent.status} to the score`);
       expect(sent.body.score, 'the score that was sent').toBe(series.expectedScore(turns, ctx));
     });
-    await stage('log out', async () => { await closeRankUp(p.audit, { timeout: 4000 }); await logOut(p); });
+    await stage('log out', async () => { await logOut(p); });
   });
 });
 

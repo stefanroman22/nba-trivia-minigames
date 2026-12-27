@@ -1,10 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { useDispatch, useSelector } from "react-redux";
 import Modal from "./ui/Modal";
-import { useModal, type ConfirmLogoutPayload, type FeedbackPayload, type GamePickerPayload, type InstructionsPayload, type LeaderboardPayload, type ModalKind, type MultiplayerInfoPayload, type RankUpPayload, type ReportQuestionPayload } from "../context/ModalContext";
-import type { RootState } from "../store";
-import { clearRankUp } from "../store/userSlice";
+import { useModal, type ConfirmLogoutPayload, type FeedbackPayload, type GamePickerPayload, type InstructionsPayload, type LeaderboardPayload, type ModalKind, type MultiplayerInfoPayload, type ReportQuestionPayload } from "../context/ModalContext";
 import { useMultiplayer } from "../context/MultiplayerContext";
 import { useBackToClose } from "../hooks/useBackToClose";
 import type { LeaderboardScope } from "../hooks/useLeaderboard";
@@ -20,14 +17,13 @@ import { showErrorAlert } from "../utils/Alerts";
 const AnswerReviewModal = lazy(() => import("./modals/AnswerReviewModal"));
 
 // The heavier modal bodies (the auth form with Google sign-in and its icons, feedback, report, the
-// leaderboard, the ladder, rank-up) are their own chunks, out of the first-paint bundle. They are fetched
+// leaderboard, the ranks) are their own chunks, out of the first-paint bundle. They are fetched
 // once the page is idle or at the first press/key, and a modal whose body is not in yet opens the moment
 // it is (never as an empty shell). The small ones above stay in the main bundle.
 const LogInSignUp = preloadable(() => import("./LogInSignUp"));
 const FeedbackModal = preloadable(() => import("./modals/FeedbackModal"));
 const LeaderboardModal = preloadable(() => import("./modals/LeaderboardModal"));
 const ReportQuestionModal = preloadable(() => import("./modals/ReportQuestionModal"));
-const RankUpModal = preloadable(() => import("./modals/RankUpModal"));
 const LadderModal = preloadable(() => import("./modals/LadderModal"));
 
 const SPLIT_CONTENT: Partial<Record<ModalKind, { preload: () => Promise<void>; isLoaded: () => boolean }>> = {
@@ -35,7 +31,6 @@ const SPLIT_CONTENT: Partial<Record<ModalKind, { preload: () => Promise<void>; i
   feedback: FeedbackModal,
   leaderboard: LeaderboardModal,
   reportQuestion: ReportQuestionModal,
-  rankUp: RankUpModal,
   ladder: LadderModal,
 };
 const CHUNK_FAILED_TITLE = "Couldn't load that";
@@ -49,7 +44,7 @@ const preloadModalContents = () => {
  * <AnimatePresence> animates it in and out.
  */
 export default function ModalHost() {
-  const { kind, payload, open, close } = useModal();
+  const { kind, payload, close } = useModal();
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
   // Also while its body is still loading: Back then drops it.
   useBackToClose(kind !== null, close);
@@ -80,9 +75,6 @@ export default function ModalHost() {
   const split = kind ? SPLIT_CONTENT[kind] : undefined;
   const contentReady = !split || split.isLoaded();
   const [, setLoadedTick] = useState(0);
-  // The rank-up whose body failed to load: not reopened on its own (it would fail again, and tell the
-  // player again, every 1.2 s). It stays in the store, and shows once the player has used another modal.
-  const failedRankUp = useRef<unknown>(null);
   useEffect(() => {
     if (!split) return;
     let live = true;
@@ -90,13 +82,12 @@ export default function ModalHost() {
       () => { if (live) setLoadedTick((n) => n + 1); },
       () => {
         if (!live) return;
-        if (kind === "rankUp") failedRankUp.current = payload;
         close();
         showErrorAlert(CHUNK_FAILED_MESSAGE, CHUNK_FAILED_TITLE, "OK").catch(() => undefined);
       },
     );
     return () => { live = false; };
-  }, [split, kind, payload, close]);
+  }, [split, close]);
 
   // Each time the login modal opens, start on the Log in tab.
   useEffect(() => {
@@ -122,24 +113,9 @@ export default function ModalHost() {
     if (kind === "answerReview" && !mp.review) close();
   }, [kind, mp.review, close]);
 
-  // A promotion waits in the store until nothing else is open, then shows once (a beat after the
-  // game's own result so the score lands first). It leaves the store only once its modal has actually
-  // mounted: a body that failed to load keeps it for the next time nothing is open.
-  const pendingRankUp = useSelector((s: RootState) => s.user.pendingRankUp);
-  const reduxDispatch = useDispatch();
-  useEffect(() => {
-    if (kind !== null && kind !== "rankUp") failedRankUp.current = null;
-    if (!pendingRankUp || kind !== null || failedRankUp.current === pendingRankUp) return;
-    const id = window.setTimeout(() => open("rankUp", pendingRankUp), 1200);
-    return () => window.clearTimeout(id);
-  }, [pendingRankUp, kind, open]);
-  useEffect(() => {
-    if (kind === "rankUp" && contentReady && pendingRankUp && payload === pendingRankUp) reduxDispatch(clearRankUp());
-  }, [kind, contentReady, payload, pendingRankUp, reduxDispatch]);
-
   // Each time the leaderboard modal opens, start on the scope the opener asked for.
   // Adjusted during render (not in an effect) so the first frame already has the
-  // right title and list — no Global -> Friends swap on open.
+  // right list — no Global -> Friends swap on open.
   const [leaderboardScope, setLeaderboardScope] = useState<LeaderboardScope>("global");
   // The auth form's phase: "success" turns the shell into its success takeover. Reset with the kind
   // (the exiting modal keeps the props it last rendered with, so its takeover exit still plays).
@@ -157,15 +133,15 @@ export default function ModalHost() {
   let content: React.ReactNode = null;
 
   if (kind === "login") {
-    title = authPhase === "name" ? "Pick your username" : authMode === "signup" ? "Create account" : "Welcome back";
+    title = authPhase === "name" ? "Pick your username" : authMode === "signup" ? "Sign up" : "Log in";
     takeover = authPhase === "success";
     content = <LogInSignUp mode={authMode} onModeChange={setAuthMode} onClose={close} onPhaseChange={setAuthPhase} />;
   } else if (kind === "feedback") {
     const p = payload as FeedbackPayload | undefined;
-    title = p?.preset === "appeal" ? "Appeal a ban" : "Share feedback";
+    title = p?.preset === "appeal" ? "Appeal a ban" : "Feedback";
     content = <FeedbackModal onClose={close} preset={p?.preset} publicId={p?.publicId} />;
   } else if (kind === "leaderboard") {
-    title = leaderboardScope === "friends" ? "Friends leaderboard" : leaderboardScope === "weekly" ? "This week" : "Global Top 100";
+    title = "Leaderboard";
     wide = true;
     content = <LeaderboardModal scope={leaderboardScope} onScopeChange={setLeaderboardScope} />;
   } else if (kind === "instructions") {
@@ -189,12 +165,8 @@ export default function ModalHost() {
     title = "Answers";
     wide = true;
     content = <Suspense fallback={null}><AnswerReviewModal /></Suspense>;
-  } else if (kind === "rankUp") {
-    const p = payload as RankUpPayload | undefined;
-    title = "Rank up!";
-    content = p ? <RankUpModal from={p.from} to={p.to} division={p.division} onClose={close} onLadder={() => open("ladder")} /> : null;
   } else if (kind === "ladder") {
-    title = "The ladder";
+    title = "Ranks";
     wide = true;
     content = <LadderModal onClose={close} />;
   } else if (kind === "confirmLogout") {

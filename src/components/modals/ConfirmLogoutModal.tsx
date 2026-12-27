@@ -21,7 +21,7 @@ export default function ConfirmLogoutModal({ onConfirm, onClose }: ConfirmLogout
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-      <p style={{ margin: 0, fontSize: 14.5, color: "var(--muted)", lineHeight: 1.5 }}>Are you sure you want to log out?</p>
+      <p style={{ margin: 0, fontSize: 14.5, color: "var(--muted)", lineHeight: 1.5 }}>Your points and streak stay saved. Log in again to earn more.</p>
       <div style={{ display: "flex", gap: 10 }}>
         <Button block variant="secondary" onClick={onClose} data-autofocus>Cancel</Button>
         <Button block onClick={confirm}>Log out</Button>

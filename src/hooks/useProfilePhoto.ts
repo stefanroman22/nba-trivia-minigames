@@ -46,7 +46,7 @@ export function useProfilePhoto() {
     } else if (data?.code === "moderation_unavailable") {
       showErrorAlert(data.error, "Try again later");
     } else {
-      showErrorAlert(data?.error || "Photo upload failed", "Upload Error");
+      showErrorAlert(data?.error || "Check your connection and try again.", "Your photo wasn't saved");
     }
   };
 
@@ -62,7 +62,7 @@ export function useProfilePhoto() {
       try {
         photo = await prepareProfilePhoto(file);
       } catch (err) {
-        showErrorAlert(err instanceof PhotoPrepError ? err.message : "Photo upload failed", "Upload Error");
+        showErrorAlert(err instanceof PhotoPrepError ? err.message : "Check your connection and try again.", "Your photo wasn't saved");
         return;
       }
       await sendPhoto(photo);

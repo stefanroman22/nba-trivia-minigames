@@ -50,11 +50,20 @@ export default function ProfileSettings() {
   const nameChanged = isEditing && tempUsername !== (user?.username || "");
   const nameVerdict = useNameVerdict(tempUsername, nameChanged);
 
+  // A wrong or refused name, said under the field (UI-40); `id` replays the entrance for the same message.
+  const [nameError, setNameError] = useState<{ id: number; message: string } | null>(null);
+  const nameErrorSeq = useRef(0);
+  const refuseName = (message: string) => {
+    setNameError({ id: ++nameErrorSeq.current, message });
+    usernameInputRef.current?.focus();
+  };
+
   const handleSave = async () => {
     if (!USERNAME_FORMAT.test(tempUsername)) {
-      showErrorAlert("Username must be 3-20 characters using letters, numbers or underscores.", "Invalid Username");
+      refuseName("Use 3 to 20 letters, numbers or underscores.");
       return;
     }
+    setNameError(null);
     if (user?.username === tempUsername) {
       setIsEditing(false);
       return;
@@ -64,13 +73,12 @@ export default function ProfileSettings() {
     dispatch(updateUsername(tempUsername));
     setIsEditing(false);
     setSaveState("saving");
-    const revert = async (message: string) => {
+    // The refused name stays in the field, so the error is about what the player sees.
+    const revert = (message: string) => {
       dispatch(updateUsername(previousUsername));
-      setTempUsername(previousUsername);
       setSaveState("idle");
       setIsEditing(true);
-      await showErrorAlert(message, "Username change failed");
-      usernameInputRef.current?.focus();
+      refuseName(message);
     };
     try {
       const response = await apiFetch(`${BACKEND_URL}/update-profile/`, {
@@ -84,14 +92,14 @@ export default function ProfileSettings() {
         return;
       }
       if (data.error) {
-        await revert(data.error);
+        revert(data.error);
       } else {
         setSaveState("saved");
         if (savedTimer.current) window.clearTimeout(savedTimer.current);
         savedTimer.current = window.setTimeout(() => setSaveState("idle"), 1600);
       }
     } catch {
-      await revert("Could not reach the server. Please try again.");
+      revert("Couldn't reach the server. Try again.");
     }
   };
 
@@ -240,7 +248,9 @@ export default function ProfileSettings() {
                 maxLength={20}
                 readOnly={!isEditing}
                 value={isEditing ? tempUsername : user.username || ""}
-                onChange={(e) => setTempUsername(e.target.value)}
+                aria-invalid={!!nameError || undefined}
+                aria-describedby={nameError ? "ps-username-error" : undefined}
+                onChange={(e) => { setTempUsername(e.target.value); setNameError(null); }}
                 onKeyDown={(e) => { if (e.key === "Enter" && isEditing) void handleSave(); }}
                 className={`ps-input${isEditing ? " is-editing" : ""}`}
               />
@@ -262,8 +272,19 @@ export default function ProfileSettings() {
               </SwapText>
             </button>
           </div>
+          <div className="ps-name-error">
+            <AnimatePresence initial={false}>
+              {nameError && (
+                <motion.div key="name-error" className="auth-error-clip" variants={reduce ? reducedFade : nameNoteSlot} initial="hidden" animate="visible" exit={reduce ? "exit" : "hidden"}>
+                  <motion.p key={nameError.id} id="ps-username-error" role="alert" className="auth-error auth-error-msg" variants={reduce ? reducedFade : errorIn} initial="hidden" animate="visible">
+                    {nameError.message}
+                  </motion.p>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
           <div className="ps-note-slot" role="status" aria-live="polite">
-            <PasswordRules show={nameChanged} rules={usernameRules(tempUsername, nameVerdict)} label="Username requirements" />
+            <PasswordRules show={nameChanged && !nameError} rules={usernameRules(tempUsername, nameVerdict)} label="Username requirements" />
           </div>
 
           <div className="ps-row">

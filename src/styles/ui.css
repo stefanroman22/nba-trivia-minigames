@@ -336,6 +336,15 @@
 .dstreak-num { color: var(--text); font-weight: 700; }
 .scorepanel > .dstreak-end { margin-top: -8px; }
 
+/* "Rank up! You are now a Sixth Man" (RankUpLine.tsx), 6px under the points. The slot is always there so its box can glide
+   open; its negative margin takes back the column's gap, so an empty slot adds no space. */
+.rankup-slot { width: 100%; }
+.scorepanel > .rankup-slot { margin-top: -12px; }
+.rankup { padding-top: 6px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--text); text-align: center; text-wrap: balance; }
+.rankup-badge { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 7px; vertical-align: top; border-radius: 50%; color: #101010; }
+/* The longest rank ("a Hall of Famer") stays on one line in the 258px a 320px phone leaves. */
+@media (max-width: 345px) { .rankup { font-size: 13px; } }
+
 /* ---------- GameFrame: the shared game layout (GameFrame.tsx) ----------
    ONE rhythm for every game. Games must not set gap/margin/padding on their own
    top-level nodes — this owns all of it, so "same top margin, same distance to

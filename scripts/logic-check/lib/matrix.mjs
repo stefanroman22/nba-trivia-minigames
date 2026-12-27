@@ -90,7 +90,7 @@ export function signupMatrix({ name, password, takenEmail }) {
     // JSON non-strings: request.data keeps the type, so these reach validate_password as an int / a bool
     row('password', '12345678 (JSON number)', { password: 12345678 }, 400, S.anyError),
     row('password', 'true (JSON boolean)', { password: true }, 400, S.anyError),
-    // consent: accepted_terms must be JSON true (the form sends it with every press of "Create account"); no age row,
+    // consent: accepted_terms must be JSON true (the form sends it with every press of "Sign up"); no age row,
     // there is no age check (an older client's age fields are accepted and ignored: LC-SIGNUP-05's repeat row)
     row('consent', 'accepted_terms missing', omit('accepted_terms'), 400, S.consentRequired, 'consent_required'),
     row('consent', 'accepted_terms false', { accepted_terms: false }, 400, S.consentRequired, 'consent_required'),

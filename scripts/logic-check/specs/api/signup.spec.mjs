@@ -93,7 +93,7 @@ test('[LC-SIGNUP-00] the frontend\'s stated sign-up rules and the backend\'s val
   await test.step('username pattern; consent by text: the form sends accepted_terms, shows the terms note, asks no age', async () => {
     if (fe.usernamePattern !== be.usernamePattern) v('username pattern', `form pattern ${fe.usernamePattern}, backend USERNAME_RE ${be.usernamePattern}`, 'the same pattern');
     // The backend still refuses a sign-up without accepted_terms (CONSENT_REQUIRED_MESSAGE); the form never sends one.
-    if (!fe.consent.sendsTerms) v('consent', 'src/components/LogInSignUp.tsx sign-up body', 'no `accepted_terms: true`', 'the sign-up body carries accepted_terms: true (pressing "Create account" is the agreement)');
+    if (!fe.consent.sendsTerms) v('consent', 'src/components/LogInSignUp.tsx sign-up body', 'no `accepted_terms: true`', 'the sign-up body carries accepted_terms: true (pressing "Sign up" is the agreement)');
     if (!fe.consent.termsNote) v('consent', 'src/components/LogInSignUp.tsx terms note', 'not found', `"${TERMS_NOTE} Terms of Service and Privacy Policy." under the sign-up buttons`);
     if (fe.consent.ageInputs.length) v('consent', 'src/components/LogInSignUp.tsx', `age / tick-box remnants: ${fe.consent.ageInputs.join(', ')}`, 'no tick-box and no age field (owner decision, 2026-10-26.2)');
     if (!be.consentMessage) v('consent', 'backend/users/consent.py', 'no CONSENT_REQUIRED_MESSAGE', 'the message a sign-up without accepted_terms gets');

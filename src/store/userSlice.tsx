@@ -32,7 +32,7 @@ type UserState = {
   /** Set when the backend answered 403 `account_banned` (utils/ban.ts); BanNotice renders it.
    *  A ban is a session state, not a form state — the auth modal never owns it. */
   banned: BanInfo | null;
-  /** A rank-up the player hasn't been shown yet; ModalHost opens the rank-up modal and clears it. */
+  /** The rank-up of the result on screen (RankUpLine shows it); cleared when a new run or match starts or the result is left. */
   pendingRankUp: PendingRankUp | null;
 };
 

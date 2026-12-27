@@ -10,9 +10,9 @@ test('[G-MODAL-01] @sizes login, feedback, leaderboard, instructions and multipl
 
   /** The five modals: where to open them and what their title says. */
   const modals = [
-    { kind: 'login', title: 'Welcome back', route: '/', ready: '#games-grid .gtile', open: () => openLogin(page, vp) },
-    { kind: 'feedback', title: 'Share feedback', route: '/', ready: '#games-grid .gtile', open: async () => { const t = L(page, 'guest.footerFeedback'); await t.click(); return t; } },
-    { kind: 'leaderboard', title: 'Global Top 100', route: '/', ready: '#games-grid .gtile', open: async () => { const t = L(page, 'guest.leaderboardViewAll'); await t.scrollIntoViewIfNeeded(); await t.click(); return t; } },
+    { kind: 'login', title: 'Log in', route: '/', ready: '#games-grid .gtile', open: () => openLogin(page, vp) },
+    { kind: 'feedback', title: 'Feedback', route: '/', ready: '#games-grid .gtile', open: async () => { const t = L(page, 'guest.footerFeedback'); await t.click(); return t; } },
+    { kind: 'leaderboard', title: 'Leaderboard', route: '/', ready: '#games-grid .gtile', open: async () => { const t = L(page, 'guest.leaderboardViewAll'); await t.scrollIntoViewIfNeeded(); await t.click(); return t; } },
     { kind: 'instructions', title: 'How to play', route: game.path, ready: '.stage-col .idle', open: async () => { const t = L(page, 'guest.gameInfoBtn'); await t.click(); return t; } },
     { kind: 'multiplayer-info', title: 'How multiplayer works', route: game.path, ready: '.stage-col .idle', open: async () => { const t = L(page, 'guest.mpInfoBtn'); await t.click(); return t; }, titleRe: /multiplayer/i },
   ];

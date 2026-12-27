@@ -110,7 +110,7 @@ test.describe('logged out', () => {
       await expect(L(page, 'account.termsNotePrivacy')).toHaveText('Privacy Policy');
       await expect(L(page, 'guest.modalPanel')).not.toContainText(/13\+|13 or older|birth/i);
       await expect(L(page, 'account.submit')).toBeEnabled();
-      await expect(L(page, 'account.submit')).toHaveText('Create account');
+      await expect(L(page, 'account.submit')).toHaveText('Sign up');
       await audit.layout({ scope: '.modal-panel' });
       await audit.shot('terms-note');
       await motionStep(audit, 'Sign up -> Log in, the terms note leaves', async () => {
@@ -148,7 +148,7 @@ test.describe('logged out', () => {
         await expect(L(page, 'account.authError')).toContainText(/email/i);
         await expect(L(page, 'account.signupEmail')).toHaveAttribute('aria-invalid', 'true');
         await expect(L(page, 'account.submit')).toBeEnabled();
-        await expect(L(page, 'account.submit')).toHaveText('Create account');
+        await expect(L(page, 'account.submit')).toHaveText('Sign up');
         await audit.layout({ scope: '.modal-panel' });
         await audit.shot('duplicate-email');
       });

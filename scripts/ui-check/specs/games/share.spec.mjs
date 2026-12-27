@@ -5,7 +5,7 @@
 // with no reload (MiniGame.tsx, history.replaceState) and the canonical link stays `https://swishquest.com/<game>`. Then it
 // plays today's daily game as a brand-new throwaway account (the adapter's `freshAccount`: one play per account and
 // device per Paris day) through the adapter's `partial` plan (Wordle: two misses then the word, so the grid mixes
-// grades; Contexto: three misses then the secret), closes the Rank up! modal a first scored game opens, and at the
+// grades; Contexto: three misses then the secret), sees the first scored game's rank-up line under the points, and at the
 // in-place end checks the Share result button: beside Close game in the ScorePanel row, under the score line, inside
 // the stage. Pressing it swaps the label to `Copied!` and back while Close game and Share result keep their boxes, and
 // the copied text is exactly the approved format (owner decision D5) with no letter of the word / no part of the
@@ -27,7 +27,7 @@ import { L } from '../../lib/pagemap.mjs';
 import { playableGames } from '../../lib/guest.mjs';
 import { adapterFor } from '../../games/index.mjs';
 import { normAnswer } from '../../games/helpers.mjs';
-import { GAMES_LOCAL_LOAD, closeRankUp, newCtx, planFor, playTurns, realUserAgent, startGame, useFreshAccount, waitOver } from '../../lib/game-driver.mjs';
+import { GAMES_LOCAL_LOAD, newCtx, planFor, playTurns, realUserAgent, startGame, useFreshAccount, waitOver } from '../../lib/game-driver.mjs';
 import { deleteAccountApi } from '../../lib/account.mjs';
 
 test.use({ userAgent: realUserAgent });
@@ -139,7 +139,10 @@ async function shareCheck({ page, audit, cap, fiber, vp }, id) {
       return;
     }
     await page.waitForSelector('.playing-wrap .scorepanel', { timeout: 15_000 }).catch(() => {});
-    await closeRankUp(audit, { timeout: 4000 });
+    // A fresh account's first scored game is a rank up: one line under the points, never a window (UI-38).
+    const rankUp = await page.locator('.playing-wrap .rankup').innerText({ timeout: 4000 }).catch(() => null);
+    if (!/^Rank up! You are now /.test((rankUp || '').trim())) audit.violation('rank-up-line', { selector: '.rankup', measured: rankUp ? `"${rankUp}"` : 'no line', expected: 'the rank-up line under the points' });
+    if (await page.locator('.modal-backdrop').count()) audit.violation('rank-up-line', { selector: '.modal-backdrop', measured: 'a window over the result', expected: 'no window opens by itself' });
     await page.waitForTimeout(700); // the score slot's entrance settles
 
     // 3. The button: in the ScorePanel row beside Close game, under the score line, inside the stage.

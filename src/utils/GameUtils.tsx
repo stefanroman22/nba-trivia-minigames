@@ -49,7 +49,7 @@ import thumb_imposterRail from "../assets/Games Backrounds/rail/thumb_imposter.j
 import thumb_who_would_winRail from "../assets/Games Backrounds/rail/thumb_who_would_win.jpg";
 
 export const handleErrorDefault = async (error: { title: string; message: string }) => {
-  void showErrorAlert(error.message, error.title, "Retry");
+  void showErrorAlert(error.message, error.title);
 };
 
 export const fetchGameData = async (endpoint : string) => {

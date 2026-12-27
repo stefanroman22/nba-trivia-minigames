@@ -5,8 +5,8 @@
 // The daily Wordle and Contexto have their own check (share.spec.mjs: shared-link landing, daily lock, fresh account);
 // none of that applies here: the game is opened on its plain route and played once.
 //
-// Each test plays the game through its adapter's `partial` plan (a mix of right and wrong), closes a Rank up! modal if
-// one opens, and at the end checks the Share result button: visible (`share-missing`); in the ScorePanel row with Play
+// Each test plays the game through its adapter's `partial` plan (a mix of right and wrong),
+// and at the end checks the Share result button: visible (`share-missing`); in the ScorePanel row with Play
 // again and Close game; under the score line; inside the stage and the viewport (`share-layout`,
 // `score-not-above`); reading `Share result` (`share-label`). Pressing it swaps the label to
 // `Copied!` and back while Play again, Close game, Share result and the score line keep their boxes within 0.5px (`share-moved`). The copied text is the D5 family format for the catalogue name (`share-text`: the
@@ -22,7 +22,7 @@ import { test, expect } from '../../lib/fixtures.mjs';
 import { L } from '../../lib/pagemap.mjs';
 import { playableGames } from '../../lib/guest.mjs';
 import { adapterFor } from '../../games/index.mjs';
-import { GAMES_LOCAL_LOAD, closeRankUp, newCtx, planFor, playTurns, realUserAgent, startGame, waitOver } from '../../lib/game-driver.mjs';
+import { GAMES_LOCAL_LOAD, newCtx, planFor, playTurns, realUserAgent, startGame, waitOver } from '../../lib/game-driver.mjs';
 
 test.use({ userAgent: realUserAgent });
 
@@ -125,7 +125,7 @@ async function shareAllCheck({ page, audit, cap, fiber, vp }, id, name) {
     await audit.done();
     return;
   }
-  await closeRankUp(audit, { timeout: 4000 });
+  await page.locator('.playing-wrap .rankup').waitFor({ timeout: 2500 }).catch(() => {}); // a rank up adds its line under the points
   await page.waitForTimeout(700); // the end entrance (EndSequence / Stage cross-fade) settles
 
   // 2. The button: with Play again and Close game, under the score line, inside the stage.

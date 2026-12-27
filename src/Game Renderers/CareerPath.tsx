@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import AutocompleteInput from "../components/AutoCompleteInput";
 import EndSequence, { type EndSequencePhase } from "../components/EndSequence";
 import { ScoreLine, ScoreActions } from "../components/ScorePanel";
+import RankUpLine from "../components/RankUpLine";
 import SwapText from "../components/motion/SwapText";
 import SubmitGuessPopup from "../components/SubmitGuessPopUp";
 import { resultIn, stackPane, popIn, fadeInUp } from "../motion/variants";
@@ -321,7 +322,8 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
   return (
     <GameFrame>
       {/* Status: the label + guesses left during play; the result line (centred,
-          lone-left) once the game ends. Both boxes are 22px so the row never resizes. */}
+          lone-left) once the game ends. Both boxes are 22px so the row never resizes;
+          only a rank up adds its line under the points. */}
       <GameFrame.Status
         left={
           ended ? (
@@ -337,6 +339,7 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
                 label={WIN_LABEL.answer}
                 won={endState?.won}
               />
+              <RankUpLine />
             </motion.div>
           ) : (
             <GameFrame.Label>NAME THE PLAYER</GameFrame.Label>

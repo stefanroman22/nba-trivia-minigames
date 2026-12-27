@@ -11,7 +11,7 @@ import { initials, avatarBg, avatarFg, SELF_AVATAR_BG, LEADERBOARD_SCOPES, GUEST
 
 /** Full leaderboard list shown inside the leaderboard modal — Global top 100
  * or, once toggled, the signed-in player + their friends. The scope is
- * controlled by ModalHost so the modal title can follow it. */
+ * controlled by ModalHost, which opens it on the scope its opener asked for. */
 interface LeaderboardModalProps {
   scope: LeaderboardScope;
   onScopeChange: (scope: LeaderboardScope) => void;
@@ -67,7 +67,7 @@ export default function LeaderboardModal({ scope: pickedScope, onScopeChange }: 
                   <Avatar initials={initials(u.name)} size={30} bg={avatarBg(u.rank)} color={avatarFg(u.rank)} src={u.id ? friendPhotoUrl(u.id, u.photoVersion ?? 0) : null} />
                   <span className="lbf-name" style={{ display: "flex", flexDirection: "column", lineHeight: 1.2 }} title={u.id ? `${u.name} #${u.id}` : u.name}>
                     <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.name}</span>
-                    {(u.id || u.rankName) && <span className="tnum" style={{ fontSize: 10.5, fontWeight: 600, color: "var(--muted)" }}>{[u.id && `#${u.id}`, u.rankName].filter(Boolean).join(" · ")}</span>}
+                    {(u.id || u.rankName) && <span className="tnum" style={{ fontSize: 11, fontWeight: 600, color: "var(--muted)" }}>{[u.id && `#${u.id}`, u.rankName].filter(Boolean).join(" · ")}</span>}
                   </span>
                   <span className="tnum lbf-pts">{u.points.toLocaleString("en-US")}</span>
                 </div>
@@ -82,7 +82,7 @@ export default function LeaderboardModal({ scope: pickedScope, onScopeChange }: 
                 <Avatar initials={initials(self.name)} size={30} bg={SELF_AVATAR_BG} src={myPhoto} />
                 <span style={{ flex: 1, display: "flex", flexDirection: "column", lineHeight: 1.2 }}>
                   <span style={{ fontWeight: 700, fontSize: 14 }}>{self.name}</span>
-                  {self.id && <span className="tnum" style={{ fontSize: 10.5, fontWeight: 600, color: "var(--muted)" }}>#{self.id}</span>}
+                  {self.id && <span className="tnum" style={{ fontSize: 11, fontWeight: 600, color: "var(--muted)" }}>#{self.id}</span>}
                   <span style={{ fontSize: 11, color: "var(--muted)" }}>Keep playing to break into the top 100</span>
                 </span>
                 <span className="tnum lbf-pts">{self.points.toLocaleString("en-US")}</span>

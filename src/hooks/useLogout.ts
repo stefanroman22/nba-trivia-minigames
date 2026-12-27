@@ -34,7 +34,7 @@ export function useLogout() {
         body: JSON.stringify({ refresh: refreshToken }),
       });
       const data = await res.json().catch(() => ({}));
-      if (data.error) showErrorAlert(data.error, "Unable to Log Out!");
+      if (data.error) showErrorAlert("You're logged out on this device, but the server didn't confirm it.", "Couldn't finish logging out");
     } catch {
       // The tokens are already gone locally; the server-side revoke can fail without blocking logout.
     } finally {

@@ -204,9 +204,9 @@ opening another never leaves the page locked), `ModalHost` makes Back close it (
 `ModalHost.tsx` and a presentational component in `src/components/modals/` that only receives
 `onClose` (never its own backdrop). Current kinds: `login`, `feedback`, `leaderboard`,
 `instructions`, `multiplayerInfo`, `gamePicker`, `answerReview` (lazy-loaded: it bundles every
-game's review view, which only a game page in a match opens), `confirmLogout` (the "Log out?" confirm,
+game's review view, which only a game page in a match opens), `reportQuestion`, `ladder` (titled "Ranks"), `confirmLogout` (the "Log out?" confirm,
 payload `{ onConfirm }`, opened by `useLogout().requestLogOut`; its Cancel carries `data-autofocus`, which
-`useFocusTrap` focuses first).
+`useFocusTrap` focuses first). Each opens from a press, never by itself (UI-38), under the title UI-44 gives it.
 
 ```tsx
 ❌ WRONG — a component rendering its own overlay outside ModalHost
@@ -238,7 +238,7 @@ first when it opens a modal.
 Errors and one-shot confirmations go through `showErrorAlert` in
 `src/utils/Alerts.tsx`, which lazy-imports `sweetalert2` (kept out of the startup bundle) and style it
 with `swal2-custom-popup` / `swal2-custom-button`. `MiniGame.tsx` uses it for `GAME_IN_PROGRESS`
-("Close or finish current game first."). An error that has a place on the screen goes there instead (UI-40). Reserve `ModalHost` for in-app content (forms, lists, instructions). There is no toast
+("Close or finish current game first."). The button says "OK" unless the caller names what it does. An error that has a place on the screen goes there instead (UI-40). Reserve `ModalHost` for in-app content (forms, lists, instructions). There is no toast
 library; the in-game "Correct! +10" line is the shell-owned feedback slot
 (`GAME_DESIGN_CONSTRAINTS.md` Rule 6.1), not a toast.
 
@@ -934,7 +934,7 @@ sign-up, rating or feedback request that opens on its own, no "new" announcement
 | Consent question for ads, once ads are on | the law and Google require it |
 | Something ended that the player was in (the match, the connection) | the screen under it is no longer true |
 
-A rank up is not an exception: it is one line in the result, under the points (owner, 2026-12-27).
+A rank up is not an exception: it is one line in the result, under the points (owner, 2026-12-27; `RankUpLine`, GAME_DESIGN_CONSTRAINTS Rule 7.5).
 
 **Check:** open the page in a private window, wait 10 seconds, scroll to the end: did only the page itself appear? Another row in
 the table is the owner's decision.
@@ -1024,15 +1024,8 @@ A list, not an order to fix: each is its own ticket. Delete the row when it is f
 
 | Rule | Where | What |
 |---|---|---|
-| 38 | After a game, `ModalHost.tsx` (`rankUp`) | the "Rank up!" window opens by itself over the result; it becomes a line under the points |
-| 39 | Home, `LegalChangeNotice` | five lines on a phone (123 px) above the hero, can't be closed. Being removed in its own work |
-| 40 | `/profile`, `ProfileSettings.tsx` | a wrong or refused username opens an alert window over the field |
-| 40 | `showErrorAlert` in `Alerts.tsx` | the button says "Try Again" by default but only closes ("Photo not allowed", "Upload Error") |
-| 41, 45 | `ConfirmLogoutModal.tsx` | "Are you sure you want to log out?" repeats the title and doesn't say what happens |
-| 42 | `.modal-primary-btn` in `Modal.css` (Log in, Create account, Got it, Send feedback) | dark orange with white text instead of the one orange |
-| 44 | Nav and window titles (`ModalHost.tsx`) | Leaderboard opens "Global Top 100", Ranks opens "The ladder", Log in opens "Welcome back" |
-| 45 | `Alerts.tsx` callers | "Unable to Log Out!", "Saving your score failed!", "Upload Error" |
-| 45 | Home badge on phones, leaderboard ID and rank line, tagline under the logo | 10 px (9.5 px for the ID in the desktop header) |
+| 45 | Daily game tile on home, screens up to 340 px wide | the "Next Contexto in 23h 59m" line stays 9.5 px: at 11 px it doesn't fit on one line in the tile |
+| 45 | Player rail and friends panel headings and small lines (`.rail-head`, `.fr-*`), the online cards and room card (`.om-*`, `FriendPlay`) | labels of 9 to 10.5 px |
 
 ---
 

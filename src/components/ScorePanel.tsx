@@ -1,5 +1,6 @@
 import { Button } from "./ui";
 import DailyStreakLine from "./DailyStreakLine";
+import RankUpLine from "./RankUpLine";
 import AnimatedNumber from "./motion/AnimatedNumber";
 import SwapText from "./motion/SwapText";
 
@@ -79,12 +80,13 @@ export interface ScorePanelProps extends ScoreLineProps, ScoreActionsProps {
  * Standard end-of-game score panel for the EndSequence "score" slot, shared across
  * every answers-shown game so their end screens match: `ScoreLine` + `ScoreActions`;
  * a game that puts its result at the top of the frame renders the two halves in
- * different slots (Career Path).
+ * different slots (Career Path), with `RankUpLine` under the score.
  */
 export default function ScorePanel({ score, label, outOf, won, onPlayAgain, onClose, onShare, shareLabel, streak }: ScorePanelProps) {
   return (
     <div className="scorepanel">
       <ScoreLine score={score} label={label} outOf={outOf} won={won} />
+      <RankUpLine />
       {/* Only a scoring play counts towards the streak, so only then can a new count still arrive. */}
       {streak && <DailyStreakLine reserve={score > 0} />}
       <ScoreActions onPlayAgain={onPlayAgain} onClose={onClose} onShare={onShare} shareLabel={shareLabel} />
