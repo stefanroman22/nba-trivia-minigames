@@ -1,7 +1,35 @@
 {
-  "updatedAt": "2026-12-27T09:01:24.414Z",
+  "updatedAt": "2026-12-27T09:01:30.647Z",
   "divisions": {
     "checks": [
+      {
+        "id": "checks-20261227T0656Z",
+        "division": "checks",
+        "name": "checks-weekly",
+        "startedAt": "2026-12-27T06:56:37.183Z",
+        "finishedAt": "2026-12-27T09:01:30.326Z",
+        "status": "ok",
+        "summary": "The weekly checks ran on the live code and filed 1 new ticket for the pipeline and flagged 1 check that is out of date.",
+        "counts": {
+          "filed": 1,
+          "regressions": 0,
+          "stillOpen": 0,
+          "resolved": 0,
+          "outdatedChecks": 1,
+          "blocked": 0,
+          "deferred": 0
+        },
+        "items": [
+          {
+            "title": "[ui-check] Rule-list icons (check, cross, dash) sit in the top-left of their circles",
+            "result": "filed",
+            "ref": "t-20261227-ui-check-rule-list-icons-check-cross"
+          }
+        ],
+        "needsOwner": 0,
+        "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/52071725195",
+        "notes": []
+      },
       {
         "id": "checks-20261227T0351Z",
         "division": "checks",
@@ -470,22 +498,6 @@
         "items": [],
         "needsOwner": 0,
         "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/50537809989",
-        "notes": []
-      },
-      {
-        "id": "checks-20261219T1624Z",
-        "division": "checks",
-        "name": "logic-live",
-        "startedAt": "2026-12-19T16:24:36.705Z",
-        "finishedAt": "2026-12-19T16:24:36.705Z",
-        "status": "ok",
-        "summary": "The live site passed every read-only check.",
-        "counts": {
-          "failing": 0
-        },
-        "items": [],
-        "needsOwner": 0,
-        "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/50510701013",
         "notes": []
       }
     ],
