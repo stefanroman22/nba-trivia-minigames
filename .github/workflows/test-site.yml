@@ -1,0 +1,59 @@
+name: Test site
+# The made-up players of the test site log in, play alone, play each other online, and one signs up and is deleted again
+# (online and sign-up only when the release can affect them),
+# against the real test backend and its game server (scripts/test-site/run.mjs; docs/testers/README.md, "The test-site
+# checks"). On a release, called by dev-ci.yml once both have that commit; and with "Run workflow". Never production: the run
+# refuses its addresses, no page can reach them, and no production secret is here.
+# TEST_PLAYER_PASSWORD opens the made-up players of the test site and nothing else. Logs and artifacts are public: the
+# password is masked, screenshots are taken on a failure only. It writes nothing on GitHub.
+on:
+  workflow_call:
+    inputs:
+      sha:
+        description: "the commit of dev that has to be live on the test site first"
+        type: string
+        required: true
+    secrets:
+      TEST_PLAYER_PASSWORD:
+        required: false # missing: the run says so and fails
+  workflow_dispatch:
+permissions:
+  contents: read
+  statuses: read # whether Vercel has deployed the commit
+concurrency:
+  group: test-site # the players are shared: two runs must never overlap
+  cancel-in-progress: false
+jobs:
+  play:
+    if: github.repository == 'stefanroman22/nba-trivia-minigames'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.sha || 'dev' }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Which checks this release needs
+        id: needed
+        if: inputs.sha != ''
+        run: git fetch -q origin main && node scripts/check-parallel/run.mjs players --live origin/main
+      - run: npx playwright install --with-deps chromium
+      - name: Play on the test site
+        env:
+          TEST_PLAYER_PASSWORD: ${{ secrets.TEST_PLAYER_PASSWORD }}
+          GITHUB_TOKEN: ${{ github.token }}
+          CHECKS: ${{ steps.needed.outputs.checks || 'TS-SOLO-01,TS-ONLINE-01,TS-SIGNUP-01' }}
+        run: node scripts/test-site/run.mjs --only "$CHECKS" --wait "$(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: test-site
+          path: test-site-out/
+          if-no-files-found: ignore
+          retention-days: 7

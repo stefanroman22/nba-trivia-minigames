@@ -77,19 +77,20 @@ checker run keep their own documented flows: they have no owner in the loop.)
 
 **Exception — the owner review (owner, 2026-12-07).** In the unattended team pipeline an owner
 agent (`stefan`) reviews every finished card. A card it approves ships to `dev` with the commit
-trailer `Owner-Review: agent <patch id>`, and when every commit `main` lacks carries such a trailer, `dev` is
-promoted to `main` automatically (`auto-promote.yml`). A card it cannot clear in three
+trailer `Owner-Review: agent <patch id>`. **It does not reach `main` by itself: every release starts with the owner's
+word (owner, 2026-12-27; `ownerGate.autoPromote` is `off`).** Turned on, `auto-promote.yml` promotes `dev` when every
+commit `main` lacks carries such a trailer. A card it cannot clear in three
 reviews, or that touches an owner-only surface (legal, ads, auth, migrations, the relay, CI, game
 data, motion timings) that no class of `docs/team/PIPELINE.md` §17 clears (owner, 2026-12-22: clear
 cases, security fixes included, proven from the diff by the script), is held on `review/<slug>` for the
-owner. Of the cleared classes only class 1, security fixes, then reaches `main` automatically; the others
-ship to `dev` and wait for his promote. Once he
+owner. Once he
 approves a held card, it ships to `dev`, and such a held change to an owner-only surface reaches
 `main` only when he promotes by hand. Never add that trailer by hand, and
 never in a session with the owner: session work has no trailer, so it waits for the owner's promote
 as before. Switch: `ownerGate.autoPromote` in `.claude/team/config.json`. `docs/team/PIPELINE.md` §17.
 
-When the owner asks for `dev`:
+When the owner asks for `dev` (quick, so he can look at it on dev.swishquest.com: lint, secret scan and builds only,
+no UI or Logic checks; owner, 2026-12-27):
 1. Push the feature branch, open the PR to `dev` (`gh pr create --base dev`), and wait
    for the checks (`gh pr checks <n> --watch`). `gh` must be on the `stefanroman22` account.
 2. Merge it yourself (`gh pr merge <n> --merge --delete-branch`; the team pipeline squashes its own).
@@ -101,8 +102,10 @@ Promotion to `main`/production only happens when the owner explicitly asks for i
 conversation (e.g. "promote this", "ship it to prod", "push dev to main") or runs the "Promote dev
 to main" workflow themselves. `.github/workflows/dev-ci.yml`'s promote job runs **only** on a
 `workflow_dispatch` (`gh workflow run dev-ci.yml` or "Run workflow" in the Actions tab). A push or
-PR merge into `dev` does not promote by itself; the one automatic dispatcher is `auto-promote.yml`,
-and only for a `dev` whose every new commit the owner review cleared (see the exception above).
+PR merge into `dev` does not promote by itself, and the one automatic dispatcher, `auto-promote.yml`, is off.
+**The checks run then, and only those the changes can touch** (`scripts/release-select`). All pass → live, without
+asking again. One fails → fix it on `dev`, promote again (only that check and what the fix can touch run). The fix changed
+something visible → show him first and wait for his OK.
 
 Once promotion is explicitly requested, follow the `promote-to-prod` skill
 (`.claude/skills/promote-to-prod/SKILL.md`) — trigger, watch both deploys, verify production,

@@ -2,7 +2,8 @@
 
 The automated testers of nba-minigames: what checks the app on a schedule, what it costs, how a failure becomes a card
 and how the fix is re-checked. The checks themselves are Logic Check (`docs/logic-check/README.md`) and UI check
-(`docs/ui-check/README.md`); the testers add no checks of their own, they pick and schedule them.
+(`docs/ui-check/README.md`); the testers add one check of their own (the test-site checks, below) and otherwise pick and
+schedule those. The same checks also stand between a commit and production: see "Release gate".
 
 ## What runs when
 
@@ -11,8 +12,9 @@ and how the fix is re-checked. The checks themselves are Logic Check (`docs/logi
 | **Daily smoke** | `smoke-daily.yml` → `scripts/smoke/run.mjs` | every day 03:00 UTC | 03:17, backup 11:47 | a few basic checks on main (below) |
 | Weekly checks | `checks-weekly.yml` → `scripts/check-run.mjs` | Sunday 02:00 Europe/Paris | Sun 01:05, backup Sun 07:35 | every Logic and UI check on main |
 | Security scan | `security.yml` (weekly job) → `scripts/security/run.mjs` | Friday 12:00 Europe/Amsterdam | Fri 11:05, backup Fri 15:35 | `docs/security/README.md` |
-| Checks side by side | `checks-parallel.yml` → `scripts/check-parallel/run.mjs` | none (a push to `dev`, or by hand) | none | every Logic and UI check at once, or what a change can touch: `PARALLEL_CHECKS.md` |
+| Checks side by side | `checks-parallel.yml` → `scripts/check-parallel/run.mjs` | none (at a release, or by hand) | none | what the release changed: `PARALLEL_CHECKS.md` |
 | Live probes | `logic-live.yml` | none (no period) | every 6 h | the read-only `LC-LIVE-` checks against production |
+| **Test-site checks** | `test-site.yml` → `scripts/test-site/run.mjs` | none (at a release, or by hand) | none | the made-up test players log in, play alone and play each other online on the test site (below) |
 
 **Once per period, whenever the trigger arrives.** GitHub fires this repo's crons 3-23 h late and sometimes not at
 all, so no job has a start-time window any more (the old one skipped every late trigger). Each scheduled job has a
@@ -40,6 +42,7 @@ the job also opens an inbox item (named below).
 | Division / name | Workflow | A normal run's sentence | Inbox item |
 |---|---|---|---|
 | `testers` / `smoke-daily` | `smoke-daily.yml` | "The daily smoke test passed every basic check on the live code (…)." | never |
+| `testers` / `release-gate` | `dev-ci.yml` (each release) | that the checks passed, how many, and what was not needed; `skipped` with the reason when the owner released without it | a blocked release (one item per commit) |
 | `checks` / `checks-weekly` | `checks-weekly.yml` (or the PC task) | "The weekly checks ran on the live code and found no new problem." | never |
 | `checks` / `logic-live` | `logic-live.yml` (4 a day) | the live probes passed, or which checks failed and whether a ticket was filed | never |
 | `security` / `security-weekly` | `security.yml` | "The weekly security scan found nothing new, …" | a leaked credential (only the owner can revoke it) |
@@ -70,6 +73,73 @@ Logic runs first (it brings the stack up), then UI check on the same stack. The 
 blocks (`--no-skip-blocked`): it checks every day whether a blocked service works again. Its runs live in their own home,
 `<uicHome>/smoke` (`.ui-check/smoke` on Actions), so they never push the weekly run's runs out of retention; it keeps
 its last 7 runs per checker.
+
+## Release gate
+
+No release reaches players unless the checks its changes can touch passed on exactly that commit. They run at the release, never
+on a push to `dev` (owner, 2026-12-27). The gate answers with the commit status `release-gate/functional`.
+
+**What runs.** The checks side by side (`PARALLEL_CHECKS.md`), chosen by `RELEASE_SELECTION.md`, on a production build with its own
+database and relay; and the test players on the test site (below). Always: the pages open, log in, one game. Online play only
+when something online changed. After a fix: what failed and what the fix can touch.
+
+**When.**
+
+| Way to `main` | How the gate stops it |
+|---|---|
+| a release (`dev-ci.yml`) | the push to `main` needs the gate's pass; docs/DEPLOYMENT.md has the sequence and the owner's skip |
+| the pipeline's hotfix (ship skill, `Target = main`) | `release-gate.yml` runs on the `security-gate/<slug>` branch; the skill waits for the status before it pushes |
+| a PR to `main` (ui-fix, relay changes) | the PR shows the `Release gate` check |
+
+**The rule.** A failing check runs once more on its own. Passed then: the release goes on and the check is listed as "failed
+once". Failed again: blocked. It fails closed: a part that crashes, times out or does not report, a lost test, a missing
+password for the test players, all block. A wrong check gets fixed; it is never taken out to get a release through.
+
+**A blocked release** leaves `main` untouched and opens one inbox item naming what failed. What happens then is in the
+`promote-to-prod` skill. A blocked hotfix fails its ticket; a blocked PR is just red.
+
+**Its limits.** Only the promotion is stopped by code. The other two ways follow a written step, and a push or merge made
+by hand is not stopped, until the owner makes `release-gate/functional` a required status on `main`
+(docs/DEPLOYMENT.md). A PR is tested at its head commit, not merged with a `main` that moved since. The gate does not
+see production's settings, its Postgres, real Google sign-in or the deployed relay; the live probes (`logic-live.yml`)
+look at those after the deploy, Google only as far as it is configured. Game data published without a commit and a Vercel rollback do not pass it. A commit that weakens a check weakens
+its own gate: review catches that.
+
+**By hand.** Push a commit to `ci-test/checks-parallel-<name>`, or "Run workflow" on "Checks side by side": prints, promotes
+nothing. Delete the branch afterwards. Never dispatch `dev-ci.yml` to test: that is a real release. The report's own tests:
+`node --test scripts/release-gate/*.test.mjs`.
+
+## The test-site checks
+
+`TS-*` (`scripts/ui-check/specs/test-site/site.spec.mjs`). Test players exist only on the test site (`docs/TEST_SITE.md`):
+**never in the production database or on swishquest.com** (owner, 2026-12-27). The run refuses production addresses, and
+its browser blocks every request to them.
+
+| Check | What it proves |
+|---|---|
+| TS-SOLO-01 | TestPlayerOne logs in on the form, plays a game alone to the end, the score is saved, logs out |
+| TS-ONLINE-01 | TestPlayerOne and TestPlayerTwo log in on two screens, meet in a private room, finish a match, start a second one that one of them leaves halfway. Only when the release touches online play |
+| TS-SIGNUP-01 | A `SignupCheck…` player signs up, logs out, logs in again, and is deleted. Only when the release touches accounts, or by hand |
+
+**What is real.** The deployed test backend, its Postgres, and the deployed test game server. The site itself is built
+from the same commit on the runner: `dev.swishquest.com` asks for the owner's Vercel login.
+
+**What it does not prove.** Anything about production: its settings, database and game server. There, only the read-only
+live probes look (`logic-live.yml`: no user, no write), so a full match on live is not proven by any check. Random
+matchmaking and the other games run on a private copy in the checks side by side.
+
+**Clean-up.** Each deploy of the test backend (`seed_test_site`) puts TestPlayerOne back to 0 points and deletes any
+`SignupCheck…` account a broken run left behind.
+
+**By hand.** "Run workflow" (once the file is on `main`), or:
+
+```bash
+TEST_PLAYER_PASSWORD=<from Vercel, backend-test> node scripts/test-site/run.mjs --signup
+npm run test:test-site                                      # the unit tests
+```
+
+Against a local copy, add `--api http://localhost:8000 --relay http://localhost:4000` (Django with `TEST_SITE=True`,
+seeded). A failure on GitHub keeps the result and masked screenshots for 7 days.
 
 ## What it costs
 

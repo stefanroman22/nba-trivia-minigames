@@ -1501,9 +1501,13 @@ process.on("SIGTERM", () => {
   setTimeout(() => io.close(() => process.exit(0)), 3000).unref();
 });
 
+// The test site runs this on Vercel (api/index.js), which listens by itself on the server it is handed.
+module.exports = server;
+
 const PORT = process.env.PORT || 4000;
 setupRedisAdapter()
   .catch((err) => console.error("Redis adapter setup failed:", err))
-  .finally(() =>
-    server.listen(PORT, "0.0.0.0", () => console.log(`Multiplayer server on :${PORT}`)),
-  );
+  .finally(() => {
+    if (process.env.VERCEL) return;
+    server.listen(PORT, "0.0.0.0", () => console.log(`Multiplayer server on :${PORT}`));
+  });

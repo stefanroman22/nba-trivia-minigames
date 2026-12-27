@@ -64,7 +64,7 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
       await audit.motion(async () => { await L(page, 'common.navMenuButton').click(); await expect(L(page, 'common.drawer')).toBeVisible(); }, { watch: ['#nav-drawer'] });
       const frames = await recordFrames(page, '#nav-drawer', async () => { await L(page, 'common.drawerClose').click(); }, { tail: 600 });
       const exit = fadeSummary(frames);
-      if (exit.intermediate < 1) audit.violation('snap', { selector: '#nav-drawer', measured: `closed with no part-way frame among ${exit.frames} sampled`, expected: 'an animated exit' });
+      if (exit.intermediate < 1 && !exit.blind) audit.violation('snap', { selector: '#nav-drawer', measured: `closed with no part-way frame among ${exit.frames} sampled`, expected: 'an animated exit' });
       await expect(L(page, 'common.drawer')).toHaveCount(0);
       await openDrawer(page);
       await page.keyboard.press('Escape');

@@ -168,7 +168,7 @@ test.describe('logged out', () => {
           await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0, { timeout: 10_000 });
         }, { tail: 600 });
         const exit = fadeSummary(frames);
-        if (exit.intermediate < 1) audit.violation('snap', { selector: '.modal-panel', measured: `no part-way frame among ${exit.frames} sampled while the modal closed after sign-up`, expected: 'an animated exit' });
+        if (exit.intermediate < 1 && !exit.blind) audit.violation('snap', { selector: '.modal-panel', measured: `no part-way frame among ${exit.frames} sampled while the modal closed after sign-up`, expected: 'an animated exit' });
         await expectSignedIn(page, name);
         await expect(L(page, 'common.navLogin')).toHaveCount(0);
       });

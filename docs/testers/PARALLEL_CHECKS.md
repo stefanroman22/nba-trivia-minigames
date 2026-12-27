@@ -29,13 +29,20 @@ A free account may use 20 machines at a time, so there is room for one more lane
 
 ## When
 
+Never on a push to `dev` (owner, 2026-12-27).
+
 | | Runs |
 |---|---|
-| A push to `dev` | what the changes since the last passed run on `dev` can touch (`scripts/release-select`, `RELEASE_SELECTION.md`). Everything when that is unclear, or when the last full pass is unknown or older than 7 days |
-| "Run workflow" | everything, unless "affected" is chosen. Before a release: run it on `dev` |
-| A push to `ci-test/checks-parallel**` | the same as `dev`: to try a change of the workflow |
+| A release (`dev-ci.yml`, "Run workflow") | what the changes since the live version can touch (`RELEASE_SELECTION.md`) |
+| A hotfix (`release-gate.yml`: a PR to `main`, a `security-gate/**` branch) | the same |
+| "Run workflow" on this one | the same, or everything when "full" is chosen |
+| A push to `ci-test/checks-parallel**` | the same: to try a change of the workflow. Promotes nothing |
 
-It files no ticket, posts nothing and blocks nothing. The Sunday run (`checks-weekly.yml`) and the release gate are separate.
+**After a fix.** The summary leaves a verdict (artifact `release-gate-verdict`, 14 days). The next run on that branch uses it when
+the live version is still the same, the commit is an ancestor and every part had finished: only the checks that failed, what
+the commits since can touch, and the always-run set run again. Otherwise it starts over.
+
+It files no ticket. The Sunday run (`checks-weekly.yml`) is separate and complete.
 
 ## Results
 
