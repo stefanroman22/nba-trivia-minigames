@@ -31,7 +31,7 @@ on:
         options: [needed, full]
         default: needed
   push:
-    branches: ["ci-test/checks-parallel**", "claude/project-thread-yv0j2g"]
+    branches: ["ci-test/checks-parallel**"]
 
 permissions:
   contents: read

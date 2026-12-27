@@ -25,7 +25,7 @@ PLAYERS = [
     ("TestRookie", 1, 10),
     ("TestStarter", 12, 90),
     ("TestAllStar", 30, 120),
-    ("TestVeryLongPlayerNameForTheLayout", 6, 60),
+    ("TestVeryLongName2020", 6, 60),  # 20 characters: the longest a player can choose (users/views.py USERNAME_RE)
 ]
 
 
@@ -48,6 +48,8 @@ class Command(BaseCommand):
         """The test-site checks (scripts/test-site/run.mjs) play as TestPlayerOne and sign up a `SignupCheck…` player.
         Take their traces out, so the database never fills up. Reached only with TEST_SITE on (handle)."""
         User.objects.filter(username__startswith="SignupCheck", email__startswith="signupcheck", email__endswith="@swishquest.test").delete()
+        # An earlier seed had a name of 34 characters, longer than any player can have.
+        User.objects.filter(email="testverylongplayernameforthelayout@swishquest.test").delete()
         GameSession.objects.filter(user__email="testplayerone@swishquest.test").delete()
         User.objects.filter(email="testplayerone@swishquest.test").update(points=0)
 

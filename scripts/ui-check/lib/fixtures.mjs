@@ -313,6 +313,9 @@ export async function createAudit(page, testInfo, { project = testInfo.project.n
 
     /** Navigate (baseURL-relative or absolute), wait for content, fonts, ≤5s network idle, settle 400ms, reset probe windows. */
     async goto(target, { waitFor } = {}) {
+      // A window that just closed takes its history entry back a moment later (src/utils/navHistory.ts). That step would cancel
+      // a page load started in the same instant, which no player can do: let it finish. A window still open keeps its entry, so only wait a moment.
+      await page.waitForFunction(() => !history.state?.sqOverlay, null, { timeout: 1500 }).catch(() => {});
       await page.goto(target, { waitUntil: 'domcontentloaded' });
       await page.waitForSelector(waitFor || 'main.page, #root *', { timeout: 20_000 });
       await audit.hydrated();

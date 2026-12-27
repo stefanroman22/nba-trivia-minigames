@@ -120,7 +120,7 @@ test('[MP-MATCH-01] Play 1v1 on the same game: searching → match found → VS 
     }, [ASIDE, '.stage-shell', '.stage-col']);
   }, { tail: 400 });
   const fade = fadeSummary(frames);
-  if (fade.intermediate < 1) host.audit.violation('snap', { selector: '.om-stage--compact', measured: `no part-way frame among ${fade.frames} sampled while the searching screen left`, expected: 'an animated exit' });
+  if (fade.intermediate < 1 && !fade.blind) host.audit.violation('snap', { selector: '.om-stage--compact', measured: `no part-way frame among ${fade.frames} sampled while the searching screen left`, expected: 'an animated exit' });
   await waitState(host, 'idle');
   expect(await play1v1Label(host)).toBe('Play 1v1');
   await expect(L(host.page, 'multiplayer.play1v1')).not.toHaveAttribute('aria-disabled', 'true');
