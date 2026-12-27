@@ -22,7 +22,7 @@ export function listTests(kind, env = process.env) {
     for (const t of s.specs || []) for (const p of t.tests) out.push({ id: idOf(t.title), project: p.projectName, title: t.title, perf: /@perf\b/.test(t.title) });
   };
   walk(doc);
-  return out.filter((t) => t.id && !/^(selftest|stack-|accept|live$|guest-live@)/.test(t.project));
+  return out.filter((t) => t.id && !/^(selftest|stack-|accept|live$|test-site$|guest-live@)/.test(t.project));
 }
 
 /** The Playwright projects of a lane's `ui` part. */
@@ -94,8 +94,37 @@ export function combine(lanes, files, sha) {
 }
 
 const words = (t) => t.title.replace(/^\s*\[[^\]]*\]|\s?@[a-z]+\b/g, '').trim().slice(0, 140);
+/**
+ * All lanes as the release gate and the next run read them: one entry per check, with the sizes it failed at. `live`: the
+ * version players had when this ran. `leftOut`: the lanes nothing of ran.
+ */
+export function verdict({ ok, rows }, { sha, live = null, scope = '' }) {
+  const by = (k) => [...Map.groupBy(rows.flatMap((r) => r[k]), (t) => t.id)].map(([id, ts]) => ({ id, where: [...new Set(ts.map((t) => t.project.split('@')[1] || 'backend'))].join(', '), words: words(ts[0]) }));
+  return {
+    result: ok ? 'pass' : 'fail', sha, live, scope, passed: rows.reduce((n, r) => n + r.passed, 0), failing: by('failing'), flaky: by('flaky'),
+    unchecked: rows.filter((r) => r.infra).map((r) => ({ title: r.title, why: r.infra })), leftOut: LANES.filter((l) => !rows.some((r) => r.id === l.id)).map((l) => l.title),
+  };
+}
+
+/**
+ * An earlier verdict this run may build on, or null: the same live version, a commit this one contains, and every part
+ * finished (a part that did not run says nothing about what would have failed).
+ */
+export function usable(v, { live, isAncestor }) {
+  const ok = v && live && v.live === live && /^[0-9a-f]{40}$/.test(v.sha || '') && ['pass', 'fail'].includes(v.result) && Array.isArray(v.failing) && v.failing.every((f) => /^[\w.-]+$/.test(f?.id || ''))
+    && Array.isArray(v.unchecked) && !v.unchecked.length && (v.result === 'pass') === !v.failing.length;
+  return ok && isAncestor(v.sha) ? v : null;
+}
+
+/** The test-site checks (scripts/test-site) a release needs, by its selection. */
+export function playersFor(s) {
+  if (s?.mode !== 'small') return ['TS-SOLO-01', 'TS-ONLINE-01', 'TS-SIGNUP-01'];
+  const any = (re) => [...s.logic, ...s.ui].some((id) => re.test(id));
+  return ['TS-SOLO-01', ...(any(/^(MP-(?!LOOK)|LC-ROOMS-)/) ? ['TS-ONLINE-01'] : []), ...(any(/^(AC-\*|AC-SIGNUP|LC-SIGNUP)/) ? ['TS-SIGNUP-01'] : [])];
+}
+
 /** The run's summary page (public: check ids and what they test, no screenshots). */
-export function markdown({ ok, rows }, { sha, scope }) {
+export function markdown({ ok, rows }, { sha, scope, leftOut = [] }) {
   const all = (k) => rows.flatMap((r) => r[k]);
   const grouped = (list) => [...Map.groupBy(list, (t) => t.id)].map(([id, ts]) => `- **${id}** at ${[...new Set(ts.map((t) => t.project.split('@')[1] || 'the backend'))].join(', ')}: ${words(ts[0])}${ts[0].rules?.length ? ` (${[...new Set(ts.flatMap((t) => t.rules))].join(', ')})` : ''}`);
   const o = [`## ${ok ? 'All checks passed' : 'Not everything passed'} on ${sha.slice(0, 7)}`, '', scope, ''];
@@ -103,6 +132,7 @@ export function markdown({ ok, rows }, { sha, scope }) {
   const broken = rows.filter((r) => r.infra);
   if (broken.length) o.push('### Could not be checked', ...broken.map((r) => `- **${r.title}**: ${r.infra}`), '');
   if (all('flaky').length) o.push('### Failed once, passed on the second try', ...grouped(all('flaky')), '');
+  if (leftOut.length) o.push('### Not run: not needed for these changes', ...leftOut.map((t) => `- ${t}`), '');
   o.push('| Part | Result | Passed | Failed | Minutes |', '|---|---|---|---|---|');
   for (const r of rows) o.push(`| ${r.title} | ${r.infra ? 'not finished' : r.failing.length ? 'failed' : 'passed'} | ${r.passed} | ${r.failing.length} | ${r.minutes ?? '-'} |`);
   return `${o.join('\n')}\n`;

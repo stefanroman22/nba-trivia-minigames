@@ -88,6 +88,12 @@ export default defineConfig({
       ...(LOOK_PAIRS.includes(pair) ? { testMatch: /[\\/]look\.spec\.mjs$/ } : pair === 'pairA' ? {} : { testIgnore: /[\\/](games|timeouts|edges)\.spec\.mjs$/ }),
       use: { mpPair: pair, persona: 'pair', suite: 'multiplayer' },
     })),
+    // TS-*, the test-site checks: started only by scripts/test-site/run.mjs, never by run.mjs; no stack-setup, its own
+    // allow-list (lib/test-site.mjs). No trace or video: they would hold the players' tokens.
+    {
+      name: 'test-site', testDir: './specs/test-site', fullyParallel: false, timeout: 230_000,
+      use: { suite: 'test-site', persona: 'pair', env: 'live', baseURL: BASE_URL, serviceWorkers: 'block' },
+    },
     // Acceptance assertions (verify.mjs / probe.mjs / report.mjs --validate): the spec sets each assertion's
     // viewport and persona itself (grouped describes), from the file in UI_CHECK_ASSERT_FILE.
     onApp({ name: 'accept', testDir: './specs/accept', use: { suite: 'accept' } }),

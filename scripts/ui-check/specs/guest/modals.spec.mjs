@@ -33,7 +33,7 @@ test('[G-MODAL-01] @sizes login, feedback, leaderboard, instructions and multipl
           await expect(L(page, 'guest.modalPanel')).toBeVisible();
         }, { tail: 600 });
         const enter = fadeSummary(frames);
-        if (enter.intermediate < 1) {
+        if (enter.intermediate < 1 && !enter.blind) {
           audit.violation('snap', { selector: '.modal-panel', measured: `entrance: no part-way frame among ${enter.frames} sampled (first frame opacity ${enter.first})`, expected: 'an animated entrance (fade/slide)' });
         }
 
@@ -63,7 +63,7 @@ test('[G-MODAL-01] @sizes login, feedback, leaderboard, instructions and multipl
           await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
         }, { tail: 600 });
         const exit = fadeSummary(exitFrames);
-        if (exit.intermediate < 1) {
+        if (exit.intermediate < 1 && !exit.blind) {
           audit.violation('snap', { selector: '.modal-panel', measured: `exit via ${closeWith}: no part-way frame among ${exit.frames} sampled before removal`, expected: 'an animated exit' });
         }
 

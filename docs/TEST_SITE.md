@@ -10,7 +10,7 @@ as `testplayertwo@swishquest.test`; the password is `TEST_PLAYER_PASSWORD` in th
 | Backend | `api.swishquest.com`, project `backend`, branch `main` | `api-dev.swishquest.com`, its own project `backend-test`, branch `dev` only | 0: free plan |
 | Database | Supabase project of the game | schema `swish_test` with its own login, inside the owner's CMS Supabase project | 0: free plan, already in use |
 | Game data | `nba-minigames-data` | the same files, read only | 0 |
-| Game server (Play Online) | Railway | none yet, see Phase 2 | - |
+| Game server (Play Online) | Railway | its own Vercel project `relay-test`, branch `dev` only | 0: free plan |
 
 Why: until now the `dev` address used the live backend and the live database, so new backend code first met real
 use on the live site, and playing on `dev` wrote to real accounts. A test build also runs the new migrations on a
@@ -37,17 +37,22 @@ Why not a copy of the live data: it is personal data. `seed_test_site` makes up 
 3. Project `nba-minigames`, Preview, branch `dev`: `VITE_BACKEND_URL=https://api-dev.swishquest.com/api`.
 4. Project `backend`, Preview, branch `dev`: a throwaway sqlite file. It only proves that the build works.
 
+5. Vercel project `relay-test`: root directory `multiplayer_server`, builds `dev` only, Vercel Authentication off. Preview:
+   `API_BASE_URL=https://api-dev.swishquest.com`, `CORS_ORIGINS=https://dev.swishquest.com,http://localhost:5173`.
+   `multiplayer_server/api/index.js` hands Vercel the server; on Railway nothing changes.
+6. Project `nba-minigames`, Preview, branch `dev`:
+   `VITE_SOCKET_URL=https://relay-test-git-dev-stefanromanpers-5412s-projects.vercel.app`.
+
+The test players are also the ones the automatic checks use: `docs/testers/README.md`, "The test-site checks".
+
 Every push to `dev` migrates and seeds the test database, then serves the new code. A new test-player password: change
 the variable and redeploy `backend-test`. After a new database password, the pooler can refuse it for about a minute.
 
 Undo: remove `VITE_BACKEND_URL` (step 3) and redeploy; `dev` then uses the live backend again. To remove everything, also
-delete the project `backend-test` and drop the schema and role `swish_test`.
+delete the projects `backend-test` and `relay-test`, remove `VITE_SOCKET_URL` (step 6) and drop the schema and role `swish_test`.
 
 ## Not on the test site
-- Play Online: `dev.swishquest.com` is not in the live game server's `CORS_ORIGINS`, so it refuses this address. The checks on GitHub do play every online game.
+- Online play works, with limits: rooms live in the memory of one function instance (players who land on different ones do
+  not meet), Vercel ends a connection after 5 minutes (the app reconnects), and a random 1v1 pays no points because the
+  game server shares no secret with the test backend. Good for tests, not for real traffic.
 - Profile photo upload (answers 503: no photo check there) and Google log in, until both get their own settings.
-
-## Phase 2: a test game server, only when needed
-Worth it when online play changes often or a bug shows up that the checks missed. Options: Render free (0, sleeps after
-15 minutes, about a minute to wake up) or a second, sleeping Railway service (shares the 5 dollar plan's usage,
-so it can cost money: owner decision).

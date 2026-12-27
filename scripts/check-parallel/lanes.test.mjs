@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIRST, LANES } from './lanes.mjs';
 import { notRun } from '../ui-check/lib/runner.mjs';
-import { assess, combine, holes, inLane, listTests, markdown, matches, matrixOf, narrowed } from './lib.mjs';
+import { assess, combine, holes, inLane, listTests, markdown, matches, matrixOf, narrowed, playersFor, usable, verdict } from './lib.mjs';
 
 const ui = listTests('ui'), logic = listTests('logic');
 
@@ -62,4 +62,27 @@ test('a small selection keeps only its lanes', () => {
   const only = narrowed(LANES, (p) => (p.includes('AC-*') ? ['AC-LOGIN-01'] : []));
   assert.deepEqual(only.map((l) => l.id), ['account', 'speed-account']);
   assert.equal(ui.filter((x) => inLane(only[0], 'ui', x)).length, 0); // AC-LOGIN-01 is a timing test: that lane then has nothing to do, and says so
+});
+
+test('after a fix: an earlier verdict counts only for the same live version, an ancestor, and when every part had finished', () => {
+  const sha = 'a'.repeat(40), live = 'b'.repeat(40), yes = { live, isAncestor: () => true };
+  const lanes = [{ id: 'logic', title: 'Backend' }], file = (more) => ({ lane: 'logic', sha, passed: 3, skipped: 0, failing: [], flaky: [], infra: null, ...more });
+  const of = (f) => verdict(combine(lanes, f, sha), { sha, live });
+  const failed = of([file({ failing: [{ ...t('G-NAV-01'), rules: [] }, { ...t('G-NAV-01', 'guest@tablet-768'), rules: [] }] })]);
+  assert.deepEqual(usable(failed, yes).failing.map((f) => [f.id, f.where]), [['G-NAV-01', 'phone-390, tablet-768']]);
+  assert.ok(usable(of([file()]), yes));
+  assert.equal(usable(failed, { ...yes, live: 'c'.repeat(40) }), null);
+  assert.equal(usable(failed, { ...yes, isAncestor: () => false }), null);
+  assert.equal(usable(of([]), yes), null); // the part did not report
+  assert.equal(usable(of([file({ infra: 'down' })]), yes), null);
+  for (const v of [null, {}, { ...failed, failing: [{ id: 'x; rm' }] }, { ...failed, result: 'pass' }]) assert.equal(usable(v, yes), null);
+  assert.ok(failed.leftOut.includes('Log in and profile') && failed.leftOut.length === LANES.length - 1);
+});
+
+test('the test players: alone always; online and sign-up only when touched', () => {
+  assert.equal(playersFor({ mode: 'full' }).length, 3);
+  assert.equal(playersFor(null).length, 3);
+  assert.deepEqual(playersFor({ mode: 'small', logic: ['LC-AUTH-01'], ui: ['GM-wordle-*', 'MP-LOOK-*'] }), ['TS-SOLO-01']);
+  assert.deepEqual(playersFor({ mode: 'small', logic: ['LC-ROOMS-*'], ui: ['MP-*'] }), ['TS-SOLO-01', 'TS-ONLINE-01']);
+  assert.deepEqual(playersFor({ mode: 'small', logic: [], ui: ['AC-*'] }), ['TS-SOLO-01', 'TS-SIGNUP-01']);
 });

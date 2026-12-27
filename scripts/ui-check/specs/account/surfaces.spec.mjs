@@ -220,7 +220,7 @@ test('[AC-ONLINE-01] @perf Play Online (1v1) shows the searching screen with Can
         }, { watch: ['.stage-col', 'aside.game-aside', 'aside.game-aside .mp-panel'], settleMs: 700 });
       }, { tail: 400 });
       const fade = fadeSummary(frames);
-      if (fade.intermediate < 1) audit.violation('snap', { selector: '.om-stage--compact', measured: `${via}: no part-way frame among ${fade.frames} sampled while the searching screen left`, expected: 'an animated exit' });
+      if (fade.intermediate < 1 && !fade.blind) audit.violation('snap', { selector: '.om-stage--compact', measured: `${via}: no part-way frame among ${fade.frames} sampled while the searching screen left`, expected: 'an animated exit' });
       await expect(L(page, 'account.mpSearchingStage')).toHaveCount(0);
       await expect(play).toBeVisible();
       await expect(play).toBeEnabled();

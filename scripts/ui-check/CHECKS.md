@@ -254,6 +254,17 @@ The ways a match goes wrong, each with the checks that cover it. `LC-` ids are L
 
 The turn clock after a resume (`remainingMs`) is asserted by `multiplayer_server/test/wire.integration.test.js`, not here.
 
+## Test site (TS-)
+
+Started only by `scripts/test-site/run.mjs` against the test backend and its game server, never by `run.mjs`
+(`docs/testers/README.md`, "The test-site checks").
+
+| ID | What must hold |
+|---|---|
+| TS-SOLO-01 | A test player logs in, plays a game alone to the end, the score is saved, and logs out |
+| TS-ONLINE-01 | Two test players log in, finish a private-room match, then one leaves a second match halfway |
+| TS-SIGNUP-01 | A new player signs up, logs out, logs in again, and the account is deleted |
+
 ## Selftest
 
 Fixtures are in `fixtures/detectors/` and the spec is `specs/selftest/detectors.spec.mjs` (findings layer:

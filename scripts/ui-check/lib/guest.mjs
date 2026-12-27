@@ -134,11 +134,15 @@ export async function recordFrames(page, selector, fn, { tail = 600 } = {}) {
  * Did a fade play? `intermediate` = frames caught with the element part-way (0.03 < opacity < 0.97).
  * A real fade leaves several; an instant mount/unmount leaves none. (Counting distinct values broke when
  * a busy machine dropped frames from a 0.28s animation.)
+ * `blind` = the machine drew no frame for over 60 ms right where it went from hidden to shown or back, so a 0.14 s fade
+ * can have played unseen: neither a pass nor a jump.
  */
 export function fadeSummary(rows) {
   const present = rows.filter((r) => r.present);
   const ops = present.map((r) => r.o);
+  const shown = (r) => r.present && r.o > 0.5;
   return {
+    blind: rows.some((r, i) => i > 0 && shown(r) !== shown(rows[i - 1]) && r.t - rows[i - 1].t > 60),
     frames: present.length,
     intermediate: ops.filter((o) => o > 0.03 && o < 0.97).length,
     min: ops.length ? Math.min(...ops) : null,
