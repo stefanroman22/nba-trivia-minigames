@@ -57,7 +57,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           ARGS: ${{ steps.what.outputs.args }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: TEST_PLAYER_PASSWORD="Aa1-$(openssl rand -hex 12)" node scripts/test-site/run.mjs $ARGS --run-url "$RUN_URL"
+        run: node scripts/test-site/run.mjs $ARGS --run-url "$RUN_URL"
       - uses: actions/upload-artifact@v6
         if: failure()
         with:
