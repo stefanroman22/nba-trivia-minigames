@@ -629,5 +629,22 @@
     "decision": "create",
     "run": "20261226-1009",
     "at": "2026-12-26T10:27:32.254Z"
+  },
+  "alignment|/profile|.pw-rule-icon": {
+    "key": "282dce38b560",
+    "card": "t-20261227-ui-check-rule-list-icons-check-cross",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261227-0700",
+    "at": "2026-12-27T09:01:21.871Z",
+    "id": "UIC-20261227-0700-001"
+  },
+  "check-bug|env|modal-fade-software-render": {
+    "key": "13e6bb458d76",
+    "card": "t-20261227-check-bug-g-modal-01-g-modal-01-calls-a",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261227-0700",
+    "at": "2026-12-27T09:01:23.897Z"
   }
 }
