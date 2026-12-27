@@ -80,10 +80,10 @@ Model text and `<ticketId>` as in the Target = dev procedure.
    on a gate branch). Exit 0 → the release gate below. Exit 1 → `git push origin --delete security-gate/<slug>` and
    `SHIP-FAIL security gate: <its output line>` (the gate already commented the findings on the card, so the next attempt
    has them). Exit 3 → the same with `SHIP-FAIL security gate timed out`.
-   Release gate: the same push started it (`release-gate.yml`: login, profile, every game and online play on `<SHA>`,
+   Release gate: the same push started it (`release-gate.yml`: the checks the change can touch, on `<SHA>`,
    docs/testers/README.md). First `git -C <worktree> cat-file -e <SHA>:.github/workflows/release-gate.yml`; missing (the
    gate is not on `main` yet) → delete the gate branch and `SHIP-FAIL release gate is not on main yet: promote dev first`.
-   Then `node scripts/security/wait-status.mjs <SHA> --context release-gate/functional --timeout-min 40`. Exit 0 → step 7.
+   Then `node scripts/security/wait-status.mjs <SHA> --context release-gate/functional --timeout-min 75`. Exit 0 → step 7.
    Exit 1 → `git push origin --delete security-gate/<slug>` and `SHIP-FAIL release gate: <its description>`. Exit 3 → the
    same with `SHIP-FAIL release gate timed out`. Never push `main` without both.
    **[CLOUD]** when the script cannot reach GitHub: poll

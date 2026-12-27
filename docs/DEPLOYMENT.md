@@ -75,13 +75,16 @@ set `VITE_SOCKET_URL` on the frontend (+ `API_BASE_URL`/`CORS_ORIGINS` on the ho
 So a push to `main` — the manual dev→main promotion, or a checker hotfix shipped with `Target = main` —
 deploys the frontend AND the backend to production. A push to `main` that changes `multiplayer_server/**` deploys the relay through `relay-deploy.yml`, except a push made with `GITHUB_TOKEN` (the dev-ci promotion): after a promotion, dispatch it by hand (`gh workflow run relay-deploy.yml --ref main`).
 
-**What a promotion goes through** (`gh workflow run dev-ci.yml --ref dev`, by the owner or `auto-promote.yml`): lint and
-gitleaks → the promotion PR → the security gate (may auto-fix `dev`) → the **release gate** on exactly the commit that was
-scanned → the push to `main`. The release gate plays login, the profile, every game and online play on a production build
-of that commit; what it runs is `scripts/release-gate/lib/selection.mjs`, how it decides is docs/testers/README.md
-"Release gate". Anything but a full pass leaves `main` as it is and opens one inbox item. When `main` holds a change `dev`
-lacks (a hotfix not merged back), the promotion stops as well, because the merge would not be what was tested: merge
-`main` into `dev` and promote again.
+**What a push to `dev` runs:** lint, the secret scan, the SEO page check and the Vercel builds. No UI, Logic or test-site check:
+the owner looks at it on the test site first (owner, 2026-12-27).
+
+**What a promotion goes through** (`gh workflow run dev-ci.yml --ref dev`, on the owner's word): lint and gitleaks → the
+promotion PR → the security gate (may auto-fix `dev`) → a stop when anything under `src/` or `public/` changed since the start →
+the **release gate** on exactly the commit that was scanned → the push to `main`. The release gate is the checks side by side
+(`docs/testers/PARALLEL_CHECKS.md`) for what changed since the live version (`docs/testers/RELEASE_SELECTION.md`), plus the test
+players on the test site. How it decides: docs/testers/README.md "Release gate". Anything but a full pass leaves `main` as it is
+and opens one inbox item. When `main` holds a change `dev` lacks (a hotfix not merged back), the promotion stops as well,
+because the merge would not be what was tested: merge `main` into `dev` and promote again.
 
 - **Skip, emergencies only.** The owner can dispatch with `skip_functional_gate` = true and a `skip_reason` (at least 10
   characters, written to the public run record). Refused for anyone else, for an automatic promotion, and when the

@@ -13,8 +13,8 @@ Pre-flight:
 - **One-off tasks, before-part.** Read `docs/team/NEXT_PROMOTION.md` now; run any "before promoting" command on its
   lines (e.g. the migrations diff `git fetch origin && git diff --name-only origin/main origin/dev -- '*/migrations/*.py'`)
   before triggering step 1, and keep the output for the report.
-- **Test site green.** The latest `Test site` run on `dev` (`test-site.yml`, docs/testers/README.md) must have passed on the
-  commit to be promoted. Red: fix it on `dev` first.
+- **What will run.** `git fetch origin main dev && node scripts/check-parallel/run.mjs plan --scope needed --live origin/main` on a
+  checkout of `dev` prints it. No check runs on a push to `dev`, so nothing is known to pass before step 1.
 - **Legal version dates.** If the promotion carries a new terms/privacy version (`TERMS_VERSION` in
   `backend/users/consent.py` differs from production's), on the day the production frontend is promoted reset
   the dates in `src/configurations/legal.ts`: `updated` and `UPDATED_ISO` to that day and `version` (the same value as
@@ -25,12 +25,20 @@ Pre-flight:
 1. Trigger it (`gh workflow run dev-ci.yml --ref dev`, then `gh run list --workflow dev-ci.yml` / `gh run
    watch <id>`) or confirm the owner already ran it. `main` deploys the frontend AND the backend
    Vercel projects. `--ref dev` makes dev's promote job (with the security gate and the release gate) run.
-   **Release gate** (`Release gate (dev → main)`, docs/testers/README.md): after the security gate it plays login, the
-   profile, every game and online play on exactly the commit to be promoted. Red → `main` is not touched, the commit gets
-   `release-gate/functional` = failure, the owner one inbox item. Read the run's summary (it names each item) and:
-   - a check failed → the release has a bug: fix it on `dev` (ask before pushing), then promote again;
-   - "could not be checked" (a job crashed or timed out) → "Re-run failed jobs" once on that run;
-   - "main has changes dev lacks" → merge `main` into `dev` first, then promote again.
+   **Release gate** (docs/testers/README.md): after the security gate, the checks the changes since the live version can
+   touch, side by side, plus the test players on the test site. On exactly the commit to be promoted. Green → it goes live by
+   itself; do not ask again. Red → `main` is not touched and the run's summary names each check. Then (owner, 2026-12-27):
+   - **a check failed** → find the cause and fix it on `dev`; this release ask covers that push. Promote again: only the
+     failed checks and what the fix can touch run. Never loosen or remove a check to get past it.
+   - **the fix changes anything he can see** (layout, text, colour, motion; compare before and after with
+     `node scripts/ui-check/look.mjs --at /<route>`; doubt = visible) → do NOT promote. Send him the before and after pictures and
+     wait for his OK. Invisible fix → promote again without asking, and report it.
+   - **"Nothing visible changed since the start" failed** → a file under `src/` or `public/` came in after the start (the security
+     auto-fix, somebody's merge). Same rule: look at it, visible → he sees it first; not → promote again.
+   - **"could not be checked"** (a job crashed or timed out) → "Re-run failed jobs" once on that run.
+   - **"main has changes dev lacks"** → merge `main` into `dev` first, then promote again.
+   - **can't be fixed now** → nothing is released; tell him what is broken.
+   Report to him: what went live, what ran, **what was not run and why** (the summary's "Not run" list), any fix made.
    **Skipping it** is the owner's decision alone, for an emergency: only when he says so in this conversation, with his
    reason, `gh workflow run dev-ci.yml --ref dev -f skip_functional_gate=true -f skip_reason="<his reason>"` from his
    account. The reason goes in the public run record. Never propose it to get past a red gate, never use it on your own.

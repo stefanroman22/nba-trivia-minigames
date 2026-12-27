@@ -1611,3 +1611,11 @@ Decision: dropped. The seeded players of the test site do login, solo and online
 is deleted. The game server runs as a free Vercel project (`relay-test`). Alternatives: Render free (sleeps, a new
 account) and a second Railway service (can cost money).
 Consequences: no check proves a full match on production; live keeps the read-only probes.
+
+## 2026-12-27 — The checks run at the release, not on a push to dev (owner)
+Context: every push to `dev` started the checks side by side and the test-site checks, before he had looked at the change.
+Decision: a push to `dev` runs lint, secret scan and builds. "Push dev to main" runs what the changes since the live version can
+touch; after a fix, what failed and what the fix touches. A visible change made after his word stops the release until he has
+seen it. Automatic promotion is off. The separate release-gate jobs are gone: one engine (`checks-parallel.yml`).
+Alternatives: checks on dev without blocking (he preferred none); everything at each release (slow, and he asked for less).
+Consequences: a bug can sit on `dev` until the release; a hole in the mapping lets one through until the Sunday run.

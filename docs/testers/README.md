@@ -12,9 +12,9 @@ schedule those. The same checks also stand between a commit and production: see 
 | **Daily smoke** | `smoke-daily.yml` → `scripts/smoke/run.mjs` | every day 03:00 UTC | 03:17, backup 11:47 | a few basic checks on main (below) |
 | Weekly checks | `checks-weekly.yml` → `scripts/check-run.mjs` | Sunday 02:00 Europe/Paris | Sun 01:05, backup Sun 07:35 | every Logic and UI check on main |
 | Security scan | `security.yml` (weekly job) → `scripts/security/run.mjs` | Friday 12:00 Europe/Amsterdam | Fri 11:05, backup Fri 15:35 | `docs/security/README.md` |
-| Checks side by side | `checks-parallel.yml` → `scripts/check-parallel/run.mjs` | none (a push to `dev`, or by hand) | none | every Logic and UI check at once, or what a change can touch: `PARALLEL_CHECKS.md` |
+| Checks side by side | `checks-parallel.yml` → `scripts/check-parallel/run.mjs` | none (at a release, or by hand) | none | what the release changed: `PARALLEL_CHECKS.md` |
 | Live probes | `logic-live.yml` | none (no period) | every 6 h | the read-only `LC-LIVE-` checks against production |
-| **Test-site checks** | `test-site.yml` → `scripts/test-site/run.mjs` | none (no period) | Mon 05:41, and after every push to `dev` | the made-up test players log in, play alone and play each other online on the test site (below) |
+| **Test-site checks** | `test-site.yml` → `scripts/test-site/run.mjs` | none (at a release, or by hand) | none | the made-up test players log in, play alone and play each other online on the test site (below) |
 
 **Once per period, whenever the trigger arrives.** GitHub fires this repo's crons 3-23 h late and sometimes not at
 all, so no job has a start-time window any more (the old one skipped every late trigger). Each scheduled job has a
@@ -42,8 +42,7 @@ the job also opens an inbox item (named below).
 | Division / name | Workflow | A normal run's sentence | Inbox item |
 |---|---|---|---|
 | `testers` / `smoke-daily` | `smoke-daily.yml` | "The daily smoke test passed every basic check on the live code (…)." | never |
-| `testers` / `release-gate` | `dev-ci.yml` (each promotion) | "The release gate passed <commit>: login, profile, every game and online play work (…)."; `skipped` with the reason when the owner promoted without it | a blocked release (one item per commit) |
-| `testers` / `test-site` | `test-site.yml` (each push to `dev`, and Mondays) | "On the test site the test players could log in and play alone, play each other online." | a check that failed twice (one item, closed by the next pass) |
+| `testers` / `release-gate` | `dev-ci.yml` (each release) | that the checks passed, how many, and what was not needed; `skipped` with the reason when the owner released without it | a blocked release (one item per commit) |
 | `checks` / `checks-weekly` | `checks-weekly.yml` (or the PC task) | "The weekly checks ran on the live code and found no new problem." | never |
 | `checks` / `logic-live` | `logic-live.yml` (4 a day) | the live probes passed, or which checks failed and whether a ticket was filed | never |
 | `security` / `security-weekly` | `security.yml` | "The weekly security scan found nothing new, …" | a leaked credential (only the owner can revoke it) |
@@ -77,39 +76,27 @@ its last 7 runs per checker.
 
 ## Release gate
 
-No release reaches players unless login, staying signed in, every game, the profile and online play passed on exactly
-that commit. The gate runs existing checks on a production build of the commit (its own sqlite, a local relay, no
-secret, so test users never reach production) and answers with the commit status `release-gate/functional`.
+No release reaches players unless the checks its changes can touch passed on exactly that commit. They run at the release, never
+on a push to `dev` (owner, 2026-12-27). The gate answers with the commit status `release-gate/functional`.
 
-**What runs** is one file, `scripts/release-gate/lib/selection.mjs`: seven parallel jobs today. Add a check, a family or a
-whole job (a list of checks, or a `command` with an optional Postgres) there; no workflow changes.
-
-| Job | Checks |
-|---|---|
-| login, signup, profile | every `LC-AUTH-`, `LC-SIGNUP-`, `LC-PROFILE-`; UI `AC-LOGIN-01`, `AC-LOGIN-02` (stays signed in), `AC-SIGNUP-02`, `AC-PROFILE-01`, `AC-GOOGLE-01`, `AC-GOOGLE-02` (Google sign-in against a stand-in) on one phone and one desktop |
-| every game, phone / every game, desktop | UI `GM-*-perfect`: each game is played to the end; the phone job also runs `LC-GAMEDATA-*` |
-| online play: rooms, matchmaking, results | every `LC-ROOMS-`; the UI `MP-` checks no other job has |
-| online play: lost connections, a second device | UI `MP-NET-*`, `MP-TABS-*` |
-| online play: small phone and sideways screens | UI `MP-LOOK-*` on its own two pairs |
-| online play: every game | UI `MP-GAME-*`: a two-player match of each game |
+**What runs.** The checks side by side (`PARALLEL_CHECKS.md`), chosen by `RELEASE_SELECTION.md`, on a production build with its own
+database and relay; and the test players on the test site (below). Always: the pages open, log in, one game. Online play only
+when something online changed. After a fix: what failed and what the fix can touch.
 
 **When.**
 
 | Way to `main` | How the gate stops it |
 |---|---|
-| a promotion, by hand or automatic (`dev-ci.yml`) | the push to `main` needs the gate's pass; docs/DEPLOYMENT.md has the sequence and the owner's skip |
+| a release (`dev-ci.yml`) | the push to `main` needs the gate's pass; docs/DEPLOYMENT.md has the sequence and the owner's skip |
 | the pipeline's hotfix (ship skill, `Target = main`) | `release-gate.yml` runs on the `security-gate/<slug>` branch; the skill waits for the status before it pushes |
 | a PR to `main` (ui-fix, relay changes) | the PR shows the `Release gate` check |
 
-**The rule.** A failing check runs once more on its own. Passed then: the release goes on and the check is listed as
-flaky. Failed again: blocked. More than five failures in a job: something basic is broken, nothing is retried, blocked. It
-fails closed: a job that crashes, times out or does not report, a check that is skipped, missing on a viewport or renamed
-away, a documented check of a whole family (`EVERY` in the selection) without a result, all block. A wrong check gets fixed; it is never taken out to get a release through. The gate does not start when a
-check of such a family is in no job.
+**The rule.** A failing check runs once more on its own. Passed then: the release goes on and the check is listed as "failed
+once". Failed again: blocked. It fails closed: a part that crashes, times out or does not report, a lost test, a missing
+password for the test players, all block. A wrong check gets fixed; it is never taken out to get a release through.
 
-**A blocked promotion** leaves `main` untouched and opens one inbox item for the owner naming the checks that failed. A
-blocked hotfix fails its ticket; a blocked PR is just red. The run's summary names every failed, flaky and unchecked item;
-results, logs and digests are 7-day artifacts (no screenshots).
+**A blocked release** leaves `main` untouched and opens one inbox item naming what failed. What happens then is in the
+`promote-to-prod` skill. A blocked hotfix fails its ticket; a blocked PR is just red.
 
 **Its limits.** Only the promotion is stopped by code. The other two ways follow a written step, and a push or merge made
 by hand is not stopped, until the owner makes `release-gate/functional` a required status on `main`
@@ -118,19 +105,9 @@ see production's settings, its Postgres, real Google sign-in or the deployed rel
 look at those after the deploy, Google only as far as it is configured. Game data published without a commit and a Vercel rollback do not pass it. A commit that weakens a check weakens
 its own gate: review catches that.
 
-**By hand.**
-
-```bash
-node scripts/release-gate/run.mjs job login-profile        # one job on this checkout, ports 8230/4230/5404
-node --test scripts/release-gate/*.test.mjs                # selection, rules and workflow wiring
-git push origin <sha>:refs/heads/ci-test/release-gate-<name>   # the whole gate on Actions; prints, promotes nothing
-```
-
-The last one runs the promotion's own gate job in test mode: no board, no inbox, no push to `main` or `dev`; about 12
-minutes. Nothing is built on Vercel (its ignored build step skips every branch but `main` and `dev`), but each push still
-creates a deployment in both projects, and those count against the daily limit. A commit that sets
-`"git": { "deploymentEnabled": false }` in `vercel.json` and `backend/vercel.json` creates none: push such a throwaway commit,
-never the task branch itself, and never merge it. Delete the branch afterwards. Never dispatch `dev-ci.yml` to test: that is a real promotion.
+**By hand.** Push a commit to `ci-test/checks-parallel-<name>`, or "Run workflow" on "Checks side by side": prints, promotes
+nothing. Delete the branch afterwards. Never dispatch `dev-ci.yml` to test: that is a real release. The report's own tests:
+`node --test scripts/release-gate/*.test.mjs`.
 
 ## The test-site checks
 
@@ -141,15 +118,15 @@ its browser blocks every request to them.
 | Check | What it proves |
 |---|---|
 | TS-SOLO-01 | TestPlayerOne logs in on the form, plays a game alone to the end, the score is saved, logs out |
-| TS-ONLINE-01 | TestPlayerOne and TestPlayerTwo log in on two screens, meet in a private room, finish a match, start a second one that one of them leaves halfway |
-| TS-SIGNUP-01 | A `SignupCheck…` player signs up, logs out, logs in again, and is deleted. Only on Mondays, by hand, or when a push changed the account code |
+| TS-ONLINE-01 | TestPlayerOne and TestPlayerTwo log in on two screens, meet in a private room, finish a match, start a second one that one of them leaves halfway. Only when the release touches online play |
+| TS-SIGNUP-01 | A `SignupCheck…` player signs up, logs out, logs in again, and is deleted. Only when the release touches accounts, or by hand |
 
 **What is real.** The deployed test backend, its Postgres, and the deployed test game server. The site itself is built
 from the same commit on the runner: `dev.swishquest.com` asks for the owner's Vercel login.
 
 **What it does not prove.** Anything about production: its settings, database and game server. There, only the read-only
 live probes look (`logic-live.yml`: no user, no write), so a full match on live is not proven by any check. Random
-matchmaking and every other game run on a private copy in the release gate.
+matchmaking and the other games run on a private copy in the checks side by side.
 
 **Clean-up.** Each deploy of the test backend (`seed_test_site`) puts TestPlayerOne back to 0 points and deletes any
 `SignupCheck…` account a broken run left behind.
@@ -157,7 +134,7 @@ matchmaking and every other game run on a private copy in the release gate.
 **By hand.** "Run workflow" (once the file is on `main`), or:
 
 ```bash
-TEST_PLAYER_PASSWORD=<from Vercel, backend-test> node scripts/test-site/run.mjs --signup --no-notify
+TEST_PLAYER_PASSWORD=<from Vercel, backend-test> node scripts/test-site/run.mjs --signup
 npm run test:test-site                                      # the unit tests
 ```
 

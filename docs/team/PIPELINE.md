@@ -179,7 +179,7 @@ non-blocking (nothing rolls back).
 **Into `main`:** a push to `dev` never promotes by itself, for anyone — not the pipeline, not an
 interactive Claude session, not a human. `dev-ci.yml`'s `promote` job only runs on a
 `workflow_dispatch`: by hand ("Run workflow" in the Actions tab, or `gh workflow run dev-ci.yml`), or
-by `auto-promote.yml` when every commit `main` lacks carries a valid owner-review trailer (§17). An
+by `auto-promote.yml` when that is switched on (§17; off since 2026-12-27). An
 agent pushes `dev` to `main` directly only when explicitly asked to in that conversation. On push to
 `main`, `main-sync.yml` moves every QA ticket whose commit is now in `main` to Done. A prompt-injected
 task can at most reach `dev` with a change to an owner-only surface: the gate that reads trailers runs
@@ -640,7 +640,8 @@ on its branch. Its inbox item is of kind `question` and says so; "go ahead" mean
 other answer is recorded as his answer, and the ticket then starts like any other with the answer in
 its spec.
 
-**Automatic promotion** (`scripts/team/promote-gate.mjs`, `.github/workflows/auto-promote.yml`). When
+**Automatic promotion is OFF** (owner, 2026-12-27: every release starts with his word; `ownerGate.autoPromote`). Turned on, it
+works like this (`scripts/team/promote-gate.mjs`, `.github/workflows/auto-promote.yml`). When
 "Dev CI and Promote" finishes green for a push to `dev`, the workflow asks whether every commit `main`
 lacks was cleared: a valid `Owner-Review:` trailer (commits that touch only docs are exempt). A commit on
 an owner-only surface passes only with an `agent` trailer and when the gate proves class 1 again from the
