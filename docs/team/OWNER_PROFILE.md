@@ -242,6 +242,10 @@ Dated owner rulings. A ticket that contradicts one is sent back.
 ## Taste
 
 **UI**
+- [high] No popups and no bar at the top of a page: "I really hate having this popup at top" (the privacy notice). News goes in the
+  footer or on its own page (UI-38, UI-39). (owner, 2026-12-27)
+- [high] One bright orange for every main button, in windows too (UI-42); a rank up is a line in the result, not a window (UI-38);
+  the phone home page keeps its full intro, a shorter one was offered and declined (UI-43). (owner, 2026-12-27, picked from pictures)
 - [high] Layout is judged strictly: "UI UX needs to be very good, no overlay, no section unshown, no breakage in pages.
   Perfect alignment." Rules UI-30 to UI-37, GAME_DESIGN 11.1. No reason given. (owner, 2026-12-25, 18 problem groups the checks had passed)
 - [high] Every frontend ticket is looked at on various screens before it is finished, by the pipeline and by the
