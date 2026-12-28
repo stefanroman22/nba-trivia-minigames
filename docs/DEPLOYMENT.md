@@ -75,6 +75,38 @@ set `VITE_SOCKET_URL` on the frontend (+ `API_BASE_URL`/`CORS_ORIGINS` on the ho
 So a push to `main` — the manual dev→main promotion, or a checker hotfix shipped with `Target = main` —
 deploys the frontend AND the backend to production. A push to `main` that changes `multiplayer_server/**` deploys the relay through `relay-deploy.yml`, except a push made with `GITHUB_TOKEN` (the dev-ci promotion): after a promotion, dispatch it by hand (`gh workflow run relay-deploy.yml --ref main`).
 
+### Which branches create Vercel deployments (2026-12-28)
+
+The Hobby plan allows 100 deployments a day for the whole account, all projects together
+([limits](https://vercel.com/docs/limits)). Four projects are connected to this repository, so an unfiltered push costs
+four. Each `vercel.json` therefore names the branches that deploy (`git.deploymentEnabled`):
+
+| Project | Config file | Deploys on | A push to any other branch |
+|---|---|---|---|
+| `nba-minigames` | `vercel.json` | `main`, `dev` | nothing is created |
+| `backend` | `backend/vercel.json` | `main`, `dev` | nothing is created |
+| `backend-test` | `backend/vercel.json` (same file, same root directory) | `main`, `dev`; its Ignored Build Step then cancels `main` | nothing is created |
+| `relay-test` | `multiplayer_server/vercel.json` | `dev` | nothing is created |
+
+So a push to `dev` costs 4 deployments, a push to `main` 3 (one of them cancelled), and a working branch 0.
+
+- **Why not the Ignored Build Step alone.** It cancels the build, but the deployment is already created and counts:
+  "Canceled builds are counted as full deployments" ([Vercel docs](https://vercel.com/docs/project-configuration/project-settings#ignored-build-step)).
+  Measured 2026-12-19 to 12-28: 295 of 428 deployments were working branches "Canceled by Ignored Build Step", and Vercel
+  refused deployments on 12-23 and 12-27 ("Deployment rate limited"), each time after about 110 in 24 hours.
+- **The pattern.** Keys are [minimatch](https://github.com/isaacs/minimatch) patterns. `**` matches every branch name,
+  slashes included (`*` does not match `claude/x`); a branch that matches several rules deploys when one of them is `true`
+  ([Vercel docs](https://vercel.com/docs/project-configuration/git-configuration)).
+- **Vercel reads the file from the pushed commit.** A branch cut before this change keeps costing four deployments a push
+  until it merges `dev`. A hotfix branch is cut from `main`, so the rule works there once it has been promoted.
+- **A branch switched off by mistake fails silently**: no deployment and no error. After any change to a `git` block, the
+  next `dev` commit must show all four `Vercel – …` statuses, and the next `main` commit `nba-minigames` and `backend`:
+  `gh api repos/stefanroman22/nba-trivia-minigames/commits/dev/statuses --jq '.[] | select(.context | startswith("Vercel")) | [.context, .state, .description] | @tsv'`
+- **To look at a working branch**, run it locally. No workflow or script uses a preview of one, and the state branches
+  switch deployments off in their own commits (`docs/team/BOARD.md`).
+- **What still adds up:** pushes to `dev`. 25 of them in 24 hours use the whole day. The team pipeline ships each card
+  with its own push (37 on 2026-12-23).
+
 **What a push to `dev` runs:** lint, the secret scan, the SEO page check and the Vercel builds. No UI, Logic or test-site check:
 the owner looks at it on the test site first (owner, 2026-12-27).
 
