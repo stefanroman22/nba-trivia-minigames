@@ -5,6 +5,7 @@ import JsonLd from "../components/JsonLd";
 import AdsLoader from "../components/AdsLoader";
 import { ADS_ENABLED, ADSENSE_PUB_ID } from "../configurations/ads";
 import { visibleGames } from "../utils/GameUtils";
+import { parisDateKey } from "../utils/dailyGame";
 import {
   LOGO_URL, ORG_ID, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL, WEBSITE_ID,
 } from "../configurations/site";
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
   openGraph: { type: "website", siteName: SITE_NAME, locale: "en_US", url: "/", title: SITE_TITLE, description: SITE_DESCRIPTION },
 };
 
-// Hourly, so LegalChangeNotice (it compares today with fixed dates) appears and disappears without a new build
+// Hourly, so LegalChangeNotice (it compares today with fixed dates) and the name of today's game change without a new build
 // while the page stays cached.
 export const revalidate = 3600;
 
@@ -46,7 +47,7 @@ export default function HomePage() {
   return (
     <>
       <JsonLd data={homeJsonLd} />
-      <Landpage notice={<LegalChangeNotice />} />
+      <Landpage notice={<LegalChangeNotice />} renderedDay={parisDateKey(new Date())} />
       {/* The AdSense tag, on the pages with ad slots only; nothing at all while ads are off. */}
       {ADS_ENABLED && ADSENSE_PUB_ID ? <AdsLoader pubId={ADSENSE_PUB_ID} /> : null}
     </>
