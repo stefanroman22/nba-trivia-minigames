@@ -831,7 +831,9 @@ round that is over.
 - **Tic-Tac-Toe always has an x axis and a y axis:** column names on top, team names in a column on the left, a 4-column
   grid, solo, online and in the answer review. Team names never move above or inside their row. Both axes have one look
   (`var(--text)`, bold, 10 to 12 px).
-- **Wordle's keyboard is always below the tiles**, never beside them.
+- **Wordle's keyboard is always below the tiles**, never beside them. The board has as many boxes a row as the word has
+  letters (5 or 6), and one line above the tiles that is always there: `Clue after 3 misses`, the clue, then the player's
+  full name at the end. It never adds or removes a row (Rule 6.2).
 
 They give way in size only, never in layout. Tic-Tac-Toe on a phone: the board takes the card's side padding down to 3 or 4 px, the left
 column is as wide as its widest text, type steps down to 10 px and wraps between words, squares stay at least 44 px high

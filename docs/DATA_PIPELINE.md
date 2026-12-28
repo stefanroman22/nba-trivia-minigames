@@ -10,7 +10,7 @@ in Supabase feeds every game (current and future); games never own their own dat
 | Table | Feeds | Notes |
 |---|---|---|
 | `Team` | Name→Logo | 30 franchises |
-| `Player` | Wordle, All-Players | ~5,100 all-time, from the **live** roster endpoint (fresh after drafts/trades) |
+| `Player` | All-Players | ~5,100 all-time, from the **live** roster endpoint (fresh after drafts/trades) |
 | `PlayoffSeries` | Series-Winner | **full history 1946-47 → present** (912+ series) |
 | `Mvp` | Guess-the-MVP | 1955-56 → present (from `utils/nba_mvps.csv`) |
 | `StartingFiveGame` | Starting-Five | game + winning team's starters |
@@ -211,8 +211,8 @@ design's hosting table).
 - Run the game's validator (table in `docs/team/designs/2026-09-30-expand-question-pools.md`
   "Interfaces") before rebuilding; reject and regenerate on any problem line.
 - Known limits recorded 2026-09-30: connections' validator skips tiles it cannot resolve (fold-aware
-  index + unknown-tile failure is a follow-up); wordle is maxed at 525 under the current rule (+6 with
-  generational-suffix stripping); who-are-ya / imposter / contexto grow only by re-tiering players to
+  index + unknown-tile failure is a follow-up); wordle's answers are the well-known names in
+  `trivia/data_static/wordle_names.json`, written by hand (2026-12-28); who-are-ya / imposter / contexto grow only by re-tiering players to
   fame tier 1-2 in the generated dataset; contexto's 99 secrets vs `NO_REPEAT_DAYS = 365` will exhaust
   ~99 days after the first run.
 

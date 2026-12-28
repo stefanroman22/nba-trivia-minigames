@@ -9,7 +9,6 @@
  *  because a shared link must always point at production. */
 const SHARE_ORIGIN = "https://swishquest.com";
 
-export const WORDLE_WORD_LENGTH = 5;
 const WORDLE_MAX_GUESSES = 5;
 const BAR_SQUARES = 5;
 
@@ -52,20 +51,20 @@ export function shareUrl(game: ShareGame): string {
 }
 
 /** Per-letter grade of one guess: 'correct' (hit), 'present' (near-miss), 'absent' (miss). The Wordle
- *  board and the share grid both use this one grader. */
+ *  board and the share grid both use this one grader. A guess of another length is not graded ("" each). */
 export function gradeGuess(guess: string, solution: string): string[] {
-  const status: string[] = Array(WORDLE_WORD_LENGTH).fill("");
-  if (guess.length !== WORDLE_WORD_LENGTH) return status;
+  const status: string[] = Array(solution.length).fill("");
+  if (guess.length !== solution.length) return status;
   const remaining: Record<string, number> = {};
   for (const ch of solution) remaining[ch] = (remaining[ch] || 0) + 1;
 
-  for (let i = 0; i < WORDLE_WORD_LENGTH; i++) {
+  for (let i = 0; i < solution.length; i++) {
     if (guess[i] === solution[i]) {
       status[i] = "correct";
       remaining[guess[i]]--;
     }
   }
-  for (let i = 0; i < WORDLE_WORD_LENGTH; i++) {
+  for (let i = 0; i < solution.length; i++) {
     if (status[i]) continue;
     const ch = guess[i];
     if (remaining[ch] > 0) {
@@ -91,7 +90,7 @@ export interface WordleShareInput {
 }
 
 export function wordleShareText({ guesses, solution, won, day }: WordleShareInput): string {
-  const played = guesses.filter((g) => g && g.length === WORDLE_WORD_LENGTH);
+  const played = guesses.filter((g) => g && g.length === solution.length);
   const grid = played.map((g) =>
     gradeGuess(g, solution)
       .map((s) => WORDLE_EMOJI[s] ?? "⬛")

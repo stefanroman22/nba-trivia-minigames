@@ -319,7 +319,7 @@ There are **two kinds of data**, handled very differently:
 | Table | What it holds | Feeds game |
 |---|---|---|
 | `trivia_team` | the 30 NBA teams + logos | Name the Club |
-| `trivia_player` | ~5,000 all-time players | Wordle, Starting 5 |
+| `trivia_player` | ~5,000 all-time players | Starting 5 |
 | `trivia_playoffseries` | full playoff history | Series Winner |
 | `trivia_mvp` | MVP per season | Guess the Award Winner |
 | `trivia_startingfivegame` | real games + their starters | Starting 5 |

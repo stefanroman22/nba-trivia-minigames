@@ -66,6 +66,11 @@ test("wordle: exact text of a won game", () => {
   );
 });
 
+test("wordle: a six-letter word has six squares a row", () => {
+  const lines = wordleShareText({ guesses: ["PLANKS", "JORDAN"], solution: "JORDAN", won: true, day: DAY }).split("\n");
+  assert.deepEqual(lines.slice(2, 4), ["⬛⬛🟨🟨⬛⬛", "🟩🟩🟩🟩🟩🟩"]);
+});
+
 test("wordle: a loss prints X/5 and all five rows", () => {
   const guesses = ["BOBBY", "CRANE", "HOOPS", "DUNKS", "TRAYS"];
   const text = wordleShareText({ guesses, solution: "ABBEY", won: false, day: DAY });

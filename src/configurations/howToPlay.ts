@@ -40,10 +40,10 @@ export const HOW_TO_PLAY: Record<string, { example: string; points: string; tip:
   },
   wordle: {
     example:
-      "The answer is a last name of five letters. Say it was TOBEN, a name we made up, and you typed TABLE. T and B turn green because they are in the right place. E lights up as a letter that belongs somewhere else, and A and L go gray.",
+      "The answer is the last name of a well-known player, five or six letters long. The boxes show how many. Say it was TOBEN, a name we made up, and you typed TABLE. T and B turn green because they are in the right place. E lights up as a letter that belongs somewhere else, and A and L go gray.",
     points:
       `On your own you get one word a day. Solving it on the first try pays ${wordlePoints(0, false)} points, then ${wordlePoints(1, false)}, ${wordlePoints(2, false)}, ${wordlePoints(3, false)} and ${wordlePoints(4, false)} for the fifth. Five misses score 0. In an online match the name is random and the scale is smaller: ${wordlePoints(0, true)} points for the first try and ${WORDLE_ONLINE_PER_GUESS} less for each try after it.`,
-    tip: "A guess doesn't have to be a real name. Any five letters are accepted, so use an early try to test common letters. The new daily word comes at midnight, Paris time.",
+    tip: "A guess doesn't have to be a real name. Any letters are accepted, so use an early try to test common ones. After your third miss you get a clue: the player's team and the years he was there. It costs no points. The new daily word comes at midnight, Paris time.",
   },
   "fan-favorites": {
     example:

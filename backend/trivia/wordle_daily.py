@@ -1,28 +1,45 @@
 """Daily word-of-the-day logic for single-player Wordle, and the once-per-day
 play gate every daily solo game shares (Wordle, Contexto).
 
-Multiplayer keeps using `get_wordle` in views.py unchanged — a fresh random
-word per round, same as every other game's round. This module is only for the
-single-player "one play per day" puzzles.
+The words (`candidate_words`) are the well-known players in data_static/wordle_names.json,
+for the daily word and for `get_wordle` in views.py, which deals online rounds a random
+one. The rest of this module is only for the single-player "one play per day" puzzles.
 
 The day boundary is Europe/Paris (CET/CEST) civil midnight, not a fixed UTC
 offset, so the flip stays at real local midnight across the DST change.
 """
 import datetime
+import json
+import os
 import random
+from functools import lru_cache
 from zoneinfo import ZoneInfo
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Q
-from django.db.models.functions import Length
 
-from trivia.models import Player, WordleDailyWord, WordlePlay
-from trivia.utils.text_utils import wordle_word
+from trivia.models import WordleDailyWord, WordlePlay
 
 CET = ZoneInfo("Europe/Paris")
 
-# A repick is skipped once a word has been used within this many days.
-NO_REPEAT_DAYS = 180
+# A word can come back once it was last used more than this many days ago.
+NO_REPEAT_DAYS = 90
+
+# Every word was used inside NO_REPEAT_DAYS (a short list): pick among this many of the
+# words used longest ago, so a repeat is never a recent one.
+OLDEST_POOL = 10
+
+# The answers: `word`, the player it stands for (`name`, `person_id`) and `clue`, their main team
+# and years there. Several players share a surname; name and clue are about this one.
+NAMES_PATH = os.path.join(settings.BASE_DIR, "trivia", "data_static", "wordle_names.json")
+
+# Lengths dealt. The board draws as many boxes as the word has letters.
+WORD_LENGTHS = (5, 6)
+
+# The clue is given after this many wrong guesses; the player's name only once the game is over.
+CLUE_AFTER_MISSES = 3
+MAX_GUESSES = 5  # src/utils/gameScoring.ts WORDLE_MAX_GUESSES
 
 # The solo games played once per Paris day (one WordlePlay row per identity, game and day).
 DAILY_GAMES = ("wordle", "contexto")
@@ -40,31 +57,43 @@ def next_reset_utc(day: datetime.date) -> datetime.datetime:
     return midnight_cet.astimezone(datetime.timezone.utc)
 
 
+@lru_cache(maxsize=1)
+def _names() -> dict[str, dict]:
+    with open(NAMES_PATH, encoding="utf-8") as f:
+        return {row["word"]: row for row in json.load(f)}
+
+
 def candidate_words() -> list[str]:
-    """Every distinct clean 5-letter surname currently in the player table."""
-    seen = set()
-    for last_name in (
-        Player.objects.annotate(ln=Length("last_name")).filter(ln=5).values_list("last_name", flat=True)
-    ):
-        w = wordle_word(last_name)
-        if w:
-            seen.add(w)
-    return sorted(seen)
+    """Every word the daily and the online game can deal, upper case."""
+    return sorted(w for w in _names() if len(w) in WORD_LENGTHS)
+
+
+def clue_for(word: str, guesses: list[str]) -> dict:
+    """What a player who made `guesses` at `word` may know about it: {} at first, `clue` after
+    CLUE_AFTER_MISSES wrong ones, `name` once solved or out of guesses."""
+    row = _names().get(word)
+    if row is None:  # a word stored before this list existed
+        return {}
+    known = {}
+    if sum(g != word for g in guesses) >= CLUE_AFTER_MISSES:
+        known["clue"] = row["clue"]
+    if word in guesses or len(guesses) >= MAX_GUESSES:
+        known["name"] = row["name"]
+    return known
 
 
 def _pick_word() -> str:
     pool = candidate_words()
     if not pool:
         raise ValueError("no wordle words available")
+    last_used = {
+        word.upper(): date
+        for date, word in WordleDailyWord.objects.order_by("date").values_list("date", "word")
+    }
     cutoff = cet_today() - datetime.timedelta(days=NO_REPEAT_DAYS)
-    recent = set(
-        WordleDailyWord.objects.filter(date__gte=cutoff).values_list("word", flat=True)
-    )
-    # One set-difference instead of pick-then-repick-on-collision — same
-    # guarantee (never a word used in the last NO_REPEAT_DAYS days), no retry
-    # loop. Falls back to the full pool in the (practically unreachable, given
-    # 528 candidates vs. a 180-day window) case that it would exhaust the pool.
-    allowed = [w for w in pool if w not in recent] or pool
+    allowed = [w for w in pool if w not in last_used or last_used[w] < cutoff]
+    if not allowed:
+        allowed = sorted(pool, key=last_used.get)[:OLDEST_POOL]
     return random.choice(allowed)
 
 
