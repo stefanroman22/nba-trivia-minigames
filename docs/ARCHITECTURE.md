@@ -244,6 +244,8 @@ Rules: `docs/constraints/AUTH_CONSTRAINTS.md` AUTH-8.
 
 ### "Play with a friend" (private rooms)
 Players can also skip matchmaking and play with a friend:
+- **Send invite link** in the lobby shares `/<game>?room=<code>` on the site's own address (`src/utils/roomInvite.ts`);
+  opening it joins the room, with or without an account.
 - The host presses **Generate code** and gets a **6-digit room code** to share (codes are
   crypto-random, so they can't be guessed in order).
 - The friend presses **Enter code** and types it in. Room size depends on the game: most

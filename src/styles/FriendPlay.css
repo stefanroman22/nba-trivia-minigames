@@ -215,7 +215,7 @@
   .fp-seat-name { font-size: 12.5px; }
 }
 /* Wide, but the card still sits under the game (landscape phones, tablets): two columns. Left the code, its
-   hint, the game and size, then the actions in one row (Start game, Change game, Close room) with the reason
+   hint, the invite link, the game and size, then the actions in one row (Start game, Change game, Close room) with the reason
    under it; right the seats, centred against them. DOM order is untouched, so tabbing still runs top to bottom. */
 @media (min-width: 640px) and (max-width: 1199px) {
   .fp-body--lobby {
@@ -225,11 +225,12 @@
     align-items: center;
   }
   .fp-body--lobby > * { grid-column: 1 / 4; }
-  .fp-body--lobby > .fp-seats { grid-column: 4; grid-row: 1 / span 5; margin-left: 14px; }
+  .fp-body--lobby > .fp-seats { grid-column: 4; grid-row: 1 / span 6; margin-left: 14px; }
+  .fp-body--lobby > .fp-invite { justify-self: center; }
   .fp-body--lobby > .fp-actions--row { display: contents; }
-  .fp-body--lobby > .fp-actions--row > .btn { grid-row: 4; }
-  .fp-body--lobby > .fp-actions--row ~ .fp-start-reason { grid-row: 5; }
-  .fp-body--lobby > .fp-actions--row ~ .btn-ghost { grid-row: 4; grid-column: 3; padding: 0 10px; font-size: 12.5px; }
+  .fp-body--lobby > .fp-actions--row > .btn { grid-row: 5; }
+  .fp-body--lobby > .fp-actions--row ~ .fp-start-reason { grid-row: 6; }
+  .fp-body--lobby > .fp-actions--row ~ .btn-ghost { grid-row: 5; grid-column: 3; padding: 0 10px; font-size: 12.5px; }
   /* A guest has one action, Leave room: under the reason, centred. */
   .fp-body--lobby > .btn-ghost { justify-self: center; }
   .fp-body--lobby > .fp-actions--row ~ .btn-ghost { justify-self: stretch; }

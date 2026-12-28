@@ -7,6 +7,8 @@ import copy from "copy-to-clipboard";
 import { useMultiplayer } from "../../context/MultiplayerContext";
 import { useModal } from "../../context/ModalContext";
 import { roomBounds } from "../../utils/roomSizes";
+import { roomInviteUrl } from "../../utils/roomInvite";
+import { shareResult } from "../../utils/shareResult";
 import { Button } from "../ui";
 import SwapText from "../motion/SwapText";
 import CodeInput from "./CodeInput";
@@ -30,26 +32,30 @@ const swap = {
  * the live lobby (seats, share code, host controls). The host picks the room
  * size and starts the match from the lobby; the match then takes over the stage.
  */
-export default function FriendPlay({ game, blocked = false, collapsed = false, onExpand, onBack, onModeChange }: {
+export default function FriendPlay({ game, blocked = false, collapsed = false, onExpand, onBack, onModeChange, invite = null }: {
   game: Game; blocked?: boolean; onBack?: () => void;
   /** The open room shows as its slim overview (the card's head has the Hide button); `onExpand` opens it again. */
   collapsed?: boolean; onExpand?: () => void;
   /** Told when the card switches between its menu and the code entry (the card's (i) follows it). */
   onModeChange?: (mode: "menu" | "enter") => void;
+  /** The room code of the invite link this page was opened from: the card starts on the code entry, filled in. */
+  invite?: string | null;
 }) {
   const {
     mp, self, guest, guestRefused, createFriendRoom, joinFriendRoom, changeFriendGame, setRoomSize, startRoom, leaveMatch, resetFriendJoinError,
   } = useMultiplayer();
   const { open } = useModal();
 
-  const [mode, setMode] = useState<"menu" | "enter">("menu");
-  const [code, setCode] = useState("");
+  const [mode, setMode] = useState<"menu" | "enter">(invite ? "enter" : "menu");
+  const [code, setCode] = useState(invite ?? "");
   const [copied, setCopied] = useState(false);
   // How many players the host wants, chosen before generating the code; follows the game's bounds.
   const bounds = roomBounds(game.id);
   const [size, setSize] = useState(bounds.min);
   useEffect(() => { setSize((s) => Math.min(bounds.max, Math.max(bounds.min, s))); }, [bounds.min, bounds.max]);
   const copyTimer = useRef<number | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const linkTimer = useRef<number | null>(null);
   const sizeLblId = useId();
   // Back from the code entry leaves with its screen: the menu's own Back takes over the focus it had.
   const refocusBack = useRef(false);
@@ -73,7 +79,7 @@ export default function FriendPlay({ game, blocked = false, collapsed = false, o
     if (mp.phase !== "lobby") setCopied(false);
   }, [mp.phase]);
 
-  useEffect(() => () => { if (copyTimer.current) window.clearTimeout(copyTimer.current); }, []);
+  useEffect(() => () => { if (copyTimer.current) window.clearTimeout(copyTimer.current); if (linkTimer.current) window.clearTimeout(linkTimer.current); }, []);
   useEffect(() => { onModeChange?.(mode); }, [mode, onModeChange]);
 
   const doCopy = () => {
@@ -82,6 +88,15 @@ export default function FriendPlay({ game, blocked = false, collapsed = false, o
     setCopied(true);
     if (copyTimer.current) window.clearTimeout(copyTimer.current);
     copyTimer.current = window.setTimeout(() => setCopied(false), 1800);
+  };
+
+  // The phone's share sheet, else a copy (utils/shareResult.ts). The link alone, so it can also be pasted in a browser.
+  const sendInvite = async () => {
+    if (!lobby) return;
+    if ((await shareResult(roomInviteUrl(lobby.game.urlPath, lobby.code))) !== "copied") return;
+    setLinkCopied(true);
+    if (linkTimer.current) window.clearTimeout(linkTimer.current);
+    linkTimer.current = window.setTimeout(() => setLinkCopied(false), 1800);
   };
 
   const submitCode = (v?: string) => {
@@ -174,6 +189,10 @@ export default function FriendPlay({ game, blocked = false, collapsed = false, o
             {copied ? "Copied." : shareHint}
           </SwapText>
         </p>
+
+        <Button className="fp-invite" variant="secondary" size="sm" disabled={empties === 0} onClick={() => void sendInvite()}>
+          <SwapText reserveWidth={["Send invite link", "Link copied"]}>{linkCopied ? "Link copied" : "Send invite link"}</SwapText>
+        </Button>
 
         <div className="fp-seats">
           <AnimatePresence initial={false} mode="popLayout">

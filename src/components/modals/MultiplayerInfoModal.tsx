@@ -24,7 +24,7 @@ const SECTIONS = {
     title: "Generate a code",
     points: [
       "You're the host. Pick how many players the room is for (2 to 4, within what the game allows).",
-      "Share the 6-digit code with your friends; each of them enters it to take a seat.",
+      "Send your friends the invite link, or the 6-digit code to type; either gives them a seat.",
       "You start the game once everyone is in. Private rooms don't add points to profiles.",
     ],
   },

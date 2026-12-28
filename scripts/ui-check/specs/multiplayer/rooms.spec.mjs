@@ -289,3 +289,37 @@ test('[MP-ROOM-03] game picker: the host changes the game, both see the new game
   await shotBoth(pair, 'closed');
   await finishBoth(pair);
 });
+
+test('[MP-ROOM-06] invite link: the host sends it, the friend who opens it is seated with no code to type; the address ends clean; a link to a closed room says so', async ({ mp }) => {
+  test.setTimeout(180_000);
+  const pair = await openPair(mp, SW.path);
+  const { host, joiner } = pair;
+  const code = await createRoom(host);
+  await host.page.evaluate(() => {
+    delete Navigator.prototype.share;
+    navigator.clipboard.writeText = async (t) => { window.__uicInvite = String(t); };
+  });
+  const invite = host.page.locator('aside.game-aside .fp-invite');
+  await invite.click();
+  await expect(invite).toHaveText(/Link copied/);
+  const link = await host.page.evaluate(() => window.__uicInvite);
+  expect(link).toBe(`${new URL(host.page.url()).origin}${SW.path}?room=${code}`);
+
+  const open = () => joiner.audit.goto(link.replace(new URL(link).origin, ''), { waitFor: 'aside.game-aside' });
+  await open();
+  await waitState(joiner, 'lobby');
+  await both(pair, (p) => expect(L(p.page, 'multiplayer.seats')).toHaveCount(2));
+  expect(await lobbyCode(joiner)).toBe(code);
+  expect(new URL(joiner.page.url()).search).toBe('');
+  await expect(invite).toBeDisabled(); // two seats, both taken
+  await layoutBoth(pair);
+  await shotBoth(pair, 'joined-by-link');
+
+  await joiner.page.getByRole('button', { name: 'Leave room' }).click();
+  await host.page.getByRole('button', { name: 'Close room' }).click();
+  await both(pair, (p) => waitState(p, ['friend-menu', 'idle']));
+  await open();
+  await expect(L(joiner.page, 'multiplayer.joinError')).toHaveText('No room found for that code.', { timeout: 10_000 });
+  await joiner.audit.shot('closed-room');
+  await finishBoth(pair);
+});
