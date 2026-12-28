@@ -1,4 +1,5 @@
 import { Button } from "./ui";
+import { focusResult } from "../utils/keyboardFocus";
 import DailyStreakLine from "./DailyStreakLine";
 import RankUpLine from "./RankUpLine";
 import AnimatedNumber from "./motion/AnimatedNumber";
@@ -54,7 +55,7 @@ export function ScoreLine({ score, label, outOf, won }: ScoreLineProps) {
 export function ScoreActions({ onPlayAgain, onClose, onShare, shareLabel = SHARE_LABEL }: ScoreActionsProps) {
   if (!onPlayAgain && !onClose && !onShare) return null;
   return (
-    <div className="scorepanel-actions">
+    <div className="scorepanel-actions" ref={focusResult}>
       {onShare && (
         // Beside Play again it is neutral like Close game, so the row keeps one orange button; alone with
         // Close game (the daily Wordle / Contexto) it stays the primary action.

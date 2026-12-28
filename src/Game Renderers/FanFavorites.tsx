@@ -345,7 +345,7 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
               size="md"
               aria-label="Confirm guess"
               onClick={handleGuessSubmit}
-              disabled={finished || guess.trim() === ""}
+              softDisabled={finished || guess.trim() === ""}
             >
               Confirm
             </Button>

@@ -51,6 +51,7 @@ export interface ContextoProps {
   resumeGuesses?: string[];
   turn?: unknown;
   onTurnAction?: (a: unknown) => void;
+  multiplayer?: boolean;
 }
 
 /** Row/bar color bucket (also the answer review's rows). */
@@ -79,7 +80,7 @@ interface GuessEntry {
   elapsed_ms: number;
 }
 
-export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGuesses }: ContextoProps) {
+export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGuesses, multiplayer }: ContextoProps) {
   // The round IS the question, however it arrived (fetched solo, dealt online).
   const question = gameInfo[0] as ContextoQuestion | undefined;
 
@@ -256,9 +257,8 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
             }
           : undefined,
       });
-    // Solo only (the shell passes onClose; an online match does not): online, leaving
-    // the match or the host's restart must not submit a round that is gone.
-    pendingEndRef.current = onClose ? end : null;
+    // Solo only: online, leaving the match or the host's restart must not submit a round that is gone.
+    pendingEndRef.current = multiplayer ? null : end;
     setBottomPhase("loader");
     later(() => {
       pendingEndRef.current = null;
@@ -468,7 +468,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
                   size="md"
                   aria-label="Confirm guess"
                   onClick={() => handleGuess(guess)}
-                  disabled={won || gaveUp || guess.trim() === ""}
+                  softDisabled={won || gaveUp || guess.trim() === ""}
                 >
                   Confirm
                 </Button>
@@ -490,7 +490,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
                 type="button"
                 className="cx-giveup"
                 onClick={handleGiveUp}
-                disabled={won || gaveUp}
+                aria-disabled={won || gaveUp || undefined}
               >
                 Give up
               </button>

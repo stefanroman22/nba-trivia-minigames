@@ -130,6 +130,13 @@ differently from the autocomplete list, so `canonical_lineup_names()` pulls
 those to the `all-players` spelling. Both run in `build_pools_from_db`,
 `refresh_game_data` and the `/trivia/starting-five/` view, so a re-synced feed
 is re-cleaned automatically; the store keeps the raw rows either way.
+Rows of the first import carry positions in a fixed order (F, F, G, G, C) that do not match the players;
+`validate_pool` rejects them, and `manage.py starting_five_positions` (dry run by default) re-reads each of
+those games from its box score.
+
+**Series Winner leaves out the 1953-54 round robin** (`PlayoffSeries.round_robin()`: the loser lost another
+series in the same postseason; the stored label is not reliable). Those four rows are meetings in a three-team
+group, not series. The table keeps them; every pool and endpoint excludes them.
 
 **Question index levels (`bands`).** A question game's index (`publish_game_data_v3`,
 `trivia/data_pipeline/publish_v3.py`; also the `maintain_questions` snapshot) may carry an optional
