@@ -102,6 +102,8 @@ interface RenderGameArgs {
    *  resumed run starts from. */
   day?: string;
   dailyGuesses?: string[];
+  /** A friend's shared round (Series Winner): how many the friend got right, shown beside the player's score. */
+  friendHits?: number;
   /** Shown only if the board mounts before its code chunk is in: the caller's own loader (the shell's
    *  loading-phase loader solo, OnlineMatch's online), so the wait looks like the loading it follows. */
   fallback?: ReactNode;
@@ -120,6 +122,7 @@ export const renderGame = ({
   multiplayer,
   day,
   dailyGuesses,
+  friendHits,
   fallback,
 }: RenderGameArgs) => {
   switch (gameId) {
@@ -134,6 +137,7 @@ export const renderGame = ({
           onPlayAgain={onPlayAgain}
           onClose={onClose}
           onFirstPick={onFirstPick}
+          friendHits={friendHits}
         />
       );
 

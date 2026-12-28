@@ -310,6 +310,13 @@
 .scorepanel-num { position: relative; display: inline-block; }
 .scorepanel-num::before { content: attr(data-final); visibility: hidden; }
 .scorepanel-num-live { position: absolute; inset: 0; text-align: right; }
+/* A friend's shared round: both scores in two equal halves, so the gap between them is the centre line (Rule 4.7). */
+.scorepanel-verdict { font-size: 15px; line-height: 20px; font-weight: 600; color: var(--text); text-align: center; }
+.scorepanel-duel { display: grid; grid-template-columns: 1fr 1fr; width: 100%; max-width: 320px; }
+.scorepanel-duel > div { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.scorepanel-duel > div + div { border-left: 1px solid var(--line2); }
+.scorepanel-duel > div + div .scorepanel-pts { color: var(--text); }
+.scorepanel-note { font-size: 13px; line-height: 18px; color: var(--muted); text-align: center; }
 .scorepanel-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 100%; }
 @media (pointer: coarse) { .scorepanel-actions > .btn { height: 44px; } }
 /* Share result · Play again · Close game (owner, 2026-12-25): two equal side columns keep Play again on the centre line

@@ -74,6 +74,14 @@ export function ScoreActions({ onPlayAgain, onClose, onShare, shareLabel = SHARE
 export interface ScorePanelProps extends ScoreLineProps, ScoreActionsProps {
   /** Solo daily run (Wordle / Contexto): one "N days in a row" line under the score. */
   streak?: boolean;
+  /** A friend's shared round: the friend's points, beside the player's own. Such a round adds no points, and says so. */
+  friendScore?: number;
+}
+
+/** Who did better on a friend's round. */
+function friendVerdict(score: number, friendScore: number): string {
+  if (score === friendScore) return "It's a tie with your friend.";
+  return score > friendScore ? "You beat your friend!" : "Your friend did better this time.";
 }
 
 /**
@@ -82,10 +90,19 @@ export interface ScorePanelProps extends ScoreLineProps, ScoreActionsProps {
  * a game that puts its result at the top of the frame renders the two halves in
  * different slots (Career Path), with `RankUpLine` under the score.
  */
-export default function ScorePanel({ score, label, outOf, won, onPlayAgain, onClose, onShare, shareLabel, streak }: ScorePanelProps) {
+export default function ScorePanel({ score, label, outOf, won, onPlayAgain, onClose, onShare, shareLabel, streak, friendScore }: ScorePanelProps) {
   return (
     <div className="scorepanel">
-      <ScoreLine score={score} label={label} outOf={outOf} won={won} />
+      {friendScore == null ? <ScoreLine score={score} label={label} outOf={outOf} won={won} /> : (
+        <>
+          <p className="scorepanel-verdict">{friendVerdict(score, friendScore)}</p>
+          <div className="scorepanel-duel">
+            <div><span className="scorepanel-label">You</span><ScoreLine score={score} outOf={outOf} /></div>
+            <div><span className="scorepanel-label">Friend</span><ScoreLine score={friendScore} outOf={outOf} /></div>
+          </div>
+          <p className="scorepanel-note">A friend's round adds no points to your total.</p>
+        </>
+      )}
       <RankUpLine />
       {/* Only a scoring play counts towards the streak, so only then can a new count still arrive. */}
       {streak && <DailyStreakLine reserve={score > 0} />}

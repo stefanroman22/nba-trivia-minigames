@@ -413,13 +413,16 @@ def log_session(request):
 
     A game with levels may send `difficulty` (easy | medium | hard); it is stored on the GameSession
     (awarding.normalise_difficulty), anything else as "", and it never changes the points.
+
+    Mode `challenge` is a round opened from a friend's shared result (src/utils/friendRound.ts). It can be
+    replayed knowing the answers, so it is logged and never credited.
     """
     body = request.data or {}
     game = str(body.get('game', ''))[:40]
     if not game:
         return JsonResponse({'error': 'game is required'}, status=400)
     mode = str(body.get('mode', 'single'))
-    mode = mode if mode in ('single', 'match', 'friend') else 'single'
+    mode = mode if mode in ('single', 'match', 'friend', 'challenge') else 'single'
     difficulty = awarding.normalise_difficulty(body.get('difficulty'))
     credited = game in _CREDITED_GAMES
     # Clamped to the game's own ceiling (awarding.GAME_MAX_POINTS), so a forged submission is worth at
@@ -433,7 +436,7 @@ def log_session(request):
     user = request.user if request.user.is_authenticated else None
 
     # Online results are credited by the relay (multiplayer_result), never by the browser (AUTH-7),
-    # and guests have no account to credit: both are logged and awarded nothing.
+    # guests have no account to credit, and a friend's round pays nothing: all are logged and awarded nothing.
     # An unknown or hidden game id is not a play a browser can have finished, so it is logged with
     # score 0 and credited nothing.
     if user is None or mode != 'single' or not credited:

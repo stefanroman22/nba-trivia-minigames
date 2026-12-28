@@ -209,6 +209,11 @@ Easy / Medium / Hard switch (`src/components/DifficultySwitch.tsx`, state in
   (`levelPoints` in `src/utils/gameScoring.ts`);
 - picking a level moves nothing else on the idle screen.
 
+**A friend's round.** A shared Series Winner result links to the round it came from (`src/utils/friendRound.ts`). Until
+that round is finished, the idle screen says how the friend did where the switch would be (the round has its level) and
+the points chip reads `no points`; the end shows both scores (`friendScore` on `ScorePanel`). The play is logged as mode
+`challenge`, which pays nothing. A pilot: no other game gets it before the owner has seen it.
+
 A new game only adds `difficulties` to its entry; it never adds idle markup or its own switch.
 
 **Why:** the idle screen is the same promise for every game; a fork drifts.
