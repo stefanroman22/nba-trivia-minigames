@@ -1,0 +1,42 @@
+# Swish Quest video style
+
+Every Swish Quest video follows this page (owner, 2026-12-28). It adds the brand to the shared guide, which is kept outside this
+repository so other projects use it too:
+
+- `C:\Users\stefa\.agents\skills\hyperframes` on the owner's PC: how to plan, animate, check and render (HyperFrames, HTML to video).
+- `C:\Users\stefa\.agents\skills\owner-video-rules`: the owner's own rules for all videos. They win over the guide.
+
+A cloud session without his PC asks to connect it, or installs the public guide with `npx hyperframes skills`.
+
+## Steps
+1. Read both folders and this page.
+2. Agree with the owner what appears in the video.
+3. Show a still of every frame, made from the real app. He approves each one.
+4. Animate only after every frame is approved.
+5. A second agent reviews the video against the guide and this page before he sees it.
+6. He approves the video. Publishing needs his separate yes.
+7. Feedback that helps any video goes in `owner-video-rules`; feedback about Swish Quest goes here.
+
+## Format
+- 1080 by 1920, 30 frames a second, 15 to 30 seconds.
+- Headline and the part of the screen that matters stay between 168 and 1330 px from the top: the apps cover the rest.
+- Frame 0 is the cover: a question already on screen, never black, never only the logo.
+
+## Look (values from `docs/STYLE_GUIDE.md`, loaded with `brand.css`)
+- Ground: `--bg` with the site's orange glow from the top and its dot pattern.
+- Headline: Russo One, 104px, left, top at 186px, at most two lines, no full stop at the end. One part of it in `--brand`.
+- Screens: the real component from the app, about 980px wide, 44px corners. Never redrawn.
+- Orange is the only accent. Green only for a right answer, red only for a wrong one.
+- End card: logo, "Swish Quest", one line, the address on an orange button. The logo appears nowhere else except inside the app.
+
+## Motion (proposal, checked with the first video)
+- Parts arrive on a long soft landing, 0.45 to 0.7 seconds, one after another, 40 to 80 milliseconds apart.
+- Camera moves ease in and out, 0.5 to 0.8 seconds. Nothing bounces except a right answer.
+- Headlines come in word by word and then stand still.
+- Every scene grows out of something on screen: a square, a tile or a button becomes the next scene. No slideshow cuts.
+
+## Content
+- Questions and answers come from the game data and are checked.
+- No player photos and no club logos, not even altered ones: names and our own team badges only.
+- No survey numbers from Fan Favorites as if they were a real poll.
+- Only claims that are true on the live site that day.

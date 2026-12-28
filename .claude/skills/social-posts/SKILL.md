@@ -5,8 +5,9 @@ description: Make, check and queue one week of Swish Quest social posts (TikTok,
 
 # Social posts
 
-**On hold (owner, 2026-12-28).** Images only for now, no videos, and the style of the posts is agreed with Stefan first. The styles to
-reuse are in `docs/marketing/brand/`. Do not make a week of posts before that style is written there.
+**Videos (owner, 2026-12-28).** Every video follows `docs/marketing/brand/VIDEO_STYLE.md` and its steps: the owner approves a
+still of every frame before anything is animated. The quick quiz clips of `scripts/marketing/social/` are on hold until the
+launch video is approved: do not make a week of them.
 
 One week = 4 quiz videos (the same file on TikTok and Instagram) and 1 LinkedIn text post. Stefan approves every
 week before anything is published. The repository is public: no player numbers, account metrics, tokens or drafts in it.

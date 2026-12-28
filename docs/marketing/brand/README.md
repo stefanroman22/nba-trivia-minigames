@@ -5,4 +5,4 @@ the app and follows it when it changes. What each style is for: `docs/STYLE_GUID
 
 `style-sheet.html` shows them all on one page. Open it in a browser from this folder; no server is needed.
 
-The style of the posts themselves (sizes, layouts, templates) is not decided yet and will live in this folder.
+`VIDEO_STYLE.md` is the style and the steps of every video. The style of image posts is not decided yet and will live here too.

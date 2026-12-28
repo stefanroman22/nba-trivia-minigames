@@ -146,6 +146,7 @@ common way a new or edited game ends up inconsistent with the rest of the app.
 | `docs/GAME_DESIGN_CONSTRAINTS.md` | building or reviewing any game's UI (see above — mandatory) |
 | `docs/constraints/UI_SHELL_CONSTRAINTS.md` | changing anything players see outside a game: pages, header, footer, windows, notices, forms, wording (UI-38 to UI-46: what may be on a screen at all) |
 | `docs/STYLE_GUIDE.md` | choosing a colour, font, size, spacing or corner, in the app or in a marketing image |
+| `docs/marketing/brand/VIDEO_STYLE.md` | making any Swish Quest video: the shared video guide, the brand on top, and the steps (the owner approves a still of every frame before it is animated) |
 | `docs/ARCHITECTURE.md` | changing how the frontend/backend/multiplayer/DB talk to each other |
 | `docs/DATA_PIPELINE.md` | touching `trivia/data_pipeline/`, adding a data source, or changing how pools are built |
 | `docs/DEPLOYMENT.md` | changing env vars, hosting config, or anything that affects production |
