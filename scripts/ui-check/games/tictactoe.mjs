@@ -1,7 +1,7 @@
 // Adapter: NBA Tic-Tac-Toe, solo (src/Game Renderers/TicTacToe.tsx). A 3×3 board with team rows × criteria columns:
-// pick a cell, name a player who fits both its row and its column. 30 points per cell plus a 30 board-clear bonus
-// (300 for the board), each player usable once, a 180 s clock. Right → `Correct! +30` (the ninth cell `Correct! +60`: it
-// also pays the bonus), a player who does not fit → `Not a fit here` (bad; `Already tried` when named again there, not driven),
+// pick a cell, name a player who fits both its row and its column. A cell pays by the level (TTT_POINTS;
+// the suite plays the default, Medium) and a full board one cell extra, each player usable once, a 180 s clock. Right →
+// `Correct! +N` (the ninth cell twice that: it also pays the extra), a player who does not fit → `Not a fit here` (bad; `Already tried` when named again there, not driven),
 // an unknown name → `Player not found` (muted), a player already on the board → `Already found` (muted). Nothing costs a
 // life: the game ends on a full board or when the clock hits 0 (no message, Rule 6.3). Ends in place with NO loader: the
 // final board stays (unsolved cells are revealed one by one), the status row keeps `FILLED n/9`, the clock and the score,
@@ -17,14 +17,14 @@
 // fit here"), a synthetic name ("Player not found"), a solved player in another cell whose name claims only him
 // ("Already found"): all guaranteed by the data, never guessed.
 import { L } from '../lib/pagemap.mjs';
+import { TTT_CELLS, TTT_POINTS, tttScore } from '../../../src/utils/gameScoring.ts';
 import { answerFrom, capNames, fiberRound, lookupIds, noTruth, shellIsOver, syntheticNames, typeAndConfirm } from './helpers.mjs';
 
-const CELL_POINTS = 30;
-const CLEAR_BONUS = 30;
+const CELL_POINTS = TTT_POINTS.medium;
 /** What each kind of turn shows (src/constants/messages.ts FEEDBACK) and its colour token. */
 const COPY = {
-  right: ['Correct! +30', 'good'],
-  last: [`Correct! +${CELL_POINTS + CLEAR_BONUS}`, 'good'],
+  right: [`Correct! +${CELL_POINTS}`, 'good'],
+  last: [`Correct! +${tttScore(TTT_CELLS, CELL_POINTS) - tttScore(TTT_CELLS - 1, CELL_POINTS)}`, 'good'],
   fit: ['Not a fit here', 'bad'],
   index: ['Player not found', 'muted'],
   used: ['Already found', 'muted'],
@@ -107,10 +107,10 @@ export default {
     },
   },
   scenarios: {
-    perfect: true, // nine valid players, one per cell → 300, "Board cleared!" on the score line
+    perfect: true, // nine valid players, one per cell, "Board cleared!" on the score line
     wrong: 'a wrong name costs nothing and nothing else can lose: the game ends only on a full board or the clock, so misses are driven inside `timeout` (a miss of each kind) and `partial`',
-    partial: true, // two misses ("Not a fit here", "Player not found"), then the whole board → 300
-    timeout: true, // two cells solved, one miss of each kind, then the clock runs out (page.clock) → 60
+    partial: true, // two misses ("Not a fit here", "Player not found"), then the whole board
+    timeout: true, // two cells solved, one miss of each kind, then the clock runs out (page.clock) with two cells
     giveup: 'Tic-Tac-Toe has no give-up control (only Close game, which abandons without an end state)',
     'daily-lock': 'not a daily game (any number of plays per day)',
   },
@@ -121,8 +121,7 @@ export default {
   },
 
   expectedScore(turns) {
-    const right = turns.filter((t) => t.correct).length;
-    return right * CELL_POINTS + (right === 9 ? CLEAR_BONUS : 0);
+    return tttScore(turns.filter((t) => t.correct).length, CELL_POINTS);
   },
 
   async answer(page, ctx, { correct }) {

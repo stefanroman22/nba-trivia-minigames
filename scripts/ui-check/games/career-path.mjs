@@ -12,6 +12,7 @@
 // does not match to this player (name or alias); never repeated. `partial` never spends the last guess: when the
 // plan asks for a miss with one guess left, the adapter answers right instead (and says so in the turn result),
 // which also covers a one-stint player.
+import { careerPathScore } from '../../../src/utils/gameScoring.ts';
 import { L } from '../lib/pagemap.mjs';
 import { answerFrom, capNames, capQuestions, fiberRound, nextTurn, normAnswer, shellIsOver, typeAndConfirm } from './helpers.mjs';
 
@@ -57,7 +58,7 @@ export default {
 
   expectedScore(turns, ctx) {
     const won = turns.some((t) => t.correct);
-    return won ? Math.max(40, 200 - 40 * turns.filter((t) => !t.correct).length) : 0;
+    return won ? careerPathScore(turns.filter((t) => !t.correct).length) : 0;
   },
 
   async answer(page, ctx, { correct }) {
@@ -99,7 +100,7 @@ export default {
       if (guess == null) throw new Error('career-path: no guaranteed-wrong name available (no captured autocomplete list)');
       st.tried.add(normAnswer(guess));
     }
-    const points = right ? Math.max(40, 200 - 40 * st.wrong) : null;
+    const points = right ? careerPathScore(st.wrong) : null;
     if (!right) st.wrong++;
     await typeAndConfirm(page, guess, { confirm: L(page, 'games.confirmGuess') });
     const next = await nextTurn(page, keyOf, st.key, shellIsOver);

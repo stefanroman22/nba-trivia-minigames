@@ -11,6 +11,7 @@
 import { expect } from '@playwright/test';
 import { fiberReader } from './fiber.mjs';
 import { L } from './pagemap.mjs';
+import { TTT_ONLINE } from '../../../src/utils/gameScoring.ts';
 import { checkTurns, expectedScore, newCtx, planFor, playTurns, waitOver } from './game-driver.mjs';
 import { framePool } from './mp-pool.mjs';
 import { STAGE_BOX, checkWaiting, demoteMpLoaf, sleep, waitState } from './mp.mjs';
@@ -131,7 +132,7 @@ export async function playBoth(pair, adapter, { host = 'perfect', joiner = lossS
 }
 
 /** The relay's Tic-Tac-Toe duel scores (multiplayer_server/src/turnGames.js TTT_WIN_SCORE / TTT_LOSS_SCORE / TTT_DRAW_SCORE). */
-export const TTT_SCORES = { win: 300, loss: 45, draw: 180 };
+export const TTT_SCORES = TTT_ONLINE;
 export const TTT_TURN_MS = 25_000;
 
 /**

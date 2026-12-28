@@ -90,7 +90,10 @@ test("the page carries the questions safely and never a level", () => {
 test("games are read from GameUtils with their points and levels", async () => {
   const games = await gamesWithContext();
   const ttt = games.find((g) => g.id === "tictactoe");
-  assert.equal(ttt.maxPoints, 300);
+  const { SERIES_POINTS, TTT_CELLS, TTT_POINTS, tttScore } = await src("utils/gameScoring.ts");
+  assert.equal(ttt.maxPoints, tttScore(TTT_CELLS, TTT_POINTS.hard));
   assert.deepEqual(ttt.difficulties.map((d) => d.key), LEVELS);
-  assert.deepEqual(games.find((g) => g.id === "series-winner").difficulties.map((d) => d.points), [10, 20, 40]);
+  for (const [id, points] of [["tictactoe", TTT_POINTS], ["series-winner", SERIES_POINTS]]) {
+    assert.deepEqual(games.find((g) => g.id === id).difficulties.map((d) => d.points), Object.values(points));
+  }
 });

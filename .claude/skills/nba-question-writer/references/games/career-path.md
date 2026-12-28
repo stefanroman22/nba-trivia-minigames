@@ -1,5 +1,7 @@
 # Career Path (`career-path`)
 
+**Points:** 200, minus 40 per wrong guess, at least 40 when solved.
+
 The player sees one mystery player's career as cards, one per team stint (franchise, years, games, points
 per game), the draft line on the last card, and types who it is.
 
