@@ -1,0 +1,80 @@
+{
+  "id": "testers-20261228T1139Z",
+  "division": "testers",
+  "name": "smoke-daily",
+  "startedAt": "2026-12-28T11:39:50.301Z",
+  "finishedAt": "2026-12-28T12:12:22.566Z",
+  "status": "ok",
+  "summary": "The daily smoke test found 12 failing checks.",
+  "counts": {
+    "failing": 12,
+    "filed": 0,
+    "known": 0,
+    "passingAgain": 0
+  },
+  "items": [
+    {
+      "title": "AC-PROFILE-01",
+      "result": "failed",
+      "ref": ""
+    },
+    {
+      "title": "GM-career-path-perfect",
+      "result": "failed",
+      "ref": ""
+    },
+    {
+      "title": "GM-contexto-perfect",
+      "result": "failed",
+      "ref": ""
+    },
+    {
+      "title": "GM-fan-favorites-perfect",
+      "result": "failed",
+      "ref": ""
+    },
+    {
+      "title": "GM-guess-mvps-perfect",
+      "result": "failed",
+      "ref": ""
+    },
+    {
+      "title": "GM-name-logo-perfect",
+      "result": "failed",
+      "ref": ""
+    },
+    {
+      "title": "GM-series-winner-perfect",
+      "result": "failed",
+      "ref": ""
+    },
+    {
+      "title": "GM-starting-five-perfect",
+      "result": "failed",
+      "ref": ""
+    },
+    {
+      "title": "GM-tictactoe-perfect",
+      "result": "failed",
+      "ref": ""
+    },
+    {
+      "title": "GM-who-are-ya-perfect",
+      "result": "failed",
+      "ref": ""
+    },
+    {
+      "title": "GM-wordle-perfect",
+      "result": "failed",
+      "ref": ""
+    },
+    {
+      "title": "MP-RESULT-01",
+      "result": "failed",
+      "ref": ""
+    }
+  ],
+  "needsOwner": 0,
+  "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/52287128227",
+  "notes": []
+}
