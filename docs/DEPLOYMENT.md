@@ -445,7 +445,7 @@ Design background: `docs/superpowers/specs/2026-08-29-three-environment-strategy
 | | Frontend | Backend | Socket | Database |
 |---|---|---|---|---|
 | **local** | Next `:5173` | local `:8000`, else **prod fallback** | **always local `:4000`** (started by `npm run dev`; never the deployed one) | sqlite (default) or local Postgres |
-| **dev** (the test site, [TEST_SITE.md](TEST_SITE.md)) | `https://dev.swishquest.com` (the dev-branch Vercel URL serves the same build, but a login does not survive a reload there) | `https://api-dev.swishquest.com/api` (project `backend-test`) | none: the production socket refuses this address | schema `swish_test`, made-up players only |
+| **dev** (the test site, [TEST_SITE.md](TEST_SITE.md)) | `https://dev.swishquest.com` (the dev-branch Vercel URL serves the same build, but a login does not survive a reload there) | `https://api-dev.swishquest.com/api` (project `backend-test`) | its own free Vercel project `relay-test` (limits: [TEST_SITE.md](TEST_SITE.md)); never the production socket | schema `swish_test`, made-up players only |
 | **production** | `https://swishquest.com` (the old `nba-minigames.vercel.app` 301-redirects here) | `https://backend-kappa-one-42.vercel.app/api` | production socket | production Supabase |
 
 Since 2026-12-26 `dev` has its own backend and database and never touches real accounts. It costs nothing extra.
