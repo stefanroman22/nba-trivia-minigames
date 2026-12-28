@@ -9,7 +9,8 @@
 // ------------
 // Players are keyed by a STABLE identity (`uid`, the account's permanent public
 // id as Django's /api/me/ reports it for the socket's access token — see
-// identity.js; never the client's own claim) rather than by socket.id, because
+// identity.js; never the client's own claim; a guest's is derived from the secret
+// key their browser holds, see guests.js) rather than by socket.id, because
 // socket ids change on every reconnect. Keying by uid is what makes the robustness features possible:
 //
 //   • Reconnect / resume  — a dropped player keeps their seat for GRACE_MS; when
@@ -50,6 +51,7 @@ const turnGames = require("./turnGames");
 const questions = require("./questions");
 const gameData = require("./gameData");
 const identity = require("./identity");
+const guests = require("./guests");
 
 // Which browser origins may use this server. Production must name them explicitly and
 // should never list localhost: that is what keeps a developer's local site off the
@@ -79,6 +81,13 @@ const LOBBY_GRACE_MS = Number(process.env.LOBBY_GRACE_MS) || 5 * 60000;
 const JOIN_WINDOW_MS = 10000;      // join-attempt rate limit window…
 const JOIN_MAX_TRIES = 8;          // …and how many tries a socket gets per window (anti brute-force)
 const CODE_ALLOC_TRIES = 8;        // bounded retries against the 900k active-code space
+// Guests cost nothing to make, so they are also limited per network address. Generous: a school or a
+// mobile carrier puts many people behind one address.
+const GUEST_JOIN_MAX_TRIES = 24;   // room codes tried per address per JOIN_WINDOW_MS
+const GUEST_LIVE_PER_ADDRESS = Number(process.env.GUEST_LIVE_PER_ADDRESS) || 60; // guests online at once per address…
+const GUEST_LIVE_MAX = 5000;       // …and in total (memory)
+const GUEST_NAME_WINDOW_MS = 10 * 60000; // name checks (each a Django call) per address: window…
+const GUEST_NAME_MAX_TRIES = 60;   // …and how many
 const IDENTIFY_WINDOW_MS = 10000;  // identify rate limit window…
 const IDENTIFY_MAX_TRIES = 6;      // …each identify with a new token costs a Django round trip
 const EVENT_WINDOW_MS = 1000;      // per-socket flood guard: at most EVENT_MAX events…
@@ -149,7 +158,7 @@ const io = new Server(server, {
   },
 });
 
-// uid -> { socketId, user, roomCode }
+// uid -> { socketId, user, roomCode, address }
 const players = new Map();
 // roomCode -> Room (see makeRoom)
 const rooms = new Map();
@@ -249,12 +258,13 @@ const photoVersionOf = (user) =>
 
 /** Wire view of a player. Every player shows their real name, photo and permanent id to everyone,
  *  strangers in a random match included (owner decision 2026-10-19 ended the teen masking);
- *  `masked` stays on the wire, always false, for clients that still read it. */
+ *  `masked` stays on the wire, true only for a guest, for clients that still read it. */
 const publicUser = (user) => {
   if (!user) return { id: null, masked: false, username: "Player" };
   return {
-    id: user.id ?? null,       // permanent public id (#K7F3QD)
-    masked: false,
+    id: user.id ?? null,       // permanent public id (#K7F3QD), or a guest's uid (guests.js)
+    ...(user.guest ? { guest: true } : {}),
+    masked: Boolean(user.guest), // a client from before guest play then shows no "#guest-…" on the match cards
     username: user.username,
     photo_version: photoVersionOf(user),   // never the image: clients load /api/users/<id>/photo/?v=N
     rank: user.rank,
@@ -436,14 +446,22 @@ function standingsFor(room, viewerUid) {
 // and the scores are this room's own (already clamped in submitScore / set by turnGames). Each player
 // is credited once per round. Unset secret (local dev): online play awards nothing. Each player's
 // receipt row (awarded, points, rank, rank_up, progress, streak, …) is forwarded as-is in pointsAwarded.
+// A guest has no account to credit. An account playing a guest on its own network is not credited either:
+// a private window is all it takes to be your own opponent (it is told why: pointsWithheld).
 const API_BASE_URL = process.env.API_BASE_URL || "http://localhost:8000";
 const RELAY_KEY = process.env.MULTIPLAYER_SHARED_SECRET || "";
 
 function creditRoom(room) {
   if (!RELAY_KEY || room.type === "friend") return null;
-  const uids = room.members.filter((uid) => room.scores[uid] != null && !room.credited.has(uid));
+  const done = room.members.filter((uid) => room.scores[uid] != null && !room.credited.has(uid) && !guests.isGuestUid(uid));
+  done.forEach((uid) => room.credited.add(uid));
+  const addressOf = (uid) => players.get(uid)?.address;
+  const uids = done.filter((uid) => {
+    const own = othersOf(room, uid).some((m) => guests.isGuestUid(m) && addressOf(m) && addressOf(m) === addressOf(uid));
+    if (own && room.scores[uid] > 0) toUid(uid, "pointsWithheld", { message: "No points this time: your opponent is a guest on your own network." });
+    return !own;
+  });
   if (uids.length === 0) return null;
-  uids.forEach((uid) => room.credited.add(uid));
   const results = uids
     .map((uid) => ({ public_id: uid, score: room.scores[uid], duration_ms: room.times[uid] ?? 0 }));
   return fetch(`${API_BASE_URL}/trivia/multiplayer-result/`, {
@@ -796,16 +814,59 @@ function overLimit(map, key, windowMs, max) {
 // Join attempts per player (not per socket: reconnecting used to reset the count), so room
 // codes can't be brute-forced. Stale windows are pruned by the sweep below.
 const joinWindows = new Map();
-const joinThrottled = (uid) => overLimit(joinWindows, uid, JOIN_WINDOW_MS, JOIN_MAX_TRIES);
+// A guest can make a new uid for free, so guests also share a count per address.
+const joinThrottled = (uid) => overLimit(joinWindows, uid, JOIN_WINDOW_MS, JOIN_MAX_TRIES)
+  || (guests.isGuestUid(uid) && overLimit(joinWindows, `address:${players.get(uid)?.address}`, JOIN_WINDOW_MS, GUEST_JOIN_MAX_TRIES));
+const nameWindows = new Map(); // address -> guest name checks (guests.checkName)
 setInterval(() => {
   const now = Date.now();
   for (const [uid, w] of joinWindows) if (now - w.start > JOIN_WINDOW_MS) joinWindows.delete(uid);
+  for (const [address, w] of nameWindows) if (now - w.start > GUEST_NAME_WINDOW_MS) nameWindows.delete(address);
   for (const [uid, at] of awayRemoved) if (now - at > AWAY_NOTICE_MS) awayRemoved.delete(uid);
   for (const [uid, notes] of seatHistory) {
     for (const [code, note] of notes) if (now - note.at > AWAY_NOTICE_MS) notes.delete(code);
     if (notes.size === 0) seatHistory.delete(uid);
   }
 }, 60000).unref();
+
+/** Whether another guest from `address` would be one too many. */
+function guestsFull(address) {
+  let all = 0;
+  let here = 0;
+  for (const [uid, p] of players) {
+    if (!guests.isGuestUid(uid)) continue;
+    all += 1;
+    if (p.address === address) here += 1;
+  }
+  return all >= GUEST_LIVE_MAX || here >= GUEST_LIVE_PER_ADDRESS;
+}
+
+/** A guest's name is theirs to change until a game starts: not while searching, nor in a started room. */
+function guestNameLocked(uid) {
+  const room = rooms.get(players.get(uid)?.roomCode);
+  if (room) return room.phase !== "lobby";
+  return [...queues.values()].some((q) => q.some((p) => p.uid === uid));
+}
+
+/** Who is this guest? The same verdict shape as identity.verifyToken, plus `nameError` when the name they
+ *  asked for was refused (they are then known by the name they had, or a default one). */
+async function verifyGuest({ key, name }, address) {
+  if (!guests.GUESTS_ON) return { ok: false, code: "guests_off", message: "Log in to play online." };
+  const uid = guests.guestUid(key);
+  if (!uid) return { ok: false, code: "invalid_guest", message: "Couldn't start guest play. Reload the page and try again." };
+  if (!players.has(uid) && guestsFull(address)) {
+    return { ok: false, code: "guest_limit", message: "Too many guests are playing right now. Log in, or try again soon." };
+  }
+  let nameError = null;
+  if (typeof name !== "string" || name !== players.get(uid)?.user.username) {
+    const allowCall = () => !overLimit(nameWindows, address, GUEST_NAME_WINDOW_MS, GUEST_NAME_MAX_TRIES);
+    const verdict = await guests.checkName(name, { allowCall });
+    if (!verdict.ok) nameError = verdict.message;
+    else if (guestNameLocked(uid)) nameError = "You can change your name before the game starts.";
+  }
+  const username = nameError ? players.get(uid)?.user.username ?? guests.defaultName() : name;
+  return { ok: true, nameError, user: { id: uid, guest: true, username, photo_version: 0, rank: null, points: null } };
+}
 
 /** A friend lobby that never fills evaporates, freeing its code for reuse. */
 function armLobbyTimer(room) {
@@ -852,7 +913,7 @@ io.on("connection", (socket) => {
   //  • a per-socket flood guard drops events past EVENT_MAX a second;
   //  • until the socket's first identify settles, other events wait (in order). socket.io-client
   //    flushes what it buffered while offline (a final score, a turn) BEFORE our identify, and
-  //    the server would drop them as anonymous. Guests never identify, so the hold times out.
+  //    the server would drop them as anonymous. A socket that never identifies: the hold times out.
   const eventWindows = new Map();
   let held = [];
   let identSettled = false;
@@ -880,21 +941,27 @@ io.on("connection", (socket) => {
   // so nobody can claim someone else's id and a banned account is refused.
   // A token-less (old) client is not identified: keeping it would keep the
   // id-spoofing hole (docs/constraints/AUTH_CONSTRAINTS.md AUTH-8).
+  // A visitor without an account sends { guest: { key, name } } instead (verifyGuest) and is answered with
+  // `identified`; sending it again with another name renames them. A token always means the account: a
+  // refused one never falls back to a guest.
   // The client also sends the room code its screen shows, if any; it is a hint, answered by
   // roomGone from the caller's own state, never used to look a room up.
   const identifyWindows = new Map();
-  socket.on("identify", ({ token, code } = {}) => {
+  const address = guests.addressOf(socket);
+  socket.on("identify", ({ token, guest, code } = {}) => {
     if (overLimit(identifyWindows, "all", IDENTIFY_WINDOW_MS, IDENTIFY_MAX_TRIES)) return;
     const seq = (socket._identifySeq || 0) + 1;
     socket._identifySeq = seq;
-    socket.identifying = identity.verifyToken(token).then((verdict) => {
+    const asGuest = !token && guest !== null && typeof guest === "object";
+    socket.identifying = (asGuest ? verifyGuest(guest, address) : identity.verifyToken(token)).then((verdict) => {
       // A newer identify superseded this one while Django answered.
       if (socket._identifySeq !== seq || socket.disconnected) return;
       if (!verdict.ok) {
         refuseIdentity(verdict);
         return;
       }
-      socket.token = token;
+      socket.token = asGuest ? null : token;
+      if (asGuest) socket.emit("identified", { id: verdict.user.id, username: verdict.user.username, ...(verdict.nameError ? { nameError: verdict.nameError } : {}) });
       onIdentified(verdict.user, code);
     }).catch((err) => console.error("identify failed:", err.message))
       .finally(settleFirstIdentify);
@@ -904,6 +971,7 @@ io.on("connection", (socket) => {
   // (cached ~60 s in identity.js), so a ban takes effect before the next match.
   async function verifiedUid() {
     if (socket.identifying) await socket.identifying;
+    if (guests.isGuestUid(socket.uid)) return socket.disconnected ? null : uidOf(socket);
     if (!socket.uid || !socket.token) return null;
     const verdict = await identity.verifyToken(socket.token);
     if (!verdict.ok) {
@@ -946,13 +1014,30 @@ io.on("connection", (socket) => {
   function onIdentified(serverUser, code) {
     const { email: _email, ...user } = serverUser;
     const uid = user.id;
+    // A guest who logged in (or a player who logged out) on this connection is someone else now: the old
+    // player leaves for good, or their seat would stay "online" with nobody behind it.
+    const old = uidOf(socket);
+    if (old && old !== uid) {
+      dropFromQueues(old);
+      if (socket._findTimeout) clearTimeout(socket._findTimeout);
+      const seat = rooms.get(players.get(old).roomCode);
+      if (seat?.members.includes(old)) removeMember(seat, old, "logged in or out");
+      players.delete(old);
+    }
     socket.uid = uid;
     clearTimeout(anonTimer);
     const prev = players.get(uid);
-    players.set(uid, { socketId: socket.id, user, roomCode: prev?.roomCode ?? null });
+    players.set(uid, { socketId: socket.id, user, roomCode: prev?.roomCode ?? null, address });
     // The same socket identifying again (token refresh, profile change) is not a reconnect:
     // resuming would reset the player's round and tell the opponent "X reconnected".
-    if (prev?.socketId === socket.id) return;
+    if (prev?.socketId === socket.id) {
+      const lobby = rooms.get(prev.roomCode);
+      if (lobby?.phase === "lobby" && prev.user.username !== user.username) {
+        const snap = lobbySnapshot(lobby);
+        lobby.members.forEach((m) => toUid(m, "friendLobbyUpdate", snap));
+      }
+      return;
+    }
 
     // Reconnecting into a live room? Rejoin and resume.
     const room = prev?.roomCode ? rooms.get(prev.roomCode) : null;

@@ -9,6 +9,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
+from backend.throttles import NameCheckRateThrottle
 from users import leaderboard, strikes
 from users.models import Friendship, ModerationEvent
 from users.moderation_text import MESSAGE_RESERVED, MESSAGE_SIGNUP_SEVERE
@@ -250,6 +251,25 @@ class CheckNameTests(StrikeTestCase):
         self.assertNotIn(_severe_name(1)[:-1].lower(), body["error"].lower())
         self.assertFalse(self.check("a b").json()["ok"])
         self.assertFalse(ModerationEvent.objects.exists())
+
+    @override_settings(MULTIPLAYER_SHARED_SECRET="relay-key")
+    def test_the_relay_checks_a_guests_name(self):
+        def relay(name, key="relay-key"):
+            return self.client.post(
+                reverse("check-name"), data={"username": name}, content_type="application/json", headers={"X-Relay-Key": key}
+            )
+
+        # A name an account has: fine to share between accounts, not for a guest (who shows no player id).
+        self.assertEqual(self.check(self.user.username.lower()).json(), {"ok": True})
+        self.assertFalse(relay(self.user.username.lower()).json()["ok"])
+        self.assertEqual(relay(self.user.username, key="wrong").json(), {"ok": True})
+        self.assertEqual(relay("Baller").json(), {"ok": True})
+        self.assertEqual(relay("admin1").json(), {"ok": False, "error": MESSAGE_RESERVED})
+        # Every guest's check comes from the relay's one address, so only its key lifts the limit.
+        with mock.patch.object(NameCheckRateThrottle, "THROTTLE_RATES", {"name-check": "1/hour"}):
+            cache.clear()
+            self.assertEqual([relay("Baller").status_code for _ in range(3)], [200, 200, 200])
+            self.assertEqual([self.check("Baller").status_code for _ in range(2)], [200, 429])
 
     def test_non_object_body_is_a_400_not_a_500(self):
         resp = self.client.post(reverse("check-name"), data=["admin"], content_type="application/json")

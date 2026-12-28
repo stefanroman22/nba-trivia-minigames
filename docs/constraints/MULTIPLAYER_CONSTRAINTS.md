@@ -53,7 +53,8 @@ expired token first); those three handlers `await socket.identifying` and re-che
 relay resumes from its own seat record and otherwise answers through `roomGone`. The
 client sends no `user` object (the relay never read it, and a profile photo stored as a data URL
 pushed the packet past the relay's 16 KB `maxHttpBufferSize`, which silently drops the socket: keep
-every client event small); a token-less identify is refused (`identifyError`),
+every client event small). A visitor without an account sends `{ guest: { key, name }, code? }` instead and is keyed as
+`guest-…` (AUTH-8); sending it again renames them, until their match starts. An identify with neither is refused (`identifyError`),
 and a banned token is refused and disconnected. `identity.js` is the only `Authorization` user in
 `multiplayer_server/src/` (Acceptance check 8). Scores and `game` objects are still client-claimed
 (MP-2).
@@ -129,7 +130,7 @@ if (room.gameId === "imposter") return initImposter(room, helpers);
 
 ## Rule MP-4: Event names are camelCase; client emits are action verbs, server emits pair a success event with a feature-scoped error event
 
-Client to server: `identify` (`{ token, code? }`; refusal is `identifyError { code, message }`), `findMatch`, `cancelFind`, `createFriendRoom`, `joinFriendRoom`,
+Client to server: `identify` (`{ token, code? }` or `{ guest: { key, name }, code? }`; answers `identified { id, username, nameError? }`, refusal is `identifyError { code, message }`), `findMatch`, `cancelFind`, `createFriendRoom`, `joinFriendRoom`,
 `changeFriendGame`, `startRoomNow`, `setRoomSize`, `stopMatch`, `restartRoom`, `turnAction`,
 `submitScore`, `reportProgress`, `proposeAgain`, `proposeSwitch`, `respondProposal`,
 `cancelProposal`, `leaveMatch`. Server to client pairs are
@@ -343,8 +344,8 @@ question both modes).
 **Transport caveat:** `MultiplayerProvider` is mounted for every route in `src/app/providers.tsx`;
 `src/socket.ts` calls `io(...)` at module load (autoConnect default) but only in the browser
 (`typeof window === "undefined"` yields `null`, so touch `socket` only in effects/handlers); the
-identify effect emits on every `connect` for any logged-in user. So a solo player still opens a
-socket; "works single-player" means the game keeps working with the relay down. Multiplayer entry
+identify effect emits on every `connect` for any logged-in user. So a signed-in solo player still opens a
+socket (a guest's opens only on an online press, or to resume a room); "works single-player" means the game keeps working with the relay down. Multiplayer entry
 points fail soft: `guardOnline()` refuses without a user or `socket.connected` and raises a
 notice, never a throw.
 

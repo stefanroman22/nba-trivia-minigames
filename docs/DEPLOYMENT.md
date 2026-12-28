@@ -212,8 +212,13 @@ CORS_ORIGINS=https://swishquest.com,https://www.swishquest.com,https://nba-minig
 DATA_PUBLIC_BASE=https://nba-minigames-data.vercel.app   # game-data host: pool games + published question games (unset = backend endpoints / questions store)
 QUESTIONS_PUBLIC_BASE=https://<project-ref>.supabase.co/storage/v1/object/public/<bucket>   # questions store: hidden games + fallback for the question games
 REDIS_URL=rediss://...                               # optional: enables the Socket.IO adapter
+MULTIPLAYER_SHARED_SECRET=<same random value as Django's>  # 1v1 points, and the name check of guests; unset = no points, and guest names share the public check's limit
+GUEST_PLAY=off                                       # optional: stops play without an account at once (the site then shows "Log in to play online")
+GUEST_LIVE_PER_ADDRESS=60                            # optional: guests online at the same time from one network address (60 is the default)
 PORT=4000
 ```
+Deploy order for guest play: Django and the site first (a promotion), then the relay. The site works with the older relay: it
+answers a guest with `invalid_token`, and the card falls back to the log-in button.
 
 ### Frontend build (Vercel project env)
 ```
@@ -440,7 +445,7 @@ Design background: `docs/superpowers/specs/2026-08-29-three-environment-strategy
 | | Frontend | Backend | Socket | Database |
 |---|---|---|---|---|
 | **local** | Next `:5173` | local `:8000`, else **prod fallback** | **always local `:4000`** (started by `npm run dev`; never the deployed one) | sqlite (default) or local Postgres |
-| **dev** (the test site, [TEST_SITE.md](TEST_SITE.md)) | `https://dev.swishquest.com` (the dev-branch Vercel URL serves the same build, but a login does not survive a reload there) | `https://api-dev.swishquest.com/api` (project `backend-test`) | none: the production socket refuses this address | schema `swish_test`, made-up players only |
+| **dev** (the test site, [TEST_SITE.md](TEST_SITE.md)) | `https://dev.swishquest.com` (the dev-branch Vercel URL serves the same build, but a login does not survive a reload there) | `https://api-dev.swishquest.com/api` (project `backend-test`) | its own free Vercel project `relay-test` (limits: [TEST_SITE.md](TEST_SITE.md)); never the production socket | schema `swish_test`, made-up players only |
 | **production** | `https://swishquest.com` (the old `nba-minigames.vercel.app` 301-redirects here) | `https://backend-kappa-one-42.vercel.app/api` | production socket | production Supabase |
 
 Since 2026-12-26 `dev` has its own backend and database and never touches real accounts. It costs nothing extra.

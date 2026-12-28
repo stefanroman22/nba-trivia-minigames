@@ -57,7 +57,7 @@ does, where it lives, where it's hosted, and how safe it is.
   (`/leaderboard`), and the login/signup popups.
 - Renders each minigame and tracks your score during play.
 - Talks to the backend for anything account-related (login, your points, the leaderboard).
-- Keeps a live connection to the multiplayer server while you are signed in (guests hold none), used
+- Keeps a live connection to the multiplayer server while you are signed in (a guest's opens when they press an online button), used
   by **Play Online** and **Play with a friend** (private rooms with a share code).
 
 ### The games available
@@ -229,8 +229,21 @@ Node host instead.
    past the grace window, the other is told immediately and the match ends. Friend rooms are
    more forgiving (below).
 
+### Playing online without an account
+A visitor picks a name ("Guest4821" if they leave the box empty) and plays 1v1 or in private rooms like anyone
+else, with the standard photo and "Guest" where accounts show their ID. They can change the name until the match starts.
+- **Who they are**: a random key in their browser (`sq:guest`); the server turns it into a `guest-…` ID. Nothing is
+  stored on our side, and a login token never falls back to a guest.
+- **Names**: the account rules (3 to 20 letters, digits, underscores), the same word and reserved-name checks, and never
+  the name of an existing account.
+- **Points**: a guest's 1v1 score joins the guest points of that tab, which a sign-up in the same visit carries over. An
+  account earns points against a guest as usual, except against a guest on its own network.
+- **Limits and off switch**: per network address; `GUEST_PLAY=off` on the relay (`docs/DEPLOYMENT.md`).
+
+Rules: `docs/constraints/AUTH_CONSTRAINTS.md` AUTH-8.
+
 ### "Play with a friend" (private rooms)
-Logged-in players can also skip matchmaking and play with a friend:
+Players can also skip matchmaking and play with a friend:
 - The host presses **Generate code** and gets a **6-digit room code** to share (codes are
   crypto-random, so they can't be guessed in order).
 - The friend presses **Enter code** and types it in. Room size depends on the game: most

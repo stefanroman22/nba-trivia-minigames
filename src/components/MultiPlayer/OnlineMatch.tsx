@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { useSelector } from "react-redux";
 import "../../styles/Multiplayer.css";
 import { playerKey, useMultiplayer } from "../../context/MultiplayerContext";
 import { useModal } from "../../context/ModalContext";
@@ -12,12 +11,12 @@ import SessionTimer from "../ui/SessionTimer";
 import SwapText from "../motion/SwapText";
 import AutoHeight from "../motion/AutoHeight";
 import PlayerCard from "./PlayerCard";
+import { tagOf } from "./playerTag";
 import PlayerName from "./PlayerName";
 import RankUpLine from "../RankUpLine";
 import AnimatedNumber from "../motion/AnimatedNumber";
 import { useStageInView } from "./useInView";
 import defaultAvatar from "../../assets/default.png";
-import type { RootState } from "../../store";
 import type { Game, GameData, PlayerInfo } from "../../types/types";
 
 /** Stable empty round for turn games (no gameData): a fresh [] per render would re-trigger renderers' `[gameInfo]` effects. */
@@ -60,7 +59,7 @@ function fmtElapsed(ms: number): string {
 
 /** The full online-match experience, driven entirely by the multiplayer store. */
 export default function OnlineMatch() {
-  const { mp, submitScore, sendTurnAction, proposeAgain, respondProposal, cancelProposal, leaveMatch, findMatch, clearNotice, stopMatch, restartRoom, proposeSwitch } = useMultiplayer();
+  const { mp, submitScore, sendTurnAction, proposeAgain, respondProposal, cancelProposal, leaveMatch, findMatch, clearNotice, stopMatch, restartRoom, proposeSwitch, self } = useMultiplayer();
   const { open } = useModal();
 
   // Wall-clock start of the current round, re-armed on every transition INTO
@@ -143,7 +142,7 @@ export default function OnlineMatch() {
   if (mp.phase === "searching") {
     body = (
       <motion.div key="searching" {...swap} className="om-stage om-stage--compact">
-        <CourtLoader label="Finding an opponent near your rank..." scale={0.8} />
+        <CourtLoader label={self?.guest ? "Finding an opponent..." : "Finding an opponent near your rank..."} scale={0.8} />
         {mp.queueInfo && mp.queueInfo.inQueue > 1 && (
           <p className="om-queue-note">{`#${mp.queueInfo.position} in queue · the match widens the longer you wait`}</p>
         )}
@@ -307,7 +306,7 @@ export default function OnlineMatch() {
 /* ---------------- Sub-components ---------------- */
 
 function Matchup({ mp, showScores = false }: { mp: Mp; showScores?: boolean }) {
-  const { user } = useSelector((state: RootState) => state.user);
+  const { self } = useMultiplayer();
   const youWin = mp.outcome === "win";
   const oppWin = mp.outcome === "loss";
   const tie = mp.outcome === "tie";
@@ -325,13 +324,13 @@ function Matchup({ mp, showScores = false }: { mp: Mp; showScores?: boolean }) {
   if (mp.opponents.length > 1) {
     return (
       <div className={`om-matchup is-trio${mp.opponents.length > 2 ? " is-quad" : ""}`}>
-        <PlayerCard side="You" name={user?.username || "You"} tag={user?.id} photo={user?.profile_photo} delay={0} />
+        <PlayerCard side="You" name={self?.username || "You"} tag={tagOf(self)} photo={self?.profile_photo} delay={0} />
         {mp.opponents.map((o, i) => (
           <PlayerCard
             key={playerKey(o) || i}
             side="Friend"
             name={o.username}
-            tag={o.masked ? null : o.id}
+            tag={tagOf(o)}
             photo={o.profile_photo}
             state={chipStateOf(mp, o) === "offline" ? "offline" : undefined}
             delay={0.08 * (i + 1)}
@@ -345,20 +344,20 @@ function Matchup({ mp, showScores = false }: { mp: Mp; showScores?: boolean }) {
     <div className="om-matchup">
       <PlayerCard
         side="You"
-        name={user?.username || "You"}
-        tag={user?.id}
-        sub={showScores ? null : skillLine(user)}
-        photo={user?.profile_photo}
+        name={self?.username || "You"}
+        tag={tagOf(self)}
+        sub={showScores ? null : skillLine(self)}
+        photo={self?.profile_photo}
         score={showScores ? mp.yourScore : null}
         result={showScores ? (youWin ? "win" : tie ? "tie" : null) : null}
-        time={timeOf(user)}
+        time={timeOf(self)}
         delay={0}
       />
       <span className="om-vs font-display">VS</span>
       <PlayerCard
         side="Opponent"
         name={opp0?.username}
-        tag={opp0?.masked ? null : opp0?.id}
+        tag={tagOf(opp0)}
         sub={showScores ? null : skillLine(opp0)}
         photo={opp0?.profile_photo}
         score={showScores ? mp.opponentScore : null}
@@ -373,12 +372,12 @@ function Matchup({ mp, showScores = false }: { mp: Mp; showScores?: boolean }) {
 
 /** Final scoreboard for 3-player rooms — ranked rows, winner highlighted. */
 function Standings({ mp }: { mp: Mp }) {
-  const { user } = useSelector((state: RootState) => state.user);
+  const { self } = useMultiplayer();
   if (!mp.standings) return null;
   return (
     <div className="om-standings">
       {mp.standings.map((row, i) => {
-        const isYou = row.id ? row.id === user?.id : row.username === user?.username;
+        const isYou = row.id ? row.id === self?.id : row.username === self?.username;
         return (
           <motion.div
             key={playerKey(row) || i}
@@ -394,10 +393,10 @@ function Standings({ mp }: { mp: Mp }) {
               alt=""
               onError={(e) => { (e.currentTarget as HTMLImageElement).src = defaultAvatar.src; }}
             />
-            <span className="om-st-name" title={row.id ? `${row.username} #${row.id}` : row.username}>
+            <span className="om-st-name" title={[row.username, tagOf(row)].filter(Boolean).join(" ")}>
               <span className="om-st-namecol">
                 <span className="om-st-uname"><PlayerName name={row.username || "Player"} /></span>
-                {row.id && <span className="om-st-id tnum">#{row.id}</span>}
+                {tagOf(row) && <span className="om-st-id tnum">{tagOf(row)}</span>}
               </span>
               {isYou && <span className="om-st-you">YOU</span>}
             </span>

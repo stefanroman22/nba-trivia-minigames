@@ -16,18 +16,21 @@
  * Mirrors the event contract in multiplayer_server/src/index.js.
  */
 import {
-  createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef,
+  createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState,
   type ReactNode,
 } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { usePathname } from "next/navigation";
 import { friendPhotoUrl } from "../hooks/useFriends";
 import { useNavigate } from "../hooks/useNavigate";
+import { useAuthStatus } from "../hooks/useAuthStatus";
 import socket, { socketConfigured } from "../socket";
 import type { AppDispatch, RootState } from "../store";
 import { applyAward, clearRankUp, type AwardReceipt } from "../store/userSlice";
 import { getAccessToken, refreshSession } from "../utils/Api";
 import { BAN_CODE, reportBan } from "../utils/ban";
+import { GUEST_NAME_RULES, guestDisplayName, isGuestName, readGuest, setGuestName as keepGuestName, storeGuest } from "../utils/guestIdentity";
+import { addGuestPoints } from "../utils/guestPoints";
 import { rebaseTurnClock, withPhoto } from "../utils/onlineWire";
 import { askLeaveRoom, isRoomHost } from "../utils/roomLeave";
 import { isAccessTokenExpired } from "../utils/session";
@@ -35,13 +38,14 @@ import type { Game, GameData, PlayerInfo } from "../types/types";
 import type { AnswerReview } from "../types/review";
 import { turnReview } from "../utils/turnReview";
 
-/** Who "you" are in a turn game's review (the matchResult handler reads it from the signed-in user). */
+/** Who "you" are in a turn game's review (the matchResult handler reads it from `self`). */
 type ReviewSelf = { uid: string; name: string; photo?: string | null };
 import { games, visibleGames } from "../utils/GameUtils";
 
 // ---- When the provider holds a socket. Signed-in visitors connect on a game page (the routes
 //      app/[game]/page.tsx serves) and anywhere they are in a room, a search or a friend-room
-//      request, or may still resume one (the resume marker below). Every other page opens none;
+//      request, or may still resume one (the resume marker below). Every other page opens none.
+//      Guests connect only for the second part: most of them never play online.
 //      readyOnline() still connects on demand for Play 1v1 from anywhere. ----
 const GAME_PATHS = new Set(visibleGames.filter((g) => g.id !== "coming-soon").map((g) => g.urlPath));
 
@@ -69,8 +73,10 @@ function resumeMarkerLeftMs(): number {
 }
 
 /** The one rule for whether this visitor should hold a socket connection right now. */
-function socketWanted({ signedIn, pathname, phase, pending, resumable }: {
+function socketWanted({ signedIn, guest, pathname, phase, pending, resumable }: {
   signedIn: boolean;
+  /** Known to have no account (not merely "not signed in yet"). */
+  guest: boolean;
   pathname: string | null;
   phase: Phase;
   /** A friend-room create/join request is on its way (phase is still idle). */
@@ -78,7 +84,8 @@ function socketWanted({ signedIn, pathname, phase, pending, resumable }: {
   /** A fresh resume marker: the player may still have a room to come back to. */
   resumable: boolean;
 }): boolean {
-  return signedIn && (GAME_PATHS.has(pathname ?? "") || phase !== "idle" || pending || resumable);
+  if (signedIn && GAME_PATHS.has(pathname ?? "")) return true;
+  return (signedIn || guest) && (phase !== "idle" || pending || resumable);
 }
 
 type Phase = "idle" | "searching" | "lobby" | "intro" | "playing" | "waiting" | "results" | "ended";
@@ -436,7 +443,7 @@ function reducer(state: MpState, a: Action): MpState {
         ...initial, phase, code: s.code, game: s.game, roomType: s.roomType ?? "match",
         roomSize: s.roomSize ?? 2, role: s.role,
         opponents: s.opponents.map((o) => ({
-          id: o.id, masked: o.masked, username: o.username, profile_photo: o.profile_photo, rank: o.rank, points: o.points,
+          id: o.id, masked: o.masked, guest: o.guest, username: o.username, profile_photo: o.profile_photo, rank: o.rank, points: o.points,
         })),
         oppStatus: Object.fromEntries(s.opponents.map((o) => [
           playerKey(o),
@@ -476,8 +483,18 @@ function serializeGame(g: Game) {
   };
 }
 
+/** "You" in a room or match: the signed-in account, or the guest as the relay knows them. */
+export type OnlineSelf = PlayerInfo & { id: string; username: string };
+
 interface MultiplayerContextValue {
   mp: MpState;
+  self: OnlineSelf | null;
+  /** The name a visitor without an account types ("" = they play under `fallback`); null when signed in. */
+  guest: { name: string; fallback: string } | null;
+  /** Keep a typed name; in a lobby everyone in the room sees it at once. Resolves to why it was refused, or null. */
+  setGuestName: (name: string) => Promise<string | null>;
+  /** The game server takes no guests (an older one, or guest play is switched off): offer to log in instead. */
+  guestRefused: boolean;
   findMatch: (game: Game) => void;
   cancelFind: () => void;
   createFriendRoom: (game: Game, size: number) => void;
@@ -505,11 +522,18 @@ interface MultiplayerContextValue {
   clearNotice: () => void;
 }
 
+const UNREACHABLE = "Can't reach the game server. Please try again.";
+
 const Ctx = createContext<MultiplayerContextValue | null>(null);
 
 export function MultiplayerProvider({ children }: { children: ReactNode }) {
   const [mp, dispatch] = useReducer(reducer, initial);
   const { user } = useSelector((state: RootState) => state.user);
+  const isGuest = useAuthStatus() === "guest";
+  const [guest, setGuest] = useState<{ name: string; fallback: string } | null>(null);
+  const [guestSelf, setGuestSelf] = useState<OnlineSelf | null>(null);
+  const [guestRefused, setGuestRefused] = useState(false);
+  const self = useMemo<OnlineSelf | null>(() => user ?? guestSelf, [user, guestSelf]);
   const reduxDispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
   const pathname = usePathname();
@@ -519,6 +543,10 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   const userRef = useRef(user);
   codeRef.current = mp.code;
   userRef.current = user;
+  const isGuestRef = useRef(isGuest);
+  isGuestRef.current = isGuest;
+  const selfRef = useRef(self);
+  selfRef.current = self;
   // The UI flips to busy on click and the request goes out once the connection is ready; a cancel /
   // leave in between bumps this, so the stale request is dropped instead of sent.
   const actionSeq = useRef(0);
@@ -535,9 +563,51 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   //      resume an in-flight match. The relay trusts only the access token: it
   //      asks Django's /api/me/ who we are (multiplayer_server/src/identity.js),
   //      so an expired token is refreshed first. ----
-  const identifyNow = useCallback(async (): Promise<void> => {
+  const roomOnScreen = () => {
+    const s = mpRef.current;
+    return s.code != null && s.phase !== "idle" && s.phase !== "searching" && s.phase !== "ended" ? s.code : undefined;
+  };
+
+  // A guest: the relay answers `identified` (or identifyError), and only then is there a player to act for.
+  // Calls for a name that is already known on this connection, or on its way, share that one answer.
+  const guestKnown = useRef<{ socketId?: string; name: string } | null>(null);
+  const guestAsking = useRef<{ name: string; answer: Promise<string | null> } | null>(null);
+  const identifyGuest = useCallback((): Promise<string | null> => {
+    const g = readGuest();
+    const name = guestDisplayName(g);
+    if (!isGuestName(name)) return Promise.resolve(GUEST_NAME_RULES);
+    if (guestKnown.current?.socketId === socket.id && guestKnown.current?.name === name) return Promise.resolve(null);
+    if (guestAsking.current?.name === name) return guestAsking.current.answer;
+    storeGuest();
+    const answer = new Promise<string | null>((resolve) => {
+      const finish = (problem: string | null) => {
+        window.clearTimeout(timer);
+        socket.off("identified", onIdentified);
+        socket.off("identifyError", onRefused);
+        socket.off("disconnect", onLost);
+        if (guestAsking.current?.name === name) guestAsking.current = null;
+        resolve(problem);
+      };
+      const onIdentified = (d: { username?: string; nameError?: string } = {}) => {
+        if (!d.nameError) guestKnown.current = { socketId: socket.id, name };
+        finish(d.nameError ?? null);
+      };
+      const onRefused = (d: { message?: string } = {}) => finish(d.message || "Log in to play online.");
+      const onLost = () => finish(UNREACHABLE);
+      const timer = window.setTimeout(onLost, 7000);
+      socket.on("identified", onIdentified);
+      socket.on("identifyError", onRefused);
+      socket.on("disconnect", onLost);
+      socket.emit("identify", { guest: { key: g.key, name }, code: roomOnScreen() });
+    });
+    guestAsking.current = { name, answer };
+    return answer;
+  }, []);
+
+  /** Resolves to why this visitor can't act online, or null. (An account is answered later, by identifyError.) */
+  const identifyNow = useCallback(async (): Promise<string | null> => {
     const current = userRef.current;
-    if (!current) return;
+    if (!current) return isGuestRef.current ? identifyGuest() : null;
     let token = getAccessToken();
     if (!token || isAccessTokenExpired(token)) {
       try {
@@ -550,16 +620,41 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
     // Only the token: the relay never reads a client's user object, and sending it (a profile photo
     // can be a large data URL) pushed the packet past the relay's 16 KB limit, which drops the socket.
     // The room code the screen shows goes along, so a relay that restarted can say the room is gone.
-    const s = mpRef.current;
-    const inRoom = s.code != null && s.phase !== "idle" && s.phase !== "searching" && s.phase !== "ended";
-    socket.emit("identify", inRoom ? { token, code: s.code } : { token });
-  }, []);
+    const code = roomOnScreen();
+    socket.emit("identify", code != null ? { token, code } : { token });
+    return null;
+  }, [identifyGuest]);
+
+  // ---- Logging in or out is becoming another player: the room or match belongs to the old one, so it is
+  //      left first (this effect runs before the new identity is announced below). ----
+  const identity = user?.id ?? (isGuest ? "guest" : null);
+  const identityRef = useRef(identity);
+  useEffect(() => {
+    const before = identityRef.current;
+    identityRef.current = identity;
+    if (!before || before === identity) return;
+    guestKnown.current = null;
+    setGuestSelf(null);
+    const left = mpRef.current.phase;
+    if (left === "idle") return;
+    actionSeq.current++;
+    socket.emit("leaveMatch", { code: codeRef.current });
+    dispatch({ t: "RESET" });
+    dispatch({ t: "NOTICE", notice: { kind: "warn", text: `You logged ${user ? "in" : "out"}, so you left the ${left === "lobby" ? "room" : "match"}.` } });
+  }, [identity, user]);
+
+  // The browser's guest, once it is known that there is no account (it lives in localStorage: never on the server).
+  useEffect(() => {
+    if (!isGuest) return setGuest(null);
+    const g = readGuest();
+    setGuest({ name: g.name, fallback: g.fallback });
+  }, [isGuest]);
 
   useEffect(() => {
     const identify = () => { void identifyNow(); };
     // Announce now only on a live connection: an emit on a closed socket is buffered and would go
-    // out again next to the `connect` listener's own identify.
-    if (socket.connected) identify();
+    // out again next to the `connect` listener's own identify. (A guest is announced when they act.)
+    if (socket.connected && userRef.current) identify();
     socket.on("connect", identify);
     return () => { socket.off("connect", identify); };
   }, [user?.id, identifyNow]);
@@ -590,14 +685,14 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   pathRef.current = pathname;
   const isSocketWanted = useCallback((): boolean => socketWanted({
     signedIn: Boolean(userRef.current?.id),
+    guest: isGuestRef.current,
     pathname: pathRef.current,
     phase: mpRef.current.phase,
     pending: mpRef.current.friendPending !== null,
     resumable: resumeMarkerLeftMs() > 0,
   }), []);
 
-  // ---- Connection: only signed-in visitors can play online, so only they hold a socket, and only
-  //      where it is needed (socketWanted above). ----
+  // ---- Connection: held only where it is needed (socketWanted above). ----
   useEffect(() => {
     if (!socketConfigured) return;
     const check = () => {
@@ -614,13 +709,13 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
     if (!left) return;
     const timer = window.setTimeout(check, left + 1000);
     return () => window.clearTimeout(timer);
-  }, [user?.id, pathname, mp.phase, mp.friendPending, isSocketWanted]);
+  }, [user?.id, isGuest, pathname, mp.phase, mp.friendPending, isSocketWanted]);
 
   // A tab the browser froze or throttled while hidden (Memory/Energy Saver, extensions) misses the
   // server's heartbeat and gets dropped. Reconnect as soon as the player is back (tab shown, window
   // focused, network restored), so a click normally finds a live connection instead of waiting on one.
   useEffect(() => {
-    if (!socketConfigured || !user?.id) return;
+    if (!socketConfigured || !identity) return;
     const revive = () => {
       if (document.visibilityState === "visible" && !socket.connected && isSocketWanted()) socket.connect();
     };
@@ -632,7 +727,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("focus", revive);
       window.removeEventListener("online", revive);
     };
-  }, [user?.id, isSocketWanted]);
+  }, [identity, isSocketWanted]);
 
   // ---- Back online while searching: the server dropped us from the queue when the connection
   //      went (a frozen background tab, a network blip) but the screen still says "searching", so
@@ -642,7 +737,10 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
       const s = mpRef.current;
       if (s.phase !== "searching" || !s.game || searchSent.current !== actionSeq.current) return;
       const game = s.game;
-      void identifyNow().then(() => socket.emit("findMatch", { game: serializeGame(game) }));
+      void identifyNow().then((problem) => {
+        if (problem) return dispatch({ t: "MATCH_ERROR", message: problem });
+        socket.emit("findMatch", { game: serializeGame(game) });
+      });
     };
     socket.on("connect", requeue);
     return () => { socket.off("connect", requeue); };
@@ -671,13 +769,25 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
       },
       roundDataError: (d: { message: string }) => dispatch({ t: "ROUND_ERROR", message: d.message }),
       waitingForOpponent: () => {/* local SUBMITTED already moved us to waiting */},
-      matchResult: (d: { yourScore: number; opponentScore: number; outcome: Outcome; standings?: Standing[] }) =>
+      // A guest's name was taken, kept or refused (identifyGuest reads the refusal); this is who they are now.
+      identified: (d: { id?: string; username?: string } = {}) => {
+        if (userRef.current || !d.id || !d.username) return;
+        setGuestRefused(false);
+        setGuestSelf({ id: d.id, username: d.username, guest: true });
+      },
+      matchResult: (d: { yourScore: number; opponentScore: number; outcome: Outcome; standings?: Standing[] }) => {
         dispatch({
           t: "MATCH_RESULT", yourScore: d.yourScore, opponentScore: d.opponentScore, outcome: d.outcome, standings: d.standings?.map(photo) ?? null,
-          self: userRef.current
-            ? { uid: playerKey(userRef.current), name: userRef.current.username || "You", photo: userRef.current.profile_photo }
+          self: selfRef.current
+            ? { uid: playerKey(selfRef.current), name: selfRef.current.username || "You", photo: selfRef.current.profile_photo }
             : undefined,
-        }),
+        });
+        // A guest's 1v1 counts like their solo games: towards the total a new account starts with.
+        if (selfRef.current?.guest && mpRef.current.roomType === "match" && d.yourScore > 0) {
+          addGuestPoints(d.yourScore);
+          dispatch({ t: "NOTICE", notice: { kind: "points", text: `+${d.yourScore} pts added to your guest total` } });
+        }
+      },
       matchRestart: (d: { game?: Game; message?: string }) =>
         dispatch({ t: "MATCH_RESTART", game: localGame(d.game) ?? undefined, message: typeof d?.message === "string" ? d.message : undefined }),
       friendRoomCreated: (d: LobbySnapshot) => dispatch({ t: "FRIEND_LOBBY", lobby: withLocalGame(d) }),
@@ -725,9 +835,19 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
         reduxDispatch(applyAward(mpRef.current.phase === "results" ? d : { ...d, rank_up: null }));
         dispatch({ t: "NOTICE", notice: { kind: "points", text: `+${d.awarded} pts added to your profile` } });
       },
+      // The match paid this account nothing, and why (its opponent was a guest on the same network).
+      pointsWithheld: (d: { message?: string } = {}) => {
+        if (d?.message) dispatch({ t: "NOTICE", notice: { kind: "info", text: d.message } });
+      },
       // The relay refused our token. A ban ends the session app-wide (BanNotice); the relay
       // has already dropped the socket. Anything else is a transient notice.
       identifyError: (d: { code?: string; message?: string } = {}) => {
+        // A guest: whoever asked shows the message (identifyGuest). A relay from before guest play reads the
+        // missing token as "invalid_token".
+        if (!userRef.current) {
+          if (d?.code === "invalid_token" || d?.code === "guests_off") setGuestRefused(true);
+          return;
+        }
         if (d?.code === BAN_CODE) {
           dispatch({ t: "RESET" });
           reportBan({
@@ -770,12 +890,13 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(id);
   }, [mp.notice]);
 
-  // Before any online action: signed in, and a live connection. A socket the server dropped (or a
+  // Before any online action: someone to act for, and a live connection. A socket the server dropped (or a
   // network blip after which socket.io gave up) is reconnected here rather than failing silently.
   // Callers switch the UI to its busy state FIRST and await this behind it: a click must answer
   // instantly even when the connection needs a second to come back. Returns why it can't go, or null.
   const readyOnline = useCallback(async (): Promise<string | null> => {
-    if (!userRef.current) return "You need to be signed in to play online.";
+    // Neither yet: a stored session is still being restored.
+    if (!userRef.current && !isGuestRef.current) return "Still signing you in. Try again.";
     if (!socket.connected && socketConfigured) {
       socket.connect();
       await new Promise<void>((resolve) => {
@@ -785,16 +906,15 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
         socket.once("connect_error", done);
       });
     }
-    return socket.connected ? null : "Can't reach the game server. Please try again.";
+    return socket.connected ? null : UNREACHABLE;
   }, []);
 
   const findMatch = useCallback(async (game: Game) => {
     const id = ++actionSeq.current;
     dispatch({ t: "FIND", game }); // instant: the button reads "Cancel" / searching straight away
-    const problem = await readyOnline();
-    if (problem) return dispatch({ t: "MATCH_ERROR", message: problem });
-    await identifyNow();
+    const problem = (await readyOnline()) ?? (await identifyNow());
     if (actionSeq.current !== id) return; // cancelled while connecting
+    if (problem) return dispatch({ t: "MATCH_ERROR", message: problem });
     socket.emit("findMatch", { game: serializeGame(game) });
     searchSent.current = id;
   }, [readyOnline, identifyNow]);
@@ -802,22 +922,33 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   const createFriendRoom = useCallback(async (game: Game, size: number) => {
     const id = ++actionSeq.current;
     dispatch({ t: "FRIEND_CREATE" }); // instant "Creating…"
-    const problem = await readyOnline();
-    if (problem) return dispatch({ t: "FRIEND_ERROR", message: problem });
-    await identifyNow();
+    const problem = (await readyOnline()) ?? (await identifyNow());
     if (actionSeq.current !== id) return; // left the friend flow meanwhile
+    if (problem) return dispatch({ t: "FRIEND_ERROR", message: problem });
     socket.emit("createFriendRoom", { game: serializeGame(game), size });
   }, [readyOnline, identifyNow]);
 
   const joinFriendRoom = useCallback(async (code: string) => {
     const id = ++actionSeq.current;
     dispatch({ t: "FRIEND_JOIN" }); // instant "Joining…"
-    const problem = await readyOnline();
-    if (problem) return dispatch({ t: "FRIEND_JOIN_ERROR", message: problem });
-    await identifyNow();
+    const problem = (await readyOnline()) ?? (await identifyNow());
     if (actionSeq.current !== id) return; // left the friend flow meanwhile
+    if (problem) return dispatch({ t: "FRIEND_JOIN_ERROR", message: problem });
     socket.emit("joinFriendRoom", { code });
   }, [readyOnline, identifyNow]);
+
+  // Idle: only kept, the relay checks it when the player goes online. In a lobby it is asked for at once, and a
+  // refused name leaves the old one in place.
+  const setGuestName = useCallback(async (name: string): Promise<string | null> => {
+    const before = readGuest().name;
+    const show = () => { const g = readGuest(); setGuest({ name: g.name, fallback: g.fallback }); };
+    keepGuestName(name);
+    show();
+    if (mpRef.current.phase !== "lobby") return null;
+    const problem = await identifyGuest();
+    if (problem) { keepGuestName(before); storeGuest(); show(); }
+    return problem;
+  }, [identifyGuest]);
 
   const changeFriendGame = useCallback((game: Game) => {
     socket.emit("changeFriendGame", { code: codeRef.current, game: serializeGame(game) });
@@ -882,7 +1013,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
     if (mp.phase === "searching" || mp.phase === "ended") { leaveMatch(); return; }
     askingLeaveRef.current = true;
     const s = mpRef.current;
-    const host = isRoomHost({ phase: s.phase, roomType: s.roomType, role: s.role, hostUid: s.lobby?.hostUid }, userRef.current);
+    const host = isRoomHost({ phase: s.phase, roomType: s.roomType, role: s.role, hostUid: s.lobby?.hostUid }, selfRef.current);
     void askLeaveRoom(s.phase, s.roomType, host).then((ok) => {
       askingLeaveRef.current = false;
       if (ok) { leaveMatch(); return; }
@@ -892,11 +1023,11 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   }, [mp.code, mp.phase, mp.game, pathname, navigate, leaveMatch]);
 
   const value = useMemo<MultiplayerContextValue>(() => ({
-    mp, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame,
+    mp, self, guest, setGuestName, guestRefused, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame,
     setRoomSize, startRoom, stopMatch, restartRoom,
     resetFriendJoinError, submitScore, sendTurnAction, proposeAgain, proposeSwitch,
     respondProposal, cancelProposal, leaveMatch, reportProgress, clearNotice,
-  }), [mp, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame, setRoomSize, startRoom, stopMatch, restartRoom, resetFriendJoinError, submitScore, sendTurnAction, proposeAgain, proposeSwitch, respondProposal, cancelProposal, leaveMatch, reportProgress, clearNotice]);
+  }), [mp, self, guest, setGuestName, guestRefused, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame, setRoomSize, startRoom, stopMatch, restartRoom, resetFriendJoinError, submitScore, sendTurnAction, proposeAgain, proposeSwitch, respondProposal, cancelProposal, leaveMatch, reportProgress, clearNotice]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

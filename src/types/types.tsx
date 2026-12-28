@@ -13,8 +13,10 @@ export interface User {
 export interface PlayerInfo {
   /** Permanent public player id (#K7F3QD) — usernames may repeat. */
   id?: string | null;
-  /** True when the relay hid this stranger's name, photo and id (teen masking); never render an id for a masked player. */
+  /** Never render an id for a masked player: a guest's is not one people can use. */
   masked?: boolean;
+  /** Plays without an account: no id, rank or points to show ("Guest" stands where an account's #id does). */
+  guest?: boolean;
   username?: string;
   profile_photo?: string | null;
   /** 0 or absent = no photo; MultiplayerContext turns it into profile_photo (the photo URL). */

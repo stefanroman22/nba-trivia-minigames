@@ -16,12 +16,10 @@
 // (endedRef guard) once the reveal is finalized.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useSelector } from "react-redux";
 import AutocompleteInput from "../components/AutoCompleteInput";
 import SubmitGuessPopup from "../components/SubmitGuessPopUp";
 import { Button, GameFrame, ProgressBar, Spinner } from "../components/ui";
 import { playerKey, useMultiplayer } from "../context/MultiplayerContext";
-import type { RootState } from "../store";
 import type { ImposterQuestion, OnGameEnd } from "../types/types";
 import { imposterReview } from "../utils/turnReview";
 import "../styles/ImposterGame.css";
@@ -155,9 +153,8 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction, 
   const state = (turn ?? null) as ImposterState | null;
   const reduce = useReducedMotion();
 
-  const { mp } = useMultiplayer();
-  const user = useSelector((s: RootState) => s.user.user);
-  const selfUid = playerKey(user);
+  const { mp, self } = useMultiplayer();
+  const selfUid = playerKey(self);
 
   const [clueText, setClueText] = useState("");
   const [guessText, setGuessText] = useState("");
@@ -201,8 +198,8 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction, 
     const m = new Map<string, Seat>();
     m.set(selfUid, {
       uid: selfUid,
-      name: user?.username || "You",
-      photo: user?.profile_photo,
+      name: self?.username || "You",
+      photo: self?.profile_photo,
       isSelf: true,
     });
     mp.opponents.forEach((o) => {
@@ -210,7 +207,7 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction, 
       if (!m.has(uid)) m.set(uid, { uid, name: o.username || "Player", photo: o.profile_photo, isSelf: false });
     });
     return m;
-  }, [selfUid, user, mp.opponents]);
+  }, [selfUid, self, mp.opponents]);
 
   const seatOf = (uid: string): Seat =>
     seatByUid.get(uid) ?? { uid, name: "Player", photo: null, isSelf: uid === selfUid };

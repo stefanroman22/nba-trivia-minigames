@@ -137,7 +137,7 @@ export function gameFacts(game: GameEntry): GameFact[] {
   const solo = c.onlineOnly ? "No" : c.daily ? "Yes, once a day, no account needed" : "Yes, no account needed";
   const online = NOT_ONLINE.has(game.id)
     ? "No"
-    : `${min === max ? min : `${min} to ${max}`} players with an account, ${c.turns ? "taking turns" : "on the same questions"}`;
+    : `${min === max ? min : `${min} to ${max}`} players, no account needed, ${c.turns ? "taking turns" : "on the same questions"}`;
   const [levels, howLabel] = {
     served: [(game.difficulties ?? []).map((d) => d.label).join(" / "), "Level decided by"],
     possible: ["None yet", "Could be decided by"],
