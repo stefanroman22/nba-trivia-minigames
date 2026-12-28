@@ -13,7 +13,7 @@ import {
   NoQuestionsInBand, QUESTION_GAMES, fetchQuestion as fetchV3Question, fetchQuestionNames, getManifest as getV3Manifest,
   hasQuestions, isConfigured as v3Configured, pickQuestion,
 } from "./gameData";
-import { SEEN_GAMES, markSeen } from "./seenCore";
+import { SEEN_GAMES, markSeen, peekSeen } from "./seenCore";
 
 export { hashStr, pickDaily, pickRandom, pickWeighted, utcToday } from "./gameData";
 
@@ -26,7 +26,7 @@ function warnOnce(key: string, message: string, err?: unknown): void {
 
 /** The v3 question for a game, or null to use the questions store (unset host = silent). An empty level
  *  throws instead: the store could deal a board of another level. */
-async function v3Question(game: string, day?: string, difficulty?: string): Promise<Question | null> {
+async function v3Question(game: string, day?: string, difficulty?: string, peek = false): Promise<Question | null> {
   if (!v3Configured()) return null;
   try {
     const m = await getV3Manifest();
@@ -35,7 +35,7 @@ async function v3Question(game: string, day?: string, difficulty?: string): Prom
       if (QUESTION_GAMES.has(game)) warnOnce(game, `${game}: not published on the data host yet, using the questions store`);
       return null;
     }
-    return await fetchV3Question(game, Math.random, undefined, day, difficulty);
+    return await fetchV3Question(game, Math.random, undefined, day, difficulty, peek);
   } catch (err) {
     if (err instanceof NoQuestionsInBand) throw err;
     warnOnce(game, `${game}: data host unavailable, using the questions store`, err);
@@ -184,16 +184,20 @@ const UNAVAILABLE = {
 /** One question for a game, in the { success, data: [question] } shape MiniGame expects. `day` is a
  *  daily game's day ("YYYY-MM-DD", from the server's daily gate); without it the picker uses its own.
  *  `difficulty` deals from that band only when the index has a `bands` map (an empty band fails); an older
- *  index falls back to every question (gameData.pickQuestion). */
-export async function fetchQuestion(game: string, day?: string, difficulty?: string): Promise<FetchResult> {
+ *  index falls back to every question (gameData.pickQuestion). `peek`: a board nobody pressed Play for, not yet
+ *  marked as shown (seenCore.peekSeen). */
+export async function fetchQuestion(game: string, day?: string, difficulty?: string, peek = false): Promise<FetchResult> {
   try {
-    const published = await v3Question(game, day, difficulty);
+    const published = await v3Question(game, day, difficulty, peek);
     if (published) return { success: true, data: [published] };
     const index = await loadIndex(game);
     if (!index.items.length) return { success: false, error: { title: "No data available", message: "Please try again later." } };
-    const qid = pickQuestion(game, index, Math.random, day, difficulty);
+    const qid = pickQuestion(game, index, Math.random, day, difficulty, peek);
     const q = await loadQuestion<Question>(game, qid);
-    if (SEEN_GAMES.has(game)) markSeen(game, [qid]);
+    if (SEEN_GAMES.has(game)) {
+      if (peek) peekSeen(game, qid);
+      else markSeen(game, [qid]);
+    }
     return { success: true, data: [q] };
   } catch {
     return UNAVAILABLE;

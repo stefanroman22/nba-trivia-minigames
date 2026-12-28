@@ -26,7 +26,6 @@ import { flushSeenToServer, markPeekedSeen, syncSeenFromServer } from '../utils/
 import { BACKEND_ORIGIN } from '../configurations/backend';
 import SwapText from './motion/SwapText';
 import AutoHeight, { AutoSize } from './motion/AutoHeight';
-import AppLink from './AppLink';
 import DifficultySwitch from './DifficultySwitch';
 import DailyStreakLine from './DailyStreakLine';
 import { useDailyStreak } from '../hooks/useDailyStreak';
@@ -34,7 +33,6 @@ import { GAME_IN_PROGRESS } from '../constants/messages';
 import { useDailyCardState } from '../hooks/useDailyCardState';
 import { useHoldHeightAfterRoom } from '../hooks/useHoldHeightAfterRoom';
 import { useDifficulty } from '../hooks/useDifficulty';
-import { useAuthStatus } from '../hooks/useAuthStatus';
 import { levelPoints } from '../utils/gameScoring';
 import { DAILY_COPY, confirmLeaveDailyRun, dailyQid, fetchDailyStatus, formatDailyCountdown, isDailyLockGame, resumeDailyPlay, setDailyRunInProgress, type DailyLockGame, type DailyStatus } from '../utils/wordleDaily';
 import { beforeDailyReset, findDailyBoard, loadDailyBoard, saveDailyBoard, type DailyBoard } from '../utils/dailyResume';
@@ -42,6 +40,7 @@ import { dailyRecheckDelay } from '../utils/dailyCountdown';
 import ErrorBoundary from './ErrorBoundary';
 import { Stage, CourtLoader, Button, Chip } from './ui';
 import { FeedbackSlotContext } from '../context/FeedbackSlotContext';
+import { RankUpHereContext } from '../context/RankUpHereContext';
 import { FOCUSABLE } from '../hooks/useFocusTrap';
 import { fadeIn, reducedFade, swap } from "../motion/variants";
 import { useReducedMotionSafe } from "../hooks/useReducedMotionSafe";
@@ -85,9 +84,11 @@ interface GameAreaProps {
   onPickGame?: (game: Game) => void;
   /** Rows under the stage, in its column (a game page's How to play). */
   children?: ReactNode;
-  /** The area is one section of a page (home): one game with no list of others, a link to all games in the title row,
-   *  the Multiplayer card for players only, and closing the game never scrolls the page to its top. */
+  /** The area is one section of a page that can hold several (home): one game with no list of others and no Multiplayer
+   *  card, shown online only while its own game is, and closing the game never scrolls the page to its top. */
   embedded?: boolean;
+  /** A solo run was started, or is over: whatever else would end it (home's Play 1v1) waits meanwhile. */
+  onSoloChange?: (inProgress: boolean) => void;
   /** The level for someone who never picked one for this game (Medium when left out). */
   defaultDifficulty?: Difficulty;
   /** Deal the first run on mount, with no press, no scroll and no focus. Until its first pick the run counts as
@@ -97,7 +98,7 @@ interface GameAreaProps {
 
 /** One game to play: the chip strip (phone), the rail (desktop), the stage and the Multiplayer card. The game pages
  *  (MiniGame) and the home page (QuickPlay) both render this one. */
-function GameArea({ gameId, onPickGame, children, embedded = false, defaultDifficulty, dealOnMount = false }: GameAreaProps) {
+function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange, defaultDifficulty, dealOnMount = false }: GameAreaProps) {
   const dealFirst = dealOnMount && !isDailyLockGame(gameId);
   // Opacity-only idle swap under reduced motion; null (pre-hydration) counts as not reduced (UI-20).
   const swapVariants = useReducedMotionSafe() ? reducedFade : swap;
@@ -106,8 +107,6 @@ function GameArea({ gameId, onPickGame, children, embedded = false, defaultDiffi
   const { open } = useModal();
   const { mp } = useMultiplayer();
   const { confirmLeave } = useRoomGuard();
-  // A guest can't play online yet: on the home page they don't get the card.
-  const isPlayer = useAuthStatus() === "player";
   const game = games.find(g => g.id === gameId);
   const [loading, setLoading] = useState(dealFirst);
   const [gameStarted, setGameStarted] = useState(dealFirst);
@@ -126,6 +125,8 @@ function GameArea({ gameId, onPickGame, children, embedded = false, defaultDiffi
   const [endedInPlace, setEndedInPlace] = useState(false);
   // The finished game's answer review: which questions it dealt, for "Report a problem".
   const [review, setReview] = useState<AnswerReview | undefined>(undefined);
+  // This area's run earned the rank up in the store: with two areas on a page, only its own result shows it.
+  const [rankUpHere, setRankUpHere] = useState(false);
   // The shell feedback slot node (in .playing-wrap, above Exit) that every game's
   // "Correct! +10" popup portals into — one consistent spot across all games.
   const [feedbackSlot, setFeedbackSlot] = useState<HTMLDivElement | null>(null);
@@ -264,16 +265,19 @@ function GameArea({ gameId, onPickGame, children, embedded = false, defaultDiffi
   // never waits on it, and the online match screen.
   useEffect(() => whenIdle(() => {
     void preloadGameRenderer(gameId);
-    // The home page waits for a reach for the Multiplayer card: most visitors there never play online.
+    // On the home page it comes with the search itself: most visitors there never play online.
     if (!embedded) preloadOnline();
   }), [gameId, embedded]);
 
+  // On a page with several areas a search or match belongs to the one that shows its game; the others only wait for it.
+  const mpHere = !embedded || mp.game?.id === gameId;
+  const mpElsewhere = !mpHere && mp.phase !== "idle";
   // An online match takes over the whole stage area. A friend-room lobby does
   // NOT — the stage stays idle (with Play disabled) while the room card waits.
-  const inLobby = mp.phase === "lobby";
-  const online = mp.phase !== "idle" && !inLobby;
+  const inLobby = mpHere && mp.phase === "lobby";
+  const online = mpHere && mp.phase !== "idle" && !inLobby;
   // A search, room or match exists (or was resumed): the match screen is next, fetch it now.
-  const mpActive = mp.phase !== "idle";
+  const mpActive = mpHere && mp.phase !== "idle";
   // ...and so is the match's board (the room's game, which the host can switch): a reload into a live match
   // fetches both at once instead of the board only after the match screen mounts.
   const mpGameId = mp.game?.id;
@@ -292,11 +296,13 @@ function GameArea({ gameId, onPickGame, children, embedded = false, defaultDiffi
   const startingRef = useRef(0);
   const startRun = async (dealt: boolean) => {
     if (!game || startingRef.current) return;
+    if (!dealt && mpElsewhere) { showErrorAlert(GAME_IN_PROGRESS, "Game in progress"); return; }
     setUntouched(dealt);
     dealtRef.current = dealt;
     setLoading(true);
     setGameStarted(true);
     dispatch(clearRankUp());
+    setRankUpHere(false);
     setScore(0);
     setShowResult(false);
     setEndedInPlace(false);
@@ -379,8 +385,10 @@ function GameArea({ gameId, onPickGame, children, embedded = false, defaultDiffi
     // Once per mount: the run itself changes nothing this depends on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dealFirst, difficultyReady]);
-  // Its first pick makes it a run like any other: its questions count as shown and its time starts now.
+  // Its first pick makes it a run like any other: its questions count as shown and its time starts now. Not while the
+  // page holds a search for another game: a match found would end the run.
   const touchRun = () => {
+    if (mpElsewhere) return GAME_IN_PROGRESS;
     if (game) markPeekedSeen(game.id);
     playStartRef.current = Date.now();
     setUntouched(false);
@@ -498,6 +506,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, defaultDiffi
         // The server has already credited the account; the receipt carries its totals, the new rank
         // and progress, so applying it late (even after Play again) can't drift from the backend.
         // Its rank-up line belongs to this run's result only.
+        if (current && data.rank_up) setRankUpHere(true);
         dispatch(applyAward(current ? data as AwardReceipt : { ...(data as AwardReceipt), rank_up: null }));
       }
     } catch (err) {
@@ -511,6 +520,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, defaultDiffi
   // A run that ended in place is over too (its ScorePanel shows), though the board stays on screen.
   const soloInProgress = gameStarted && !showResult && !endedInPlace && !untouched;
   const inProgress = soloInProgress || online || inLobby;
+  useEffect(() => { onSoloChange?.(soloInProgress); }, [onSoloChange, soloInProgress]);
   // Picking another game while in a room or match asks first (useRoomGuard), then goes;
   // searching and the "Match ended" screen just leave. The current game's own item does nothing.
   const goToGame = (g: Game) => {
@@ -840,10 +850,8 @@ function GameArea({ gameId, onPickGame, children, embedded = false, defaultDiffi
           </button>
           <AutoSize axis="width" style={{ marginLeft: "auto" }}>
             {embedded ? (
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div key={mpActive ? "room" : "link"} className="stage-side" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
-                  {mpActive ? roomChip : <AppLink className="stage-all" href="/all-games" confirm={confirmLeave}>See all games</AppLink>}
-                </motion.div>
+              <AnimatePresence initial={false}>
+                {mpActive && <motion.div key="room" className="stage-side" variants={fadeIn} initial="hidden" animate="visible" exit="exit">{roomChip}</motion.div>}
               </AnimatePresence>
             ) : roomChip}
           </AutoSize>
@@ -856,19 +864,19 @@ function GameArea({ gameId, onPickGame, children, embedded = false, defaultDiffi
             <ErrorBoundary inline onRetry={OnlineMatch.preload}>
               <OnlineMatch fallback={<CourtLoader label="Loading the game..." scale={0.8} />} />
             </ErrorBoundary>
-          ) : renderStage()}
+          ) : (
+            <RankUpHereContext.Provider value={!embedded || rankUpHere}>{renderStage()}</RankUpHereContext.Provider>
+          )}
         </Stage>
       </section>
 
       {/* Aside: one merged Multiplayer card, same on mobile and desktop. */}
       {/* Reaching for the card (hover, press, keyboard focus) fetches the match screen if idle hasn't yet. */}
-      <AnimatePresence initial={false}>
-        {(!embedded || isPlayer) && (
-          <motion.aside key="aside" className="game-aside" aria-label="Multiplayer" variants={fadeIn} initial="hidden" animate="visible" exit="exit" onPointerEnter={preloadOnline} onPointerDown={preloadOnline} onFocus={preloadOnline}>
-            <MultiplayerPanel game={game} soloInProgress={soloInProgress} />
-          </motion.aside>
-        )}
-      </AnimatePresence>
+      {!embedded && (
+        <aside className="game-aside" aria-label="Multiplayer" onPointerEnter={preloadOnline} onPointerDown={preloadOnline} onFocus={preloadOnline}>
+          <MultiplayerPanel game={game} soloInProgress={soloInProgress} />
+        </aside>
+      )}
     </div>
     {children}
     </div>

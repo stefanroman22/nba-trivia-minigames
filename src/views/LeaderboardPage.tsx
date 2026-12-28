@@ -337,7 +337,7 @@ export default function LeaderboardPage() {
                 {view === "alone" && (
                   <div className="lb-empty">
                     <p>No friends here yet. Add them in the Friends tab of your profile card, on the home page.</p>
-                    <Button variant="secondary" size="md" onClick={() => navigate("/#account")}>Go to my profile card</Button>
+                    <Button variant="secondary" size="md" onClick={() => navigate("/#account-card")}>Go to my profile card</Button>
                   </div>
                 )}
                 {view === "empty" && <div className="lb-empty"><p>{board?.scope === "weekly" ? "No games this week yet. Play one and take first place." : "No players yet."}</p></div>}

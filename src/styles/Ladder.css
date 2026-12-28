@@ -1,5 +1,5 @@
 /* ===========================================================================
-   The ladder modal (LadderModal.tsx).
+   The ladder modal (LadderModal.tsx). Its entry links (.ld-link) live in LandPage.css (always loaded).
    The rows are a one-series horizontal bar chart: every bar is one colour, the rank's own colour
    rides the dot beside the name, and each value is printed in text tokens next to its bar.
    =========================================================================== */

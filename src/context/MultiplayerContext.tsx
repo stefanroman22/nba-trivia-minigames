@@ -993,7 +993,8 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   //      the lobby's game, moves the player to that page. A page the player left on their own
   //      (browser Back, a footer link: controls that don't go through useRoomGuard) is not undone:
   //      searching and "Match ended" simply leave; a live room or match asks first, and only "Stay"
-  //      returns to the game. ----
+  //      returns to the game. A search started on the home page waits there, where its button is: the match it
+  //      finds is a new room, so that moves the player; leaving home before that ends the search. ----
   const roomPageRef = useRef<{ room: string; path: string } | null>(null);
   const askingLeaveRef = useRef(false);
   useEffect(() => {
@@ -1004,8 +1005,10 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
     const prev = roomPageRef.current;
     roomPageRef.current = { room, path: pathname };
     if (pathname === target) return;
+    const homeSearch = mp.phase === "searching" && prev?.path !== target;
+    if (homeSearch && pathname === "/") return;
     // Same room, same game, and the player was on its page a moment ago: they left it themselves.
-    const leftByPlayer = prev !== null && prev.room === room && prev.path === target;
+    const leftByPlayer = prev !== null && prev.room === room && (prev.path === target || homeSearch);
     if (!leftByPlayer) {
       navigate(target, { state: { id: mp.game.id } });
       return;

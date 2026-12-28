@@ -148,7 +148,7 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
   await audit.done();
 });
 
-test('[G-NAV-05] the hero opens every game on /all-games; the game under the hero plays; the online card is there', async ({ page, audit }) => {
+test('[G-NAV-05] the hero opens every game on /all-games; the game under the hero plays; Tic-Tac-Toe and log-in sit below', async ({ page, audit }) => {
   test.setTimeout(120_000);
   await audit.goto('/', { waitFor: '#games-grid .gtile' });
   await test.step('a dealt board on Easy: it scrolls nothing, plays, closes, and offers no other game', async () => {
@@ -167,11 +167,21 @@ test('[G-NAV-05] the hero opens every game on /all-games; the game under the her
     await expect(page.locator('#quick-play').getByText('10 points per correct answer')).toBeVisible();
     await expect(L(page, 'guest.quickPlayLink')).toHaveAttribute('href', '/all-games');
   });
-  await test.step('the online card asks for no account, and its button goes nowhere yet (owner, 2026-12-28)', async () => {
-    await L(page, 'guest.playOnline').scrollIntoViewIfNeeded();
-    await expect(L(page, 'guest.playOnline')).not.toContainText(/log in|sign (in|up)|account/i);
-    await L(page, 'guest.playOnlineCta').click();
-    await expect(page).toHaveURL(/\/$/);
+  await test.step('Play 1v1 sits by the board and asks a visitor for no account', async () => {
+    await expect(page.locator('#quick-play .pitch-actions button')).toHaveCount(1);
+    await expect(page.locator('#quick-play .pitch-actions')).not.toContainText(/log in|sign (in|up)/i);
+  });
+  await test.step('below it: Tic-Tac-Toe and the log-in card, Tic-Tac-Toe first on phones', async () => {
+    await page.locator('#account').scrollIntoViewIfNeeded();
+    await expect(L(page, 'guest.homeSignup')).toBeVisible();
+    await page.waitForTimeout(700);
+    const [game, card] = await Promise.all([page.locator('#account .home-game'), page.locator('#account .guest-panel')].map((l) => l.boundingBox()));
+    expect(card.x > game.x + game.width - 1 || card.y > game.y + game.height - 1, 'the game comes first').toBe(true);
+    await audit.layout({ scope: '#account' });
+    await audit.shot('account');
+    await L(page, 'guest.homeSignup').click();
+    await expect(L(page, 'guest.modalBackdrop')).toHaveCount(1);
+    await page.keyboard.press('Escape');
     await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
   });
   await test.step('See all games opens /all-games with every game', async () => {

@@ -727,7 +727,7 @@ switch. An ad is only ever `<AdSlot placement>` (`src/components/ads/AdSlot.tsx`
 
 | Page | Allowed | Mount |
 |---|---|---|
-| Home (`/`) | Between two sections | `landing`: after `#games-grid`, before `#account` (`Landpage.tsx`) |
+| Home (`/`) | Between two sections | `landing`: after `#games-grid`, before the feedback band (`Landpage.tsx`) |
 | Game (`/<game>`) | Below the end-of-game panel and below the how-to-play text | `game`: after `.game-layout`, still inside `<main>` (`MiniGame.tsx`) |
 
 - **150 px.** The slot's box sits at least 150 px (`AD_MIN_CLEARANCE`) from every game control, link,

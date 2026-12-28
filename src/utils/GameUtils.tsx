@@ -130,7 +130,7 @@ export const games: Game[] = [
     maxPoints: tttScore(TTT_CELLS, TTT_POINTS.hard),
     difficulties: levels(TTT_POINTS),
     roundsLabel: "1 board · 3 min",
-    fetchData: (opts) => fetchQuestion("tictactoe", undefined, opts?.difficulty),
+    fetchData: (opts) => fetchQuestion("tictactoe", undefined, opts?.difficulty, opts?.peek),
     handleError: handleErrorDefault,
   },
   {

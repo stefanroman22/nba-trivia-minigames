@@ -6,12 +6,14 @@ import { Field } from "../ui";
 import SwapText from "../motion/SwapText";
 import PlayerName from "./PlayerName";
 import defaultAvatar from "../../assets/default.png";
+import "../../styles/GuestName.css";
 
 const NAME_MAX = 20;
 
 /** Who a visitor without an account plays as: the standard photo and a name they can type. Left empty, they
- *  play under the name in the placeholder ("Guest4821"). `locked`: a search is on or a room is opening. */
-export function GuestNameField({ locked }: { locked: boolean }) {
+ *  play under the name in the placeholder ("Guest4821"). `locked`: a search is on or a room is opening.
+ *  `quiet`: no "Log in" line under it (home has its own sign-up card); a wrong name is still explained. */
+export function GuestNameField({ locked, quiet = false }: { locked: boolean; quiet?: boolean }) {
   const { guest, setGuestName } = useMultiplayer();
   const { open } = useModal();
   const [left, setLeft] = useState(false);
@@ -42,6 +44,7 @@ export function GuestNameField({ locked }: { locked: boolean }) {
           onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
         />
       </div>
+      {(!quiet || wrong) && (
       <p id="guest-name-note" className={`gn-note${wrong ? " is-wrong" : ""}`} role={wrong ? "alert" : undefined}>
         <SwapText swapKey={wrong ? "wrong" : "guest"}>
           {wrong ? GUEST_NAME_RULES : (
@@ -49,6 +52,7 @@ export function GuestNameField({ locked }: { locked: boolean }) {
           )}
         </SwapText>
       </p>
+      )}
     </div>
   );
 }

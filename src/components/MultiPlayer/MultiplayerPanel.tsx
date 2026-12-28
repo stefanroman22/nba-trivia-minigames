@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useModal, type MultiplayerInfoContext } from "../../context/ModalContext";
-import { useMultiplayer, type Notice } from "../../context/MultiplayerContext";
+import { useMultiplayer } from "../../context/MultiplayerContext";
 import { Button } from "../ui";
 import { fadeIn } from "../../motion/variants";
-import { GAME_IN_PROGRESS, LEAVE_MATCH_FIRST } from "../../constants/messages";
 import SwapText from "../motion/SwapText";
 import FriendPlay from "./FriendPlay";
 import { GuestNameField } from "./GuestName";
 import AutoHeight from "../motion/AutoHeight";
 import { useCardInView } from "./useInView";
+import { useQuickMatch } from "./useQuickMatch";
+import Play1v1Button from "./Play1v1Button";
 import type { Game } from "../../types/types";
 
 const EASE = [0.22, 1, 0.36, 1] as [number, number, number, number];
@@ -35,7 +36,7 @@ export default function MultiplayerPanel({
   soloInProgress: boolean;
 }) {
   const { open } = useModal();
-  const { mp, self, guest, guestRefused, findMatch, leaveMatch } = useMultiplayer();
+  const { mp, self, guest, guestRefused } = useMultiplayer();
   const [friendMode, setFriendMode] = useState(false);
   const [friendEntering, setFriendEntering] = useState(false);
   const onFriendMode = useCallback((m: "menu" | "enter") => setFriendEntering(m === "enter"), []);
@@ -66,36 +67,9 @@ export default function MultiplayerPanel({
   // room is collapsed, glide back up to the game (MP-17).
   const cardRef = useRef<HTMLDivElement | null>(null);
   const cardView = inLobby ? (collapsed ? "slim" : "lobby") : friendMode && friendEntering && !online ? "enter" : null;
-  // Online play can't start while a solo run, a search or a match is going. The buttons look
-  // disabled (Button `blocked`) but a press shows GAME_IN_PROGRESS (LEAVE_MATCH_FIRST once the match is over) inside this card — same view, no
-  // popup — and the card glides to fit it (AutoHeight); it fades out after a few seconds.
-  const busy = soloInProgress || online || searching;
-  const matchOver = mp.phase === "results" || mp.phase === "ended";
-  const playLabel = searching ? "Cancel"
-    : mp.phase === "results" ? "Match finished"
-      : mp.phase === "ended" ? "Match ended"
-        : online ? "In a match" : "Play 1v1";
-  const [hintShown, setHintShown] = useState(false);
-  const hintTimer = useRef<number | null>(null);
-  const showHint = () => {
-    setHintShown(true);
-    if (hintTimer.current) window.clearTimeout(hintTimer.current);
-    hintTimer.current = window.setTimeout(() => setHintShown(false), 3500);
-  };
-  useEffect(() => () => { if (hintTimer.current) window.clearTimeout(hintTimer.current); }, []);
-  // On a phase change, before anything shows: a blocked press's hint is about the phase it was pressed in, and
-  // the notice that ended a search is remembered as the search's answer.
-  const [lastPhase, setLastPhase] = useState(mp.phase);
-  const [searchNotice, setSearchNotice] = useState<Notice | null>(null);
-  if (lastPhase !== mp.phase) {
-    setLastPhase(mp.phase);
-    setHintShown(false);
-    setSearchNotice(lastPhase === "searching" && mp.phase === "idle" ? mp.notice : null);
-  }
-  // An error stays in the card: once a solo run has started it is old news, also when that run ends.
-  if (soloInProgress && searchNotice) setSearchNotice(null);
-  const hint = hintShown && busy;
-  const message = hint ? (matchOver ? LEAVE_MATCH_FIRST : GAME_IN_PROGRESS) : !online && mp.notice ? mp.notice.text : null;
+  // Starting a 1v1, what holds it back and what it answers: shared with the home page (MatchPitch).
+  const match = useQuickMatch(game, soloInProgress);
+  const { busy, hint, message, showHint, searchNotice } = match;
   // Only a message that answers the player is brought into view (MP-17): a blocked press, a search that just
   // ended, or anything while the open room or the code entry is on screen. A notice never does so during a solo
   // run, nor does the late "+N pts" of a match that was left.
@@ -155,20 +129,7 @@ export default function MultiplayerPanel({
               </>
             ) : (
               <div className="mp-row">
-                {/* One button across idle / searching / in a match / match over: the label swaps inside a
-                    reserved box, so pressing Play 1v1 never replaces or resizes the control. */}
-                <Button
-                  variant={searching ? "ghost" : "primary"}
-                  size="sm"
-                  blocked={soloInProgress || (online && !searching)}
-                  onClick={() => {
-                    if (searching) return leaveMatch();
-                    if (soloInProgress || online) return showHint();
-                    if (game) findMatch(game);
-                  }}
-                >
-                  <SwapText reserveWidth={["Play 1v1", "Cancel", "In a match", "Match finished", "Match ended"]}>{playLabel}</SwapText>
-                </Button>
+                <Play1v1Button match={match} size="sm" />
                 <Button variant="secondary" size="sm" blocked={busy} onClick={() => (busy ? showHint() : setFriendMode(true))}>
                   Play with a friend
                 </Button>

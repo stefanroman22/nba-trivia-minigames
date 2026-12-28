@@ -15,7 +15,7 @@
 // Callers (utils/pool.ts) fall back to the bundled /data copy when this module throws;
 // utils/questions.ts falls back to the Supabase Storage questions store.
 import type { GameData, NamesEntry, Question, QuestionIndex } from "../types/types";
-import { SEEN_GAMES, dealUnseen, loadSeen, markSeen, unseenOrAll } from "./seenCore";
+import { SEEN_GAMES, dealUnseen, loadSeen, markSeen, peekSeen, unseenOrAll } from "./seenCore";
 
 export const SCHEMA = 3;
 const BASE = (process.env.VITE_DATA_BASE || "").replace(/\/+$/, "");
@@ -464,16 +464,16 @@ export const PICKERS: Record<string, (i: QuestionIndex, rand?: () => number, day
  * marks the pick seen once its file has loaded. `difficulty` first narrows the items to that band, so
  * no-repeats runs per band. The index's `bands` map decides the band when there is one, and a band with
  * no question throws NoQuestionsInBand. An older index without `bands` is read by item[1] (Tic-Tac-Toe:
- * items [qid, difficulty]) and deals from every item when none is of that band.
+ * items [qid, difficulty]) and deals from every item when none is of that band. `peek`: seenCore.unseenOrAll.
  */
-export function pickQuestion(game: string, index: QuestionIndex, rand: () => number = Math.random, day?: string, difficulty?: string): string {
+export function pickQuestion(game: string, index: QuestionIndex, rand: () => number = Math.random, day?: string, difficulty?: string, peek = false): string {
   const picker = PICKERS[game] ?? pickRandom;
   const bands = index.bands;
   const band = difficulty ? index.items.filter((it) => (bands ? bands[String(it[0])] : it[1]) === difficulty) : [];
   if (difficulty && bands && !band.length) throw new NoQuestionsInBand(`no ${difficulty} ${game} questions`);
   const items = band.length ? band : index.items;
   if (!SEEN_GAMES.has(game)) return picker(band.length ? { ...index, items } : index, rand, day);
-  return picker({ ...index, items: unseenOrAll(game, items, (it) => String(it[0]), index.items) }, rand, day);
+  return picker({ ...index, items: unseenOrAll(game, items, (it) => String(it[0]), index.items, peek) }, rand, day);
 }
 
 /** True when the manifest publishes this question game. */
@@ -504,22 +504,27 @@ async function loadQuestionFrom(
   qid?: string,
   day?: string,
   difficulty?: string,
+  peek = false,
 ): Promise<Question> {
   const index = await loadIndexFrom(m, game);
   if (!index.items.length) throw new GameDataUnavailable(`no ${game} questions`);
   const view: QuestionIndex = { schema: index.schema, game, version: m.version, dataset: index.dataset, items: index.items, bands: index.bands };
-  const pick = qid ?? pickQuestion(game, view, rand, day, difficulty);
+  const pick = qid ?? pickQuestion(game, view, rand, day, difficulty, peek);
   const sha = index.files[pick];
   if (!sha) throw new GameDataUnavailable(`${game}/${pick} is not in the index`);
   const question = await cachedJson(questionPath(game, pick, sha), isQuestion, "a question");
-  if (qid == null && SEEN_GAMES.has(game)) markSeen(game, [pick]);
+  if (qid == null && SEEN_GAMES.has(game)) {
+    if (peek) peekSeen(game, pick);
+    else markSeen(game, [pick]);
+  }
   return question;
 }
 
 /**
  * One question for a game: manifest -> index -> the game's picker -> the question file, exactly
  * the payload the old questions store served. `qid` skips the picker; `day` is a daily game's day
- * (PICKERS); `difficulty` deals from that band (pickQuestion). Throws GameDataUnavailable (or a fetch
+ * (PICKERS); `difficulty` deals from that band (pickQuestion); `peek` leaves the question unmarked until its
+ * first answer (seenCore.markPeekedSeen). Throws GameDataUnavailable (or a fetch
  * error) when the host or the game isn't available; callers fall back, except on NoQuestionsInBand.
  */
 export async function fetchQuestion(
@@ -528,17 +533,18 @@ export async function fetchQuestion(
   qid?: string,
   day?: string,
   difficulty?: string,
+  peek = false,
 ): Promise<Question> {
   const m = await getManifest();
   try {
-    return await loadQuestionFrom(m, game, rand, qid, day, difficulty);
+    return await loadQuestionFrom(m, game, rand, qid, day, difficulty, peek);
   } catch (err) {
     if (err instanceof NoQuestionsInBand) throw err;
     // A manifest up to 60 s old can point at an index a publish just retired: retry once on a fresh one.
     manifestCache = null;
     const fresh = await getManifest().catch(() => m);
     if (fresh === m || JSON.stringify(fresh.games[game]) === JSON.stringify(m.games[game])) throw err;
-    return loadQuestionFrom(fresh, game, rand, qid, day, difficulty);
+    return loadQuestionFrom(fresh, game, rand, qid, day, difficulty, peek);
   }
 }
 
