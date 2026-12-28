@@ -141,6 +141,13 @@ class TierAndMessageTests(SimpleTestCase):
             with self.subTest(name=name):
                 self.assertEqual(mt.check_username(name).tier, "reserved")
 
+    def test_the_online_standins_name_is_reserved(self):
+        # Guest9917 plays when nobody is waiting (multiplayer_server/src/standin.js); other guest names stay free.
+        for name in ("Guest9917", "guest9917", "Guest_9917"):
+            with self.subTest(name=name):
+                self.assertEqual(mt.check_username(name).tier, "reserved")
+        self.assertEqual(mt.check_username("Guest9918").tier, "ok")
+
     def test_fan_tags_with_nba_are_not_reserved(self):
         for name in ("NBA2KPro", "NBA_Fan_99", "NBAKing"):
             with self.subTest(name=name):

@@ -35,7 +35,7 @@ export default function MultiplayerPanel({
   soloInProgress: boolean;
 }) {
   const { open } = useModal();
-  const { mp, self, guest, guestRefused, findMatch, leaveMatch } = useMultiplayer();
+  const { mp, self, guest, guestRefused, findMatch, findAnyMatch, leaveMatch } = useMultiplayer();
   const [friendMode, setFriendMode] = useState(false);
   const [friendEntering, setFriendEntering] = useState(false);
   const onFriendMode = useCallback((m: "menu" | "enter") => setFriendEntering(m === "enter"), []);
@@ -70,9 +70,10 @@ export default function MultiplayerPanel({
   // disabled (Button `blocked`) but a press shows GAME_IN_PROGRESS (LEAVE_MATCH_FIRST once the match is over) inside this card — same view, no
   // popup — and the card glides to fit it (AutoHeight); it fades out after a few seconds.
   const busy = soloInProgress || online || searching;
-  const matchOver = mp.phase === "results" || mp.phase === "ended";
+  const seriesOn = Boolean(mp.series && !mp.series.done);
+  const matchOver = (mp.phase === "results" && !seriesOn) || mp.phase === "ended";
   const playLabel = searching ? "Cancel"
-    : mp.phase === "results" ? "Match finished"
+    : mp.phase === "results" && !seriesOn ? "Match finished"
       : mp.phase === "ended" ? "Match ended"
         : online ? "In a match" : "Play 1v1";
   const [hintShown, setHintShown] = useState(false);
@@ -154,6 +155,7 @@ export default function MultiplayerPanel({
                 <Button variant="secondary" size="lg" onClick={() => open("login")}>Log in to play online</Button>
               </>
             ) : (
+              <>
               <div className="mp-row">
                 {/* One button across idle / searching / in a match / match over: the label swaps inside a
                     reserved box, so pressing Play 1v1 never replaces or resizes the control. */}
@@ -173,6 +175,15 @@ export default function MultiplayerPanel({
                   Play with a friend
                 </Button>
               </div>
+              {/* The 1v1 in any game. Its real button is still to be designed (Stefan, 2026-12-28). */}
+              <AnimatePresence initial={false}>
+                {!busy && (
+                  <motion.button key="any" type="button" className="mp-any" onClick={() => findAnyMatch()} variants={fadeIn} initial="hidden" animate="visible" exit="exit">
+                    Or play a random game 1v1
+                  </motion.button>
+                )}
+              </AnimatePresence>
+              </>
             )}
 
           </motion.div>

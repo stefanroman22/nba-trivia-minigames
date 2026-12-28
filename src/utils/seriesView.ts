@@ -1,0 +1,60 @@
+// A series of online games as the relay sends it (multiplayer_server/src/series.js viewFor), and its words.
+import type { Difficulty } from "../types/types";
+
+export type SeriesLevel = Difficulty | "random";
+export const SERIES_LENGTHS = [3, 5, 10] as const;
+export type SeriesLength = (typeof SERIES_LENGTHS)[number];
+
+export interface SeriesTotals { points: number; wins: number }
+export interface SeriesGame {
+  id: string;
+  name: string;
+  /** Null for a game without levels. */
+  level: Difficulty | null;
+  result: { you: number; them: number; winner: "you" | "them" | "tie" } | null;
+}
+export interface SeriesView {
+  level: SeriesLevel;
+  /** The game being played, or the next one while the standings are up. */
+  at: number;
+  done: boolean;
+  you: SeriesTotals;
+  them: SeriesTotals;
+  outcome: "win" | "loss" | "tie" | null;
+  /** Time until the next game starts; null while one is played and at the end. */
+  nextInMs: number | null;
+  games: SeriesGame[];
+}
+
+/** The standings follow a game's own result after this; the relay holds the next game back for both (SERIES_HOLD_MS). */
+export const SERIES_RESULT_MS = 3500;
+
+const LEVEL_NAMES: Record<SeriesLevel, string> = { easy: "Easy", medium: "Medium", hard: "Hard", random: "Random" };
+export const levelName = (level: SeriesLevel): string => LEVEL_NAMES[level];
+export const SERIES_LEVELS = (["easy", "medium", "hard", "random"] as const).map((key) => ({ key, label: LEVEL_NAMES[key] }));
+export const playedIn = (s: SeriesView): number => s.games.filter((g) => g.result).length;
+
+export type ProposalKind = "again" | "switch" | "random" | "level" | "series";
+export interface ProposalDetails { type: ProposalKind; gameName?: string; level?: SeriesLevel; games?: number }
+
+/** What a request is for: "Alex <wants ...>". */
+export function proposalText({ type, gameName, level, games }: ProposalDetails): string {
+  const on = level ? ` on ${levelName(level)}` : "";
+  switch (type) {
+    case "switch": return `wants to switch to ${gameName || "another game"}${on}`;
+    case "random": return "wants to play a random game";
+    case "level": return `wants to play this game${on}`;
+    case "series": return `wants to play a series of ${games} games, ${level === "random" ? "each on a random level" : `level ${levelName(level ?? "easy")}`}`;
+    default: return "wants a rematch";
+  }
+}
+/** The same request, from the side that sent it. */
+export function sentText({ type, gameName, level, games }: ProposalDetails): string {
+  switch (type) {
+    case "switch": return `Switch to ${gameName || "new game"} sent`;
+    case "random": return "Random game request sent";
+    case "level": return `${levelName(level ?? "easy")} level request sent`;
+    case "series": return `Series of ${games} request sent`;
+    default: return "Rematch request sent";
+  }
+}

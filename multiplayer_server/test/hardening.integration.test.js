@@ -54,7 +54,7 @@ test.before(async () => {
   serverPort = await freePort();
   server = spawn(process.execPath, [path.join(__dirname, "..", "src", "index.js")], {
     env: { ...process.env, PORT: String(serverPort), API_BASE_URL: `http://127.0.0.1:${backendPort}`, CORS_ORIGINS: "http://localhost:5173", DATA_PUBLIC_BASE: "", QUESTIONS_PUBLIC_BASE: "", MULTIPLAYER_SHARED_SECRET: "relay-key",
-      MIN_FINISH_SCALE: "0" }, // scores at machine speed here; the time floors are tested in defaults.integration.test.js
+      STANDIN: "off", MIN_FINISH_SCALE: "0" }, // scores at machine speed here; the time floors are tested in defaults.integration.test.js
     stdio: ["ignore", "pipe", "inherit"],
   });
   await new Promise((resolve, reject) => {
@@ -392,7 +392,7 @@ test("a stranger's identify gets the same answer for a live room code and an unu
   const answersTo = async (sent) => {
     const s = await connect();
     const got = [];
-    s.onAny((event, payload) => got.push([event, payload]));
+    s.onAny((event, payload) => { if (event !== "relayInfo") got.push([event, payload]); });
     s.emit("identify", { token: tok("Tess"), code: sent });
     await wait(400);
     return got;

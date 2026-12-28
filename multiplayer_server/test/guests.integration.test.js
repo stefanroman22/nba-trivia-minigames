@@ -26,7 +26,7 @@ async function startRelay(env = {}) {
     env: {
       ...process.env, PORT: String(port), API_BASE_URL: `http://127.0.0.1:${backendPort}`, CORS_ORIGINS: "http://localhost:5173",
       DATA_PUBLIC_BASE: "", QUESTIONS_PUBLIC_BASE: "", MULTIPLAYER_SHARED_SECRET: "relay-key", LOBBY_GRACE_MS: "600", GRACE_MS: "600",
-      MIN_FINISH_SCALE: "0", GUEST_LIVE_PER_ADDRESS: "3", ...env,
+      STANDIN: "off", MIN_FINISH_SCALE: "0", GUEST_LIVE_PER_ADDRESS: "3", ...env,
     },
     stdio: ["ignore", "pipe", "inherit"],
   });
