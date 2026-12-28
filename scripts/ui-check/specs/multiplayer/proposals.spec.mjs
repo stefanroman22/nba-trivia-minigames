@@ -39,7 +39,7 @@ async function headlineClear(p) {
   await p.page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), was);
 }
 
-/** The default result actions (Play again + Change game) are back on a player's screen. */
+/** The default result actions (Play again, Random game) are back on a player's screen. */
 const actionsBack = (p) => expect(L(p.page, 'multiplayer.playAgain')).toBeVisible({ timeout: 5000 });
 
 test('[MP-PROP-01] rematch: request → decline (notice on the host) → request → cancel (the joiner\'s request goes away) → request → accept starts a new match for both; equal scores are split by time ("Same score, faster time wins")', async ({ mp }) => {
@@ -124,7 +124,8 @@ test('[MP-PROP-02] change-game proposal from the results: the picker (1v1 notes 
   const target = gameById('name-logo');
   await toResults(pair);
 
-  await L(host.page, 'multiplayer.resultsChangeGame').click({ timeout: 10_000 });
+  await L(host.page, 'multiplayer.resultsMore').click({ timeout: 10_000 });
+  await L(host.page, 'multiplayer.resultsChooseGame').click({ timeout: 10_000 });
   await expect(L(host.page, 'multiplayer.pickerGrid')).toBeVisible();
   await host.page.waitForTimeout(400);
   const items = await host.page.evaluate(() => [...document.querySelectorAll('.modal-panel .gp-grid button.gp-item')].map((b) => ({ name: b.querySelector('.gp-name')?.textContent.trim(), note: b.querySelector('.gp-note')?.textContent.trim(), disabled: b.disabled })));

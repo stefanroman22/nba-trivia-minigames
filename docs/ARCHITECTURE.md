@@ -231,7 +231,7 @@ Node host instead.
 
 ### Playing online without an account
 A visitor picks a name ("Guest4821" if they leave the box empty) and plays 1v1 or in private rooms like anyone
-else, with the standard photo and "Guest" where accounts show their ID. They can change the name until the match starts.
+else, with the standard photo and "Guest" where accounts show their ID. They can change the name between games: not while searching, nor while a game or a series is on (`guestNameLocked`); an opponent on the result screen gets `opponentRenamed`.
 - **Who they are**: a random key in their browser (`sq:guest`); the server turns it into a `guest-…` ID. Nothing is
   stored on our side, and a login token never falls back to a guest.
 - **Names**: the account rules (3 to 20 letters, digits, underscores), the same word and reserved-name checks, and never
@@ -255,6 +255,8 @@ Rules: `docs/constraints/AUTH_CONSTRAINTS.md` AUTH-8.
 
 ### "Play with a friend" (private rooms)
 Players can also skip matchmaking and play with a friend:
+- **Share link** in the lobby (open or collapsed) copies, and on a phone also opens the share sheet with, `/<game>?room=<code>` on the site's own address (`src/utils/roomInvite.ts`);
+  opening it joins the room, with or without an account.
 - The host presses **Generate code** and gets a **6-digit room code** to share (codes are
   crypto-random, so they can't be guessed in order).
 - The friend presses **Enter code** and types it in. Room size depends on the game: most

@@ -987,10 +987,10 @@ function guestsFull(address) {
   return all >= GUEST_LIVE_MAX || here >= GUEST_LIVE_PER_ADDRESS;
 }
 
-/** A guest's name is theirs to change until a game starts: not while searching, nor in a started room. */
+/** A guest's name is theirs to change between games: not while searching, nor while a game or a series is on. */
 function guestNameLocked(uid) {
   const room = rooms.get(players.get(uid)?.roomCode);
-  if (room) return room.phase !== "lobby";
+  if (room) return room.phase !== "lobby" && !(room.phase === "results" && (!room.series || room.series.done));
   return waiting.some((p) => p.uid === uid);
 }
 
@@ -1006,9 +1006,11 @@ async function verifyGuest({ key, name }, address) {
   let nameError = null;
   if (typeof name !== "string" || name !== players.get(uid)?.user.username) {
     const allowCall = () => !overLimit(nameWindows, address, GUEST_NAME_WINDOW_MS, GUEST_NAME_MAX_TRIES);
+    // As it was when they asked: a next game that starts during the check doesn't undo a name chosen before it.
+    const locked = guestNameLocked(uid);
     const verdict = await guests.checkName(name, { allowCall });
     if (!verdict.ok) nameError = verdict.message;
-    else if (guestNameLocked(uid)) nameError = "You can change your name before the game starts.";
+    else if (locked) nameError = "You can change your name once the game is over.";
   }
   const username = nameError ? players.get(uid)?.user.username ?? guests.defaultName() : name;
   return { ok: true, nameError, user: { id: uid, guest: true, username, photo_version: 0, rank: null, points: null } };
@@ -1207,6 +1209,8 @@ io.on("connection", (socket) => {
       if (lobby?.phase === "lobby" && prev.user.username !== user.username) {
         const snap = lobbySnapshot(lobby);
         lobby.members.forEach((m) => toUid(m, "friendLobbyUpdate", snap));
+      } else if (lobby && prev.user.username !== user.username) {
+        othersOf(lobby, uid).forEach((m) => toUid(m, "opponentRenamed", { id: publicIdOf(uid, m), username: user.username }));
       }
       return;
     }

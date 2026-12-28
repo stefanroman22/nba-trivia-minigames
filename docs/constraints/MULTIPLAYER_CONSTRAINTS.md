@@ -54,7 +54,7 @@ relay resumes from its own seat record and otherwise answers through `roomGone`.
 client sends no `user` object (the relay never read it, and a profile photo stored as a data URL
 pushed the packet past the relay's 16 KB `maxHttpBufferSize`, which silently drops the socket: keep
 every client event small). A visitor without an account sends `{ guest: { key, name }, code? }` instead and is keyed as
-`guest-…` (AUTH-8); sending it again renames them, until their match starts. An identify with neither is refused (`identifyError`),
+`guest-…` (AUTH-8); sending it again renames them, except while they search or while a game or a series is on. An identify with neither is refused (`identifyError`),
 and a banned token is refused and disconnected. `identity.js` is the only `Authorization` user in
 `multiplayer_server/src/` (Acceptance check 8). Scores and `game` objects are still client-claimed
 (MP-2).

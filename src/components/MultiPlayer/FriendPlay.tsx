@@ -7,6 +7,8 @@ import copy from "copy-to-clipboard";
 import { useMultiplayer } from "../../context/MultiplayerContext";
 import { useModal } from "../../context/ModalContext";
 import { roomBounds } from "../../utils/roomSizes";
+import { roomInviteUrl } from "../../utils/roomInvite";
+import { shareLink } from "../../utils/shareResult";
 import { Button } from "../ui";
 import SwapText from "../motion/SwapText";
 import CodeInput from "./CodeInput";
@@ -30,26 +32,30 @@ const swap = {
  * the live lobby (seats, share code, host controls). The host picks the room
  * size and starts the match from the lobby; the match then takes over the stage.
  */
-export default function FriendPlay({ game, blocked = false, collapsed = false, onExpand, onBack, onModeChange }: {
+export default function FriendPlay({ game, blocked = false, collapsed = false, onExpand, onBack, onModeChange, invite = null }: {
   game: Game; blocked?: boolean; onBack?: () => void;
   /** The open room shows as its slim overview (the card's head has the Hide button); `onExpand` opens it again. */
   collapsed?: boolean; onExpand?: () => void;
   /** Told when the card switches between its menu and the code entry (the card's (i) follows it). */
   onModeChange?: (mode: "menu" | "enter") => void;
+  /** The room code of the invite link this page was opened from: the card starts on the code entry, filled in. */
+  invite?: string | null;
 }) {
   const {
-    mp, self, guest, guestRefused, createFriendRoom, joinFriendRoom, changeFriendGame, setRoomSize, startRoom, leaveMatch, resetFriendJoinError,
+    mp, self, guest, guestNameProblem, guestRefused, createFriendRoom, joinFriendRoom, changeFriendGame, setRoomSize, startRoom, leaveMatch, resetFriendJoinError,
   } = useMultiplayer();
   const { open } = useModal();
 
-  const [mode, setMode] = useState<"menu" | "enter">("menu");
-  const [code, setCode] = useState("");
+  const [mode, setMode] = useState<"menu" | "enter">(invite ? "enter" : "menu");
+  const [code, setCode] = useState(invite ?? "");
   const [copied, setCopied] = useState(false);
   // How many players the host wants, chosen before generating the code; follows the game's bounds.
   const bounds = roomBounds(game.id);
   const [size, setSize] = useState(bounds.min);
   useEffect(() => { setSize((s) => Math.min(bounds.max, Math.max(bounds.min, s))); }, [bounds.min, bounds.max]);
   const copyTimer = useRef<number | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const linkTimer = useRef<number | null>(null);
   const sizeLblId = useId();
   // Back from the code entry leaves with its screen: the menu's own Back takes over the focus it had.
   const refocusBack = useRef(false);
@@ -70,10 +76,10 @@ export default function FriendPlay({ game, blocked = false, collapsed = false, o
   // Leaving the flow (room closed, match started…) resets the card's local state.
   useEffect(() => {
     if (mp.phase !== "idle") { setMode("menu"); setCode(""); refocusBack.current = false; }
-    if (mp.phase !== "lobby") setCopied(false);
+    if (mp.phase !== "lobby") { setCopied(false); setLinkCopied(false); }
   }, [mp.phase]);
 
-  useEffect(() => () => { if (copyTimer.current) window.clearTimeout(copyTimer.current); }, []);
+  useEffect(() => () => { if (copyTimer.current) window.clearTimeout(copyTimer.current); if (linkTimer.current) window.clearTimeout(linkTimer.current); }, []);
   useEffect(() => { onModeChange?.(mode); }, [mode, onModeChange]);
 
   const doCopy = () => {
@@ -84,10 +90,32 @@ export default function FriendPlay({ game, blocked = false, collapsed = false, o
     copyTimer.current = window.setTimeout(() => setCopied(false), 1800);
   };
 
+  // Copied, and on a phone the share sheet opens too. The link alone, so it can also be pasted in a browser.
+  const sendInvite = async () => {
+    if (!lobby) return;
+    const { copied: linkDone, closed } = shareLink(roomInviteUrl(lobby.game.urlPath, lobby.code));
+    if (!(await linkDone)) return;
+    if (linkTimer.current) window.clearTimeout(linkTimer.current);
+    setLinkCopied(true);
+    await closed; // still says so when the player is back from the share sheet
+    if (linkTimer.current) window.clearTimeout(linkTimer.current);
+    linkTimer.current = window.setTimeout(() => setLinkCopied(false), 1800);
+  };
+
   const submitCode = (v?: string) => {
     const c = (v ?? code).trim();
     if (c.length === 6 && !joining) joinFriendRoom(c);
   };
+
+  // The same button in the open room and in its slim overview.
+  const shareButton = (full: boolean) => (
+    <Button className={`fp-invite${linkCopied ? " is-copied" : ""}`} variant="secondary" size="sm" disabled={full} onClick={() => void sendInvite()}>
+      <SwapText reserveWidth={["Share link", "Link copied"]}>{linkCopied ? "Link copied" : "Share link"}</SwapText>
+    </Button>
+  );
+
+  // A refused guest name is explained at the name itself (GuestNameField), not under the code.
+  const joinError = mp.friendJoinError === guestNameProblem ? null : mp.friendJoinError;
 
   // ---- Card body per state ----
   let key: string;
@@ -116,24 +144,20 @@ export default function FriendPlay({ game, blocked = false, collapsed = false, o
       </p>
     );
   } else if (lobby && collapsed) {
-    // Slim overview: the code (copyable right here) and how full the room is; tap the rest to expand.
+    // Slim overview: the code and how full the room is (tap to expand), and the two ways to invite.
     key = "lobby-mini";
     body = (
       <div className="fp-mini">
-        <span className="fp-mini-code tnum">#{lobby.code}</span>
-        <button
-          className={`fp-mini-copy${copied ? " is-copied" : ""}`}
-          onClick={doCopy}
-          aria-label={copied ? "Code copied" : "Copy room code"}
-          title="Copy code"
-        >
-          <CopyIcon copied={copied} className="fp-copy-icon" />
-        </button>
         <button className="fp-mini-expand" onClick={onExpand} aria-label="Expand room details">
+          <span className="fp-mini-code tnum">#{lobby.code}</span>
           <span className="fp-mini-meta tnum"><SwapText>{`${lobby.members.length}/${lobby.capacity}`}</SwapText></span>
           <span className={`fp-dot${lobby.members.every((m) => m.online) ? "" : " is-off"}`} />
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
         </button>
+        <Button className={`fp-mini-copy${copied ? " is-copied" : ""}`} variant="secondary" size="sm" onClick={doCopy}>
+          <SwapText reserveWidth={["Copy code", "Code copied"]}>{copied ? "Code copied" : "Copy code"}</SwapText>
+        </Button>
+        {shareButton(lobby.members.length >= lobby.capacity)}
       </div>
     );
   } else if (lobby) {
@@ -174,6 +198,8 @@ export default function FriendPlay({ game, blocked = false, collapsed = false, o
             {copied ? "Copied." : shareHint}
           </SwapText>
         </p>
+
+        {shareButton(empties === 0)}
 
         <div className="fp-seats">
           <AnimatePresence initial={false} mode="popLayout">
@@ -268,9 +294,9 @@ export default function FriendPlay({ game, blocked = false, collapsed = false, o
           value={code}
           onChange={(v) => { setCode(v); resetFriendJoinError(); }}
           disabled={joining}
-          hasError={!!mp.friendJoinError}
+          hasError={!!joinError}
         />
-        {mp.friendJoinError && <p className="fp-err" role="alert">{mp.friendJoinError}</p>}
+        {joinError && <p className="fp-err" role="alert">{joinError}</p>}
         {/* Same size and type as Generate code / Enter code (fp-actions--row), centred alone. */}
         <div className="fp-actions fp-actions--row fp-actions--single">
           <Button size="sm" disabled={code.length < 6 || joining} onClick={() => submitCode()}>

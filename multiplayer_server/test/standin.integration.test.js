@@ -62,6 +62,7 @@ test.before(async () => {
     for await (const c of req) raw += c;
     const send = (body, status = 200) => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify(body)); };
     if (req.url.startsWith("/questions/")) { const q = questions(req.url); return send(q ?? {}, q ? 200 : 404); }
+    if (req.url === "/api/check-name/") return send({ ok: true });
     if (req.url === "/trivia/multiplayer-result/") { credits.push(JSON.parse(raw)); return send({ ok: true, results: [] }); }
     if (req.url === "/trivia/playoff-series/") return send({ series: Array.from({ length: 5 }, () => SERIES[Math.floor(Math.random() * SERIES.length)]) });
     if (req.url.startsWith("/trivia/")) return send({ series: [{ answers: Array(8).fill({}) }, {}, {}, {}, {}] });
@@ -292,6 +293,34 @@ test("a game without levels starts at once", async () => {
   a.emit("proposeAgain", { code });
   assert.equal((await restart).levelPick, null);
   await next(a, "roundData", 300);
+});
+
+test("a guest can take another name once a game or a series is over, not during it", async () => {
+  const keys = ["e", "f"].map((c) => c.repeat(64));
+  const [a, b] = [await player({ port: offRelay.port }), await player({ port: offRelay.port })];
+  const known = async (s, i, name) => { const d = next(s, "identified"); s.emit("identify", { guest: { key: keys[i], name }, caps: ["series"] }); return d; };
+  await known(a, 0, "Before1"); await known(b, 1, "Other1");
+  const [{ code }] = await pair(a, b, { game: { id: "name-logo" } });
+  await next(a, "roundData");
+  assert.match((await known(a, 0, "During1")).nameError, /once the game is over/);
+  const play = async () => { const r = next(a, "matchResult"); a.emit("submitScore", { code, score: 50, elapsedMs: 9000 }); b.emit("submitScore", { code, score: 20, elapsedMs: 9000 }); return r; };
+  await play();
+  const seen = next(b, "opponentRenamed");
+  const now = await known(a, 0, "After1");
+  assert.deepEqual([now.username, now.nameError ?? null], ["After1", null]);
+  assert.deepEqual(await seen, { id: now.id, username: "After1" });
+  // Between two games of a series the name stays; after the last one it is free again.
+  b.once("proposalReceived", () => b.emit("respondProposal", { code, accept: true }));
+  let last;
+  a.on("matchResult", (d) => { last = d.series; });
+  const first = next(a, "matchResult");
+  autoplay(a, code, 50); autoplay(b, code, 20);
+  a.me = now; b.me = await known(b, 1, "Other1");
+  a.emit("proposeSeries", { code, games: 3, level: "easy" });
+  await first;
+  assert.match((await known(a, 0, "Between1")).nameError, /once the game is over/);
+  for (let i = 0; i < 150 && !last?.done; i++) await wait(100);
+  assert.equal((await known(a, 0, "Done1")).username, "Done1");
 });
 
 test("an older page is not sent what it can't show", async () => {

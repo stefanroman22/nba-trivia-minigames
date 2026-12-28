@@ -226,6 +226,7 @@ type Action =
   | { t: "FRIEND_JOIN_ERROR"; message: string }
   | { t: "FRIEND_JOIN_RESET" }
   | { t: "OPP_PROGRESS"; id?: string | null; username?: string; round: number; total: number }
+  | { t: "RENAMED"; id: string; username: string }
   | { t: "OPP_FINISHED"; id?: string | null; username?: string }
   | { t: "OPP_DISCONNECTED"; id?: string | null; username?: string }
   | { t: "OPP_RECONNECTED"; id?: string | null; username?: string }
@@ -385,6 +386,15 @@ function reducer(state: MpState, a: Action): MpState {
       return state.friendJoinError ? { ...state, friendJoinError: null } : state;
     case "OPP_PROGRESS":
       return { ...state, oppStatus: patchStatus(state, a, { progress: { round: a.round, total: a.total } }) };
+    case "RENAMED": {
+      // A guest took another name between two games (an opponent, or this player in the standings).
+      const named = <T extends PlayerInfo>(p: T): T => (p.id === a.id ? { ...p, username: a.username } : p);
+      const theirs = state.proposal?.role === "theirs" && state.opponents.some((o) => o.id === a.id);
+      return {
+        ...state, opponents: state.opponents.map(named), standings: state.standings?.map(named) ?? null,
+        proposal: theirs && state.proposal ? { ...state.proposal, fromName: a.username } : state.proposal,
+      };
+    }
     case "OPP_FINISHED":
       return { ...state, oppStatus: patchStatus(state, a, { done: true }) };
     case "OPP_DISCONNECTED": {
@@ -511,8 +521,10 @@ interface MultiplayerContextValue {
   self: OnlineSelf | null;
   /** The name a visitor without an account types ("" = they play under `fallback`); null when signed in. */
   guest: { name: string; fallback: string } | null;
-  /** Keep a typed name; in a lobby everyone in the room sees it at once. Resolves to why it was refused, or null. */
+  /** Keep a typed name; in a lobby or on a result everyone in the room sees it at once. Resolves to why it was refused, or null. */
   setGuestName: (name: string) => Promise<string | null>;
+  /** Why the game server refused the guest's name when they went online (shown at the name), or null. */
+  guestNameProblem: string | null;
   /** The game server takes no guests (an older one, or guest play is switched off): offer to log in instead. */
   guestRefused: boolean;
   findMatch: (game: Game) => void;
@@ -571,6 +583,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   const [guest, setGuest] = useState<{ name: string; fallback: string } | null>(null);
   const [guestSelf, setGuestSelf] = useState<OnlineSelf | null>(null);
   const [guestRefused, setGuestRefused] = useState(false);
+  const [guestNameProblem, setGuestNameProblem] = useState<string | null>(null);
   // What the game server can do (relayInfo, sent on every connect; one from before random games sends nothing).
   const [features, setFeatures] = useState<string[]>([]);
   const featuresRef = useRef(features);
@@ -631,6 +644,8 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
       };
       const onIdentified = (d: { username?: string; nameError?: string } = {}) => {
         if (!d.nameError) guestKnown.current = { socketId: socket.id, name };
+        // In a room the guest's own seat shows it (setGuestName's answer).
+        if (["idle", "searching"].includes(mpRef.current.phase)) setGuestNameProblem(d.nameError ?? null);
         finish(d.nameError ?? null);
       };
       const onRefused = (d: { message?: string } = {}) => finish(d.message || "Log in to play online.");
@@ -824,6 +839,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
         if (userRef.current || !d.id || !d.username) return;
         setGuestRefused(false);
         setGuestSelf({ id: d.id, username: d.username, guest: true });
+        dispatch({ t: "RENAMED", id: d.id, username: d.username });
       },
       matchResult: (d: { yourScore: number; opponentScore: number; outcome: Outcome; standings?: Standing[]; series?: SeriesView | null }) => {
         dispatch({
@@ -856,6 +872,9 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
         dispatch({ t: "FRIEND_JOIN_ERROR", message: d?.message || "Couldn't join that room." }),
       opponentProgress: (d: { id?: string | null; username?: string; round: number; total: number }) =>
         dispatch({ t: "OPP_PROGRESS", id: d.id, username: d.username, round: d.round, total: d.total }),
+      opponentRenamed: (d: { id?: string; username?: string } = {}) => {
+        if (d.id && d.username) dispatch({ t: "RENAMED", id: d.id, username: d.username });
+      },
       opponentFinished: (d: { id?: string | null; username?: string } = {}) => dispatch({ t: "OPP_FINISHED", id: d?.id, username: d?.username }),
       opponentDisconnected: (d: { id?: string | null; username?: string } = {}) => dispatch({ t: "OPP_DISCONNECTED", id: d?.id, username: d?.username }),
       opponentReconnected: (d: { id?: string | null; username?: string } = {}) => dispatch({ t: "OPP_RECONNECTED", id: d?.id, username: d?.username }),
@@ -1009,8 +1028,10 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
     const before = readGuest().name;
     const show = () => { const g = readGuest(); setGuest({ name: g.name, fallback: g.fallback }); };
     keepGuestName(name);
+    setGuestNameProblem(null);
     show();
-    if (mpRef.current.phase !== "lobby") return null;
+    // In a room that is between games the others see it at once, so the game server is asked now.
+    if (mpRef.current.phase !== "lobby" && mpRef.current.phase !== "results") return null;
     const problem = await identifyGuest();
     if (problem) { keepGuestName(before); storeGuest(); show(); }
     return problem;
@@ -1098,11 +1119,11 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
 
   const canSeries = features.includes("series");
   const value = useMemo<MultiplayerContextValue>(() => ({
-    mp, self, guest, setGuestName, guestRefused, findAnyMatch, canSeries, proposeRandom, setLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame,
+    mp, self, guest, setGuestName, guestNameProblem, guestRefused, findAnyMatch, canSeries, proposeRandom, setLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame,
     setRoomSize, startRoom, stopMatch, restartRoom,
     resetFriendJoinError, submitScore, sendTurnAction, proposeAgain, proposeSwitch,
     respondProposal, cancelProposal, leaveMatch, reportProgress, clearNotice,
-  }), [mp, self, guest, setGuestName, guestRefused, findAnyMatch, canSeries, proposeRandom, setLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame, setRoomSize, startRoom, stopMatch, restartRoom, resetFriendJoinError, submitScore, sendTurnAction, proposeAgain, proposeSwitch, respondProposal, cancelProposal, leaveMatch, reportProgress, clearNotice]);
+  }), [mp, self, guest, setGuestName, guestNameProblem, guestRefused, findAnyMatch, canSeries, proposeRandom, setLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame, setRoomSize, startRoom, stopMatch, restartRoom, resetFriendJoinError, submitScore, sendTurnAction, proposeAgain, proposeSwitch, respondProposal, cancelProposal, leaveMatch, reportProgress, clearNotice]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
