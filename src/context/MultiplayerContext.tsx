@@ -34,7 +34,9 @@ import { addGuestPoints } from "../utils/guestPoints";
 import { rebaseTurnClock, withPhoto } from "../utils/onlineWire";
 import { askLeaveRoom, isRoomHost } from "../utils/roomLeave";
 import { isAccessTokenExpired } from "../utils/session";
-import type { Game, GameData, PlayerInfo } from "../types/types";
+import { NOT_ONLINE } from "../utils/roomSizes";
+import type { ProposalDetails, SeriesLength, SeriesLevel, SeriesView } from "../utils/seriesView";
+import type { Difficulty, Game, GameData, PlayerInfo } from "../types/types";
 import type { AnswerReview } from "../types/review";
 import { turnReview } from "../utils/turnReview";
 
@@ -94,13 +96,13 @@ type NoticeKind = "info" | "warn" | "error" | "points";
 type RoomType = "match" | "friend";
 
 export interface Notice { kind: NoticeKind; text: string }
-export interface Proposal {
+export interface Proposal extends ProposalDetails {
   role: "mine" | "theirs";
-  type: "again" | "switch";
   gameId?: string;
-  gameName?: string;
   fromName?: string;
 }
+/** The series, with the relay's countdown turned into a time on this device's clock. */
+export type LiveSeries = SeriesView & { nextAt: number | null };
 
 /** Live per-opponent presence/progress, keyed by public id (username fallback). */
 export interface OppStatus {
@@ -143,6 +145,11 @@ export interface MpState {
   phase: Phase;
   code: number | null;
   game: Game | null;
+  /** Searching for an opponent in any game (`game` is then null until one is found). */
+  any: boolean;
+  /** The level this game is played on; null for the usual mix and for games without levels. */
+  level: Difficulty | null;
+  series: LiveSeries | null;
   roomType: RoomType | null;
   roomSize: number;
   role: "host" | "guest" | null;
@@ -178,7 +185,7 @@ export interface MpState {
 }
 
 const initial: MpState = {
-  phase: "idle", code: null, game: null, roomType: null, roomSize: 2, role: null,
+  phase: "idle", code: null, game: null, any: false, level: null, series: null, roomType: null, roomSize: 2, role: null,
   queueInfo: null, opponents: [], oppStatus: {}, lobby: null, friendPending: null,
   friendJoinError: null, gameData: null, turnState: null, introElapsed: false, yourScore: null, review: null,
   opponentScore: null, standings: null, outcome: null, proposal: null, ended: null,
@@ -196,17 +203,17 @@ interface LobbySnapshot {
 }
 
 type Action =
-  | { t: "FIND"; game: Game }
+  | { t: "FIND"; game: Game | null }
   | { t: "SEARCHING"; inQueue?: number; position?: number }
   | { t: "NO_OPPONENT" }
-  | { t: "MATCH_FOUND"; code: number; role: "host" | "guest"; opponents: PlayerInfo[]; game: Game; roomType: RoomType; roomSize: number }
+  | { t: "MATCH_FOUND"; code: number; role: "host" | "guest"; opponents: PlayerInfo[]; game: Game; level: Difficulty | null; roomType: RoomType; roomSize: number }
   | { t: "ROUND_DATA"; gameData: GameData[]; game?: Game }
   | { t: "TURN_STATE"; state: unknown }
   | { t: "ROUND_ERROR"; message: string }
   | { t: "INTRO_ELAPSED" }
   | { t: "SUBMITTED"; score: number; review?: AnswerReview }
-  | { t: "MATCH_RESULT"; yourScore: number; opponentScore: number; outcome: Outcome; standings: Standing[] | null; self?: ReviewSelf }
-  | { t: "MATCH_RESTART"; game?: Game; message?: string }
+  | { t: "MATCH_RESULT"; yourScore: number; opponentScore: number; outcome: Outcome; standings: Standing[] | null; series: LiveSeries | null; self?: ReviewSelf }
+  | { t: "MATCH_RESTART"; game?: Game; level: Difficulty | null; series: LiveSeries | null; message?: string }
   | { t: "FRIEND_CREATE" }
   | { t: "FRIEND_JOIN" }
   | { t: "FRIEND_LOBBY"; lobby: LobbySnapshot }
@@ -222,14 +229,13 @@ type Action =
   | { t: "ROOM_LEFT"; message: string }
   | { t: "MATCH_STOPPED"; message: string }
   | { t: "MEMBER_LEFT"; id?: string | null; username?: string; message: string }
-  | { t: "PROPOSAL_PENDING"; ptype: "again" | "switch"; gameId?: string; gameName?: string }
-  | { t: "PROPOSAL_RECEIVED"; ptype: "again" | "switch"; gameId?: string; gameName?: string; fromName?: string }
+  | { t: "PROPOSAL"; proposal: Proposal }
   | { t: "PROPOSAL_PROGRESS"; username?: string }
   | { t: "PROPOSAL_DECLINED"; username?: string }
   | { t: "PROPOSAL_CANCELLED" }
   | { t: "PROPOSAL_WITHDRAWN" }
   | { t: "PROPOSAL_TIMEOUT" }
-  | { t: "RESUME"; snapshot: ResumeSnapshot }
+  | { t: "RESUME"; snapshot: ResumeSnapshot; outcome?: Outcome }
   | { t: "NOTICE"; notice: Notice }
   | { t: "MATCH_ERROR"; message: string }
   | { t: "CLEAR_NOTICE" }
@@ -248,9 +254,10 @@ interface ResumeSnapshot {
   opponentScore: number | null;
   standings: Standing[] | null;
   lobby: LobbySnapshot | null;
-  proposal: null | {
-    role: "mine" | "theirs"; type: "again" | "switch"; gameId?: string; gameName?: string; fromName?: string;
-  };
+  proposal: Proposal | null;
+  /** Not sent by a relay from before levels and series. */
+  level?: Difficulty | null;
+  series?: LiveSeries | null;
 }
 
 const firstOppName = (s: MpState) => s.opponents[0]?.username || "Opponent";
@@ -275,7 +282,7 @@ function patchStatus(
 function reducer(state: MpState, a: Action): MpState {
   switch (a.t) {
     case "FIND":
-      return { ...initial, phase: "searching", game: a.game };
+      return { ...initial, phase: "searching", game: a.game, any: a.game === null };
     case "SEARCHING": {
       const queueInfo = a.inQueue != null && a.position != null ? { inQueue: a.inQueue, position: a.position } : state.queueInfo;
       if (state.phase === "searching" && queueInfo === state.queueInfo) return state;
@@ -286,7 +293,7 @@ function reducer(state: MpState, a: Action): MpState {
     case "MATCH_FOUND":
       return {
         ...initial, phase: "intro", code: a.code, role: a.role, opponents: a.opponents,
-        oppStatus: freshStatus(a.opponents), game: a.game, roomType: a.roomType,
+        oppStatus: freshStatus(a.opponents), game: a.game, level: a.level, roomType: a.roomType,
         roomSize: a.roomSize, introElapsed: false,
       };
     case "ROUND_DATA": {
@@ -316,7 +323,7 @@ function reducer(state: MpState, a: Action): MpState {
       return { ...state, phase: "waiting", yourScore: a.score, review: a.review ?? null };
     case "MATCH_RESULT":
       return {
-        ...state, phase: "results", yourScore: a.yourScore, opponentScore: a.opponentScore, outcome: a.outcome, standings: a.standings,
+        ...state, phase: "results", yourScore: a.yourScore, opponentScore: a.opponentScore, outcome: a.outcome, standings: a.standings, series: a.series,
         // A turn game's relay settles without a submit (Tic-Tac-Toe after its TTT_END_HOLD_MS board hold,
         // Imposter at once), so the result can land before the renderer's delayed end call (which carries
         // the review) fires: build that round's review from the final state.
@@ -325,7 +332,7 @@ function reducer(state: MpState, a: Action): MpState {
     case "MATCH_RESTART":
       return {
         ...state, phase: "intro", introElapsed: false, gameData: null, turnState: null,
-        game: a.game ?? state.game,
+        game: a.game ?? state.game, level: a.level, series: a.series,
         yourScore: null, review: null, opponentScore: null, outcome: null, standings: null, proposal: null,
         // A guest whose round the host switched mid-play is told why the game changed under them.
         notice: a.message ? { kind: "info", text: a.message } : state.notice?.kind === "points" ? null : state.notice,
@@ -397,10 +404,8 @@ function reducer(state: MpState, a: Action): MpState {
       if (state.phase === "idle" || state.phase === "searching") return state;
       if (state.phase === "lobby") return { ...initial, notice: { kind: "warn", text: a.message } };
       return { ...state, phase: "ended", proposal: null, ended: { reason: "left", message: a.message } };
-    case "PROPOSAL_PENDING":
-      return { ...state, proposal: { role: "mine", type: a.ptype, gameId: a.gameId, gameName: a.gameName } };
-    case "PROPOSAL_RECEIVED":
-      return { ...state, proposal: { role: "theirs", type: a.ptype, gameId: a.gameId, gameName: a.gameName, fromName: a.fromName } };
+    case "PROPOSAL":
+      return { ...state, proposal: a.proposal };
     case "PROPOSAL_PROGRESS":
       return { ...state, notice: { kind: "info", text: `${a.username || "A player"} is in.` } };
     case "PROPOSAL_DECLINED":
@@ -434,13 +439,14 @@ function reducer(state: MpState, a: Action): MpState {
           roomSize: s.lobby.members.length, role: s.role, lobby: s.lobby,
         };
       }
-      const outcome: Outcome | null =
-        phase === "results" && s.yourScore != null && s.opponentScore != null
+      // The standings know who won on time; without them, the scores do.
+      const outcome: Outcome | null = phase !== "results" ? null : a.outcome
+        ?? (s.yourScore != null && s.opponentScore != null
           ? (s.yourScore > s.opponentScore ? "win" : s.yourScore < s.opponentScore ? "loss" : "tie")
-          : null;
+          : null);
       const anyOffline = s.opponents.some((o) => o.online === false);
       return {
-        ...initial, phase, code: s.code, game: s.game, roomType: s.roomType ?? "match",
+        ...initial, phase, code: s.code, game: s.game, level: s.level ?? null, series: s.series ?? null, roomType: s.roomType ?? "match",
         roomSize: s.roomSize ?? 2, role: s.role,
         opponents: s.opponents.map((o) => ({
           id: o.id, masked: o.masked, guest: o.guest, username: o.username, profile_photo: o.profile_photo, rank: o.rank, points: o.points,
@@ -475,6 +481,10 @@ const localGame = (g?: { id?: string } | null): Game | null => games.find((x) =>
 const photo = <T extends PlayerInfo>(p: T): T => withPhoto(p, friendPhotoUrl);
 const withLocalGame = (l: LobbySnapshot): LobbySnapshot => ({ ...l, game: localGame(l.game) as Game, members: l.members.map(photo) });
 
+/** nextInMs, measured on the relay, as a moment on this device's clock. */
+const liveSeries = (v?: SeriesView | null): LiveSeries | null =>
+  v ? { ...v, nextAt: v.nextInMs == null ? null : Date.now() + v.nextInMs } : null;
+
 /** Strip non-serializable fields (functions) before sending a game over the socket. */
 function serializeGame(g: Game) {
   return {
@@ -496,6 +506,10 @@ interface MultiplayerContextValue {
   /** The game server takes no guests (an older one, or guest play is switched off): offer to log in instead. */
   guestRefused: boolean;
   findMatch: (game: Game) => void;
+  /** 1v1 against anyone, in whatever game: a random one, on easy where it has levels. */
+  findAnyMatch: () => void;
+  /** The game server knows levels, random games and series (one from before them does not). */
+  canSeries: boolean;
   cancelFind: () => void;
   createFriendRoom: (game: Game, size: number) => void;
   joinFriendRoom: (code: string) => void;
@@ -514,12 +528,26 @@ interface MultiplayerContextValue {
   /** Turn-engine games: send a player action to the authoritative server. */
   sendTurnAction: (action: unknown) => void;
   proposeAgain: () => void;
-  proposeSwitch: (game: Game) => void;
+  proposeSwitch: (game: Game, level?: Difficulty) => void;
+  proposeRandom: () => void;
+  /** The same game again, on another level. */
+  proposeLevel: (level: Difficulty) => void;
+  proposeSeries: (games: SeriesLength, level: SeriesLevel) => void;
   respondProposal: (accept: boolean) => void;
   cancelProposal: () => void;
   leaveMatch: () => void;
   reportProgress: (round: number, total: number) => void;
   clearNotice: () => void;
+}
+
+/** What this version can show, told to the relay: it never sends a series to a page that can't. */
+const CAPS = ["series"];
+
+/** For a relay without random games: we draw one, not one of the hard single puzzles. */
+const HARD_PUZZLES = new Set(["wordle", "career-path", "who-are-ya", "contexto"]);
+function drawGame(): Game {
+  const pool = visibleGames.filter((g) => !NOT_ONLINE.has(g.id) && !HARD_PUZZLES.has(g.id));
+  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 const UNREACHABLE = "Can't reach the game server. Please try again.";
@@ -533,6 +561,9 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   const [guest, setGuest] = useState<{ name: string; fallback: string } | null>(null);
   const [guestSelf, setGuestSelf] = useState<OnlineSelf | null>(null);
   const [guestRefused, setGuestRefused] = useState(false);
+  // What the game server can do (relayInfo, sent on every connect; one from before random games sends nothing).
+  const [features, setFeatures] = useState<string[]>([]);
+  const featuresRef = useRef(features);
   const self = useMemo<OnlineSelf | null>(() => user ?? guestSelf, [user, guestSelf]);
   const reduxDispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
@@ -598,7 +629,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
       socket.on("identified", onIdentified);
       socket.on("identifyError", onRefused);
       socket.on("disconnect", onLost);
-      socket.emit("identify", { guest: { key: g.key, name }, code: roomOnScreen() });
+      socket.emit("identify", { guest: { key: g.key, name }, code: roomOnScreen(), caps: CAPS });
     });
     guestAsking.current = { name, answer };
     return answer;
@@ -621,7 +652,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
     // can be a large data URL) pushed the packet past the relay's 16 KB limit, which drops the socket.
     // The room code the screen shows goes along, so a relay that restarted can say the room is gone.
     const code = roomOnScreen();
-    socket.emit("identify", code != null ? { token, code } : { token });
+    socket.emit("identify", code != null ? { token, code, caps: CAPS } : { token, caps: CAPS });
     return null;
   }, [identifyGuest]);
 
@@ -735,11 +766,11 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const requeue = () => {
       const s = mpRef.current;
-      if (s.phase !== "searching" || !s.game || searchSent.current !== actionSeq.current) return;
+      if (s.phase !== "searching" || !(s.game || s.any) || searchSent.current !== actionSeq.current) return;
       const game = s.game;
       void identifyNow().then((problem) => {
         if (problem) return dispatch({ t: "MATCH_ERROR", message: problem });
-        socket.emit("findMatch", { game: serializeGame(game) });
+        socket.emit("findMatch", game ? { game: serializeGame(game) } : { any: true });
       });
     };
     socket.on("connect", requeue);
@@ -749,13 +780,22 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   // ---- Socket event wiring ----
   useEffect(() => {
     const on = {
+      relayInfo: (d: { features?: string[] } = {}) => {
+        featuresRef.current = Array.isArray(d.features) ? d.features : [];
+        setFeatures(featuresRef.current);
+      },
       searching: (d: { inQueue?: number; position?: number } = {}) =>
         dispatch({ t: "SEARCHING", inQueue: d?.inQueue, position: d?.position }),
       noOpponent: () => dispatch({ t: "NO_OPPONENT" }),
-      matchFound: (d: { code: number; role: "host" | "guest"; opponent: PlayerInfo; opponents?: PlayerInfo[]; game: Game; roomType?: RoomType; roomSize?: number }) => {
+      matchFound: (d: { code: number; role: "host" | "guest"; opponent: PlayerInfo; opponents?: PlayerInfo[]; game: Game; level?: Difficulty | null; roomType?: RoomType; roomSize?: number }) => {
+        // The search was cancelled while this was on its way: give the seat back.
+        if ((d.roomType ?? "match") === "match" && mpRef.current.phase !== "searching") {
+          socket.emit("leaveMatch", { code: d.code });
+          return;
+        }
         clockOffsetRef.current = null;
         dispatch({
-          t: "MATCH_FOUND", code: d.code, role: d.role, game: localGame(d.game) as Game,
+          t: "MATCH_FOUND", code: d.code, role: d.role, game: localGame(d.game) as Game, level: d.level ?? null,
           opponents: (d.opponents ?? [d.opponent]).map(photo),
           roomType: d.roomType ?? "match", roomSize: d.roomSize ?? 2,
         });
@@ -775,9 +815,9 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
         setGuestRefused(false);
         setGuestSelf({ id: d.id, username: d.username, guest: true });
       },
-      matchResult: (d: { yourScore: number; opponentScore: number; outcome: Outcome; standings?: Standing[] }) => {
+      matchResult: (d: { yourScore: number; opponentScore: number; outcome: Outcome; standings?: Standing[]; series?: SeriesView | null }) => {
         dispatch({
-          t: "MATCH_RESULT", yourScore: d.yourScore, opponentScore: d.opponentScore, outcome: d.outcome, standings: d.standings?.map(photo) ?? null,
+          t: "MATCH_RESULT", yourScore: d.yourScore, opponentScore: d.opponentScore, outcome: d.outcome, standings: d.standings?.map(photo) ?? null, series: liveSeries(d.series),
           self: selfRef.current
             ? { uid: playerKey(selfRef.current), name: selfRef.current.username || "You", photo: selfRef.current.profile_photo }
             : undefined,
@@ -788,8 +828,8 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
           dispatch({ t: "NOTICE", notice: { kind: "points", text: `+${d.yourScore} pts added to your guest total` } });
         }
       },
-      matchRestart: (d: { game?: Game; message?: string }) =>
-        dispatch({ t: "MATCH_RESTART", game: localGame(d.game) ?? undefined, message: typeof d?.message === "string" ? d.message : undefined }),
+      matchRestart: (d: { game?: Game; level?: Difficulty | null; series?: SeriesView | null; message?: string }) =>
+        dispatch({ t: "MATCH_RESTART", game: localGame(d.game) ?? undefined, level: d.level ?? null, series: liveSeries(d.series), message: typeof d?.message === "string" ? d.message : undefined }),
       friendRoomCreated: (d: LobbySnapshot) => dispatch({ t: "FRIEND_LOBBY", lobby: withLocalGame(d) }),
       friendRoomJoined: (d: LobbySnapshot) => dispatch({ t: "FRIEND_LOBBY", lobby: withLocalGame(d) }),
       friendLobbyUpdate: (d: LobbySnapshot) => dispatch({ t: "FRIEND_LOBBY", lobby: withLocalGame(d) }),
@@ -811,18 +851,17 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
       opponentLeft: (d: { message: string }) => dispatch({ t: "OPP_LEFT", message: d?.message || "Your opponent left." }),
       roomLeft: (d: { message?: string } = {}) =>
         dispatch({ t: "ROOM_LEFT", message: d?.message || "You were away too long and left the room." }),
-      proposalPending: (d: { type: "again" | "switch"; gameId?: string; gameName?: string }) =>
-        dispatch({ t: "PROPOSAL_PENDING", ptype: d.type, gameId: d.gameId, gameName: d.gameName }),
-      proposalReceived: (d: { type: "again" | "switch"; gameId?: string; gameName?: string; fromName?: string }) =>
-        dispatch({ t: "PROPOSAL_RECEIVED", ptype: d.type, gameId: d.gameId, gameName: d.gameName, fromName: d.fromName }),
+      proposalPending: (d: Omit<Proposal, "role">) => dispatch({ t: "PROPOSAL", proposal: { ...d, role: "mine" } }),
+      proposalReceived: (d: Omit<Proposal, "role">) => dispatch({ t: "PROPOSAL", proposal: { ...d, role: "theirs" } }),
       proposalProgress: (d: { username?: string } = {}) => dispatch({ t: "PROPOSAL_PROGRESS", username: d?.username }),
       proposalDeclined: (d: { username?: string } = {}) => dispatch({ t: "PROPOSAL_DECLINED", username: d?.username }),
       proposalCancelled: () => dispatch({ t: "PROPOSAL_CANCELLED" }),
       proposalTimeout: () => dispatch({ t: "PROPOSAL_TIMEOUT" }),
       resumeMatch: (snapshot: ResumeSnapshot) => dispatch({
         t: "RESUME",
+        outcome: snapshot.standings?.find((row) => row.id != null && row.id === selfRef.current?.id)?.outcome,
         snapshot: {
-          ...snapshot, game: localGame(snapshot.game) as Game, lobby: snapshot.lobby ? withLocalGame(snapshot.lobby) : snapshot.lobby,
+          ...snapshot, series: liveSeries(snapshot.series), game: localGame(snapshot.game) as Game, lobby: snapshot.lobby ? withLocalGame(snapshot.lobby) : snapshot.lobby,
           opponents: snapshot.opponents.map(photo),
           standings: snapshot.standings?.map(photo) ?? null,
         },
@@ -919,6 +958,22 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
     searchSent.current = id;
   }, [readyOnline, identifyNow]);
 
+  const findAnyMatch = useCallback(async () => {
+    const id = ++actionSeq.current;
+    dispatch({ t: "FIND", game: null });
+    const problem = (await readyOnline()) ?? (await identifyNow());
+    if (actionSeq.current !== id) return; // cancelled while connecting
+    if (problem) return dispatch({ t: "MATCH_ERROR", message: problem });
+    if (featuresRef.current.includes("anyGame")) {
+      socket.emit("findMatch", { any: true });
+    } else {
+      const game = drawGame();
+      dispatch({ t: "FIND", game });
+      socket.emit("findMatch", { game: serializeGame(game) });
+    }
+    searchSent.current = id;
+  }, [readyOnline, identifyNow]);
+
   const createFriendRoom = useCallback(async (game: Game, size: number) => {
     const id = ++actionSeq.current;
     dispatch({ t: "FRIEND_CREATE" }); // instant "Creating…"
@@ -971,7 +1026,12 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
     socket.emit("turnAction", { code: codeRef.current, action });
   }, []);
   const proposeAgain = useCallback(() => socket.emit("proposeAgain", { code: codeRef.current }), []);
-  const proposeSwitch = useCallback((game: Game) => socket.emit("proposeSwitch", { code: codeRef.current, game: serializeGame(game) }), []);
+  const proposeSwitch = useCallback((game: Game, level?: Difficulty) =>
+    socket.emit("proposeSwitch", { code: codeRef.current, game: serializeGame(game), level }), []);
+  const proposeRandom = useCallback(() => socket.emit("proposeRandom", { code: codeRef.current }), []);
+  const proposeLevel = useCallback((level: Difficulty) => socket.emit("proposeLevel", { code: codeRef.current, level }), []);
+  const proposeSeries = useCallback((count: SeriesLength, level: SeriesLevel) =>
+    socket.emit("proposeSeries", { code: codeRef.current, games: count, level }), []);
   const respondProposal = useCallback((accept: boolean) => {
     socket.emit("respondProposal", { code: codeRef.current, accept });
     // The relay tells only the OTHER side about a decline, so clear our own pending request here.
@@ -1025,12 +1085,13 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
     });
   }, [mp.code, mp.phase, mp.game, pathname, navigate, leaveMatch]);
 
+  const canSeries = features.includes("series");
   const value = useMemo<MultiplayerContextValue>(() => ({
-    mp, self, guest, setGuestName, guestRefused, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame,
+    mp, self, guest, setGuestName, guestRefused, findAnyMatch, canSeries, proposeRandom, proposeLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame,
     setRoomSize, startRoom, stopMatch, restartRoom,
     resetFriendJoinError, submitScore, sendTurnAction, proposeAgain, proposeSwitch,
     respondProposal, cancelProposal, leaveMatch, reportProgress, clearNotice,
-  }), [mp, self, guest, setGuestName, guestRefused, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame, setRoomSize, startRoom, stopMatch, restartRoom, resetFriendJoinError, submitScore, sendTurnAction, proposeAgain, proposeSwitch, respondProposal, cancelProposal, leaveMatch, reportProgress, clearNotice]);
+  }), [mp, self, guest, setGuestName, guestRefused, findAnyMatch, canSeries, proposeRandom, proposeLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame, setRoomSize, startRoom, stopMatch, restartRoom, resetFriendJoinError, submitScore, sendTurnAction, proposeAgain, proposeSwitch, respondProposal, cancelProposal, leaveMatch, reportProgress, clearNotice]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

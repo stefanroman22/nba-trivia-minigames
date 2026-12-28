@@ -556,6 +556,17 @@ the match is over (`src/constants/messages.ts`).
 
 ---
 
+## Rule MP-20: The bot is an ordinary member without a socket, and a series lives on the relay
+
+- Guest9917 (`standin.js`) acts through the same functions as a player's events. No special case in the client: the page never
+  learns that an opponent is the bot, and nothing about it goes to Django. Its numbers live in `SETTINGS` only.
+- Its score and time are drawn before the round, never from how the person is doing in it.
+- Series totals, winner and next game come from the relay (`viewFor`); the client shows them and counts nothing itself.
+- A new online game needs a line in `onlineGames.js` (`test/levels.test.js` fails otherwise) and in `SETTINGS.games`.
+- Tests and checks that need a lonely search to stay lonely start the relay with `STANDIN=off`.
+
+---
+
 ## Acceptance checks
 
 Run from the repo root (`nba-minigames/`) unless noted. "Observed" values were captured against

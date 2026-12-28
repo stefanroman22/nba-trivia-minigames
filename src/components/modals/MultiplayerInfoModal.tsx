@@ -7,9 +7,9 @@ const SECTIONS = {
   oneVsOne: {
     title: "Play 1v1",
     points: [
-      "You play a random opponent who is online now: someone within one rank of you if one is waiting, otherwise anyone.",
+      "You play a random opponent who is online now: someone within one rank of you if one is waiting, otherwise anyone. If nobody is waiting, a bot plays you.",
       "You both get the same questions. The higher score wins; on a tie, the faster time wins.",
-      "With an account, your points are added to your profile. A rematch or a game switch needs your opponent to accept.",
+      "With an account, your points are added to your profile. After a game you can ask for a rematch, another game, or a series of 3, 5 or 10.",
     ],
   },
   friends: {

@@ -38,3 +38,18 @@ test("names follow the username rule", async () => {
   for (const ok of ["abc", "Guest4821", "a_b_c", "x".repeat(20)]) assert.ok(isGuestName(ok), ok);
   for (const bad of ["", "ab", "a b", "é_é_é", "x".repeat(21)]) assert.ok(!isGuestName(bad), bad);
 });
+
+test("the stand-in's name is never a visitor's", async () => {
+  store.set("sq:guest", JSON.stringify({ ...(await load()).readGuest(), fallback: "Guest9917", name: "" }));
+  assert.notEqual((await load()).readGuest().fallback, "Guest9917");
+  // The number that would make it: the next one is taken.
+  store.clear();
+  const real = crypto.getRandomValues.bind(crypto);
+  const numbers = [8917, 8917, 5];
+  crypto.getRandomValues = (a) => { if (a instanceof Uint16Array) { a[0] = numbers.shift(); return a; } return real(a); };
+  try {
+    assert.equal((await load()).readGuest().fallback, "Guest1005");
+  } finally {
+    crypto.getRandomValues = real;
+  }
+});

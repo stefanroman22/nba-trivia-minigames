@@ -36,7 +36,7 @@ export default function MultiplayerPanel({
   soloInProgress: boolean;
 }) {
   const { open } = useModal();
-  const { mp, self, guest, guestRefused } = useMultiplayer();
+  const { mp, self, guest, guestRefused, findAnyMatch } = useMultiplayer();
   const [friendMode, setFriendMode] = useState(false);
   const [friendEntering, setFriendEntering] = useState(false);
   const onFriendMode = useCallback((m: "menu" | "enter") => setFriendEntering(m === "enter"), []);
@@ -128,12 +128,22 @@ export default function MultiplayerPanel({
                 <Button variant="secondary" size="lg" onClick={() => open("login")}>Log in to play online</Button>
               </>
             ) : (
+              <>
               <div className="mp-row">
                 <Play1v1Button match={match} size="sm" />
                 <Button variant="secondary" size="sm" blocked={busy} onClick={() => (busy ? showHint() : setFriendMode(true))}>
                   Play with a friend
                 </Button>
               </div>
+              {/* The 1v1 in any game. Its real button is still to be designed (Stefan, 2026-12-28). */}
+              <AnimatePresence initial={false}>
+                {!busy && (
+                  <motion.button key="any" type="button" className="mp-any" onClick={() => findAnyMatch()} variants={fadeIn} initial="hidden" animate="visible" exit="exit">
+                    Or play a random game 1v1
+                  </motion.button>
+                )}
+              </AnimatePresence>
+              </>
             )}
 
           </motion.div>

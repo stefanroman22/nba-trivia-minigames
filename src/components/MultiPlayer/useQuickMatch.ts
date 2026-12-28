@@ -14,9 +14,10 @@ export function useQuickMatch(game: Game | undefined, soloInProgress: boolean) {
   const searching = mp.phase === "searching";
   const online = mp.phase !== "idle" && mp.phase !== "lobby";
   const busy = soloInProgress || online;
-  const matchOver = mp.phase === "results" || mp.phase === "ended";
+  const seriesOn = Boolean(mp.series && !mp.series.done);
+  const matchOver = (mp.phase === "results" && !seriesOn) || mp.phase === "ended";
   const label = searching ? "Cancel"
-    : mp.phase === "results" ? "Match finished"
+    : mp.phase === "results" && !seriesOn ? "Match finished"
       : mp.phase === "ended" ? "Match ended"
         : online ? "In a match" : "Play 1v1";
 

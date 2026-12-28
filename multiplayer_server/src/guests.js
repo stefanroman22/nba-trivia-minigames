@@ -7,6 +7,7 @@
 // never sent to Django: guests are credited nothing.
 
 const crypto = require("crypto");
+const { SETTINGS: { name: STANDIN_NAME } } = require("./standin");
 
 const API_BASE_URL = process.env.API_BASE_URL || "http://localhost:8000";
 const RELAY_KEY = process.env.MULTIPLAYER_SHARED_SECRET || "";
@@ -34,13 +35,20 @@ function guestUid(key) {
   return GUEST_PREFIX + crypto.createHash("sha256").update(`sq-guest-v1:${key}`).digest("hex").slice(0, 20);
 }
 
-const defaultName = () => `Guest${crypto.randomInt(1000, 10000)}`;
+// The stand-in's name (standin.js) is nobody else's: not handed out, not to be typed, no account may take it
+// (backend/users/moderation_data/reserved.json).
+const isStandinName = (name) => String(name).toLowerCase() === STANDIN_NAME.toLowerCase();
+function defaultName() {
+  const name = `Guest${crypto.randomInt(1000, 10000)}`;
+  return isStandinName(name) ? defaultName() : name;
+}
 
 /** May a guest use `name`? Django's own username check (word lists, staff names), asked with the relay's
  *  key: that lifts the per-address limit and also refuses a name an account already has. A name that
  *  can't be checked is refused. `allowCall()` is asked before a Django call (the caller's rate limit). */
 async function checkName(name, { fetchImpl = globalThis.fetch, now = Date.now, allowCall = () => true } = {}) {
   if (typeof name !== "string" || !NAME_RE.test(name)) return { ok: false, message: NAME_RULES };
+  if (isStandinName(name)) return { ok: false, message: "That name is taken. Please choose another." };
   if (DEFAULT_NAME_RE.test(name)) return { ok: true };
   const hit = _names.get(name);
   if (hit && now() - hit.at < NAME_TTL_MS) return hit.verdict;
