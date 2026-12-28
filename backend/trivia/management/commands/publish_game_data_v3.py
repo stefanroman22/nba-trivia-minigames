@@ -49,7 +49,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from trivia.data_pipeline import publish_v3
-from trivia.models import FactoryRun, Question
+from trivia.models import FactoryRun, PlayoffSeries, Question
 from trivia.questions import fame, runner
 from trivia.questions.journal import Journal
 
@@ -101,6 +101,10 @@ class Command(BaseCommand):
         previous = publish_v3.PreviousSource(location) if location else None
         self.stdout.write(f"Games: {', '.join(games)}")
         self.stdout.write(f"Previous publication: {previous or 'none (everything is new)'}")
+        if "playoff" in games:
+            for s in PlayoffSeries.round_robin():
+                self.stdout.write(f"  playoff leaves out (round robin, not a series): {s.season} {s.winner_name} - "
+                                  f"{s.loser_name}, stored as {s.round}")
 
         unknown = [g for g in games if g not in publish_v3.SPECS]
         if unknown:

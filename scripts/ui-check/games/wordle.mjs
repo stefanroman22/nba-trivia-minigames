@@ -22,8 +22,12 @@ const MAX_GUESSES = 5;
 const POINTS_PER_GUESS = WORDLE_SOLO_PER_GUESS;
 const ONLINE_POINTS_PER_GUESS = WORDLE_ONLINE_PER_GUESS; // online rounds pay less per attempt (wordlePoints)
 const perGuess = (ctx) => (ctx && ctx.online ? ONLINE_POINTS_PER_GUESS : POINTS_PER_GUESS);
-/** Wrong guesses per word length (the game has no dictionary); the first one that is not the solution is used. */
-const MISSES = { 5: ['ABOUT', 'HOUSE'], 6: ['PLANKS', 'HOUSED'] };
+/** Wrong guesses per word length (the game has no dictionary). Each miss takes the next one that is not the solution: a
+ *  word already on the board uses no row ("Already tried"). */
+const MISSES = {
+  5: ['ABOUT', 'HOUSE', 'MIGHT', 'PLANK', 'FJORD', 'QUIRK', 'ZZZZZ'],
+  6: ['PLANKS', 'HOUSED', 'MIGHTY', 'FJORDS', 'QUIRKY', 'ZZZZZZ'],
+};
 /** Enter to the last tile turned (Wordle.tsx rowLandedMs). */
 const rowLandedMs = (word) => (word.length - 1) * 300 + 550;
 const CLUE_AFTER_MISSES = 3;
@@ -100,7 +104,7 @@ export default {
         });
       st.guesses = 0;
     }
-    const word = correct ? st.solution : MISSES[st.solution.length].find((w) => w !== st.solution);
+    const word = correct ? st.solution : MISSES[st.solution.length].filter((w) => w !== st.solution)[st.guesses];
     const points = correct ? (MAX_GUESSES - st.guesses) * perGuess(ctx) : null;
     await enter(page, word, st.guesses);
     st.guesses++;

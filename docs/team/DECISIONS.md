@@ -1648,3 +1648,53 @@ Decision: `restore()` registers the drop with `transaction.on_commit`, before it
 skip it. The ban path (`remove()`) keeps its direct drop.
 Alternatives: move both sides now (touches the ban and account-deletion paths; left as a follow-up).
 Consequences: tests that unban and read a board need `captureOnCommitCallbacks(execute=True)`.
+
+## 2026-12-25 — Design: guest daily-play throttle and where the repeat-guess rule lives (t-20261207-small-follow-ups-from-the-2026-12-07)
+Context: guests behind one address share the 20/hour daily-play bucket; the device id that could separate them is
+chosen by the client. The owner's "Yes apply for all games" makes a repeated guess free in Starting Five, Wordle and
+NBA Grid, and the card wants node tests on that rule.
+Decision 1, the throttle: one class, two counters. A guest with a device id is checked against a per-address ceiling
+(120/hour per game, new scopes `wordle-play-guest-ip` and `contexto-play-guest-ip`) and then against the device's own
+bucket (20/hour, unchanged); the device counter is written only when the ceiling passed. Alternative: a second
+throttle class beside the first on the view. Rejected because every class is asked on every request, so rotated ids
+would each leave a counter in the cache even when refused. 120 and not 300 or more because each slot is a cache key an
+anonymous caller can create, and the database cache tier keeps 300 entries by default.
+Decision 2, the repeat rule: `src/utils/repeatGuess.ts` holds what counts as the same guess for the three games;
+Starting Five's order of outcomes is `judgeGuess` in `src/utils/startingFive.ts`. Alternative: inline sets in each
+renderer, as Career Path, Who Are Ya, Contexto and Fan Favorites do. Rejected because a renderer cannot be loaded by
+a node test; those four are left as they are (out of scope).
+Consequences: a device that hammers the endpoint uses up its address's ceiling (120 requests where 20 did it before);
+the cache size on the database tier is reported as a follow-up, not changed here; the card is held for the owner.
+Design: `docs/team/designs/2026-12-25-small-follow-ups-from-the.md`.
+
+## 2026-12-23 — Design: upgrade check (t-20261223-upgrade-check-players-stay-signed-in)
+Context: a dry check that a release from `main` to the candidate keeps players signed in and online play working
+while site, API and relay run different versions, on Postgres. Design: `docs/team/designs/2026-12-23-upgrade-check.md`.
+Decision 1, its own script (`scripts/upgrade-check/`), not a logic-check suite. Alternative: a `LC-UPG` Playwright
+project in logic-check. It lost because the suites share one sqlite stack at one version and the weekly `--suite all`
+would start it; the ids are still listed in `scripts/logic-check/CHECKS.md`.
+Decision 2, the site and the API switch in place on the same ports. Alternative: old and new side by side on
+different ports. It lost because `localStorage` is per origin and the API URL is inlined at build time, so a browser
+moved to another port proves nothing about a signed-in player.
+Decision 3, a settings overlay under `scripts/` drops `sslmode` for the job's Postgres. Alternative: TLS on the
+service container. It lost on setup time and because product settings may not change in this card.
+Decision 4, three `ci-test/` branches, one push each, after local proof on PostgreSQL 16. Alternative: one branch
+pushed three times. It lost because the card asks for the two breaks on their own test branches and serial runs cost
+30 minutes; the cost is three branches the owner has to delete.
+Consequences: the old relay is whatever the last green relay deploy recorded (today equal to `main`); the workflow is
+an owner-only surface, so the card is held; wiring into the release gate and the relay-restart case are follow-ups.
+
+## 2026-12-24 — Design: rules from the owner's answers clear without him (t-20261223-new-rules-from-the-owner-s-answers-are)
+Context: the nightly rules ticket was held every time because the owner profile and the agent guidelines are
+owner-only. He chose "Save automatically". Design: `docs/team/designs/2026-12-24-new-rules-from-the-owner-s.md`.
+Decision 1, the proof: the gate recomputes each doc from the rules filed on the board with the writer's own functions
+and asks for byte equality. Alternative: match the added diff lines against the filed rule texts. It lost because a
+line match needs its own rules for blank lines, numbering and position, and each of those is a way in.
+Decision 2, production: the promote gate blocks any commit whose diff adds or removes a line with the rule marker
+`(owner, <date>, <id>)`. Alternative: make every guideline target owner-only by path. It lost because it would hold
+every other change to the game design doc and the agent files, which the card leaves as they are.
+Decision 3, contradiction and sensitive subjects: a word list on the rule text, and a hold for any rule that shares
+its subject with an entry standing in the same file. Alternative: let the owner agent say whether a rule contradicts
+one. It lost because the card wants the proof in a script; the agent's verdict can still add a hold.
+Consequences: the word tests are not a proof (a rule in other words, or against a rule in another file, passes); the
+board is the trust root, so the class is dev only; a drop is a `decide --drop-rule` line, never an agent's edit.

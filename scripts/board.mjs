@@ -3,16 +3,19 @@
 // scripts/lib/board-store.mjs (BOARD_DIR=<dir>: a plain directory, no git). The commands and their printed JSON are
 // in docs/team/BOARD.md, among them `decide`, `inbox`, `attach`,
 // `pause` and `resume`. Text that came from a card, an agent or the owner goes in through --body-file / --note-file,
-// never on a command line. Exit 1 on a store error, 2 on a usage error, 3 from check-pause when paused.
+// never on a command line. Exit 1 on a store error, 2 on a usage error, 3 from check-pause when paused, 4 when claim,
+// touch or sweep is refused (the ticket is not in the state it needs, or another claim holds it; nothing is written).
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { ROOT, STATUS, loadConfig } from "./lib/team-config.mjs";
-import { openStore } from "./lib/board-store.mjs";
+import { STATUS, loadConfig } from "./lib/team-config.mjs";
+import { ATTACH_ROOT, openStore, readImageManifest } from "./lib/board-store.mjs";
 import {
-  DECISIONS, DIFFICULTIES, DROPPED, PRIORITIES, STATUSES, TARGETS, MAX_FILE_BYTES, allItems, allTickets, assembleSpec, editor,
-  heldDecisionOf, isHeld, isReleasable, newTicketId, oneLine, readLog, readTicket, row, str, ticketFiles, validId, wasDropped,
+  DECISIONS, DIFFICULTIES, DROPPED, PRIORITIES, STATUSES, TARGETS, MAX_FILE_BYTES, allItems, allTickets, assembleSpec, claimTicket, editor,
+  heldDecisionOf, isHeld, isReleasable, json, lastAlive, newTicketId, oneLine, readLog, readTicket, row, str, sweepTicket, ticketFiles, touchTicket, validId, wasDropped,
 } from "./lib/board-model.mjs";
 import { shipCommentText } from "./team/lib/check-card.mjs";
+import { FEEDBACK_PATH, readFeedback } from "./team/lib/guidelines.mjs";
 
 const cfg = loadConfig();
 const MAX_ATTEMPTS = Number(cfg.maxAttempts ?? 2);
@@ -62,6 +65,7 @@ function write(message, fn) {
     });
   } catch (e) {
     if (e.code === "NOT_FOUND") die(e.message, 1);
+    if (e.code === "REFUSED") die(e.message, 4);
     die(`board: store not written (${String(e.message).split("\n")[0]})`, 1);
   }
 }
@@ -101,7 +105,7 @@ function cmdListQa() {
 }
 
 function cmdListInProgress() {
-  out(tickets(read()).filter((m) => m.status === STATUS.IN_PROGRESS).map((m) => ({ id: m.id, title: m.title, lastEditedTime: m.updatedAt })));
+  out(tickets(read()).filter((m) => m.status === STATUS.IN_PROGRESS).map((m) => ({ id: m.id, title: m.title, lastEditedTime: lastAlive(m), holder: m.holder || null })));
 }
 
 function getTicket(files, id) {
@@ -119,7 +123,6 @@ function cmdGetCard(id) {
 
 // Stored files are copied to .team/attachments/<id>/<name>, so a checker ticket's findings.json reaches the brief and
 // scripts/ui-check/verify.mjs --from.
-const ATTACH_ROOT = process.env.TEAM_ATTACH_DIR ? path.resolve(process.env.TEAM_ATTACH_DIR) : path.resolve(ROOT, ".team/attachments");
 function cmdGetSpec(id) {
   const files = read();
   const t = getTicket(files, id);
@@ -172,10 +175,31 @@ function cmdInbox(a) {
 
 // ---------- writes ----------
 
+const tokenArg = (a) => { const t = arg(a, "--token"); if (has(a, "--token") && !/^[a-z0-9][\w-]{7,63}$/i.test(t || "")) die("--token must be the token `claim` printed"); return t; };
+
+// claim <id> [--model <m>] [--token <t>]: prints `claimed <token>`. --token only for a claim this run already holds.
 function cmdClaim(id, a) {
   const model = arg(a, "--model") || "";
-  write(`claim ${needId(id)}`, (ed) => { ed.must(id); ed.put(id, { status: STATUS.IN_PROGRESS, model }); ed.log(id, { kind: "claim", text: `started · ${model}` }); });
-  console.log("claimed");
+  // made outside the write: a write applied again after a rejected push is still the same claim
+  const token = tokenArg(a) || randomUUID();
+  write(`claim ${needId(id)}`, (ed) => claimTicket(ed, id, { model, token }));
+  console.log(`claimed ${token}`);
+}
+
+// touch <id> --token <t>: the heartbeat of the run that holds the ticket, and its check before it ships.
+function cmdTouch(id, a) {
+  const token = tokenArg(a);
+  if (!token) die("touch <id> --token <token> required");
+  write(`touch ${needId(id)}`, (ed) => touchTicket(ed, id, { token }));
+  console.log("touched");
+}
+
+// sweep <id> --max-age <min>: a dead run's ticket back to To Do (scripts/team/intake.mjs).
+function cmdSweep(id, a) {
+  const maxAgeMin = Number(arg(a, "--max-age"));
+  if (!(maxAgeMin > 0)) die("sweep <id> --max-age <minutes> required");
+  write(`sweep ${needId(id)}`, (ed) => sweepTicket(ed, id, { maxAgeMin }));
+  console.log("swept");
 }
 
 function cmdShipCard(id, a) {
@@ -207,17 +231,22 @@ function cmdFailCard(id, a) {
 }
 
 // Owner gate: the finished work waits for the owner on review/<slug>. QA + needsOwner keeps it out of the To Do
-// queue and out of the promotion (no commit). The hold line, the status and the inbox item are one commit.
+// queue and out of the promotion (no commit). The hold line, the status, the inbox item and its pictures (--images
+// <manifest>, or --no-image-file <why there is none>) are one commit.
 function cmdHoldCard(id, a) {
   const br = arg(a, "--branch"), model = arg(a, "--model");
   if (!br) die("--branch required");
   const reason = (arg(a, "--note-file") ? noteOf(a) : arg(a, "--reason")) || "needs the owner";
   const kind = arg(a, "--kind") === "direction" ? "question" : "held";
+  const manifest = arg(a, "--images"), noImage = arg(a, "--no-image-file") ? oneLine(readText(arg(a, "--no-image-file")), 300) : "";
+  let pictures = null;
+  try { if (manifest) pictures = readImageManifest(manifest); } catch (e) { die(`--images ${manifest}: ${e.message}`); }
   write(`hold ${needId(id)}`, (ed) => {
     const t = ed.must(id);
     ed.log(id, { kind: "hold", text: `🟡 held for the owner on ${br}: ${reason}`, branch: br });
     ed.put(id, { status: STATUS.QA, needsOwner: true, branch: br, commit: "", ...(model ? { model } : {}) });
-    ed.openItem({ kind, ticket: id, division: "team", title: t.meta.title, why: reason, look: kind === "held" ? `branch ${br}` : null, priority: t.meta.priority, category: t.meta.category });
+    ed.openItem({ kind, ticket: id, division: "team", title: t.meta.title, why: reason, look: kind === "held" ? `branch ${br}` : null, priority: t.meta.priority, category: t.meta.category,
+      ...(pictures ? { images: ed.addImages(id, pictures) } : { noImage }) });
   });
   console.log("held");
 }
@@ -372,6 +401,7 @@ function setPause(paused, a) {
 }
 
 // decide <ticket or inbox id> approved|changes|answer --note-file <file> [--backlog]
+// decide <rules ticket id> answer --note-file <file> --drop-rule <ref>: he drops one guideline rule (dropRule below)
 // The owner's answer, given in a chat (the team-report skill). The only writer of a `decision` line, which is the only
 // thing the pipeline reads as his approval (held-decision). Refused inside a pipeline run (TEAM_PIPELINE_RUN=1).
 function cmdDecide(id, decision, a) {
@@ -380,6 +410,7 @@ function cmdDecide(id, decision, a) {
   oneOf(decision, DECISIONS, "the decision");
   const note = noteOf(a, true);
   if (decision !== "approved" && !note) die("--note-file with his words is required for changes and answer");
+  if (has(a, "--drop-rule")) return dropRule(id, decision, note, a);
   const toBacklog = has(a, "--backlog");
   const res = write(`decide ${id} ${decision}`, (ed) => {
     const answer = { decision, note, by: "owner" };
@@ -395,6 +426,23 @@ function cmdDecide(id, decision, a) {
     return decideTicket(ed, id, decision, note, toBacklog);
   });
   out(res);
+}
+
+/** His "drop that one": the decision line and the drop, which the next `owner-feedback.mjs file` turns into a removal.
+ *  The rules ticket keeps its status and its inbox item, and no follow-up ticket is filed. */
+function dropRule(id, decision, note, a) {
+  const ref = arg(a, "--drop-rule");
+  if (decision !== "answer" || !ref || ref.startsWith("--") || has(a, "--backlog")) die("decide <rules ticket id> answer --note-file <file> --drop-rule <ref> (without --backlog)");
+  out(write(`decide ${id} drop a rule`, (ed) => {
+    ed.must(id);
+    const feedback = readFeedback(ed.files);
+    const filed = feedback.rules.find((r) => r.ref === ref && r.ticket === id);
+    if (!filed) throw Object.assign(new Error(`no rule ${ref} was filed on ${id}`), { code: "NOT_FOUND" });
+    ed.log(id, { kind: "decision", by: "owner", decision: "answer", note, dropRule: ref });
+    if (!feedback.drops.some((d) => d.ref === ref)) feedback.drops.push({ ref, rule: filed.rule, file: filed.file, at: ed.now, note, ticket: null });
+    ed.files[FEEDBACK_PATH] = json(feedback);
+    return { ticket: id, decision: "answer", droppedRule: ref };
+  }));
 }
 
 function decideTicket(ed, id, decision, note, toBacklog) {
@@ -442,6 +490,8 @@ const run = {
   "find-by-commit": () => cmdFindByCommit(args),
   "inbox": () => cmdInbox(args),
   "claim": () => cmdClaim(args[0], args.slice(1)),
+  "touch": () => cmdTouch(args[0], args.slice(1)),
+  "sweep": () => cmdSweep(args[0], args.slice(1)),
   "ship-card": () => cmdShipCard(args[0], args.slice(1)),
   "fail-card": () => cmdFailCard(args[0], args.slice(1)),
   "hold-card": () => cmdHoldCard(args[0], args.slice(1)),

@@ -90,7 +90,7 @@ def _playoff_row(s):
 
 
 def get_random_playoff_series(request):
-    qs = list(PlayoffSeries.objects.order_by('?')[:5])
+    qs = list(PlayoffSeries.real_series().order_by('?')[:5])
     if qs:
         return JsonResponse({'series': [_playoff_row(s) for s in qs]})
     # Fallback: bundled JSON (already in the team_a/team_b shape).

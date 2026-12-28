@@ -44,6 +44,25 @@ class ConnectionsSeedValidatorTest(TestCase):
     def test_every_shipped_board_is_valid(self):
         self.assertEqual(connections_validate.validate(self.boards, self.curated), [])
 
+    def test_labels_no_check_can_read_are_reported(self):
+        unchecked = connections_validate.unchecked_labels([self._board("cn-022"), self._board("cn-026")], self.curated)
+        self.assertIn(("cn-026", "Scoring-title guards"), unchecked)
+        self.assertNotIn(("cn-022", "No. 1 overall pick centers (1984-1992)"), unchecked)
+
+    def test_the_boards_fixed_on_2026_12_22_keep_their_players_apart(self):
+        # Two-tile swaps that left every label true before the fix (owner ticket B-09).
+        awards = lambda name, key: self.curated[name.lower()]["awards"][key]  # noqa: E731
+        members = lambda qid, label: next(  # noqa: E731
+            g["members"] for g in self._board(qid)["groups"] if g["label"] == label)
+        self.assertFalse(any(awards(m, "dpoy") for m in members("cn-022", "MVP power forwards")))
+        self.assertFalse(any(len(awards(m, "dpoy")) > 1 for m in members("cn-026", "Elite rebounders")))
+        self.assertNotIn("Stephen Curry", self._board("cn-026")["tiles"])
+        self.assertFalse(any(awards(m, "allstar_count") > 1
+                             for m in members("cn-032", "Elite shooters / sixth men")))
+        for m in members("cn-037", "1973 champion Knicks"):
+            self.assertIn(1973, awards(m, "rings"))
+            self.assertEqual(awards(m, "mvp"), [])
+
     def test_own_label_check_catches_wrong_draft_year(self):
         # Chris Paul was drafted in 2005. Before the own-label check the seed
         # shipped him in cn-032's "2003 Draft" group and the validator passed:
@@ -69,11 +88,11 @@ class ConnectionsSeedValidatorTest(TestCase):
     def test_own_label_check_catches_wrong_position(self):
         # Steve Nash is a guard, so he cannot be one of the "bigs".
         board = self._board("cn-023")
-        self._swap(board, "International Hall-of-Fame bigs", "Dikembe Mutombo", "Steve Nash")
+        self._swap(board, "1990s international All-Star centers", "Dikembe Mutombo", "Steve Nash")
         problems = connections_validate.validate([board], self.curated)
         self.assertEqual(len(problems), 1)
         self.assertIn("Steve Nash", problems[0])
-        self.assertIn("[position=FC]", problems[0])
+        self.assertIn("[position=C]", problems[0])
 
     def test_own_label_check_catches_a_non_first_overall_pick(self):
         # cn-040's decade groups are all No. 1 picks; Kemba Walker went 9th.

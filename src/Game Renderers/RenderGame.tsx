@@ -259,6 +259,7 @@ export const renderGame = ({
           onGameEnd={onGameEnd}
           onPlayAgain={onPlayAgain}
           onClose={onClose}
+          multiplayer={multiplayer}
         />
       );
 
@@ -298,6 +299,7 @@ export const renderGame = ({
           next={next}
           day={day}
           resumeGuesses={dailyGuesses}
+          multiplayer={multiplayer}
         />
       );
 
