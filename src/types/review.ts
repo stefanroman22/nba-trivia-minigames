@@ -33,7 +33,7 @@ export type AnswerReview =
       matchup: { gameId: string; teamA: string; teamB: string; winner: string; score: string; date: string };
       slots: { key: string; label: string; name: string | null; found: boolean }[];
     }
-  | { game: "wordle"; solution: string; guesses: string[]; won: boolean }
+  | { game: "wordle"; solution: string; name?: string; guesses: string[]; won: boolean }
   | { game: "fan-favorites"; qid: string; prompt: string; asked: string; answers: { answer: string; count: number; hit: boolean }[] }
   | {
       game: "heatmap";

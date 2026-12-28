@@ -432,7 +432,7 @@ export async function playTurns(page, adapter, ctx, { plan, stopAfter = MAX_TURN
     if (shot) await shot;
     const rec = await page.evaluate(readFeedback);
     // `correct` / `points` in the result: the adapter overrode the plan for this turn / the popup's "+N" is not constant.
-    turns.push({ turn: t, correct: res.correct ?? correct, truth: res.truth ?? null, points: res.points ?? null, meta: res.meta ?? null, expectFeedback: res.feedback !== false, feedback: rec });
+    turns.push({ turn: t, correct: res.correct ?? correct, truth: res.truth ?? null, points: res.points ?? null, meta: res.meta ?? null, expectFeedback: res.feedback !== false, afterMs: res.afterMs ?? fb.afterMs ?? 0, feedback: rec });
     over = !!res.over;
     // Evidence for Rule 6.2: the board right after the first two turns that resized the stage while playing.
     const resized = await page.evaluate(() => (window.__gmRO ? window.__gmRO.log.filter((e) => !e.ending).length : 0));
@@ -458,10 +458,10 @@ export async function checkTurns(audit, adapter, turns, { enforceLatency = false
       audit.violation('feedback-missing', { selector: fb.selector, measured: `no feedback after the answer on ${where}`, expected: 'feedback shown for every answer (Rule 6.1)' });
       continue;
     }
-    const late = r.latency - (fb.afterMs || 0);
+    const late = r.latency - (t.afterMs || 0);
     lat.push(late);
     if (enforceLatency && late > FEEDBACK_BUDGET_MS) {
-      audit.violation('slow-action', { selector: `${adapter.id} feedback`, measured: `${late}ms on ${where}`, expected: `≤ ${FEEDBACK_BUDGET_MS}ms from the ${fb.afterMs ? 'end of the reveal' : 'answer'} to feedback on screen` });
+      audit.violation('slow-action', { selector: `${adapter.id} feedback`, measured: `${late}ms on ${where}`, expected: `≤ ${FEEDBACK_BUDGET_MS}ms from the ${t.afterMs ? 'end of the reveal' : 'answer'} to feedback on screen` });
     }
     for (const text of r.texts && r.texts.length ? r.texts : [r.text]) {
       if (BANNED_LOSS.test(text || '')) audit.violation('loss-announced', { selector: fb.selector, measured: `"${text}" on ${where}`, expected: 'running out of lives is never announced (Rule 6.3)' });

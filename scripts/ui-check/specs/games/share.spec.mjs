@@ -39,13 +39,13 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Independent reference grader (the app's own is src/utils/shareResult.ts gradeGuess): hit, near-miss, miss. */
 function grade(guess, solution) {
-  const out = Array(5).fill('⬛');
+  const out = Array(solution.length).fill('⬛');
   const left = {};
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < solution.length; i++) {
     if (guess[i] === solution[i]) out[i] = '🟩';
     else left[solution[i]] = (left[solution[i]] || 0) + 1;
   }
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < solution.length; i++) {
     if (out[i] === '🟩') continue;
     if (left[guess[i]] > 0) { out[i] = '🟨'; left[guess[i]]--; }
   }
@@ -64,9 +64,9 @@ async function claimedDay(cap, game) {
 const EXPECT = {
   async wordle(page, ctx, turns, day) {
     const solution = ctx.state.solution;
-    const rows = await page.evaluate(() => [...document.querySelectorAll('.playing-wrap .wordle-board .line')]
+    const rows = await page.evaluate((letters) => [...document.querySelectorAll('.playing-wrap .wordle-board .line')]
       .map((r) => [...r.querySelectorAll('.tile')].map((t) => (t.textContent || '').trim()).join('').toUpperCase())
-      .filter((w) => w.length === 5));
+      .filter((w) => w.length === letters), solution.length);
     const won = turns.some((t) => t.correct);
     const text = [`Swish Quest · NBA Wordle ${day} ${won ? rows.length : 'X'}/5`, '', ...rows.map((w) => grade(w, solution)), '', `${ORIGIN}/wordle?s=wordle`].join('\n');
     return { text, secrets: [solution] };

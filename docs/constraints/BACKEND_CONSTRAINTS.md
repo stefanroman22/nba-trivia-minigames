@@ -214,7 +214,7 @@ if not rows:
 `users/friends.py`, `trivia/admin_api.py`/`trivia/feedback_api.py`/`trivia/admin_divisions.py` (`IsAdminUser`, return DRF
 `Response`; `admin_divisions` is the one admin view that makes an outbound request, to a URL built only from
 `settings.TEAM_STATE_REPO`/`TEAM_STATE_BRANCH` and three fixed paths, never from request input) and on `trivia/views.py`'s state-changing or throttled endpoints (`log_guesses`,
-`log_session`, `submit_feedback`, `wordle_daily_status`, `wordle_daily_play`, `contexto_daily_status`,
+`log_session`, `submit_feedback`, `wordle_daily_status`, `wordle_daily_play`, `wordle_clue`, `contexto_daily_status`,
 `contexto_daily_play`). The rest of
 `trivia/views.py` (`get_random_playoff_series`, `get_mvps`, `get_manifest`, `get_pool`, ...) and all
 `trivia/games/*.py::get_round` are bare functions returning `django.http.JsonResponse`, with no
