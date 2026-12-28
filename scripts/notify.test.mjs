@@ -1,13 +1,14 @@
 // node --test scripts/notify.test.mjs — scripts/notify.mjs against a plain directory (BOARD_DIR: no git, no network).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { reportText, answerHint, muted } from "./lib/report-format.mjs";
 import { reportSlot } from "./lib/report-window.mjs";
+import { ROOT } from "./lib/team-config.mjs";
 
 const NOTIFY = fileURLToPath(new URL("./notify.mjs", import.meta.url));
 const BOARD = fileURLToPath(new URL("./board.mjs", import.meta.url));
@@ -121,4 +122,112 @@ test("report helpers: slots, hints, mute rules", () => {
   assert.equal(muted("seo: run failed: x", [{ match: "^seo: run ", unless: "failed:" }]), null);
   const { headline } = reportText({ window: { label: "x" }, open: [], runs: [], queue: null });
   assert.match(headline, /^\*\*Nothing needs you\.\*\*/);
+});
+
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+let holds = 0;
+/** A card built in a throwaway repository (origin: a bare one with `dev`) and hold.mjs run on it for real. */
+function holdSetup(changed, card = {}) {
+  const t = setup();
+  const slug = `test-hold-${process.pid}-${++holds}`, run = path.join(ROOT, ".team/run", slug);
+  const [repo, origin] = [path.join(t.dir, "repo"), path.join(t.dir, "origin.git")];
+  const git = (...a) => execFileSync("git", ["-C", repo, ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  const put = (f, text) => { mkdirSync(path.dirname(path.join(repo, f)), { recursive: true }); writeFileSync(path.join(repo, f), text); };
+  execFileSync("git", ["init", "-q", "--bare", origin]);
+  execFileSync("git", ["init", "-q", "-b", "dev", repo]);
+  for (const [k, v] of [["user.name", "t"], ["user.email", "t@t"], ["commit.gpgsign", "false"]]) git("config", k, v);
+  put("src/app/privacy/page.tsx", "<p>We keep it for a year.</p>\n"); put("backend/a.py", "a = 1\n");
+  git("add", "-A"); git("commit", "-q", "-m", "base"); git("remote", "add", "origin", origin); git("push", "-q", "origin", "dev");
+  if (changed) put(changed, "changed\n");
+  const id = JSON.parse(t.b("create-card", "A held card", "--body-file", t.file("b.md", "x"))).id;
+  mkdirSync(run, { recursive: true });
+  writeFileSync(path.join(run, "card.json"), JSON.stringify({ id, title: "A held card", category: "backend", priority: "P1", ...card }));
+  return {
+    ...t, id,
+    hold: (...a) => spawnSync(process.execPath, [path.join(ROOT, "scripts/team/hold.mjs"), slug, "--repo", repo, "--why", "his taste", ...a], { encoding: "utf8", env: t.env }),
+    images: () => { for (const n of ["one.png", "two.png"]) writeFileSync(path.join(t.dir, n), Buffer.concat([PNG, Buffer.from(n)])); return t.file("images.json", [{ file: "one.png", caption: "Before and after" }, { file: "two.png", caption: "Second step" }]); },
+    pushed: () => git("ls-remote", "origin", "refs/heads/review/*") !== "",
+    commits: () => Number(git("rev-list", "--count", "HEAD")),
+    report: () => t.n("report", "--no-git").stdout,
+    done: () => { rmSync(run, { recursive: true, force: true }); rmSync(path.join(ROOT, `.team/needs-you-${slug}.json`), { force: true }); t.done(); },
+  };
+}
+
+test("a hold with two pictures: both on the store, listed in the report as new until images-sent", () => {
+  const h = holdSetup("src/app/privacy/page.tsx");
+  try {
+    const r = h.hold("--images", h.images());
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(readdirSync(path.join(h.env.BOARD_DIR, "tickets", `${h.id}.files`)).sort(), ["one.png", "two.png"]);
+    const local = path.join(h.env.TEAM_ATTACH_DIR, h.id);
+    const text = h.report();
+    assert.ok(text.includes(`   Images (2, new):\n   - ${path.join(local, "one.png")} — Before and after\n   - ${path.join(local, "two.png")} — Second step\n`), text);
+    assert.ok(existsSync(path.join(local, "one.png")) && existsSync(path.join(local, "two.png")));
+    assert.match(h.n("report", "--inbox").stdout, / {3}Images \(2, new\)\s*$/, "the end of a run only counts them");
+    const item = h.read("inbox/index.json").items[0];
+    assert.match(item.look, /^branch review\//, "the details call kept the pictures and added the link");
+    assert.deepEqual(JSON.parse(h.n("images-sent", item.id).stdout), { sent: [item.id] });
+    const again = h.report();
+    assert.match(again, / {3}Images \(2, already sent\)/);
+    assert.ok(!again.includes(local), "nothing is listed as new a second time");
+    assert.match(h.n("images-sent", "i-20990101-nope").stderr, /no item i-20990101-nope with images/);
+  } finally { h.done(); }
+});
+
+test("a hold that changes only text on the privacy page is refused without a picture or a reason; the reason reaches the report", () => {
+  const h = holdSetup("src/app/privacy/page.tsx");
+  try {
+    const before = h.read("tickets/index.json");
+    for (const [flags, says] of [
+      [[], /src\/app\/privacy\/page\.tsx.*has no picture/],
+      [["--no-image", h.file("empty.txt", " \n")], /holds no reason/],
+      [["--images", h.file("bad.json", [{ file: "gone.png", caption: "x" }])], /is not usable.*gone\.png/],
+      [["--base", "no-such-ref"], /base no-such-ref does not resolve/],
+    ]) {
+      const r = h.hold(...flags);
+      assert.equal(r.status, 3, r.stderr);
+      assert.match(r.stderr, says);
+      assert.match(r.stderr, /This is not a failure and nothing was changed: run the same command again with --images <manifest>.*--no-image <reason file>/);
+    }
+    assert.deepEqual([h.pushed(), h.commits(), h.read("tickets/index.json"), h.read("inbox/index.json").items], [false, 1, before, []]);
+    const ok = h.hold("--no-image", h.file("why-not.txt", "The page needs a signed-in admin."));
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.equal(h.pushed(), true);
+    assert.match(h.report(), / {3}No image: The page needs a signed-in admin\./);
+  } finally { h.done(); }
+});
+
+test("a hold on nothing visible runs without flags as before; a direction question on a frontend card needs a picture", () => {
+  const h = holdSetup("backend/a.py");
+  try {
+    const r = h.hold();
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout).inbox, "open");
+    const item = h.read("inbox/index.json").items[0];
+    assert.deepEqual([item.kind, item.why, "images" in item, "noImage" in item], ["held", "his taste", false, false]);
+    assert.doesNotMatch(h.report(), /image/i);
+  } finally { h.done(); }
+  const q = holdSetup(null, { category: "frontend" });
+  try {
+    const r = q.hold("--kind", "direction");
+    assert.equal(r.status, 3);
+    assert.match(r.stderr, /no picture of the current screen/);
+    assert.equal(q.hold("--kind", "direction", "--images", q.images()).status, 0);
+    assert.deepEqual([q.read("inbox/index.json").items[0].kind, q.read("inbox/index.json").items[0].images.length], ["question", 2]);
+  } finally { q.done(); }
+});
+
+test("needs-you takes pictures on a ticket; a bad one is a warning and the item opens without it", () => {
+  const t = setup();
+  try {
+    const id = JSON.parse(t.b("create-card", "Bigger buttons?", "--body-file", t.file("b.md", "x"))).id;
+    writeFileSync(path.join(t.dir, "now.png"), PNG);
+    const ask = (more) => t.n("needs-you", t.file("q.json", { kind: "question", ticket: id, title: "Bigger buttons?", why: "Your call.", ...more }));
+    assert.match(ask({ images: [{ file: "now.png", caption: "The screen now" }, { file: "gone.png", caption: "x" }] }).stderr, /image left out: .*gone\.png/);
+    assert.deepEqual(t.read("inbox/index.json").items[0].images, [{ name: "now.png", caption: "The screen now" }]);
+    ask({ noImage: "It needs a live match." });
+    assert.deepEqual([t.read("inbox/index.json").items[0].images, t.read("inbox/index.json").items[0].noImage], [undefined, "It needs a live match."]);
+    assert.match(ask({ ticket: null, images: [{ file: "now.png", caption: "x" }] }).stderr, /images need a ticket/);
+    assert.equal(t.read("inbox/index.json").items.length, 2);
+  } finally { t.done(); }
 });

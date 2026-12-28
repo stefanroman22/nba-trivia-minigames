@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -348,5 +348,67 @@ test("tickets/index.json: every ticket not Done, then the 200 newest Done by don
     // a write rebuilds the index with the same cap
     b.ok("comment", "t-20250101-old-todo", "still here");
     assert.equal(b.board("tickets/index.json").tickets.length, 2 + DONE_INDEXED);
+  } finally { b.done(); }
+});
+
+const PNG_HEAD = Buffer.from("89504e470d0a1a0a", "hex");
+
+test("an image manifest publishes nothing but real pictures from its own directory", () => {
+  const b = setup();
+  try {
+    const id = b.create("Move the score");
+    const dir = path.join(b.dir, "shots");
+    mkdirSync(dir);
+    b.file("secret.env", "TOKEN=1"); b.file("outside.png", Buffer.concat([PNG_HEAD, Buffer.from("x")]));
+    writeFileSync(path.join(dir, "text.png"), "TOKEN=1");
+    symlinkSync(path.join(b.dir, "outside.png"), path.join(dir, "link.png"));
+    symlinkSync(b.dir, path.join(dir, "up"));
+    mkdirSync(path.join(dir, "folder.png"));
+    writeFileSync(path.join(dir, "ok.jpg"), Buffer.from("ffd8ffe000", "hex"));
+    const hold = (file) => { writeFileSync(path.join(dir, "images.json"), JSON.stringify([{ file, caption: "x" }])); return b.run(["hold-card", id, "--branch", "review/x", "--reason", "taste", "--images", path.join(dir, "images.json")]); };
+    for (const [file, says] of [["text.png", /does not hold a png or jpg picture/], ["link.png", /is a link/], ["folder.png", /not a regular file/], ["../outside.png", /is outside/], [path.join(b.dir, "outside.png"), /is outside/], ["up/outside.png", /is outside/], ["../secret.env", /is outside/]]) {
+      const r = hold(file);
+      assert.equal(r.status, 2, file);
+      assert.match(r.stderr, says);
+    }
+    assert.deepEqual(b.j("get-card", id).files, []);
+    assert.equal(hold("ok.jpg").status, 0);
+    assert.deepEqual(b.j("get-card", id).files, ["ok.jpg"]);
+  } finally { b.done(); }
+});
+
+test("hold-card takes pictures or the reason there are none; the limits refuse the hold; Done deletes the images only", () => {
+  const b = setup();
+  try {
+    const id = b.create("Move the score");
+    b.ok("attach", id, b.file("findings.json", "{}"));
+    const shots = (n, bytes = 100) => b.file("images.json", JSON.stringify(Array.from({ length: n }, (_, i) => {
+      writeFileSync(path.join(b.dir, `s${i}.png`), Buffer.concat([PNG_HEAD, Buffer.alloc(bytes - PNG_HEAD.length, i + 1)]));
+      return { file: `s${i}.png`, caption: `Step ${i + 1}` };
+    })));
+    const hold = (...flags) => b.run(["hold-card", id, "--branch", "review/move-the-score", "--reason", "taste", ...flags]);
+    const stored = () => b.j("get-card", id).files.sort();
+
+    for (const [manifest, says] of [[() => shots(5), /5 images given, at most 4/], [() => shots(1, 300_000), /s0\.png is 300 KB, it must be under 300 KB/], [() => b.file("none.json", "[]"), /no image given/], [() => b.file("bad.json", JSON.stringify([{ file: "findings.json", caption: "x" }])), /not a png or jpg/]]) {
+      const r = hold("--images", manifest());
+      assert.equal(r.status, 2);
+      assert.match(r.stderr, says);
+    }
+    assert.deepEqual([b.j("get-card", id).status, stored(), b.j("inbox")], ["To Do", ["findings.json"], []], "a refused hold writes nothing");
+
+    assert.equal(hold("--images", shots(2)).status, 0);
+    assert.deepEqual(stored(), ["findings.json", "s0.png", "s1.png"]);
+    assert.deepEqual(b.j("inbox")[0].images, [{ name: "s0.png", caption: "Step 1" }, { name: "s1.png", caption: "Step 2" }]);
+    // held again without pictures, with a reason: the item no longer lists the old ones
+    assert.equal(hold("--no-image-file", b.file("why-not.txt", "the screen needs a live opponent")).status, 0);
+    const [item] = b.j("inbox");
+    assert.deepEqual([item.images, item.noImage], [undefined, "the screen needs a live opponent"]);
+
+    b.ok("mark-done", id);
+    assert.deepEqual(stored(), ["findings.json"]);
+    assert.ok(!existsSync(path.join(b.env.BOARD_DIR, "tickets", `${id}.files`, "s0.png")));
+    const other = b.create("Set by hand", "--attach", path.join(b.dir, "s0.png"));
+    b.ok("set-status", other, "Done");
+    assert.deepEqual(b.j("get-card", other).files, []);
   } finally { b.done(); }
 });

@@ -12,6 +12,9 @@ export const DECISIONS = ["approved", "changes", "answer"];
 export const DROPPED = "dropped";
 export const RUN_STATUSES = ["ok", "partial", "failed", "skipped"];
 export const MAX_FILE_BYTES = 1 << 20;
+/** Pictures for the owner (docs/team/BOARD.md): 1 to MAX_IMAGES per item, png or jpg, each under MAX_IMAGE_BYTES. */
+export const MAX_IMAGE_BYTES = 300_000;
+export const MAX_IMAGES = 4;
 const KEY_ORDER = ["id", "title", "status", "priority", "category", "difficulty", "target", "source", "needsOwner", "paused",
   "attempts", "branch", "commit", "model", "createdAt", "updatedAt", "doneAt"];
 const ANSWERED_KEPT = 30;
@@ -108,6 +111,20 @@ export function newTicketId(files, title, now) {
   return id;
 }
 
+const IMAGE_BYTES = [[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], [0xff, 0xd8, 0xff]]; // png, jpg
+/** [{ name, buf, caption }] within the limits above, or an error that names what is wrong. */
+export function checkImages(images) {
+  if (!Array.isArray(images) || !images.length) throw new Error("no image given");
+  if (images.length > MAX_IMAGES) throw new Error(`${images.length} images given, at most ${MAX_IMAGES} are allowed`);
+  for (const { name, buf, caption } of images) {
+    if (!/\.(png|jpe?g)$/i.test(name)) throw new Error(`${name} is not a png or jpg`);
+    if (!IMAGE_BYTES.some((magic) => magic.every((b, i) => buf[i] === b))) throw new Error(`${name} does not hold a png or jpg picture`);
+    if (buf.length >= MAX_IMAGE_BYTES) throw new Error(`${name} is ${Math.ceil(buf.length / 1000)} KB, it must be under ${MAX_IMAGE_BYTES / 1000} KB`);
+    if (!oneLine(caption)) throw new Error(`${name} has no caption`);
+  }
+  return images;
+}
+
 /** A held ticket: its work waits for the owner on review/<slug>. */
 export const isHeld = (m) => /^review\//.test(m.branch || "");
 
@@ -125,13 +142,14 @@ export function editor(filesIn, now) {
       if (!t) throw Object.assign(new Error(`no ticket ${id}`), { code: "NOT_FOUND" });
       return t;
     },
-    /** Write a ticket's front matter (merged) and optionally its body. Becoming Done sets doneAt. */
+    /** Write a ticket's front matter (merged) and optionally its body. Done sets doneAt and deletes the ticket's images. */
     put(id, patch, body) {
       const cur = readTicket(files, id);
       const meta = normalizeMeta({ ...(cur?.meta || {}), ...patch, id });
       if (meta.status === STATUS.DONE && !meta.doneAt) meta.doneAt = patch.doneAt || now;
       if (!("updatedAt" in patch)) meta.updatedAt = now;
       files[ticketPath(id)] = serializeTicket(meta, body === undefined ? cur?.body || "" : body);
+      if (meta.status === STATUS.DONE) for (const f of ticketFiles(files, id)) if (IMAGE_RX.test(f.name)) delete files[f.path];
       return meta;
     },
     log(id, line) {
@@ -148,6 +166,11 @@ export function editor(filesIn, now) {
       }
       files[filesDir(id) + n] = buf;
       return n;
+    },
+    /** Store pictures for the owner on a ticket → [{ name, caption }], what its inbox item lists as `images`. */
+    addImages(id, images) {
+      ed.must(id);
+      return checkImages(images).map(({ name, buf, caption }) => ({ name: ed.addFile(id, name, buf), caption: oneLine(caption, 200) }));
     },
     items() { return allItems(files); },
     openItemsOf(ticketId) { return allItems(files).filter((i) => i.state === "open" && i.ticket === ticketId); },
@@ -166,7 +189,10 @@ export function editor(filesIn, now) {
         look: fields.look || same?.look || null,
         askedAt: same?.askedAt || now, updatedAt: now, state: "open", answer: null,
       };
-      const item = { ...core, ...(same || {}), ...extra, ...core };
+      // pictures, or the reason there are none: a call that brings either replaces both, any other call keeps them
+      const { images, noImage, ...kept } = same || {};
+      const pictures = fields.images?.length ? { images: fields.images } : fields.noImage ? { noImage: oneLine(fields.noImage, 300) } : { ...(images ? { images } : {}), ...(noImage ? { noImage } : {}) };
+      const item = { ...core, ...kept, ...extra, ...pictures, ...core };
       files[inboxPath(item.id)] = json(item);
       return item;
     },

@@ -31,12 +31,22 @@ export const itemText = (s, max = 240) => {
   return one.length > max ? `${one.slice(0, max - 1)}…` : one;
 };
 
-export function inboxText(open) {
+/** The pictures of an item: the ones he has not been sent yet with their local path (`files`), else only how many. */
+function imageLines(it, files) {
+  const all = it.images || [];
+  if (!all.length) return it.noImage ? [`   No image: ${itemText(it.noImage, 300)}`] : [];
+  const fresh = all.filter((i) => !(it.imagesSent || []).includes(i.name));
+  if (!fresh.length) return [`   Images (${all.length}, already sent)`];
+  return [`   Images (${fresh.length}, new)${files ? ":" : ""}`, ...(files ? fresh.map((i) => `   - ${i.path || `COPY FAILED: ${itemText(i.name, 100)}`} — ${itemText(i.caption, 200)}`) : [])];
+}
+
+/** `files: false` (the end of a pipeline run): the pictures are counted, not listed. */
+export function inboxText(open, { files = true } = {}) {
   const lines = [];
   (open || []).forEach((it, n) => {
     lines.push(`${n + 1}. **${itemText(it.title, 120) || "untitled"}** (${itemText(it.division, 30) || "team"}, ${itemText(it.kind, 20)}) — ${itemText(it.why) || "needs you"}`);
     if (it.look) lines.push(`   Look: ${itemText(it.look, 200)}`);
-    lines.push(`   ${answerHint(it)} Ref: \`${it.id}\``);
+    lines.push(`   ${answerHint(it)} Ref: \`${it.id}\``, ...imageLines(it, files));
   });
   return lines;
 }

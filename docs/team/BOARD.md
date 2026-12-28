@@ -160,6 +160,61 @@ the auth header, for a runner whose remote has no write credentials). `TEAM_ATTA
 `get-spec` copies attachments (default `.team/attachments/<id>/`). `BOARD_DIR=<directory>` uses a plain
 directory instead, with no git: tests and dry runs.
 
+## Pictures for the owner
+
+The rule (owner, 2026-12-22): when an item asks him to judge something visible on the site, he sees it.
+
+- Any hold, question or proposal about something visible under `src/` carries 1 to 4 pictures. A text change on the
+  site is visual, the privacy, terms and credits pages included.
+- One picture per changed item or flow step: panels at phone width 390 (viewport 390x844), before and after side by
+  side in the same picture when both exist, a short title over each panel, a thin red box around what changed, the
+  exact changed section scrolled into view. When only part of a paragraph, list item or table cell changed, the box goes
+  around the changed words (`boxText`), never around the whole block. A new screen has the single "After" panel.
+- A proposal with nothing built yet shows the current screen it would change.
+- No picture can be made: the item states why.
+- The board is public: test accounts and test data only, no admin page, no Search Console figures. Never picture
+  the operator's name, address or email block (/privacy, /terms): scroll to another section, or state why there is
+  no picture.
+- Each picture is under 300 KB (300,000 bytes), png or jpg.
+- Every image file of a ticket is deleted from the board when the ticket is Done. Git history keeps it, so the
+  public-board limit applies to every picture.
+
+**Manifest.** Every command below takes the same JSON list, 1 to 4 entries:
+`[{ "file": "<path; a relative one starts at the manifest's directory>", "caption": "<one line>" }]`. Each file must be a real png or jpg, not a link, and inside that
+directory (for the `needs-you` and `fail` JSON: inside the directory of the JSON file).
+
+**Making a picture.** `node scripts/team/owner-shot.mjs <spec.json> --out <dir>` captures the section, draws the
+titles and the box, keeps the file under the limit and writes the manifest `<dir>/images.json`. Spec, one entry per
+changed item or flow step (at most 4):
+`[{ name, caption, section, box, boxText?, before?: { url, section?, box?, boxText?, steps?, title? }, after: { url, section?, box?, boxText?, steps?, title? } }]`,
+`boxText` is the exact changed words inside `box`: the red box goes around the lines they stand on (words that are not on
+the before side get no box there; old wording goes in the before side's own `boxText`),
+`title` replaces the panel title (a proposal's current screen is titled "Now"),
+`steps` = `[{ click: selector } | { fill: selector, value }]`. "After" is a dev server in the worktree, "before" one
+in the main checkout on `dev`, each on its own port (`next dev --webpack` in a worktree with linked
+`node_modules`). It exits 1 when the section is missing, the "after" box or its `boxText` matches
+nothing or is out of view, the `boxText` occurs twice in the box, an email address or the operator's address is in view, the page reads a deployed API, or
+the picture cannot get under the limit; 2 when a URL is not `http` on this machine or its path holds `/admin`.
+
+**Attaching.** Pictures need a ticket: they are stored in `tickets/<id>.files/`. File the ticket first.
+
+- `node scripts/team/hold.mjs ... --images <manifest>` or `--no-image <reason file>`, with `--base <ref>` for the
+  diff (default: the run's base commit, else `origin/dev`). A visual hold with neither exits 3 before anything is
+  committed, pushed or written, and so does a base that does not resolve. A review hold is visual when its diff
+  touches `src/` (tests and `.d.ts` files aside); a direction question (`--kind direction`) when the card is
+  `frontend` or `fullstack`, or classify names the area `frontend`, `ui` or `games`.
+- `board.mjs hold-card <id> ... --images <manifest>` or `--no-image-file <file>` (what `hold.mjs` calls): files and
+  inbox item go in the same commit as the hold.
+- The `needs-you` and `fail` JSON of `notify.mjs` take `images` (the manifest entries, with `ticket`) or `noImage`
+  (the reason). A bad picture is a warning and the item still opens without it.
+
+The inbox item then carries `images: [{ name, caption }]`, `noImage: "<reason>"` and `imagesSent: [name]`.
+
+**Sending.** `notify.mjs report` copies each open item's pictures to `.team/attachments/<ticket>/` (or
+`TEAM_ATTACH_DIR`) and prints under the item `Images (N, new):` with one path and caption per line,
+`Images (N, already sent)`, or `No image: <reason>`; `--inbox` prints the count only. The `team-report` chat sends
+the new ones to him and then runs `node scripts/notify.mjs images-sent <item id>...`; `report` itself writes nothing.
+
 ## How the owner is reached
 
 - Two scheduled messages a day, for 07:30 and 17:30 Europe/Amsterdam, arrive in one standing chat

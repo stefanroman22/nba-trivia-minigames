@@ -32,6 +32,8 @@ he want here" questions, so read the sections that touch the ask before you ask 
    owner-only list (`docs/team/PIPELINE.md` §17) is still filed, with `--needs-owner true` and the
    question in the first line of Context. Question data is never a pipeline ticket: say that it goes
    through the question writer in a session he starts, and file nothing.
+   A question about something visible on the site is also filed as a `needs-you` item with `images` of the current
+   screen or `noImage` (`docs/team/BOARD.md`, "Pictures for the owner"): a text change on the site is visual.
 5. **Ask only what changes the ticket.** If two readings of an ask lead to different work and the
    profile does not settle it, ask him once, all questions together, before filing. Do not ask about
    things you can decide and note under Constraints.

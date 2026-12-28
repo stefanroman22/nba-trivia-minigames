@@ -6,8 +6,8 @@
 // never on a command line. Exit 1 on a store error, 2 on a usage error, 3 from check-pause when paused.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { ROOT, STATUS, loadConfig } from "./lib/team-config.mjs";
-import { openStore } from "./lib/board-store.mjs";
+import { STATUS, loadConfig } from "./lib/team-config.mjs";
+import { ATTACH_ROOT, openStore, readImageManifest } from "./lib/board-store.mjs";
 import {
   DECISIONS, DIFFICULTIES, DROPPED, PRIORITIES, STATUSES, TARGETS, MAX_FILE_BYTES, allItems, allTickets, assembleSpec, editor,
   heldDecisionOf, isHeld, isReleasable, newTicketId, oneLine, readLog, readTicket, row, str, ticketFiles, validId, wasDropped,
@@ -119,7 +119,6 @@ function cmdGetCard(id) {
 
 // Stored files are copied to .team/attachments/<id>/<name>, so a checker ticket's findings.json reaches the brief and
 // scripts/ui-check/verify.mjs --from.
-const ATTACH_ROOT = process.env.TEAM_ATTACH_DIR ? path.resolve(process.env.TEAM_ATTACH_DIR) : path.resolve(ROOT, ".team/attachments");
 function cmdGetSpec(id) {
   const files = read();
   const t = getTicket(files, id);
@@ -207,17 +206,22 @@ function cmdFailCard(id, a) {
 }
 
 // Owner gate: the finished work waits for the owner on review/<slug>. QA + needsOwner keeps it out of the To Do
-// queue and out of the promotion (no commit). The hold line, the status and the inbox item are one commit.
+// queue and out of the promotion (no commit). The hold line, the status, the inbox item and its pictures (--images
+// <manifest>, or --no-image-file <why there is none>) are one commit.
 function cmdHoldCard(id, a) {
   const br = arg(a, "--branch"), model = arg(a, "--model");
   if (!br) die("--branch required");
   const reason = (arg(a, "--note-file") ? noteOf(a) : arg(a, "--reason")) || "needs the owner";
   const kind = arg(a, "--kind") === "direction" ? "question" : "held";
+  const manifest = arg(a, "--images"), noImage = arg(a, "--no-image-file") ? oneLine(readText(arg(a, "--no-image-file")), 300) : "";
+  let pictures = null;
+  try { if (manifest) pictures = readImageManifest(manifest); } catch (e) { die(`--images ${manifest}: ${e.message}`); }
   write(`hold ${needId(id)}`, (ed) => {
     const t = ed.must(id);
     ed.log(id, { kind: "hold", text: `🟡 held for the owner on ${br}: ${reason}`, branch: br });
     ed.put(id, { status: STATUS.QA, needsOwner: true, branch: br, commit: "", ...(model ? { model } : {}) });
-    ed.openItem({ kind, ticket: id, division: "team", title: t.meta.title, why: reason, look: kind === "held" ? `branch ${br}` : null, priority: t.meta.priority, category: t.meta.category });
+    ed.openItem({ kind, ticket: id, division: "team", title: t.meta.title, why: reason, look: kind === "held" ? `branch ${br}` : null, priority: t.meta.priority, category: t.meta.category,
+      ...(pictures ? { images: ed.addImages(id, pictures) } : { noImage }) });
   });
   console.log("held");
 }

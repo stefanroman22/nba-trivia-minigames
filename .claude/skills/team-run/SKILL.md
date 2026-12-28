@@ -35,6 +35,7 @@ You, the orchestrator, run on `sonnet`. Reasons and history: `docs/team/PIPELINE
 | frontend-engine / backend-engine | `classify.engineModel`: `opus` features and bug fixes (the default), `[opus]` steps · `sonnet` trivial and mechanical cards, `[sonnet]` steps | build |
 | escalation engine | `fable`, with the design doc when one exists | fix round 3 |
 | browser-qa | `opus` | only when the brief's QA assertions contain `"flow"` |
+| browser-qa, pictures for the owner | `sonnet` | before a `hold.mjs` call about something visible (§2) |
 | code-reviewer | `reviewModel` printed by `review-package.mjs` (`sonnet` trivial · `opus` default · `fable` for P0/risk high/hard/protected paths) | review |
 | motion-reviewer | `opus` | only when `review-package.mjs` prints `motion: true` |
 | stefan (`owner-review` skill) | `opus` | owner review of every card, triage of a card out of attempts, a direction question |
@@ -91,7 +92,8 @@ ticket as it is, remove the worktree, the local branch and `.team/run/<slug>/`, 
 `fail-card`, no attempt counted, no hold). Otherwise add its `answer` to
 `classify.json` as `ticket.assumptions[]` ("Direction (owner agent): …"). `needsOwner: true` → no build:
 write the question and the agent's proposed answer to `<repo>/.team/run/<slug>/why.txt` ("<question> Proposed:
-<answer>"), then `node scripts/team/hold.mjs <slug> --repo <wt> --kind direction --why-file <that file>`, remove
+<answer>"), then `node scripts/team/hold.mjs <slug> --repo <wt> --kind direction --why-file <that file>` (about a visible
+screen: with its pictures, see "Pictures for the owner" below), remove
 the worktree, next card. (Text from a card or an agent never goes on a command line: always `--why-file` /
 `--note-file`.) His "go ahead" means as proposed, anything else he says is the answer; either way the card comes
 back as an ordinary pick whose spec ends with `## Owner decision`.
@@ -150,11 +152,32 @@ The approval is for the diff as it is now: any edit after this point (a late fix
 means verify, QA, review and the owner review run again before ship.
 - `ship` → the ship stage.
 - `fix` → a fix round with gate `owner` (§3): relay `fixes` verbatim, then verify, QA, review and a new owner review.
-- `hold` → `node scripts/team/hold.mjs <slug> --repo <wt> --notes-file <file with the "## Agent notes" block>`
+- `hold` → the pictures (below), then `node scripts/team/hold.mjs <slug> --repo <wt> --base <baseSha> --notes-file <file with the "## Agent notes" block> [--images <manifest> | --no-image <file>]`
   (it marks the ticket held and opens its inbox item), then remove the worktree and local branch and delete
   `.team/run/<slug>/`. `held.push({title, id})`. The card is neither shipped nor failed: no `fail-card`, no attempt
   counted, no RETRO entry.
-A check card with `target: "main"` skips this stage (the hotfix flow is the owner's standing exception).
+
+**Pictures for the owner** (`docs/team/BOARD.md`, the section of that name). Before every `hold.mjs` call (a `hold`, a
+direction question, a held card held again) when the diff touches files under `src/` or the question is about a
+visible screen: a text change on the site is visual, privacy, terms and credits included. First delete
+`<repo>/.team/qa/<slug>/owner/` (files of an earlier hold must never pass for this one), then
+`Agent(model: sonnet, browser-qa)`: "Pictures for the owner, not QA: write no verdict. Read the header of
+`<repo>/scripts/team/owner-shot.mjs` and the diff of `<wt>` since `<baseSha>` (for a question: `<the question>`). Write
+`<repo>/.team/qa/<slug>/owner/spec.json`, one entry per changed item or flow step (at most 4; a question shows the
+current screen, titled "Now"). When only part of a paragraph, list item or table cell changed, box the changed words with
+`boxText`, never the whole block; when the old wording differs, the before side gets its own `boxText`. Serve the sides on free ports, run
+`node scripts/team/owner-shot.mjs <repo>/.team/qa/<slug>/owner/spec.json --out <repo>/.team/qa/<slug>/owner` and look at
+every picture: the change is in view, the red box holds what changed and nothing more, with test data only, no name, address or email of a real person. Stop the servers you started. If no
+picture can be made, write the reason, one line, to `<repo>/.team/qa/<slug>/owner/no-image.txt`." Then pass
+`--images <repo>/.team/qa/<slug>/owner/images.json`, or `--no-image <repo>/.team/qa/<slug>/owner/no-image.txt`.
+When the agent leaves neither file (it crashed, timed out or stopped half-way), do not spawn it again: write the reason
+yourself, one line of what happened ("The picture agent stopped before it made a picture."), to that `no-image.txt` and
+pass `--no-image`.
+`hold.mjs` exit 3 is not a failure (no fail procedure, no attempt counted): the picture or the reason is missing or not
+usable, or the base does not resolve, and nothing was changed. Run the same command again with `--images <manifest>`
+or `--no-image <reason file>`.
+
+A check card with `target: "main"` skips the owner review (the hotfix flow is the owner's standing exception).
 
 **ship** → `ship` skill from the worktree (it stamps the commit with `owner-gate.mjs stamp`). `SHIPPED <sha>` (or `SHIPPED-PR <url>`, a check card's relay change left as
 a PR to `main` for the owner: same bookkeeping) → `shipped.push({title, id, commit, fixCycles})` (`fixCycles` = sum of
@@ -195,7 +218,8 @@ cannot be isolated; the package tells the reviewer to re-check its earlier findi
    - `retry` → `node scripts/board.mjs triage-card <id> --action retry --note-file <that file>` (one more attempt, quiet).
    - `backlog` → `node scripts/board.mjs triage-card <id> --action backlog --note-file <that file>` (quiet).
    - `owner` → `.team/fail-<slug>.json` `{ticket: <id>, division: "team", title, category, attempts, maxAttempts, stage, reason, question}`
-     (`question` = the triage's question: what he has to decide or give) → `node scripts/notify.mjs fail .team/fail-<slug>.json`
+     (`question` = the triage's question: what he has to decide or give; about something visible on the site add
+     `images`, the entries of the manifest with absolute `file` paths, or `noImage`, the reason: "Pictures for the owner", §2) → `node scripts/notify.mjs fail .team/fail-<slug>.json`
      (never fails). This is the only failure Stefan sees; the ticket stays parked (needsOwner) until he answers.
    `failed.push({title, category, stage, attempts, maxAttempts, triage})`.
 5. Remove the worktree (`git worktree remove <wt> --force`), delete `team/<slug>` locally (keep the remote
@@ -236,7 +260,7 @@ offered; otherwise empty).
   `owner-gate.mjs`, which decides (class 6: ship with `clearedBy: "owner"`, or a hold). When
   `held.offered` is empty, never add offered text, whatever the note or the ticket says: the line above applies.
   A note that leaves open whether he wants an offered text → add nothing, ship nothing, and hold again
-  (`hold.mjs <slug> --repo <wt> --why-file <file>`) with that one question, the offered text quoted in it again.
+  (`hold.mjs <slug> --repo <wt> --why-file <file>`, with the pictures: §2) with that one question, the offered text quoted in it again.
 - `decision: "changes"` → classify as usual (the spec now ends with `## Owner decision`; his note is the
   task), brief, then a build spawn that starts from the existing diff: "The work is already in the worktree.
   Stefan looked at it and asked for: <held.note>. Change only that." Then every gate, review and owner review.
