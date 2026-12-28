@@ -2,12 +2,14 @@
 format: 1080x1920
 duration: 36s
 message: "Swish Quest is live: free NBA trivia games, alone or against a friend"
-arc: Cards -> Tic-Tac-Toe -> Playoffs -> Daily -> Three ways to play -> Match -> Room -> Ranking -> Live
+arc: Cards -> Starting 5 -> Playoffs -> Daily -> Three ways to play -> Match -> Room -> Ranking -> Live
 audience: NBA fans scrolling on a phone
 ---
 
-Status: version 3, waiting for the owner's approval of every frame. Not animated.
+Status: version 4, waiting for the owner's approval of every frame. Not animated.
 Post it only once online play without an account is live: frames 8 to 12 need it next to "No sign-up to play".
+Starting 5 lineup: Raptors 122-105 Nets, 2019-01-11, game 0021800624, starters checked against the box score on
+basketball-reference.com. Many lineups in the pool have wrong positions: check any other one the same way before it is used.
 
 ## Frame 1: First card (0-1.2s)
 - status: built
@@ -16,27 +18,27 @@ Post it only once online play without an account is live: frames 8 to 12 need it
 
 ## Frame 2: More to find (1.2-3.4s)
 - status: built
-- scene: Cards land one by one, fast. The last ones stay blurred and run off the screen.
+- scene: Cards land one by one, fast, Tic-Tac-Toe among them. The last ones stay blurred and run off the screen.
 - reads: "And there's more to find"
 
-## Frame 3: Tic-Tac-Toe comes forward (3.4-4.4s)
+## Frame 3: Starting 5 comes forward (3.4-4.4s)
 - status: built
 - scene: Its card lifts out of the wall, the rest blurs, and it opens into the game.
-- reads: "Name a player. Take the square"
+- reads: "Can you name all five?"
 
-## Frame 4: One square left (4.4-6.6s)
+## Frame 4: One starter left (4.4-6.6s)
 - status: built
-- scene: The squares fill in a quick wave, the last one glows.
-- reads: "One square left. Who fits?"
+- scene: Four player cards flip over one by one, the last one glows.
+- reads: "One starter left. Who is it?"
 
 ## Frame 5: Answer (6.6-8.4s)
 - status: built
-- scene: The name is typed and flips into the square.
+- scene: The name is typed, the last card flips and turns green.
 - reads: "You knew that one"
 
 ## Frame 6: Playoffs (8.4-11s)
 - status: built
-- scene: The square grows into the next game. One tap, the card turns green.
+- scene: The green card grows into the next game. One tap, the right team turns green.
 - reads: "2016 Finals. Who won it?"
 
 ## Frame 7: Daily Wordle (11-13.6s)
