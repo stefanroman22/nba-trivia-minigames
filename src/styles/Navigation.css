@@ -127,7 +127,6 @@
 
 @media (max-width: 900px) {
   .nav3 { gap: 8px; }
-  .nav3::before { clip-path: inset(0 0 39px); } /* also under the 1px bottom line: the page showed through it above the open menu */
   .nav3-left { gap: 12px; }
   .nav3-name { white-space: nowrap; }
 }
@@ -150,11 +149,12 @@
    route change. z-index counts inside .nav3: over the bar's own content, under its profile dropdown (80). */
 .drawer-panel {
   position: absolute;
-  top: 64px;
+  top: 63px; /* from the bar's 1px bottom line, drawn again here: that line is see-through, and the page would show in it */
   left: 0;
   right: 0;
   z-index: 70;
-  height: calc(100dvh - 64px);
+  height: calc(100dvh - 63px);
+  border-top: 1px solid var(--line);
   background: var(--bg2);
   display: flex;
   flex-direction: column;
