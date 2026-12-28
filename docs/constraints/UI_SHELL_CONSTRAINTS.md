@@ -262,7 +262,7 @@ alerts fire from non-landing code — edit that file to change the look. `Swal.f
 
 `src/components/ui/Button.tsx` (`.btn .btn-<variant> .btn-<size>` with framer-motion hover/tap, both
 disabled under reduced motion) is for primary/secondary calls to action: "Play", "Log in", "Play
-today's game", "Back to games". Small inline controls — nav links, drawer links, icon buttons, rail
+<today's game>", "Back to games". Small inline controls — nav links, drawer links, icon buttons, rail
 chips — are plain `<button className="…">` styled by the owning page CSS.
 
 ```tsx
@@ -273,7 +273,7 @@ chips — are plain `<button className="…">` styled by the owning page CSS.
 <button type="button" onClick={() => go("games-grid")} className="nav-link">Games</button>
 
 ✅ RIGHT — src/views/Landpage.tsx, a CTA using the shared Button
-<Button size="lg" onClick={() => openGame(games[0].id, games[0].urlPath)}>Play today's game</Button>
+<Button size="lg" onClick={() => openGame(todaysGame.id, todaysGame.urlPath)}>Play {todaysGame.name}</Button>
 ```
 
 Exception: modal forms use `.modal-primary-btn` (`Modal.css`) rather than `<Button>`. Follow that
