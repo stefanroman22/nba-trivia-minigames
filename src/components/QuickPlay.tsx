@@ -1,33 +1,33 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useAuthStatus } from "../hooks/useAuthStatus";
 import { useReducedMotionSafe } from "../hooks/useReducedMotionSafe";
 import { reducedFade, fadeIn } from "../motion/variants";
-import { visibleGames } from "../utils/GameUtils";
 import { preloadable, whenIdle } from "../utils/preloadable";
-import AppLink from "./AppLink";
-import { Button, CourtLoader, SectionHeader } from "./ui";
+import { Button, CourtLoader } from "./ui";
 import "../styles/QuickPlay.css";
 
 // The whole game area is its own chunk, fetched once the section is close and the page is idle: the hero stays the
 // first thing this page loads and paints.
 const GameArea = preloadable(() => import("./GameArea"));
 
-/** The game this section opens on, dealt and ready to pick. */
-const FIRST_GAME = "series-winner";
 /** How far below the screen the section already starts loading. */
 const NEAR = "300px 0px";
 
-/** The home page's playable game: the same area as a game page, where another game is swapped in on the spot. */
+/** Runs before the first paint: a browser that holds a session marks <html>, so the player's Multiplayer card has its
+ *  space from the start (QuickPlay.css). Same key as useAuthStatus, inline because no bundle has loaded yet. */
+const PLAYER_SCRIPT = `try{if(localStorage.getItem("refreshToken"))document.documentElement.dataset.player=""}catch(e){}`;
+
+/** The home page's playable game: Guess the Series Winner in the game pages' own area, dealt and ready to pick. */
 export default function QuickPlay() {
-  const [gameId, setGameId] = useState(FIRST_GAME);
-  // Only the opening game deals itself: any other game, or this one picked again, opens on its idle card.
-  const [picked, setPicked] = useState(false);
   const [state, setState] = useState<"waiting" | "ready" | "failed">("waiting");
   // The game area is on the page: until then the section holds its height (QuickPlay.css).
   const [shown, setShown] = useState(false);
-  // A player's Multiplayer card is shorter than a guest's: the reserved height follows.
-  const player = useAuthStatus() === "player";
+  // A player also gets the Multiplayer card: the reserved height follows.
+  const auth = useAuthStatus();
+  const player = auth === "player";
+  // From here on the class says it.
+  useLayoutEffect(() => { if (auth !== "unknown") delete document.documentElement.dataset.player; }, [auth]);
   const variants = useReducedMotionSafe() ? reducedFade : fadeIn;
   const bodyRef = useRef<HTMLDivElement>(null);
 
@@ -45,16 +45,10 @@ export default function QuickPlay() {
     return () => { io.disconnect(); cancelIdle(); };
   }, []);
 
-  const game = visibleGames.find((g) => g.id === gameId) ?? visibleGames[0];
-
   return (
-    <section id="quick-play" className={`quick-play${player ? " is-player" : ""}`}>
-      <div className="quick-play-head">
-        <SectionHeader
-          title="Play right here"
-          action={<AppLink className="quick-play-link" href={game.urlPath} aria-label={`Open full page: ${game.name}`}>Open full page</AppLink>}
-        />
-      </div>
+    <section id="quick-play" className={`quick-play${player ? " is-player" : ""}`} aria-label="Play a game">
+      {/* Only in the server's HTML: a script rendered in the browser never runs. */}
+      {auth === "unknown" && <script dangerouslySetInnerHTML={{ __html: PLAYER_SCRIPT }} />}
       <div ref={bodyRef} className={`quick-play-body${shown ? "" : " is-waiting"}`}>
         <AnimatePresence mode="wait" initial={false} onExitComplete={() => setShown(state === "ready")}>
           <motion.div key={state} className="quick-play-view" variants={variants} initial="hidden" animate="visible" exit="exit">
@@ -65,9 +59,7 @@ export default function QuickPlay() {
                 <Button variant="secondary" onClick={() => { setState("waiting"); void load(); }}>Try again</Button>
               </>
             )}
-            {state === "ready" && (
-              <GameArea gameId={game.id} onPickGame={(g) => { setPicked(true); setGameId(g.id); }} embedded dealOnMount={!picked} />
-            )}
+            {state === "ready" && <GameArea gameId="series-winner" embedded dealOnMount defaultDifficulty="easy" />}
           </motion.div>
         </AnimatePresence>
       </div>

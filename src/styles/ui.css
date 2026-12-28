@@ -118,11 +118,11 @@
 @media (pointer: coarse) {
   /* :where() so a control that is already positioned (camera badge, show password) keeps its own rule. */
   :where(.modal-close, .info-btn, .auth-pw-toggle, .nav-icon-btn, .nav3-user, .nav3-brand, .btn-sm, .fr-btn,
-    .pc-settings, .pc-copy, .pc-photo-btn, .pc-stat-btn, .rail-chip, .ld-link, .lb-refresh,
+    .pc-settings, .pc-copy, .pc-photo-btn, .pc-stat-btn, .rail-chip, .stage-all, .lb-refresh,
     .ps-link-btn, .auth-switch, .nav-link, .auth-tab, .fr-tab, .profile-view-btn) { position: relative; }
   .modal-close::after, .info-btn::after, .auth-pw-toggle::after, .nav-icon-btn::after, .nav3-user::after,
   .nav3-brand::after, .btn-sm::after, .fr-btn::after, .pc-settings::after, .pc-copy::after, .pc-photo-btn::after,
-  .pc-stat-btn::after, .rail-chip::after, .ld-link::after, .lb-refresh::after,
+  .pc-stat-btn::after, .rail-chip::after, .stage-all::after, .lb-refresh::after,
   .ps-link-btn::after, .auth-switch::after, .nav-link::after, .auth-tab::after, .fr-tab::after,
   .profile-view-btn::after {
     content: "";

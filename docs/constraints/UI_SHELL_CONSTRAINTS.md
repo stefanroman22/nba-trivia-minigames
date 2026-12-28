@@ -65,7 +65,7 @@ to copy for a real page.
 renders the same `<MiniGame />`. `MiniGame` resolves the game from the URL
 (`games.find(g => g.urlPath === pathname)?.id` in `src/views/Trivia/MiniGame.tsx`)
 and hands it to `<GameArea>` (`src/components/GameArea.tsx`), the whole playable area: title row, stage, list of games,
-Multiplayer card. The home page mounts the same `GameArea` under the hero (`QuickPlay.tsx`, `embedded`), so a game works in both.
+Multiplayer card. The home page mounts the same `GameArea` under the hero (`QuickPlay.tsx`, `embedded`: no list of games, a "See all games" link in the chip's place), so a game works in both.
 
 ```tsx
 ❌ WRONG — a bespoke page per game

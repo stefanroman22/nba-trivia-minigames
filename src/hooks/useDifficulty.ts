@@ -13,33 +13,33 @@ export const DIFFICULTY_LEVELS: readonly { key: Difficulty; label: string }[] = 
 const DEFAULT_DIFFICULTY: Difficulty = "medium";
 const DIFFICULTY_KEY = "sq:difficulty:";
 
-function readSaved(gameId: string): Difficulty {
+function readSaved(gameId: string): Difficulty | null {
   let saved: string | null = null;
   try {
     saved = localStorage.getItem(DIFFICULTY_KEY + gameId);
   } catch {
-    // storage blocked: the default
+    // storage blocked: nothing saved
   }
-  return DIFFICULTY_LEVELS.find((l) => l.key === saved)?.key ?? DEFAULT_DIFFICULTY;
+  return DIFFICULTY_LEVELS.find((l) => l.key === saved)?.key ?? null;
 }
 
 /**
  * The difficulty of a game that declares `difficulties` (the shell's DifficultySwitch, and what Play
- * deals): Medium unless the player picked another level for this game before.
+ * deals): `fallback` (Medium; the home page passes Easy) unless the player picked a level for this game before.
  *
- * The server and the first client render use Medium (no hydration mismatch) with `ready` false. The
+ * The server and the first client render use `fallback` (no hydration mismatch) with `ready` false. The
  * saved level is read in a layout effect, so it lands in the same commit as hydration, before the
  * first client paint: `ready` turns true already holding the saved level, and a switch that mounts
- * its thumb only once `ready` creates it at that level, never sliding from Medium. A change of game
+ * its thumb only once `ready` creates it at that level, never sliding from the fallback. A change of game
  * resets `ready` until that game's level is read.
  */
-export function useDifficulty(game: Game | undefined) {
+export function useDifficulty(game: Game | undefined, fallback: Difficulty = DEFAULT_DIFFICULTY) {
   const [picked, setPicked] = useState<{ gameId: string; level: Difficulty } | null>(null);
 
   useLayoutEffect(() => {
     if (!game?.difficulties) return;
-    setPicked({ gameId: game.id, level: readSaved(game.id) });
-  }, [game]);
+    setPicked({ gameId: game.id, level: readSaved(game.id) ?? fallback });
+  }, [game, fallback]);
 
   const current = game?.difficulties && picked?.gameId === game.id ? picked : null;
 
@@ -53,5 +53,5 @@ export function useDifficulty(game: Game | undefined) {
     }
   };
 
-  return { difficulty: current?.level ?? DEFAULT_DIFFICULTY, setDifficulty, ready: current !== null };
+  return { difficulty: current?.level ?? fallback, setDifficulty, ready: current !== null };
 }

@@ -9,7 +9,7 @@ import { playableGames, visibleGames as games } from "../utils/GameUtils";
 import { dailyGameId, parisDateKey } from "../utils/dailyGame";
 import Navigation from "../components/Navigation";
 import UserProfile from "../components/UserProfile";
-import GuestPanel from "../components/GuestPanel";
+import PlayOnlineCard from "../components/PlayOnlineCard";
 import { StreakDays } from "../components/DailyStreakLine";
 import Reveal from "../components/motion/Reveal";
 import GamesGrid from "../components/GamesGrid";
@@ -152,11 +152,11 @@ const Landpage = ({ notice, renderedDay }: { notice?: ReactNode; renderedDay: st
             RULE 10.1: AdSlot owns the 150 px clearance from the tiles above and the card below. */}
         <AdSlot placement="landing" />
 
-        {/* ===== ACCOUNT: guest panel / profile ===== */}
+        {/* ===== ACCOUNT: play online (guest) / profile ===== */}
         <section id="account" className="engage-section">
           <Reveal>
             <div className="engage-card">
-              {user ? <motion.div className="profile-card" {...profileReveal}><UserProfile /></motion.div> : <GuestPanel />}
+              {user ? <motion.div className="profile-card" {...profileReveal}><UserProfile /></motion.div> : <PlayOnlineCard />}
             </div>
           </Reveal>
         </section>

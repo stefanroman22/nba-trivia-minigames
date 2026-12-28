@@ -129,12 +129,12 @@ html[data-old-day] .hero-today-name { visibility: hidden; } /* a cached page fro
   font-size: 14px;
 }
 
-/* ===== Account: guest panel / profile ===== */
+/* ===== Account: play online / profile ===== */
 /* One card: centred and no wider than its text and controls need on a desktop, edge to edge with the sections around it below. */
 .engage-section { margin-top: 44px; scroll-margin-top: 76px; }
 @media (min-width: 901px) { .engage-card { max-width: 640px; margin-inline: auto; } }
 
-/* Logged-in profile card takes the guest panel's place */
+/* Logged-in profile card takes the play online card's place */
 .profile-card {
   border: 1px solid var(--line2);
   border-radius: 16px;
@@ -302,11 +302,10 @@ html[data-old-day] .hero-today-name { visibility: hidden; } /* a cached page fro
 
 
 
-/* ===== Guest teaser ===== */
-.guest-panel {
+/* ===== Play online (guests, components/PlayOnlineCard) ===== */
+.play-online {
   position: relative;
   overflow: hidden;
-  height: 100%;
   border: 1px solid var(--line2);
   border-radius: 16px;
   padding: 24px;
@@ -315,7 +314,8 @@ html[data-old-day] .hero-today-name { visibility: hidden; } /* a cached page fro
   flex-direction: column;
   gap: 16px;
 }
-.guest-panel-glow {
+.play-online > * { position: relative; }
+.play-online > .play-online-glow {
   position: absolute;
   right: -40px;
   top: -40px;
@@ -326,35 +326,13 @@ html[data-old-day] .hero-today-name { visibility: hidden; } /* a cached page fro
   filter: blur(10px);
   pointer-events: none;
 }
-.guest-panel-eyebrow { font-size: 11px; letter-spacing: 1.5px; font-weight: 600; color: var(--brand); }
-.guest-panel-cta {
-  position: relative;
-  margin-top: auto;
-  height: 44px;
-  border: none;
-  border-radius: 9px;
-  background: var(--brand);
-  color: #201005; /* dark-on-orange for WCAG AA contrast, matching .btn-primary */
-  font-weight: 700;
-  font-size: 14px;
-  cursor: pointer;
-  transition: transform 0.2s, filter 0.2s;
-  box-shadow: 0 8px 22px -8px var(--brand);
-}
-@media (hover: hover) { .guest-panel-cta:hover { transform: translateY(-1px); filter: brightness(1.06); } }
-.guest-panel-cta:active { transform: none; filter: brightness(1.06); }
-.guest-panel-note { position: relative; font-size: 11px; color: var(--muted); text-align: center; }
-/* Text links into the ladder modal: GuestPanel "See all ranks →".
-   Here (global via layout.tsx) so they never depend on LadderModal's stylesheet being loaded. A 32px tap target
-   around the 19.5px line; the margins take back the extra 12.5px so the text and what follows don't move. */
-.ld-link { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; background: none; border: 0; padding: 6px 0; margin: 1.75px 0 -6.25px; color: var(--brand); font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
-.ld-link .chev { flex: none; transition: transform 0.2s ease; }
-@media (hover: hover) {
-  .ld-link:hover { text-decoration: underline; }
-  .ld-link:hover .chev { transform: translateX(2px); }
-}
-.ld-link:active { text-decoration: underline; }
-@media (prefers-reduced-motion: reduce) { .pc-stat-btn .chev, .ld-link .chev { transition: none; } .pc-stat-btn:hover .chev, .ld-link:hover .chev { transform: none; } }
+.play-online-head { display: flex; flex-direction: column; gap: 9px; }
+.play-online-title { font-size: 21px; line-height: 1.15; }
+.play-online-lead { font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+.play-online-points { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; font-size: 13px; }
+.play-online-points li { display: flex; align-items: center; gap: 9px; }
+.play-online-points li::before { content: "✓"; content: "✓" / ""; color: var(--good); }
+@media (prefers-reduced-motion: reduce) { .pc-stat-btn .chev { transition: none; } .pc-stat-btn:hover .chev { transform: none; } }
 
 /* ===== Feedback band ===== */
 .feedback-section { margin-top: 24px; }

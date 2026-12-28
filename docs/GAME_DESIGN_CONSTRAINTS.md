@@ -196,7 +196,7 @@ give way first, and on a phone held sideways what the game is (`.idle-about`) st
 Easy / Medium / Hard switch (`src/components/DifficultySwitch.tsx`, state in
 `src/hooks/useDifficulty.ts`) between the chips and Play:
 - always the same three levels with these labels, never two and never a game-specific label; default
-  Medium; the pick reaches `fetchData({ difficulty })`;
+  Medium (Easy in the home page's playable game: `defaultDifficulty`); the pick reaches `fetchData({ difficulty })`;
 - hidden in a friend room and while a daily game is locked (or its lock check is still pending);
   omitted for a game without `difficulties`, never an empty slot (Rule 4.2a);
 - remembered per game in `localStorage` (`sq:difficulty:<gameId>`), no URL parameter or server

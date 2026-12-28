@@ -148,33 +148,31 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
   await audit.done();
 });
 
-test('[G-NAV-05] the hero opens every game on /all-games; the game under the hero plays and changes in place', async ({ page, audit, vp }) => {
+test('[G-NAV-05] the hero opens every game on /all-games; the game under the hero plays; the online card is there', async ({ page, audit }) => {
   test.setTimeout(120_000);
   await audit.goto('/', { waitFor: '#games-grid .gtile' });
-  await test.step('a dealt board: nothing is locked before the first pick, everything after it', async () => {
+  await test.step('a dealt board on Easy: it scrolls nothing, plays, closes, and offers no other game', async () => {
     await L(page, 'guest.quickPlay').scrollIntoViewIfNeeded();
     await expect(L(page, 'guest.quickPlayPicks')).toHaveCount(2, { timeout: 20_000 });
     await page.waitForTimeout(700);
     const y = await page.evaluate(() => scrollY);
     await page.waitForTimeout(500);
     expect(await page.evaluate(() => scrollY), 'the board that dealt itself scrolls nothing').toBe(y);
-    const locked = page.locator('#quick-play .is-locked');
-    await expect(locked).toHaveCount(0);
+    await expect(page.locator('#quick-play .rail-chip, #quick-play .rail-item')).toHaveCount(0);
     await audit.layout({ scope: '#quick-play' });
     await audit.shot('quick-play');
     await L(page, 'guest.quickPlayPicks').first().click();
-    await expect(locked).not.toHaveCount(0);
     await page.locator('#quick-play .exit-link').click();
     await expect(page.locator('#quick-play .idle')).toBeVisible();
-    await expect(locked).toHaveCount(0);
+    await expect(page.locator('#quick-play').getByText('10 points per correct answer')).toBeVisible();
+    await expect(L(page, 'guest.quickPlayLink')).toHaveAttribute('href', '/all-games');
   });
-  await test.step('another game opens in place', async () => {
-    const other = gameById('name-logo');
-    const box = page.locator(chipsMode(vp) ? '#quick-play .rail-chip' : '#quick-play .rail-item', { hasText: other.name });
-    await box.click();
-    await expect(page.locator('#quick-play .idle-name')).toHaveText(other.name);
+  await test.step('the online card asks for no account, and its button goes nowhere yet (owner, 2026-12-28)', async () => {
+    await L(page, 'guest.playOnline').scrollIntoViewIfNeeded();
+    await expect(L(page, 'guest.playOnline')).not.toContainText(/log in|sign (in|up)|account/i);
+    await L(page, 'guest.playOnlineCta').click();
     await expect(page).toHaveURL(/\/$/);
-    await expect(L(page, 'guest.quickPlayLink')).toHaveAttribute('href', other.path);
+    await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
   });
   await test.step('See all games opens /all-games with every game', async () => {
     await L(page, 'guest.heroBrowse').scrollIntoViewIfNeeded();
