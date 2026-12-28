@@ -1,7 +1,9 @@
 # Who Would Win (`who-would-win`)
 
+**Points:** 10 with the majority, 5 without, 100 at most.
+
 A vote between two great teams: "'96 Bulls" vs "'17 Warriors", each with a sub line (record, stars). No
-right answer: 10 points when your side has at least as many votes, 5 when fewer.
+right answer.
 
 ## At a glance
 

@@ -18,7 +18,7 @@ import type { Criterion, GridConfig, OnGameEnd, TicTacToeQuestion } from "../typ
 import type { AnswerReview } from "../types/review";
 import { tttReview } from "../utils/turnReview";
 import { popIn } from "../motion/variants";
-import { TTT_CELL_POINTS as CELL_POINTS, TTT_SOLO_MAX } from "../utils/gameScoring";
+import { TTT_CELLS, tttScore } from "../utils/gameScoring";
 import { boardShareText } from "../utils/shareResult";
 import { widestPart } from "../utils/nameFit";
 import { FEEDBACK, PLACEHOLDER, WIN_LABEL } from "../constants/messages";
@@ -54,6 +54,8 @@ export type TttAction =
 // The typed shapes above are used internally via casts.
 export interface TicTacToeProps {
   gameInfo: (GridConfig | TicTacToeQuestion)[];
+  /** Points per claimed cell on the level played (solo; the relay scores the duel). */
+  pointsPerCorrect: number;
   onGameEnd: OnGameEnd;
   /** Solo only: the in-place end panel's "Play again". */
   onPlayAgain?: () => void;
@@ -168,7 +170,7 @@ export function TttBoard({ ariaLabel, rows, cols, cell, selectedCell, onSelect, 
   );
 }
 
-function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnAction, multiplayer }: TicTacToeProps) {
+function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose, turn, onTurnAction, multiplayer }: TicTacToeProps) {
   const isMultiplayer = multiplayer === true;
   const mpState = (turn ?? null) as TttTurnState | null;
 
@@ -288,7 +290,8 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
   // ---------- SOLO ----------
   const soloDeadline = soloDeadlineRef.current;
   const soloSecondsLeft = soloDeadline == null ? SOLO_SECONDS : Math.max(0, Math.ceil((soloDeadline - now) / 1000));
-  const soloScore = Object.keys(solved).length * CELL_POINTS;
+  const soloScore = tttScore(Object.keys(solved).length, pointsPerCorrect);
+  const soloMax = tttScore(TTT_CELLS, pointsPerCorrect);
 
   // Rule 7.2: only unearned answers are revealed. Row-major, one cell every REVEAL_STEP_MS;
   // prefer a player not used elsewhere so the board doesn't repeat one name.
@@ -377,10 +380,10 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
     const nextSolved = { ...solved, [selectedCell]: displayName };
     setSolved(nextSolved);
     setSelectedCell(null);
-    const cleared = Object.keys(nextSolved).length === 9;
-    // The ninth square also pays the board-clear bonus.
-    flashPopup(FEEDBACK.correct(cleared ? TTT_SOLO_MAX - soloScore : CELL_POINTS), "var(--good)");
-    if (cleared) finishSolo(TTT_SOLO_MAX, nextSolved);
+    const cleared = Object.keys(nextSolved).length === TTT_CELLS;
+    // The ninth square also pays the cell extra of a full board.
+    flashPopup(FEEDBACK.correct(cleared ? soloMax - soloScore : pointsPerCorrect), "var(--good)");
+    if (cleared) finishSolo(soloMax, nextSolved);
   };
 
   // ---------- MULTIPLAYER (server authoritative) ----------
@@ -407,7 +410,7 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
     endedRef.current = true;
     // The final board is the duel's answer review (both players finish at once, so nothing leaks).
     const review = mpState ? tttReview(mpState, selfUid) : undefined;
-    later(() => onGameEnd?.(myCells * CELL_POINTS, { review }), 1800); // game-results: online-duel
+    later(() => onGameEnd?.(myCells * pointsPerCorrect, { review }), 1800); // game-results: online-duel
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMultiplayer, terminal]);
 
@@ -645,9 +648,9 @@ function TicTacToe({ gameInfo, onGameEnd, onPlayAgain, onClose, turn, onTurnActi
           score={
             <ScorePanel
               score={endState?.score ?? 0}
-              outOf={TTT_SOLO_MAX}
-              label={endState?.score === TTT_SOLO_MAX ? WIN_LABEL.board : undefined}
-              won={endState?.score === TTT_SOLO_MAX}
+              outOf={soloMax}
+              label={endState?.score === soloMax ? WIN_LABEL.board : undefined}
+              won={endState?.score === soloMax}
               onPlayAgain={onPlayAgain}
               onClose={onClose}
               onShare={onShare}

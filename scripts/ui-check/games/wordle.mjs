@@ -13,12 +13,13 @@
 //
 // Right answer: the `POST /trivia/wordle/daily-play/` response `{ series: [WORD], next_reset_at }` the page received (the
 // word is by design in the play response — the client checks guesses itself). Fallback: fiber — Wordle props `gameInfo`.
+import { WORDLE_ONLINE_PER_GUESS, WORDLE_SOLO_PER_GUESS } from '../../../src/utils/gameScoring.ts';
 import { L } from '../lib/pagemap.mjs';
 import { answerFrom, fiberRound, nextTurn, shellIsOver } from './helpers.mjs';
 
 const MAX_GUESSES = 5;
-const POINTS_PER_GUESS = 100;
-const ONLINE_POINTS_PER_GUESS = 40; // utils/gameScoring.ts wordlePoints: online rounds pay 200 − 40 per attempt
+const POINTS_PER_GUESS = WORDLE_SOLO_PER_GUESS;
+const ONLINE_POINTS_PER_GUESS = WORDLE_ONLINE_PER_GUESS; // online rounds pay less per attempt (wordlePoints)
 const perGuess = (ctx) => (ctx && ctx.online ? ONLINE_POINTS_PER_GUESS : POINTS_PER_GUESS);
 /** Five-letter strings (the game has no dictionary); the first one that is not the solution is used. */
 const MISSES = ['ABOUT', 'HOUSE', 'MIGHT', 'PLANK', 'FJORD', 'QUIRK', 'ZZZZZ'];

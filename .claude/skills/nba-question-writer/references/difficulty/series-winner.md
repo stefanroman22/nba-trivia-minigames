@@ -9,8 +9,8 @@ a level means, change that file and this one together, from Stefan's examples, a
 Source: 62 series Stefan labeled on `/label/series` (dev only) on 2026-12-23, without written reasons. The
 signals below are read from his picks, not quoted from him.
 
-**What a level pays** (owner, 2026-12-23): 10 points per right pick on Easy, 20 on Medium, 40 on Hard. Online rounds mix
-levels, and each series pays its own. So moving a series to another level also changes what it pays.
+**Points follow the level** (owner, 2026-12-23; the numbers are in `../games/series-winner.md`). Online rounds mix levels, and
+each series pays its own. So moving a series to another level also changes what it pays.
 
 **What decides:** whether a fan still remembers the series, so mostly how long ago it was. A first round is
 forgotten sooner than a later round. The result (upset, sweep, seven games) did not matter in his picks.

@@ -1,5 +1,7 @@
 # Who Are Ya (`who-are-ya`)
 
+**Points:** 250, minus 30 per wrong guess.
+
 The player guesses a mystery player; each guess shows clue chips comparing it with the mystery: team, position,
 age, jersey number, draft. An unknown name ("Not in our player pool") costs no guess.
 

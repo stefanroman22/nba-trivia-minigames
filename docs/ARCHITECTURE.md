@@ -352,9 +352,9 @@ There are **two kinds of data**, handled very differently:
   process, so limits would quietly stop applying. The app picks Redis when `REDIS_URL` is set and
   a database-backed cache otherwise — never in-memory in production. This is the one setting here
   whose failure mode is invisible, so don't "simplify" it.
-- **Score farming is bounded, not eliminated.** Solo: the per-game cap (at most 300 points for a
+- **Score farming is bounded, not eliminated.** Solo: the per-game cap (at most 400 points for a
   repeatable game; Wordle and Contexto pay once a day) and the 60-an-hour submission limit allow about
-  18,000 points/hour on one account. Online: the relay credits finished 1v1 rounds, and each account is
+  24,000 points/hour on one account. Online: the relay credits finished 1v1 rounds, and each account is
   paid for at most 60 rounds in any rolling hour (`trivia/awarding.py` `MATCH_CREDITS_PER_HOUR`; a round
   past that is still recorded but pays 0): at most ~21,000/hour (60 x Contexto's 350, the highest
   online cap). Before 2026-12 online rounds had no bound, so two accounts matched against each other
