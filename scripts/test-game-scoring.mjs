@@ -8,7 +8,7 @@ import {
   WHO_ARE_YA_MAX, WHO_ARE_YA_COST, whoAreYaScore,
   FAN_FAVORITES_MAX, fanFavoritesScore,
   WORDLE_MAX_GUESSES, wordlePoints,
-  TTT_CELL_POINTS, TTT_CLEAR_BONUS, TTT_SOLO_MAX,
+  TTT_CELLS, TTT_POINTS, tttScore,
   CONTEXTO_MAX, contextoScore,
   SERIES_POINTS, SERIES_ROUNDS, levelPoints,
 } from "../src/utils/gameScoring.ts";
@@ -60,11 +60,11 @@ test("wordle: 500 jackpot solo, 200 online, minus one step per used attempt", ()
   assert.equal(wordlePoints(4, true), 40);
 });
 
-test("tic-tac-toe solo: 30 per cell, a 30 clear bonus, 300 for the board", () => {
-  assert.equal(TTT_CELL_POINTS, 30);
-  assert.equal(TTT_CLEAR_BONUS, 30);
-  assert.equal(TTT_SOLO_MAX, 300);
-  assert.equal(9 * TTT_CELL_POINTS + TTT_CLEAR_BONUS, TTT_SOLO_MAX);
+test("tic-tac-toe solo: 10 / 20 / 40 per cell by level, one cell extra for a cleared board", () => {
+  assert.deepEqual(TTT_POINTS, { easy: 10, medium: 20, hard: 40 });
+  assert.equal(tttScore(0, TTT_POINTS.medium), 0);
+  assert.equal(tttScore(8, TTT_POINTS.medium), 160);
+  assert.deepEqual(Object.values(TTT_POINTS).map((p) => tttScore(TTT_CELLS, p)), [100, 200, 400]);
 });
 
 test("starting five: no full-lineup bonus any more", () => {

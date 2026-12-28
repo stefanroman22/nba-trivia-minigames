@@ -45,6 +45,9 @@ export function useProfilePhoto() {
       showErrorAlert(data.error, "Photo not allowed");
     } else if (data?.code === "moderation_unavailable") {
       showErrorAlert(data.error, "Try again later");
+    } else if (response.status === 429) {
+      // The hourly upload limit: neither the connection nor "try again now" would be right advice.
+      showErrorAlert("You've uploaded a lot of photos just now. Please try again in an hour.", "Your photo wasn't saved");
     } else {
       showErrorAlert(data?.error || "Check your connection and try again.", "Your photo wasn't saved");
     }

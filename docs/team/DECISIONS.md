@@ -1619,3 +1619,32 @@ touch; after a fix, what failed and what the fix touches. A visible change made 
 seen it. Automatic promotion is off. The separate release-gate jobs are gone: one engine (`checks-parallel.yml`).
 Alternatives: checks on dev without blocking (he preferred none); everything at each release (slow, and he asked for less).
 Consequences: a bug can sit on `dev` until the release; a hole in the mapping lets one through until the Sunday run.
+
+## 2026-12-23 — Design: banned accounts hidden from friends, photo upload throttle, unban drops the boards (t-20261213-accounts-banned-players-out-of-friends)
+Context: `friends_overview` is cached 60 s per player and a ban invalidates nobody's cache; the card wants a banned
+account gone from friends at once. The same card adds a per-account photo upload limit and makes an unban drop the
+cached boards. A sibling change is held on `review/online-play-countdown-from` and edits `user_payload`.
+Decision 1, the cached overview: `friends.py` filters a cached payload against banned public ids on the way out
+(one indexed query, none when the payload has no rows). Alternative: `ban_user` invalidates the overview of every
+player with a request to or from the account, or a block on it. It lost because the admin API and `record_strike`
+ban inside a transaction, so a read before the commit could cache the old rows again for 60 s; because it edits the
+ban path, which the card puts out of scope; and because it needs a second copy of `account_data._counterpart_pks`.
+Decision 2, unban: a new `leaderboard.restore(user)` (score first, cache drop last), called directly from
+`unban_user`. Alternative: `transaction.on_commit`. It lost because the ban path drops the same caches directly
+today and tests rely on that; changing one side only would leave two patterns. Both moving to `on_commit` is a
+follow-up.
+Decision 3, the receiver's actions: decline of a banned sender's request answers the unknown-request 404, like
+accept. Alternative: leave decline working as tidy-up. It lost because a 404 on accept next to a 200 on decline for
+the same id tells the receiver the sender is banned.
+Consequences: a cached overview read costs one query when it has rows; after an unban other players see the restored
+rows within 60 s; the photo limit is 10 an hour per account and counts every multipart request to `update-profile`,
+also a refused one; two existing upload test classes now clear the cache in `setUp`, because SQLite reuses primary
+keys across tests and the throttle bucket is keyed by them.
+
+## 2026-12-28 — An unban drops the cached boards after the commit (follows the 2026-12-23 design, decision 2)
+Context: `restore()` dropped the boards inside the admin transaction, so a visitor's read before the commit cached the
+player as still banned for up to 60 s.
+Decision: `restore()` registers the drop with `transaction.on_commit`, before it touches Redis, so a Redis error cannot
+skip it. The ban path (`remove()`) keeps its direct drop.
+Alternatives: move both sides now (touches the ban and account-deletion paths; left as a follow-up).
+Consequences: tests that unban and read a board need `captureOnCommitCallbacks(execute=True)`.

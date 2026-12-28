@@ -16,15 +16,17 @@ from trivia.wordle_daily import CET, DAILY_GAMES, cet_today
 from users import leaderboard, ranks
 
 # The highest honest score of each game (src/utils/GameUtils.tsx maxPoints): a forged submission is
-# clamped to it. Hidden games keep their renderer's maximum.
+# clamped to it. Hidden games keep their renderer's maximum. The numbers of the visible games are written here by
+# `npm run points:sync` from src/utils/gameScoring.ts.
 GAME_MAX_POINTS = {
     "series-winner": 200, "name-logo": 50, "guess-mvps": 100, "starting-five": 300,
     "wordle": 500, "fan-favorites": 200, "career-path": 200, "who-are-ya": 250,
-    "tictactoe": 300, "contexto": 350, "who-would-win": 100,
+    "tictactoe": 400, "contexto": 350, "who-would-win": 100,
     "heatmap": 300, "connections": 200, "nba-grid": 270, "bingo": 200, "pack-five": 220, "superdraft": 100,
 }
-# Online rounds that pay less than the solo game: online Wordle has no daily lock, so no daily jackpot.
-MATCH_MAX_POINTS = {"wordle": 200}
+# Online rounds that pay less than the solo game: online Wordle has no daily lock, so no daily jackpot, and a
+# Tic-Tac-Toe duel pays the relay's fixed win.
+MATCH_MAX_POINTS = {"wordle": 200, "tictactoe": 300}
 # A game id in neither table (new or unknown).
 DEFAULT_MAX_POINTS = 300
 

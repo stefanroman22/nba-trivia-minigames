@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import Modal from "./ui/Modal";
-import { useModal, type ConfirmLogoutPayload, type FeedbackPayload, type GamePickerPayload, type InstructionsPayload, type LeaderboardPayload, type ModalKind, type MultiplayerInfoPayload, type ReportQuestionPayload } from "../context/ModalContext";
+import { useModal, type ConfirmLogoutPayload, type FeedbackPayload, type GamePickerPayload, type InstructionsPayload, type LeaderboardPayload, type LoginPayload, type ModalKind, type MultiplayerInfoPayload, type ReportQuestionPayload } from "../context/ModalContext";
 import { useMultiplayer } from "../context/MultiplayerContext";
 import { useBackToClose } from "../hooks/useBackToClose";
 import type { LeaderboardScope } from "../hooks/useLeaderboard";
@@ -45,7 +45,7 @@ const preloadModalContents = () => {
  */
 export default function ModalHost() {
   const { kind, payload, close } = useModal();
-  const [authMode, setAuthMode] = useState<"login" | "signup">("login");
+  const [authMode, setAuthMode] = useState<LoginPayload["mode"]>("login");
   // Also while its body is still loading: Back then drops it.
   useBackToClose(kind !== null, close);
 
@@ -89,11 +89,6 @@ export default function ModalHost() {
     return () => { live = false; };
   }, [split, close]);
 
-  // Each time the login modal opens, start on the Log in tab.
-  useEffect(() => {
-    if (kind === "login") setAuthMode("login");
-  }, [kind]);
-
   // The game picker belongs to the room phase it was opened in (lobby, a live round, results): once
   // the room moves on (back to the lobby, a restart, the match ended), its pick would go nowhere, so
   // close it. Finishing your own round mid-pick (playing -> waiting) is still the same live round.
@@ -113,9 +108,9 @@ export default function ModalHost() {
     if (kind === "answerReview" && !mp.review) close();
   }, [kind, mp.review, close]);
 
-  // Each time the leaderboard modal opens, start on the scope the opener asked for.
+  // Each time the leaderboard or login modal opens, start on the scope / tab the opener asked for.
   // Adjusted during render (not in an effect) so the first frame already has the
-  // right list — no Global -> Friends swap on open.
+  // right content — no Global -> Friends or Log in -> Sign up swap on open.
   const [leaderboardScope, setLeaderboardScope] = useState<LeaderboardScope>("global");
   // The auth form's phase: "success" turns the shell into its success takeover. Reset with the kind
   // (the exiting modal keeps the props it last rendered with, so its takeover exit still plays).
@@ -125,6 +120,7 @@ export default function ModalHost() {
     setPrevKind(kind);
     setAuthPhase("idle");
     if (kind === "leaderboard") setLeaderboardScope((payload as LeaderboardPayload | undefined)?.scope ?? "global");
+    if (kind === "login") setAuthMode((payload as LoginPayload | undefined)?.mode ?? "login");
   }
 
   let title = "";

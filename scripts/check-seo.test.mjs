@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { checkSeo } from "./check-seo.mjs";
+import { appDescriptions, checkSeo } from "./check-seo.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const REPO = join(here, "..");
@@ -42,8 +42,8 @@ test("the clean fixture has no violations", () => {
   });
 });
 
-test("the real repo has no violations", () => {
-  const r = checkSeo({ root: REPO });
+test("the real repo has no violations", async () => {
+  const r = checkSeo({ root: REPO, descriptions: await appDescriptions() });
   assert.deepEqual(r.violations, [], r.violations.map((v) => `${v.rule} ${v.file}: ${v.message}`).join("\n"));
 });
 

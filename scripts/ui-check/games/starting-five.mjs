@@ -1,7 +1,7 @@
 // Adapter: Fill in the Starting 5 (src/Game Renderers/StartingFive.tsx). One real game; five position cards
-// (PG, SG, SF, PF, C) and one answer row under them; a typed starter fills his own card; 3 lives. Right → "Correct! +60";
+// (PG, SG, SF, PF, C) and one answer row under them; a typed starter fills his own card; 3 lives. Right → "Correct! +N";
 // wrong → "Not in this lineup" and one heart; the third wrong guess shows no popup (Rule 6.3) and reveals the
-// lineup. Five found → 300 (no lineup bonus). Both ends are in place (EndSequence loader → ScorePanel), not allowlisted.
+// lineup. Five found: five times the points (no lineup bonus). Both ends are in place (EndSequence loader → ScorePanel), not allowlisted.
 //
 // Right answer: ctx.pool('starting-five') (single player: captured HTTP JSON, capPool; fetchGamePool("starting-five", 1):
 // /data/starting-five.json in dev, manifest-v3 chunks in prod). Rows { team_a, team_b, final_score, game_date,
@@ -10,6 +10,7 @@
 // answer is a lineup player not yet used, and the card he fills must be one of his position family (PG/SG → G,
 // SF/PF → F, C → C). Fallback: fiber — StartingFive props `gameInfo`. Wrong guess: a player from another game's
 // lineup whose normalised name matches nobody in this lineup, never repeated.
+import { ANSWER_POINTS } from '../../../src/utils/gameScoring.ts';
 import { L } from '../lib/pagemap.mjs';
 import { answerFrom, fiberRound, nextTurn, normAnswer, shellIsOver, syntheticNames, typeAndConfirm } from './helpers.mjs';
 
@@ -55,9 +56,9 @@ export default {
   online: true,
   lives: 3,
   timerMs: null,
-  pointsPerCorrect: 60,
+  pointsPerCorrect: ANSWER_POINTS['starting-five'],
   scenarios: {
-    perfect: true, // five right → 300
+    perfect: true, // five right
     wrong: true, // three misses → the lineup is revealed, 0 points
     partial: true, // two misses (one heart left), then all five right
     timeout: 'no clock in Fill in the Starting 5',
@@ -66,7 +67,7 @@ export default {
   },
 
   expectedScore(turns) {
-    return turns.filter((t) => t.correct).length * 60;
+    return turns.filter((t) => t.correct).length * ANSWER_POINTS['starting-five'];
   },
 
   async answer(page, ctx, { correct }) {

@@ -318,7 +318,7 @@ const VISIBLE_RE = /export\s+const\s+visibleGames\b[^=]*=\s*games\s*\.\s*filter\
  * @param {{ root: string }} opts repo root (or a fixture tree with the same layout)
  * @returns {{ violations: Array<{ rule: string, file: string, message: string }>, routes: number, games: number }}
  */
-export function checkSeo({ root }) {
+export function checkSeo({ root, descriptions = {} }) {
   const violations = [];
   const add = (rule, file, message) => violations.push({ rule, file, message });
   const read = (rel) => {
@@ -443,7 +443,7 @@ export function checkSeo({ root }) {
       }
       if (!g.hasSeo) {
         add("SEO-4", CATALOGUE, `${label} has no seoDescription (the short description would be the meta description)`);
-      } else if (typeof g.seoDescription !== "string") {
+      } else if (typeof (g.seoDescription = typeof g.seoDescription === "string" ? g.seoDescription : descriptions[g.id]) !== "string") {
         add("SEO-4", CATALOGUE, `${label} seoDescription is not a plain string literal; check:seo cannot read it`);
       } else {
         const len = [...g.seoDescription].length;
@@ -463,12 +463,19 @@ export function checkSeo({ root }) {
 
 // ---------------------------------------------------------------- CLI
 
+/** Game id -> finished seoDescription. One with a computed part (points) is not a plain literal: the text comes from the app. */
+export async function appDescriptions() {
+  const { gamesWithContext } = await import("./difficulty/lib/games.mjs");
+  return Object.fromEntries((await gamesWithContext()).map((g) => [g.id, g.seoDescription]));
+}
+
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const argv = process.argv.slice(2);
   const i = argv.indexOf("--root");
   const root = i >= 0 ? resolve(argv[i + 1]) : join(dirname(fileURLToPath(import.meta.url)), "..");
-  const { violations, routes, games } = checkSeo({ root });
+  const descriptions = i >= 0 ? {} : await appDescriptions();
+  const { violations, routes, games } = checkSeo({ root, descriptions });
   if (violations.length) {
     for (const v of violations) console.error(`${v.rule} ${v.file}: ${v.message}`);
     console.error(`check:seo: ${violations.length} violation(s), see docs/constraints/SEO_CONSTRAINTS.md`);

@@ -259,7 +259,8 @@ IP-keyed otherwise), applied per view with `@throttle_classes`; rates live in
 account named in the verified refresh token, per IP when the token does not verify),
 `score-submit` 60/h (`log_session`), `user-search` 120/h (`search_users`, `search_friends`),
 `friend-action` 60/h (`send_friend_request`, `block_user`), `username-change` 20/h (`update_profile`, only a
-JSON request asking for a different name), `leaderboard` 3000/h (`get_users`; fails open when the cache is down). There is deliberately no
+JSON request asking for a different name), `photo-upload` 10/h (`update_profile`, only a multipart request),
+`leaderboard` 3000/h (`get_users`; fails open when the cache is down). There is deliberately no
 `DEFAULT_THROTTLE_CLASSES`. Exceptions by design: `logout_view` and `profile_photo_view` are unthrottled.
 Counters live in Django's cache, so `settings.py` tiers `CACHES`: `REDIS_URL` uses `RedisCache`, else
 `DATABASE_URL` uses `DatabaseCache` (table `django_cache_table`), else `LocMemCache` (local only, since it
@@ -368,8 +369,9 @@ frontend treats as "refresh") with exactly `strikes.ban_payload(user)`:
 (checked **after** the password, so ban status can't be probed by email; never "Incorrect password"),
 `google_login`, and `SessionRefreshSerializer` (which decodes the token before the blacklist check, since a
 ban blacklists it). Banned accounts are hidden, not deleted: leaderboard Postgres paths, `record_score`,
-`sync_leaderboard`, `search_users` and the public photo endpoint (same 404) skip them; `unban_user` (the
-admin "Unban (reset strikes)" action) restores everything. Signup attempts can't strike (no account): a
+`sync_leaderboard`, `search_users`, `search_friends`, `friends_overview` (a cached payload is filtered too),
+accept/decline of a banned sender's request (the unknown-request 404) and the public photo endpoint (same 404)
+skip them; `unban_user` (the admin "Unban (reset strikes)" action) restores everything and drops the cached boards. Signup attempts can't strike (no account): a
 severe signup name counts per salted IP hash in the shared cache and the 3rd locks sign-ups from that IP
 for 24 h (403 `signup_locked`); a new account whose canonical email (lowercase, `+tag` and Gmail dots
 dropped) matches a banned one is refused — on `signup/` with exactly the taken-email 409, so the anonymous

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "../hooks/useNavigate";
 import { useSelector } from "react-redux";
 import { AnimatePresence, motion } from "framer-motion";
@@ -24,24 +24,10 @@ import { useModal } from "../context/ModalContext";
 import { useDailyCardState } from "../hooks/useDailyCardState";
 import { useDailyStreak } from "../hooks/useDailyStreak";
 import { DAILY_COPY, isDailyLockGame } from "../utils/wordleDaily";
+import { useAuthStatus } from "../hooks/useAuthStatus";
 import { useLoginReveal } from "../hooks/useLoginReveal";
 import { scrollToSection } from "../utils/ScrolllToSection";
 import type { RootState } from "../store";
-
-// Whether this browser holds a session (a refresh token): known only in the browser, so the server
-// snapshot is null ("unknown") and the hero's second button shows no label until it is known.
-const subscribeStorage = (cb: () => void) => {
-  window.addEventListener("storage", cb);
-  return () => window.removeEventListener("storage", cb);
-};
-const readHasSession = () => {
-  try {
-    return !!localStorage.getItem("refreshToken");
-  } catch {
-    return false;
-  }
-};
-const serverHasSession = () => null;
 
 // A search result that stays glides to its new place on the same beat as the grid's height (AutoHeight).
 const TILE_MOVE = { layout: { duration: durations.slow, ease: easing.out } };
@@ -54,8 +40,7 @@ const Landpage = ({ notice }: { notice?: ReactNode }) => {
   const { user } = useSelector((state: RootState) => state.user);
   // The hero's second button: a signed-in player (or a stored session still being restored) browses, a guest
   // logs in; "unknown" before hydration, so a returning player never sees "Log in / Sign up" on first paint.
-  const hasSession = useSyncExternalStore<boolean | null>(subscribeStorage, readHasSession, serverHasSession);
-  const heroAuth = user || hasSession ? "player" : hasSession === null ? "unknown" : "guest";
+  const heroAuth = useAuthStatus();
   // The profile card fades in on a fresh login only (never on a cold load of an existing session).
   const profileReveal = useLoginReveal();
   const { open } = useModal();
