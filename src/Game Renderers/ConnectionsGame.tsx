@@ -309,7 +309,7 @@ function ConnectionsGame({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplaye
                   type="button"
                   className={`cn-tile${isSel ? " is-selected" : ""}`}
                   onClick={() => toggleTile(name)}
-                  disabled={finished}
+                  aria-disabled={finished || undefined}
                   aria-pressed={isSel}
                 >
                   {name}
@@ -330,7 +330,7 @@ function ConnectionsGame({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplaye
                 <Button
                   size="sm" variant="secondary"
                   onClick={() => setOrder((prev) => shuffle(prev))}
-                  disabled={finished || order.length === 0}
+                  softDisabled={finished || order.length === 0}
                 >
                   Shuffle
                 </Button>
@@ -338,11 +338,11 @@ function ConnectionsGame({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplaye
               <Button
                 size="sm" variant="secondary"
                 onClick={() => setSelected([])}
-                disabled={finished || selected.length === 0}
+                softDisabled={finished || selected.length === 0}
               >
                 Deselect
               </Button>
-              <Button size="sm" onClick={handleSubmit} disabled={!canSubmit}>
+              <Button size="sm" onClick={handleSubmit} softDisabled={!canSubmit}>
                 Submit
               </Button>
             </div>

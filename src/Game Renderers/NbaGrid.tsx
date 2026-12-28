@@ -12,6 +12,9 @@ import { longestPart } from "../utils/nameFit";
 import { fetchWholePool } from "../utils/pool";
 import { playerMatches } from "../utils/criteria";
 import { matchAnswer, normalizeAnswer } from "../utils/answerMatch";
+import { FEEDBACK } from "../constants/messages";
+import { keyboardFocus } from "../utils/keyboardFocus";
+import { cellGuessKey } from "../utils/repeatGuess";
 import type { AnswerReview } from "../types/review";
 import type { Criterion, GridConfig, OnGameEnd, PlayerIndexEntry } from "../types/types";
 import "../styles/NbaGrid.css";
@@ -72,6 +75,7 @@ export default function NbaGrid({ gameInfo, onGameEnd, onPlayAgain, onClose }: N
   const [reloadKey, setReloadKey] = useState(0);
 
   const usedNamesRef = useRef<Set<string>>(new Set());
+  const triedRef = useRef<Set<string>>(new Set()); // wrong picks, per cell
   const solvedRef = useRef<Record<string, CellState>>({});
   const guessLogRef = useRef<GuessEntry[]>([]);
   const startRef = useRef(Date.now());
@@ -79,6 +83,7 @@ export default function NbaGrid({ gameInfo, onGameEnd, onPlayAgain, onClose }: N
   const pendingEndRef = useRef<(() => void) | null>(null);
   const overRef = useRef(false); // decided once
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const cellRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const reduce = useReducedMotion();
 
   const config = gameInfo && gameInfo.length > 0 ? gameInfo[0] : null;
@@ -161,6 +166,7 @@ export default function NbaGrid({ gameInfo, onGameEnd, onPlayAgain, onClose }: N
     pendingEndRef.current = null;
     overRef.current = false;
     usedNamesRef.current = new Set();
+    triedRef.current = new Set();
     guessLogRef.current = [];
     startRef.current = Date.now();
     if (playersRef.current.length > 0) setPhase(configRef.current ? "playing" : "empty");
@@ -260,6 +266,12 @@ export default function NbaGrid({ gameInfo, onGameEnd, onPlayAgain, onClose }: N
     setEntry("");
   };
 
+  // The dock leaves with the input or Place still focused: a keyboard player goes back to its cell.
+  const closeDock = (key: string) => {
+    if (keyboardFocus()) cellRefs.current[key]?.focus({ preventScroll: true });
+    setActiveCell(null);
+  };
+
   const submitGuess = (rawValue?: string) => {
     if (overRef.current || phase !== "playing" || !activeCell || !config) return;
     const { r, c } = activeCell;
@@ -274,13 +286,18 @@ export default function NbaGrid({ gameInfo, onGameEnd, onPlayAgain, onClose }: N
 
     const matched = resolveEntry(raw);
     if (!matched) {
-      flash("No player by that name", "var(--muted)"); // typo: costs nothing
+      flash(FEEDBACK.notFound, "var(--muted)"); // typo: costs nothing
       return;
     }
 
     const norm = normalizeAnswer(matched.full_name);
     if (usedNamesRef.current.has(norm)) {
       flash("Already used on this grid", "var(--muted)"); // costs nothing
+      return;
+    }
+    const tried = cellGuessKey(key, matched.full_name);
+    if (triedRef.current.has(tried)) {
+      flash(FEEDBACK.alreadyTried, "var(--muted)"); // same wrong pick on this cell: costs nothing
       return;
     }
 
@@ -298,7 +315,7 @@ export default function NbaGrid({ gameInfo, onGameEnd, onPlayAgain, onClose }: N
       const next = { ...solved, [key]: { name: matched.full_name } };
       setSolved(next);
       solvedRef.current = next;
-      setActiveCell(null);
+      closeDock(key);
       flash(`Correct! +${POINTS_PER_CELL}`, "var(--good)");
       if (Object.keys(next).length === 9) {
         decide();
@@ -308,11 +325,12 @@ export default function NbaGrid({ gameInfo, onGameEnd, onPlayAgain, onClose }: N
     }
 
     // Wrong real player burns one guess; the cell stays open.
+    triedRef.current.add(tried);
     const left = guessesLeft - 1;
     setGuessesLeft(left);
     flash("Doesn't fit that cell", "var(--bad)");
     if (left <= 0) {
-      setActiveCell(null);
+      closeDock(key);
       decide();
       later(finish, 750);
     }
@@ -425,6 +443,7 @@ export default function NbaGrid({ gameInfo, onGameEnd, onPlayAgain, onClose }: N
               return (
                 <button
                   key={key}
+                  ref={(el) => { cellRefs.current[key] = el; }}
                   type="button"
                   className={cls}
                   onClick={() => (finished ? setDetailCell({ r, c }) : openCell(r, c))}
@@ -493,7 +512,7 @@ export default function NbaGrid({ gameInfo, onGameEnd, onPlayAgain, onClose }: N
                       onSubmit={(v) => submitGuess(v)}
                       customStyleInput={{ width: "100%", maxWidth: "100%", height: "44px", fontSize: "0.9rem" }}
                     />
-                    <Button size="sm" onClick={() => submitGuess()} disabled={entry.trim() === ""}>
+                    <Button size="sm" onClick={() => submitGuess()} softDisabled={entry.trim() === ""}>
                       Place
                     </Button>
                   </GameFrame.InputRow>

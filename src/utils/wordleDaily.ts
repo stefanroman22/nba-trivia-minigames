@@ -127,6 +127,23 @@ export async function playWordleDaily(): Promise<FetchResult> {
   return { success: true, data: play.data.series, ...claimedDay(play.data) };
 }
 
+/** What the server tells about Wordle's word: `clue` (the player's main team and years) after three misses,
+ *  `name` (the full name) once the game is over. The server decides which from the guesses. */
+export type WordleClue = { clue?: string; name?: string };
+
+/** Asks for the clue of `word` after `guesses`, solo and online; null when the request fails. */
+export async function fetchWordleClue(word: string, guesses: string[]): Promise<WordleClue | null> {
+  try {
+    const res = await apiFetch(`${BACKEND_ORIGIN}/trivia/wordle/clue/`, {
+      method: "POST",
+      body: JSON.stringify({ word, guesses }),
+    });
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Today's LeContexto: the gate's status names the Paris day, that day's question is loaded from the
  *  published index (not the browser's own date, so it flips with the lock), and only once it has loaded
  *  is the play recorded — a failed load never uses up the day (utils/dailyFlow.ts). */

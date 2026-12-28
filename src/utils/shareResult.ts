@@ -9,7 +9,6 @@
  *  because a shared link must always point at production. */
 const SHARE_ORIGIN = "https://swishquest.com";
 
-export const WORDLE_WORD_LENGTH = 5;
 const WORDLE_MAX_GUESSES = 5;
 const BAR_SQUARES = 5;
 
@@ -53,20 +52,20 @@ export function shareUrl(game: ShareGame, round = ""): string {
 }
 
 /** Per-letter grade of one guess: 'correct' (hit), 'present' (near-miss), 'absent' (miss). The Wordle
- *  board and the share grid both use this one grader. */
+ *  board and the share grid both use this one grader. A guess of another length is not graded ("" each). */
 export function gradeGuess(guess: string, solution: string): string[] {
-  const status: string[] = Array(WORDLE_WORD_LENGTH).fill("");
-  if (guess.length !== WORDLE_WORD_LENGTH) return status;
+  const status: string[] = Array(solution.length).fill("");
+  if (guess.length !== solution.length) return status;
   const remaining: Record<string, number> = {};
   for (const ch of solution) remaining[ch] = (remaining[ch] || 0) + 1;
 
-  for (let i = 0; i < WORDLE_WORD_LENGTH; i++) {
+  for (let i = 0; i < solution.length; i++) {
     if (guess[i] === solution[i]) {
       status[i] = "correct";
       remaining[guess[i]]--;
     }
   }
-  for (let i = 0; i < WORDLE_WORD_LENGTH; i++) {
+  for (let i = 0; i < solution.length; i++) {
     if (status[i]) continue;
     const ch = guess[i];
     if (remaining[ch] > 0) {
@@ -92,7 +91,7 @@ export interface WordleShareInput {
 }
 
 export function wordleShareText({ guesses, solution, won, day }: WordleShareInput): string {
-  const played = guesses.filter((g) => g && g.length === WORDLE_WORD_LENGTH);
+  const played = guesses.filter((g) => g && g.length === solution.length);
   const grid = played.map((g) =>
     gradeGuess(g, solution)
       .map((s) => WORDLE_EMOJI[s] ?? "⬛")
@@ -103,8 +102,9 @@ export function wordleShareText({ guesses, solution, won, day }: WordleShareInpu
 }
 
 export interface ContextoShareInput {
-  /** Every guess row of the run; only the ranks are read (to size the closeness bar), never the names. */
-  rows: Array<{ rank: number }>;
+  /** Every row of the run; only the ranks are read (to size the closeness bar), never the names. A hinted row is
+   *  counted apart and does not fill the bar. */
+  rows: Array<{ rank: number; hint?: boolean }>;
   won: boolean;
   /** Size of the ranked pool, the scale the bar is drawn against. */
   poolSize: number;
@@ -127,10 +127,12 @@ function closenessBar(rows: Array<{ rank: number }>, won: boolean, poolSize: num
 }
 
 export function contextoShareText({ rows, won, poolSize, day }: ContextoShareInput): string {
-  const n = rows.length;
-  const count = `${n} ${n === 1 ? "guess" : "guesses"}`;
+  const own = rows.filter((r) => !r.hint);
+  const n = own.length;
+  const hints = rows.length - n;
+  const count = `${n} ${n === 1 ? "guess" : "guesses"}${hints ? `, ${hints} ${hints === 1 ? "hint" : "hints"}` : ""}`;
   // A loss has the same header as a win: the bar, never full on a loss, carries the result.
-  return [`${headOf("contexto")} ${day}`, `${count} ${closenessBar(rows, won, poolSize)}`, "", shareUrl("contexto")].join("\n");
+  return [`${headOf("contexto")} ${day}`, `${count} ${closenessBar(own, won, poolSize)}`, "", shareUrl("contexto")].join("\n");
 }
 
 // ---- Family builders (every visible game but the daily two) ----

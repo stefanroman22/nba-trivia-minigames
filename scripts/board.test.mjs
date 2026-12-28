@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,7 +21,16 @@ function setup() {
   const file = (name, text) => { const p = path.join(dir, name); writeFileSync(p, text); return p; };
   const create = (title, ...flags) => JSON.parse(ok("create-card", title, "--body-file", file("body.md", `## Goal\n${title}\n`), ...flags)).id;
   const board = (p) => JSON.parse(readFileSync(path.join(env.BOARD_DIR, p), "utf8"));
-  return { dir, env, run, ok, j, file, create, board, done: () => rmSync(dir, { recursive: true, force: true }) };
+  /** The ticket and its log as stored. */
+  const stored = (id) => ["md", "log.jsonl"].map((ext) => { const p = path.join(env.BOARD_DIR, "tickets", `${id}.${ext}`); return existsSync(p) ? readFileSync(p, "utf8") : ""; });
+  const claim = (id, ...flags) => ok("claim", id, ...flags).replace(/^claimed /, "");
+  /** Front matter times moved `min` minutes into the past. */
+  const age = (id, min, ...keys) => {
+    const p = path.join(env.BOARD_DIR, "tickets", `${id}.md`);
+    const at = new Date(Date.now() - min * 60_000).toISOString();
+    writeFileSync(p, keys.reduce((s, k) => { const next = s.replace(new RegExp(`^${k}: .*$`, "m"), `${k}: "${at}"`); assert.notEqual(next, s, k); return next; }, readFileSync(p, "utf8")));
+  };
+  return { dir, env, run, ok, j, file, create, board, stored, claim, age, done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
 test("create-card prints {id}, the queue is P0 first then oldest, and the indexes have their documented shape", () => {
@@ -70,7 +79,7 @@ test("claim, ship, mark-done; set-status Done sets doneAt", () => {
   const b = setup();
   try {
     const id = b.create("Ship me");
-    assert.equal(b.ok("claim", id, "--model", "sonnet · medium"), "claimed");
+    assert.match(b.ok("claim", id, "--model", "sonnet · medium"), /^claimed [0-9a-f-]{36}$/);
     assert.deepEqual(b.j("list-in-progress").map((r) => r.id), [id]);
     assert.equal(b.ok("ship-card", id, "--commit", "1234567abcdef", "--branch", `team/${id}`, "--model", "m"), "shipped");
     const qa = b.j("list-qa");
@@ -83,6 +92,107 @@ test("claim, ship, mark-done; set-status Done sets doneAt", () => {
     assert.ok(b.j("get-card", other).doneAt);
     assert.equal(b.run(["set-status", other, "Shipped"]).status, 2);
     assert.equal(b.run(["claim", "t-20990101-nope"]).status, 1);
+  } finally { b.done(); }
+});
+
+test("claim: only a To Do ticket; a second claim exits 4 and writes nothing; the holder's own token passes", () => {
+  const b = setup();
+  try {
+    const id = b.create("Claim me once");
+    const token = b.claim(id, "--model", "m1");
+    assert.equal(b.j("list-in-progress")[0].holder, token);
+    const before = b.stored(id);
+    for (const extra of [[], ["--token", "not-the-holder"]]) {
+      const r = b.run(["claim", id, "--model", "m2", ...extra]);
+      assert.equal(r.status, 4, r.stderr);
+      assert.match(r.stderr, /claim refused: .* is In progress/);
+    }
+    assert.deepEqual(b.stored(id), before, "the ticket and its log are unchanged");
+    assert.equal(b.claim(id, "--token", token), token, "a run resuming its own card");
+    assert.equal(b.j("get-card", id).model, "m1");
+    assert.equal(b.run(["claim", id, "--token"]).status, 2, "a missing token is a usage error, not a new claim");
+
+    for (const status of ["Backlog", "QA", "Done"]) {
+      const other = b.create(`Not claimable ${status}`, "--status", status);
+      assert.equal(b.run(["claim", other]).status, 4, status);
+      assert.equal(b.j("get-card", other).status, status);
+    }
+    const byHand = b.create("Set by hand");
+    b.ok("set-status", byHand, "In progress");
+    assert.equal(b.run(["claim", byHand]).status, 4, "In progress without a holder is taken too");
+  } finally { b.done(); }
+});
+
+test("a ticket that leaves In progress is held by nobody", () => {
+  const b = setup();
+  try {
+    const leave = {
+      ship: ["ship-card", "ID", "--commit", "1234567"], hold: ["hold-card", "ID", "--branch", "review/x", "--reason", "r"],
+      fail: ["fail-card", "ID", "--stage", "qa", "--reason", "r"], release: ["set-status", "ID", "To Do"],
+    };
+    for (const [name, args] of Object.entries(leave)) {
+      const id = b.create(`Leaves by ${name}`);
+      const token = b.claim(id);
+      assert.match(b.stored(id)[0], /^holder: .*\nheartbeatAt: /m);
+      b.ok(...args.map((x) => (x === "ID" ? id : x)));
+      assert.doesNotMatch(b.stored(id)[0], /^(holder|heartbeatAt):/m, name);
+      assert.equal(b.run(["touch", id, "--token", token]).status, 4, name);
+    }
+  } finally { b.done(); }
+});
+
+test("touch keeps a ticket from the sweep; a dead run is swept, whatever others write on the ticket", () => {
+  const b = setup();
+  try {
+    const sweep = (id) => b.run(["sweep", id, "--max-age", "90"]);
+    const live = b.create("Live run");
+    const token = b.claim(live);
+    b.age(live, 200, "heartbeatAt", "updatedAt");
+    b.ok("touch", live, "--token", token);
+    const before = b.stored(live);
+    assert.equal(sweep(live).status, 4);
+    assert.deepEqual(b.stored(live), before, "a refused sweep writes nothing");
+
+    const dead = b.create("Dead run");
+    b.claim(dead);
+    b.age(dead, 91, "heartbeatAt");
+    b.ok("comment", dead, "--by", "owner-agent", "looks fine to me");
+    b.ok("comment", dead, "another run's words, also as pipeline");
+    b.ok("set-props", dead, "--priority", "P0");
+    assert.equal(b.run(["touch", dead, "--token", "somebody-else"]).status, 4);
+    assert.ok(Date.now() - Date.parse(b.j("list-in-progress").find((r) => r.id === dead).lastEditedTime) > 90 * 60_000);
+    assert.equal(sweep(dead).status, 0);
+    assert.equal(b.j("get-card", dead).status, "To Do");
+    assert.match(b.j("list-comments", dead).at(-1).text, /previous run died/);
+    assert.equal(sweep(dead).status, 4, "swept once");
+
+    // a ticket without a holder (claimed before tokens, or set by hand) goes by updatedAt
+    const old = b.create("No holder");
+    b.ok("set-status", old, "In progress");
+    assert.equal(sweep(old).status, 4);
+    b.age(old, 91, "updatedAt");
+    assert.equal(sweep(old).status, 0);
+    assert.equal(b.run(["sweep", live]).status, 2);
+    assert.equal(b.run(["touch", live]).status, 2);
+  } finally { b.done(); }
+});
+
+test("the pre-ship check: a run whose ticket was swept is refused, also after another run claimed it", () => {
+  const b = setup();
+  try {
+    const id = b.create("Swept under a run");
+    const first = b.claim(id);
+    b.ok("touch", id, "--token", first);
+    b.age(id, 91, "heartbeatAt");
+    b.ok("sweep", id, "--max-age", "90");
+    assert.equal(b.run(["touch", id, "--token", first]).status, 4, "swept");
+    const second = b.claim(id);
+    assert.notEqual(second, first);
+    const before = b.stored(id);
+    assert.equal(b.run(["touch", id, "--token", first]).status, 4, "claimed by another run");
+    assert.equal(b.run(["claim", id, "--token", first]).status, 4);
+    assert.deepEqual(b.stored(id), before, "the first run's calls change nothing for the second");
+    b.ok("touch", id, "--token", second);
   } finally { b.done(); }
 });
 
@@ -246,6 +356,46 @@ test("find-cards --releasable: plain Backlog tickets the owner agent may release
   } finally { b.done(); }
 });
 
+test("decide --drop-rule records his drop of one rule and nothing else: no follow-up, not inside a run, not for an unknown ref", () => {
+  const b = setup();
+  try {
+    const id = b.create("Add a rule from the owner's answers", "--source", "owner feedback 2026-12-24");
+    const other = b.create("Another ticket");
+    b.ok("ship-card", id, "--commit", "abcdef1234567");
+    const ref = "t-20261220-share@2026-12-23T10:00:00.000Z";
+    const rule = { rule: "Short copy.", file: "docs/team/OWNER_PROFILE.md" };
+    const feedbackPath = path.join(b.env.BOARD_DIR, "inbox/feedback.json");
+    mkdirSync(path.dirname(feedbackPath), { recursive: true });
+    writeFileSync(feedbackPath, JSON.stringify({ cursor: "2026-12-23T11:00:00.000Z", rules: [{ at: "2026-12-23T12:00:00.000Z", ...rule, ticket: id, ref }] }));
+    const note = b.file("d.txt", "drop that one");
+    const decide = (ticket, word, dropped, ...more) => ["decide", ticket, word, "--note-file", note, "--drop-rule", dropped, ...more];
+    const logFile = path.join(b.env.BOARD_DIR, `tickets/${id}.log.jsonl`);
+    const before = [readFileSync(feedbackPath, "utf8"), readFileSync(logFile, "utf8")];
+
+    const inRun = b.run(decide(id, "answer", ref), { TEAM_PIPELINE_RUN: "1" });
+    assert.equal(inRun.status, 1);
+    assert.match(inRun.stderr, /never run inside a pipeline run/);
+    for (const args of [decide(id, "answer", "t-20261220-none@2026-12-23T10:00:00.000Z"), decide(other, "answer", ref)]) {
+      const r = b.run(args);
+      assert.equal(r.status, 1);
+      assert.match(r.stderr, /no rule .* was filed on/);
+    }
+    assert.equal(b.run(decide(id, "changes", ref)).status, 2);
+    assert.equal(b.run(decide(id, "answer", ref, "--backlog")).status, 2);
+    assert.deepEqual([readFileSync(feedbackPath, "utf8"), readFileSync(logFile, "utf8")], before, "a refusal writes nothing");
+
+    assert.deepEqual(b.j(...decide(id, "answer", ref)), { ticket: id, decision: "answer", droppedRule: ref });
+    const line = JSON.parse(readFileSync(logFile, "utf8").trim().split("\n").at(-1));
+    assert.deepEqual([line.kind, line.by, line.decision, line.note, line.dropRule], ["decision", "owner", "answer", "drop that one", ref]);
+    const drops = b.board("inbox/feedback.json").drops;
+    assert.deepEqual(drops, [{ ref, ...rule, at: line.at, note: "drop that one", ticket: null }]);
+    assert.equal(b.j("get-card", id).status, "QA");
+    assert.equal(b.board("tickets/index.json").tickets.length, 2, "no follow-up ticket");
+    b.ok(...decide(id, "answer", ref));
+    assert.equal(b.board("inbox/feedback.json").drops.length, 1, "a second time adds no second drop");
+  } finally { b.done(); }
+});
+
 test("decide: changes on shipped work files a follow-up; an item without a ticket is just answered", () => {
   const b = setup();
   try {
@@ -348,5 +498,67 @@ test("tickets/index.json: every ticket not Done, then the 200 newest Done by don
     // a write rebuilds the index with the same cap
     b.ok("comment", "t-20250101-old-todo", "still here");
     assert.equal(b.board("tickets/index.json").tickets.length, 2 + DONE_INDEXED);
+  } finally { b.done(); }
+});
+
+const PNG_HEAD = Buffer.from("89504e470d0a1a0a", "hex");
+
+test("an image manifest publishes nothing but real pictures from its own directory", () => {
+  const b = setup();
+  try {
+    const id = b.create("Move the score");
+    const dir = path.join(b.dir, "shots");
+    mkdirSync(dir);
+    b.file("secret.env", "TOKEN=1"); b.file("outside.png", Buffer.concat([PNG_HEAD, Buffer.from("x")]));
+    writeFileSync(path.join(dir, "text.png"), "TOKEN=1");
+    symlinkSync(path.join(b.dir, "outside.png"), path.join(dir, "link.png"));
+    symlinkSync(b.dir, path.join(dir, "up"));
+    mkdirSync(path.join(dir, "folder.png"));
+    writeFileSync(path.join(dir, "ok.jpg"), Buffer.from("ffd8ffe000", "hex"));
+    const hold = (file) => { writeFileSync(path.join(dir, "images.json"), JSON.stringify([{ file, caption: "x" }])); return b.run(["hold-card", id, "--branch", "review/x", "--reason", "taste", "--images", path.join(dir, "images.json")]); };
+    for (const [file, says] of [["text.png", /does not hold a png or jpg picture/], ["link.png", /is a link/], ["folder.png", /not a regular file/], ["../outside.png", /is outside/], [path.join(b.dir, "outside.png"), /is outside/], ["up/outside.png", /is outside/], ["../secret.env", /is outside/]]) {
+      const r = hold(file);
+      assert.equal(r.status, 2, file);
+      assert.match(r.stderr, says);
+    }
+    assert.deepEqual(b.j("get-card", id).files, []);
+    assert.equal(hold("ok.jpg").status, 0);
+    assert.deepEqual(b.j("get-card", id).files, ["ok.jpg"]);
+  } finally { b.done(); }
+});
+
+test("hold-card takes pictures or the reason there are none; the limits refuse the hold; Done deletes the images only", () => {
+  const b = setup();
+  try {
+    const id = b.create("Move the score");
+    b.ok("attach", id, b.file("findings.json", "{}"));
+    const shots = (n, bytes = 100) => b.file("images.json", JSON.stringify(Array.from({ length: n }, (_, i) => {
+      writeFileSync(path.join(b.dir, `s${i}.png`), Buffer.concat([PNG_HEAD, Buffer.alloc(bytes - PNG_HEAD.length, i + 1)]));
+      return { file: `s${i}.png`, caption: `Step ${i + 1}` };
+    })));
+    const hold = (...flags) => b.run(["hold-card", id, "--branch", "review/move-the-score", "--reason", "taste", ...flags]);
+    const stored = () => b.j("get-card", id).files.sort();
+
+    for (const [manifest, says] of [[() => shots(5), /5 images given, at most 4/], [() => shots(1, 300_000), /s0\.png is 300 KB, it must be under 300 KB/], [() => b.file("none.json", "[]"), /no image given/], [() => b.file("bad.json", JSON.stringify([{ file: "findings.json", caption: "x" }])), /not a png or jpg/]]) {
+      const r = hold("--images", manifest());
+      assert.equal(r.status, 2);
+      assert.match(r.stderr, says);
+    }
+    assert.deepEqual([b.j("get-card", id).status, stored(), b.j("inbox")], ["To Do", ["findings.json"], []], "a refused hold writes nothing");
+
+    assert.equal(hold("--images", shots(2)).status, 0);
+    assert.deepEqual(stored(), ["findings.json", "s0.png", "s1.png"]);
+    assert.deepEqual(b.j("inbox")[0].images, [{ name: "s0.png", caption: "Step 1" }, { name: "s1.png", caption: "Step 2" }]);
+    // held again without pictures, with a reason: the item no longer lists the old ones
+    assert.equal(hold("--no-image-file", b.file("why-not.txt", "the screen needs a live opponent")).status, 0);
+    const [item] = b.j("inbox");
+    assert.deepEqual([item.images, item.noImage], [undefined, "the screen needs a live opponent"]);
+
+    b.ok("mark-done", id);
+    assert.deepEqual(stored(), ["findings.json"]);
+    assert.ok(!existsSync(path.join(b.env.BOARD_DIR, "tickets", `${id}.files`, "s0.png")));
+    const other = b.create("Set by hand", "--attach", path.join(b.dir, "s0.png"));
+    b.ok("set-status", other, "Done");
+    assert.deepEqual(b.j("get-card", other).files, []);
   } finally { b.done(); }
 });

@@ -12,13 +12,16 @@
 // checkout does not persist one, TEAM_STATE_TOKEN (GitHub Actions: `${{ github.token }}` with contents: write) is
 // passed as an http extraheader through git's env config. Never set both: GitHub refuses two Authorization headers.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { storeGit, update } from "../check-core/lib/state-store.mjs";
+import { checkImages } from "./board-model.mjs";
 import { ROOT, loadConfig } from "./team-config.mjs";
 
 export const DEFAULT_BRANCH = "team-state";
+/** Where files stored on a ticket are copied to on this machine: <ATTACH_ROOT>/<ticket id>/<name>. */
+export const ATTACH_ROOT = process.env.TEAM_ATTACH_DIR ? path.resolve(process.env.TEAM_ATTACH_DIR) : path.resolve(ROOT, ".team/attachments");
 export const README = `# team-state
 
 The team pipelines' board, the owner's inbox and the run records (docs/team/BOARD.md on dev). Written only by
@@ -44,6 +47,23 @@ function readTree(dir) {
   walk(dir, "");
   return out;
 }
+
+/** Manifest entries [{ file, caption }], relative files from `dir` → checked [{ name, buf, caption }]; throws on a bad one.
+ *  What it returns is published: only a regular file (no link) inside `dir` is read. */
+export function readImages(entries, dir) {
+  if (!Array.isArray(entries)) throw new Error("the images are not a list of { file, caption }");
+  return checkImages(entries.map((e) => {
+    if (!e?.file) throw new Error("an image has no file");
+    const file = path.resolve(dir, e.file);
+    if (!lstatSync(file).isFile()) throw new Error(`${e.file} is a link or not a regular file`);
+    const rel = path.relative(realpathSync(dir), realpathSync(file));
+    if (rel.split(path.sep)[0] === ".." || path.isAbsolute(rel)) throw new Error(`${e.file} is outside ${dir}`);
+    return { name: path.basename(file), buf: readFileSync(file), caption: e.caption };
+  }));
+}
+
+/** An image manifest (scripts/team/owner-shot.mjs writes one): a JSON file with those entries. */
+export const readImageManifest = (file) => readImages(JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, "")), path.dirname(path.resolve(file)));
 
 const same = (a, b) => a !== undefined && b !== undefined && Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0;
 

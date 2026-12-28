@@ -112,13 +112,13 @@ GAME_REGISTRY = [
         "name": "NBA Wordle",
         "status": "live",
         "modes": _modes(),
-        "sources": ["db:player", "pool:wordle", "db:wordledailyword"],
+        "sources": ["db:wordledailyword"],
         "config": [
-            "Words are 5-letter player surnames drawn from the player table.",
+            "Words are the 5- and 6-letter surnames of well-known players in data_static/wordle_names.json, "
+            "each with a clue (main team and years) shown after the third miss.",
             "One word per calendar day (Europe/Paris) — single-player is limited to one "
             "play per day per account/device; see db:wordledailyword for the full history.",
-            "A day's word never repeats one used in the previous 180 days.",
-            "Player table refreshed by sync_nba_data (dataset: players).",
+            "A day's word never repeats one used in the previous 90 days.",
         ],
     },
     {

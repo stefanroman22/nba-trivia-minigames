@@ -251,7 +251,7 @@ function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
                 size="md"
                 aria-label="Confirm guess"
                 onClick={() => handleGuessSubmit(guess)}
-                disabled={revealed || guess.trim() === ""}
+                softDisabled={revealed || guess.trim() === ""}
               >
                 Confirm
               </Button>

@@ -44,23 +44,25 @@ const runDirs = () => (existsSync(RUN_ROOT) ? readdirSync(RUN_ROOT) : []).map((s
 // 0. pause flag
 if (boardStatus("check-pause") === 3) { console.log(JSON.stringify({ paused: true, picks: [], leftTodo: null, remainingMin })); process.exit(3); }
 
-// 0a. In-progress cards: ours (a run dir on this machine → resume) vs. others' (stale → sweep, live → leave)
+// 0a. In-progress cards: ours (a run dir on this machine whose claim still holds the ticket → resume) vs. others'
+// (stale → sweep, live → leave). A run dir left behind by a claim that lost the ticket is not ours.
 let inProgress = [];
 try { inProgress = JSON.parse(board("list-in-progress") || "[]"); } catch (e) { fail(`board list-in-progress failed: ${String(e.message).split("\n")[0]}`); }
 const maxRun = cfg.maxRunMinutes || 90;
 const ours = runDirs();
 const resumes = [];
 for (const c of inProgress) {
-  const mine = ours.find((r) => sameId(r.card.id, c.id));
+  const local = ours.find((r) => sameId(r.card.id, c.id));
+  const mine = local && (!c.holder || c.holder === local.state?.claimToken) ? local : null;
+  if (local && !mine) console.error(`[intake] not resuming .team/run/${local.slug}: another claim holds ${c.id}`);
   if (mine) {
     if (!running.includes(mine.slug) && (!only || sameId(c.id, only))) resumes.push({ ...mine.card, id: c.id, _slug: mine.slug, _stage: mine.state?.stage || "classify" });
     continue;
   }
   const edited = c.lastEditedTime ? Date.parse(c.lastEditedTime) : NaN;
   if (Number.isFinite(edited) && Date.now() - edited > maxRun * 60_000) {
-    boardStatus("set-status", c.id, "To Do");
-    boardStatus("comment", c.id, "↩️ previous run died before finishing this card — back in To Do");
-    console.error(`[intake] swept stale card ${c.id}`);
+    // checked again on the board inside the write: a heartbeat that landed since the listing wins (exit 4)
+    if (boardStatus("sweep", c.id, "--max-age", String(maxRun)) === 0) console.error(`[intake] swept stale card ${c.id}`);
   }
 }
 // run dirs whose card is no longer In progress belong to a finished/failed run that did not clean up
@@ -79,6 +81,8 @@ let queue = [];
 try { queue = JSON.parse(board("list-todo") || "[]"); } catch (e) { fail(`board list-todo failed: ${String(e.message).split("\n")[0]}`); }
 const leftTodo = queue.length;
 if (only) queue = queue.filter((c) => sameId(c.id, only));
+// a lane still working on a card that was swept drops it at its next `touch`; until then its run dir is in use
+queue = queue.filter((c) => !ours.some((r) => running.includes(r.slug) && sameId(r.card.id, c.id)));
 
 const runningLanes = running.map((slug) => { const r = ours.find((x) => x.slug === slug); return { slug, laneKeys: r ? [...laneKeys(r.card)] : [], tier: r?.state?.tier || r?.card?.tier || "standard" }; });
 const picks = pickNext([...resumes, ...queue], remainingMin, { lanes, running: runningLanes });

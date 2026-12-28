@@ -335,6 +335,18 @@
 @media (max-width: 345px) {
   .scorepanel-actions > .btn { font-size: 12px; }
 }
+/* A daily game's "Next: <game>" (ScorePanel.tsx) stands where Play again does. The name needs the width: the row may use
+   the frame's, and on a phone the button takes a row of its own, above the other two. */
+.scorepanel:has(.has-next) { max-width: 480px; }
+.scorepanel-actions.has-next > .btn { padding-inline: 10px; }
+@media (max-width: 519px) {
+  .scorepanel:has(.has-next) { gap: 6px; }
+  .scorepanel:has(.has-next) > .rankup-slot { margin-top: -6px; }
+  .scorepanel:has(.has-next) > .dstreak-end { margin-top: -4px; }
+  .scorepanel-actions.has-next:has(> :nth-child(3)) { grid-template-columns: 1fr 1fr; }
+  .scorepanel-actions.has-next > .btn { justify-self: stretch; }
+  .has-next > .scorepanel-next { grid-column: 1 / -1; order: -1; }
+}
 .endseq-score { width: 100%; display: flex; flex-direction: column; align-items: center; }
 /* "4 days in a row" (DailyStreakLine.tsx): one fixed-height line, also while it waits for its count.
    In the panel it sits 4px under the score (8 of the 12px gap taken back), which keeps Contexto's end

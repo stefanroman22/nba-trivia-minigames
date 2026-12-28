@@ -1,5 +1,5 @@
 import {
-  ANSWER_POINTS, ANSWERS_PER_GAME, CAREER_PATH_COST, CAREER_PATH_MAX, CAREER_PATH_MIN, CONTEXTO_COST, CONTEXTO_MAX, CONTEXTO_MIN,
+  ANSWER_POINTS, ANSWERS_PER_GAME, CAREER_PATH_COST, CAREER_PATH_MAX, CAREER_PATH_MIN, CONTEXTO_COST, CONTEXTO_HINT_COST, CONTEXTO_MAX, CONTEXTO_MIN,
   FAN_FAVORITES_MAX, SERIES_POINTS, SERIES_ROUNDS, TTT_CELLS, TTT_ONLINE, TTT_POINTS, WHO_ARE_YA_COST, WHO_ARE_YA_MAX,
   WORDLE_ONLINE_PER_GUESS, careerPathScore, fanFavoritesScore, tttScore, whoAreYaScore, wordlePoints,
 } from "../utils/gameScoring";
@@ -40,10 +40,10 @@ export const HOW_TO_PLAY: Record<string, { example: string; points: string; tip:
   },
   wordle: {
     example:
-      "The answer is a last name of five letters. Say it was TOBEN, a name we made up, and you typed TABLE. T and B turn green because they are in the right place. E lights up as a letter that belongs somewhere else, and A and L go gray.",
+      "The answer is the last name of a well-known player, five or six letters long. The boxes show how many. Say it was TOBEN, a name we made up, and you typed TABLE. T and B turn green because they are in the right place. E lights up as a letter that belongs somewhere else, and A and L go gray.",
     points:
       `On your own you get one word a day. Solving it on the first try pays ${wordlePoints(0, false)} points, then ${wordlePoints(1, false)}, ${wordlePoints(2, false)}, ${wordlePoints(3, false)} and ${wordlePoints(4, false)} for the fifth. Five misses score 0. In an online match the name is random and the scale is smaller: ${wordlePoints(0, true)} points for the first try and ${WORDLE_ONLINE_PER_GUESS} less for each try after it.`,
-    tip: "A guess doesn't have to be a real name. Any five letters are accepted, so use an early try to test common letters. The new daily word comes at midnight, Paris time.",
+    tip: "A guess doesn't have to be a real name. Any letters are accepted, so use an early try to test common ones. After your third miss you get a clue: the player's team and the years he was there. It costs no points. The new daily word comes at midnight, Paris time.",
   },
   "fan-favorites": {
     example:
@@ -77,7 +77,7 @@ export const HOW_TO_PLAY: Record<string, { example: string; points: string; tip:
     example:
       "Say your first guess comes back as #840 in red, which is far off. The next one is #61 in orange, so you are getting closer. You try one of his teammates and see #8 in green. A few names later you hit #1, and that is the secret player.",
     points:
-      `On your own there is one secret player per day. Find him within ten guesses and you get the maximum, ${CONTEXTO_MAX} points. From the eleventh guess on, each one takes off ${CONTEXTO_COST}, but finding him never pays less than ${CONTEXTO_MIN}. You can guess as often as you like. Give up, and you score 0.`,
+      `On your own there is one secret player per day. Find him within ten guesses and you get the maximum, ${CONTEXTO_MAX} points. From the eleventh guess on, each one takes off ${CONTEXTO_COST}. A hint shows you a closer player and takes off ${CONTEXTO_HINT_COST}. Still, finding him never pays less than ${CONTEXTO_MIN}. You can guess as often as you like. Give up, and you score 0.`,
     tip: "Ranks up to 25 are green and ranks up to 100 are orange. Sharing a team in the same seasons counts most, so follow a green guess with his teammates.",
   },
   "who-would-win": {

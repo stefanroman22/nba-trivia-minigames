@@ -23,6 +23,8 @@ export const FEEDBACK = {
   alreadyTried: "Already tried",
   /** A right answer given before. */
   alreadyFound: "Already found",
+  /** LeContexto's hint: a closer player, with his rank. */
+  hint: (name: string, rank: number) => `Hint: ${name} #${rank}`,
   /** The typed name is nobody we know. */
   notFound: "Player not found",
 } as const;

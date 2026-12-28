@@ -1,5 +1,5 @@
 {
-  "version": "2026-10-26.yr",
+  "version": "2026-12-22",
   "games": {
     "all-players": {
       "file": "all-players.json",
@@ -13,7 +13,7 @@
     },
     "connections": {
       "file": "connections.json",
-      "sha256": "be04a3b4e0a63813937ced0c41df4703c4b2ece863f35a563eb70e1c59f14a2a",
+      "sha256": "601997150a4fae2747d357d62ddf1b9a172bf8c08057a0ad94a3d3000fcccf30",
       "count": 60
     },
     "fan-favorites": {
@@ -53,13 +53,13 @@
     },
     "playoff": {
       "file": "playoff.json",
-      "sha256": "efc9d7eaf6cafabf28fe6d0f3cdc5a00f8981f54f3d42831a44f8451f4a8f520",
-      "count": 912
+      "sha256": "e9d108c4ff83b80c5a3de08f623ee51257cb8f9f5d0ff99fb1119b47a55b6d35",
+      "count": 908
     },
     "starting-five": {
       "file": "starting-five.json",
-      "sha256": "46039bad27fa0b71a2cea9341df6871b870a05aa310318e6658ad8b90ccac128",
-      "count": 503
+      "sha256": "86aa20009d5d012bde170c5034aecb7431912d907f2d9754af9d89af9c5cfb89",
+      "count": 22
     },
     "tictactoe": {
       "file": "tictactoe.json",
