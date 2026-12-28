@@ -1,8 +1,7 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useSelector } from "react-redux";
 import type { RootState } from "../store";
-import { RankUpHereContext } from "../context/RankUpHereContext";
 import AutoHeight from "./motion/AutoHeight";
 import { fadeIn } from "../motion/variants";
 import { keepEndInView } from "../utils/bringIntoView";
@@ -15,9 +14,7 @@ import { RANK_COLORS, rankUpText } from "../utils/ranks";
  * MultiplayerContext), while this result may still be fading out.
  */
 export default function RankUpLine() {
-  const here = useContext(RankUpHereContext);
-  const inStore = useSelector((s: RootState) => s.user.pendingRankUp);
-  const pending = here ? inStore : null;
+  const pending = useSelector((s: RootState) => s.user.pendingRankUp);
   const [shown, setShown] = useState(pending);
   if (pending && pending !== shown) setShown(pending);
 

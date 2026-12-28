@@ -169,22 +169,13 @@ export function markPeekedSeen(game: string): void {
  * once every one has been seen, the set reset and every item. The caller marks its pick seen.
  * `items` may be one slice of the game's whole `pool` (a difficulty band): ids are pruned against the
  * pool, and an exhausted slice resets only its own ids, so the other slices keep what they have seen.
- * `peek`: the reset waits for markPeekedSeen; the caller then hands its pick to peekSeen, not markSeen.
  */
-export function unseenOrAll<T>(game: string, items: readonly T[], idOf: (item: T) => string, pool: readonly T[] = items, peek = false): T[] {
+export function unseenOrAll<T>(game: string, items: readonly T[], idOf: (item: T) => string, pool: readonly T[] = items): T[] {
   const seen = pruneSeen(game, pool.map(idOf));
   const unseen = items.filter((item) => !seen.has(idOf(item)));
-  const reset = () => resetSeen(game, pool === items ? undefined : new Set(items.map(idOf)));
-  if (peek) peeked.set(game, unseen.length ? () => {} : reset);
   if (unseen.length) return unseen;
-  if (!peek) reset();
+  resetSeen(game, pool === items ? undefined : new Set(items.map(idOf)));
   return [...items];
-}
-
-/** The question a peeked unseenOrAll pick came to: shown only from markPeekedSeen on. */
-export function peekSeen(game: string, id: string): void {
-  const reset = peeked.get(game);
-  peeked.set(game, () => { reset?.(); markSeen(game, [id]); });
 }
 
 /** Merge the account's ids into the browser set, minus the ignore list of earlier resets. */

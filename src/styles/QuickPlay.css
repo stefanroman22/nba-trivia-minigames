@@ -1,4 +1,4 @@
-/* The home page's playable games (components/HomeGame) and the 1v1 banner around the first one (QuickPlay, MatchPitch).
+/* The home page's playable game (components/HomeGame) and the 1v1 banner around it (QuickPlay, MatchPitch).
    The game itself is the game page's own area (MiniGame.css), without the list of games. */
 
 /* ===== The banner: the pitch beside the game; phone and tablet: under it ===== */
@@ -90,11 +90,6 @@ html[data-player] .pitch-guests { display: none; }
 @media (min-width: 900px) and (max-width: 973px) { .home-game { --qp-board: 370px; } }
 @media (max-width: 340px) { .home-game { --qp-board: 357px; } }
 @media (max-height: 480px) { .home-game { --qp-board: 297px; } }
-/* Tic-Tac-Toe: three rows of squares (TicTacToe.css) and what stands around them. */
-.home-game--tictactoe { --qp-board: calc(3 * clamp(48px, 9dvh, 88px) + 226px); }
-@media (max-width: 480px) { .home-game--tictactoe { --qp-board: calc(3 * clamp(48px, 9dvh, 88px) + 209px); } }
-@media (max-width: 340px) { .home-game--tictactoe { --qp-board: calc(3 * clamp(48px, 9dvh, 88px) + 205px); } }
-@media (max-height: 480px) { .home-game--tictactoe { --qp-board: 320px; } }
 @media (min-width: 820px) { .home-game { --qp-pad: 24px; } }
 @media (max-height: 480px) { .home-game { --qp-pad: 14px; } }
 .home-game.is-waiting { display: grid; align-items: center; min-height: calc(var(--qp-stage) + 48px); }

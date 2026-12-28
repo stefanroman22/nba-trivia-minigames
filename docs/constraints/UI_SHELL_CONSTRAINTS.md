@@ -65,7 +65,7 @@ to copy for a real page.
 renders the same `<MiniGame />`. `MiniGame` resolves the game from the URL
 (`games.find(g => g.urlPath === pathname)?.id` in `src/views/Trivia/MiniGame.tsx`)
 and hands it to `<GameArea>` (`src/components/GameArea.tsx`), the whole playable area: title row, stage, list of games,
-Multiplayer card. The home page mounts the same `GameArea` under the hero (`HomeGame.tsx`, `embedded`: no list of games and no Multiplayer card): Series Winner in `QuickPlay.tsx` beside `MatchPitch.tsx` (Play 1v1, See all games), and Tic-Tac-Toe on Easy next to the sign-up or profile card. So a game works in both.
+Multiplayer card. The home page mounts the same `GameArea` under the hero (`HomeGame.tsx`, `embedded`: no list of games and no Multiplayer card): Series Winner in `QuickPlay.tsx` beside `MatchPitch.tsx` (Play 1v1, See all games). So a game works in both. Below it the sign-up or profile card stands next to the leaderboard, the same `Leaderboard.tsx` as `/leaderboard` (`home`: the top 5 and a link to the page).
 
 ```tsx
 ❌ WRONG — a bespoke page per game
@@ -401,7 +401,7 @@ active-option thumb (a framer-motion `layoutId` span, spring `springs.thumb` fro
 button classes for size/shape (`className`, `itemClassName`, `thumbRadius` matching the button's
 border-radius); the fill and label layering come from `src/styles/SegmentedTabs.css`, so the
 caller's `.is-active` rule must set only the label colour, not a background. Current users:
-`LeaderboardPage.tsx` (`lb-scope`), `FriendsPanel.tsx` (`fr-tabs`),
+`Leaderboard.tsx` (`lb-scope`), `FriendsPanel.tsx` (`fr-tabs`),
 `LogInSignUp.tsx` (`auth-tabs`), `UserProfile.tsx`. Override the thumb colour with `--seg-thumb-bg`
 (default `var(--brand)`).
 
@@ -415,7 +415,7 @@ caller's `.is-active` rule must set only the label colour, not a background. Cur
   ))}
 </div>
 
-✅ RIGHT — src/views/LeaderboardPage.tsx
+✅ RIGHT — src/components/Leaderboard.tsx
 <SegmentedTabs className="lb-scope" itemClassName="lb-scope-btn" options={LEADERBOARD_SCOPES} value={scope} onChange={changeScope} />
 ```
 

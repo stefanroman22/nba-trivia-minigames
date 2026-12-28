@@ -59,9 +59,6 @@ export interface TicTacToeProps {
   onPlayAgain?: () => void;
   /** Solo only: closes the game and returns to idle (the in-place "Close game"). */
   onClose?: () => void;
-  /** The board was dealt before anyone asked for it (home page): its clock stands still until the first square is
-   *  pressed, which calls this. A text back means the run can't start now, and why. */
-  onFirstPick?: () => string | void;
   turn?: unknown; // present in the duel: the server's TttTurnState
   onTurnAction?: (action: unknown) => void;
   multiplayer?: boolean;
@@ -171,7 +168,7 @@ export function TttBoard({ ariaLabel, rows, cols, cell, selectedCell, onSelect, 
   );
 }
 
-function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose, onFirstPick, turn, onTurnAction, multiplayer }: TicTacToeProps) {
+function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose, turn, onTurnAction, multiplayer }: TicTacToeProps) {
   const isMultiplayer = multiplayer === true;
   const mpState = (turn ?? null) as TttTurnState | null;
 
@@ -262,15 +259,13 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
   const lookup = useMemo(() => (names ? buildNameLookup(names) : null), [names]);
 
   // Solo: the 3-minute clock runs from the moment the board can be played (the names list is in),
-  // not from the mount: the "Loading players…" wait and a failed list never spend it. A board that dealt itself
-  // waits for its first press.
-  const waiting = onFirstPick !== undefined;
+  // not from the mount: the "Loading players…" wait and a failed list never spend it.
   useEffect(() => {
-    if (isMultiplayer || waiting || !names?.length || soloDeadlineRef.current != null) return;
+    if (isMultiplayer || !names?.length || soloDeadlineRef.current != null) return;
     soloDeadlineRef.current = Date.now() + SOLO_SECONDS * 1000;
     startRef.current = Date.now();
     setNow(Date.now());
-  }, [isMultiplayer, waiting, names, gameInfo]);
+  }, [isMultiplayer, names, gameInfo]);
 
   // Shared half-second tick: drives the solo clock and the multiplayer deadline.
   useEffect(() => {
@@ -346,12 +341,6 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
     if (soloSecondsLeft <= 0) finishSolo(soloScore);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [soloSecondsLeft, finished, question, isMultiplayer]);
-
-  const handleSoloSelect = (cell: number | null) => {
-    const refused = onFirstPick?.();
-    if (refused) return flashPopup(refused, "var(--muted)");
-    setSelectedCell(cell);
-  };
 
   const handleSoloSubmit = () => {
     if (!question || finished || selectedCell == null || solved[selectedCell]) return;
@@ -623,7 +612,7 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
             cols={question.cols}
             cell={(i) => ({ name: solved[i] ?? revealed[i], mine: !!solved[i], revealed: finished && !solved[i], disabled: !!solved[i] || finished })}
             selectedCell={selectedCell}
-            onSelect={handleSoloSelect}
+            onSelect={setSelectedCell}
             animateClaim={!reduce}
           />
         </div>

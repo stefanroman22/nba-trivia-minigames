@@ -37,7 +37,7 @@ export default function HomeGame({ gameId, onSoloChange }: { gameId: string; onS
   }, []);
 
   return (
-    <div ref={bodyRef} className={`home-game home-game--${gameId}${shown ? "" : " is-waiting"}`}>
+    <div ref={bodyRef} className={`home-game${shown ? "" : " is-waiting"}`}>
       <AnimatePresence mode="wait" initial={false} onExitComplete={() => setShown(state === "ready")}>
         <motion.div key={state} className="home-game-view" variants={variants} initial="hidden" animate="visible" exit="exit">
           {state === "waiting" && <CourtLoader />}

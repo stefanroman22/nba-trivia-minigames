@@ -129,12 +129,12 @@ html[data-old-day] .hero-today-name { visibility: hidden; } /* a cached page fro
   font-size: 14px;
 }
 
-/* ===== Account: a game to play alone, and the sign-up card / the profile ===== */
-/* Phone and tablet: the game, then the card. From 900px up side by side, both with the same top and bottom. */
+/* ===== The leaderboard, and the sign-up card / the profile ===== */
+/* Phone and tablet: the board, then the card. From 900px up side by side, both with the same top and bottom. */
 .engage-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 44px; scroll-margin-top: 76px; }
 .engage-card { scroll-margin-top: 76px; }
 .engage-card > * { height: 100%; }
-@media (min-width: 900px) { .engage-section { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; } .engage-card { align-self: stretch; } }
+@media (min-width: 900px) { .engage-section { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); } }
 
 /* Logged-in profile card takes the guest panel's place */
 .profile-card {
@@ -351,7 +351,7 @@ html[data-player] .guest-panel { visibility: hidden; }
 .guest-panel-text { font-size: 13.5px; line-height: 1.5; color: var(--muted); }
 .guest-panel-title { font-size: 21px; line-height: 1.15; }
 .guest-panel-perks { position: relative; display: flex; flex-direction: column; gap: 9px; font-size: 13px; }
-/* Beside the game the card is as tall as the board: its words take the room. */
+/* Beside the leaderboard the card is as tall as the board: its words take the room. */
 @media (min-width: 900px) {
   .guest-panel { gap: 22px; justify-content: center; }
   .guest-panel-cta { margin-top: 0; }

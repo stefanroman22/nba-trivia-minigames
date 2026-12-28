@@ -148,7 +148,7 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
   await audit.done();
 });
 
-test('[G-NAV-05] the hero opens every game on /all-games; the game under the hero plays; Tic-Tac-Toe and log-in sit below', async ({ page, audit }) => {
+test('[G-NAV-05] the hero opens every game on /all-games; the game under the hero plays; the leaderboard and log-in sit below', async ({ page, audit }) => {
   test.setTimeout(120_000);
   await audit.goto('/', { waitFor: '#games-grid .gtile' });
   await test.step('a dealt board on Easy: it scrolls nothing, plays, closes, and offers no other game', async () => {
@@ -171,12 +171,16 @@ test('[G-NAV-05] the hero opens every game on /all-games; the game under the her
     await expect(page.locator('#quick-play .pitch-actions button')).toHaveCount(1);
     await expect(page.locator('#quick-play .pitch-actions')).not.toContainText(/log in|sign (in|up)/i);
   });
-  await test.step('below it: Tic-Tac-Toe and the log-in card, Tic-Tac-Toe first on phones', async () => {
+  await test.step('below it: the top 5 of the leaderboard and the log-in card, the board first on phones', async () => {
     await page.locator('#account').scrollIntoViewIfNeeded();
     await expect(L(page, 'guest.homeSignup')).toBeVisible();
+    const places = page.locator('#account [data-place]');
+    await expect(places.first()).toBeVisible();
     await page.waitForTimeout(700);
-    const [game, card] = await Promise.all([page.locator('#account .home-game'), page.locator('#account .guest-panel')].map((l) => l.boundingBox()));
-    expect(card.x > game.x + game.width - 1 || card.y > game.y + game.height - 1, 'the game comes first').toBe(true);
+    expect(await places.count(), 'the top 5 at most').toBeLessThanOrEqual(5);
+    await expect(page.locator('#account .lb-more a')).toHaveAttribute('href', '/leaderboard');
+    const [board, card] = await Promise.all([page.locator('#account .lb-home'), page.locator('#account .guest-panel')].map((l) => l.boundingBox()));
+    expect(card.x > board.x + board.width - 1 || card.y > board.y + board.height - 1, 'the board comes first').toBe(true);
     await audit.layout({ scope: '#account' });
     await audit.shot('account');
     await L(page, 'guest.homeSignup').click();

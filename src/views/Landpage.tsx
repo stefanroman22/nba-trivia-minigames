@@ -1,5 +1,5 @@
 "use client";
-import { useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { useNavigate } from "../hooks/useNavigate";
 import { useSelector } from "react-redux";
 import { AnimatePresence, motion } from "framer-motion";
@@ -10,7 +10,7 @@ import { dailyGameId, parisDateKey } from "../utils/dailyGame";
 import Navigation from "../components/Navigation";
 import UserProfile from "../components/UserProfile";
 import GuestPanel from "../components/GuestPanel";
-import HomeGame from "../components/HomeGame";
+import Leaderboard from "../components/Leaderboard";
 import { StreakDays } from "../components/DailyStreakLine";
 import Reveal from "../components/motion/Reveal";
 import GamesGrid from "../components/GamesGrid";
@@ -61,8 +61,6 @@ const Landpage = ({ notice, renderedDay }: { notice?: ReactNode; renderedDay: st
   const profileReveal = useLoginReveal();
   // From here on React knows who is looking.
   useLayoutEffect(() => { if (heroAuth !== "unknown") delete document.documentElement.dataset.player; }, [heroAuth]);
-  // A solo Tic-Tac-Toe is running: a 1v1 found meanwhile would end it, so the banner's button waits.
-  const [ticTacToeRuns, setTicTacToeRuns] = useState(false);
   const { open } = useModal();
   const dailyCards = useDailyCardState();
   // A player with a streak and a daily left today gets one line: the streak, then the daily still open.
@@ -151,11 +149,11 @@ const Landpage = ({ notice, renderedDay }: { notice?: ReactNode; renderedDay: st
         </section>
 
         {/* ===== PLAY 1V1, AND THE SAME GAME TO TRY ALONE ===== */}
-        <QuickPlay otherSolo={ticTacToeRuns} />
+        <QuickPlay />
 
-        {/* ===== ACCOUNT: a game to play alone, and the sign-up card (visitor) / profile ===== */}
-        <section id="account" className="engage-section" aria-label="Play alone, and your account">
-          <HomeGame gameId="tictactoe" onSoloChange={setTicTacToeRuns} />
+        {/* ===== LEADERBOARD, AND THE SIGN-UP CARD (VISITOR) / PROFILE ===== */}
+        <section id="account" className="engage-section" aria-label="Leaderboard and your account">
+          <Leaderboard home />
           <Reveal id="account-card" className="engage-card">
             {user ? <motion.div className="profile-card" {...profileReveal}><UserProfile /></motion.div>
               : heroAuth === "player" ? <div className="profile-card is-waiting"><Spinner label="Loading your profile" /></div>

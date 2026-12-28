@@ -40,7 +40,6 @@ import { dailyRecheckDelay } from '../utils/dailyCountdown';
 import ErrorBoundary from './ErrorBoundary';
 import { Stage, CourtLoader, Button, Chip } from './ui';
 import { FeedbackSlotContext } from '../context/FeedbackSlotContext';
-import { RankUpHereContext } from '../context/RankUpHereContext';
 import { FOCUSABLE } from '../hooks/useFocusTrap';
 import { fadeIn, reducedFade, swap } from "../motion/variants";
 import { useReducedMotionSafe } from "../hooks/useReducedMotionSafe";
@@ -84,8 +83,8 @@ interface GameAreaProps {
   onPickGame?: (game: Game) => void;
   /** Rows under the stage, in its column (a game page's How to play). */
   children?: ReactNode;
-  /** The area is one section of a page that can hold several (home): one game with no list of others and no Multiplayer
-   *  card, shown online only while its own game is, and closing the game never scrolls the page to its top. */
+  /** The area is one section of a page (home): one game with no list of others and no Multiplayer card, and closing the
+   *  game never scrolls the page to its top. */
   embedded?: boolean;
   /** A solo run was started, or is over: whatever else would end it (home's Play 1v1) waits meanwhile. */
   onSoloChange?: (inProgress: boolean) => void;
@@ -125,8 +124,6 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
   const [endedInPlace, setEndedInPlace] = useState(false);
   // The finished game's answer review: which questions it dealt, for "Report a problem".
   const [review, setReview] = useState<AnswerReview | undefined>(undefined);
-  // This area's run earned the rank up in the store: with two areas on a page, only its own result shows it.
-  const [rankUpHere, setRankUpHere] = useState(false);
   // The shell feedback slot node (in .playing-wrap, above Exit) that every game's
   // "Correct! +10" popup portals into — one consistent spot across all games.
   const [feedbackSlot, setFeedbackSlot] = useState<HTMLDivElement | null>(null);
@@ -269,15 +266,12 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
     if (!embedded) preloadOnline();
   }), [gameId, embedded]);
 
-  // On a page with several areas a search or match belongs to the one that shows its game; the others only wait for it.
-  const mpHere = !embedded || mp.game?.id === gameId;
-  const mpElsewhere = !mpHere && mp.phase !== "idle";
   // An online match takes over the whole stage area. A friend-room lobby does
   // NOT — the stage stays idle (with Play disabled) while the room card waits.
-  const inLobby = mpHere && mp.phase === "lobby";
-  const online = mpHere && mp.phase !== "idle" && !inLobby;
+  const inLobby = mp.phase === "lobby";
+  const online = mp.phase !== "idle" && !inLobby;
   // A search, room or match exists (or was resumed): the match screen is next, fetch it now.
-  const mpActive = mpHere && mp.phase !== "idle";
+  const mpActive = mp.phase !== "idle";
   // ...and so is the match's board (the room's game, which the host can switch): a reload into a live match
   // fetches both at once instead of the board only after the match screen mounts.
   const mpGameId = mp.game?.id;
@@ -296,13 +290,11 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
   const startingRef = useRef(0);
   const startRun = async (dealt: boolean) => {
     if (!game || startingRef.current) return;
-    if (!dealt && mpElsewhere) { showErrorAlert(GAME_IN_PROGRESS, "Game in progress"); return; }
     setUntouched(dealt);
     dealtRef.current = dealt;
     setLoading(true);
     setGameStarted(true);
     dispatch(clearRankUp());
-    setRankUpHere(false);
     setScore(0);
     setShowResult(false);
     setEndedInPlace(false);
@@ -385,10 +377,8 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
     // Once per mount: the run itself changes nothing this depends on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dealFirst, difficultyReady]);
-  // Its first pick makes it a run like any other: its questions count as shown and its time starts now. Not while the
-  // page holds a search for another game: a match found would end the run.
+  // Its first pick makes it a run like any other: its questions count as shown and its time starts now.
   const touchRun = () => {
-    if (mpElsewhere) return GAME_IN_PROGRESS;
     if (game) markPeekedSeen(game.id);
     playStartRef.current = Date.now();
     setUntouched(false);
@@ -506,7 +496,6 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
         // The server has already credited the account; the receipt carries its totals, the new rank
         // and progress, so applying it late (even after Play again) can't drift from the backend.
         // Its rank-up line belongs to this run's result only.
-        if (current && data.rank_up) setRankUpHere(true);
         dispatch(applyAward(current ? data as AwardReceipt : { ...(data as AwardReceipt), rank_up: null }));
       }
     } catch (err) {
@@ -864,9 +853,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
             <ErrorBoundary inline onRetry={OnlineMatch.preload}>
               <OnlineMatch fallback={<CourtLoader label="Loading the game..." scale={0.8} />} />
             </ErrorBoundary>
-          ) : (
-            <RankUpHereContext.Provider value={!embedded || rankUpHere}>{renderStage()}</RankUpHereContext.Provider>
-          )}
+          ) : renderStage()}
         </Stage>
       </section>
 

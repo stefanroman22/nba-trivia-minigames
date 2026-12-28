@@ -91,7 +91,7 @@ interface RenderGameArgs {
   /** Closes the game and returns to idle — the in-place end panels' "Close game". */
   onClose?: () => void;
   /** A board that dealt itself (GameArea's dealOnMount): called on its first pick. */
-  onFirstPick?: () => string | void;
+  onFirstPick?: () => void;
   /** Turn-engine games only (tictactoe/imposter/connections, contract #6):
    *  authoritative server state + action sender, wired by OnlineMatch. */
   turn?: unknown;
@@ -266,7 +266,6 @@ export const renderGame = ({
           onGameEnd={onGameEnd}
           onPlayAgain={onPlayAgain}
           onClose={onClose}
-          onFirstPick={onFirstPick}
           turn={turn}
           onTurnAction={onTurnAction}
           multiplayer={multiplayer}
