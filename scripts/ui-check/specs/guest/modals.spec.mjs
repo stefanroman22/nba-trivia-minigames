@@ -4,15 +4,15 @@ import { drawerMode, openDrawer, openLogin, overlayState, recordFrames, fadeSumm
 
 const Z = { nav: 40, modal: 60, drawer: 70 };
 
-test('[G-MODAL-01] @sizes login, feedback, leaderboard, instructions and multiplayer-info modals follow the overlay contract', async ({ page, audit, vp }) => {
+test('[G-MODAL-01] @sizes login, feedback, ranks, instructions and multiplayer-info modals follow the overlay contract', async ({ page, audit, vp }) => {
   test.setTimeout(240_000);
   const game = gameById('series-winner');
 
   /** The five modals: where to open them and what their title says. */
   const modals = [
     { kind: 'login', title: 'Log in', route: '/', ready: '#games-grid .gtile', open: () => openLogin(page, vp) },
-    { kind: 'feedback', title: 'Feedback', route: '/', ready: '#games-grid .gtile', open: async () => { const t = L(page, 'guest.footerFeedback'); await t.click(); return t; } },
-    { kind: 'leaderboard', title: 'Leaderboard', route: '/', ready: '#games-grid .gtile', open: async () => { const t = L(page, 'guest.leaderboardViewAll'); await t.scrollIntoViewIfNeeded(); await t.click(); return t; } },
+    { kind: 'feedback', title: 'Feedback', route: '/', ready: '#games-grid .gtile', open: async () => { const t = L(page, 'guest.feedbackBandBtn'); await t.scrollIntoViewIfNeeded(); await t.click(); return t; } },
+    { kind: 'ranks', title: 'Ranks', route: '/', ready: '#games-grid .gtile', open: async () => { const t = page.getByRole('button', { name: 'See all ranks' }); await t.scrollIntoViewIfNeeded(); await t.click(); return t; } },
     { kind: 'instructions', title: 'How to play', route: game.path, ready: '.stage-col .idle', open: async () => { const t = L(page, 'guest.gameInfoBtn'); await t.click(); return t; } },
     { kind: 'multiplayer-info', title: 'How multiplayer works', route: game.path, ready: '.stage-col .idle', open: async () => { const t = L(page, 'guest.mpInfoBtn'); await t.click(); return t; }, titleRe: /multiplayer/i },
   ];

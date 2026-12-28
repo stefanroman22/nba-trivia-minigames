@@ -23,7 +23,9 @@ ${games}
 
 ## About
 
-- [Home](${SITE_URL}/): all games, today's featured game and the leaderboard
+- [Home](${SITE_URL}/): all games and today's featured game
+- [All games](${SITE_URL}/all-games): every game on one page, with a search
+- [Leaderboard](${SITE_URL}/leaderboard): the top 100 players of all time, this week's points, and you against your friends
 
 ## Optional
 

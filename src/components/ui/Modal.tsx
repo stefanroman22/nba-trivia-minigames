@@ -14,7 +14,7 @@ const TAKEOVER = { duration: durations.slow, ease: easing.inOut };
 interface ModalProps {
   title: string;
   onClose: () => void;
-  /** Wider panel (used by the full leaderboard). */
+  /** Wider panel (the ranks, the game picker). */
   wide?: boolean;
   /** Success takeover (auth): on a sheet viewport the panel expands to the full screen and then
    *  fades into the page; on desktop it scales/fades out. Off = the default enter/exit. While it is

@@ -32,6 +32,8 @@ interface PlayOffSeriesProps {
   /** Passed by the solo shell only (online leaves it undefined): marks a solo run, which ends in place and whose
    *  decided result is flushed on unmount (Close game during the last reveal). */
   onClose?: () => void;
+  /** The board was dealt before anyone asked for it (home page): called on its first pick, whose time isn't logged. */
+  onFirstPick?: () => void;
 }
 
 type Rounds = Extract<AnswerReview, { game: "series-winner" }>["rounds"];
@@ -41,6 +43,7 @@ function PlayOffSeries({
   onGameEnd,
   onPlayAgain,
   onClose,
+  onFirstPick,
 }: PlayOffSeriesProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null);
@@ -98,6 +101,7 @@ function PlayOffSeries({
 
   const handlePickWinner = (picked: string) => {
     if (showWinner) return;
+    onFirstPick?.();
     setSelectedTeam(picked);
     setShowWinner(true);
     picksRef.current[currentIndex] = picked;
@@ -108,7 +112,7 @@ function PlayOffSeries({
       question_id: currentSeries.match_id,
       answer: picked,
       correct: isCorrect,
-      elapsed_ms: Date.now() - roundStartRef.current,
+      elapsed_ms: onFirstPick ? undefined : Date.now() - roundStartRef.current,
     });
     if (currentIndex === seriesList.length - 1) guessLog.flush();
     if (isCorrect) {

@@ -47,7 +47,7 @@ test.describe('in a Dutch browser', () => {
       const res = await route.fetch();
       await route.fulfill({ response: res, json: raise(await res.json().catch(() => ({}))) });
     });
-    for (const [path, waitFor] of [['/', '#leaderboard .lb-card'], ['/profile', 'section.ps-hero']]) {
+    for (const [path, waitFor] of [['/', '#account .profile-card'], ['/profile', 'section.ps-hero']]) {
       await audit.goto(path, { waitFor });
       await page.waitForTimeout(1500); // numbers that count up
       if (path === '/') await L(page, 'common.navUserChip').click().then(() => page.waitForTimeout(500));

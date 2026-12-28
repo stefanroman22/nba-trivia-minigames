@@ -141,19 +141,19 @@ test('[MP-NET-01] a 1v1 player\'s connection drops for a few seconds mid-round w
     await L(joiner.page, 'multiplayer.endedExit').click();
     await both(pair, (p) => waitState(p, 'idle'));
     await both(pair, async (p) => {
-      await p.audit.goto('/', { waitFor: '#leaderboard .lb-row' });
-      await L(p.page, 'guest.leaderboardViewAll').scrollIntoViewIfNeeded();
-      await L(p.page, 'guest.leaderboardViewAll').click();
+      await p.audit.goto('/leaderboard', { waitFor: '.lb-page [data-player-id]' });
+      const viewAll = L(p.page, 'guest.leaderboardViewAll'); // only with more than ten players
+      if (await viewAll.count()) { await viewAll.scrollIntoViewIfNeeded(); await viewAll.click(); }
       const list = L(p.page, 'multiplayer.leaderboardList');
       await expect(list).toBeVisible();
       // Both players from this player's list; one outside the top 100 is only in their own "You" bar.
       for (const [i, q] of [host, joiner].entries()) {
-        const row = L(p.page, 'multiplayer.leaderboardRows').filter({ hasText: `#${q.user.id}` });
+        const row = L(p.page, 'multiplayer.leaderboardRows').and(p.page.locator(`[data-player-id="${q.user.id}"]`));
         const shown = (await row.count()) ? row : q === p ? L(p.page, 'multiplayer.leaderboardSelf') : null;
-        if (!shown) { p.audit.metrics.push({ kind: 'note', label: `${q.username} is outside the top 100: read from their own board only`, value: after[i], unit: 'pts', route: '/' }); continue; }
-        expect(Number((await text(shown.locator('.lbf-pts'))).replace(/\D/g, '')), `${p.label}'s leaderboard shows ${q.username}'s total`).toBe(after[i]);
+        if (!shown) { p.audit.metrics.push({ kind: 'note', label: `${q.username} is outside the top 100: read from their own board only`, value: after[i], unit: 'pts', route: '/leaderboard' }); continue; }
+        expect(Number((await text(shown.locator('.lb-pts'))).replace(/\D/g, '')), `${p.label}'s leaderboard shows ${q.username}'s total`).toBe(after[i]);
       }
-      await sleep(500); // the modal's entrance, for a readable shot
+      await sleep(500); // the list's opening, for a readable shot
       await p.audit.shot('leaderboard');
       expect(await points(p), `${p.label}: nothing was added a second time`).toBe(after[p === host ? 0 : 1]);
       await p.page.goto(SW.path); // back on the game page, where releasePair() checks for a clean idle card

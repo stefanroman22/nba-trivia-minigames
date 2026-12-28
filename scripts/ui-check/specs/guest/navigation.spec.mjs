@@ -1,6 +1,6 @@
 // Guest navigation: top nav / drawer, footer, game rail and chips, landing grid.
 import { test, expect, L } from '../../lib/fixtures.mjs';
-import { drawerMode, chipsMode, openDrawer, playableGames, gameById, railTarget, explainDisabled, recordFrames, slideLeftSummary, valleys, searchLatency, LOCAL_LOAD } from '../../lib/guest.mjs';
+import { drawerMode, chipsMode, openDrawer, playableGames, gameById, railTarget, explainDisabled, recordFrames, slideLeftSummary, valleys, searchLatency, apiBase, LOCAL_LOAD } from '../../lib/guest.mjs';
 import { visibleGames } from '../../lib/games-catalog.mjs';
 
 /** Wait until #games-grid has been scrolled into the upper part of the viewport (the scroll is smooth). */
@@ -27,23 +27,25 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
       await L(page, 'common.navGames').click();
       await expectGamesInView(page);
     });
-    await test.step('Leaderboard opens the leaderboard modal', async () => {
-      await L(page, 'common.navLeaderboard').click();
-      await expect(modalTitle(page)).toHaveText('Leaderboard');
-      await page.keyboard.press('Escape');
-      await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
-    });
     await test.step('Feedback opens the feedback modal', async () => {
       await L(page, 'common.navFeedback').click();
       await expect(modalTitle(page)).toHaveText('Feedback');
       await page.keyboard.press('Escape');
       await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
     });
-    await test.step('Log in opens the login modal', async () => {
+    await test.step('Sign In opens the login modal and is as tall as the hero buttons', async () => {
+      const [bar, hero] = await Promise.all([L(page, 'common.navLogin').boundingBox(), L(page, 'guest.heroPlayToday').boundingBox()]);
+      if (Math.abs(bar.height - hero.height) > 1) audit.violation('button-size', { selector: 'nav Sign In', measured: `${bar.height}px`, expected: `${hero.height}px, as the hero's buttons` });
       await L(page, 'common.navLogin').click();
       await expect(modalTitle(page)).toHaveText('Log in');
       await page.keyboard.press('Escape');
       await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
+    });
+    await test.step('Leaderboard opens its page and marks the link', async () => {
+      await L(page, 'common.navLeaderboard').click();
+      await expect(page).toHaveURL(/\/leaderboard$/);
+      await expect(L(page, 'guest.leaderboardPage')).toBeVisible();
+      await expect(L(page, 'common.navLeaderboard')).toHaveAttribute('aria-current', 'page');
     });
     await test.step('from a game page, Games routes home to the grid; the brand goes home', async () => {
       await audit.goto(first.path, { waitFor: '.stage-col .idle' });
@@ -66,15 +68,17 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
       await page.keyboard.press('Escape');
       await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
     });
-    await test.step('the drawer opens and closes with an animation, and the bar stays put', async () => {
-      const bar = () => page.evaluate(() => ['.nav3', '.nav3-left > button', '.nav3-left .nav3-brand', '.nav3-logo', '.nav3-mobile-right'].map((s) => {
-        const r = document.querySelector(s).getBoundingClientRect();
-        return `${s} ${[r.x, r.y, r.width, r.height].map((n) => Math.round(n * 10) / 10).join(',')}`;
-      }));
-      const closed = await bar();
+    await test.step('the menu slides in over the header and out again, a dialog that keeps the focus', async () => {
       await audit.motion(async () => { await L(page, 'common.navMenuButton').click(); await expect(L(page, 'common.drawer')).toBeVisible(); }, { watch: ['#nav-drawer'] });
-      const moved = (await bar()).filter((b, i) => b !== closed[i]);
-      if (moved.length) audit.violation('bar-moved', { selector: '.nav3', measured: `with the menu open: ${moved.join('; ')}`, expected: `as with it closed: ${closed.join('; ')}` });
+      await page.waitForTimeout(400);
+      const over = await page.evaluate(() => {
+        const r = document.querySelector('#nav-drawer').getBoundingClientRect();
+        const burger = document.querySelector('.nav3-left > button').getBoundingClientRect();
+        const top = document.elementFromPoint(burger.x + burger.width / 2, burger.y + burger.height / 2);
+        return { x: r.x, y: r.y, w: r.width, h: r.height, vw: innerWidth, vh: innerHeight, covers: !!top?.closest('#nav-drawer'), locked: getComputedStyle(document.body).overflow };
+      });
+      if (over.x !== 0 || over.y !== 0 || Math.abs(over.h - over.vh) > 1 || over.w >= over.vw || !over.covers) audit.violation('drawer-box', { selector: '#nav-drawer', measured: JSON.stringify(over), expected: 'from the top-left corner, full height, over the header, narrower than the screen' });
+      if (over.locked !== 'hidden') audit.violation('scroll-lock', { selector: 'body', measured: `overflow ${over.locked} with the menu open`, expected: 'hidden' });
       const frames = await recordFrames(page, '#nav-drawer', async () => { await L(page, 'common.drawerClose').click(); }, { tail: 600 });
       const exit = slideLeftSummary(frames);
       if (exit.intermediate < 1 && !exit.blind) audit.violation('snap', { selector: '#nav-drawer', measured: `closed with no part-way frame among ${exit.frames} sampled`, expected: 'a slide out to the left' });
@@ -82,26 +86,23 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
       await openDrawer(page);
       await expect(L(page, 'common.drawerClose')).toBeFocused();
       await page.keyboard.press('Shift+Tab');
+      await expect(L(page, 'common.drawerBrand')).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
       await expect(L(page, 'common.drawerLogin')).toBeFocused();
       await page.keyboard.press('Tab');
-      await expect(L(page, 'common.drawerClose')).toBeFocused();
+      await expect(L(page, 'common.drawerBrand')).toBeFocused();
       await page.keyboard.press('Escape');
       await expect(L(page, 'common.drawer')).toHaveCount(0);
       await expect(L(page, 'common.navMenuButton')).toBeFocused();
+      await openDrawer(page);
+      await L(page, 'common.drawerBackdrop').click({ position: { x: vp.width - 40, y: 300 } });
+      await expect(L(page, 'common.drawer')).toHaveCount(0);
     });
     await test.step('drawer Games scrolls to the grid and closes the drawer', async () => {
       await openDrawer(page);
       await L(page, 'common.drawerGames').click();
       await expect(L(page, 'common.drawer')).toHaveCount(0);
       await expectGamesInView(page);
-    });
-    await test.step('drawer Leaderboard opens the modal and closes the drawer', async () => {
-      await openDrawer(page);
-      await L(page, 'common.drawerLeaderboard').click();
-      await expect(L(page, 'common.drawer')).toHaveCount(0);
-      await expect(modalTitle(page)).toHaveText('Leaderboard');
-      await page.keyboard.press('Escape');
-      await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
     });
     await test.step('drawer Feedback opens the modal and closes the drawer', async () => {
       await openDrawer(page);
@@ -120,13 +121,12 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
       await page.keyboard.press('Escape');
       await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
     });
-    await test.step('with the drawer open, Sign up opens the login modal and closes it', async () => {
+    await test.step('drawer Leaderboard opens its page and closes the drawer', async () => {
       await openDrawer(page);
-      await L(page, 'common.navSignup').click();
+      await L(page, 'common.drawerLeaderboard').click();
       await expect(L(page, 'common.drawer')).toHaveCount(0);
-      await expect(modalTitle(page)).toHaveText('Sign up');
-      await page.keyboard.press('Escape');
-      await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
+      await expect(page).toHaveURL(/\/leaderboard$/);
+      await expect(L(page, 'guest.leaderboardPage')).toBeVisible();
     });
     await test.step('from a game page, drawer Games routes home and the drawer closes', async () => {
       await audit.goto(first.path, { waitFor: '.stage-col .idle' });
@@ -136,14 +136,92 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
       await expect(page).toHaveURL(/\/#games-grid$/);
       await expectGamesInView(page);
     });
-    await test.step('with the drawer open, the brand in the bar goes home and closes it', async () => {
+    await test.step('the brand in the drawer goes home and closes it', async () => {
       await audit.goto('/privacy', { waitFor: 'main article h1' });
       await openDrawer(page);
-      await L(page, 'common.navBrand').click();
+      await L(page, 'common.drawerBrand').click();
       await expect(L(page, 'common.drawer')).toHaveCount(0);
       await expect(page).toHaveURL(/\/$/);
     });
   }
+  await audit.console({ allow: LOCAL_LOAD });
+  await audit.done();
+});
+
+test('[G-NAV-05] the hero opens every game on /all-games; the game under the hero plays and changes in place', async ({ page, audit, vp }) => {
+  test.setTimeout(120_000);
+  await audit.goto('/', { waitFor: '#games-grid .gtile' });
+  await test.step('a dealt board: nothing is locked before the first pick, everything after it', async () => {
+    await L(page, 'guest.quickPlay').scrollIntoViewIfNeeded();
+    await expect(L(page, 'guest.quickPlayPicks')).toHaveCount(2, { timeout: 20_000 });
+    await page.waitForTimeout(700);
+    const y = await page.evaluate(() => scrollY);
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => scrollY), 'the board that dealt itself scrolls nothing').toBe(y);
+    const locked = page.locator('#quick-play .is-locked');
+    await expect(locked).toHaveCount(0);
+    await audit.layout({ scope: '#quick-play' });
+    await audit.shot('quick-play');
+    await L(page, 'guest.quickPlayPicks').first().click();
+    await expect(locked).not.toHaveCount(0);
+    await page.locator('#quick-play .exit-link').click();
+    await expect(page.locator('#quick-play .idle')).toBeVisible();
+    await expect(locked).toHaveCount(0);
+  });
+  await test.step('another game opens in place', async () => {
+    const other = gameById('name-logo');
+    const box = page.locator(chipsMode(vp) ? '#quick-play .rail-chip' : '#quick-play .rail-item', { hasText: other.name });
+    await box.click();
+    await expect(page.locator('#quick-play .idle-name')).toHaveText(other.name);
+    await expect(page).toHaveURL(/\/$/);
+    await expect(L(page, 'guest.quickPlayLink')).toHaveAttribute('href', other.path);
+  });
+  await test.step('See all games opens /all-games with every game', async () => {
+    await L(page, 'guest.heroBrowse').scrollIntoViewIfNeeded();
+    await L(page, 'guest.heroBrowse').click();
+    await expect(page).toHaveURL(/\/all-games$/);
+    await expect(L(page, 'guest.allGamesTiles').first()).toBeVisible();
+    const hrefs = await L(page, 'guest.allGamesTiles').evaluateAll((els) => els.map((e) => e.getAttribute('href')));
+    for (const g of playableGames()) expect(hrefs, g.name).toContain(g.path);
+    await page.getByRole('textbox', { name: 'Search games' }).fill('wordle');
+    await expect(L(page, 'guest.allGamesTiles')).toHaveCount(1);
+  });
+  await audit.console({ allow: LOCAL_LOAD });
+  await audit.done();
+});
+
+test('[G-LB-01] @sizes a guest\'s /leaderboard: ten players, View all and back, one row open at a time, Friends asks to log in', async ({ page, audit }) => {
+  test.setTimeout(90_000);
+  await audit.goto('/leaderboard', { waitFor: '.lb-page [data-player-id]' });
+  const players = L(page, 'guest.leaderboardPlayers'), all = L(page, 'guest.leaderboardViewAll');
+  await page.waitForTimeout(900);
+  const total = await page.evaluate(async (u) => (await (await fetch(u)).json()).top_100_users.length, `${apiBase()}/get-users/?scope=global`);
+  await expect(players).toHaveCount(Math.min(10, total));
+  const places = await players.evaluateAll((els) => els.map((e) => +e.dataset.place).sort((a, b) => a - b));
+  expect(places).toEqual(places.map((_, i) => i + 1));
+  await audit.layout();
+  await audit.shot('leaderboard');
+  if (total > 10) {
+    await all.scrollIntoViewIfNeeded();
+    await all.click();
+    await expect(players).toHaveCount(total);
+    await page.waitForTimeout(700);
+    await audit.layout();
+    await all.scrollIntoViewIfNeeded();
+    await all.click();
+    await expect(players).toHaveCount(10);
+  } else await expect(all).toHaveCount(0);
+  const open = page.locator('.lb-page [aria-expanded="true"]');
+  if (total > 1) {
+    await players.nth(0).click();
+    await expect(open).toHaveCount(1);
+    await players.nth(1).click();
+    await expect(open).toHaveCount(1);
+  }
+  await L(page, 'guest.leaderboardTabs').filter({ hasText: 'Friends' }).click();
+  await expect(players).toHaveCount(0);
+  await page.locator('.lb-page .lb-empty button').click();
+  await expect(modalTitle(page)).toHaveText('Log in');
   await audit.console({ allow: LOCAL_LOAD });
   await audit.done();
 });
