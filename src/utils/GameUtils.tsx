@@ -273,7 +273,7 @@ export const games: Game[] = [
     intro: "The classic word game for hoops fans.",
     rules: [
       { n: "1", t: "Green = right letter & spot, yellow = wrong spot, gray = not in name." },
-      { n: "2", t: "You have 5 attempts to solve it." },
+      { n: "2", t: "You have 5 attempts. After the third miss you get a clue: his team and years." },
       { n: "3", t: `First-try solve scores a ${WORDLE_MAX}-point jackpot.` },
     ],
     instruction: `
@@ -282,6 +282,7 @@ export const games: Game[] = [
         <ul class="list-disc pl-5 text-sm text-left">
           <li><strong>Color Clues:</strong> Green (correct spot), Yellow (wrong spot), Gray (wrong letter).</li>
           <li><strong>Challenge:</strong> You have <strong>5 attempts</strong> to solve the puzzle.</li>
+          <li><strong>Clue:</strong> After your third miss you see the player's team and years.</li>
           <li><strong>Jackpot:</strong> Guess correctly on the first try to win <strong>${WORDLE_MAX} points</strong>!</li>
           <li> For each wrong attempt you get a ${WORDLE_SOLO_PER_GUESS} points deduction.</li>
         </ul>

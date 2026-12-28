@@ -53,6 +53,7 @@ export function WordleReview({ review }: { review: Of<"wordle"> }) {
         <div className="ar-wordle-answer">
           <span className="ar-cap">The answer</span>
           <Line guess={review.solution} solution={review.solution} isSubmitted />
+          {review.name && <span className="font-display">{review.name}</span>}
         </div>
       </div>
     </>
