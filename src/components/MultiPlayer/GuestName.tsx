@@ -6,7 +6,6 @@ import { GUEST_NAME_RULES, isGuestName } from "../../utils/guestIdentity";
 import { fadeIn } from "../../motion/variants";
 import SwapText from "../motion/SwapText";
 import PlayerName from "./PlayerName";
-import "../../styles/GuestName.css";
 
 const NAME_MAX = 20;
 
@@ -74,9 +73,8 @@ function NameForm({ name, refused = null, onDone }: { name: string; refused?: st
 }
 
 /** Who a visitor without an account plays as, in one line: "Playing as Guest4821", with a pencil for who wants another
- *  name. `locked`: a search is on or a room is opening, so the name can't change. `quiet`: no "Log in" at
- *  its end (home has its own sign-up card). */
-export function GuestNameField({ locked, quiet = false }: { locked: boolean; quiet?: boolean }) {
+ *  name. `locked`: a search is on or a room is opening, so the name can't change. */
+export function GuestNameField({ locked }: { locked: boolean }) {
   const { guest, guestNameProblem } = useMultiplayer();
   const { open } = useModal();
   const [editing, setEditing] = useState(false);
@@ -100,7 +98,7 @@ export function GuestNameField({ locked, quiet = false }: { locked: boolean; qui
         <span>Playing as <strong className="gn-name"><PlayerName name={name} /></strong></span>
         {!locked && <EditName buttonRef={pencilRef} onClick={() => setEditing(true)} />}
       </span>
-      {!quiet && <button type="button" className="gn-login" onClick={() => open("login")}>Log in</button>}
+      <button type="button" className="gn-login" onClick={() => open("login")}>Log in</button>
     </motion.div>
   );
 }

@@ -37,7 +37,7 @@ export default function MultiplayerPanel({
   soloInProgress: boolean;
 }) {
   const { open } = useModal();
-  const { mp, self, guest, guestRefused, findAnyMatch, joinFriendRoom } = useMultiplayer();
+  const { mp, self, guest, guestNameProblem, guestRefused, findAnyMatch, joinFriendRoom } = useMultiplayer();
   const [friendMode, setFriendMode] = useState(false);
   const [friendEntering, setFriendEntering] = useState(false);
   const onFriendMode = useCallback((m: "menu" | "enter") => setFriendEntering(m === "enter"), []);
@@ -89,7 +89,9 @@ export default function MultiplayerPanel({
   const cardView = inLobby ? (collapsed ? "slim" : "lobby") : friendMode && friendEntering && !online ? "enter" : null;
   // Starting a 1v1, what holds it back and what it answers: shared with the home page (MatchPitch).
   const match = useQuickMatch(game, soloInProgress);
-  const { busy, hint, message, showHint, searchNotice } = match;
+  const { busy, hint, showHint, searchNotice } = match;
+  // A refused guest name is explained at the name (GuestNameField).
+  const message = match.message === guestNameProblem ? null : match.message;
   // Only a message that answers the player is brought into view (MP-17): a blocked press, a search that just
   // ended, or anything while the open room or the code entry is on screen. A notice never does so during a solo
   // run, nor does the late "+N pts" of a match that was left.

@@ -252,3 +252,37 @@
 @media (pointer: coarse) and (max-width: 639px) and (max-height: 620px) {
   .fp-body--lobby > .fp-meta { margin-bottom: 3px; }
 }
+
+/* ---- Playing without an account: one line above the two ways to play (GuestName.tsx) ---- */
+.gn { display: flex; align-items: center; gap: 12px; min-height: 30px; margin-bottom: 10px; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.gn-as { flex: 1; min-width: 0; display: flex; align-items: center; }
+.gn-as > .gn-edit { flex: none; }
+.gn-name { color: var(--text); font-weight: 700; overflow-wrap: anywhere; }
+.gn > .gn-seat { flex: 1; min-width: 0; }
+.gn-login { position: relative; flex: none; padding: 0; border: 0; background: none; color: var(--brand); font: inherit; font-weight: 600; cursor: pointer; }
+.gn-login:active { text-decoration: underline; }
+/* The pencil, and the name being changed: in the line above and in the guest's own seat in the lobby. */
+.gn-edit { position: relative; display: inline-flex; vertical-align: -2px; margin-left: 6px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.gn-edit:active { color: var(--brand); }
+.fp-seat-col:has(.gn-seat) { flex: 1; }
+.gn-seat { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.gn-seat-input {
+  flex: 1; min-width: 0; width: 0; height: 28px; padding: 0 8px;
+  border: 1px solid var(--line2); border-radius: 8px;
+  background: var(--surface); color: var(--text);
+  font: inherit; font-size: 13px; font-weight: 700;
+}
+.gn-seat-input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+.gn-save { position: relative; flex: none; padding: 0; border: 0; background: none; color: var(--brand); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.gn-seat-err { flex-basis: 100%; text-align: left; }
+@media (hover: hover) {
+  .gn-login:hover { text-decoration: underline; }
+  .gn-edit:hover { color: var(--brand); }
+  .gn-save:hover { text-decoration: underline; }
+}
+@media (pointer: coarse) {
+  .gn-seat-input { font-size: 16px; }  /* below 16px iOS zooms in on focus */
+  .gn-login::after { content: ""; position: absolute; inset: -12px -8px; }
+  .gn-edit::after { content: ""; position: absolute; inset: -16px; }
+  .gn-save::after { content: ""; position: absolute; inset: -12px -8px; }
+}
