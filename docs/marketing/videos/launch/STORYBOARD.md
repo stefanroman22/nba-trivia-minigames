@@ -1,14 +1,19 @@
 ---
 format: 1080x1920
-duration: 36s
+duration: 42s
 message: "Swish Quest is live: free NBA trivia games, alone or against a friend"
 arc: Cards -> Starting 5 -> Playoffs -> Daily -> Three ways to play -> Match -> Room -> Ranking -> Live
 audience: NBA fans scrolling on a phone
 ---
 
-Status: version 6, every frame and the logo stills approved by the owner on 2026-12-28. First video rendered with HyperFrames that day
-(40.6 s, no sound yet), reviewed by a second agent, waiting for the owner. Its scenes start up to 2 s later than below, so every
-headline can be read. In the logo animation the ball forms on the left instead of the right, so its path matches the logo's stripes.
+Status: every frame approved by the owner on 2026-12-28. Video 1 (40.6 s) was not smooth enough for him. Video 2 follows his
+feedback of that evening and waits for him. The frames below are the approved plan; video 2 differs from them here:
+- Frames 1 to 3: one scroll down through eight games, Tic-Tac-Toe first and Starting 5 last, then a zoom into that card. The headline
+  "Can you name all five?" is gone, because the zoom goes straight into the game.
+- Frames 4 to 6: about one second for each question. Frame 7: every letter is typed, then turned one by one.
+- Frame 10: X and O are drawn, names are typed. Frame 14: You climb from 122 to 6, past the others.
+  Kevin Durant takes Draymond Green's cell (Warriors, NBA Champion: 2017 and 2018), a shorter name that fits bigger.
+- Everything is flat, 60 frames a second, no sound yet.
 Post it only once online play without an account is live: frames 8 to 12 need it next to "No sign-up to play".
 Starting 5 lineup: Raptors 122-105 Nets, 2019-01-11, game 0021800624, starters checked against the box score on
 basketball-reference.com. Many lineups in the pool have wrong positions: check any other one the same way before it is used.

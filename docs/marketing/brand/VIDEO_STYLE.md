@@ -19,34 +19,43 @@ A cloud session without his PC asks to connect it, or installs the public guide 
 7. Feedback that helps any video goes in `owner-video-rules`; feedback about Swish Quest goes here.
 
 ## Format
-- 1080 by 1920, 30 frames a second, 15 to 30 seconds.
+- 1080 by 1920, 60 frames a second, 15 to 30 seconds. The launch video is longer because it shows every way to play.
 - Headline and the part of the screen that matters stay between 168 and 1330 px from the top: the apps cover the rest.
 - Frame 0 is the cover: a question already on screen, never black, never only the logo.
 
 ## Look (values from `docs/STYLE_GUIDE.md`, loaded with `brand.css`)
-- Ground: `--bg` with the site's orange glow from the top and its dot pattern.
+- What comes from the site: fonts, colours and game art. Parts are made for the video, simpler and bigger; do not copy the
+  site's layout or details (owner, 2026-12-28).
+- Everything flat: no glow, shade or blur around buttons, cards or marks (owner, 2026-12-28).
+- Ground: `--bg` with a soft orange tint at the top. No dot pattern.
 - Headline: Russo One, 104px, left, top at 186px, at most two lines, no full stop at the end. One part of it in `--brand`.
-- Screens: the app's own parts in the app's style, rebuilt bigger for a phone video. The layout may change when the video gets
-  better; what the game does may not (owner, 2026-12-28).
+- What a game does on screen stays true to the game.
 - Orange is the only accent. Green only for a right answer, red only for a wrong one.
 - End card: logo centred on its round part (the stripes on its left pull it off centre), "Swish Quest is live", a big "Free",
   under it smaller "No sign-up to play", the address on an orange button. "Free" never gets a screen of its own (owner, 2026-12-28). The logo appears nowhere else except inside the app.
 
-## Motion (proposal, checked with the first video)
-- Parts arrive on a long soft landing, 0.45 to 0.7 seconds, one after another, 40 to 80 milliseconds apart.
-- Camera moves ease in and out, 0.5 to 0.8 seconds. Nothing bounces except a right answer.
-- Headlines come in word by word and then stand still.
-- Every scene grows out of something on screen: a square, a tile or a button becomes the next scene. No slideshow cuts.
+## Motion (rebuilt after the owner found video 1 not smooth, 2026-12-28)
+- Every move starts softly and lands softly, 0.7 to 1.1 seconds. Never start at full speed (no `expo.out` or `power4.out`).
+- Move, turn and scale only. Text never changes size or line breaks while or after its card moves. A number that changes gets a
+  fixed width.
+- Marks are drawn stroke by stroke and names are typed letter by letter. Nothing pops in.
+- Scenes change by a camera move: zoom into a card, slide sideways, slide down. An object may travel into the next scene.
+- Someone reads a question in about one second, then the answer comes. No empty waiting after a result.
+- Headlines rise word by word out of their line, stand still, and leave the same way.
+- Check the render frame by frame for jumps: a frame that changes far more than its neighbours is a fault. A `clip-path` with equal
+  sides is the usual cause (the browser shortens it, so GSAP cannot blend it): give all four sides a different value.
 
 ## Content
 - Length, text amount, posting times and platform rules: `docs/marketing/social/POSTING_GUIDE.md`.
-- Game cards appear in the order in which the video shows the games (owner, 2026-12-28).
+- The intro scrolls down through the games: Tic-Tac-Toe, Series Winner, some others, and last the game that is played first. That
+  card is zoomed into and becomes the game (owner, 2026-12-28; replaces "in the order of the video").
 - Never say how many games there are. Show a few big cards one by one and hint that there is more to find (owner, 2026-12-28).
 - Make the viewer want to play: a question, a clock running down, a winner, a friend to beat, a ranking.
 - Tic-Tac-Toe against someone is drawn with X and O on a real grid: you orange X, the other blue O, the player's name under it.
 - Online play has three ways: a random opponent, a friend, your own room. Show a room with 3 players and never name the limit
   (owner, 2026-12-28).
-- Rankings: friends first and on the left, then the global top 10 with "You" in the middle of it (owner, 2026-12-28).
+- Rankings: friends first and on the left, then the global one: "You" starts at 122, passes the others and
+  stops at 6, and the next scene follows after a very short moment (owner, 2026-12-28).
 - Players in a demo match or ranking are invented names with initials, never real accounts.
 - A video is posted only when everything it shows works on the live site.
 - Questions and answers come from the game data and are checked.
