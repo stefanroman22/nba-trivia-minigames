@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-27T21:47:24.439Z",
+  "updatedAt": "2026-12-28T01:06:36.817Z",
   "divisions": {
     "checks": [
       {
@@ -1179,6 +1179,25 @@
     ],
     "team": [
       {
+        "id": "team-20261228T0106Z",
+        "division": "team",
+        "name": "team-run",
+        "startedAt": "2026-12-28T01:06:19.000Z",
+        "finishedAt": "2026-12-28T01:06:36.000Z",
+        "status": "skipped",
+        "summary": "Skipped: the team pipeline is paused (owner, 2026-12-25). Nothing picked, nothing shipped.",
+        "counts": {
+          "shipped": 0,
+          "held": 0,
+          "failed": 0,
+          "leftTodo": null
+        },
+        "items": [],
+        "needsOwner": 21,
+        "url": null,
+        "notes": []
+      },
+      {
         "id": "team-20261227T0906Z",
         "division": "team",
         "name": "team-run",
@@ -2177,25 +2196,6 @@
             "ref": "t-20261220-check-bug-g-a11y-01-g-a11y-01-runs-axe"
           }
         ],
-        "needsOwner": 32,
-        "url": null,
-        "notes": []
-      },
-      {
-        "id": "team-20261220T0106Z",
-        "division": "team",
-        "name": "team-run",
-        "startedAt": "2026-12-20T01:06:25.000Z",
-        "finishedAt": "2026-12-20T01:06:25.000Z",
-        "status": "skipped",
-        "summary": "Nothing to do.",
-        "counts": {
-          "shipped": 0,
-          "held": 0,
-          "failed": 0,
-          "leftTodo": 0
-        },
-        "items": [],
         "needsOwner": 32,
         "url": null,
         "notes": []
