@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-28T12:12:13.592Z",
+  "updatedAt": "2026-12-28T12:12:15.583Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1253,6 +1253,25 @@
       "model": "",
       "createdAt": "2026-12-27T09:01:24.414Z",
       "updatedAt": "2026-12-27T09:01:24.414Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261228-check-bug-ac-profile-01-the-smoke-runs",
+      "title": "[check-bug] AC-PROFILE-01: The smoke runs dev's UI specs against main's app, so a UI change not yet promoted …",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "pipeline",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "check-bug fp:4227684fe648 cb:AC-PROFILE-01; checker:ui run:20261228-1141",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-28T12:12:15.583Z",
+      "updatedAt": "2026-12-28T12:12:15.583Z",
       "doneAt": ""
     },
     {
