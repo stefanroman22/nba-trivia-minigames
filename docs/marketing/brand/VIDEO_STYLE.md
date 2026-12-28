@@ -12,6 +12,7 @@ A cloud session without his PC asks to connect it, or installs the public guide 
 1. Read both folders and this page.
 2. Agree with the owner what appears in the video.
 3. Show a still of every frame, made from the real app. He approves each one.
+   A separate agent first checks every fact in the frames, demo questions too (owner, 2026-12-28).
 4. Animate only after every frame is approved.
 5. A second agent reviews the video against the guide and this page before he sees it.
 6. He approves the video. Publishing needs his separate yes.
@@ -38,6 +39,8 @@ A cloud session without his PC asks to connect it, or installs the public guide 
 - Every scene grows out of something on screen: a square, a tile or a button becomes the next scene. No slideshow cuts.
 
 ## Content
+- Length, text amount, posting times and platform rules: `docs/marketing/social/POSTING_GUIDE.md`.
+- Game cards appear in the order in which the video shows the games (owner, 2026-12-28).
 - Never say how many games there are. Show a few big cards one by one and hint that there is more to find (owner, 2026-12-28).
 - Make the viewer want to play: a question, a clock running down, a winner, a friend to beat, a ranking.
 - Tic-Tac-Toe against someone is drawn with X and O on a real grid: you orange X, the other blue O, the player's name under it.

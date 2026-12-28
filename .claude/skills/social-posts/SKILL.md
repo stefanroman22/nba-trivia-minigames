@@ -5,6 +5,9 @@ description: Make, check and queue one week of Swish Quest social posts (TikTok,
 
 # Social posts
 
+**Read first:** `docs/marketing/social/POSTING_GUIDE.md` (length, text, times and rules per platform). A separate agent checks every fact
+in a post before Stefan sees it (owner, 2026-12-28).
+
 **Videos (owner, 2026-12-28).** Every video follows `docs/marketing/brand/VIDEO_STYLE.md` and its steps: the owner approves a
 still of every frame before anything is animated. The quick quiz clips of `scripts/marketing/social/` are on hold until the
 launch video is approved: do not make a week of them.

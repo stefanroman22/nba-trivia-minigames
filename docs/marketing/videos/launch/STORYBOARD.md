@@ -6,19 +6,21 @@ arc: Cards -> Starting 5 -> Playoffs -> Daily -> Three ways to play -> Match -> 
 audience: NBA fans scrolling on a phone
 ---
 
-Status: version 4, waiting for the owner's approval of every frame. Not animated.
+Status: version 5, waiting for the owner's approval of every frame. Not animated.
 Post it only once online play without an account is live: frames 8 to 12 need it next to "No sign-up to play".
 Starting 5 lineup: Raptors 122-105 Nets, 2019-01-11, game 0021800624, starters checked against the box score on
 basketball-reference.com. Many lineups in the pool have wrong positions: check any other one the same way before it is used.
+Fact check 2026-12-28: every NBA fact holds. Games in a friend room give no points, so the ranking is its own scene and not the
+result of the match.
 
 ## Frame 1: First card (0-1.2s)
 - status: built
-- scene: One big game card lands, already with the question. The next one is on its way in.
+- scene: The Starting 5 card lands big, already with the question. Series Winner is on its way in.
 - reads: "Think you know the NBA?"
 
 ## Frame 2: More to find (1.2-3.4s)
 - status: built
-- scene: Cards land one by one, fast, Tic-Tac-Toe among them. The last ones stay blurred and run off the screen.
+- scene: Cards land one by one, fast, in the order of the video: Starting 5, Series Winner, Wordle, Tic-Tac-Toe. The last ones stay blurred.
 - reads: "And there's more to find"
 
 ## Frame 3: Starting 5 comes forward (3.4-4.4s)
@@ -73,8 +75,8 @@ basketball-reference.com. Many lineups in the pool have wrong positions: check a
 
 ## Frame 13: Friends ranking (27-29.4s)
 - status: built
-- scene: The rows drop in one by one, then you slide up past Mika to first.
-- reads: "Climb past your friends"
+- scene: A new scene, not the result of the match: points count up and you slide past Mika to first.
+- reads: "Score points. Pass your friends"
 
 ## Frame 14: Global top 10 (29.4-32.4s)
 - status: built
