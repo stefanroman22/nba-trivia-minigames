@@ -463,10 +463,10 @@
     "key": "282dce38b560",
     "card": "t-20261227-ui-check-rule-list-icons-check-cross",
     "status": "To Do",
-    "decision": "create",
-    "run": "20261227-0700",
-    "at": "2026-12-27T09:01:21.871Z",
-    "id": "UIC-20261227-0700-001"
+    "decision": "skip:open",
+    "run": "20261228-1141",
+    "at": "2026-12-28T12:12:12.805Z",
+    "id": "UIC-20261228-1141-001"
   },
   "check-bug|env|modal-fade-software-render": {
     "key": "13e6bb458d76",
@@ -475,5 +475,21 @@
     "decision": "create",
     "run": "20261227-0700",
     "at": "2026-12-27T09:01:23.897Z"
+  },
+  "check-bug|env|dev-specs-on-main-app": {
+    "key": "4227684fe648",
+    "card": "t-20261228-check-bug-ac-profile-01-the-smoke-runs",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261228-1141",
+    "at": "2026-12-28T12:12:14.840Z"
+  },
+  "check-bug|spec|rank-up-window-main": {
+    "key": "4b0d1fe0539d",
+    "card": "t-20261226-check-bug-gm-starting-five-perfect-gm",
+    "status": "To Do",
+    "decision": "skip:open",
+    "run": "20261228-1141",
+    "at": "2026-12-28T12:12:14.840Z"
   }
 }
