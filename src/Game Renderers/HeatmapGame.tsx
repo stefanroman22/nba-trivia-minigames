@@ -17,6 +17,7 @@ import { BACKEND_ORIGIN } from "../configurations/backend";
 import { apiFetch } from "../utils/Api";
 import { playerMatches } from "../utils/criteria";
 import { matchAnswer, normalizeAnswer } from "../utils/answerMatch";
+import { FEEDBACK } from "../constants/messages";
 import { fetchWholePool } from "../utils/pool";
 import type { HeatmapBoard, OnGameEnd, PlayerIndexEntry, Criterion } from "../types/types";
 import "../styles/HeatmapGame.css";
@@ -191,7 +192,7 @@ export default function HeatmapGame({ gameInfo, onGameEnd, onPlayAgain, onClose 
       failsRef.current[id] = (failsRef.current[id] || 0) + 1;
       guessLogRef.current.push({ question_id: `${board.qid}:${id}`, answer: normalized, correct: false, elapsed_ms: elapsed });
       if (failsRef.current[id] >= 2) setHintFor(id);
-      flashPopup("Not an NBA player we know", "var(--bad)");
+      flashPopup(FEEDBACK.notFound, "var(--bad)");
       return;
     }
 

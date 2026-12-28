@@ -12,7 +12,10 @@ The rates live in `settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]`, keyed by 
 `scope` strings below. Counters are stored in Django's cache; see the CACHES block
 in settings.py for why that must not be LocMemCache in production.
 """
-from rest_framework.throttling import UserRateThrottle
+import hashlib
+
+from rest_framework.exceptions import ParseError
+from rest_framework.throttling import SimpleRateThrottle, UserRateThrottle
 
 
 class LoginRateThrottle(UserRateThrottle):
@@ -79,11 +82,75 @@ class FeedbackRateThrottle(UserRateThrottle):
     scope = "feedback-submit"
 
 
+def _guest_device_ident(request):
+    """The bucket name of the device a guest's daily play comes from: a hash of the id the once-per-day gate
+    uses, since it is client-chosen text and a cache key must stay short and plain. None for a signed-in
+    player, when no id is sent, or when none can be read (a body that is not a JSON object)."""
+    from trivia.wordle_daily import resolve_device_id
+
+    if request.user and request.user.is_authenticated:
+        return None
+    try:
+        device_id = resolve_device_id(request)
+        return hashlib.sha256(device_id.encode("utf-8")).hexdigest()[:32] if device_id else None
+    except ParseError:
+        # DRF reads a malformed body as empty from the second access on, so swallowing this would let
+        # the view record a play for it instead of answering 400. allow_request counts it, then raises.
+        raise
+    except Exception:
+        return None
+
+
+class _GuestIpCeiling(SimpleRateThrottle):
+    """Requests from one address by guests who send a device id, under the given scope's rate. Used by
+    WordlePlayRateThrottle; not applied to a view on its own."""
+
+    def __init__(self, scope):
+        self.scope = scope
+        super().__init__()
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
+
+
 class WordlePlayRateThrottle(UserRateThrottle):
     """Daily-Wordle play attempts. The real gate is the once-per-day check in
     trivia.wordle_daily; this just bounds a script hammering the endpoint to
-    probe device ids or race the once-per-day insert."""
+    probe device ids or race the once-per-day insert.
+
+    A signed-in player is keyed by account. A guest is keyed by device id, so players behind one
+    address (a school, a mobile carrier) don't use up each other's allowance (C-17), or by IP when
+    no id is sent or the body is malformed. The client picks its device id, so guests who send one
+    also share a per-IP ceiling (`<scope>-guest-ip`). It is checked first, and a request it refuses
+    never reaches the device bucket: rotating ids neither gets past it nor fills the cache with
+    counters. That is why it lives in here: DRF runs every class in `throttle_classes`, even after
+    a refusal."""
     scope = "wordle-play"
+    _refused_by = None  # the ceiling, when it is what refused this request
+
+    def allow_request(self, request, view):
+        try:
+            device = _guest_device_ident(request)
+        except ParseError:
+            # The body now reads as empty, so this counts against the IP: 429 once that is full, else the 400.
+            if not super().allow_request(request, view):
+                return False
+            raise
+        if device is not None:
+            ceiling = _GuestIpCeiling(f"{self.scope}-guest-ip")
+            if not ceiling.allow_request(request, view):
+                self._refused_by = ceiling
+                return False
+        return super().allow_request(request, view)
+
+    def get_cache_key(self, request, view):
+        device = _guest_device_ident(request)
+        if device is None:
+            return super().get_cache_key(request, view)
+        return self.cache_format % {"scope": self.scope, "ident": f"device-{device}"}
+
+    def wait(self):
+        return self._refused_by.wait() if self._refused_by else super().wait()
 
 
 class ContextoPlayRateThrottle(WordlePlayRateThrottle):

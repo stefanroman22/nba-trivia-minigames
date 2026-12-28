@@ -1648,3 +1648,21 @@ Decision: `restore()` registers the drop with `transaction.on_commit`, before it
 skip it. The ban path (`remove()`) keeps its direct drop.
 Alternatives: move both sides now (touches the ban and account-deletion paths; left as a follow-up).
 Consequences: tests that unban and read a board need `captureOnCommitCallbacks(execute=True)`.
+
+## 2026-12-25 — Design: guest daily-play throttle and where the repeat-guess rule lives (t-20261207-small-follow-ups-from-the-2026-12-07)
+Context: guests behind one address share the 20/hour daily-play bucket; the device id that could separate them is
+chosen by the client. The owner's "Yes apply for all games" makes a repeated guess free in Starting Five, Wordle and
+NBA Grid, and the card wants node tests on that rule.
+Decision 1, the throttle: one class, two counters. A guest with a device id is checked against a per-address ceiling
+(120/hour per game, new scopes `wordle-play-guest-ip` and `contexto-play-guest-ip`) and then against the device's own
+bucket (20/hour, unchanged); the device counter is written only when the ceiling passed. Alternative: a second
+throttle class beside the first on the view. Rejected because every class is asked on every request, so rotated ids
+would each leave a counter in the cache even when refused. 120 and not 300 or more because each slot is a cache key an
+anonymous caller can create, and the database cache tier keeps 300 entries by default.
+Decision 2, the repeat rule: `src/utils/repeatGuess.ts` holds what counts as the same guess for the three games;
+Starting Five's order of outcomes is `judgeGuess` in `src/utils/startingFive.ts`. Alternative: inline sets in each
+renderer, as Career Path, Who Are Ya, Contexto and Fan Favorites do. Rejected because a renderer cannot be loaded by
+a node test; those four are left as they are (out of scope).
+Consequences: a device that hammers the endpoint uses up its address's ceiling (120 requests where 20 did it before);
+the cache size on the database tier is reported as a follow-up, not changed here; the card is held for the owner.
+Design: `docs/team/designs/2026-12-25-small-follow-ups-from-the.md`.
