@@ -12,6 +12,11 @@ export interface InstructionsPayload {
   onPlay?: () => void;
 }
 
+/** Which tab the login modal opens on. Omitted = Log in. */
+export interface LoginPayload {
+  mode: "login" | "signup";
+}
+
 /** Which board the leaderboard modal opens on. Omitted = global. */
 export interface LeaderboardPayload {
   scope: LeaderboardScope;
@@ -54,7 +59,7 @@ export interface ConfirmLogoutPayload {
 }
 
 // Per-kind payloads.
-export type ModalPayload = InstructionsPayload | LeaderboardPayload | FeedbackPayload | GamePickerPayload | MultiplayerInfoPayload | ReportQuestionPayload | ConfirmLogoutPayload | undefined;
+export type ModalPayload = InstructionsPayload | LoginPayload | LeaderboardPayload | FeedbackPayload | GamePickerPayload | MultiplayerInfoPayload | ReportQuestionPayload | ConfirmLogoutPayload | undefined;
 
 interface ModalContextValue {
   kind: ModalKind | null;

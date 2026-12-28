@@ -22,6 +22,9 @@ appends what a later run can reuse (a false positive and why, a selector that wo
 - Breakpoints: nav desktop links vs hamburger at 900px (so phone-* and tablet-768 get the drawer, tablet-1280 and
   desktop get links); rail vs chips at 820px (tablet-768 gets chips).
 - The template wrapper is `#root > div` (framer `motion.div.w-full.h-full` from `src/app/template.tsx`).
+- The drawer is a disclosure under the bar, not a dialog (`role="group"`): the hamburger is its X (`common.navMenuButton` closed,
+  `common.drawerClose` open, the same button), and the bar's brand, Sign up and avatar stay in use. It moves by transform only, so
+  sample its position (`slideLeftSummary`), not its opacity.
 - A modal opened from the mobile drawer has no surviving trigger (the drawer unmounts), so focus-return is tested
   with triggers that stay mounted: nav Log in (desktop) or the guest panel CTA (<=900px), `.site-footer-feedback`,
   `.lb-viewall`, the game page `(i)` buttons. The `/` page is the only one with the guest panel.
