@@ -36,7 +36,7 @@ export default function MultiplayerPanel({
   soloInProgress: boolean;
 }) {
   const { open } = useModal();
-  const { mp, self, guest, guestRefused, findMatch, findAnyMatch, joinFriendRoom, leaveMatch } = useMultiplayer();
+  const { mp, self, guest, guestNameProblem, guestRefused, findMatch, findAnyMatch, joinFriendRoom, leaveMatch } = useMultiplayer();
   const [friendMode, setFriendMode] = useState(false);
   const [friendEntering, setFriendEntering] = useState(false);
   const onFriendMode = useCallback((m: "menu" | "enter") => setFriendEntering(m === "enter"), []);
@@ -116,7 +116,7 @@ export default function MultiplayerPanel({
   // An error stays in the card: once a solo run has started it is old news, also when that run ends.
   if (soloInProgress && searchNotice) setSearchNotice(null);
   const hint = hintShown && busy;
-  const message = hint ? (matchOver ? LEAVE_MATCH_FIRST : GAME_IN_PROGRESS) : !online && mp.notice ? mp.notice.text : null;
+  const message = hint ? (matchOver ? LEAVE_MATCH_FIRST : GAME_IN_PROGRESS) : !online && mp.notice && mp.notice.text !== guestNameProblem ? mp.notice.text : null;
   // Only a message that answers the player is brought into view (MP-17): a blocked press, a search that just
   // ended, or anything while the open room or the code entry is on screen. A notice never does so during a solo
   // run, nor does the late "+N pts" of a match that was left.

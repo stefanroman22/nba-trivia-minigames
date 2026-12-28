@@ -304,6 +304,22 @@ test('[MP-ROOM-06] invite link: the host sends it, the friend who opens it is se
   await expect(invite).toHaveText(/Link copied/);
   const link = await host.page.evaluate(() => window.__uicInvite);
   expect(link).toBe(`${new URL(host.page.url()).origin}${SW.path}?room=${code}`);
+  // The collapsed room (below 1200px) has both ways to invite, each saying what it copied.
+  if (await L(host.page, 'multiplayer.collapse').isVisible().catch(() => false)) {
+    await L(host.page, 'multiplayer.collapse').click();
+    const mini = L(host.page, 'multiplayer.mini');
+    await expect(mini).toBeVisible();
+    await host.page.evaluate(() => { window.__uicInvite = ''; });
+    await mini.locator('.fp-invite').click();
+    await expect(mini.locator('.fp-invite')).toHaveText(/Link copied/);
+    expect(await host.page.evaluate(() => window.__uicInvite)).toBe(link);
+    await mini.locator('.fp-mini-copy').click();
+    await expect(mini.locator('.fp-mini-copy')).toHaveText(/Code copied/);
+    await host.audit.layout({ scope: 'aside.game-aside' });
+    await host.audit.shot('collapsed-copied');
+    await L(host.page, 'multiplayer.expand').click();
+    await expect(L(host.page, 'multiplayer.lobbyCode')).toBeVisible();
+  }
 
   const open = () => joiner.audit.goto(link.replace(new URL(link).origin, ''), { waitFor: 'aside.game-aside' });
   await open();
