@@ -54,8 +54,7 @@ def build_all_players():
 
 
 def build_wordle():
-    # The daily game's words: clean 5-letter surnames of known players, de-duplicated
-    # case-insensitively (trivia/wordle_daily.py).
+    # The daily game's words (trivia/wordle_daily.py).
     return candidate_words()
 
 

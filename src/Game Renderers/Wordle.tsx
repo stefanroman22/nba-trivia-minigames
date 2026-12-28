@@ -13,13 +13,15 @@ import type { OnGameEnd } from '../types/types';
 import { WORDLE_MAX_GUESSES as MAX_GUESSES, wordlePoints } from '../utils/gameScoring';
 import { clearDailyBoard, updateDailyGuesses } from '../utils/dailyResume';
 import { wordTried } from '../utils/repeatGuess';
+import { fetchWordleClue, type WordleClue } from '../utils/wordleDaily';
 
-const WORD_LENGTH = 5;
+/** The server gives the clue from this many misses on (backend/trivia/wordle_daily.py CLUE_AFTER_MISSES). */
+const CLUE_AFTER_MISSES = 3;
 // Row reveal timing — keep in sync with Wordle.css `--reveal-step` / `--flip-dur`.
 const REVEAL_STEP_MS = 300;
 const FLIP_MS = 550;
-/** The last tile of a submitted row finishes flipping at this point. */
-const ROW_LANDED_MS = (WORD_LENGTH - 1) * REVEAL_STEP_MS + FLIP_MS; // 1750
+/** The last tile of a submitted row of `length` letters finishes flipping at this point (5: 1750, 6: 2050). */
+const rowLandedMs = (length: number) => (length - 1) * REVEAL_STEP_MS + FLIP_MS;
 const LOADER_MS = 500; // short beat: the row reveal already did the waiting
 
 const KEY_ROWS = [
@@ -78,7 +80,7 @@ function restorableGuesses(saved: string[] | undefined, solution: string): strin
   const out: string[] = [];
   for (const raw of saved ?? []) {
     const word = String(raw).toUpperCase();
-    if (!/^[A-Z]{5}$/.test(word) || word === solution || out.length >= MAX_GUESSES - 1) break;
+    if (!/^[A-Z]+$/.test(word) || word.length !== solution.length || word === solution || out.length >= MAX_GUESSES - 1) break;
     out.push(word);
   }
   return out;
@@ -89,6 +91,8 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
   const [solution, setSolution] = useState(() => String(gameInfo?.[0] ?? '').toUpperCase());
   // Rows restored from a saved board: drawn settled (graded, no flip); only later guesses flip.
   const [restored] = useState(() => (day ? restorableGuesses(resumeGuesses, solution) : []));
+  // The boxes show how long the name is.
+  const wordLength = solution.length;
   const [guesses, setGuesses] = useState<Array<string | null>>(() =>
     Array.from({ length: MAX_GUESSES }, (_, i) => restored[i] ?? null));
   const [currentGuess, setCurrentGuess] = useState('');
@@ -123,15 +127,39 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
     feedbackTimerRef.current = hideAfterMs ? setTimeout(() => setFeedback(null), hideAfterMs) : null;
   }, []);
 
+  // The clue (after the third miss) and the full name (at the end) are asked for when they are due, never
+  // before. The request runs while the row flips; the answer shows once the last tile has turned.
+  const [clue, setClue] = useState<WordleClue>({});
+  const clueRef = useRef<WordleClue>({});
+  const clueTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  const askClue = useCallback(async (played: string[], landedMs: number) => {
+    const due = performance.now() + landedMs;
+    const answer = await fetchWordleClue(solution, played);
+    if (!answer) return; // offline: the next guess asks again
+    clueRef.current = { ...clueRef.current, ...answer };
+    const timer = setTimeout(() => {
+      clueTimersRef.current.delete(timer);
+      setClue(clueRef.current);
+    }, Math.max(0, due - performance.now()));
+    clueTimersRef.current.add(timer);
+  }, [solution]);
+
+  // A resumed board that is already past the third miss gets its clue back at once.
+  useEffect(() => {
+    if (restored.length >= CLUE_AFTER_MISSES) void askClue(restored, 0);
+  }, [restored, askClue]);
+
   // Unmount (Close game before the end lands): no stale timer fires for an abandoned game, and a
   // result already decided is handed over once. endTimerRef always holds whichever end step is still pending.
+  const clueTimers = clueTimersRef.current;
   useEffect(() => () => {
     if (endTimerRef.current) clearTimeout(endTimerRef.current);
     if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
     if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    clueTimers.forEach(clearTimeout);
     flushPendingEnd();
     guessLog.flush();
-  }, [guessLog]);
+  }, [guessLog, clueTimers]);
 
   // Ends in place (Rule 7.3): the tile board stays. The keyboard stays up until the
   // last row has finished flipping, then gives way to a short loader and the
@@ -142,11 +170,11 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
     // A finished daily board is never resumable: its save goes now, before the reveal timers.
     if (day) clearDailyBoard("wordle");
     guessLog.flush();
-    const end = () => onGameEnd(points, { inPlace: true, review: { game: "wordle", solution, guesses: played, won } });
+    const end = () => onGameEnd(points, { inPlace: true, review: { game: "wordle", solution, name: clueRef.current.name, guesses: played, won } });
     // Solo only (the shell passes onClose; an online match does not): online, leaving
     // the match or the host's restart must not submit a round that is gone.
     pendingEndRef.current = onClose ? end : null;
-    const sayCorrect = () => { if (won) setFeedback({ text: FEEDBACK.correct(points), color: "var(--good)" }); };
+    const sayCorrect = () => { if (won) showFeedback({ text: FEEDBACK.correct(points), color: "var(--good)" }); };
     if (reduce) sayCorrect();
     endTimerRef.current = setTimeout(() => {
       if (!reduce) sayCorrect();
@@ -158,8 +186,8 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
         setFeedback(null);
         setBottomPhase("score");
       }, LOADER_MS);
-    }, ROW_LANDED_MS);
-  }, [onGameEnd, onClose, solution, guessLog, day, reduce]);
+    }, rowLandedMs(solution.length));
+  }, [onGameEnd, onClose, solution, guessLog, day, reduce, showFeedback]);
 
   // Initialize solution (guarded against empty payloads)
   useEffect(() => {
@@ -175,7 +203,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
 
   const submitGuess = useCallback(() => {
     if (lockedRef.current) return;
-    if (currentGuess.length !== WORD_LENGTH) return;
+    if (!wordLength || currentGuess.length !== wordLength) return;
 
     const firstNullIndex = guesses.findIndex((g) => g === null);
     if (firstNullIndex === -1) return;
@@ -209,6 +237,8 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
     const played = nextGuesses.filter((g): g is string => g !== null);
     // Solo daily run: the board is saved after every guess, so a reload picks it up (endGame clears it).
     if (day) updateDailyGuesses("wordle", day, played);
+    // Wrong guesses so far decide the clue; a solve or the last row also brings the name.
+    if (solved || played.length >= CLUE_AFTER_MISSES) void askClue(played, reduce ? 0 : rowLandedMs(wordLength));
     if (solved) {
       const points = wordlePoints(firstNullIndex, !!multiplayer);
       endGame(points, true, played);
@@ -218,7 +248,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
     }
 
     setCurrentGuess('');
-  }, [currentGuess, guesses, solution, endGame, guessLog, multiplayer, day, showFeedback]);
+  }, [currentGuess, guesses, solution, endGame, guessLog, multiplayer, day, showFeedback, askClue, reduce, wordLength]);
 
   // Central key handler — drives both the on-screen keyboard and physical keys.
   const handleKey = useCallback((key: string) => {
@@ -228,9 +258,9 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
     } else if (key === "DEL") {
       setCurrentGuess((g) => g.slice(0, -1));
     } else if (/^[A-Z]$/.test(key)) {
-      setCurrentGuess((g) => (g.length < WORD_LENGTH ? g + key : g));
+      setCurrentGuess((g) => (g.length < wordLength ? g + key : g));
     }
-  }, [submitGuess]);
+  }, [submitGuess, wordLength]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -276,6 +306,15 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
         ? `Guess ${lastRow + 1} of ${MAX_GUESSES}. ${describeGuess(guesses[lastRow] as string, solution)}`
         : "";
 
+  // One line above the tiles, there from the start so nothing moves: the promise, the clue, then who it was.
+  const clueText = endState
+    ? clue.name ?? ""
+    : clue.clue
+      ? `Clue: ${clue.clue}`
+      : MAX_GUESSES - guessesLeft <= CLUE_AFTER_MISSES
+        ? `Clue after ${CLUE_AFTER_MISSES} misses`
+        : "";
+
   return (
     <GameFrame>
       <GameFrame.Status
@@ -288,6 +327,9 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
       />
 
       <GameFrame.Board>
+      <p className={`wordle-clue${endState || clue.clue ? " is-given" : ""}`} role="status">
+        <SwapText>{clueText}</SwapText>
+      </p>
       <div className="wordle-board">
         {guesses.map((guess, index) => {
           const isActive = index === activeRow;
@@ -374,7 +416,7 @@ function computeLetterStatuses(
   guesses.forEach((guess, idx) => {
     if (!submitted[idx] || !guess) return;
     const grade = gradeGuess(guess, solution);
-    for (let i = 0; i < WORD_LENGTH; i++) {
+    for (let i = 0; i < solution.length; i++) {
       const ch = guess[i];
       if (!ch) continue;
       if (!out[ch] || RANK[grade[i]] > RANK[out[ch].grade]) out[ch] = { grade: grade[i], tile: i };
@@ -386,12 +428,12 @@ function computeLetterStatuses(
 /** One tile row; also the answer review's board (components/review). `settled`: a row restored already
  *  graded (a resumed daily board), drawn in its final colours with no flip (Rule 5.1). */
 export function Line({ guess, solution, isSubmitted, settled = false }: { guess: string; solution: string; isSubmitted: boolean; settled?: boolean }) {
-  const status = isSubmitted && guess.length === WORD_LENGTH ? gradeGuess(guess, solution) : Array(WORD_LENGTH).fill('');
+  const status = isSubmitted ? gradeGuess(guess, solution) : Array(solution.length).fill('');
 
   const graded = !!status[0];
 
   const tiles = [];
-  for (let i = 0; i < WORD_LENGTH; i++) {
+  for (let i = 0; i < solution.length; i++) {
     const char = guess[i] || '';
     const className = `tile font-display ${status[i]}${char && !isSubmitted ? ' filled' : ''}`.trim();
     tiles.push(
@@ -409,7 +451,7 @@ export function Line({ guess, solution, isSubmitted, settled = false }: { guess:
   // A graded row is read as words (its colours mean nothing to a screen reader); the text is
   // visually hidden and out of the row's flex flow, so the tiles do not move.
   return (
-    <div className={`line${settled ? " is-settled" : ""}`}>
+    <div className={`line${settled ? " is-settled" : ""}`} style={{ '--letters': solution.length } as CSSProperties}>
       {tiles}
       {graded && <span className="sr-only">{describeGuess(guess, solution)}</span>}
     </div>

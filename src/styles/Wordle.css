@@ -11,6 +11,12 @@
   --flip-dur: 0.55s;            /* one tile's full flip */
 }
 
+/* The clue's line above the tiles. Always one line high, so nothing moves when the clue or the name comes (Rule 6.2). */
+.wordle-clue { min-height: 1.4em; font-size: 14px; line-height: 1.4; text-align: center; color: var(--muted); }
+.wordle-clue.is-given { color: var(--text); font-weight: 700; }
+/* The longest clue (a team left and rejoined) still fits one line at 320px. */
+@media (max-width: 350px) { .wordle-clue { font-size: 12.5px; min-height: 17.5px; } }
+
 .wordle-board {
   display: flex;
   flex-direction: column;
@@ -23,8 +29,11 @@
 }
 
 .tile {
-  width: clamp(36px, 5.7dvh, 54px);
-  height: clamp(36px, 5.7dvh, 54px);
+  /* Never wider than the frame: the row (--letters boxes, set in Wordle.tsx) shares a narrow phone's width. 97px is the
+     page and stage padding beside the frame (62) and the most the gaps take (5 x 7). */
+  --tile: min(clamp(36px, 5.7dvh, 54px), calc((100vw - 97px) / var(--letters, 5)));
+  width: var(--tile);
+  height: var(--tile);
   border: 2px solid var(--line2);
   border-radius: 10px;
   display: flex;
@@ -174,12 +183,14 @@
 }
 /* A phone held sideways: the keyboard stays under the tiles (owner, 2026-12-25), so both get lower and share the screen.
    The keys are 36px; the five tile rows take the height that is left: 126px is the top bar (64), the status row (24) and
-   its gap (8), the gaps between the tiles (12), above (6) and inside (8) the keyboard, and 4px of air. */
+   its gap (8), the gaps between the tiles (12), above (6) and inside (8) the keyboard, and 4px of air; the clue's line
+   takes 22px more (18 and a gap of 4). */
 @media (max-height: 480px) and (min-width: 560px) {
   .gf-board:has(.wk) { --wk-key-h: 36px; gap: 6px; }
+  .wordle-clue { margin-bottom: -2px; font-size: 13px; }
   .gf-board:has(.wk) .wordle-board, .gf-board:has(.wk) .line { gap: 3px; }
   .gf-board:has(.wk) .tile {
-    --tile: clamp(22px, calc((100dvh - 126px - 3 * var(--wk-key-h)) / 5), 36px);
+    --tile: clamp(22px, calc((100dvh - 148px - 3 * var(--wk-key-h)) / 5), 36px);
     width: var(--tile); height: var(--tile); border-radius: 7px; font-size: calc(var(--tile) * 0.6);
   }
   .wk, .wk-stack { max-width: none; }

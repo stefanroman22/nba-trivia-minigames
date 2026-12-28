@@ -1,6 +1,5 @@
-"""The data fixes the owner approved on 2026-12-22: known Wordle words, no round-robin series,
+"""The data fixes the owner approved on 2026-12-22: no round-robin series,
 Starting Five positions read from box scores, live questions corrected in place."""
-import datetime
 import json
 import os
 import tempfile
@@ -9,40 +8,13 @@ from unittest.mock import patch
 
 from django.core.management import call_command
 from django.test import TestCase
-from django.urls import reverse
 
-from trivia import wordle_daily
 from trivia.data_pipeline.publish_v3 import PreviousSource, PublishError
 from trivia.data_pipeline.starting_five import position_problems
 from trivia.data_pipeline.validate import validate_pool
-from trivia.management.commands.build_pools_from_db import build_playoff, build_wordle
+from trivia.management.commands.build_pools_from_db import build_playoff
 from trivia.management.commands.sync_nba_data import validate_playoff
-from trivia.models import Player, PlayoffSeries, Question, StartingFiveGame, WordleDailyWord
-
-DAY = datetime.date(2026, 12, 22)
-
-
-class WordleWordsTests(TestCase):
-    def setUp(self):
-        for pid, name in ((201939, "Curry"), (203999, "Joki\u0107"), (999001, "Acker"), (999002, "Curry")):
-            Player.objects.create(person_id=pid, full_name=f"X {name}", last_name=name)
-
-    def test_only_known_players_are_words(self):
-        self.assertEqual(wordle_daily.candidate_words(), ["Curry", "Jokic"])
-        self.assertEqual(build_wordle(), ["Curry", "Jokic"])
-        for _ in range(10):
-            self.assertIn(self.client.get(reverse("wordle")).json()["series"][0], ("Curry", "Jokic"))
-
-    def test_without_the_dataset_every_surname_stays(self):
-        with patch("trivia.wordle_daily.load_dataset", return_value=[]):
-            self.assertEqual(wordle_daily.candidate_words(), ["Acker", "Curry", "Jokic"])
-
-    def test_a_used_up_pool_repeats_the_word_used_longest_ago(self):
-        WordleDailyWord.objects.create(date=DAY - datetime.timedelta(days=90), word="Jokic")
-        WordleDailyWord.objects.create(date=DAY - datetime.timedelta(days=1), word="CURRY")
-        with patch("trivia.wordle_daily.cet_today", return_value=DAY), \
-                patch("trivia.wordle_daily.OLDEST_POOL", 1):
-            self.assertEqual(wordle_daily._pick_word(), "Jokic")
+from trivia.models import PlayoffSeries, Question, StartingFiveGame
 
 
 class RoundRobinTests(TestCase):

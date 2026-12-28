@@ -189,7 +189,7 @@ def get_starting_five(request):
 
 def get_wordle(request):
     try:
-        # The same words the daily game draws from (fame gate, trivia/wordle_daily.py).
+        # The same words the daily game draws from.
         words = wordle_daily.candidate_words()
         if words:
             return JsonResponse({'series': [random.choice(words)]}, status=200)
@@ -253,6 +253,18 @@ def wordle_daily_play(request):
 
     wordle_daily.record_play(user, device_id, day, 'wordle')
     return JsonResponse({'series': [daily_word.word], 'day': day.isoformat(), 'next_reset_at': next_reset})
+
+
+@api_view(["POST"])
+@authentication_classes([])  # a lookup in a committed file: nothing is stored or read about the player
+@permission_classes([AllowAny])
+def wordle_clue(request):
+    """Body { word, guesses }: the clue after three misses, the player's name once the game is over
+    (trivia.wordle_daily.clue_for). Solo and online alike: online each player asks for his own board."""
+    data = request.data if isinstance(request.data, dict) else {}
+    guesses = data.get("guesses")
+    guesses = [str(g).upper() for g in guesses[:wordle_daily.MAX_GUESSES]] if isinstance(guesses, list) else []
+    return JsonResponse(wordle_daily.clue_for(str(data.get("word") or "").upper(), guesses))
 
 
 @api_view(["GET"])
