@@ -102,8 +102,9 @@ export function wordleShareText({ guesses, solution, won, day }: WordleShareInpu
 }
 
 export interface ContextoShareInput {
-  /** Every guess row of the run; only the ranks are read (to size the closeness bar), never the names. */
-  rows: Array<{ rank: number }>;
+  /** Every row of the run; only the ranks are read (to size the closeness bar), never the names. A hinted row is
+   *  counted apart and does not fill the bar. */
+  rows: Array<{ rank: number; hint?: boolean }>;
   won: boolean;
   /** Size of the ranked pool, the scale the bar is drawn against. */
   poolSize: number;
@@ -126,10 +127,12 @@ function closenessBar(rows: Array<{ rank: number }>, won: boolean, poolSize: num
 }
 
 export function contextoShareText({ rows, won, poolSize, day }: ContextoShareInput): string {
-  const n = rows.length;
-  const count = `${n} ${n === 1 ? "guess" : "guesses"}`;
+  const own = rows.filter((r) => !r.hint);
+  const n = own.length;
+  const hints = rows.length - n;
+  const count = `${n} ${n === 1 ? "guess" : "guesses"}${hints ? `, ${hints} ${hints === 1 ? "hint" : "hints"}` : ""}`;
   // A loss has the same header as a win: the bar, never full on a loss, carries the result.
-  return [`${headOf("contexto")} ${day}`, `${count} ${closenessBar(rows, won, poolSize)}`, "", shareUrl("contexto")].join("\n");
+  return [`${headOf("contexto")} ${day}`, `${count} ${closenessBar(own, won, poolSize)}`, "", shareUrl("contexto")].join("\n");
 }
 
 // ---- Family builders (every visible game but the daily two) ----

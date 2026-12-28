@@ -5,7 +5,7 @@
 // part of lint). No images or JSX, so Node can read it (scripts/difficulty/lib/ts-imports.mjs).
 import type { Game } from "../types/types";
 import {
-  CAREER_PATH_COST, CAREER_PATH_MAX, CAREER_PATH_MIN, CONTEXTO_COST, CONTEXTO_FREE_GUESSES, CONTEXTO_MAX, CONTEXTO_MIN,
+  CAREER_PATH_COST, CAREER_PATH_MAX, CAREER_PATH_MIN, CONTEXTO_COST, CONTEXTO_FREE_GUESSES, CONTEXTO_HINT_COST, CONTEXTO_MAX, CONTEXTO_MIN,
   FAN_FAVORITES_MAX, TTT_CELLS, TTT_ONLINE, TTT_POINTS, WHO_ARE_YA_COST, WHO_ARE_YA_MAX,
   WORDLE_ONLINE_PER_GUESS, WORDLE_SOLO_PER_GUESS, tttScore, wordlePoints,
 } from "./gameScoring";
@@ -105,7 +105,7 @@ export const GAME_CONTEXT: Record<string, GameContext> = {
   },
   bingo: { question: "One card of 16 facts", source: "Cards written by hand.", difficulty: HIDDEN },
   contexto: {
-    points: `${CONTEXTO_MAX}, minus ${CONTEXTO_COST} per guess after the first ${CONTEXTO_FREE_GUESSES}, at least ${CONTEXTO_MIN}`,
+    points: `${CONTEXTO_MAX}, minus ${CONTEXTO_COST} per guess after the first ${CONTEXTO_FREE_GUESSES} and ${CONTEXTO_HINT_COST} per hint, at least ${CONTEXTO_MIN}`,
     daily: true,
     question: "One secret player, found by closeness",
     source: "Question bank, one player a day.",

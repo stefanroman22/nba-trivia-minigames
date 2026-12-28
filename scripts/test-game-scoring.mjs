@@ -78,4 +78,8 @@ test("contexto: 350 through ten guesses, minus 10 per guess after, floor 100", (
   assert.equal(contextoScore(11), 340);
   assert.equal(contextoScore(40), 100);
   assert.equal(contextoScore(100), 100);
+  // each hint takes 30 more, never below the floor
+  assert.equal(contextoScore(16, 1), 260);
+  assert.equal(contextoScore(21, 2), 180);
+  assert.equal(contextoScore(40, 3), 100);
 });

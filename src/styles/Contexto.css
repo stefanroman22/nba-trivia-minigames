@@ -10,15 +10,19 @@
 .gf:has(.cx-list) { --cx-end: 100px; }
 @media (pointer: coarse) { .gf:has(.cx-list) { --cx-end: 106px; } }
 .gf:has(.cx-list) .endseq { min-height: var(--cx-end); }
-/* Give up sits at the foot of the slot, midway between the answer row and Close game. */
+/* Give up sits at the foot of the slot, midway between the answer row and Close game; the daily's hint stands left of it,
+   both equally wide, so a changing hint label moves nothing. */
 .cx-controls {
   width: 100%;
   height: var(--cx-end);
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  justify-content: center;
+  align-content: space-between;
 }
+.cx-controls > .gf-inputrow { flex: 0 0 100%; }
+.cx-controls > .cx-hint, .cx-hint + .cx-giveup { flex: 0 0 min(140px, 50% - 4px); }
 
 /* Unplayable-round state, inside GameFrame.Board (same as Who Are Ya's .waya-state) */
 .cx-state {
@@ -157,6 +161,16 @@
 .cx-giveup:active:not(:disabled) { color: var(--bad); border-color: var(--bad); }
 .cx-giveup:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .cx-giveup:disabled { opacity: 0.45; cursor: default; }
+
+/* The hint: quiet while it counts down, accent once it can be pressed. */
+.cx-hint { padding: 0 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cx-hint:not([aria-disabled="true"]) { color: var(--brand); border-color: var(--brand); }
+.cx-hint[aria-disabled="true"] { opacity: 0.7; cursor: default; }
+@media (hover: hover) { .cx-hint.cx-hint:hover:not([aria-disabled="true"]) { color: var(--brand2); border-color: var(--brand2); } }
+@media (hover: hover) { .cx-hint.cx-hint[aria-disabled="true"]:hover { color: var(--muted); border-color: var(--line2); } }
+.cx-hint.cx-hint:active:not([aria-disabled="true"]) { color: var(--brand2); border-color: var(--brand2); }
+.cx-hint.cx-hint[aria-disabled="true"]:active { color: var(--muted); border-color: var(--line2); }
+.cx-hint-tag { font-size: 10px; letter-spacing: 0.5px; color: var(--brand); }
 
 /* Sideways phones: the secret card stands beside the list, so both are on screen with the answer row. */
 @media (max-height: 480px) and (min-width: 560px) {

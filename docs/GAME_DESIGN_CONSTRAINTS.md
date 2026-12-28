@@ -542,6 +542,7 @@ Every message comes from `FEEDBACK` in `src/constants/messages.ts`; a game never
 | Right | `correct(points)` → `Correct! +60`; Fan Favorites `fansSaid(count)` → `+34 fans said it!` (a find names its fans, not points) | `var(--good)` |
 | Answer revealed | `was(name)` → `It was X`; `wasThe(team)` → `It was the X` | `var(--bad)` |
 | Wrong, answer still hidden | `notInLineup`, `notOnBoard`, `notHim`, `notAFit` ("Not …") | `var(--bad)` |
+| Hint asked for (LeContexto) | `hint(name, rank)` → `Hint: X #25` | `var(--brand)` |
 | No-op | `alreadyTried` (a wrong answer again), `alreadyFound` (a right one again), `notFound` (nobody we know) | `var(--muted)` |
 
 No full stops, never a bare "Wrong". A new outcome is a new entry in `FEEDBACK`, in the same pattern. The guess that

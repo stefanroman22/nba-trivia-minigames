@@ -29,7 +29,7 @@ const FORMULA = {
   "fan-favorites": { max: S.FAN_FAVORITES_MAX, says: [] },
   "career-path": { max: S.CAREER_PATH_MAX, says: [S.CAREER_PATH_COST, S.CAREER_PATH_MIN] },
   "who-are-ya": { max: S.WHO_ARE_YA_MAX, says: [S.WHO_ARE_YA_COST] },
-  contexto: { max: S.CONTEXTO_MAX, says: [S.CONTEXTO_COST, S.CONTEXTO_MIN] },
+  contexto: { max: S.CONTEXTO_MAX, says: [S.CONTEXTO_COST, S.CONTEXTO_HINT_COST, S.CONTEXTO_MIN] },
   "who-would-win": { max: W.WWW_MAX_POINTS, says: [W.WWW_POINTS_MAJORITY, W.WWW_POINTS_MINORITY] },
 };
 

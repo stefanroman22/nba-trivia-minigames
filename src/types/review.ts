@@ -64,7 +64,7 @@ export type AnswerReview =
   | {
       game: "contexto";
       secret: { person_id: number; full_name: string };
-      rows: { pid: number; name: string; rank: number }[];
+      rows: { pid: number; name: string; rank: number; hint?: boolean }[];
       poolSize: number;
       won: boolean;
     }

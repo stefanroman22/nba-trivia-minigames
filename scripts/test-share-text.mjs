@@ -83,6 +83,12 @@ test("contexto: a win names the guess count, the day, a full bar and the link", 
   );
 });
 
+test("contexto: hints are counted apart from guesses and never fill the bar", () => {
+  const line = (rows, won) => contextoShareText({ rows, won, poolSize: 500, day: DAY }).split("\n")[1];
+  assert.equal(line([{ rank: 1 }, { rank: 12, hint: true }, { rank: 60 }], true), "2 guesses, 1 hint 🟩🟩🟩🟩🟩");
+  assert.equal(line([{ rank: 2, hint: true }, { rank: 3, hint: true }, { rank: 490 }], false), "1 guess, 2 hints ⬛⬛⬛⬛⬛");
+});
+
 test("contexto: a give-up still has the count and a partial bar, never a full one", () => {
   const text = contextoShareText({ rows: [{ rank: 37 }, { rank: 412 }], won: false, poolSize: 500, day: DAY });
   assert.match(text, /2 guesses [🟩⬛]{5}\n/u);

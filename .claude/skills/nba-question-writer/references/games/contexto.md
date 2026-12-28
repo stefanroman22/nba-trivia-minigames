@@ -1,6 +1,6 @@
 # LeContexto (`contexto`)
 
-**Points:** 350, minus 10 per guess after the first 10, at least 100.
+**Points:** 350, minus 10 per guess after the first 10 and 30 per hint, at least 100.
 
 One secret player per day. Every guess shows how close it is (its rank in a similarity ranking of the
 whole playable pool); rank 1 wins. Solo plays today's day.

@@ -5,10 +5,11 @@ import { playContextoDaily, playWordleDaily } from "./wordleDaily";
 import { fetchQuestion } from "./questions";
 import { showErrorAlert } from "./Alerts";
 import {
-  ANSWER_POINTS, ANSWERS_PER_GAME, CAREER_PATH_COST, CAREER_PATH_MAX, CONTEXTO_COST, CONTEXTO_MAX, FAN_FAVORITES_MAX,
+  ANSWER_POINTS, ANSWERS_PER_GAME, CAREER_PATH_COST, CAREER_PATH_MAX, CONTEXTO_COST, CONTEXTO_HINT_COST, CONTEXTO_MAX, FAN_FAVORITES_MAX,
   SERIES_POINTS, SERIES_ROUNDS, TTT_CELLS, TTT_POINTS, WHO_ARE_YA_COST, WHO_ARE_YA_MAX, WORDLE_SOLO_PER_GUESS,
   tttScore, wordlePoints,
 } from "./gameScoring";
+import { HINT_AFTER, HINT_EVERY } from "./contextoHint";
 import { WWW_MAX_POINTS, WWW_POINTS_MAJORITY, WWW_POINTS_MINORITY } from "./whoWouldWinPoints";
 import playoffSeriesBg from "../assets/Games Backrounds/playoff_series.jpg";
 import guessLogoBg from "../assets/Games Backrounds/guess_the_logo.jpg";
@@ -536,7 +537,8 @@ export const games: Game[] = [
     rules: [
       { n: "1", t: "Guess any player. You get a similarity rank (#1 is the answer)." },
       { n: "2", t: "Franchise, era, position, draft and stats drive the similarity." },
-      { n: "3", t: `${CONTEXTO_MAX} points, −${CONTEXTO_COST} per guess past your tenth.` },
+      { n: "3", t: `${CONTEXTO_MAX} points, −${CONTEXTO_COST} per guess past your tenth, −${CONTEXTO_HINT_COST} per hint.` },
+      { n: "4", t: `Stuck on the daily? After ${HINT_AFTER} guesses you can take a hint: a closer player.` },
     ],
     instruction: `
       <div class="space-y-2">
@@ -545,6 +547,7 @@ export const games: Game[] = [
           <li><strong>Goal:</strong> Reach rank #1, the secret player.</li>
           <li><strong>Guesses:</strong> Unlimited; the rank guides you closer.</li>
           <li><strong>Reward:</strong> ${CONTEXTO_MAX} points, −${CONTEXTO_COST} per guess after the tenth.</li>
+          <li><strong>Hint:</strong> In the daily puzzle, after ${HINT_AFTER} guesses, then every ${HINT_EVERY}. It shows a closer player and costs ${CONTEXTO_HINT_COST} points.</li>
         </ul>
         <p class="text-xs italic mt-2">Press 'Play' to begin the challenge!</p>
       </div>
