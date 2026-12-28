@@ -25,9 +25,11 @@ A cloud session without his PC asks to connect it, or installs the public guide 
 ## Look (values from `docs/STYLE_GUIDE.md`, loaded with `brand.css`)
 - Ground: `--bg` with the site's orange glow from the top and its dot pattern.
 - Headline: Russo One, 104px, left, top at 186px, at most two lines, no full stop at the end. One part of it in `--brand`.
-- Screens: the real component from the app, about 980px wide, 44px corners. Never redrawn.
+- Screens: the app's own parts in the app's style, rebuilt bigger for a phone video. The layout may change when the video gets
+  better; what the game does may not (owner, 2026-12-28).
 - Orange is the only accent. Green only for a right answer, red only for a wrong one.
-- End card: logo, "Swish Quest", one line, the address on an orange button. The logo appears nowhere else except inside the app.
+- End card: logo, "Swish Quest is live", "Free. No sign-up to play", the address on an orange button. "Free" never gets a screen of
+  its own (owner, 2026-12-28). The logo appears nowhere else except inside the app.
 
 ## Motion (proposal, checked with the first video)
 - Parts arrive on a long soft landing, 0.45 to 0.7 seconds, one after another, 40 to 80 milliseconds apart.
@@ -36,6 +38,10 @@ A cloud session without his PC asks to connect it, or installs the public guide 
 - Every scene grows out of something on screen: a square, a tile or a button becomes the next scene. No slideshow cuts.
 
 ## Content
+- Never say how many games there are. Show a few big cards one by one and hint that there is more to find (owner, 2026-12-28).
+- Make the viewer want to play: a question, a clock running down, a winner, a friend to beat, a ranking.
+- Players in a demo match or ranking are invented names with initials, never real accounts.
+- A video is posted only when everything it shows works on the live site.
 - Questions and answers come from the game data and are checked.
 - No player photos and no club logos, not even altered ones: names and our own team badges only.
 - No survey numbers from Fan Favorites as if they were a real poll.

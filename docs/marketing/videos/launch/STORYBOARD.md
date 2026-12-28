@@ -1,54 +1,70 @@
 ---
 format: 1080x1920
-duration: 26s
-message: "Swish Quest is live: free NBA trivia games"
-arc: Question -> Answer -> All games -> Three games -> Free -> Live
+duration: 31s
+message: "Swish Quest is live: free NBA trivia games, alone or against a friend"
+arc: Cards -> Tic-Tac-Toe -> Playoffs -> Daily -> Friend -> Match -> Ranking -> Live
 audience: NBA fans scrolling on a phone
 ---
 
-Status: waiting for the owner's approval of every frame. Not animated.
+Status: version 2, waiting for the owner's approval of every frame. Not animated.
+Post it only once online play without an account is live: frames 8 to 10 need it next to "No sign-up to play".
 
-## Frame 1: One square left (0-2.8s)
+## Frame 1: First card (0-1.2s)
 - status: built
-- scene: a Tic-Tac-Toe board with one empty square; the empty square lights up
+- scene: One big game card lands, already with the question. The next one is on its way in.
+- reads: "Think you know the NBA?"
+
+## Frame 2: More to find (1.2-3.6s)
+- status: built
+- scene: Cards land one by one, fast. The last ones stay blurred and run off the screen.
+- reads: "And there's more to find"
+
+## Frame 3: Tic-Tac-Toe comes forward (3.6-4.8s)
+- status: built
+- scene: Its card lifts out of the wall, the rest blurs, and it opens into the game.
+- reads: "Name a player. Take the square"
+
+## Frame 4: One square left (4.8-7.2s)
+- status: built
+- scene: The squares fill in a quick wave, the last one glows.
 - reads: "One square left. Who fits?"
 
-## Frame 2: Typing the answer (2.8-5.4s)
+## Frame 5: Answer (7.2-9.2s)
 - status: built
-- scene: the camera moves to the field, "Derrick R" is typed, the list opens, the name is picked
-- reads: "You know this one"
+- scene: The name is typed and flips into the square.
+- reads: "You knew that one"
 
-## Frame 3: Board cleared (5.4-7.4s)
+## Frame 6: Playoffs (9.2-12s)
 - status: built
-- scene: the name flips into the square, the score counts to 200
-- reads: "Nine for nine"
-
-## Frame 4: All the games (7.4-10.4s)
-- status: built
-- scene: the board shrinks into its tile and the other tiles build up around it
-- reads: "That was one. There are 11"
-
-## Frame 5: Series Winner (10.4-13.4s)
-- status: built
-- scene: its tile grows into the game, a tap on the Cavaliers turns the card green
+- scene: The square grows into the next game. One tap, the card turns green.
 - reads: "2016 Finals. Who won it?"
 
-## Frame 6: Career Path (13.4-17s)
+## Frame 7: Daily Wordle (12-15s)
 - status: built
-- scene: the team cards flip over one by one and slide past; the answer is never given
-- reads: "Whose career is this?"
+- scene: The rows flip letter by letter.
+- reads: "New word. Every day"
 
-## Frame 7: Wordle (17-20s)
+## Frame 8: Challenge a friend (15-17.2s)
 - status: built
-- scene: three rows flip letter by letter, the last one all green
-- reads: "A new name every day"
+- scene: Two player cards slide in from both sides and meet at VS.
+- reads: "Now challenge a friend"
 
-## Frame 8: Home page (20-22.6s)
+## Frame 9: Online match (17.2-21.2s)
 - status: built
-- scene: the home page builds up, the Play button is pressed and grows
-- reads: "Free. No sign-up"
+- scene: Both take squares in turn while the clock runs down. Each needs one more.
+- reads: "Your turn. 4 seconds left"
 
-## Frame 9: Live (22.6-26s)
+## Frame 10: Winner (21.2-23.2s)
 - status: built
-- scene: the orange of the button becomes the address button, the logo lands
-- reads: "Swish Quest is live", "swishquest.com"
+- scene: The row lights up, everything else dims.
+- reads: "Three in a row. You win!"
+
+## Frame 11: Ranking (23.2-27s)
+- status: built
+- scene: The switch slides from Global to Friends, then you move up to first place.
+- reads: "Climb past your friends"
+
+## Frame 12: Live (27-31s)
+- status: built
+- scene: Your orange row becomes the address button, the logo lands.
+- reads: "Swish Quest is live. Free. No sign-up to play. swishquest.com"
