@@ -9,6 +9,10 @@ const { io } = require(path.join(__dirname, "..", "..", "node_modules", "socket.
 const { seriesDifficulty } = require("../src/seriesDifficulty");
 
 const SERIES = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "backend/trivia/data/playoff.json"), "utf8"));
+// Dealt in turn, a third of every level: six rounds of five always hold five of the level asked for.
+const BY_LEVEL = ["easy", "medium", "hard"].map((l) => SERIES.filter((r) => seriesDifficulty(r) === l));
+let dealtSeries = 0;
+const nextSeries = () => { const i = dealtSeries++; const of = BY_LEVEL[i % 3]; return of[Math.floor(i / 3) % of.length]; };
 const PEOPLE = { // token -> account
   rook: { id: "ROOK22", username: "Rook", points: 10, rank: "Rookie" },
   mvp: { id: "MVPX22", username: "Mvp", points: 9000, rank: "MVP" },
@@ -64,7 +68,7 @@ test.before(async () => {
     if (req.url.startsWith("/questions/")) { const q = questions(req.url); return send(q ?? {}, q ? 200 : 404); }
     if (req.url === "/api/check-name/") return send({ ok: true });
     if (req.url === "/trivia/multiplayer-result/") { credits.push(JSON.parse(raw)); return send({ ok: true, results: [] }); }
-    if (req.url === "/trivia/playoff-series/") return send({ series: Array.from({ length: 5 }, () => SERIES[Math.floor(Math.random() * SERIES.length)]) });
+    if (req.url === "/trivia/playoff-series/") return send({ series: Array.from({ length: 5 }, nextSeries) });
     if (req.url.startsWith("/trivia/")) return send({ series: [{ answers: Array(8).fill({}) }, {}, {}, {}, {}] });
     const who = Object.keys(PEOPLE).find((n) => req.headers.authorization === `Bearer ${token(n)}`);
     return send(who ? { user: PEOPLE[who] } : {}, who ? 200 : 401);
