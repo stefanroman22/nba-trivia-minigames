@@ -43,6 +43,7 @@ A cloud session without his PC asks to connect it, or installs the public guide 
 - Tic-Tac-Toe against someone is drawn with X and O on a real grid: you orange X, the other blue O, the player's name under it.
 - Online play has three ways: a random opponent, a friend, your own room. Show a room with 3 players and never name the limit
   (owner, 2026-12-28).
+- Rankings: friends first and on the left, then the global top 10 with "You" in the middle of it (owner, 2026-12-28).
 - Players in a demo match or ranking are invented names with initials, never real accounts.
 - A video is posted only when everything it shows works on the live site.
 - Questions and answers come from the game data and are checked.

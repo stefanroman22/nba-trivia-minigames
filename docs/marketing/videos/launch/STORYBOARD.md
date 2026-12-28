@@ -1,6 +1,6 @@
 ---
 format: 1080x1920
-duration: 34s
+duration: 36s
 message: "Swish Quest is live: free NBA trivia games, alone or against a friend"
 arc: Cards -> Tic-Tac-Toe -> Playoffs -> Daily -> Three ways to play -> Match -> Room -> Ranking -> Live
 audience: NBA fans scrolling on a phone
@@ -69,12 +69,17 @@ Post it only once online play without an account is live: frames 8 to 12 need it
 - scene: The code flips in, then Mika and Jordi drop into their seats.
 - reads: "More friends? Make a room"
 
-## Frame 13: Ranking (27-30s)
+## Frame 13: Friends ranking (27-29.4s)
 - status: built
-- scene: The switch slides from Global to Friends, then you move up to first place.
+- scene: The rows drop in one by one, then you slide up past Mika to first.
 - reads: "Climb past your friends"
 
-## Frame 14: Live (30-34s)
+## Frame 14: Global top 10 (29.4-32.4s)
+- status: built
+- scene: The switch slides to Global. The list rolls up fast from the bottom and stops with you in 6th place, more players fading out below.
+- reads: "Then climb the global top 10"
+
+## Frame 15: Live (32.4-36s)
 - status: built
 - scene: Your orange row becomes the address button, the logo lands in the middle.
 - reads: "Swish Quest is live. Free. No sign-up to play. swishquest.com"
