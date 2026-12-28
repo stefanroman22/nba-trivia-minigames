@@ -6,7 +6,7 @@ arc: Cards -> Starting 5 -> Playoffs -> Daily -> Three ways to play -> Match -> 
 audience: NBA fans scrolling on a phone
 ---
 
-Status: version 5, waiting for the owner's approval of every frame. Not animated.
+Status: version 6, waiting for the owner's approval of every frame. Not animated.
 Post it only once online play without an account is live: frames 8 to 12 need it next to "No sign-up to play".
 Starting 5 lineup: Raptors 122-105 Nets, 2019-01-11, game 0021800624, starters checked against the box score on
 basketball-reference.com. Many lineups in the pool have wrong positions: check any other one the same way before it is used.
@@ -78,7 +78,7 @@ third miss), and frame 8: a bot can step in when nobody is waiting, so the video
 ## Frame 13: Friends ranking (27-29.4s)
 - status: built
 - scene: A new scene, not the result of the match: points count up and you slide past Mika to first.
-- reads: "Score points. Pass your friends"
+- reads: "Score points. See your rank"
 
 ## Frame 14: Global top 10 (29.4-32.4s)
 - status: built
@@ -87,5 +87,9 @@ third miss), and frame 8: a bot can step in when nobody is waiting, so the video
 
 ## Frame 15: Live (32.4-36s)
 - status: built
-- scene: Your orange row becomes the address button, the logo lands in the middle.
+- scene: Logo animation, 9 stills, waiting for the owner's approval. The ranking blurs away and your orange row stays (0 s), the row
+  rolls up into the basketball of the logo (0.25), the ball shoots up with speed lines like the logo's stripes (0.5), the round badge
+  with the hoop grows out from under it (0.75), the ball lands on the rim, the stripes sweep in and one ring goes out (1.0), the full
+  logo stands still, big (1.2), moves up while the name comes word by word (1.6), "Free" and the button (2.1), all still from 2.6 on.
+  The logo is cut into three layers (hoop, ball, stripes); the last picture is always `public/logo-512.png` itself.
 - reads: "Swish Quest is live. Free. No sign-up to play. swishquest.com"
