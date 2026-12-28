@@ -19,6 +19,7 @@ const SPEC_PATHS = [
   "src/utils/GameUtils.tsx",
   "src/components/JsonLd.tsx",
   "src/views/Trivia/MiniGame.tsx",
+  "src/components/GameArea.tsx",
   "scripts/seo/config.json",
   "scripts/seo/keyword-map.json",
 ];

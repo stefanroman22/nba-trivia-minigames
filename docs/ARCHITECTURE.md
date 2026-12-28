@@ -53,7 +53,8 @@ does, where it lives, where it's hosted, and how safe it is.
 `https://backend-kappa-one-42.vercel.app/api`.
 
 ### What it does
-- Shows the landing page, the games, the leaderboard, and the login/signup popups.
+- Shows the landing page (with one game playable right under the hero), all games (`/all-games`), the leaderboard
+  (`/leaderboard`), and the login/signup popups.
 - Renders each minigame and tracks your score during play.
 - Talks to the backend for anything account-related (login, your points, the leaderboard).
 - Keeps a live connection to the multiplayer server while you are signed in (guests hold none), used
@@ -103,7 +104,7 @@ for 5 minutes and quietly refreshed, so opening it repeatedly doesn't hammer the
 
 ### State management
 - **Redux Toolkit** holds your login state and profile (username, email, points, rank, photo).
-- **React Context** runs the popups/modals (login, feedback, leaderboard, instructions).
+- **React Context** runs the popups/modals (login, feedback, ranks, instructions).
 
 ### How it talks to the backend
 All authenticated calls go through one wrapper (`src/utils/Api.tsx`) using the browser's

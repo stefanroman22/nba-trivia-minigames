@@ -1,138 +1,208 @@
-.lb-card {
-  width: 100%;
-  height: 100%;
+/* The Leaderboard page (views/LeaderboardPage): title and switch, then one card with the podium and the list. */
+/* overflow-anchor: the page keeps the "Show top 10" button in place itself while the list folds. */
+.lb-page { max-width: 760px; padding-top: 26px; overflow-anchor: none; }
+.lb-head { display: flex; flex-direction: column; gap: 16px; margin-bottom: 16px; }
+.lb-title { font-size: clamp(28px, 6vw, 40px); line-height: 1.1; }
+.lb-subtitle { margin-top: 4px; font-size: 14px; color: var(--muted); }
+
+/* Global / This week / Friends: full width on a phone, beside the title from 641px up. */
+.lb-scope {
+  --seg-thumb-bg: var(--brand-deep);
   display: flex;
-  flex-direction: column;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.lb-scope-btn {
+  flex: 1;
+  height: 44px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+@media (hover: hover) { .lb-scope-btn:hover { color: var(--text); } }
+.lb-scope-btn:active { color: var(--text); }
+.lb-scope-btn.is-active { color: #fff; }
+@media (min-width: 641px) {
+  .lb-head { flex-direction: row; align-items: center; justify-content: space-between; gap: 24px; }
+  .lb-scope { flex: none; width: 360px; }
+}
+
+.lb-board {
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--surface);
   overflow: hidden;
-  text-align: left;
 }
-.lb-head { flex: none; }
-.lb-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 18px 20px;
-  border-bottom: 1px solid var(--line);
-}
-.lb-viewall {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--brand);
-  background: none;
-  border: none;
-  cursor: pointer;
-  letter-spacing: 0.3px;
-  /* 24px+ hit area (WCAG 2.5.8); negative margin keeps the label where it was. */
-  min-height: 24px;
-  padding: 4px 6px;
-  margin: -4px -6px;
-}
-@media (hover: hover) { .lb-viewall:hover { text-decoration: underline; } }
-.lb-viewall:active { text-decoration: underline; }
+/* The next board is on its way: the one on screen steps back. */
+.is-pending .lb-podium, .is-pending .lb-list { opacity: 0.5; }
+.lb-podium, .lb-list { transition: opacity 0.2s ease; }
 
-/* Global/Friends scope toggle — centered between the header and the list. */
-.lb-scope-row {
+.lb-loading { display: flex; justify-content: center; padding: 72px 16px; }
+.lb-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 48px 20px;
+  text-align: center;
+  text-wrap: balance;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.lb-empty p { max-width: 38ch; }
+
+/* ---- Podium: 2nd, 1st, 3rd ---- */
+.lb-podium {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 540px;
+  margin-inline: auto;
+  padding: 24px 12px 0;
+}
+.lb-pod { grid-row: 1; min-width: 0; }
+.lb-pod[data-place="1"] { grid-column: 2; }
+.lb-pod[data-place="2"] { grid-column: 1; }
+.lb-pod[data-place="3"] { grid-column: 3; }
+.lb-pod-btn {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  text-align: center;
+}
+.lb-pod-who { display: flex; flex-direction: column; align-items: center; min-width: 0; padding-bottom: 10px; line-height: 1.25; }
+.lb-pod-av { display: block; margin-bottom: 8px; }
+.lb-pod .lb-name, .lb-pod .lb-sub { width: 100%; }
+.lb-pod .lb-pts { margin-top: 2px; font-size: 15px; }
+.lb-pod.is-self .lb-name { color: var(--brand); }
+/* Heights: RISE in LeaderboardPage.tsx. They glide when a player takes another place. */
+.lb-pod-clip { display: block; overflow: hidden; height: 46px; border-radius: 12px 12px 0 0; transition: height 0.3s var(--ease-out); }
+.lb-pod[data-place="1"] .lb-pod-clip { height: 92px; }
+.lb-pod[data-place="2"] .lb-pod-clip { height: 66px; }
+.lb-pod-block {
   display: flex;
   justify-content: center;
-  padding: 10px 16px 0;
-  flex: none;
-}
-.lb-scope {
-  --seg-thumb-bg: var(--brand-deep);
-  display: flex;
-  padding: 3px;
+  height: 100%;
+  padding-top: 8px;
+  border: 1px solid var(--line2);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
   background: var(--surface2);
-  border: 1px solid var(--line);
-  border-radius: 999px;
+  transition: background 0.2s ease, border-color 0.2s ease;
 }
-.lb-scope-btn {
-  padding: 6px 18px;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.2px;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-.lb-scope-btn.is-active { color: #fff; }
-/* Three scopes side by side at 320px without "This week" breaking over two lines. */
-@media (max-width: 480px) { .lb-scope-btn { padding: 6px 13px; } }
-/* The card hugs its content (no height floor): Leaderboard.tsx tweens the
-   body's height to the measured .lb-body-inner, so a 10-row <-> 1-row scope
-   switch resizes smoothly. Basis `auto` = that height; grow still fills a
-   card stretched by the desktop grid row. Hidden overflow clips mid-tween. */
-.lb-body {
-  flex: 1 1 auto;
-  max-height: none;
-  min-height: 0;
-  overflow: hidden;
-}
-.lb-body-inner { padding: 8px 10px; }
-.lb-row {
-  display: flex;
+.lb-pod .lb-place { font-size: 20px; line-height: 1.2; color: var(--muted); }
+.lb-pod[data-place="1"] .lb-pod-block { background: linear-gradient(180deg, color-mix(in srgb, var(--brand) 26%, var(--surface2)), var(--surface2)); border-color: color-mix(in srgb, var(--brand) 45%, transparent); }
+.lb-pod[data-place="1"] .lb-place { font-size: 28px; color: var(--brand); }
+@media (hover: hover) { .lb-pod:hover .lb-pod-block { border-color: var(--brand); } }
+.lb-pod:active .lb-pod-block, .lb-pod.is-open .lb-pod-block { border-color: var(--brand); }
+/* The floor the three blocks stand on; the pressed place's line opens under it. */
+.lb-podium-detail { position: relative; border-top: 1px solid var(--line2); }
+.lb-podium-detail .lb-detail { justify-content: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+
+/* ---- Rows ---- */
+.lb-list { position: relative; padding: 8px; }
+.lb-rest { overflow: hidden; }
+.lb-rest .lb-list { padding-top: 0; }
+.lb-row { position: relative; border-radius: 10px; transition: background 0.2s ease; }
+.lb-row-btn {
+  display: grid;
+  grid-template-columns: 26px auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 11px;
-  padding: 8px 10px;
+  column-gap: 11px;
+  row-gap: 5px;
+  width: 100%;
+  padding: 8px 10px 7px;
   border-radius: 10px;
-  border: 1px solid transparent;
-  margin-bottom: 2px;
-  transition: background 0.15s ease;
+  text-align: left;
+  cursor: pointer;
 }
 @media (hover: hover) { .lb-row:hover { background: var(--surface2); } }
-.lb-row.is-self { background: var(--brand-soft); border-color: var(--brand); }
+.lb-row:active, .lb-row.is-open { background: var(--surface2); }
+.lb-row.is-self { background: var(--brand-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 55%, transparent); }
+.lb-row .lb-place, .lb-self .lb-place { font-size: 13px; font-weight: 700; text-align: center; color: var(--muted); }
+.lb-row.is-self .lb-place, .lb-self .lb-place { color: var(--brand); }
+.lb-av { display: block; }
+.lb-who { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.lb-name { display: block; font-size: 14px; font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-sub { display: block; font-size: 12px; font-weight: 500; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-pts { font-size: 14px; font-weight: 700; color: var(--brand); }
+/* Points as a share of the leader's, under the name and the points. */
+.lb-bar { grid-column: 3 / -1; height: 3px; border-radius: 2px; background: var(--surface3); overflow: hidden; }
+.lb-bar-fill { display: block; height: 100%; border-radius: 2px; background: var(--brand-deep); transform-origin: left; transition: transform 0.3s var(--ease-out); }
+.lb-row.is-self .lb-bar-fill { background: var(--brand); }
+@starting-style { .lb-view .lb-bar-fill { transform: scaleX(0) !important; } }
+
+/* What a press opens. */
+.lb-detail { display: flex; padding: 2px 10px 10px 47px; }
+.lb-facts { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; font-weight: 700; color: var(--text); }
+.lb-podium-detail .lb-facts { justify-content: center; }
+.lb-fact { min-width: 0; text-align: left; }
+.lb-fact-lbl { display: block; font-size: 11.5px; font-weight: 500; color: var(--muted); }
+.lb-fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.3s var(--ease-out), opacity 0.2s ease; }
+.lb-row.is-open .lb-fold { grid-template-rows: 1fr; opacity: 1; }
+.lb-fold > div { overflow: hidden; min-height: 0; }
+
+/* ---- Under the list: your place when it is not among the rows, then the full list ---- */
 .lb-self {
   display: flex;
   align-items: center;
   gap: 11px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--line2);
+  width: 100%;
+  padding: 10px 18px;
+  border-block: 1px solid color-mix(in srgb, var(--brand) 40%, transparent);
   background: var(--brand-soft);
+  text-align: left;
 }
-/* The smallest phones: tighter gaps and edges give a 20-letter name the room it needs beside its points.
-   Header, rows and self bar keep one left and one right edge (11px). */
-@media (max-width: 359px) {
-  .lb-head { padding-inline: 11px; }
-  .lb-body-inner { padding-inline: 4px; }
-  .lb-card .lb-row { gap: 6px; padding-inline: 6px; }
-  .lb-self { gap: 6px; padding-inline: 11px; }
-}
+.lb-self .lb-place { min-width: 26px; }
+.lb-self .lb-who { flex: 1; }
+button.lb-self { cursor: pointer; transition: background 0.2s ease; }
+@media (hover: hover) { button.lb-self:hover { background: color-mix(in srgb, var(--brand) 22%, transparent); } }
+button.lb-self:active { background: color-mix(in srgb, var(--brand) 22%, transparent); }
+.lb-more { padding: 12px; }
 
-/* Footer: manual refresh + "refreshed x ago" note (auto-refreshes every 5 min) */
-.lb-foot {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--line);
-}
+.lb-pod-btn:focus-visible, .lb-row-btn:focus-visible, .lb-self:focus-visible { outline-offset: -2px; }
+
+/* Manual refresh and how old the board is (it refreshes itself every 5 minutes). */
+.lb-foot { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 16px; }
 .lb-refresh {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 7px 16px;
+  height: 38px;
+  padding: 0 16px;
   border: 1px solid var(--line2);
   border-radius: 999px;
-  background: var(--surface2);
+  background: none;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.3px;
   cursor: pointer;
-  transition: color 0.2s, border-color 0.2s, background 0.2s;
+  transition: color 0.2s, border-color 0.2s, opacity 0.2s;
 }
-@media (hover: hover) { .lb-refresh:hover:not(:disabled) { color: var(--brand); border-color: var(--brand); background: var(--brand-soft); } }
-.lb-refresh:active:not(:disabled) { color: var(--brand); border-color: var(--brand); background: var(--brand-soft); }
+@media (hover: hover) { .lb-refresh:hover:not(:disabled) { color: var(--text); border-color: var(--brand); } }
+.lb-refresh:active:not(:disabled) { color: var(--text); border-color: var(--brand); }
 .lb-refresh:disabled { opacity: 0.7; cursor: default; }
 .lb-refresh-spin { animation: spin 0.8s linear infinite; transform-origin: center; }
-.lb-foot-note { font-size: 11px; color: var(--muted); }
-/* Refresh + the "Ranks →" link into the ladder modal, one row in every scope. */
-.lb-foot-row { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.lb-foot-note { font-size: 12px; color: var(--muted); }
+
+@media (max-width: 480px) {
+  .lb-row-btn { column-gap: 9px; padding-inline: 6px; }
+  .lb-detail { padding-inline: 41px 6px; }
+  .lb-self { gap: 9px; padding-inline: 14px; }
+  .lb-podium { gap: 6px; padding-inline: 8px; }
+  .lb-pod .lb-name { font-size: 13px; }
+}

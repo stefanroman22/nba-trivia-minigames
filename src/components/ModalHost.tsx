@@ -1,10 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import Modal from "./ui/Modal";
-import { useModal, type ConfirmLogoutPayload, type FeedbackPayload, type GamePickerPayload, type InstructionsPayload, type LeaderboardPayload, type LoginPayload, type ModalKind, type MultiplayerInfoPayload, type ReportQuestionPayload } from "../context/ModalContext";
+import { useModal, type ConfirmLogoutPayload, type FeedbackPayload, type GamePickerPayload, type InstructionsPayload, type LoginPayload, type ModalKind, type MultiplayerInfoPayload, type ReportQuestionPayload } from "../context/ModalContext";
 import { useMultiplayer } from "../context/MultiplayerContext";
 import { useBackToClose } from "../hooks/useBackToClose";
-import type { LeaderboardScope } from "../hooks/useLeaderboard";
 import type { AuthPhase } from "./LogInSignUp";
 import InstructionsModal from "./modals/InstructionsModal";
 import MultiplayerInfoModal, { multiplayerInfoTitle } from "./modals/MultiplayerInfoModal";
@@ -16,20 +15,18 @@ import { showErrorAlert } from "../utils/Alerts";
 // Lazy: it bundles every game's review view, which only a game page in a match ever opens.
 const AnswerReviewModal = lazy(() => import("./modals/AnswerReviewModal"));
 
-// The heavier modal bodies (the auth form with Google sign-in and its icons, feedback, report, the
-// leaderboard, the ranks) are their own chunks, out of the first-paint bundle. They are fetched
+// The heavier modal bodies (the auth form with Google sign-in and its icons, feedback, report,
+// the ranks) are their own chunks, out of the first-paint bundle. They are fetched
 // once the page is idle or at the first press/key, and a modal whose body is not in yet opens the moment
 // it is (never as an empty shell). The small ones above stay in the main bundle.
 const LogInSignUp = preloadable(() => import("./LogInSignUp"));
 const FeedbackModal = preloadable(() => import("./modals/FeedbackModal"));
-const LeaderboardModal = preloadable(() => import("./modals/LeaderboardModal"));
 const ReportQuestionModal = preloadable(() => import("./modals/ReportQuestionModal"));
 const LadderModal = preloadable(() => import("./modals/LadderModal"));
 
 const SPLIT_CONTENT: Partial<Record<ModalKind, { preload: () => Promise<void>; isLoaded: () => boolean }>> = {
   login: LogInSignUp,
   feedback: FeedbackModal,
-  leaderboard: LeaderboardModal,
   reportQuestion: ReportQuestionModal,
   ladder: LadderModal,
 };
@@ -108,10 +105,9 @@ export default function ModalHost() {
     if (kind === "answerReview" && !mp.review) close();
   }, [kind, mp.review, close]);
 
-  // Each time the leaderboard or login modal opens, start on the scope / tab the opener asked for.
+  // Each time the login modal opens, start on the tab the opener asked for.
   // Adjusted during render (not in an effect) so the first frame already has the
-  // right content — no Global -> Friends or Log in -> Sign up swap on open.
-  const [leaderboardScope, setLeaderboardScope] = useState<LeaderboardScope>("global");
+  // right content — no Log in -> Sign up swap on open.
   // The auth form's phase: "success" turns the shell into its success takeover. Reset with the kind
   // (the exiting modal keeps the props it last rendered with, so its takeover exit still plays).
   const [authPhase, setAuthPhase] = useState<AuthPhase>("idle");
@@ -119,7 +115,6 @@ export default function ModalHost() {
   if (kind !== prevKind) {
     setPrevKind(kind);
     setAuthPhase("idle");
-    if (kind === "leaderboard") setLeaderboardScope((payload as LeaderboardPayload | undefined)?.scope ?? "global");
     if (kind === "login") setAuthMode((payload as LoginPayload | undefined)?.mode ?? "login");
   }
 
@@ -136,10 +131,6 @@ export default function ModalHost() {
     const p = payload as FeedbackPayload | undefined;
     title = p?.preset === "appeal" ? "Appeal a ban" : "Feedback";
     content = <FeedbackModal onClose={close} preset={p?.preset} publicId={p?.publicId} />;
-  } else if (kind === "leaderboard") {
-    title = "Leaderboard";
-    wide = true;
-    content = <LeaderboardModal scope={leaderboardScope} onScopeChange={setLeaderboardScope} />;
   } else if (kind === "instructions") {
     title = "How to play";
     const p = payload as InstructionsPayload | undefined;

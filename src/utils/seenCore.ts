@@ -31,6 +31,7 @@ const memory = new Map<string, string[]>();
 const memoryOnly = new Set<string>(); // keys whose last write missed localStorage
 const pending = new Map<string, Set<string>>(); // game -> ids shown but not yet sent to the account
 const requests = new Map<string, Promise<void>>(); // game -> the account GET (in flight or done)
+const peeked = new Map<string, () => void>(); // game -> marks its last peeked deal seen
 const synced = new Set<string>(); // games whose account set was merged this page load
 
 const isId = (v: unknown): v is string => typeof v === "string" && v !== "";
@@ -131,7 +132,8 @@ export function sampleUnseen<T>(
  * than n unseen remain, and the deal marked seen. `complete` = `pool` is the whole pool (then ids no
  * longer in it are pruned first); a partial pool must hold at least n unseen (gameData.ts loads chunks
  * until it does or the pool is complete). `pool` may be one slice of the game's `whole` pool (a difficulty
- * band): ids are pruned against the whole, and an exhausted slice resets only its own ids.
+ * band): ids are pruned against the whole, and an exhausted slice resets only its own ids. `peek`: the deal is
+ * only shown so far, so nothing is marked (or reset) until markPeekedSeen.
  */
 export function dealUnseen<T>(
   game: string,
@@ -141,14 +143,25 @@ export function dealUnseen<T>(
   complete = true,
   rand: () => number = Math.random,
   whole: readonly T[] = pool,
+  peek = false,
 ): T[] {
   const seen = complete ? pruneSeen(game, whole.map(idOf)) : loadSeen(game);
   let unseen = 0;
   for (const item of pool) if (!seen.has(idOf(item))) unseen++;
   const picked = sampleUnseen(pool, n, idOf, seen, rand);
-  if (unseen < n) resetSeen(game, whole === pool ? undefined : new Set(pool.map(idOf)));
-  markSeen(game, picked.map(idOf));
+  const mark = () => {
+    if (unseen < n) resetSeen(game, whole === pool ? undefined : new Set(pool.map(idOf)));
+    markSeen(game, picked.map(idOf));
+  };
+  if (peek) peeked.set(game, mark);
+  else mark();
   return picked;
+}
+
+/** The player answered in the deal last peeked for `game`: from now on its questions count as shown. */
+export function markPeekedSeen(game: string): void {
+  peeked.get(game)?.();
+  peeked.delete(game);
 }
 
 /**

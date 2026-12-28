@@ -175,7 +175,7 @@ test.describe('logged out', () => {
       // The session is real: it survives a reload.
       await page.reload();
       await expectSignedIn(page, name);
-      await audit.layout({ scope: '#leaderboard' });
+      await audit.layout({ scope: '#account' });
       await audit.shot('after-signup');
     } finally {
       const status = await deleteAccountApi(request, name);

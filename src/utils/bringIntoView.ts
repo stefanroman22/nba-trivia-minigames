@@ -95,8 +95,10 @@ const messageLine = (scope: Element) => scope.querySelector(".feedback-slot, .fe
  * the answer row with its message line ends at the band's bottom; a game without an answer row shows its top.
  * An online round counts with what stands under it (timer, opponents, the way out). When only that makes it too
  * tall, it shows from the game's top: the whole game, and as much of the rest as the band takes.
+ * A board that dealt itself (GameArea's dealOnMount) moves nothing: nobody asked for it.
  */
 export function bringGameIntoView(frame: Element): () => void {
+  if (frame.closest("[data-untouched]")) return () => {};
   const round = frame.closest(".om-stage--play");
   const game = round ?? frame.closest(".playing-wrap") ?? frame;
   return whenSettled(game, () => {

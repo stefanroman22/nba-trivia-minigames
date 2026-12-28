@@ -5,7 +5,7 @@ import { BACKEND_ORIGIN } from "../configurations/backend";
 import { apiFetch, getAccessToken } from "./Api";
 import { SEEN_BATCH, SEEN_GAMES, pendingGames, requeueSeen, syncSeen, takePending } from "./seenCore";
 
-export { loadSeen, markSeen, pruneSeen } from "./seenCore";
+export { loadSeen, markPeekedSeen, markSeen, pruneSeen } from "./seenCore";
 
 // The backend refuses a whole batch with an empty, over-long or NUL-carrying id (trivia.views._seen_key).
 const sendable = (id: string) => id !== "" && id.length <= 60 && !id.includes("\0");

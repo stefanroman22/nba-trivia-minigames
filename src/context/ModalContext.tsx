@@ -1,10 +1,9 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import type { Game } from "../types/types";
-import type { LeaderboardScope } from "../hooks/useLeaderboard";
 import type { ReviewRound } from "../utils/reviewRounds";
 
 /** Which overlay is currently open. `null` = nothing open. */
-export type ModalKind = "login" | "feedback" | "leaderboard" | "instructions" | "multiplayerInfo" | "gamePicker" | "answerReview" | "reportQuestion" | "ladder" | "confirmLogout";
+export type ModalKind = "login" | "feedback" | "instructions" | "multiplayerInfo" | "gamePicker" | "answerReview" | "reportQuestion" | "ladder" | "confirmLogout";
 
 export interface InstructionsPayload {
   game: Game;
@@ -15,11 +14,6 @@ export interface InstructionsPayload {
 /** Which tab the login modal opens on. Omitted = Log in. */
 export interface LoginPayload {
   mode: "login" | "signup";
-}
-
-/** Which board the leaderboard modal opens on. Omitted = global. */
-export interface LeaderboardPayload {
-  scope: LeaderboardScope;
 }
 
 /** Feedback modal variant. `preset: "appeal"` is the ban screen's Appeal (BanNotice). */
@@ -59,7 +53,7 @@ export interface ConfirmLogoutPayload {
 }
 
 // Per-kind payloads.
-export type ModalPayload = InstructionsPayload | LoginPayload | LeaderboardPayload | FeedbackPayload | GamePickerPayload | MultiplayerInfoPayload | ReportQuestionPayload | ConfirmLogoutPayload | undefined;
+export type ModalPayload = InstructionsPayload | LoginPayload | FeedbackPayload | GamePickerPayload | MultiplayerInfoPayload | ReportQuestionPayload | ConfirmLogoutPayload | undefined;
 
 interface ModalContextValue {
   kind: ModalKind | null;

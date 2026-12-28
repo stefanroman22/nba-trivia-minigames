@@ -68,7 +68,7 @@ export const ADVISORIES = [
     files: [
       { path: 'backend/trivia/views.py', line: 312, why: 'log_session: credits every POST; the cap falls back to MAX_SESSION_POINTS for any game string' },
       { path: 'backend/trivia/views.py', line: 269, why: 'MAX_SESSION_POINTS = 1000 and PER_GAME_MAX_POINTS' },
-      { path: 'src/views/Trivia/MiniGame.tsx', line: 80, why: 'awardedRef: the client sends one log-session per play (the only replay guard today)' },
+      { path: 'src/components/GameArea.tsx', line: 162, why: 'awardedRef: the client sends one log-session per play (the only replay guard today)' },
     ],
     fix: {
       change: [

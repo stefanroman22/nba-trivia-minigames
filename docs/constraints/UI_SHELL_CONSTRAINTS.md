@@ -15,7 +15,7 @@ Sept 2026. Route files live in `src/app/`; page components live in `src/views/` 
 | Concern | Reference |
 |---|---|
 | Root layout + global CSS + providers | `src/app/layout.tsx`, `src/app/providers.tsx` |
-| Page shell (`app-shell` + `Navigation` + `main.page`) | `src/views/Landpage.tsx`, `src/views/Trivia/MiniGame.tsx`, `src/views/Admin.tsx` |
+| Page shell (`app-shell` + `Navigation` + `main.page`) | `src/views/Landpage.tsx`, `src/views/LeaderboardPage.tsx`, `src/views/AllGames.tsx`, `src/views/Trivia/MiniGame.tsx`, `src/views/Admin.tsx` |
 | Routing / route-level transition | `src/app/[game]/page.tsx` (one dynamic route for every game), `src/app/template.tsx` + `src/context/PageTransitionContext.tsx` + `src/hooks/useNavigate.ts` |
 | Single overlay host | `src/components/ModalHost.tsx`, `src/context/ModalContext.tsx`, `src/components/ui/Modal.tsx` |
 | Shared design-system primitives | `src/components/ui/index.ts` |
@@ -63,7 +63,9 @@ to copy for a real page.
 `visibleGames` in `src/utils/GameUtils.tsx` (minus `coming-soon`, which has its own
 `src/app/coming-soon/page.tsx`), `dynamicParams = false` makes every other slug a 404, and it always
 renders the same `<MiniGame />`. `MiniGame` resolves the game from the URL
-(`games.find(g => g.urlPath === pathname)?.id` in `src/views/Trivia/MiniGame.tsx`).
+(`games.find(g => g.urlPath === pathname)?.id` in `src/views/Trivia/MiniGame.tsx`)
+and hands it to `<GameArea>` (`src/components/GameArea.tsx`), the whole playable area: title row, stage, list of games,
+Multiplayer card. The home page mounts the same `GameArea` under the hero (`QuickPlay.tsx`, `embedded`), so a game works in both.
 
 ```tsx
 ❌ WRONG — a bespoke page per game
@@ -202,7 +204,7 @@ Escape-to-close, focus trap, focus restore and body-scroll lock (counted in `use
 opening another never leaves the page locked), `ModalHost` makes Back close it (UI-25) and wraps it in
 `<AnimatePresence>` keyed by `kind`. A new overlay is a new `ModalKind` plus a branch in
 `ModalHost.tsx` and a presentational component in `src/components/modals/` that only receives
-`onClose` (never its own backdrop). Current kinds: `login`, `feedback`, `leaderboard`,
+`onClose` (never its own backdrop). Current kinds: `login`, `feedback`,
 `instructions`, `multiplayerInfo`, `gamePicker`, `answerReview` (lazy-loaded: it bundles every
 game's review view, which only a game page in a match opens), `reportQuestion`, `ladder` (titled "Ranks"), `confirmLogout` (the "Log out?" confirm,
 payload `{ onConfirm }`, opened by `useLogout().requestLogOut`; its Cancel carries `data-autofocus`, which
@@ -220,7 +222,7 @@ function ShareDialog({ onClose }: { onClose: () => void }) {
 
 ✅ RIGHT — add a ModalKind, let ModalHost render the shared Modal shell
 // src/context/ModalContext.tsx
-export type ModalKind = "login" | "feedback" | "leaderboard" | "instructions" | "multiplayerInfo";
+export type ModalKind = "login" | "feedback" | "instructions" | "multiplayerInfo";
 
 // src/components/ModalHost.tsx
 } else if (kind === "multiplayerInfo") {
@@ -229,7 +231,7 @@ export type ModalKind = "login" | "feedback" | "leaderboard" | "instructions" | 
 }
 ```
 
-Use `wide` (via the `wide` flag set in `ModalHost`, as `leaderboard` does) rather than a custom
+Use `wide` (via the `wide` flag set in `ModalHost`, as `ladder` does) rather than a custom
 panel width. Open from UI with `useModal().open(kind)`; `Navigation.tsx` closes the mobile drawer
 first when it opens a modal.
 
@@ -237,7 +239,7 @@ first when it opens a modal.
 
 Errors and one-shot confirmations go through `showErrorAlert` in
 `src/utils/Alerts.tsx`, which lazy-imports `sweetalert2` (kept out of the startup bundle) and style it
-with `swal2-custom-popup` / `swal2-custom-button`. `MiniGame.tsx` uses it for `GAME_IN_PROGRESS`
+with `swal2-custom-popup` / `swal2-custom-button`. `GameArea.tsx` uses it for `GAME_IN_PROGRESS`
 ("Close or finish current game first."). The button says "OK" unless the caller names what it does. An error that has a place on the screen goes there instead (UI-40). Reserve `ModalHost` for in-app content (forms, lists, instructions). There is no toast
 library; the in-game "Correct! +10" line is the shell-owned feedback slot
 (`GAME_DESIGN_CONSTRAINTS.md` Rule 6.1), not a toast.
@@ -250,7 +252,7 @@ pane (`SuccessBadge`), never a SweetAlert.
 ❌ WRONG — a one-off error routed through the modal system
 open("error", { message: GAME_IN_PROGRESS });
 
-✅ RIGHT — src/views/Trivia/MiniGame.tsx
+✅ RIGHT — src/components/GameArea.tsx
 showErrorAlert(GAME_IN_PROGRESS, "Game in progress", "Continue playing");
 ```
 
@@ -302,7 +304,7 @@ is live (rendered by `ModalHost` for `login`) and imports `FontAwesomeIcon` (`fa
 
 ## Rule UI-12: Fixed/sticky chrome uses the existing z-index scale — don't pick an arbitrary number
 
-Observed shell scale, low to high: `.nav3` (`Navigation.css`) `40` < `.modal-backdrop` (`Modal.css`) `60` < `.drawer-panel` (`Navigation.css`) `70`. A new
+Observed shell scale, low to high: `.nav3` (`Navigation.css`) `40` < `.modal-backdrop` (`Modal.css`) `60` < `.drawer-backdrop` and `.drawer-panel` (`Navigation.css`) `70`. A new
 page-level fixed/sticky element slots into this scale, and is built as UI-26 says. Local stacking inside a card (`.gtile-*` 0–2,
 `.seg-label` 1, `.feedback-slot` 5 in `MiniGame.css`, `.games-search svg` 1) is a separate concern.
 Existing outliers, not to be copied: `EnvBadge.tsx` `9999` (dev-only badge), the confetti layer in
@@ -399,7 +401,7 @@ active-option thumb (a framer-motion `layoutId` span, spring `springs.thumb` fro
 button classes for size/shape (`className`, `itemClassName`, `thumbRadius` matching the button's
 border-radius); the fill and label layering come from `src/styles/SegmentedTabs.css`, so the
 caller's `.is-active` rule must set only the label colour, not a background. Current users:
-`LeaderboardModal.tsx` and `Leaderboard.tsx` (`lb-scope`), `FriendsPanel.tsx` (`fr-tabs`),
+`LeaderboardPage.tsx` (`lb-scope`), `FriendsPanel.tsx` (`fr-tabs`),
 `LogInSignUp.tsx` (`auth-tabs`), `UserProfile.tsx`. Override the thumb colour with `--seg-thumb-bg`
 (default `var(--brand)`).
 
@@ -413,8 +415,8 @@ caller's `.is-active` rule must set only the label colour, not a background. Cur
   ))}
 </div>
 
-✅ RIGHT — src/components/modals/LeaderboardModal.tsx
-<SegmentedTabs className="lb-scope" itemClassName="lb-scope-btn" options={LEADERBOARD_SCOPES} value={scope} onChange={setScope} />
+✅ RIGHT — src/views/LeaderboardPage.tsx
+<SegmentedTabs className="lb-scope" itemClassName="lb-scope-btn" options={LEADERBOARD_SCOPES} value={scope} onChange={changeScope} />
 ```
 
 **Known not-yet-migrated exceptions:** `src/views/Admin.tsx` (`.admin-tabs`, separate gapped bordered
@@ -478,11 +480,11 @@ export default function AdminPage() { return <Admin />; }
 ## Rule UI-19: Every user-facing game listing uses `visibleGames`, never raw `games`
 
 `src/utils/GameUtils.tsx` flags unfinished games `hidden: true` (typed at `hidden?: boolean` in
-`src/types/types.tsx`) and exports `visibleGames = games.filter((g) => !g.hidden)`. The landing grid
-(`Landpage.tsx`), the game rail and mobile strip (`MiniGame.tsx`), the multiplayer pickers
+`src/types/types.tsx`) and exports `visibleGames = games.filter((g) => !g.hidden)`. The games grid of the home page and
+`/all-games` (`GamesGrid.tsx`), the game rail and mobile strip (`GameArea.tsx`), the multiplayer pickers
 (`MultiPlayer/FriendPlay.tsx`, `OnlineMatch.tsx`) and `[game]/page.tsx`'s `generateStaticParams`
 all use it, so a hidden game has no tile, no rail entry and a 404 route. Raw `games` is only for
-lookups by id/path where the game is already known (`MiniGame.tsx` resolving the URL, the
+lookups by id/path where the game is already known (`MiniGame.tsx` resolving the URL, `GameArea.tsx`, the
 `gameCatalog` id checks in `FeedbackModal.tsx`, `FeedbackTab.tsx`, `Admin.tsx`).
 
 ```tsx
@@ -560,10 +562,10 @@ timers, counters that already use `AnimatedNumber`) is exempt. Never build a sec
 <p className="fr-empty"><SwapText swapKey={state.key}>{state.text}</SwapText></p>
 <SwapText swapKey={sending ? "sending" : "add"} reserveWidth={["Add", "Sending…"]}>{sending ? "Sending…" : "Add"}</SwapText>
 
-❌ WRONG — src/views/Trivia/MiniGame.tsx before 2026-10-10: the game tag -> "PRIVATE ROOM" chip snapped
+❌ WRONG — the game page before 2026-10-10: the game tag -> "PRIVATE ROOM" chip snapped
 {online ? <Chip …>ONLINE 1V1</Chip> : inLobby ? <Chip …>PRIVATE ROOM</Chip> : <Chip …>{game?.tag}</Chip>}
 
-✅ RIGHT — src/views/Trivia/MiniGame.tsx: one chip, the label swaps and the chip's width glides
+✅ RIGHT — src/components/GameArea.tsx: one chip, the label swaps and the chip's width glides
 <AutoSize axis="width" style={{ marginLeft: "auto" }}>
   <Chip variant="brand" dot><SwapText>{online ? "ONLINE 1V1" : inLobby ? "PRIVATE ROOM" : game?.tag}</SwapText></Chip>
 </AutoSize>
@@ -594,7 +596,7 @@ collapse to a fade (UI-20), so there is nothing extra to write.
   delay the action. No animation may hold up a player action by more than 400 ms.
 
 ```tsx
-❌ WRONG — src/components/modals/LeaderboardModal.tsx before: loader and list are a bare ternary,
+❌ WRONG — the leaderboard before: loader and list are a bare ternary,
 so the loader snaps to the list on open and again on every Global ↔ Friends toggle
 {loading ? (
   <div style={{ display: "flex", justifyContent: "center", padding: "2rem 0" }}><CourtLoader … /></div>
@@ -602,7 +604,7 @@ so the loader snaps to the list on open and again on every Global ↔ Friends to
   <>{/* head + list */}</>
 )}
 
-✅ RIGHT — src/components/modals/LeaderboardModal.tsx: one keyed swap (the box around it resizes per UI-23)
+✅ RIGHT — one keyed swap (the box around it resizes per UI-23)
 <AnimatePresence mode="wait" initial={false}>
   <motion.div key={loading ? "loading" : scope} variants={swap} initial="hidden" animate="visible" exit="exit">
     {loading ? <CourtLoader … /> : <>{/* head + list */}</>}
@@ -756,8 +758,8 @@ Never call `Swal.fire` outside `Alerts.tsx`, `history.pushState` / `history.back
   readable: a blur fades out near its own edge, so a bar's blur sits on a `::before` taller than the bar and clipped back
   to it (`.nav3::before` in `Navigation.css`). Dimming layers (`.modal-backdrop`, the swal container) need no fallback.
   An endless animation on the page (the hero glow) pauses while a window is open: every frame of it re-blurs the screen.
-- **No floating buttons.** Feedback lives in the page: "Feedback" in the nav or menu, the "Share feedback" band on home,
-  and "Feedback" in the footer of every page (`FeedbackButton`). All open the same form.
+- **No floating buttons.** Feedback lives in the page: "Feedback" in the nav or menu and the "Share feedback" band on
+  home. Both open the same form. The footer has no Feedback button (owner, 2026-12-28).
 - **The footer is lower than the screen minus the 64px bar** (504px at 320x568). A taller one pushes the sticky bar out
   at the end of the page, because the bar's container ends where the footer starts. Compact layout: `SiteFooter.css`.
 
@@ -994,7 +996,7 @@ The word on the button is the title of what it opens, and a thing has one name o
 |---|---|
 | Leaderboard | Global Top 100 (fine as a line under the title) |
 | Ranks | The ladder |
-| Log in, Sign up | Welcome back, Create account |
+| Log in, Sign up (the header button says "Sign In": owner, 2026-12-28) | Welcome back, Create account |
 | Feedback | |
 | Close game | Exit, Leave, Quit |
 | the game's `name` in `GameUtils.tsx` | a shorter or older name |
@@ -1041,7 +1043,7 @@ Concrete DevTools/console/grep checks a QA agent can run.
 `/`, `/series-winner`, `/admin` → both `true`. `/coming-soon` and the unknown route (`NoPageFound`)
 may be `false`; the unknown route must also return HTTP 404 (Network tab).
 
-**2. Single overlay host (Rule UI-8).** Open Log in, Feedback, Leaderboard, and a game's info
+**2. Single overlay host (Rule UI-8).** Open Log in, Feedback, Ranks, and a game's info
 button in turn:
 ```js
 document.querySelectorAll('.modal-backdrop').length;      // MUST be 1
@@ -1090,7 +1092,7 @@ getComputedStyle(document.querySelector('#root > div')).opacity // returns to "1
 ```
 and confirm no other full-page wrapper animates.
 
-**9. SegmentedTabs in use (Rule UI-16).** Open the leaderboard modal while signed in and switch scope:
+**9. SegmentedTabs in use (Rule UI-16).** Open `/leaderboard` and switch scope:
 ```js
 document.querySelectorAll('.seg-thumb').length; // exactly 1 per mounted switcher
 ```
@@ -1166,7 +1168,7 @@ MUST be `true`, also for its neighbours, and `document.documentElement.scrollWid
 **19. Back and scroll position (Rule UI-25).** By real clicks, never `page.goto`. On `/` scroll to a game
 card, note `scrollY`, click it: the game opens at `scrollY` 0. Scroll it to 350, Back: `scrollY` is the noted
 value within 3px. Forward: 350. At 390px also scroll the games grid to its last game, open it, Back: the
-grid is where it was. Then open the leaderboard (and, at ≤900px, the menu) and press Back: the
+grid is where it was. Then open Ranks (and, at ≤900px, the menu) and press Back: the
 window is gone, path and `scrollY` unchanged, and one more Back leaves the page. Open it again, close it with
 the X, then with Escape: ONE Back leaves the page each time. Grep:
 ```bash

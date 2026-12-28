@@ -1,0 +1,35 @@
+/* The home page's playable game (components/QuickPlay): the game page's own area (MiniGame.css) as one section. */
+.quick-play { margin-top: 44px; display: flex; flex-direction: column; gap: 18px; scroll-margin-top: 76px; }
+.quick-play-link { position: relative; font-size: 13px; font-weight: 600; color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
+.quick-play-link::after { content: ""; position: absolute; inset: -13px -8px; } /* a 44px press */
+@media (hover: hover) { .quick-play-link:hover { color: var(--text); } }
+.quick-play-link:active { color: var(--text); }
+
+/* No How to play row here (a game page's second row): the rail ends with the stage, and the Multiplayer card follows it. */
+@media (min-width: 820px) {
+  .quick-play .rail-cell { grid-area: 1 / 1; }
+  .quick-play .game-aside { grid-area: 2 / 1 / auto / -1; }
+}
+@media (min-width: 1200px) {
+  .quick-play .game-layout { grid-template-rows: auto; }
+  .quick-play .game-aside { grid-area: 1 / 3; }
+}
+
+/* The space the area takes, reserved before it is there, so nothing below it ever moves: first by the section
+   (.is-waiting, no chunk yet), then by the loader of the game that deals itself (data-dealing). Measured from the
+   opening game's board; the rest is the strip, the title row, the gaps and the Multiplayer card (shorter for a player). */
+.quick-play { --qp-board: 351px; --qp-pad: clamp(14px, 2.6vw, 30px); --qp-rest: 130px; --qp-aside: 162px; }
+@media (max-width: 469px) { .quick-play { --qp-aside: 181px; } } /* the card's sentence takes two lines */
+@media (max-height: 620px) and (max-width: 819px) { .quick-play { --qp-rest: 123px; } }
+@media (max-width: 411px) { .quick-play { --qp-board: 366px; } } /* cards under 139px: names take a third line (PlayOffSeries.css) */
+@media (max-width: 340px) { .quick-play { --qp-board: 357px; --qp-aside: 171px; } }
+@media (min-width: 820px) { .quick-play { --qp-pad: 30px; --qp-rest: 66px; } }
+@media (min-width: 1200px) { .quick-play { --qp-rest: 48px; --qp-aside: 0px; } }
+@media (max-height: 480px) { .quick-play { --qp-board: 297px; --qp-pad: 14px; } }
+@media (max-height: 480px) and (max-width: 819px) { .quick-play { --qp-rest: 113px; } }
+@media (max-height: 480px) and (min-width: 820px) and (max-width: 1199px) { .quick-play { --qp-rest: 62px; } }
+@media (max-width: 1199px) { .quick-play.is-player { --qp-aside: 118px; } }
+.quick-play-body.is-waiting { display: grid; align-items: center; min-height: calc(var(--qp-board) + 2 * var(--qp-pad) + var(--qp-rest) + var(--qp-aside)); }
+.quick-play-body.is-waiting .quick-play-view { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.quick-play .game-layout[data-dealing] .stage-inner { min-height: calc(var(--qp-board) + 2 * var(--qp-pad)); max-height: none; }
+.quick-play-note { font-size: 14px; color: var(--muted); text-align: center; }

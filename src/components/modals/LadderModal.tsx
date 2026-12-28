@@ -28,7 +28,7 @@ export default function LadderModal({ onClose }: LadderModalProps) {
   const state = loading ? "loading" : error || !data ? "error" : "ready";
 
   // Loader <-> error <-> ladder cross-fade (UI-22); opacity/transform only, the modal panel's
-  // height is never animated (as in LeaderboardModal).
+  // height is never animated.
   return (
     <AnimatePresence mode="wait" initial={false}>
       <motion.div key={state} variants={swapVariants} initial="hidden" animate="visible" exit="exit">

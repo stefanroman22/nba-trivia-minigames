@@ -1,8 +1,11 @@
 import { motion, type HTMLMotionProps } from "framer-motion";
 import { useReducedMotionSafe } from "../../hooks/useReducedMotionSafe";
+import AppLink from "../AppLink";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
+
+const MotionLink = motion.create(AppLink) as unknown as typeof motion.button;
 
 export interface ButtonProps extends HTMLMotionProps<"button"> {
   variant?: Variant;
@@ -15,6 +18,8 @@ export interface ButtonProps extends HTMLMotionProps<"button"> {
    *  nothing (no `onClick`). Use it instead of `disabled` when the button can turn off while it holds
    *  keyboard focus (a `disabled` button drops the focus to the page). */
   softDisabled?: boolean;
+  /** The button only leads to this page of the app: a real link (crawlable, a modified click opens a tab), same look and press. */
+  href?: string;
 }
 
 /**
@@ -31,6 +36,7 @@ export default function Button({
   blocked = false,
   softDisabled = false,
   onClick,
+  href,
   ...rest
 }: ButtonProps) {
   // Hydration-safe: null (not "reduced") until hydrated, so the first client render matches the server HTML.
@@ -38,8 +44,11 @@ export default function Button({
   const inert = blocked || softDisabled;
   const interactive = !reduce && !disabled && !inert;
 
+  const Tag = href ? MotionLink : motion.button;
+
   return (
-    <motion.button
+    <Tag
+      {...(href ? { href } : null)}
       className={`btn btn-${variant} btn-${size}${block ? " btn-block" : ""}${inert ? " is-blocked" : ""}${className ? " " + className : ""}`}
       disabled={disabled}
       aria-disabled={inert || undefined}
@@ -50,6 +59,6 @@ export default function Button({
       onClick={softDisabled ? undefined : onClick}
     >
       {children}
-    </motion.button>
+    </Tag>
   );
 }

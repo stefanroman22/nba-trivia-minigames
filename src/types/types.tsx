@@ -261,7 +261,8 @@ export interface Game {
   /** Difficulties the idle screen lets the player pick from (a switch above Play); the pick reaches
    *  `fetchData`. Omitted = no switch, and fetchData gets no options. */
   difficulties?: readonly { key: Difficulty; label: string; /** Points per right answer on this level; omitted = `pointsPerCorrect` on every level. */ points?: number }[];
-  fetchData: (opts?: { difficulty?: Difficulty }) => Promise<FetchResult>;
+  /** `peek`: a run dealt before anyone pressed Play; its questions are not marked as shown (utils/seenCore.ts). */
+  fetchData: (opts?: { difficulty?: Difficulty; peek?: boolean }) => Promise<FetchResult>;
   handleError: (error: GameError) => void;
   /** Excluded from every user-facing listing (grid, rail, switch pickers) while still catalogued for admin use. */
   hidden?: boolean;
