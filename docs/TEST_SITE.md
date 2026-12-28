@@ -31,13 +31,15 @@ Why not a copy of the live data: it is personal data. `seed_test_site` makes up 
 
 ## How it is set up
 1. Database: role and schema `swish_test` (`search_path` set on the role), reached through the transaction pooler (6543).
-2. Vercel project `backend-test`: root directory `backend`, builds `dev` only (ignored build step), Vercel Authentication
+2. Vercel project `backend-test`: root directory `backend`, builds `dev` only (ignored build step; a working branch creates no deployment at
+   all, `docs/DEPLOYMENT.md`, Which branches create Vercel deployments), Vercel Authentication
    off. Preview, branch `dev`: `DATABASE_URL`, `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=False`, `TEST_SITE=True`,
    `TEST_PLAYER_PASSWORD`. Nothing in Production: a production build there stops, by design.
 3. Project `nba-minigames`, Preview, branch `dev`: `VITE_BACKEND_URL=https://api-dev.swishquest.com/api`.
 4. Project `backend`, Preview, branch `dev`: a throwaway sqlite file. It only proves that the build works.
 
-5. Vercel project `relay-test`: root directory `multiplayer_server`, builds `dev` only, Vercel Authentication off. Preview:
+5. Vercel project `relay-test`: root directory `multiplayer_server`, builds `dev` only (`git.deploymentEnabled` in its
+   `vercel.json`), Vercel Authentication off. Preview:
    `API_BASE_URL=https://api-dev.swishquest.com`, `CORS_ORIGINS=https://dev.swishquest.com,http://localhost:5173`.
    `multiplayer_server/api/index.js` hands Vercel the server; on Railway nothing changes.
 6. Project `nba-minigames`, Preview, branch `dev`:
