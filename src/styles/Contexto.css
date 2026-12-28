@@ -9,7 +9,16 @@
    share one height, so nothing moves at the end (Rule 6.2). On touch the buttons are 44px. */
 .gf:has(.cx-list) { --cx-end: 100px; }
 @media (pointer: coarse) { .gf:has(.cx-list) { --cx-end: 106px; } }
-.gf:has(.cx-list) .endseq { min-height: var(--cx-end); }
+.gf:has(.cx-list) .endseq { min-height: calc(var(--cx-end) + var(--cx-next, 0px)); }
+/* On a phone the end has one more row, "Next: <game>": the list gives up one row (44px + its 6px gap) for it, so the
+   frame keeps its height (Rule 6.2). */
+@media (max-width: 519px) {
+  .gf:has(.cx-list) .endseq, .cx-list { transition: min-height 0.3s var(--ease-out), height 0.3s var(--ease-out); }
+  .gf:has(.cx-list.is-short) { --cx-next: 50px; }
+}
+@media (max-width: 519px) and (prefers-reduced-motion: reduce) {
+  .gf:has(.cx-list) .endseq, .cx-list { transition: none; }
+}
 /* Give up sits at the foot of the slot, midway between the answer row and Close game. */
 .cx-controls {
   width: 100%;
@@ -40,7 +49,7 @@
   position: relative;
   min-height: 0;
   height: clamp(144px, calc(42svh - 68px), 344px);
-  height: calc(round(down, clamp(150px, 42svh - 62px, 350px), 50px) - 6px);
+  height: calc(round(down, clamp(150px, 42svh - 62px, 350px), 50px) - 6px - var(--cx-next, 0px));
   flex: none;
   width: 100%;
   overflow-y: auto;

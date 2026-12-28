@@ -634,6 +634,11 @@ puts its result at the top renders `ScoreLine` in `Status` and `ScoreActions` in
 `EndSequence`, `ScorePanel` and `Spinner` are shell-owned; never restyle them. The buttons are one row at every
 width from 320 px up, 44 px high on touch.
 
+**A daily game** (Wordle, LeContexto) has no Play again. Its main button is `Next: <game>` (`next`, solo only): one named game
+without a daily limit (`NEXT_GAME_ID` in `src/utils/nextGame.ts`), which starts at once on its own page. Never another round of
+the same daily. It stands in Play again's place; below 520 px it takes a row of its own above Share result and Close game,
+inside the height the frame already has (Rule 6.2).
+
 **Rounds games** (Series Winner, Name the Logo, Award Winner, Who Would Win) have no board left at the end, so their final
 board is `<RoundRecap rows label />` (`src/components/RoundRecap.tsx`) in `Board`: one row per round with its number, the
 question, the answer (green right, red wrong, muted neither) and the points. Nothing is left to reveal, so they go
@@ -868,7 +873,7 @@ Deliberate and reviewed — do not "fix" these. A game may break a rule only wit
 | NBA Grid | `.endseq` min-height 70 px, 127 px up to 480 px wide (`.gf:has(.ng-board)`) | 6.2 | its hint and input dock share one height; on phones the stage is as tall in play as at the end, so the page below it settles where it was | 2026-12-25 |
 | SuperDraft | bespoke `.sd-result` panel | 8.1 | it has a Share action with no shared equivalent; it ends in place, so there is one end screen | ≤ 2026-10 |
 | Imposter | custom explainer screen | 2.1 | multiplayer-only rules screen inside the room, not the shell idle | ≤ 2026-10 |
-| Wordle, Contexto | `ScorePanel` without Play again | 7.3 | once per day solo: a replay POSTs `daily-play` and hits the 423 lock | 2026-10 |
+| Wordle, Contexto | `ScorePanel` with `Next: <game>` instead of Play again | 7.3 | once per day solo: a replay POSTs `daily-play` and hits the 423 lock | 2026-10 |
 | Wordle, TicTacToe, Heatmap, Who Would Win | `color: #fff` on brand/good fills | 0.1 | no white token exists; `ui.css` sets the same precedent | ≤ 2026-10 |
 | All games showing teams | team colours from nbaTeamColors as badge fill, ring and name gradient (not tokens) | 0.1 | team identity is data; contrast is computed per theme/surface (teamBadge.ts, teamNameGradient.ts), ≥4.5:1 text, ≥3:1 ring | 2026-10 |
 

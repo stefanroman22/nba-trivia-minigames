@@ -17,7 +17,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import AutocompleteInput from "../components/AutoCompleteInput";
 import EndSequence, { type EndSequencePhase } from "../components/EndSequence";
-import ScorePanel from "../components/ScorePanel";
+import ScorePanel, { type NextGame } from "../components/ScorePanel";
 import SubmitGuessPopup from "../components/SubmitGuessPopUp";
 import { Button, GameFrame, Spinner } from "../components/ui";
 import PlayerPhoto from "../components/ui/PlayerPhoto";
@@ -41,6 +41,8 @@ export interface ContextoProps {
   /** Closes the game and returns to idle — the in-place ScorePanel's "Close game".
    *  No "Play again": solo Contexto is once per day. */
   onClose?: () => void;
+  /** Solo daily run: the one other game the end panel offers. */
+  next?: NextGame;
   /** Solo daily run: the Paris day the server claimed (MiniGame via renderGame; never passed online, so it
    *  alone gates all three). It turns on the end panel's Share result and streak line, and the board is
    *  saved under it after every guess (utils/dailyResume.ts). */
@@ -72,7 +74,7 @@ interface GuessEntry {
   elapsed_ms: number;
 }
 
-export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGuesses }: ContextoProps) {
+export default function Contexto({ gameInfo, onGameEnd, onClose, next, day, resumeGuesses }: ContextoProps) {
   // The round IS the question, however it arrived (fetched solo, dealt online).
   const question = gameInfo[0] as ContextoQuestion | undefined;
 
@@ -369,7 +371,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
         <span className="cx-row-rank tnum">#1</span>
       </div>
 
-      <div className="cx-list">
+      <div className={`cx-list${revealed && next ? " is-short" : ""}`}>
         {/* One presence for both states, so the empty prompt fades out as the first row enters.
             popLayout pops the exiting prompt out of flow (over the positioned .cx-list), so the first
             row mounts in its final place; rows have no exit, so popLayout doesn't change them.
@@ -448,6 +450,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
               label={endState?.won ? WIN_LABEL.answer : undefined}
               won={endState?.won}
               onClose={onClose}
+              next={next}
               onShare={onShare}
               shareLabel={shareLabel}
               streak={!!day}
