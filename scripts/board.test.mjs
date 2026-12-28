@@ -21,7 +21,16 @@ function setup() {
   const file = (name, text) => { const p = path.join(dir, name); writeFileSync(p, text); return p; };
   const create = (title, ...flags) => JSON.parse(ok("create-card", title, "--body-file", file("body.md", `## Goal\n${title}\n`), ...flags)).id;
   const board = (p) => JSON.parse(readFileSync(path.join(env.BOARD_DIR, p), "utf8"));
-  return { dir, env, run, ok, j, file, create, board, done: () => rmSync(dir, { recursive: true, force: true }) };
+  /** The ticket and its log as stored. */
+  const stored = (id) => ["md", "log.jsonl"].map((ext) => { const p = path.join(env.BOARD_DIR, "tickets", `${id}.${ext}`); return existsSync(p) ? readFileSync(p, "utf8") : ""; });
+  const claim = (id, ...flags) => ok("claim", id, ...flags).replace(/^claimed /, "");
+  /** Front matter times moved `min` minutes into the past. */
+  const age = (id, min, ...keys) => {
+    const p = path.join(env.BOARD_DIR, "tickets", `${id}.md`);
+    const at = new Date(Date.now() - min * 60_000).toISOString();
+    writeFileSync(p, keys.reduce((s, k) => { const next = s.replace(new RegExp(`^${k}: .*$`, "m"), `${k}: "${at}"`); assert.notEqual(next, s, k); return next; }, readFileSync(p, "utf8")));
+  };
+  return { dir, env, run, ok, j, file, create, board, stored, claim, age, done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
 test("create-card prints {id}, the queue is P0 first then oldest, and the indexes have their documented shape", () => {
@@ -70,7 +79,7 @@ test("claim, ship, mark-done; set-status Done sets doneAt", () => {
   const b = setup();
   try {
     const id = b.create("Ship me");
-    assert.equal(b.ok("claim", id, "--model", "sonnet · medium"), "claimed");
+    assert.match(b.ok("claim", id, "--model", "sonnet · medium"), /^claimed [0-9a-f-]{36}$/);
     assert.deepEqual(b.j("list-in-progress").map((r) => r.id), [id]);
     assert.equal(b.ok("ship-card", id, "--commit", "1234567abcdef", "--branch", `team/${id}`, "--model", "m"), "shipped");
     const qa = b.j("list-qa");
@@ -83,6 +92,107 @@ test("claim, ship, mark-done; set-status Done sets doneAt", () => {
     assert.ok(b.j("get-card", other).doneAt);
     assert.equal(b.run(["set-status", other, "Shipped"]).status, 2);
     assert.equal(b.run(["claim", "t-20990101-nope"]).status, 1);
+  } finally { b.done(); }
+});
+
+test("claim: only a To Do ticket; a second claim exits 4 and writes nothing; the holder's own token passes", () => {
+  const b = setup();
+  try {
+    const id = b.create("Claim me once");
+    const token = b.claim(id, "--model", "m1");
+    assert.equal(b.j("list-in-progress")[0].holder, token);
+    const before = b.stored(id);
+    for (const extra of [[], ["--token", "not-the-holder"]]) {
+      const r = b.run(["claim", id, "--model", "m2", ...extra]);
+      assert.equal(r.status, 4, r.stderr);
+      assert.match(r.stderr, /claim refused: .* is In progress/);
+    }
+    assert.deepEqual(b.stored(id), before, "the ticket and its log are unchanged");
+    assert.equal(b.claim(id, "--token", token), token, "a run resuming its own card");
+    assert.equal(b.j("get-card", id).model, "m1");
+    assert.equal(b.run(["claim", id, "--token"]).status, 2, "a missing token is a usage error, not a new claim");
+
+    for (const status of ["Backlog", "QA", "Done"]) {
+      const other = b.create(`Not claimable ${status}`, "--status", status);
+      assert.equal(b.run(["claim", other]).status, 4, status);
+      assert.equal(b.j("get-card", other).status, status);
+    }
+    const byHand = b.create("Set by hand");
+    b.ok("set-status", byHand, "In progress");
+    assert.equal(b.run(["claim", byHand]).status, 4, "In progress without a holder is taken too");
+  } finally { b.done(); }
+});
+
+test("a ticket that leaves In progress is held by nobody", () => {
+  const b = setup();
+  try {
+    const leave = {
+      ship: ["ship-card", "ID", "--commit", "1234567"], hold: ["hold-card", "ID", "--branch", "review/x", "--reason", "r"],
+      fail: ["fail-card", "ID", "--stage", "qa", "--reason", "r"], release: ["set-status", "ID", "To Do"],
+    };
+    for (const [name, args] of Object.entries(leave)) {
+      const id = b.create(`Leaves by ${name}`);
+      const token = b.claim(id);
+      assert.match(b.stored(id)[0], /^holder: .*\nheartbeatAt: /m);
+      b.ok(...args.map((x) => (x === "ID" ? id : x)));
+      assert.doesNotMatch(b.stored(id)[0], /^(holder|heartbeatAt):/m, name);
+      assert.equal(b.run(["touch", id, "--token", token]).status, 4, name);
+    }
+  } finally { b.done(); }
+});
+
+test("touch keeps a ticket from the sweep; a dead run is swept, whatever others write on the ticket", () => {
+  const b = setup();
+  try {
+    const sweep = (id) => b.run(["sweep", id, "--max-age", "90"]);
+    const live = b.create("Live run");
+    const token = b.claim(live);
+    b.age(live, 200, "heartbeatAt", "updatedAt");
+    b.ok("touch", live, "--token", token);
+    const before = b.stored(live);
+    assert.equal(sweep(live).status, 4);
+    assert.deepEqual(b.stored(live), before, "a refused sweep writes nothing");
+
+    const dead = b.create("Dead run");
+    b.claim(dead);
+    b.age(dead, 91, "heartbeatAt");
+    b.ok("comment", dead, "--by", "owner-agent", "looks fine to me");
+    b.ok("comment", dead, "another run's words, also as pipeline");
+    b.ok("set-props", dead, "--priority", "P0");
+    assert.equal(b.run(["touch", dead, "--token", "somebody-else"]).status, 4);
+    assert.ok(Date.now() - Date.parse(b.j("list-in-progress").find((r) => r.id === dead).lastEditedTime) > 90 * 60_000);
+    assert.equal(sweep(dead).status, 0);
+    assert.equal(b.j("get-card", dead).status, "To Do");
+    assert.match(b.j("list-comments", dead).at(-1).text, /previous run died/);
+    assert.equal(sweep(dead).status, 4, "swept once");
+
+    // a ticket without a holder (claimed before tokens, or set by hand) goes by updatedAt
+    const old = b.create("No holder");
+    b.ok("set-status", old, "In progress");
+    assert.equal(sweep(old).status, 4);
+    b.age(old, 91, "updatedAt");
+    assert.equal(sweep(old).status, 0);
+    assert.equal(b.run(["sweep", live]).status, 2);
+    assert.equal(b.run(["touch", live]).status, 2);
+  } finally { b.done(); }
+});
+
+test("the pre-ship check: a run whose ticket was swept is refused, also after another run claimed it", () => {
+  const b = setup();
+  try {
+    const id = b.create("Swept under a run");
+    const first = b.claim(id);
+    b.ok("touch", id, "--token", first);
+    b.age(id, 91, "heartbeatAt");
+    b.ok("sweep", id, "--max-age", "90");
+    assert.equal(b.run(["touch", id, "--token", first]).status, 4, "swept");
+    const second = b.claim(id);
+    assert.notEqual(second, first);
+    const before = b.stored(id);
+    assert.equal(b.run(["touch", id, "--token", first]).status, 4, "claimed by another run");
+    assert.equal(b.run(["claim", id, "--token", first]).status, 4);
+    assert.deepEqual(b.stored(id), before, "the first run's calls change nothing for the second");
+    b.ok("touch", id, "--token", second);
   } finally { b.done(); }
 });
 
