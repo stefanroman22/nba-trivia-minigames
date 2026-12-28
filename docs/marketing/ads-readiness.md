@@ -45,7 +45,7 @@ Privacy Policy's "not live yet" ads text, `docs/legal/DPIA-ADS.md` (draft, unsig
   the tag loads only on the home and game pages. Gate owner; D10 is the choice (hide the button elsewhere, or
   load the privacy message everywhere with a policy wording change).
 - Ad unit ids (`NEXT_PUBLIC_ADSENSE_SLOT_LANDING`, `NEXT_PUBLIC_ADSENSE_SLOT_GAME`): need the AdSense account; owner.
-- Measuring: Vercel Web Analytics (D3 approved) and the event tickets feed condition 1; they are queued behind the cap.
+- Measuring: Vercel Web Analytics (D3) was declined on 2026-12-28 and the event tickets are withdrawn, so condition 1 is read from Search Console and finished games only.
 
 ## Next step
 Answer D10 (the owner's one free action on ads), and let `mkt-ads-placement-map` ship, then `mkt-ads-cls-check`. No change in the legal rows this week. Nothing else on ads until traffic is
