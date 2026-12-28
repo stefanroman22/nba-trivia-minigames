@@ -141,6 +141,18 @@ npm run test:test-site                                      # the unit tests
 Against a local copy, add `--api http://localhost:8000 --relay http://localhost:4000` (Django with `TEST_SITE=True`,
 seeded). A failure on GitHub keeps the result and masked screenshots for 7 days.
 
+## The upgrade check
+
+`node scripts/upgrade-check/run.mjs` (`upgrade-check.yml`) answers one question about a release: do signed-in players and
+online matches survive it? It runs the old version (main), the candidate and the deployed relay against each other on one
+machine, with its own Postgres (steps `LC-UPG-01`..`06`, `scripts/logic-check/CHECKS.md`). It runs only on a push
+to a `ci-test/upgrade-check…` branch or by hand ("Run workflow", which GitHub offers only once the workflow file is on
+`main`), is stopped after 10 minutes, and is **not part of the release gate yet**: a red run blocks nothing. The deployed
+relay is taken from the last successful `relay-deploy.yml` run on `main`; a deploy dispatched from another branch, or a
+rollback in the Railway dashboard, is not seen, and the run then tests the wrong old relay (its header names the commit).
+Locally: `npm run upgrade:check -- --pg-bin /usr/lib/postgresql/16/bin`. A test branch deploys nothing: Vercel builds only `main`
+and `dev`.
+
 ## What it costs
 
 - **Model.** A green day uses no model: Claude Code is not even installed. A failure that no card carries yet starts

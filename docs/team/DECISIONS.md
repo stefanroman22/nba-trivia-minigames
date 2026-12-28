@@ -1666,3 +1666,20 @@ a node test; those four are left as they are (out of scope).
 Consequences: a device that hammers the endpoint uses up its address's ceiling (120 requests where 20 did it before);
 the cache size on the database tier is reported as a follow-up, not changed here; the card is held for the owner.
 Design: `docs/team/designs/2026-12-25-small-follow-ups-from-the.md`.
+
+## 2026-12-23 — Design: upgrade check (t-20261223-upgrade-check-players-stay-signed-in)
+Context: a dry check that a release from `main` to the candidate keeps players signed in and online play working
+while site, API and relay run different versions, on Postgres. Design: `docs/team/designs/2026-12-23-upgrade-check.md`.
+Decision 1, its own script (`scripts/upgrade-check/`), not a logic-check suite. Alternative: a `LC-UPG` Playwright
+project in logic-check. It lost because the suites share one sqlite stack at one version and the weekly `--suite all`
+would start it; the ids are still listed in `scripts/logic-check/CHECKS.md`.
+Decision 2, the site and the API switch in place on the same ports. Alternative: old and new side by side on
+different ports. It lost because `localStorage` is per origin and the API URL is inlined at build time, so a browser
+moved to another port proves nothing about a signed-in player.
+Decision 3, a settings overlay under `scripts/` drops `sslmode` for the job's Postgres. Alternative: TLS on the
+service container. It lost on setup time and because product settings may not change in this card.
+Decision 4, three `ci-test/` branches, one push each, after local proof on PostgreSQL 16. Alternative: one branch
+pushed three times. It lost because the card asks for the two breaks on their own test branches and serial runs cost
+30 minutes; the cost is three branches the owner has to delete.
+Consequences: the old relay is whatever the last green relay deploy recorded (today equal to `main`); the workflow is
+an owner-only surface, so the card is held; wiring into the release gate and the relay-restart case are follow-ups.
