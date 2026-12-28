@@ -16,13 +16,22 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.db.models.functions import Length
 
+from trivia.data_pipeline.live_pool import load_dataset
 from trivia.models import Player, WordleDailyWord, WordlePlay
+from trivia.questions import fame
 from trivia.utils.text_utils import wordle_word
 
 CET = ZoneInfo("Europe/Paris")
 
 # A repick is skipped once a word has been used within this many days.
 NO_REPEAT_DAYS = 180
+
+# Only surnames of players a fan can know are words (owner, 2026-12-22): fame band 3 or better.
+WORD_FAME_BAND = fame.DEEP
+
+# With every word used inside NO_REPEAT_DAYS (about 128 words pass the fame gate), pick
+# among this many of the words used longest ago, so a repeat is always months apart.
+OLDEST_POOL = 15
 
 # The solo games played once per Paris day (one WordlePlay row per identity, game and day).
 DAILY_GAMES = ("wordle", "contexto")
@@ -41,30 +50,34 @@ def next_reset_utc(day: datetime.date) -> datetime.datetime:
 
 
 def candidate_words() -> list[str]:
-    """Every distinct clean 5-letter surname currently in the player table."""
-    seen = set()
-    for last_name in (
-        Player.objects.annotate(ln=Length("last_name")).filter(ln=5).values_list("last_name", flat=True)
+    """Every distinct clean 5-letter surname of a player at WORD_FAME_BAND or better.
+
+    Fame comes from the curated dataset, matched by person_id. When the dataset is
+    unreadable every surname stays a candidate: an obscure word beats no game.
+    """
+    known = {r["person_id"] for r in load_dataset() if fame.at_least(r, WORD_FAME_BAND)}
+    words = {}
+    for person_id, last_name in (
+        Player.objects.annotate(ln=Length("last_name")).filter(ln=5)
+        .order_by("person_id").values_list("person_id", "last_name")
     ):
         w = wordle_word(last_name)
-        if w:
-            seen.add(w)
-    return sorted(seen)
+        if w and (not known or person_id in known):
+            words.setdefault(w.upper(), w)
+    return sorted(words.values())
 
 
 def _pick_word() -> str:
     pool = candidate_words()
     if not pool:
         raise ValueError("no wordle words available")
+    last_used = {}
+    for date, word in WordleDailyWord.objects.order_by("date").values_list("date", "word"):
+        last_used[word.upper()] = date
     cutoff = cet_today() - datetime.timedelta(days=NO_REPEAT_DAYS)
-    recent = set(
-        WordleDailyWord.objects.filter(date__gte=cutoff).values_list("word", flat=True)
-    )
-    # One set-difference instead of pick-then-repick-on-collision — same
-    # guarantee (never a word used in the last NO_REPEAT_DAYS days), no retry
-    # loop. Falls back to the full pool in the (practically unreachable, given
-    # 528 candidates vs. a 180-day window) case that it would exhaust the pool.
-    allowed = [w for w in pool if w not in recent] or pool
+    allowed = [w for w in pool if w.upper() not in last_used or last_used[w.upper()] < cutoff]
+    if not allowed:
+        allowed = sorted(pool, key=lambda w: last_used[w.upper()])[:OLDEST_POOL]
     return random.choice(allowed)
 
 

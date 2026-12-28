@@ -296,6 +296,31 @@ def fetch_playoff_series(seasons, per_call_timeout=15, pause=0.4):
 # ---------------------------------------------------------------------------
 #  Starting five  (LeagueGameFinder + BoxScoreTraditionalV3; box scores ~1996+)
 # ---------------------------------------------------------------------------
+def _starters(pdf, team_id):
+    """One team's five starters in box-score order, each with the position he started at."""
+    starters = pdf[(pdf["teamId"] == team_id) & (pdf["position"] != "")]
+    return [
+        {"name": f"{r['firstName']} {r['familyName']}".strip(), "position": r["position"]}
+        for _, r in starters.head(5).iterrows()
+    ]
+
+
+def fetch_lineup(game_id, per_call_timeout=15):
+    """{team full name: its starters} for one game, from the same box score as
+    fetch_starting_five. Raises when the box score cannot be read."""
+    _ensure_relay()
+    from nba_api.stats.endpoints import boxscoretraditionalv3
+    from nba_api.stats.static import teams as static_teams
+
+    names = {t["id"]: t["full_name"] for t in static_teams.get_teams()}
+    box = retry(
+        lambda: boxscoretraditionalv3.BoxScoreTraditionalV3(game_id=game_id, timeout=per_call_timeout),
+        attempts=3, label=f"BoxScore {game_id}",
+    )
+    pdf = box.player_stats.get_data_frame()
+    return {names.get(int(t), str(t)): _starters(pdf, t) for t in pdf["teamId"].unique()}
+
+
 def fetch_starting_five(seasons, max_games_per_season=40, per_call_timeout=15, pause=0.6):
     _ensure_relay()
     import pandas as pd
@@ -339,13 +364,9 @@ def fetch_starting_five(seasons, max_games_per_season=40, per_call_timeout=15, p
                     a_pts = int(pdf[pdf["teamId"] == a]["points"].sum())
                     b_pts = int(pdf[pdf["teamId"] == b]["points"].sum())
                     win_id = a if a_pts > b_pts else b
-                    starters = pdf[(pdf["teamId"] == win_id) & (pdf["position"] != "")]
-                    if starters.empty:
+                    s5 = _starters(pdf, win_id)
+                    if not s5:
                         continue
-                    s5 = [
-                        {"name": f"{r['firstName']} {r['familyName']}".strip(), "position": r["position"]}
-                        for _, r in starters.head(5).iterrows()
-                    ]
                     row = all_games_df[all_games_df["GAME_ID"] == game_id].iloc[0]
                     out.append(
                         {
