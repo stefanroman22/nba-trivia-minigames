@@ -223,7 +223,7 @@ function tttWinner(board) {
 }
 
 async function initTTT(room, helpers, isCurrent) {
-  const [question, names] = await Promise.all([questions.deal("tictactoe"), questions.loadNames()]);
+  const [question, names] = await Promise.all([questions.deal("tictactoe", room.level), questions.loadNames()]);
   if (!isCurrent()) return;
   const state = {
     board: Array(9).fill(null),
@@ -239,16 +239,23 @@ async function initTTT(room, helpers, isCurrent) {
   broadcastTurnState(room, helpers);
 }
 
+/** What `uid` could play now: every open square, and every steal, with the players who fit and are not on the board. */
+function legalMoves(room, uid) {
+  const t = room.turn;
+  const s = t.state;
+  const onBoard = new Set(s.board.filter(Boolean).map((occ) => occ.playerId));
+  return s.board.flatMap((occ, cell) => {
+    if (occ && (occ.ownerUid === uid || (s.stealsLeft[uid] || 0) <= 0)) return [];
+    const ids = (t.valid[cell] || []).filter((id) => !onBoard.has(id));
+    return ids.length ? [{ type: occ ? "steal" : "claim", cell, ids }] : [];
+  });
+}
+
 /** True when nobody can move any more: no square has a valid player who is not on the board yet
  *  (a claim needs one on an empty square, a steal one on an opponent's square), so every turn would
  *  only run out the clock. */
 function tttStuck(room) {
-  const t = room.turn;
-  const s = t.state;
-  const onBoard = new Set(s.board.filter(Boolean).map((occ) => occ.playerId));
-  const open = (cell) => (t.valid[cell] || []).some((id) => !onBoard.has(id));
-  return room.members.every((uid) => !s.board.some((occ, cell) =>
-    open(cell) && (!occ || (occ.ownerUid !== uid && (s.stealsLeft[uid] || 0) > 0))));
+  return room.members.every((uid) => legalMoves(room, uid).length === 0);
 }
 
 function tttTimeout(room, helpers) {
@@ -261,6 +268,12 @@ function tttTimeout(room, helpers) {
     endTTT(room, helpers, TTT_IDLE_DRAW_SCORE);
     return;
   }
+  passTurn(room, helpers);
+}
+
+/** The turn goes to the other player without a move. */
+function passTurn(room, helpers) {
+  const s = room.turn.state;
   s.turnUid = nextMember(room, s.turnUid);
   s.deadlineTs = Date.now() + TTT_TURN_MS;
   armTurnTimer(room, helpers);
@@ -598,6 +611,8 @@ module.exports = {
   onDisconnect,
   resumeFor,
   clearTimers,
+  legalMoves,
+  passTurn,
   // test seams (used by scripts/sim_turngames.js — no network in the sim)
   _setQuestionsForTest: questions._setForTest,
   _test: {

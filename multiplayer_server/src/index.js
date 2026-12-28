@@ -52,6 +52,9 @@ const questions = require("./questions");
 const gameData = require("./gameData");
 const identity = require("./identity");
 const guests = require("./guests");
+const standin = require("./standin");
+const series = require("./series");
+const { gameOf, hasLevels, cleanLevel, randomGame, roundMax } = require("./onlineGames");
 
 // Which browser origins may use this server. Production must name them explicitly and
 // should never list localhost: that is what keeps a developer's local site off the
@@ -66,7 +69,18 @@ const CORS_ORIGINS = (process.env.CORS_ORIGINS || "http://localhost:5173")
   .map((s) => s.trim())
   .filter(Boolean);
 
-const MATCH_TIMEOUT_MS = 30000;    // how long to wait in the matchmaking queue
+const MATCH_TIMEOUT_MS = 30000;    // how long to wait in the matchmaking queue when no stand-in may sit down
+// Nobody waiting: Guest9917 takes the seat (standin.js) after this short wait, long enough for a real player who
+// pressed the button in the same moment. STANDIN=off turns it off without a deploy.
+const STANDIN_ON = process.env.STANDIN !== "off";
+const STANDIN_WAIT_MS = Number(process.env.STANDIN_WAIT_MS) || 1000;
+// Each seat costs a round's data: limits per player, per address and in all. Past one, the search waits as before.
+const STANDIN_WINDOW_MS = 60000;
+const STANDIN_MAX_PER_PLAYER = 8;
+const STANDIN_MAX_PER_ADDRESS = 40;
+const STANDIN_MAX_LIVE = 1000;
+// Between two games of a series: the result of the game, then the standings with the next game (SeriesBoard.tsx).
+const SERIES_HOLD_MS = Number(process.env.SERIES_HOLD_MS) || 9000;
 const GRACE_MS = Number(process.env.GRACE_MS) || 30000; // reconnect window before a dropped player forfeits
 const PROPOSAL_TIMEOUT_MS = 30000; // how long a play-again / switch request stays open
 
@@ -129,7 +143,7 @@ const minFinishMs = (gameId) => (MIN_FINISH_MS[gameId] ?? FINISH_CLICK_MS) * MIN
 
 // Matchmaking: nobody waits for a "fair" opponent who may never come (few players online). A new
 // searcher is paired at once with a waiting player within RANK_REACH rank levels if there is one
-// (closest points first), otherwise straight away with a random waiting player of the same game.
+// (closest points first), otherwise straight away with whoever is closest in rank and has waited longest.
 const RANK_LADDER = ["Rookie", "Role Player", "Sixth Man", "Starter", "All-Star", "All-NBA", "MVP", "Hall of Famer", "GOAT"]; // backend users.models RANK_CHOICES, lowest first
 const RANK_REACH = 1;              // "close" = the same level or one either side
 const MATCH_SWEEP_MS = 3000;       // safety net: pairs anyone left waiting (e.g. after a reconnect)
@@ -158,12 +172,12 @@ const io = new Server(server, {
   },
 });
 
-// uid -> { socketId, user, roomCode, address }
+// uid -> { socketId, user, roomCode, address, caps } (Guest9917's seats too: no socket, standin: true)
 const players = new Map();
 // roomCode -> Room (see makeRoom)
 const rooms = new Map();
-// gameId -> [{ uid, user }]
-const queues = new Map();
+// Everyone looking for a 1v1, longest first: [{ uid, user, game, since }], game null = any game will do.
+const waiting = [];
 // uid -> when a grace timeout removed them from their room (their player record is gone by then), so
 // the next identify can tell the client it left instead of leaving it on a dead screen.
 const awayRemoved = new Map();
@@ -225,6 +239,9 @@ function makeRoom(code, gameId, game, members, type = "match", size = 2) {
     lobbyTimer: null,                        // TTL handle while a friend lobby waits for the host to start
     turn: null,                              // turnGames per-room state (turn-based games only)
     turnTimer: null,                         // turnGames per-turn/phase timeout handle
+    level: null,                             // easy | medium | hard for the games that have levels; null = the usual mix
+    series: null,                            // series.js state while (and after) a series is played
+    seriesTimer: null,                       // the next game of the series
     credited: new Set(),                     // uids already credited for this round (dealRound renews it)
   };
 }
@@ -244,8 +261,22 @@ function socketIdOf(uid) {
   return players.get(uid)?.socketId || null;
 }
 
+/** Is this seat taken by someone who can play right now? The stand-in always is. */
+const isOnline = (uid) => Boolean(players.get(uid)?.standin || socketIdOf(uid));
+
+const peopleIn = (room) => room.members.filter((m) => !players.get(m)?.standin);
+
+/** The level the room's game is played on: null for a game without levels. */
+const levelOfRoom = (room) => (hasLevels(room.gameId) ? room.level : null);
+
 /** Emit to a player by uid (no-op if they're currently offline). */
 function toUid(uid, event, payload) {
+  const p = players.get(uid);
+  if (p?.standin) {
+    // Never inside the caller's own step: a move made while a state is still going out would arrive before it.
+    setImmediate(() => standin.on(rooms.get(p.roomCode), uid, event, payload, standinRelay));
+    return;
+  }
   const sid = socketIdOf(uid);
   if (sid) io.to(sid).emit(event, payload);
 }
@@ -324,10 +355,19 @@ function cleanGame(game) {
 // question from the questions store, a round of a pool game from the published
 // manifest-v3 files (gameData.js; null = use its backend endpoint instead), or a
 // round from the Django backend.
-async function fetchRound(gameId) {
+async function fetchRound(gameId, level) {
   if (QUESTION_GAMES.has(gameId)) return [await questions.deal(gameId)];
-  const published = await gameData.dealOrNull(gameId);
+  const published = await gameData.dealOrNull(gameId, level);
   if (published) return published;
+  if (!level || gameId !== "series-winner") return fetchEndpoint(gameId);
+  // The endpoint knows no levels: take the ones we need from a few rounds, and fill up with others if short.
+  const rows = (await Promise.all(Array.from({ length: 6 }, () => fetchEndpoint(gameId)))).flat();
+  const unique = [...new Map(rows.map((row) => [row?.match_id, row])).values()];
+  const onLevel = gameData.seriesOnLevel(unique, level);
+  return [...onLevel, ...unique.filter((row) => !onLevel.includes(row))].slice(0, 5);
+}
+
+async function fetchEndpoint(gameId) {
   const endpoint = gameEndpoints[gameId];
   if (!endpoint) throw new Error(`No endpoint configured for game id: ${gameId}`);
   // Without a timeout a hung backend leaves the room on "Loading the game…" forever.
@@ -350,6 +390,7 @@ async function dealRound(room) {
   room.gameData = null;
   room.roundAt = null;
   room.dealtAt = Date.now();
+  if (room.type === "match") peopleIn(room).forEach((uid) => standin.noteGame(uid, room.gameId));
   // This deal's generation: backToLobby/destroyRoom (and any newer deal) bump it, so a round
   // that finishes loading after the room moved on can tell it is stale.
   const gen = (room.dealGen = (room.dealGen || 0) + 1);
@@ -375,7 +416,7 @@ async function dealRound(room) {
     return;
   }
   try {
-    const gameData = await fetchRound(room.gameId);
+    const gameData = await fetchRound(room.gameId, levelOfRoom(room));
     if (room.dealGen !== gen || room.phase !== "intro") return; // the room moved on (left the intro, stopped, destroyed) while the round loaded
     if (!gameData || gameData.length === 0) throw new Error("empty round");
     room.gameData = gameData;
@@ -383,7 +424,7 @@ async function dealRound(room) {
     room.times = Object.fromEntries(room.members.map((m) => [m, null]));
     room.phase = "playing";
     room.roundAt = Date.now(); // the score time floor (MIN_FINISH_MS) counts from here
-    room.members.forEach((uid) => toUid(uid, "roundData", { gameData, game: room.game }));
+    room.members.forEach((uid) => toUid(uid, "roundData", { gameData, game: room.game, level: levelOfRoom(room) }));
   } catch (err) {
     if (room.dealGen !== gen) return; // a deal the room already abandoned has nothing to report
     console.error(`Round load failed for room ${room.code}:`, err.message);
@@ -396,6 +437,8 @@ async function dealRound(room) {
  *  can start again); a 1v1 match ends (nothing was played, so nothing is credited) and the players
  *  leave from the intro's error with Exit game. */
 function abandonDeal(room, message) {
+  // In a series another game takes its place, once.
+  if (room.series && !room.series.done && series.swapCurrent(room.series)) return playSeriesGame(room);
   room.members.forEach((uid) => toUid(uid, "roundDataError", { message }));
   if (room.type === "friend") backToLobby(room, message);
   else destroyRoom(room, "round load failed");
@@ -467,7 +510,7 @@ function creditRoom(room) {
   return fetch(`${API_BASE_URL}/trivia/multiplayer-result/`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Relay-Key": RELAY_KEY },
-    body: JSON.stringify({ game: room.gameId, mode: "match", results }),
+    body: JSON.stringify({ game: room.gameId, mode: "match", results, difficulty: levelOfRoom(room) ?? undefined }),
     signal: AbortSignal.timeout(8000),
   })
     .then(async (res) => {
@@ -487,6 +530,17 @@ function settleMatch(room) {
   creditRoom(room);
   // Shared scoreboard, best score first — the client renders this for 3-player rooms.
   const ranked = rankRoom(room);
+  if (room.type === "match") ranked.filter((row) => !players.get(row.uid)?.standin).forEach((row) => standin.noteResult(row.uid, row.outcome));
+  if (room.series && !room.series.done) {
+    series.record(room.series, ranked, roundMax(room.gameId, room.gameData));
+    if (!room.series.done) {
+      room.series.nextAt = Date.now() + SERIES_HOLD_MS;
+      room.seriesTimer = setTimeout(() => {
+        room.series.at += 1;
+        playSeriesGame(room);
+      }, SERIES_HOLD_MS);
+    }
+  }
   ranked.forEach((row) => {
     const bestOther = Math.max(...ranked.filter((o) => o.uid !== row.uid).map((o) => o.score));
     toUid(row.uid, "matchResult", {
@@ -494,8 +548,35 @@ function settleMatch(room) {
       opponentScore: bestOther, // legacy 1v1 shape (the single opponent's score)
       outcome: row.outcome,
       standings: standingsFor(room, row.uid),
+      series: seriesView(room, row.uid),
     });
   });
+}
+
+/** The series as `uid` may see it (null outside one). */
+function seriesView(room, uid) {
+  if (!room.series) return null;
+  const between = room.phase === "results" && !room.series.done;
+  return series.viewFor(room.series, uid, othersOf(room, uid)[0], between ? Math.max(0, room.series.nextAt - Date.now()) : null);
+}
+
+/** Deal the series' current game. */
+function playSeriesGame(room) {
+  const next = room.series.plan[room.series.at];
+  if (next.level) room.level = next.level;
+  restartRound(room, cleanGame(gameOf(next.id)), `series ${room.series.at + 1}/${room.series.plan.length}`);
+}
+
+/** A player's score for the round being played; the last one in settles it. */
+function recordScore(room, uid, score, elapsedMs) {
+  if ((room.phase !== "playing" && room.phase !== "waiting") || room.turn || room.scores[uid] != null) return;
+  room.scores[uid] = score;
+  room.times[uid] = elapsedMs;
+  if (room.members.every((m) => room.scores[m] != null)) return settleMatch(room);
+  room.phase = "waiting";
+  toUid(uid, "waitingForOpponent", {});
+  // let the still-playing sides show "finished"
+  othersOf(room, uid).forEach((m) => toUid(m, "opponentFinished", { id: publicIdOf(uid, m), username: nameOf(uid) }));
 }
 
 // Plumbing lent to turnGames.js so it can drive turn-based rooms without
@@ -505,7 +586,17 @@ const turnHelpers = {
   reject: (uid, message) => toUid(uid, "turnReject", { message }),
   settleMatch,
   nameOf,
-  isOnline: (uid) => !!socketIdOf(uid),
+  isOnline,
+};
+
+// What the stand-in can do in its room (standin.js on()): the same steps a player's events lead to.
+const standinRelay = {
+  recordScore,
+  accept: (room, uid) => registerAccept(room, uid),
+  legalMoves: turnGames.legalMoves,
+  play: (room, uid, move) => turnGames.handleAction(room, uid, move, turnHelpers),
+  pass: (room) => turnGames.passTurn(room, turnHelpers),
+  floorMs: (gameId) => minFinishMs(gameId),
 };
 
 /** A decided turn game holds its result while the final board shows (turnGames endTTT); this settles
@@ -524,10 +615,13 @@ function destroyRoom(room, reason) {
   if (room.proposal?.timeout) clearTimeout(room.proposal.timeout);
   if (room.lobbyTimer) clearTimeout(room.lobbyTimer);
   if (room.turnTimer) clearTimeout(room.turnTimer); // turn-game per-turn/phase timer
+  if (room.seriesTimer) clearTimeout(room.seriesTimer);
+  standin.clearTimers(room);
   room.dealGen = (room.dealGen || 0) + 1; // invalidates any deal still loading
   Object.values(room.graceTimers).forEach((t) => clearTimeout(t));
   room.members.forEach((uid) => {
     const p = players.get(uid);
+    if (p?.standin) return void players.delete(uid);
     if (p && p.roomCode === room.code) p.roomCode = null;
     const sid = socketIdOf(uid);
     if (sid) io.sockets.sockets.get(sid)?.leave(room.code);
@@ -562,11 +656,17 @@ function backToLobby(room, message, exceptUid = null) {
  *  switching mid-round) goes to everyone but members[0]. dealRound drops whatever round was live. */
 function restartRound(room, gameObj, why, notice = null) {
   clearProposal(room);
+  standin.clearTimers(room);
+  if (room.seriesTimer) clearTimeout(room.seriesTimer);
+  room.seriesTimer = null;
+  if (room.series?.done) room.series = null; // over and shown: this is a new game
   room.restartedAt = Date.now();
   room.gameId = gameObj.id;
   room.game = gameObj;
   room.phase = "intro";
-  room.members.forEach((u, i) => toUid(u, "matchRestart", notice && i > 0 ? { game: gameObj, message: notice } : { game: gameObj }));
+  room.members.forEach((u, i) => toUid(u, "matchRestart", {
+    game: gameObj, level: levelOfRoom(room), series: seriesView(room, u), ...(notice && i > 0 ? { message: notice } : {}),
+  }));
   dealRound(room);
   console.log(`Room ${room.code} restart (${why} -> ${gameObj.id})`);
 }
@@ -640,7 +740,7 @@ function lobbySnapshot(room) {
       ...publicUser(players.get(uid)?.user),
       id: uid,
       isHost: uid === room.members[0],
-      online: !!socketIdOf(uid),
+      online: isOnline(uid),
     })),
   };
 }
@@ -652,12 +752,10 @@ function snapshotFor(room, uid) {
   if (room.proposal) {
     proposal =
       room.proposal.fromUid === uid
-        ? { role: "mine", type: room.proposal.type, gameId: room.proposal.gameId }
+        ? { role: "mine", ...proposalView(room.proposal) }
         : {
             role: "theirs",
-            type: room.proposal.type,
-            gameId: room.proposal.gameId,
-            gameName: room.proposal.game?.name,
+            ...proposalView(room.proposal),
             fromName: nameOf(room.proposal.fromUid),
           };
   }
@@ -678,12 +776,14 @@ function snapshotFor(room, uid) {
     opponents: opps.map((m) => ({
       ...publicUser(players.get(m)?.user, uid),
       id: publicIdOf(m, uid),
-      online: !!socketIdOf(m),
+      online: isOnline(m),
       finished: room.scores[m] != null,
     })),
     opponent: publicUser(players.get(opps[0])?.user, uid),  // legacy 1v1 shape
-    opponentOnline: !!socketIdOf(opps[0]),             // legacy 1v1 shape
+    opponentOnline: isOnline(opps[0]),             // legacy 1v1 shape
     gameData: room.gameData,
+    level: levelOfRoom(room),
+    series: seriesView(room, uid),
     yourScore: room.scores[uid],
     opponentScore: room.scores[opps[0]],
     standings,
@@ -692,17 +792,15 @@ function snapshotFor(room, uid) {
   };
 }
 
-// Remove a uid from every matchmaking queue.
+/** What both sides are told about an open request. */
+const proposalView = ({ type, gameId, game, level, games }) => ({ type, gameId, gameName: game?.name, level, games });
+
+/** Take a uid out of the matchmaking line; true when they stood in it. */
 function dropFromQueues(uid) {
-  for (const [gameId, q] of queues) {
-    const i = q.findIndex((p) => p.uid === uid);
-    if (i !== -1) {
-      q.splice(i, 1);
-      if (q.length === 0) queues.delete(gameId);
-      return true;
-    }
-  }
-  return false;
+  const i = waiting.findIndex((p) => p.uid === uid);
+  if (i === -1) return false;
+  waiting.splice(i, 1);
+  return true;
 }
 
 // =========================
@@ -711,29 +809,42 @@ function dropFromQueues(uid) {
 const pointsOf = (user) => Number(user?.points) || 0;
 /** Position on the rank ladder (an unknown rank counts as the bottom). */
 const levelOf = (user) => Math.max(0, RANK_LADDER.indexOf(user?.rank));
+/** Two searches can be paired: the same game, or one of them takes any game. */
+const canPlay = (a, b) => !a.game || !b.game || a.game.id === b.game.id;
 
-/** The opponent for `uid`: a waiting, online player within RANK_REACH levels (closest points), else
- *  any waiting online player at random — never "keep waiting". null only when nobody else is here. */
-function pickOpponent(queue, uid, user) {
-  const waiting = queue.filter((p) => p.uid !== uid && socketIdOf(p.uid));
-  if (waiting.length === 0) return null;
-  const mine = levelOf(user);
-  const near = waiting.filter((p) => Math.abs(levelOf(p.user) - mine) <= RANK_REACH);
-  if (near.length) {
-    const gap = (p) => Math.abs(pointsOf(p.user) - pointsOf(user));
-    return near.reduce((best, p) => (gap(p) < gap(best) ? p : best));
-  }
-  return waiting[crypto.randomInt(waiting.length)];
+/** The opponent for `me` (a waiting entry): among the online players who can play the same game, one within
+ *  RANK_REACH levels (closest points), else whoever is closest in rank, longest waiting first. Never "keep
+ *  waiting". null only when nobody else is here. */
+function pickOpponent(me) {
+  const others = waiting.filter((p) => p.uid !== me.uid && canPlay(p, me) && socketIdOf(p.uid));
+  if (others.length === 0) return null;
+  const mine = levelOf(me.user);
+  const steps = (p) => Math.abs(levelOf(p.user) - mine);
+  const gap = (p) => Math.abs(pointsOf(p.user) - pointsOf(me.user));
+  const near = others.filter((p) => steps(p) <= RANK_REACH);
+  return near.length
+    ? near.reduce((best, p) => (gap(p) < gap(best) ? p : best))
+    : others.reduce((best, p) => (steps(p) < steps(best) ? p : best));
+}
+
+/** The game two searches play: the one that was asked for, else a random one neither just played. */
+function gameFor(...uids) {
+  const avoid = uids.flatMap(standin.recentGames);
+  return cleanGame(randomGame({ avoid, newcomer: uids.some(standin.isNewcomer) }));
 }
 
 /** Seat two queue entries in a fresh 1v1 room and deal the first round. */
-function createMatchRoom(game, entryA, entryB) {
+function createMatchRoom(entryA, entryB) {
+  const asked = entryA.game ?? entryB.game;
+  const people = [entryA.uid, entryB.uid].filter((u) => !players.get(u)?.standin);
+  const game = asked ?? gameFor(...people);
   const code = allocateRoomCode();
   if (code == null) {
     [entryA.uid, entryB.uid].forEach((u) => toUid(u, "matchError", { message: "Servers are busy. Please try again." }));
     return false;
   }
   const room = makeRoom(code, game.id, game, [entryA.uid, entryB.uid]);
+  if (!asked) room.level = "easy"; // a random game starts easy; the players can change it afterwards
   rooms.set(code, room);
   [entryA.uid, entryB.uid].forEach((u) => {
     const p = players.get(u);
@@ -748,13 +859,13 @@ function createMatchRoom(game, entryA, entryB) {
     code, role: "host", roomType: "match", roomSize: 2,
     you: publicUser(players.get(host)?.user, host),
     opponent: publicUser(players.get(guest)?.user, host),
-    opponents: [publicUser(players.get(guest)?.user, host)], game,
+    opponents: [publicUser(players.get(guest)?.user, host)], game, level: levelOfRoom(room),
   });
   toUid(guest, "matchFound", {
     code, role: "guest", roomType: "match", roomSize: 2,
     you: publicUser(players.get(guest)?.user, guest),
     opponent: publicUser(players.get(host)?.user, guest),
-    opponents: [publicUser(players.get(host)?.user, guest)], game,
+    opponents: [publicUser(players.get(host)?.user, guest)], game, level: levelOfRoom(room),
   });
   console.log(`Match ${code} (${game.id})`);
 
@@ -763,42 +874,45 @@ function createMatchRoom(game, entryA, entryB) {
   return true;
 }
 
-/** Tell everyone still waiting where they stand in the queue. */
-function broadcastQueueState(gameId) {
-  const q = queues.get(gameId);
-  if (!q) return;
-  q.forEach((entry, i) => {
-    toUid(entry.uid, "searching", { inQueue: q.length, position: i + 1 });
-  });
+/** Tell everyone still waiting where they stand in the line for their game. */
+function broadcastQueueState() {
+  for (const entry of waiting) toUid(entry.uid, "searching", queueState(entry));
+}
+function queueState(entry) {
+  const line = waiting.filter((p) => canPlay(p, entry));
+  return { inQueue: line.length, position: line.indexOf(entry) + 1 };
 }
 
-/** Longest-waiting first, pair everyone still waiting (findMatch pairs on arrival; this catches
- *  players who were offline at that moment and are back). */
-function sweepQueue(gameId) {
-  const q = queues.get(gameId);
-  if (!q || q.length < 2) return;
+// Longest-waiting first, pair everyone who still can be (findMatch pairs on arrival; this catches players who were
+// offline at that moment and are back). One cheap sweep.
+setInterval(() => {
   let paired = false;
-  let i = 0;
-  while (q.length >= 2 && i < q.length) {
-    const entry = q[i];
-    const candidate = socketIdOf(entry.uid) ? pickOpponent(q, entry.uid, entry.user) : null;
-    if (!candidate) {
-      i += 1;
-      continue;
-    }
-    q.splice(q.indexOf(candidate), 1);
-    q.splice(q.indexOf(entry), 1);
-    createMatchRoom(entry.game, entry, candidate);
+  for (const entry of [...waiting]) {
+    if (!waiting.includes(entry) || !socketIdOf(entry.uid)) continue;
+    const other = pickOpponent(entry);
+    if (!other) continue;
+    dropFromQueues(entry.uid);
+    dropFromQueues(other.uid);
+    createMatchRoom(entry, other);
     paired = true;
   }
-  if (q.length === 0) queues.delete(gameId);
-  else if (paired) broadcastQueueState(gameId);
-}
-
-// One cheap global sweep (see sweepQueue).
-setInterval(() => {
-  for (const gameId of [...queues.keys()]) sweepQueue(gameId);
+  if (paired) broadcastQueueState();
 }, MATCH_SWEEP_MS).unref();
+
+/** Nobody came: Guest9917 plays `entry`. False when it may not (switched off, a limit): the search goes on. */
+const standinWindows = new Map(); // uid or address -> seats taken lately
+function seatStandin(entry) {
+  if (!STANDIN_ON || (entry.game && !gameOf(entry.game.id))) return false;
+  const live = [...rooms.values()].filter((room) => room.members.some((m) => players.get(m)?.standin)).length;
+  if (live >= STANDIN_MAX_LIVE) return false;
+  if (overLimit(standinWindows, entry.uid, STANDIN_WINDOW_MS, STANDIN_MAX_PER_PLAYER)) return false;
+  if (overLimit(standinWindows, `address:${players.get(entry.uid)?.address}`, STANDIN_WINDOW_MS, STANDIN_MAX_PER_ADDRESS)) return false;
+  const { uid, player } = standin.newPlayer();
+  players.set(uid, player);
+  if (createMatchRoom(entry, { uid, user: player.user, game: entry.game })) return true;
+  players.delete(uid);
+  return false;
+}
 
 /** Fixed-window rate limit: true once `tries` exceeds `max` within `windowMs` for this key. */
 function overLimit(map, key, windowMs, max) {
@@ -820,6 +934,7 @@ const joinThrottled = (uid) => overLimit(joinWindows, uid, JOIN_WINDOW_MS, JOIN_
 const nameWindows = new Map(); // address -> guest name checks (guests.checkName)
 setInterval(() => {
   const now = Date.now();
+  for (const [key, w] of standinWindows) if (now - w.start > STANDIN_WINDOW_MS) standinWindows.delete(key);
   for (const [uid, w] of joinWindows) if (now - w.start > JOIN_WINDOW_MS) joinWindows.delete(uid);
   for (const [address, w] of nameWindows) if (now - w.start > GUEST_NAME_WINDOW_MS) nameWindows.delete(address);
   for (const [uid, at] of awayRemoved) if (now - at > AWAY_NOTICE_MS) awayRemoved.delete(uid);
@@ -834,7 +949,7 @@ function guestsFull(address) {
   let all = 0;
   let here = 0;
   for (const [uid, p] of players) {
-    if (!guests.isGuestUid(uid)) continue;
+    if (!guests.isGuestUid(uid) || p.standin) continue;
     all += 1;
     if (p.address === address) here += 1;
   }
@@ -845,7 +960,7 @@ function guestsFull(address) {
 function guestNameLocked(uid) {
   const room = rooms.get(players.get(uid)?.roomCode);
   if (room) return room.phase !== "lobby";
-  return [...queues.values()].some((q) => q.some((p) => p.uid === uid));
+  return waiting.some((p) => p.uid === uid);
 }
 
 /** Who is this guest? The same verdict shape as identity.verifyToken, plus `nameError` when the name they
@@ -866,6 +981,28 @@ async function verifyGuest({ key, name }, address) {
   }
   const username = nameError ? players.get(uid)?.user.username ?? guests.defaultName() : name;
   return { ok: true, nameError, user: { id: uid, guest: true, username, photo_version: 0, rank: null, points: null } };
+}
+
+/** `byUid` says yes to the open request; when everyone has, the room restarts with it. */
+function registerAccept(room, byUid) {
+  const prop = room.proposal;
+  if (!prop || prop.fromUid === byUid) return;
+  prop.accepted.add(byUid);
+  if (prop.accepted.size < room.members.length - 1) {
+    // Still waiting on someone — tell the rest who's in.
+    room.members.forEach((u) => {
+      if (u !== byUid) toUid(u, "proposalProgress", { id: publicIdOf(byUid, u), username: nameOf(byUid), accepted: prop.accepted.size, needed: room.members.length - 1 });
+    });
+    return;
+  }
+  if (prop.type === "series") {
+    room.series = series.createSeries(prop);
+    playSeriesGame(room);
+    return;
+  }
+  if (prop.level) room.level = prop.level;
+  // A random game is drawn now, so neither player knows it before the other has said yes.
+  restartRound(room, prop.type === "random" ? gameFor(...peopleIn(room)) : prop.game, prop.type);
 }
 
 /** A friend lobby that never fills evaporates, freeing its code for reuse. */
@@ -914,6 +1051,8 @@ io.on("connection", (socket) => {
   //  • until the socket's first identify settles, other events wait (in order). socket.io-client
   //    flushes what it buffered while offline (a final score, a turn) BEFORE our identify, and
   //    the server would drop them as anonymous. A socket that never identifies: the hold times out.
+  // What this server can do beyond the first version, for a site that may be newer or older than it is.
+  socket.emit("relayInfo", { features: ["anyGame", "level", "series"] });
   const eventWindows = new Map();
   let held = [];
   let identSettled = false;
@@ -948,7 +1087,8 @@ io.on("connection", (socket) => {
   // roomGone from the caller's own state, never used to look a room up.
   const identifyWindows = new Map();
   const address = guests.addressOf(socket);
-  socket.on("identify", ({ token, guest, code } = {}) => {
+  // `caps`: what the site's version can show ("series"); a request it could not show is refused (propose).
+  socket.on("identify", ({ token, guest, code, caps } = {}) => {
     if (overLimit(identifyWindows, "all", IDENTIFY_WINDOW_MS, IDENTIFY_MAX_TRIES)) return;
     const seq = (socket._identifySeq || 0) + 1;
     socket._identifySeq = seq;
@@ -962,7 +1102,7 @@ io.on("connection", (socket) => {
       }
       socket.token = asGuest ? null : token;
       if (asGuest) socket.emit("identified", { id: verdict.user.id, username: verdict.user.username, ...(verdict.nameError ? { nameError: verdict.nameError } : {}) });
-      onIdentified(verdict.user, code);
+      onIdentified(verdict.user, code, Array.isArray(caps) && caps.includes("series") ? ["series"] : null);
     }).catch((err) => console.error("identify failed:", err.message))
       .finally(settleFirstIdentify);
   });
@@ -1011,7 +1151,7 @@ io.on("connection", (socket) => {
 
   // Verified: key the player by the server's payload (minus the email, which
   // the relay never needs), then run the resume logic.
-  function onIdentified(serverUser, code) {
+  function onIdentified(serverUser, code, caps) {
     const { email: _email, ...user } = serverUser;
     const uid = user.id;
     // A guest who logged in (or a player who logged out) on this connection is someone else now: the old
@@ -1027,7 +1167,7 @@ io.on("connection", (socket) => {
     socket.uid = uid;
     clearTimeout(anonTimer);
     const prev = players.get(uid);
-    players.set(uid, { socketId: socket.id, user, roomCode: prev?.roomCode ?? null, address });
+    players.set(uid, { socketId: socket.id, user, roomCode: prev?.roomCode ?? null, address, caps });
     // The same socket identifying again (token refresh, profile change) is not a reconnect:
     // resuming would reset the player's round and tell the opponent "X reconnected".
     if (prev?.socketId === socket.id) {
@@ -1076,15 +1216,17 @@ io.on("connection", (socket) => {
 
   // --- Matchmaking ---
   // Paired on arrival: a player within RANK_REACH levels if one is waiting, else anyone waiting
-  // (pickOpponent). Only an empty queue makes a player wait (up to MATCH_TIMEOUT_MS).
-  socket.on("findMatch", async ({ game: sent } = {}) => {
+  // (pickOpponent). `any: true` instead of a game: whatever game the other one wants, or a random one.
+  // Nobody there: Guest9917 sits down after STANDIN_WAIT_MS (seatStandin), or, when it may not, the search
+  // waits up to MATCH_TIMEOUT_MS.
+  socket.on("findMatch", async ({ game: sent, any } = {}) => {
     const uid = await verifiedUid();
     if (!uid) {
       socket.emit("matchError", { message: "You need to be signed in to play online." });
       return;
     }
-    const game = cleanGame(sent);
-    if (!game) {
+    const game = any === true ? null : cleanGame(sent);
+    if (!game && any !== true) {
       socket.emit("matchError", { message: "That game can't be played online." });
       return;
     }
@@ -1097,31 +1239,25 @@ io.on("connection", (socket) => {
     // A previous search's timer must not fire against this fresh queue entry.
     if (socket._findTimeout) clearTimeout(socket._findTimeout);
 
-    if (!queues.has(game.id)) queues.set(game.id, []);
-    const queue = queues.get(game.id);
     const me = { uid, user: players.get(uid)?.user, game, since: Date.now() };
-
-    const candidate = pickOpponent(queue, uid, me.user);
-    if (candidate) {
-      queue.splice(queue.indexOf(candidate), 1);
-      if (queue.length === 0) queues.delete(game.id);
-      if (createMatchRoom(game, candidate, me)) {
-        broadcastQueueState(game.id);
-        return;
-      }
-      // "busy" — put the waiting player back (re-registering the queue if it
-      // was just deleted) and fall through so `me` queues with a timeout too.
-      queues.set(game.id, queue);
-      queue.unshift(candidate);
-      broadcastQueueState(game.id);
+    const other = pickOpponent(me);
+    if (other && createMatchRoom(other, me)) {
+      dropFromQueues(other.uid);
+      broadcastQueueState();
+      return;
     }
 
-    queue.push(me);
-    socket.emit("searching", { inQueue: queue.length, position: queue.length });
-    socket._findTimeout = setTimeout(() => {
+    waiting.push(me);
+    socket.emit("searching", queueState(me));
+    const giveUp = () => {
       if (dropFromQueues(uid)) toUid(uid, "noOpponent", { game });
-    }, MATCH_TIMEOUT_MS);
-    console.log(`Queued for ${game.id} (${queue.length} waiting)`);
+    };
+    socket._findTimeout = setTimeout(() => {
+      if (!waiting.includes(me) || uidOf(socket) !== uid) return;
+      if (seatStandin(me)) dropFromQueues(uid);
+      else socket._findTimeout = setTimeout(giveUp, MATCH_TIMEOUT_MS - STANDIN_WAIT_MS);
+    }, STANDIN_WAIT_MS);
+    console.log(`Queued for ${game?.id ?? "any game"} (${waiting.length} waiting)`);
   });
 
   socket.on("cancelFind", () => {
@@ -1366,21 +1502,11 @@ io.on("connection", (socket) => {
       console.warn(`Room ${room.code}: ${room.gameId} score ${points} ${sinceRound} ms after the round (floor ${minFinishMs(room.gameId)} ms) counted as 0`);
       points = 0;
     }
-    room.scores[uid] = points;
     // Play time breaks equal-score ties (fastest wins); junk values count as slowest. A claimed
     // time can't undercut the real time since the deal (minus the intro), so 0 ms can't win ties.
     const ms = Number(elapsedMs);
     const floor = Math.max(0, Date.now() - (room.dealtAt || 0) - INTRO_ALLOWANCE_MS);
-    room.times[uid] = Number.isFinite(ms) && ms >= 0 ? Math.max(ms, floor) : null;
-    const stillPlaying = room.members.filter((m) => room.scores[m] == null);
-    if (stillPlaying.length === 0) {
-      settleMatch(room);
-    } else {
-      room.phase = "waiting";
-      socket.emit("waitingForOpponent", {});
-      // let the still-playing sides show "finished"
-      othersOf(room, uid).forEach((m) => toUid(m, "opponentFinished", { id: publicIdOf(uid, m), username: nameOf(uid) }));
-    }
+    recordScore(room, uid, points, Number.isFinite(ms) && ms >= 0 ? Math.max(ms, floor) : null);
   });
 
   // --- Optional progress relay (drives the "opponent still playing" indicator) ---
@@ -1395,7 +1521,8 @@ io.on("connection", (socket) => {
   // --- Play-again / switch-game proposals ---
   // One member proposes; every OTHER member must accept before the room restarts
   // (for a 1v1 room that's the single opponent, for a friend room both friends).
-  const propose = (type, code, game) => {
+  // `level` changes the level of this game and the next ones; `games` is a series' length.
+  const propose = (type, code, { game, level: asked, games } = {}) => {
     const room = rooms.get(code);
     const uid = uidOf(socket);
     if (!room?.members.includes(uid)) return roomGone(uid, code);
@@ -1405,6 +1532,10 @@ io.on("connection", (socket) => {
     if (room.type === "friend") return;
     // A decided turn game whose result is still held (turnGames endTTT): no rematch before it is out.
     if (room.turn?.settling) return;
+    if (room.series && !room.series.done) return; // the next game comes by itself
+    const level = type === "series" && asked === "random" ? asked : cleanLevel(asked);
+    if (type === "series" && !(series.LENGTHS.includes(games) && level)) return;
+    if (type === "level" && !(level && hasLevels(room.gameId))) return;
 
     // If someone else already has a proposal open, treat this as an accept.
     if (room.proposal && room.proposal.fromUid !== uid) {
@@ -1421,41 +1552,30 @@ io.on("connection", (socket) => {
       socket.emit("matchError", { message: "Wait a moment before starting another game." });
       return;
     }
-    const gameObj = type === "switch" ? cleanGame(game) : room.game;
-    if (!gameObj) return;
-    const gameId = gameObj.id;
+    // An older page would show the newer kinds of request wrong, or not at all.
+    if (!["again", "switch"].includes(type) && !room.members.every((m) => players.get(m)?.standin || players.get(m)?.caps)) {
+      socket.emit("matchError", { message: "Your opponent's page is out of date for that. Play again or change the game instead." });
+      return;
+    }
+    const gameObj = type === "switch" ? cleanGame(game) : type === "again" || type === "level" ? room.game : null;
+    if (type === "switch" && !gameObj) return;
 
     room.proposal = {
-      type, fromUid: uid, gameId, game: gameObj, accepted: new Set(),
+      type, fromUid: uid, gameId: gameObj?.id, game: gameObj, level: level ?? undefined, games, accepted: new Set(),
       timeout: setTimeout(() => {
         clearProposal(room);
         room.members.forEach((u) => toUid(u, "proposalTimeout", {}));
       }, PROPOSAL_TIMEOUT_MS),
     };
-    socket.emit("proposalPending", { type, gameId, gameName: gameObj?.name });
-    othersOf(room, uid).forEach((m) =>
-      toUid(m, "proposalReceived", {
-        type, gameId, gameName: gameObj?.name, fromName: nameOf(uid),
-      })
-    );
+    socket.emit("proposalPending", proposalView(room.proposal));
+    othersOf(room, uid).forEach((m) => toUid(m, "proposalReceived", { ...proposalView(room.proposal), fromName: nameOf(uid) }));
   };
 
-  function registerAccept(room, byUid) {
-    const prop = room.proposal;
-    if (!prop || prop.fromUid === byUid) return;
-    prop.accepted.add(byUid);
-    if (prop.accepted.size < room.members.length - 1) {
-      // Still waiting on someone — tell the rest who's in.
-      room.members.forEach((u) => {
-        if (u !== byUid) toUid(u, "proposalProgress", { id: publicIdOf(byUid, u), username: nameOf(byUid), accepted: prop.accepted.size, needed: room.members.length - 1 });
-      });
-      return;
-    }
-    restartRound(room, prop.game, prop.type);
-  }
-
   socket.on("proposeAgain", ({ code } = {}) => propose("again", code));
-  socket.on("proposeSwitch", ({ code, game } = {}) => propose("switch", code, game));
+  socket.on("proposeSwitch", ({ code, game, level } = {}) => propose("switch", code, { game, level }));
+  socket.on("proposeRandom", ({ code, level } = {}) => propose("random", code, { level }));
+  socket.on("proposeLevel", ({ code, level } = {}) => propose("level", code, { level }));
+  socket.on("proposeSeries", ({ code, games, level } = {}) => propose("series", code, { games, level }));
 
   socket.on("respondProposal", ({ code, accept } = {}) => {
     const room = rooms.get(code);
@@ -1580,7 +1700,7 @@ process.on("SIGTERM", () => {
     const event = room.phase === "lobby" ? "friendRoomCancelled" : "opponentLeft";
     room.members.forEach((uid) => toUid(uid, event, { message }));
   }
-  for (const q of queues.values()) q.forEach((entry) => toUid(entry.uid, "noOpponent", {}));
+  waiting.forEach((entry) => toUid(entry.uid, "noOpponent", {}));
   console.log(`SIGTERM: notified ${rooms.size} rooms, closing`);
   // 3 s: room for the credit calls above (Railway waits drainingSeconds = 5 before killing).
   setTimeout(() => io.close(() => process.exit(0)), 3000).unref();

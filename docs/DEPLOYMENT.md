@@ -214,10 +214,13 @@ QUESTIONS_PUBLIC_BASE=https://<project-ref>.supabase.co/storage/v1/object/public
 REDIS_URL=rediss://...                               # optional: enables the Socket.IO adapter
 MULTIPLAYER_SHARED_SECRET=<same random value as Django's>  # 1v1 points, and the name check of guests; unset = no points, and guest names share the public check's limit
 GUEST_PLAY=off                                       # optional: stops play without an account at once (the site then shows "Log in to play online")
+STANDIN=off                                          # optional: no bot (Guest9917) when nobody is waiting; the search then runs 30 s
+STANDIN_WAIT_MS=1000                                 # optional: how long a search waits for a person before the bot sits down
+SERIES_HOLD_MS=9000                                  # optional: result and standings between two games of a series
 GUEST_LIVE_PER_ADDRESS=60                            # optional: guests online at the same time from one network address (60 is the default)
 PORT=4000
 ```
-Deploy order for guest play: Django and the site first (a promotion), then the relay. The site works with the older relay: it
+Deploy order for guest play, the bot, random games and series: Django and the site first (a promotion), then the relay. The site works with the older relay: it
 answers a guest with `invalid_token`, and the card falls back to the log-in button.
 
 ### Frontend build (Vercel project env)

@@ -46,7 +46,7 @@ test.before(async () => {
   await new Promise((r) => backend.listen(0, r));
   backendPort = backend.address().port;
   serverPort = await freePort();
-  const env = { ...process.env, PORT: String(serverPort), API_BASE_URL: `http://127.0.0.1:${backendPort}`,
+  const env = { ...process.env, STANDIN: "off", PORT: String(serverPort), API_BASE_URL: `http://127.0.0.1:${backendPort}`,
     CORS_ORIGINS: "http://localhost:5173", DATA_PUBLIC_BASE: "", QUESTIONS_PUBLIC_BASE: "", MULTIPLAYER_SHARED_SECRET: "relay-key" };
   for (const k of ["GRACE_MS", "LOBBY_GRACE_MS", "MIN_FINISH_SCALE", "ALLOW_HIDDEN_GAMES"]) delete env[k];
   server = spawn(process.execPath, [path.join(__dirname, "..", "src", "index.js")], { env, stdio: ["ignore", "pipe", "inherit"] });

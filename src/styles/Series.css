@@ -1,0 +1,57 @@
+/* ===== A series of online games: standings (SeriesBoard) and the request form (MatchOptionsModal) ===== */
+.sb { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 12px; }
+
+.sb-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.sb-total {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  min-width: 0; padding: 10px 8px;
+  border: 1px solid var(--line2); border-radius: 12px; background: var(--surface2);
+  transition: border-color 0.3s ease;
+}
+.sb-total.is-lead { border-color: var(--brand); }
+.sb-who { max-width: 100%; font-size: 12.5px; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+.sb-pts { font-size: 30px; line-height: 1.1; color: var(--text); }
+.sb-total.is-lead .sb-pts { color: var(--brand); }
+.sb-wins { font-size: 12px; color: var(--muted); }
+
+.sb-games { list-style: none; margin: 0; padding: 0; text-align: left; }
+.sb-game { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 13px; color: var(--text); }
+.sb-game + .sb-game { border-top: 1px solid var(--line2); }
+.sb-game.is-later { color: var(--muted); }
+.sb-n { flex: none; width: 18px; color: var(--muted); font-size: 12px; }
+.sb-name { flex: 1; min-width: 0; line-height: 1.2; overflow-wrap: anywhere; }
+.sb-game.is-next .sb-name { font-weight: 700; }
+.sb-res { flex: none; min-width: 66px; text-align: right; color: var(--muted); }
+.sb-res b { font-weight: 600; }
+.sb-res b.is-win { color: var(--brand); }
+
+.sb-level {
+  flex: none; padding: 1px 7px;
+  border: 1px solid var(--line2); border-radius: 999px;
+  font-size: 11px; font-weight: 600; color: var(--muted);
+}
+
+.sb-next { display: grid; justify-items: center; gap: 2px; }
+.sb-next-lbl { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+.sb-next-name { font-size: 18px; color: var(--text); }
+.sb-bar { width: 160px; height: 3px; margin-top: 6px; border-radius: 2px; background: var(--line2); overflow: hidden; }
+.sb-bar i { display: block; height: 100%; background: var(--brand); transform-origin: left; }
+
+.om-gameline { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; font-size: 14px; font-weight: 700; color: var(--text); }
+
+/* The request form */
+.mo { display: flex; flex-direction: column; gap: 16px; }
+.mo-field { display: flex; flex-direction: column; gap: 8px; }
+.mo-lbl { font-size: 13px; font-weight: 700; color: var(--text); }
+.mo-note { font-size: 13px; line-height: 1.5; color: var(--muted); }
+.mo .idle-diff { width: 100%; max-width: none; }
+.mo .idle-diff-item { min-width: 0; padding-inline: 4px; }
+
+/* A phone held sideways: two columns, totals and the next game beside the list. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .sb { max-width: 640px; display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); align-items: start; gap: 8px 16px; }
+  .sb-games { grid-row: 1 / 3; grid-column: 2; }
+  .sb-pts { font-size: 22px; }
+  .sb-total { padding: 6px; }
+  .sb-game { min-height: 22px; font-size: 12px; }
+}

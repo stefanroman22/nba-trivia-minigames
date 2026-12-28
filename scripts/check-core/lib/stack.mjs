@@ -464,14 +464,14 @@ export function relayDataEnv(repo = appRepo()) {
 
 /** The socket server with the env scripts/dev.mjs passes, on the given ports, plus the data hosts and the relay key.
  *  LOBBY_GRACE_MS is 10 s here (production: 5 min) so the suites' "dropped in the lobby, removed after the grace"
- *  cases stay short; the production default is covered by multiplayer_server/test/defaults.integration.test.js. */
+ *  cases stay short, and STANDIN is off so a player searching alone keeps searching instead of meeting the bot; the production default is covered by multiplayer_server/test/defaults.integration.test.js. */
 function startSocket(port, webPort, djangoPort, relayKey, repo, ports) {
   if (!existsSync(path.join(repo, 'multiplayer_server', 'node_modules'))) {
     throw new Error(`${repo}: multiplayer_server has no node_modules — run \`npm ci --prefix multiplayer_server\` in the main checkout (a checkout junctions it)`);
   }
   return startDetached(`socket-${port}`, port, process.execPath, ['multiplayer_server/src/index.js'], {
     repo, ports,
-    env: { ...process.env, ...relayDataEnv(repo), MULTIPLAYER_SHARED_SECRET: relayKey, PORT: String(port), LOBBY_GRACE_MS: process.env.LOBBY_GRACE_MS || '10000', CORS_ORIGINS: `http://localhost:${webPort}`, API_BASE_URL: `http://localhost:${djangoPort}` },
+    env: { ...process.env, ...relayDataEnv(repo), MULTIPLAYER_SHARED_SECRET: relayKey, PORT: String(port), LOBBY_GRACE_MS: process.env.LOBBY_GRACE_MS || '10000', STANDIN: 'off', CORS_ORIGINS: `http://localhost:${webPort}`, API_BASE_URL: `http://localhost:${djangoPort}` },
   });
 }
 

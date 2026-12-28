@@ -17,12 +17,18 @@ const NAME_RE = /^[A-Za-z0-9_]{3,20}$/;
 export const GUEST_NAME_RULES = "Names are 3 to 20 letters, numbers or underscores.";
 export const isGuestName = (name: string): boolean => NAME_RE.test(name);
 
+/** The name of the player who sits down when nobody is waiting (multiplayer_server/src/standin.js): never a visitor's. */
+const STANDIN_NAME = "Guest9917";
+
 let current: GuestIdentity | null = null;
 
 function make(): GuestIdentity {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
-  const digits = 1000 + (crypto.getRandomValues(new Uint16Array(1))[0] % 9000);
-  return { key: Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join(""), fallback: `Guest${digits}`, name: "" };
+  return { key: Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join(""), fallback: makeFallback(), name: "" };
+}
+function makeFallback(): string {
+  const name = `Guest${1000 + (crypto.getRandomValues(new Uint16Array(1))[0] % 9000)}`;
+  return name === STANDIN_NAME ? makeFallback() : name;
 }
 
 /** This browser's guest: the stored one, else a new one that is not stored yet (storeGuest). */
@@ -31,7 +37,7 @@ export function readGuest(): GuestIdentity {
   try {
     const g = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
     if (/^[a-f0-9]{64}$/.test(g?.key) && /^Guest\d{4}$/.test(g?.fallback)) {
-      current = { key: g.key, fallback: g.fallback, name: typeof g.name === "string" && isGuestName(g.name) ? g.name : "" };
+      current = { key: g.key, fallback: g.fallback === STANDIN_NAME ? makeFallback() : g.fallback, name: typeof g.name === "string" && isGuestName(g.name) ? g.name : "" };
     }
   } catch {
     // storage blocked or unreadable: a new guest, for this page only
