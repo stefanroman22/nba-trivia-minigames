@@ -159,6 +159,7 @@ common way a new or edited game ends up inconsistent with the rest of the app.
 | `docs/ui-check/README.md` | running UI audits or fixing UI-check findings |
 | `docs/logic-check/README.md` | running Logic Check (API, socket, page status), fixing its findings, or the nightly `nba-checks` run and its block/catch-up channel |
 | `docs/marketing/README.md` | the marketing team: the weekly run, its tickets, the owner decisions (D1–D9), ads readiness |
+| `docs/product/player-research.md` | deciding what a feature should do or whether to build it: checked research on player behaviour and past answers (the `feature-advisor` agent answers new questions) |
 | `docs/testers/README.md` | the daily smoke (`npm run smoke`), when each scheduled check runs, or why a scheduled run was skipped |
 | `docs/CACHING_SCALING_PLAN.md` | deciding whether friends/leaderboard data needs Redis caching, or touching `users/leaderboard.py`/`users/friends.py`'s query shape |
 

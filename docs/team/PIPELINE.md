@@ -370,6 +370,7 @@ first attempt costs, not how long the task is. The orchestrator passes every mod
 | `motion-reviewer` | **opus** | high | Only when the diff touches motion code. |
 | `stefan`: owner review, triage, direction question | **opus** | high | Judgment on evidence, screenshots included. |
 | `stefan`: weekly direction review (`owner-direction`) | **fable** | high | Open-ended, once a week. |
+| `feature-advisor`: product questions | **opus** | high | Judgment on thin evidence; only when Stefan asks, never in the pipeline. |
 | Marketing team | **sonnet** analysis · **opus** the weekly judgment · **fable** strategy | medium (strategy high) | `docs/marketing/README.md`. |
 | Testers | scripts; one driving session on **sonnet** per new failure (`--agent-model haiku` allowed, nothing larger); the UI judges it spawns are **opus**, the Logic triage **sonnet** | low | A green day and a failure that already has a ticket use no model. Smoke tickets are ordinary check tickets (`Target = main`); its runs live in `.ui-check/smoke`. `docs/testers/README.md`. |
 | UI judges (`ui-check-*`) | **opus** | medium | They judge screenshots, wherever they are spawned (a manual run, the weekly check run, the smoke). |
