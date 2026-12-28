@@ -14,6 +14,8 @@ in settings.py for why that must not be LocMemCache in production.
 """
 from rest_framework.throttling import UserRateThrottle
 
+from backend.relay_key import is_relay
+
 
 class LoginRateThrottle(UserRateThrottle):
     """Sign-in attempts. Bounds password guessing, which was previously unlimited."""
@@ -106,8 +108,12 @@ class FriendActionRateThrottle(UserRateThrottle):
 
 class NameCheckRateThrottle(UserRateThrottle):
     """The live username check (users.views.check_name). Debounced typing needs a few per
-    form; unbounded, it would be an oracle for probing the server-side word lists."""
+    form; unbounded, it would be an oracle for probing the server-side word lists. The multiplayer
+    relay asks for every guest from one address, so its key is exempt (it limits each guest itself)."""
     scope = "name-check"
+
+    def get_cache_key(self, request, view):
+        return None if is_relay(request) else super().get_cache_key(request, view)
 
 
 class AccountDataRateThrottle(UserRateThrottle):

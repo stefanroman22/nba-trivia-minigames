@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { useSelector } from "react-redux";
 import { useModal, type MultiplayerInfoContext } from "../../context/ModalContext";
 import { useMultiplayer, type Notice } from "../../context/MultiplayerContext";
 import { Button } from "../ui";
@@ -8,9 +7,9 @@ import { fadeIn } from "../../motion/variants";
 import { GAME_IN_PROGRESS, LEAVE_MATCH_FIRST } from "../../constants/messages";
 import SwapText from "../motion/SwapText";
 import FriendPlay from "./FriendPlay";
+import { GuestNameField } from "./GuestName";
 import AutoHeight from "../motion/AutoHeight";
 import { useCardInView } from "./useInView";
-import type { RootState } from "../../store";
 import type { Game } from "../../types/types";
 
 const EASE = [0.22, 1, 0.36, 1] as [number, number, number, number];
@@ -35,9 +34,8 @@ export default function MultiplayerPanel({
   /** A solo run is being played: started, and not yet over (result screen or ended in place). */
   soloInProgress: boolean;
 }) {
-  const { isLoggedIn, user } = useSelector((state: RootState) => state.user);
   const { open } = useModal();
-  const { mp, findMatch, leaveMatch } = useMultiplayer();
+  const { mp, self, guest, guestRefused, findMatch, leaveMatch } = useMultiplayer();
   const [friendMode, setFriendMode] = useState(false);
   const [friendEntering, setFriendEntering] = useState(false);
   const onFriendMode = useCallback((m: "menu" | "enter") => setFriendEntering(m === "enter"), []);
@@ -55,7 +53,7 @@ export default function MultiplayerPanel({
 
   // The (i) explains the screen it is pressed on: the choice, the friend menu or code entry, the
   // host's or a guest's lobby, a 1v1 match (or the search for one), the host's or a guest's private match.
-  const lobbyHost = !!mp.lobby && (user?.id ? mp.lobby.hostUid === user.id : mp.lobby.hostUid === user?.username);
+  const lobbyHost = !!mp.lobby && mp.lobby.hostUid === self?.id;
   const infoContext: MultiplayerInfoContext =
     inLobby ? (lobbyHost ? "hostLobby" : "guestLobby")
       : searching ? "match"
@@ -125,6 +123,15 @@ export default function MultiplayerPanel({
 
       {/* Glides to each state's height (choice -> code/lobby -> match) instead of snapping. */}
       <AutoHeight className="mp-glide">
+      {/* A visitor without an account says who they are here, above both ways to play. In a room, their own seat
+          has it; in a match the name is fixed, so it is gone (its Log in would end the match). */}
+      <AnimatePresence initial={false}>
+        {guest && !guestRefused && (mp.phase === "idle" || searching) && (
+          <motion.div key="guest-name" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
+            <GuestNameField locked={searching || mp.friendPending !== null} />
+          </motion.div>
+        )}
+      </AnimatePresence>
       <AnimatePresence mode="wait" onExitComplete={() => setFriendShown(showFriend)}>
         {showFriend ? (
           <motion.div key="friend" {...swap} className="mp-friend">
@@ -141,7 +148,7 @@ export default function MultiplayerPanel({
           </motion.div>
         ) : (
           <motion.div key="choice" {...swap} className="mp-choice">
-            {!isLoggedIn ? (
+            {guest && guestRefused ? (
               <>
                 <p className="fp-sub">Challenge a random opponent, or set up a private room with friends.</p>
                 <Button variant="secondary" size="lg" onClick={() => open("login")}>Log in to play online</Button>

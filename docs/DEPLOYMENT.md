@@ -212,8 +212,13 @@ CORS_ORIGINS=https://swishquest.com,https://www.swishquest.com,https://nba-minig
 DATA_PUBLIC_BASE=https://nba-minigames-data.vercel.app   # game-data host: pool games + published question games (unset = backend endpoints / questions store)
 QUESTIONS_PUBLIC_BASE=https://<project-ref>.supabase.co/storage/v1/object/public/<bucket>   # questions store: hidden games + fallback for the question games
 REDIS_URL=rediss://...                               # optional: enables the Socket.IO adapter
+MULTIPLAYER_SHARED_SECRET=<same random value as Django's>  # 1v1 points, and the name check of guests; unset = no points, and guest names share the public check's limit
+GUEST_PLAY=off                                       # optional: stops play without an account at once (the site then shows "Log in to play online")
+GUEST_LIVE_PER_ADDRESS=60                            # optional: guests online at the same time from one network address (60 is the default)
 PORT=4000
 ```
+Deploy order for guest play: Django and the site first (a promotion), then the relay. The site works with the older relay: it
+answers a guest with `invalid_token`, and the card falls back to the log-in button.
 
 ### Frontend build (Vercel project env)
 ```

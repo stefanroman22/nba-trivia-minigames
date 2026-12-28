@@ -1,6 +1,4 @@
 import { useCallback } from "react";
-import { useSelector } from "react-redux";
-import type { RootState } from "../store";
 import { useMultiplayer } from "../context/MultiplayerContext";
 import { askLeaveRoom, isRoomHost } from "../utils/roomLeave";
 import { confirmLeaveDailyRun } from "../utils/wordleDaily";
@@ -12,10 +10,9 @@ import { confirmLeaveDailyRun } from "../utils/wordleDaily";
  * room, a daily solo run in progress asks too (leaving it uses up the day).
  */
 export function useRoomGuard() {
-  const { mp, leaveMatch } = useMultiplayer();
-  const { user } = useSelector((state: RootState) => state.user);
+  const { mp, self, leaveMatch } = useMultiplayer();
   const inRoom = mp.phase !== "idle" && mp.phase !== "searching" && mp.phase !== "ended";
-  const isHost = isRoomHost({ phase: mp.phase, roomType: mp.roomType, role: mp.role, hostUid: mp.lobby?.hostUid }, user);
+  const isHost = isRoomHost({ phase: mp.phase, roomType: mp.roomType, role: mp.role, hostUid: mp.lobby?.hostUid }, self);
 
   const confirmLeave = useCallback(async (): Promise<boolean> => {
     // No room or match: a daily solo run in progress (Wordle, Contexto) still asks, since leaving uses up the day.

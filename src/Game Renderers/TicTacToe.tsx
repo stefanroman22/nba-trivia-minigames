@@ -1,19 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useSelector } from "react-redux";
 import AutocompleteInput from "../components/AutoCompleteInput";
 import EndSequence, { type EndSequencePhase } from "../components/EndSequence";
 import ScorePanel from "../components/ScorePanel";
 import SubmitGuessPopup from "../components/SubmitGuessPopUp";
 import { Button, GameFrame, Spinner } from "../components/ui";
 import SwapText from "../components/motion/SwapText";
-import { playerKey } from "../context/MultiplayerContext";
+import { playerKey, useMultiplayer } from "../context/MultiplayerContext";
 import { BACKEND_ORIGIN } from "../configurations/backend";
 import { apiFetch } from "../utils/Api";
 import { useNames } from "../hooks/useNames";
 import { buildNameLookup } from "../utils/questions";
 import { normalizeAnswer } from "../utils/answerMatch";
-import type { RootState } from "../store";
 import type { Criterion, GridConfig, OnGameEnd, TicTacToeQuestion } from "../types/types";
 import type { AnswerReview } from "../types/review";
 import { tttReview } from "../utils/turnReview";
@@ -200,8 +198,8 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
   const reduce = useReducedMotion();
   const { shareLabel, share } = useShareButton();
 
-  const user = useSelector((s: RootState) => s.user.user);
-  const selfUid = playerKey(user);
+  const { self } = useMultiplayer();
+  const selfUid = playerKey(self);
 
   const later = (fn: () => void, ms: number) => {
     timersRef.current.push(setTimeout(fn, ms));

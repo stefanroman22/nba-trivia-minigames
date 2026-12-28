@@ -107,7 +107,7 @@ Hard failures also include the check-specific rules named below. Learnings: `not
 | `G-MOVE-03` | pages, leaderboard |  | `@sizes`. With a window or the menu open, Back closes it first and the page behind it stays (`back-window`). |
 | `G-RAIL-01` | pages |  | `@sizes`. The list of games on a game page: the current game is in view (`current-hidden`) and the number beside "All games" is the number of games in the list (`wrong-count`). |
 | `G-FORM-01` | pages, auth |  | `@sizes @keys`. Log in, Sign up, Feedback and the home search: `audit.form()` (16 px text on touch, a name, autocomplete), field and button on the screen when the field has focus (`field-reach`), also with the keyboard open. |
-| `G-PERM-03` | pages | ✓ | `/profile` for a guest shows "Log in to see and manage your profile." and no account controls; online-capable game pages show "Log in to play online" and neither Play 1v1 nor Play with a friend; no websocket or `socket.io` request is made (`guest-socket`). |
+| `G-PERM-03` | pages | ✓ | `/profile` for a guest shows "Log in to see and manage your profile." and no account controls; online-capable game pages show the guest name box (placeholder "Guest" + 4 digits), Play 1v1, Play with a friend and a log-in link; no websocket or `socket.io` request is made before a press (`guest-socket`). |
 | `G-A11Y-01` | pages | ✓ | axe (WCAG 2.0 A/AA, 2.1 AA, 2.2 AA): no serious or critical issues on `/`, `/privacy`, a game idle screen and the open login modal. |
 
 ## Account (AC-)
@@ -248,7 +248,7 @@ The ways a match goes wrong, each with the checks that cover it. `LC-` ids are L
 | 2. The same account in two tabs or on two devices | `MP-TABS-01`, `MP-TABS-02` (expected failure, known bug), `LC-ROOMS-12` |
 | 3. Three or more players, one leaves in the lobby, one mid-round | `MP-ROOM-04`, `LC-ROOMS-09` |
 | 4. The host leaves the lobby | leaves: `MP-ROOM-03` (Close room), `LC-ROOMS-09`; loses the connection: `LC-ROOMS-11` |
-| 5. A logged-out visitor opens Play Online or has a code | `G-PERM-03` (log-in prompt, no socket), `LC-ROOMS-01` (the relay refuses a socket with no token). Entering a code logged out cannot be checked on screen: the card shows only the log-in prompt (no code field), and the app has no invite link that carries a code |
+| 5. A logged-out visitor opens Play Online or has a code | `G-PERM-03` (name box and both buttons, no socket before a press), `LC-ROOMS-01` (the relay refuses a socket with neither token nor guest key). Playing as a guest is covered by `multiplayer_server/test/guests.integration.test.js`, not by a screen check |
 | 6. The access token expires during a match | `MP-NET-01`; on a reload outside a match `AC-LOGIN-02` |
 | 7. Both finish at the same moment; a double click on Start or Join | same moment: `LC-ROOMS-13` (two browsers cannot submit in one tick), `LC-ROOMS-10`; double click: `MP-ROOM-05` |
 | 8. A full room, a room that already started, a code used after the room closed | `MP-ROOM-04`, `LC-ROOMS-04`; a code that never existed `MP-ROOM-02` |

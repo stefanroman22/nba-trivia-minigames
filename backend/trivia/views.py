@@ -1,5 +1,4 @@
 import csv
-import hmac
 import logging
 import os
 import json
@@ -26,6 +25,7 @@ from trivia.models import (
     StartingFiveGame,
     Team,
 )
+from backend.relay_key import is_relay
 from backend.throttles import (
     FeedbackRateThrottle,
     GuessLogRateThrottle,
@@ -542,9 +542,7 @@ def multiplayer_result(request):
     The payload may carry a top-level `difficulty` (easy | medium | hard) for the board's level; it is
     normalised like log_session's and stored on each row, "" when absent (the relay sends none yet).
     """
-    secret = settings.MULTIPLAYER_SHARED_SECRET
-    given = request.headers.get('X-Relay-Key', '')
-    if not secret or not hmac.compare_digest(given.encode(), secret.encode()):
+    if not is_relay(request):
         return JsonResponse({'error': 'forbidden'}, status=403)
     body = request.data or {}
     game = str(body.get('game', ''))[:40]

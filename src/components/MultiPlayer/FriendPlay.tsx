@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import { fadeIn } from "../../motion/variants";
 import CopyIcon from "../motion/CopyIcon";
 import { GAME_IN_PROGRESS } from "../../constants/messages";
-import { useSelector } from "react-redux";
 import copy from "copy-to-clipboard";
 import { useMultiplayer } from "../../context/MultiplayerContext";
 import { useModal } from "../../context/ModalContext";
@@ -12,8 +11,9 @@ import { Button } from "../ui";
 import SwapText from "../motion/SwapText";
 import CodeInput from "./CodeInput";
 import PlayerName from "./PlayerName";
+import { GuestSeatName } from "./GuestName";
+import { tagOf } from "./playerTag";
 import defaultAvatar from "../../assets/default.png";
-import type { RootState } from "../../store";
 import type { Game } from "../../types/types";
 import "../../styles/FriendPlay.css";
 
@@ -38,9 +38,8 @@ export default function FriendPlay({ game, blocked = false, collapsed = false, o
   onModeChange?: (mode: "menu" | "enter") => void;
 }) {
   const {
-    mp, createFriendRoom, joinFriendRoom, changeFriendGame, setRoomSize, startRoom, leaveMatch, resetFriendJoinError,
+    mp, self, guest, guestRefused, createFriendRoom, joinFriendRoom, changeFriendGame, setRoomSize, startRoom, leaveMatch, resetFriendJoinError,
   } = useMultiplayer();
-  const { user, isLoggedIn } = useSelector((state: RootState) => state.user);
   const { open } = useModal();
 
   const [mode, setMode] = useState<"menu" | "enter">("menu");
@@ -63,8 +62,8 @@ export default function FriendPlay({ game, blocked = false, collapsed = false, o
   const lobby = mp.phase === "lobby" ? mp.lobby : null;
   const searching = mp.phase === "searching";
   const inMatch = mp.phase !== "idle" && mp.phase !== "lobby" && !searching;
-  // Host is identified by public id (usernames may repeat).
-  const isHost = !!lobby && (user?.id ? lobby.hostUid === user.id : lobby.hostUid === user?.username);
+  // Host is identified by player id (usernames may repeat).
+  const isHost = !!lobby && lobby.hostUid === self?.id;
   const creating = mp.friendPending === "create";
   const joining = mp.friendPending === "join";
 
@@ -94,7 +93,7 @@ export default function FriendPlay({ game, blocked = false, collapsed = false, o
   let key: string;
   let body: React.ReactNode;
 
-  if (!isLoggedIn) {
+  if (guest && guestRefused) {
     key = "login";
     body = (
       <>
@@ -179,7 +178,7 @@ export default function FriendPlay({ game, blocked = false, collapsed = false, o
         <div className="fp-seats">
           <AnimatePresence initial={false} mode="popLayout">
           {lobby.members.map((m) => {
-            const isMe = user?.id ? m.id === user.id : m.username === user?.username;
+            const isMe = m.id === self?.id;
             return (
               <motion.div key={m.id || m.username} className="fp-seat" layout variants={fadeIn} initial="hidden" animate="visible" exit="exit">
                 <img
@@ -189,11 +188,13 @@ export default function FriendPlay({ game, blocked = false, collapsed = false, o
                   onError={(e) => { (e.currentTarget as HTMLImageElement).src = defaultAvatar.src; }}
                 />
                 <span className="fp-seat-col">
-                  <span className="fp-seat-name" title={`${m.username} #${m.id}`}>
-                    <PlayerName name={m.username} />{isMe ? " (you)" : ""}
-                  </span>
+                  {isMe && m.guest ? <GuestSeatName name={m.username} /> : (
+                    <span className="fp-seat-name" title={`${m.username} ${tagOf(m) ?? ""}`}>
+                      <PlayerName name={m.username} />{isMe ? " (you)" : ""}
+                    </span>
+                  )}
                   <span className="fp-seat-sub">
-                    <span className="fp-seat-id tnum">#{m.id}</span>
+                    <span className="fp-seat-id tnum">{tagOf(m)}</span>
                     {m.isHost && <span className="fp-host-chip">HOST</span>}
                   </span>
                 </span>
