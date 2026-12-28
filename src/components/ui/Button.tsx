@@ -11,6 +11,10 @@ export interface ButtonProps extends HTMLMotionProps<"button"> {
   /** Looks and reads as disabled (aria-disabled) but still receives the press, so the caller can
    *  explain why nothing happened instead of ignoring the click (e.g. "Close or finish current game first."). */
   blocked?: boolean;
+  /** Disabled for the player but still focusable: looks and reads like `blocked`, and the press does
+   *  nothing (no `onClick`). Use it instead of `disabled` when the button can turn off while it holds
+   *  keyboard focus (a `disabled` button drops the focus to the page). */
+  softDisabled?: boolean;
 }
 
 /**
@@ -25,21 +29,25 @@ export default function Button({
   children,
   disabled,
   blocked = false,
+  softDisabled = false,
+  onClick,
   ...rest
 }: ButtonProps) {
   // Hydration-safe: null (not "reduced") until hydrated, so the first client render matches the server HTML.
   const reduce = useReducedMotionSafe();
-  const interactive = !reduce && !disabled && !blocked;
+  const inert = blocked || softDisabled;
+  const interactive = !reduce && !disabled && !inert;
 
   return (
     <motion.button
-      className={`btn btn-${variant} btn-${size}${block ? " btn-block" : ""}${blocked ? " is-blocked" : ""}${className ? " " + className : ""}`}
+      className={`btn btn-${variant} btn-${size}${block ? " btn-block" : ""}${inert ? " is-blocked" : ""}${className ? " " + className : ""}`}
       disabled={disabled}
-      aria-disabled={blocked || undefined}
+      aria-disabled={inert || undefined}
       whileHover={interactive ? { y: -2 } : undefined}
       whileTap={interactive ? { scale: 0.95, y: 0 } : undefined}
       transition={{ type: "spring", stiffness: 520, damping: 30 }}
       {...rest}
+      onClick={softDisabled ? undefined : onClick}
     >
       {children}
     </motion.button>

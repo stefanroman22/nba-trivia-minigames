@@ -368,7 +368,7 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
                 size="md"
                 aria-label="Confirm guess"
                 onClick={handleGuessSubmit}
-                disabled={bottomPhase !== "input" || guess.trim() === ""}
+                softDisabled={bottomPhase !== "input" || guess.trim() === ""}
               >
                 Confirm
               </Button>

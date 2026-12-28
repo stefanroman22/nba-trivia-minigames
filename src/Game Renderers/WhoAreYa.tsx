@@ -328,7 +328,7 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplayer }: Wh
             )}
             <div className="waya-photo-meta">
               <Button size="sm" variant="secondary" aria-pressed={hidePhoto}
-                onClick={() => setHidePhoto((h) => !h)} disabled={finished}>
+                onClick={() => setHidePhoto((h) => !h)} softDisabled={finished}>
                 <SwapText reserveWidth={["Hide photo", "Show photo"]}>{hidePhoto ? "Show photo" : "Hide photo"}</SwapText>
               </Button>
             </div>
@@ -402,7 +402,7 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplayer }: Wh
                 locked={finished}
               />
               <Button size="md" aria-label="Confirm guess" onClick={handleGuessSubmit}
-                disabled={finished || guess.trim() === ""}>
+                softDisabled={finished || guess.trim() === ""}>
                 Confirm
               </Button>
             </GameFrame.InputRow>
