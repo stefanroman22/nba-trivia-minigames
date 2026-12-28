@@ -637,7 +637,8 @@ width from 320 px up, 44 px high on touch.
 **A daily game** (Wordle, LeContexto) has no Play again. Its main button is `Next: <game>` (`next`, solo only): one named game
 without a daily limit (`NEXT_GAME_ID` in `src/utils/nextGame.ts`), which starts at once on its own page. Never another round of
 the same daily. It stands in Play again's place; below 520 px it takes a row of its own above Share result and Close game,
-inside the height the frame already has (Rule 6.2).
+inside the height the frame already has (Rule 6.2). The idle card of a daily game already played today shows the same button
+under the countdown.
 
 **Rounds games** (Series Winner, Name the Logo, Award Winner, Who Would Win) have no board left at the end, so their final
 board is `<RoundRecap rows label />` (`src/components/RoundRecap.tsx`) in `Board`: one row per round with its number, the

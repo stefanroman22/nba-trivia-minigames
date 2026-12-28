@@ -519,8 +519,9 @@ function GameArea({ gameId, onPickGame, children, embedded = false, dealOnMount 
     if (inProgress) { showErrorAlert(GAME_IN_PROGRESS, "Game in progress", "Continue playing"); return; }
     pick();
   };
-  // A daily game cannot be played again today: its end offers one other game instead.
+  // A daily game cannot be played again today: its end and its locked idle card offer one other game instead.
   const nextGame = isDailyLockGame(gameId) ? visibleGames.find((g) => g.id === NEXT_GAME_ID) : undefined;
+  const playNext = () => { if (nextGame) goToGame(nextGame, true); };
 
   // ---- Derive the single-player stage phase ----
   let stage: "idle" | "loading" | "playing" | "result";
@@ -689,6 +690,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, dealOnMount 
                           )}
                         </AnimatePresence>
                       </AutoHeight>
+                      {nextGame && <Button className="idle-next" onClick={playNext}>Next: {nextGame.name}</Button>}
                     </>
                   ) : (
                     <Button size="lg" onClick={handleStart}>
@@ -738,7 +740,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, dealOnMount 
                 },
                 onPlayAgain: handleStart,
                 onClose: handleRestart,
-                next: nextGame && { name: nextGame.name, onPlay: () => goToGame(nextGame, true) },
+                next: nextGame && { name: nextGame.name, onPlay: playNext },
                 onFirstPick: untouched ? touchRun : undefined,
                 // Solo daily run only: the Paris day the server claimed for it (the share text carries it, the
                 // board is saved under it) and the saved guesses it resumes from.
