@@ -12,6 +12,8 @@ Starting 5 lineup: Raptors 122-105 Nets, 2019-01-11, game 0021800624, starters c
 basketball-reference.com. Many lineups in the pool have wrong positions: check any other one the same way before it is used.
 Fact check 2026-12-28: every NBA fact holds. Games in a friend room give no points, so the ranking is its own scene and not the
 result of the match.
+Before posting, compare again with the live site: frame 7 with the new Wordle (well-known names of 5 or 6 letters, a clue after the
+third miss), and frame 8: a bot can step in when nobody is waiting, so the video never promises a real person.
 
 ## Frame 1: First card (0-1.2s)
 - status: built
