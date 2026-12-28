@@ -157,7 +157,8 @@ async function shareCheck({ page, audit, cap, fiber, vp }, id) {
     // Button.tsx whileHover y:-2 is intentional, so measure with the pointer away from both buttons.
     const park = async () => { await page.mouse.move(0, 0); await page.waitForTimeout(300); };
     const geo = async () => page.evaluate(() => {
-      const box = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { top: +b.top.toFixed(1), bottom: +b.bottom.toFixed(1), left: +b.left.toFixed(1), right: +b.right.toFixed(1) }; };
+      // Document coordinates, as in share-all.spec.mjs: Playwright's click may scroll the page, which moves nothing in it.
+      const box = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { top: +(b.top + scrollY).toFixed(1), bottom: +(b.bottom + scrollY).toFixed(1), left: +b.left.toFixed(1), right: +b.right.toFixed(1) }; };
       const row = document.querySelector('.playing-wrap .scorepanel-actions');
       const btns = row ? [...row.querySelectorAll('button')] : [];
       const label = (b) => (b.innerText || '').replace(/\s+/g, ' ').trim();
