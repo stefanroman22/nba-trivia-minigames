@@ -42,6 +42,8 @@ export interface SeenPool {
   idOf: (row: GameData) => string;
   /** Limits a deal to one difficulty band. Also read on encoded rows, so only fields that are never lookups. */
   inBand?: (row: GameData) => boolean;
+  /** Deal without marking anything seen yet (seenCore.dealUnseen). */
+  peek?: boolean;
 }
 
 type Row = Record<string, unknown>;
@@ -350,7 +352,7 @@ async function loadRowsFrom(
 export function dealFrom(seen: SeenPool, rows: GameData[], n: number, complete = true, rand: () => number = Math.random): GameData[] {
   const band = seen.inBand ? rows.filter(seen.inBand) : rows;
   const from = band.length ? band : rows;
-  return dealUnseen(seen.game, from, n, seen.idOf, complete, rand, seen.inBand && from === band ? rows : from);
+  return dealUnseen(seen.game, from, n, seen.idOf, complete, rand, seen.inBand && from === band ? rows : from, seen.peek);
 }
 
 /**

@@ -6,7 +6,7 @@ import { VIEWPORTS } from '../../lib/viewports.mjs';
 import { LOCAL_LOAD, playableGames, recordFrames, fadeSummary } from '../../lib/guest.mjs';
 import { motionStep, tabSlide, apiCall, clearFriendship, clearFriendshipChecked, isFriend, expectSignedIn } from '../../lib/account.mjs';
 
-const LANDING = '#leaderboard .lb-card';
+const LANDING = '#account .profile-card';
 
 test('[AC-SURF-01] @perf signed-in landing: profile card, Profile and Friends tabs glide, friends sub-tabs, leaderboard Global and Friends, points', async ({ page, audit, vp, session }) => {
   test.setTimeout(240_000);
@@ -29,7 +29,7 @@ test('[AC-SURF-01] @perf signed-in landing: profile card, Profile and Friends ta
       await expect(copy).toHaveAttribute('aria-label', 'Player ID copied', { timeout: 2000 });
     }, { watch: ['.profile-card', '.pc-meta'], settleMs: 300 });
     await expect(copy).toHaveAttribute('aria-label', 'Copy player ID', { timeout: 5000 });
-    await audit.layout({ scope: '#leaderboard' });
+    await audit.layout({ scope: '#account' });
     await audit.shot('profile-card');
   });
 
@@ -49,7 +49,7 @@ test('[AC-SURF-01] @perf signed-in landing: profile card, Profile and Friends ta
     await expect(L(page, 'account.viewTabFriends')).toHaveAttribute('aria-selected', 'true');
     await expect(L(page, 'account.frTabs')).toBeVisible();
     await expect(L(page, 'account.frThumb')).toHaveCount(1);
-    await audit.layout({ scope: '#leaderboard' });
+    await audit.layout({ scope: '#account' });
     await audit.shot('friends-panel');
   });
 
@@ -64,7 +64,7 @@ test('[AC-SURF-01] @perf signed-in landing: profile card, Profile and Friends ta
       await expect(L(page, tab)).toHaveAttribute('aria-selected', 'true');
       await ready();
       await page.waitForTimeout(500);
-      await audit.layout({ scope: '#leaderboard' });
+      await audit.layout({ scope: '#account' });
       await audit.shot(`friends-${name.toLowerCase()}`);
     }
   });
@@ -75,21 +75,21 @@ test('[AC-SURF-01] @perf signed-in landing: profile card, Profile and Friends ta
   });
 
   await test.step('leaderboard Global <-> Friends', async () => {
-    await L(page, 'account.lbCard').scrollIntoViewIfNeeded();
+    await audit.goto('/leaderboard', { waitFor: '.lb-page [data-player-id]' });
     await expect(L(page, 'account.lbScope')).toBeVisible();
     await expect(L(page, 'account.lbRows').first()).toBeVisible({ timeout: 15_000 });
-    const watchLb = ['#leaderboard .lb-card', '#leaderboard .lb-body', '#leaderboard .lb-body-inner'];
-    await tabSlide(audit, 'leaderboard Global -> Friends', '#leaderboard .lb-scope .seg-thumb', () => L(page, 'account.lbScopeFriends').click(), { watch: watchLb, settleMs: 900 });
+    const watchLb = ['.lb-page .lb-podium', '.lb-page .lb-list'];
+    await tabSlide(audit, 'leaderboard Global -> Friends', '.lb-page .lb-scope .seg-thumb', () => L(page, 'account.lbScopeFriends').click(), { watch: watchLb, settleMs: 900 });
     await expect(L(page, 'account.lbHeading')).toHaveText('Leaderboard');
-    await expect(page.locator('#leaderboard .lb-body-loading')).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.locator('.lb-page .lb-loading')).toHaveCount(0, { timeout: 15_000 });
     await page.waitForTimeout(600);
-    await audit.layout({ scope: '#leaderboard' });
+    await audit.layout({ scope: '.lb-page' });
     await audit.shot('leaderboard-friends');
-    await tabSlide(audit, 'leaderboard Friends -> Global', '#leaderboard .lb-scope .seg-thumb', () => L(page, 'account.lbScopeGlobal').click(), { watch: watchLb, settleMs: 900 });
+    await tabSlide(audit, 'leaderboard Friends -> Global', '.lb-page .lb-scope .seg-thumb', () => L(page, 'account.lbScopeGlobal').click(), { watch: watchLb, settleMs: 900 });
     await expect(L(page, 'account.lbHeading')).toHaveText('Leaderboard');
-    await expect(page.locator('#leaderboard .lb-body-loading')).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.locator('.lb-page .lb-loading')).toHaveCount(0, { timeout: 15_000 });
     await page.waitForTimeout(600);
-    await audit.layout({ scope: '#leaderboard' });
+    await audit.layout({ scope: '.lb-page' });
     await audit.shot('leaderboard-global');
   });
   await audit.console({ allow: LOCAL_LOAD });

@@ -111,6 +111,8 @@ html[data-old-day] .hero-today-name { visibility: hidden; } /* a cached page fro
 /* scroll-margin-top = sticky .nav3 height (64px) + a 12px gap, so "Browse all
    games" lands "Pick a game" just below the header instead of behind it. */
 .games-section { margin-top: 44px; display: flex; flex-direction: column; gap: 18px; scroll-margin-top: 76px; }
+/* /all-games: the grid is the page, so it starts where a page starts. */
+.games-section--page { margin-top: 26px; }
 .games-search { position: relative; flex: 1 1 200px; min-width: 180px; max-width: 340px; }
 .games-search svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); pointer-events: none; z-index: 1; }
 .games-grid3 {
@@ -127,19 +129,12 @@ html[data-old-day] .hero-today-name { visibility: hidden; } /* a cached page fro
   font-size: 14px;
 }
 
-/* ===== Engage strip: leaderboard + guest panel / profile ===== */
-.engage-section { margin-top: 44px; }
-.engage-strip {
-  display: grid;
-  grid-template-columns: 1.25fr 1fr;
-  gap: 16px;
-  align-items: stretch;
-}
-@media (max-width: 900px) {
-  .engage-strip { grid-template-columns: 1fr; }
-}
+/* ===== Account: guest panel / profile ===== */
+/* One card: centred and no wider than its text and controls need on a desktop, edge to edge with the sections around it below. */
+.engage-section { margin-top: 44px; scroll-margin-top: 76px; }
+@media (min-width: 901px) { .engage-card { max-width: 640px; margin-inline: auto; } }
 
-/* Logged-in profile card occupies the guest-panel slot */
+/* Logged-in profile card takes the guest panel's place */
 .profile-card {
   border: 1px solid var(--line2);
   border-radius: 16px;
@@ -197,8 +192,8 @@ html[data-old-day] .hero-today-name { visibility: hidden; } /* a cached page fro
    ID, copy icon), points over rank on the right; under them, full width and in DOM order, the
    next-rank bar, the streak/badge chips and the Profile settings button.
    Account settings live on /profile, not on the landing card. */
-/* Sized by the card, not the viewport: the same card is wide on desktop and narrow beside the
-   leaderboard or on phones (container queries below). */
+/* Sized by the card, not the viewport: the same card is wide on desktop and narrow
+   on phones (container queries below). */
 .pc { justify-content: center; container: profile-card / inline-size; }
 .pc-grid {
   display: grid;
@@ -283,7 +278,7 @@ html[data-old-day] .hero-today-name { visibility: hidden; } /* a cached page fro
 @media (hover: hover) { .pc-settings:hover { color: var(--brand); border-color: var(--brand); background: var(--brand-soft); } }
 .pc-settings:active { color: var(--brand); border-color: var(--brand); background: var(--brand-soft); }
 
-/* A narrow card (beside the leaderboard, or a phone): same layout, just tighter. The photo stays
+/* A narrow card (a phone): same layout, just tighter. The photo stays
    level with the name block and the stats stay on the right; a long name wraps rather than moving
    the stats. */
 @container profile-card (max-width: 440px) {
@@ -407,7 +402,7 @@ html[data-old-day] .hero-today-name { visibility: hidden; } /* a cached page fro
   .hero-stat-num { font-size: 19px; }
 
   /* Smaller cards in a 2-up grid that scrolls internally, so the long game
-     list doesn't push the leaderboard / login far down the page.
+     list doesn't push the login card far down the page.
      overscroll-behavior-y stays "auto" (the default) on purpose: once the
      scroll reaches the top/bottom of this inner list, it hands off to the
      page instead of getting stuck at the boundary. */
@@ -421,6 +416,7 @@ html[data-old-day] .hero-today-name { visibility: hidden; } /* a cached page fro
     padding: 2px 4px 4px 2px;
     scrollbar-width: thin;
   }
+  .games-section--page .games-grid3 { max-height: none; overflow: visible; padding: 0; } /* the page scrolls */
   .games-grid3 .gtile { height: 158px; padding: 12px; }
   /* Fixed two-line title slot: every title starts at the same height across a row, and a
      one-line title just leaves a larger gap above the CTA. */

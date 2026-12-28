@@ -65,7 +65,7 @@ rule. Neither is automated — treat them as the rules most likely to regress.
 
 | Term | Meaning |
 |---|---|
-| **shell** | Everything `MiniGame.tsx` + `Stage.tsx` render around your root: title row, `.stage-shell`, `.stage-inner`, `.playing-wrap`, `.feedback-slot`, the `Close game` link. |
+| **shell** | Everything `GameArea.tsx` + `Stage.tsx` render around your root: title row, `.stage-shell`, `.stage-inner`, `.playing-wrap`, `.feedback-slot`, the `Close game` link. |
 | **content game** | `<GameFrame>` without `fill`. It hugs its content; the shell sizes to it. |
 | **fill game** | `<GameFrame fill>`. Its board takes the remaining height and scrolls internally. |
 | **slot** | One of `GameFrame`'s fixed children: `Status`, `ProgressBar`, `Prompt`, `Board`, `Action`. |
@@ -125,7 +125,7 @@ value with a deviations row (white on brand fills) or a bug.
 
 ## 1. The shell
 
-`MiniGame.tsx` + `Stage.tsx` own this chain; a renderer supplies only the node marked *your root*.
+`GameArea.tsx` + `Stage.tsx` own this chain (on a game's page and in the home page's playable game alike); a renderer supplies only the node marked *your root*.
 Styles live in `src/styles/ui.css` (`.stage-*`) and `src/styles/MiniGame.css` (`.playing-wrap`,
 `.exit-link`, `.feedback-slot`). Never add your own outer padding; `.stage-inner`'s `--stage-pad` is
 the only one.
@@ -183,7 +183,7 @@ LeContexto): the player answers without scrolling. Wordle never does: its keyboa
 ## 2. Idle
 
 ### RULE 2.1 — The idle screen is shell-owned
-`MiniGame.tsx` renders the idle screen from the `Game` entry in `src/utils/GameUtils.tsx`: thumbnail
+`GameArea.tsx` renders the idle screen from the `Game` entry in `src/utils/GameUtils.tsx`: thumbnail
 (`backgroundImage`), `name`, `description`, a rounds chip (`roundsLabel`, default `5 rounds`), an
 `up to {maxPoints} pts` chip, and the Play button. In a friend room the Play button is replaced by the
 room note. A game whose format differs changes its `Game` entry (e.g. `roundsLabel: "10 matchups"`),
@@ -212,7 +212,7 @@ Easy / Medium / Hard switch (`src/components/DifficultySwitch.tsx`, state in
 A new game only adds `difficulties` to its entry; it never adds idle markup or its own switch.
 
 **Why:** the idle screen is the same promise for every game; a fork drifts.
-**Check:** the renderer has no idle state of its own; `git diff src/views/Trivia/MiniGame.tsx` is empty
+**Check:** the renderer has no idle state of its own; `git diff src/components/GameArea.tsx` is empty
 for a new game.
 
 ## 3. Loading
@@ -220,7 +220,7 @@ for a new game.
 ### RULE 3.1 — Loading is shell-owned
 Pressing Play shows `<CourtLoader label="Warming up the court…" />` (scale 1) and starts loading the
 game's data at once; the loader holds for at least **800 ms** from the press, or until the data is in
-if that takes longer (`handleStart()` in `MiniGame.tsx`), so it never flashes. A game never adds its own
+if that takes longer (`handleStart()` in `GameArea.tsx`), so it never flashes. A game never adds its own
 full-stage loader. For a small inline wait (pending vote, end-of-game score) use `Spinner`.
 
 **Why:** one loading moment for every game.
@@ -447,7 +447,7 @@ shared parts scroll the page for every game, all through `src/utils/bringIntoVie
 
 | Moment | Brought into the band | Owner |
 |---|---|---|
-| Play / Play again | the stage, for the loader | `MiniGame.tsx` |
+| Play / Play again | the stage, for the loader | `GameArea.tsx` |
 | the game mounts | the whole game (`.playing-wrap`; online `.om-stage--play`, with the timer and opponents: if only those don't fit, from the game's top); too tall: the answer row and its message line at the band's bottom; no row: its top | `GameFrame` |
 | a message shows | the message line | `SubmitGuessPopup` |
 | the result shows, or its rank-up line arrives (Rule 7.5) | the whole game if it fits, else the score panel with its buttons | `EndSequence`, `RankUpLine` |
@@ -524,7 +524,7 @@ position (`key={i}`). Reference: `PlayOffSeries.tsx`.
 ### Shared constants
 | Constant | Value | Where it comes from |
 |---|---|---|
-| Loading hold (minimum) | 800 ms | `MiniGame.tsx` (Rule 3.1) |
+| Loading hold (minimum) | 800 ms | `GameArea.tsx` (Rule 3.1) |
 | Reveal dwell (lock → next round) | 1800 ms | game timer; `PlayOffSeries.tsx` |
 | In-place loader beat | 1.5 s | game timer (Rule 7.3) |
 | End-of-game stagger | 260 ms per item, ~300 ms lead-in | game timer (Rule 7.2) |
@@ -618,7 +618,7 @@ A game ends exactly once, through `onGameEnd`. Which path it takes is decided by
 No visible game takes this path any more (Rule 7.3); a hidden one that does: `onGameEnd(finalScore)` with no options; the shell swaps in `GameResult`
 (`src/components/GameResult.tsx` — shell-owned, never restyle). Nothing sits between the last
 round and the result except the `Stage` cross-fade: no "Calculating…" beat, no loader, no artificial
-timeout. Points are logged and awarded in the background (`awardPoints` in `MiniGame.tsx`); a slow or
+timeout. Points are logged and awarded in the background (`awardPoints` in `GameArea.tsx`); a slow or
 failed request never delays or breaks the screen.
 
 **Why:** the score is known the instant the game ends; any wait is fake.
@@ -727,7 +727,7 @@ switch. An ad is only ever `<AdSlot placement>` (`src/components/ads/AdSlot.tsx`
 
 | Page | Allowed | Mount |
 |---|---|---|
-| Home (`/`) | Between two sections | `landing`: after `#games-grid`, before `#leaderboard` (`Landpage.tsx`) |
+| Home (`/`) | Between two sections | `landing`: after `#games-grid`, before `#account` (`Landpage.tsx`) |
 | Game (`/<game>`) | Below the end-of-game panel and below the how-to-play text | `game`: after `.game-layout`, still inside `<main>` (`MiniGame.tsx`) |
 
 - **150 px.** The slot's box sits at least 150 px (`AD_MIN_CLEARANCE`) from every game control, link,

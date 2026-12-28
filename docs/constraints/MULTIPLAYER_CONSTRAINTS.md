@@ -26,7 +26,7 @@ Do not treat a green production smoke test as evidence about multiplayer.
 | Client: all event wiring + the `phase` state machine | `src/context/MultiplayerContext.tsx` |
 | Client: panel, lobby, match stage, results | `src/components/MultiPlayer/MultiplayerPanel.tsx`, `FriendPlay.tsx`, `OnlineMatch.tsx`, `PlayerCard.tsx`, `CodeInput.tsx` |
 | Client: how a renderer plugs into online play | `src/Game Renderers/RenderGame.tsx` |
-| Client: where the panel / online stage mounts | `src/views/Trivia/MiniGame.tsx` |
+| Client: where the panel / online stage mounts | `src/components/GameArea.tsx` (a match started from the home page's playable game goes on on that game's page) |
 | Docs (may drift; code is the arbiter) | `docs/ARCHITECTURE.md` section 3, `docs/DEPLOYMENT.md` |
 
 Everything below is measured from the working tree. Where the code is inconsistent the DOMINANT
@@ -157,7 +157,7 @@ socket.emit("proposeSwitch", { code: codeRef.current, game: serializeGame(game) 
 ## Rule MP-5: `MpState.phase` is the single client-side source of truth and only the reducer sets it
 
 `MultiplayerContext.tsx`'s `Phase` union (`idle | searching | lobby | intro | playing | waiting |
-results | ended`) drives every screen (`MiniGame.tsx`'s `online`/`inLobby`, `OnlineMatch.tsx`'s
+results | ended`) drives every screen (`GameArea.tsx`'s `online`/`inLobby`, `OnlineMatch.tsx`'s
 stage switch, `FriendPlay.tsx`'s `inMatch`/`lobby`, `MultiplayerPanel.tsx`). It changes only in
 `reducer()`, dispatched from socket handlers and the provider's own callbacks. Components may keep
 UI-only state (`FriendPlay`'s `mode`/`size`, `MultiplayerPanel`'s `friendMode`/`collapsed`; game switching is the `gamePicker` modal,
@@ -168,7 +168,7 @@ not a `picking` state) but no parallel "am I in a match".
 const [inRoom, setInRoom] = useState(false);
 socket.on("friendRoomCreated", () => setInRoom(true));
 
-✅ src/views/Trivia/MiniGame.tsx: derive from the one state machine
+✅ src/components/GameArea.tsx: derive from the one state machine
 const inLobby = mp.phase === "lobby";
 const online = mp.phase !== "idle" && !inLobby;
 ```
@@ -328,7 +328,7 @@ const SOCKET_URL = process.env.VITE_SOCKET_URL || "http://localhost:4000";
 
 ## Rule MP-12: SP-first, MP-ready: every game works single-player with no socket server, and only four renderers take multiplayer props
 
-**Gameplay:** single-player (`MiniGame.tsx`) loads data with `game.fetchData()` (static pools or
+**Gameplay:** single-player (`GameArea.tsx`) loads data with `game.fetchData()` (static pools or
 `fetchQuestion` from the questions store) and calls `renderGame()`; online (`OnlineMatch.tsx`)
 calls the same `renderGame()` with `mp.gameData`, `turn`, `onTurnAction`, `multiplayer: true`, and
 `onGameEnd` wired to `submitScore(score, Date.now() - startRef.current)`. No renderer's
@@ -410,7 +410,7 @@ Game switching goes through one picker: the `gamePicker` modal
 "Stop match" (`OnlineMatch.tsx`). It lists `visibleGames`
 minus `NOT_ONLINE` (`src/utils/roomSizes.ts`: `"coming-soon"`, `"who-would-win"`), and disables
 the current game and any game whose cast (`roomBounds(id).max`) is below the seated count. The
-`MiniGame.tsx` rail/strip also import `visibleGames`. `games` stays correct for route resolution
+`GameArea.tsx` rail/strip also import `visibleGames`. `games` stays correct for route resolution
 (`MiniGame.tsx` finds the game by `urlPath` so deep links to hidden games still resolve). The relay
 refuses hidden ids too (`HIDDEN_GAMES` in `index.js`, checked in `cleanGame`: "That game can't be played
 online."), so hiding or showing a game edits both lists; `ALLOW_HIDDEN_GAMES` lets a dev/test relay deal one.

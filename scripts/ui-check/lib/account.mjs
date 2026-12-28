@@ -86,12 +86,12 @@ export function countRequests(page, re, method = 'POST') {
   return hits;
 }
 
-/** Nav state read from the page: is the avatar chip showing, is a Log in button showing. */
+/** Nav state read from the page: is the avatar chip showing, is a Sign In button showing. */
 export function navState(page) {
   return page.evaluate(() => {
     const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
     const chip = [...document.querySelectorAll('nav.nav3 button.nav3-user')].find(shown);
-    const login = [...document.querySelectorAll('nav.nav3 .nav3-right button')].find((b) => shown(b) && /^Log in$/.test(b.textContent.trim()));
+    const login = [...document.querySelectorAll('nav.nav3 .nav3-right button')].find((b) => shown(b) && /^Sign In$/.test(b.textContent.trim()));
     return { chip: chip ? chip.getAttribute('aria-label') : null, login: !!login };
   });
 }

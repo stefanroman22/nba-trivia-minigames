@@ -163,7 +163,7 @@ export const games: Game[] = [
     pointsPerCorrect: SERIES_POINTS.medium,
     maxPoints: SERIES_POINTS.hard * SERIES_ROUNDS,
     difficulties: levels(SERIES_POINTS),
-    fetchData: (opts) => fetchGamePool("playoff", SERIES_ROUNDS, opts?.difficulty),
+    fetchData: (opts) => fetchGamePool("playoff", SERIES_ROUNDS, opts?.difficulty, opts?.peek),
     handleError: handleErrorDefault,
   },
   {

@@ -48,14 +48,17 @@
   border: none;
   background: none;
   font-family: inherit;
+  text-decoration: none;
 }
 @media (hover: hover) { .nav-link:hover { color: var(--text); background: var(--surface2); } }
 .nav-link:active { color: var(--text); background: var(--surface2); }
+.nav-link[aria-current="page"] { color: var(--text); background: var(--surface2); }
 .nav-link--admin { color: var(--brand); }
 @media (hover: hover) { .nav-link--admin:hover { color: var(--brand2); background: var(--brand-soft); } }
 .nav-link--admin:active { color: var(--brand2); background: var(--brand-soft); }
 
 .nav3-right { display: flex; align-items: center; gap: 10px; }
+.nav3-right .btn, .nav3-mobile-right .btn { box-shadow: none; } /* the glow would spill over the bar's bottom line onto the page */
 
 .nav-icon-btn {
   display: flex;
@@ -73,18 +76,6 @@
 }
 @media (hover: hover) { .nav-icon-btn:hover { border-color: var(--brand); color: var(--brand); } }
 .nav-icon-btn:active { border-color: var(--brand); color: var(--brand); }
-
-/* Hamburger <-> X, in step with the menu's slide (slideInLeft in motion/variants.ts; 0.3s = durations.slow, easing.inOut).
-   The outer lines move to the middle (12,12 of the 24x24 icon) and cross there; the middle one fades. */
-.nav-burger path {
-  transform-origin: 12px 12px;
-  transform: rotate(0deg) translateY(0);
-  transition: transform 0.3s cubic-bezier(0.65, 0, 0.35, 1), opacity 0.3s cubic-bezier(0.65, 0, 0.35, 1);
-}
-[aria-expanded="true"] > .nav-burger path:nth-child(1) { transform: rotate(45deg) translateY(6px); }
-[aria-expanded="true"] > .nav-burger path:nth-child(2) { opacity: 0; }
-[aria-expanded="true"] > .nav-burger path:nth-child(3) { transform: rotate(-45deg) translateY(-6px); }
-@media (prefers-reduced-motion: reduce) { .nav-burger path { transition: none; } }
 
 .nav3-user {
   display: flex;
@@ -123,7 +114,6 @@
 /* Mobile top bar: hamburger, brand, then at the far right the avatar-only identity chip (the meta
    span's own .hide-md hides username/#id at ≤900px) or a guest's Sign up button. */
 .nav3-mobile-right { align-items: center; gap: 10px; }
-.nav3-mobile-right .btn { box-shadow: none; } /* the glow would spill over the bar's bottom line onto the page */
 
 @media (max-width: 900px) {
   .nav3 { gap: 8px; }
@@ -135,69 +125,88 @@
   .nav3-left { gap: 8px; }
 }
 @media (max-width: 345px) {
-  .nav3-left .nav3-brand { gap: 8px; }
+  .nav3-brand { gap: 8px; }
   .nav3-name { font-size: 13px; letter-spacing: 0.5px; }
-  .nav3-left .nav3-tag { display: none; }
+  .nav3-tag { display: none; }
 }
 
 /* Avatar-only chip: drop the asymmetric desktop padding so the 28px avatar
    sits centred in a ~38x38 square, matching .nav-icon-btn. */
 .nav3-mobile-right .nav3-user { padding: 0 5px; }
 
-/* ---- Mobile menu: everything under the 64px bar ----
-   Absolute in the sticky bar, not fixed: it stays attached to the bar while the page around it scales out on a
-   route change. z-index counts inside .nav3: over the bar's own content, under its profile dropdown (80). */
+/* ---- Phone menu (Navigation, in <body>): a panel over the whole page, the header included ----
+   z-index: over the bar (40) and the windows (60), see UI-12. */
+.drawer-backdrop { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, 0.6); }
 .drawer-panel {
-  position: absolute;
-  top: 63px; /* from the bar's 1px bottom line, drawn again here: that line is see-through, and the page would show in it */
+  position: fixed;
+  top: 0;
   left: 0;
-  right: 0;
   z-index: 70;
-  height: calc(100dvh - 63px);
-  border-top: 1px solid var(--line);
-  background: var(--bg2);
+  width: min(76vw, 340px);
+  height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding: 8px clamp(16px, 5vw, 28px) max(env(safe-area-inset-bottom), 16px);
+  padding-left: env(safe-area-inset-left);
+  background: var(--bg);
+  outline: none;
 }
-/* Scrolls between the bar and the button on a short screen (a phone held sideways). Auto margins centre the
-   links while they fit; justify-content: center would push the first ones out of reach. The 4px keeps focus rings whole. */
-.drawer-body {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  flex: 1;
-  min-height: 0;
-  margin: 0 -4px;
-  padding: 4px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.drawer-body > :first-child { margin-top: auto; }
-.drawer-body > :last-child { margin-bottom: auto; }
-.drawer-link {
+/* The bar's own height, so the mark stands where the header's does. */
+.drawer-top {
   flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   height: 64px;
-  padding: 0 20px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
-  color: var(--text);
-  font-family: 'Russo One', system-ui, sans-serif;
-  font-weight: 600;
-  font-size: 18px;
-  cursor: pointer;
-  transition: border-color 0.2s, background 0.2s, transform 0.1s;
+  padding: 0 8px 0 20px;
 }
-@media (hover: hover) { .drawer-link:hover { border-color: var(--brand); background: var(--brand-soft); } }
-.drawer-link:active { border-color: var(--brand); background: var(--brand-soft); transform: scale(0.99); }
-.drawer-link svg { color: var(--muted); }
-@media (hover: hover) { .drawer-link:hover svg { color: var(--brand); } }
-.drawer-link:active svg { color: var(--brand); }
-.drawer-foot { padding-top: 16px; border-top: 1px solid var(--line); flex: none; }
+.drawer-close {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.2s;
+}
+/* Scrolls between the top row and the foot on a short screen (a phone held sideways). */
+.drawer-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 8px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* Small text on a 44px row: the rows touch, so every tap lands on one (UI-28). */
+.drawer-link, .drawer-auth {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 20px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.drawer-link:focus-visible, .drawer-auth:focus-visible, .drawer-close:focus-visible { outline-offset: -3px; }
+.drawer-link[aria-current="page"] { color: var(--brand); }
+@media (hover: hover) { .drawer-link:hover, .drawer-auth:hover { color: var(--brand); } .drawer-close:hover { color: var(--text); } }
+.drawer-link:active, .drawer-auth:active { color: var(--brand); }
+.drawer-close:active { color: var(--text); }
+.drawer-foot { flex: none; border-top: 1px solid var(--line2); padding: 8px 0 max(env(safe-area-inset-bottom), 8px); }
 
 /* ---- Profile menu (Navigation ProfileMenu): the chip opens a small dropdown ---- */
 .nav3-menu-wrap { position: relative; }

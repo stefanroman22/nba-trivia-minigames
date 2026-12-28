@@ -83,7 +83,7 @@
   "review": { "css": ".modal-panel .ar" },
   "reviewScore": { "css": ".modal-panel .ar .ar-score" },
 
-  "leaderboardList": { "css": ".modal-panel .lbf-list" },
-  "leaderboardRows": { "css": ".modal-panel .lbf-list .lbf-row" },
-  "leaderboardSelf": { "css": ".modal-panel .lbf-selfbar" }
+  "leaderboardList": { "css": ".lb-page .lb-list" },
+  "leaderboardRows": { "css": ".lb-page [data-player-id]" },
+  "leaderboardSelf": { "css": ".lb-page .lb-self" }
 }

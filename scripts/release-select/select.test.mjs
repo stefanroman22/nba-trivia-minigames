@@ -75,7 +75,7 @@ test('the game server: every online check, and nothing a player does alone', () 
 
 test('nothing online runs when nothing online can be affected (owner, 2026-12-27)', () => {
   const online = (r) => [...ids(r)].filter((id) => /^(MP-|LC-ROOMS-)/.test(id));
-  for (const f of ['docs/a.md', 'src/views/ProfileSettings.tsx', 'src/components/Leaderboard.tsx', 'src/app/privacy/page.tsx', 'backend/users/friends.py']) assert.deepEqual(online(isSmall(run(M(f)))), [], f);
+  for (const f of ['docs/a.md', 'src/views/ProfileSettings.tsx', 'src/views/LeaderboardPage.tsx', 'src/app/privacy/page.tsx', 'backend/users/friends.py']) assert.deepEqual(online(isSmall(run(M(f)))), [], f);
   // the header, the footer and the shared styles: only how the online screens look
   for (const f of ['src/components/Navigation.tsx', 'src/components/SiteFooter.tsx', 'src/styles/ui.css']) assert.deepEqual(online(isSmall(run(M(f)))), ['MP-LOOK-*'], f);
 });
@@ -111,7 +111,7 @@ test('every file this selection runs on is a full run', () => {
 });
 
 test('a file the whole site uses: every screen, online play too, but not the servers; a server file or a setting: everything', () => {
-  for (const f of ['src/views/Trivia/MiniGame.tsx', 'src/utils/Api.tsx', 'src/store/userSlice.tsx', 'src/components/LogInSignUp.tsx', 'src/utils/onlineWire.ts', 'src/socket.ts', 'src/components/ui/Button.tsx', 'src/components/MultiPlayer/OnlineMatch.tsx', 'src/app/[game]/page.tsx', 'src/app/new-page/page.tsx']) {
+  for (const f of ['src/views/Trivia/MiniGame.tsx', 'src/components/GameArea.tsx', 'src/utils/Api.tsx', 'src/store/userSlice.tsx', 'src/components/LogInSignUp.tsx', 'src/utils/onlineWire.ts', 'src/socket.ts', 'src/components/ui/Button.tsx', 'src/components/MultiPlayer/OnlineMatch.tsx', 'src/app/[game]/page.tsx', 'src/app/new-page/page.tsx']) {
     const r = isSmall(run(M(f), { tree: treeWith({ 'src/app/new-page/page.tsx': 'export default 1' }) }));
     for (const p of GROUPS.site.checks) assert.ok(ids(r).includes(p), `${f}: ${p}`);
     assert.ok(r.leftOut.includes('LC-PROFILE-01'), f);
@@ -185,7 +185,7 @@ test('files → services', () => {
   const of = (p) => mapFile({ status: 'M', path: p }, ctx);
   const table = {
     'src/Game Renderers/Wordle.tsx': ['games.wordle'], 'src/styles/Wordle.css': ['games.wordle'], 'src/Game Renderers/PlayOffSeries.tsx': ['games.series-winner'],
-    'src/styles/NameLogo.css': ['games.name-logo'], 'src/components/RoundRecap.tsx': ['games.guess-mvps', 'games.name-logo', 'games.series-winner', 'games.who-would-win'], 'src/views/ProfileSettings.tsx': ['profile'], 'src/views/Landpage.tsx': ['pages', 'leaderboard', 'friends', 'auth'],
+    'src/styles/NameLogo.css': ['games.name-logo'], 'src/components/RoundRecap.tsx': ['games.guess-mvps', 'games.name-logo', 'games.series-winner', 'games.who-would-win'], 'src/views/ProfileSettings.tsx': ['profile'], 'src/views/Landpage.tsx': ['pages', 'friends', 'auth'], 'src/views/LeaderboardPage.tsx': ['pages', 'leaderboard', 'friends'], 'src/views/AllGames.tsx': ['pages'],
     'src/app/credits/page.tsx': ['pages'], 'backend/trivia/games/who_are_ya.py': ['games.who-are-ya'], 'backend/users/friends.py': ['friends'],
   };
   for (const [f, services] of Object.entries(table)) assert.deepEqual(new Set(of(f).services), new Set(services), f);

@@ -1,8 +1,11 @@
 import { motion, type HTMLMotionProps } from "framer-motion";
 import { useReducedMotionSafe } from "../../hooks/useReducedMotionSafe";
+import AppLink from "../AppLink";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
+
+const MotionLink = motion.create(AppLink) as unknown as typeof motion.button;
 
 export interface ButtonProps extends HTMLMotionProps<"button"> {
   variant?: Variant;
@@ -11,6 +14,8 @@ export interface ButtonProps extends HTMLMotionProps<"button"> {
   /** Looks and reads as disabled (aria-disabled) but still receives the press, so the caller can
    *  explain why nothing happened instead of ignoring the click (e.g. "Close or finish current game first."). */
   blocked?: boolean;
+  /** The button only leads to this page of the app: a real link (crawlable, a modified click opens a tab), same look and press. */
+  href?: string;
 }
 
 /**
@@ -25,14 +30,18 @@ export default function Button({
   children,
   disabled,
   blocked = false,
+  href,
   ...rest
 }: ButtonProps) {
   // Hydration-safe: null (not "reduced") until hydrated, so the first client render matches the server HTML.
   const reduce = useReducedMotionSafe();
   const interactive = !reduce && !disabled && !blocked;
 
+  const Tag = href ? MotionLink : motion.button;
+
   return (
-    <motion.button
+    <Tag
+      {...(href ? { href } : null)}
       className={`btn btn-${variant} btn-${size}${block ? " btn-block" : ""}${blocked ? " is-blocked" : ""}${className ? " " + className : ""}`}
       disabled={disabled}
       aria-disabled={blocked || undefined}
@@ -42,6 +51,6 @@ export default function Button({
       {...rest}
     >
       {children}
-    </motion.button>
+    </Tag>
   );
 }

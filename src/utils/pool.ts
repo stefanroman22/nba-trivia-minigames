@@ -32,8 +32,9 @@ const LEVEL_OF: Record<string, (row: GameData) => Difficulty> = {
   playoff: (row) => seriesDifficulty(row as PlayoffSeries),
 };
 
-function seenPool(gameKey: string, difficulty?: Difficulty): SeenPool | undefined {
-  const seen = SEEN_POOLS[gameKey];
+function seenPool(gameKey: string, difficulty?: Difficulty, peek?: boolean): SeenPool | undefined {
+  const pool = SEEN_POOLS[gameKey];
+  const seen = pool && peek ? { ...pool, peek } : pool;
   const levelOf = LEVEL_OF[gameKey];
   return seen && difficulty && levelOf ? { ...seen, inBand: (row) => levelOf(row) === difficulty } : seen;
 }
@@ -43,13 +44,13 @@ function seenPool(gameKey: string, difficulty?: Difficulty): SeenPool | undefine
  * Unset VITE_DATA_BASE is the normal pre-launch state and falls back silently; a configured
  * host that fails (unreachable, schema != 3, missing game/file) warns once per game.
  */
-async function v3Rows(gameKey: string, rounds?: number, difficulty?: Difficulty): Promise<GameData[] | null> {
+async function v3Rows(gameKey: string, rounds?: number, difficulty?: Difficulty, peek?: boolean): Promise<GameData[] | null> {
   if (!isConfigured() || (gameKey !== "all-players" && !POOL_GAMES.has(gameKey))) return null;
   try {
     const rows =
       gameKey === "all-players"
         ? ((await fetchNames()) as unknown as GameData[])
-        : await fetchGameRows(gameKey, rounds, Math.random, rounds == null ? undefined : seenPool(gameKey, difficulty));
+        : await fetchGameRows(gameKey, rounds, Math.random, rounds == null ? undefined : seenPool(gameKey, difficulty, peek));
     return rows.length ? rows : null;
   } catch (err) {
     if (!warnedFallback.has(gameKey)) {
@@ -269,14 +270,15 @@ export function sampleN<T>(pool: T[], n: number): T[] {
  * data version from the static /data/manifest.json) and sample `rounds` items locally
  * (SEEN_POOLS games: unseen ones first, no repeats until the pool is exhausted).
  * The pool is served from the CDN, so each play needs no network round-trip.
- * `difficulty` deals from that level only, for a game in LEVEL_OF.
+ * `difficulty` deals from that level only, for a game in LEVEL_OF. `peek` leaves the deal unmarked (seenCore.ts).
  */
 export async function fetchGamePool(
   gameKey: string,
   rounds: number,
   difficulty?: Difficulty,
+  peek?: boolean,
 ): Promise<FetchResult> {
-  const v3 = await v3Rows(gameKey, rounds, difficulty);
+  const v3 = await v3Rows(gameKey, rounds, difficulty, peek);
   if (v3) return { success: true, data: v3 };
   try {
     const pool = await loadPool(gameKey);
@@ -286,7 +288,7 @@ export async function fetchGamePool(
         error: { title: "No data available", message: "Please try again later." },
       };
     }
-    const seen = seenPool(gameKey, difficulty);
+    const seen = seenPool(gameKey, difficulty, peek);
     return { success: true, data: seen ? dealFrom(seen, pool, rounds) : sampleN(pool, rounds) };
   } catch {
     return {
