@@ -392,6 +392,9 @@ There is no `trivia/admin.py`; the in-app admin panel is served by `trivia/admin
 `@permission_classes([IsAdminUser])`. `user_payload`'s `is_admin` is only a UI hint. New trivia
 tables that need inspection are added to `DB_SOURCES` in `admin_api.py`, not to a new admin.py.
 
+Any count of players, plays, time or answers (panel, roll-ups, marketing) leaves out admin accounts with
+`users.counted.COUNTED_USERS` / `COUNTED_ROWS`, never by naming an account or an email (owner, 2026-12-28).
+
 ```python
 ❌ WRONG — an admin endpoint relying on the frontend's flag
 @api_view(["GET"])

@@ -124,6 +124,18 @@ class AdminFeedbackApiTests(TestCase):
         self.stats_url = reverse("admin-feedback-stats")
         self.list_url = reverse("admin-feedback")
 
+    def test_an_admins_own_feedback_is_listed_but_not_counted(self):
+        before = self.api_stats()
+        Feedback.objects.create(user=self.admin, rating=5, message="Testing the form")
+        after = self.api_stats()
+        self.assertEqual(after["totals"], before["totals"])
+        self.assertEqual(after["distribution"], before["distribution"])
+        self.assertIn("Testing the form", [r["message"] for r in self.api.get(self.list_url).json()["rows"]])
+
+    def api_stats(self):
+        self.api.force_authenticate(self.admin)
+        return self.api.get(self.stats_url).json()
+
     def test_requires_staff(self):
         self.assertIn(self.api.get(self.stats_url).status_code, (401, 403))
         self.api.force_authenticate(self.player)

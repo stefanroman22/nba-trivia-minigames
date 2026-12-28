@@ -195,6 +195,22 @@ class WrongAnswerStatsTests(RollupTestCase):
         self.assertEqual((w.count, w.players), (3, 2))  # Ann again: no new player
         self.assertEqual((w.first_seen, w.last_seen), (at(hour=9), at(later)))
 
+    def test_admin_accounts_are_passed_but_not_counted(self):
+        boss = User.objects.create_user(username="Boss", email="boss@example.com", password="Str0ng!Passw0rd", is_staff=True)
+        guess("wrong", user=boss)
+        session(user=boss)
+        self.roll()
+        self.assertFalse(QuestionStats.objects.exists() or WrongAnswerStats.objects.exists() or GameDailyStats.objects.exists())
+        guess("wrong", user=self.ann)
+        guess("wrong", user=boss)
+        session(user=self.ann)
+        session(user=boss)
+        self.roll()
+        stats, plays = QuestionStats.objects.get(), GameDailyStats.objects.get()
+        self.assertEqual((stats.attempts, stats.players), (1, 1))
+        self.assertEqual((WrongAnswerStats.objects.get().count, WrongAnswerStats.objects.get().players), (1, 1))
+        self.assertEqual((plays.plays, plays.players), (1, 1))
+
     def test_guests_count_once_per_day(self):
         guess("kobe", when=at(hour=9))
         guess("kobe", when=at(hour=10))
