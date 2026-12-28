@@ -4,7 +4,7 @@
    these classes are the friend-specific pieces only.
    =========================================================================== */
 
-/* Sized by the panel, not the viewport: the same panel is narrow on a phone and beside the leaderboard. */
+/* Sized by the panel, not the viewport: the same panel is narrow on a phone. */
 .fr-stack { display: flex; flex-direction: column; gap: 14px; container: friends / inline-size; }
 
 .fr-tabs {

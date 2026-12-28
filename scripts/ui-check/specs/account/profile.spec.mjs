@@ -94,7 +94,7 @@ test('[AC-PROFILE-01] @perf /profile layout; username change saves and shows in 
       // The server has it, and the landing card shows it after a reload.
       const me = await apiCall(request, session.access, 'GET', 'me/');
       expect(me.body.user.username).toBe(renamed);
-      await audit.goto('/', { waitFor: '#leaderboard .lb-card' });
+      await audit.goto('/', { waitFor: '#account .profile-card' });
       await expect(L(page, 'account.pcName')).toHaveText(renamed);
       await audit.shot('landing-card-renamed');
     });

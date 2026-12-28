@@ -124,7 +124,7 @@ test('[G-MOVE-03] @sizes Back closes an open window first and leaves the page be
   const panel = () => L(page, 'guest.modalPanel');
   const windows = [
     { name: 'log in', path: '/', open: () => openLogin(page, vp), box: panel },
-    { name: 'leaderboard', path: '/', open: async () => { await show(page, L(page, 'guest.leaderboardViewAll')); await L(page, 'guest.leaderboardViewAll').click(); }, box: panel },
+    { name: 'feedback', path: '/', open: async () => { await show(page, L(page, 'guest.feedbackBandBtn')); await L(page, 'guest.feedbackBandBtn').click(); }, box: panel },
     { name: 'how to play', path: g.path, open: () => L(page, 'guest.gameInfoBtn').click(), box: panel },
     ...(drawerMode(vp) ? [{ name: 'menu', path: g.path, open: () => openDrawer(page), box: () => L(page, 'common.drawer') }] : []),
   ];

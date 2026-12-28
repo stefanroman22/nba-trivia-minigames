@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { createPortal } from "react-dom";
+import { usePathname } from "next/navigation";
 import { SITE_NAME, SITE_TAGLINE } from "../configurations/site";
 import { useNavigate } from "../hooks/useNavigate";
 import { useFocusTrap } from "../hooks/useFocusTrap";
@@ -6,7 +8,7 @@ import { useBackToClose } from "../hooks/useBackToClose";
 import { useLoginReveal } from "../hooks/useLoginReveal";
 import { useAuthStatus } from "../hooks/useAuthStatus";
 import { useReducedMotionSafe } from "../hooks/useReducedMotionSafe";
-import { reducedFade, slideInLeft } from "../motion/variants";
+import { backdropFade, fadeIn, reducedFade, slideInLeft, staggerContainer } from "../motion/variants";
 import { AnimatePresence, motion } from "framer-motion";
 import { useSelector } from "react-redux";
 import logo from "../assets/basketballLogo.webp";
@@ -71,7 +73,7 @@ function UserChip({ user, onClick, reveal, expanded }: { user: ChipUser; onClick
 }
 
 /** The header's profile chip opens this menu: who you are at a glance, Profile settings, Log out.
- *  Closes on an outside press, Escape (which then leaves the mobile menu under it open), or picking an item. */
+ *  Closes on an outside press, Escape, or picking an item. */
 function ProfileMenu({ user, reveal, onSettings, onLogout }: { user: ChipUser; reveal: ReturnType<typeof useLoginReveal>; onSettings: () => void; onLogout: () => void }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -84,7 +86,7 @@ function ProfileMenu({ user, reveal, onSettings, onLogout }: { user: ChipUser; r
       setOpen(false);
     };
     document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey, true); // capture: before the mobile menu's own Escape
+    document.addEventListener("keydown", onKey, true);
     return () => {
       document.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKey, true);
@@ -129,6 +131,26 @@ function ProfileMenu({ user, reveal, onSettings, onLogout }: { user: ChipUser; r
   );
 }
 
+/** The mark and the name, linking home: in the bar and at the top of the phone menu. */
+function Brand({ onHome }: { onHome: () => void }) {
+  return (
+    <a
+      href="/"
+      className="nav3-brand"
+      onClick={(e) => { if (isModifiedClick(e)) return; e.preventDefault(); onHome(); }}
+    >
+      <img src={logo.src} alt={SITE_NAME} className="nav3-logo" width={38} height={38} />
+      <div className="nav3-brand-text">
+        <span className="font-display nav3-name">{SITE_NAME.toUpperCase()}</span>
+        <span className="nav3-tag">{SITE_TAGLINE}</span>
+      </div>
+    </a>
+  );
+}
+
+// The phone menu's links fade in one after the other while the panel slides in; they leave with the panel, not before it.
+const LINK_IN = { hidden: fadeIn.hidden, visible: fadeIn.visible };
+
 function Navigation({ type = "full" }: NavigationProps) {
   const navigate = useNavigate();
   const { user } = useSelector((state: RootState) => state.user);
@@ -138,16 +160,15 @@ function Navigation({ type = "full" }: NavigationProps) {
   const { open } = useModal();
   const { confirmLeave } = useRoomGuard();
   const { requestLogOut } = useLogout();
+  const pathname = usePathname();
   const [drawer, setDrawer] = useState(false);
-  const drawerVariants = useReducedMotionSafe() ? reducedFade : slideInLeft;
-  const navRef = useRef<HTMLElement>(null);
+  const reduce = useReducedMotionSafe();
+  const drawerRef = useRef<HTMLDivElement>(null);
   const closeDrawer = useCallback(() => setDrawer(false), []);
-  // The bar stays in use above the open menu, so the trap holds the whole <nav>: its first control is the
-  // hamburger (now the X), Tab wraps through the bar and the menu, Escape closes, focus ends on the hamburger.
-  // Scroll lock stays off so the drawer keeps its current scrolling behaviour.
-  useFocusTrap(navRef, closeDrawer, { active: drawer, lockScroll: false });
+  // A dialog over the whole page: focus moves in, Tab wraps, Escape closes, the page stays still, focus ends on the hamburger.
+  useFocusTrap(drawerRef, closeDrawer, { active: drawer });
   useBackToClose(drawer, closeDrawer);
-  // Past 900px the hamburger is hidden (.show-md): a menu left open there would have no X.
+  // Past 900px the hamburger is hidden (.show-md): there is nothing to go back to, so the menu closes.
   useEffect(() => {
     if (!drawer) return;
     const mq = window.matchMedia("(max-width: 900px)");
@@ -158,7 +179,7 @@ function Navigation({ type = "full" }: NavigationProps) {
 
   const goHome = async () => {
     setDrawer(false);
-    if (!(await confirmLeave())) return; // asks only while in a room or match
+    if (pathname !== "/" && !(await confirmLeave())) return; // asks only when it leaves a room, match or daily run
     navigate("/");
   };
 
@@ -194,10 +215,17 @@ function Navigation({ type = "full" }: NavigationProps) {
     requestLogOut();
   };
 
+  // A real link (crawlable, a modified click opens a tab) that asks the room question like the other pages.
+  const leaderboardLink = {
+    href: "/leaderboard",
+    "aria-current": pathname === "/leaderboard" ? ("page" as const) : undefined,
+    onClick: (e: MouseEvent<HTMLElement>) => { if (isModifiedClick(e)) return; e.preventDefault(); void goPage("/leaderboard"); },
+  };
+
   const navLinks = (
     <>
       <button type="button" onClick={() => go("games-grid")} className="nav-link">Games</button>
-      <button type="button" onClick={() => openModal("leaderboard")} className="nav-link">Leaderboard</button>
+      <a {...leaderboardLink} className="nav-link">Leaderboard</a>
       <button type="button" onClick={() => openModal("ladder")} className="nav-link">Ranks</button>
       <button type="button" onClick={() => openModal("feedback")} className="nav-link">Feedback</button>
       {user?.is_admin && (
@@ -207,23 +235,13 @@ function Navigation({ type = "full" }: NavigationProps) {
   );
 
   return (
-    <nav ref={navRef} className="nav3">
+    <nav className="nav3">
       <div className="nav3-left">
-        {/* Mobile only: the hamburger comes first, before the brand. It turns into the X that closes the menu. */}
-        <button onClick={() => setDrawer((v) => !v)} aria-label={drawer ? "Close menu" : "Open menu"} aria-expanded={drawer} aria-controls="nav-drawer" className="nav-icon-btn show-md">
-          <svg className="nav-burger" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M3 6h18" /><path d="M3 12h18" /><path d="M3 18h18" /></svg>
+        {/* Mobile only: the hamburger comes first, before the brand. */}
+        <button onClick={() => setDrawer(true)} aria-label="Open menu" aria-haspopup="dialog" aria-expanded={drawer} aria-controls="nav-drawer" className="nav-icon-btn show-md">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M3 6h18" /><path d="M3 12h18" /><path d="M3 18h18" /></svg>
         </button>
-        <a
-          href="/"
-          className="nav3-brand"
-          onClick={(e) => { if (isModifiedClick(e)) return; e.preventDefault(); void goHome(); }}
-        >
-          <img src={logo.src} alt={SITE_NAME} className="nav3-logo" width={38} height={38} />
-          <div className="nav3-brand-text">
-            <span className="font-display nav3-name">{SITE_NAME.toUpperCase()}</span>
-            <span className="nav3-tag">{SITE_TAGLINE}</span>
-          </div>
-        </a>
+        <Brand onHome={goHome} />
       </div>
 
       {/* Desktop links */}
@@ -234,7 +252,7 @@ function Navigation({ type = "full" }: NavigationProps) {
         {user ? (
           <ProfileMenu user={user} reveal={reveal} onSettings={() => goPage("/profile")} onLogout={requestLogOut} />
         ) : (
-          <Button size="sm" onClick={() => openModal("login")}>Log in</Button>
+          <Button size="lg" onClick={() => openModal("login")}>Sign In</Button>
         )}
       </div>
 
@@ -249,64 +267,53 @@ function Navigation({ type = "full" }: NavigationProps) {
         </AnimatePresence>
       </div>
 
-      {/* Mobile menu: slides in under the bar, which stays as it is */}
-      <AnimatePresence>
-        {drawer && (
-          <motion.div
-            id="nav-drawer"
-            role="group"
-            aria-label="Menu"
-            className="drawer-panel"
-            variants={drawerVariants}
-            initial="hidden"
-            animate="visible"
-            exit="exit"
-          >
-            <div className="drawer-body">
-              <button onClick={() => go("games-grid")} className="drawer-link">
-                <span>Games</span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
-              </button>
-              <button onClick={() => openModal("leaderboard")} className="drawer-link">
-                <span>Leaderboard</span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
-              </button>
-              <button onClick={() => openModal("ladder")} className="drawer-link">
-                <span>Ranks</span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
-              </button>
-              <button onClick={() => openModal("feedback")} className="drawer-link">
-                <span>Feedback</span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
-              </button>
-              {user && (
-                <button onClick={() => goPage("/profile")} className="drawer-link">
-                  <span>Profile settings</span>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+      {/* Phone menu, over the whole page. In <body>: the page transition transforms this nav's ancestors, and a fixed box
+          inside a transformed one is placed and clipped by it. Rendered once the browser is known (no portal in server HTML). */}
+      {authStatus !== "unknown" && createPortal(
+        <AnimatePresence>
+          {drawer && (
+            <motion.div key="backdrop" className="drawer-backdrop" onClick={closeDrawer} variants={reduce ? reducedFade : backdropFade} initial="hidden" animate="visible" exit="exit" />
+          )}
+          {drawer && (
+            <motion.div
+              key="panel"
+              ref={drawerRef}
+              id="nav-drawer"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Menu"
+              tabIndex={-1}
+              className="drawer-panel"
+              variants={reduce ? reducedFade : slideInLeft}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+            >
+              <div className="drawer-top">
+                <Brand onHome={goHome} />
+                <button type="button" className="drawer-close" aria-label="Close menu" data-autofocus onClick={closeDrawer}>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
                 </button>
-              )}
-              {user?.is_admin && (
-                <button onClick={() => goPage("/admin")} className="drawer-link">
-                  <span>Admin</span>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+              </div>
+              <motion.div className="drawer-body" variants={staggerContainer}>
+                <motion.button type="button" variants={LINK_IN} onClick={() => go("games-grid")} className="drawer-link">Games</motion.button>
+                <motion.a variants={LINK_IN} {...leaderboardLink} className="drawer-link">Leaderboard</motion.a>
+                <motion.button type="button" variants={LINK_IN} onClick={() => openModal("ladder")} className="drawer-link">Ranks</motion.button>
+                <motion.button type="button" variants={LINK_IN} onClick={() => openModal("feedback")} className="drawer-link">Feedback</motion.button>
+                {user && <motion.button type="button" variants={LINK_IN} onClick={() => goPage("/profile")} className="drawer-link">Profile settings</motion.button>}
+                {user?.is_admin && <motion.button type="button" variants={LINK_IN} onClick={() => goPage("/admin")} className="drawer-link">Admin</motion.button>}
+              </motion.div>
+              <div className="drawer-foot">
+                <button type="button" className="drawer-auth" onClick={user ? logOut : () => openModal("login")}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21v-1a8 8 0 0 1 16 0v1" /></svg>
+                  {user ? "Log out" : "Log in / Sign up"}
                 </button>
-              )}
-            </div>
-
-            {/* Logged-in identity now lives in the top bar, at the far right —
-                no need to repeat it down here. */}
-            {!user ? (
-              <div className="drawer-foot">
-                <Button block size="lg" onClick={() => openModal("login")}>Log in / Sign up</Button>
               </div>
-            ) : (
-              <div className="drawer-foot">
-                <Button block size="lg" variant="secondary" onClick={logOut}>Log out</Button>
-              </div>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
     </nav>
   );
 }

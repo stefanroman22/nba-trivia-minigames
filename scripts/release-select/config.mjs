@@ -47,7 +47,7 @@ export const SHARED = [
 export const GROUPS = {
   // what the screens do: the game shell, the API client, the store, the session, the client's end of online play
   site: {
-    files: ['src/views/Trivia/MiniGame.tsx', 'src/utils/Api.tsx', 'src/store/**', 'src/utils/session.ts', 'src/components/LogInSignUp.tsx', 'src/socket.ts', 'src/utils/onlineWire.ts', 'src/app/providers.tsx'],
+    files: ['src/views/Trivia/MiniGame.tsx', 'src/components/GameArea.tsx', 'src/utils/Api.tsx', 'src/store/**', 'src/utils/session.ts', 'src/components/LogInSignUp.tsx', 'src/socket.ts', 'src/utils/onlineWire.ts', 'src/app/providers.tsx'],
     checks: ['G-*', 'AC-*', 'GM-*', 'MP-*'],
   },
   // how every screen looks: styles every page loads, pictures, and the frame around it (header, footer; the admin page). Of online play only its look:
@@ -114,7 +114,9 @@ export const OFFLINE_PY = ['backend/**/management/**', 'backend/trivia/questions
 
 /** Route folder or file under src/app → what a player does there. A route that is not listed = every screen (GROUPS.site). */
 export const ROUTES = {
-  'src/app/page.tsx': ['pages', 'leaderboard', 'friends', 'auth'], // the home page: board, friends panel, log-in card
+  'src/app/page.tsx': ['pages', 'friends', 'auth'], // the home page: friends panel, log-in card (its playable game is GameArea, in GROUPS.site)
+  'src/app/all-games/page.tsx': ['pages'],
+  'src/app/leaderboard/page.tsx': ['pages', 'leaderboard', 'friends'],
   'src/app/profile/page.tsx': ['profile'],
   'src/app/privacy/page.tsx': ['pages'],
   'src/app/terms/page.tsx': ['pages'],

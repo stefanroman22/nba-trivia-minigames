@@ -5,7 +5,7 @@ import Chevron from "./ui/Chevron";
 
 const PERKS = ["Keep the points you score", "Rank progress & a streak on every device", "1v1 online multiplayer"];
 
-/** Logged-out teaser shown beside the leaderboard, prompting sign-in. */
+/** Logged-out teaser on the home page, prompting sign-in. */
 export default function GuestPanel() {
   const { open } = useModal();
   // What this tab actually scored as a guest (0 in a fresh or private window). Read after mount:

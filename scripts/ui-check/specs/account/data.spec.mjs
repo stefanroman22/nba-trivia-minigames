@@ -67,7 +67,7 @@ test.describe('logged out', () => {
       await playOne(request, access, 23);
       user = await me(request, access);
       expect(user.points).toBeGreaterThan(before);
-      await audit.goto('/', { waitFor: '#leaderboard .lb-card' });
+      await audit.goto('/', { waitFor: '#account .profile-card' });
       await expectSignedIn(page, who.username);
       await homeShows(page, audit, user);
       if (vp.width >= 1024) {
@@ -120,30 +120,33 @@ test.describe('signed in', () => {
       const user = await me(request, session.access);
 
       await page.addInitScript(() => { try { localStorage.setItem('sq:profile-view', 'profile'); } catch { /* storage blocked */ } });
-      await audit.goto('/', { waitFor: '#leaderboard .lb-card' });
+      await audit.goto('/leaderboard', { waitFor: '.lb-page [data-player-id]' });
       await expectSignedIn(page, session.username);
-      await L(page, 'account.lbCard').scrollIntoViewIfNeeded();
-      const tab = (name) => page.locator("#leaderboard .lb-scope button[role='tab']", { hasText: name });
+      const tab = (name) => page.locator(".lb-page .lb-scope button[role='tab']", { hasText: name });
       for (const [name, scope, answer] of [['Global', 'global', /\/get-users\/(\?scope=global)?$/], ['week', 'weekly', /\/get-users\/\?scope=weekly/], ['Friends', 'friends', /\/get-users\/\?scope=friends/]]) {
         await test.step(`leaderboard: ${scope}`, async () => {
           await tab(name).click();
           await expect(tab(name)).toHaveAttribute('aria-selected', 'true');
           await expect(L(page, 'account.lbRows').first()).toBeVisible({ timeout: 15_000 });
-          await expect(page.locator('#leaderboard .lb-body-loading')).toHaveCount(0, { timeout: 15_000 });
+          await expect(page.locator('.lb-page .lb-loading')).toHaveCount(0, { timeout: 15_000 });
           await page.waitForTimeout(900);
           // The answer this page got: other players' points move while the checks run, so a second question can differ.
           const board = await cap.json(answer);
           expect(board?.top_100_users?.length, `the backend sent a ${scope} board`).toBeGreaterThan(0);
-          const rows = await L(page, 'account.lbRows').evaluateAll((els) => els.map((el) => { const s = [...el.children].filter((c) => c.tagName === 'SPAN'); return { place: s[0].textContent, name: s[s.length - 2].firstElementChild.textContent, sub: s[s.length - 2].children[1]?.textContent ?? '', points: s[s.length - 1].textContent }; }));
+          // Podium and rows, in the order of their places; the podium leaves the ID out.
+          const rows = await L(page, 'account.lbRows').evaluateAll((els) => els.map((el) => { const txt = (c) => el.querySelector(c)?.textContent.trim() ?? ''; return { pod: el.classList.contains('lb-pod'), id: el.dataset.playerId, place: +el.dataset.place, name: txt('.lb-name'), sub: txt('.lb-sub'), points: txt('.lb-pts') }; }).sort((a, b) => a.place - b.place));
           const want = board.top_100_users.slice(0, 10);
           same(audit, `${scope}: number of rows`, rows.length, want.length);
-          want.forEach((u, i) => same(audit, `${scope}: row ${i + 1}`, rows[i] && `${rows[i].place} ${rows[i].name} ${rows[i].sub} ${rows[i].points}`, `${i + 1} ${u.username} #${u.id}${u.rank ? ` · ${u.rank}` : ''} ${n(u.points)}`));
+          want.forEach((u, i) => {
+            const r = rows[i], you = u.id === user.id ? 'You · ' : '';
+            same(audit, `${scope}: row ${i + 1}`, r && `${r.place} ${r.id} ${r.name} ${r.sub} ${r.points}`, `${i + 1} ${u.id} ${u.username} ${r?.pod ? (you ? 'You' : u.rank) : you + [`#${u.id}`, u.rank].filter(Boolean).join(' · ')} ${n(u.points)}`);
+          });
           for (let i = 1; i < want.length; i++) if (want[i].points > want[i - 1].points) audit.violation('screen-data', { selector: `${scope}: order`, measured: `row ${i + 1} has more points than row ${i}`, expected: 'most points first' });
           // Not among the rows: the player's own bar under the list.
-          const listed = want.some((u) => u.id === user.id), bar = page.locator('#leaderboard .lb-self');
+          const listed = want.some((u) => u.id === user.id), bar = page.locator('.lb-page .lb-self');
           await expect(bar, `${scope}: own bar`).toHaveCount(listed ? 0 : 1);
           if (!listed) {
-            const nums = await bar.locator(':scope > .tnum').allInnerTexts();
+            const nums = [await bar.locator('.lb-place').innerText(), await bar.locator('.lb-pts').innerText()];
             same(audit, `${scope}: own place`, nums[0], n(board.user_rank));
             same(audit, `${scope}: own points`, nums[1], n(scope === 'weekly' ? board.user_points : user.points));
           }
@@ -153,6 +156,7 @@ test.describe('signed in', () => {
       }
 
       await test.step('friends list', async () => {
+        await audit.goto('/', { waitFor: '#account .profile-card' });
         await L(page, 'account.profileCard').scrollIntoViewIfNeeded();
         await L(page, 'account.viewTabFriends').click();
         const row = L(page, 'account.frRows').filter({ hasText: `#${other.user.id}` });

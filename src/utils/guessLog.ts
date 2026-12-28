@@ -8,8 +8,9 @@ export interface GuessEntry {
   question_id: string;
   answer: string;
   correct: boolean;
-  /** Per round in the round games (series-winner, name-logo, guess-mvps); since the puzzle was shown in Starting Five and Wordle. */
-  elapsed_ms: number;
+  /** Per round in the round games (series-winner, name-logo, guess-mvps); since the puzzle was shown in Starting Five and Wordle.
+   *  Left out when the time says nothing (a round dealt before anyone asked for it). */
+  elapsed_ms?: number;
 }
 
 export interface GuessLogger {

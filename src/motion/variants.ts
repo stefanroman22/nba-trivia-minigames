@@ -20,12 +20,18 @@ export const scaleIn: Variants = {
   exit: { opacity: 0, scale: 0.92, transition: { duration: durations.fast, ease: easing.in } },
 };
 
-// A full-width panel sliding in from the left edge and back out to it (the mobile menu). Opaque, one curve
-// both ways: Navigation.css turns the hamburger into the X on the same duration and curve.
+// A panel sliding in from the left edge and back out to it (the phone menu), one curve both ways.
 export const slideInLeft: Variants = {
   hidden: { x: "-100%" },
   visible: { x: 0, transition: { duration: durations.slow, ease: easing.inOut } },
   exit: { x: "-100%", transition: { duration: durations.slow, ease: easing.inOut } },
+};
+
+// The dimmed layer behind slideInLeft, on the same duration and curve, so both arrive and leave as one.
+export const backdropFade: Variants = {
+  hidden: { opacity: 0 },
+  visible: { opacity: 1, transition: { duration: durations.slow, ease: easing.inOut } },
+  exit: { opacity: 0, transition: { duration: durations.slow, ease: easing.inOut } },
 };
 
 // Snappy pop for score popups / badges

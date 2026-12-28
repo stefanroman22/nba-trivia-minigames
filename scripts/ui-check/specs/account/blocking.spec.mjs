@@ -93,7 +93,7 @@ test('[AC-BLOCK-01] @perf every submit disables or shows its busy label within 1
 
     await test.step('friend Add', async () => {
       await page.addInitScript(() => { try { localStorage.setItem('sq:profile-view', 'friends'); } catch { /* storage blocked */ } });
-      await audit.goto('/', { waitFor: '#leaderboard .lb-card' });
+      await audit.goto('/', { waitFor: '#account .profile-card' });
       await L(page, 'account.profileCard').scrollIntoViewIfNeeded();
       await L(page, 'account.frTabFind').click();
       await L(page, 'account.frSearch').fill(other.user.id);

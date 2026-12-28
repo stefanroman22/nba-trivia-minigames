@@ -40,7 +40,7 @@ export const backendOrigin = (apiBase) => String(apiBase).replace(/\/api\/?$/, '
 
 /** Every public route: landing, each visible game (catalogue order, incl. coming-soon), legal pages, profile, admin. */
 export function publicRoutes() {
-  return ['/', ...visibleGames().map((g) => g.path), '/privacy', '/terms', '/profile', '/admin'];
+  return ['/', ...visibleGames().map((g) => g.path), '/all-games', '/leaderboard', '/privacy', '/terms', '/profile', '/admin'];
 }
 
 const CLIENT_ID = /\b(\d{6,}-[a-z0-9]{8,}\.apps\.googleusercontent\.com)\b/;

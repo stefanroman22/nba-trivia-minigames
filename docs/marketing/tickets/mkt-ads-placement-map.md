@@ -16,7 +16,7 @@ Where an ad may and may not appear is written down as a rule every game follows,
 
 ## Context
 - The approved map (owner decision D9): the home page between sections; game pages only below the end-of-game panel and below the how-to-play text; at least 150 px from any game control, navigation or drop-down; never inside the game shell; nothing shown before a game can be played (no pre-roll).
-- The component: `src/components/ads/AdSlot.tsx`, which renders nothing while `NEXT_PUBLIC_ADS_ENABLED` is off; its placements are `AD_PLACEMENTS` in `src/configurations/ads.ts`. Two are already mounted as a proposal: `landing` (`src/views/Landpage.tsx`, between `#games-grid` and `#leaderboard`) and `game` (`src/views/Trivia/MiniGame.tsx`, after `.game-grid`).
+- The component: `src/components/ads/AdSlot.tsx`, which renders nothing while `NEXT_PUBLIC_ADS_ENABLED` is off; its placements are `AD_PLACEMENTS` in `src/configurations/ads.ts`. Two are already mounted as a proposal: `landing` (`src/views/Landpage.tsx`, between `#games-grid` and `#account`) and `game` (`src/views/Trivia/MiniGame.tsx`, after `.game-grid`).
 - The shared game shell and its rules: `docs/GAME_DESIGN_CONSTRAINTS.md` (mandatory reading); pages: `src/views/Landpage.tsx`, game routes in `src/app/`.
 - AdSense placement policy and games guidance: research section 5 (`docs/marketing/research/2026-12-07-analytics-growth-ads.md`).
 

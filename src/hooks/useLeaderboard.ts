@@ -39,9 +39,9 @@ interface CacheEntry {
   fetchedAt: number;
 }
 
-// Module-level cache shared across every useLeaderboard() consumer (the home
-// card + the modal), so the board is fetched once and reused until it goes
-// stale — no loader flash on remount and no duplicate network calls. Kept
+// Module-level cache shared across every useLeaderboard() consumer, so a board
+// is fetched once and reused until it goes stale — no loader flash on a later
+// visit to the page and no duplicate network calls. Kept
 // per-scope so switching the Global/Friends toggle never shows stale rows
 // from the other scope while its own fetch is in flight.
 const caches: Record<LeaderboardScope, CacheEntry | null> = { global: null, weekly: null, friends: null };
@@ -51,6 +51,14 @@ const fetching: Record<LeaderboardScope, boolean> = { global: false, weekly: fal
 const latestKey: Record<LeaderboardScope, string | null> = { global: null, weekly: null, friends: null };
 const subscribers = new Set<() => void>();
 const notify = () => subscribers.forEach((fn) => fn());
+
+/** A fetch failed: the rows this player already has stay (with their age), only the error is noted. */
+function noteFailure(userKey: string | null, scope: LeaderboardScope) {
+  const last = caches[scope];
+  caches[scope] = last && last.userKey === userKey && last.leaders.length > 0
+    ? { ...last, error: true }
+    : { leaders: [], error: true, userRank: null, numberUsers: null, userPoints: null, userKey, fetchedAt: Date.now() };
+}
 
 async function fetchBoard(userKey: string | null, scope: LeaderboardScope): Promise<void> {
   latestKey[scope] = userKey;
@@ -65,7 +73,7 @@ async function fetchBoard(userKey: string | null, scope: LeaderboardScope): Prom
 
     // A throttled (429) or failed (503) answer is JSON without `error`: it is not an empty board.
     if (!response.ok || data?.error) {
-      caches[scope] = { leaders: [], error: true, userRank: null, numberUsers: null, userPoints: null, userKey, fetchedAt: Date.now() };
+      noteFailure(userKey, scope);
     } else {
       caches[scope] = {
         leaders: live.map((u: { username: string; id?: string; points: number; rank?: string; photo_version?: number }, i: number) => ({
@@ -86,7 +94,7 @@ async function fetchBoard(userKey: string | null, scope: LeaderboardScope): Prom
     }
   } catch (err) {
     console.error("Failed to load leaderboard:", err);
-    caches[scope] = { leaders: [], error: true, userRank: null, numberUsers: null, userPoints: null, userKey, fetchedAt: Date.now() };
+    noteFailure(userKey, scope);
   } finally {
     fetching[scope] = false;
     if (latestKey[scope] !== userKey) fetchBoard(latestKey[scope], scope);
@@ -121,7 +129,7 @@ export function useLeaderboard(scope: LeaderboardScope = "global"): LeaderboardD
   }, [userKey, scope]);
 
   // Tick: keep relative-time labels live and auto-refresh once data is stale. A hidden tab does not
-  // fetch (a landing page left open would call the API every 30 s for nobody); it catches up when shown.
+  // fetch (a page left open would call the API every 30 s for nobody); it catches up when shown.
   useEffect(() => {
     const refreshIfStale = () => {
       if (document.visibilityState !== "visible") return;

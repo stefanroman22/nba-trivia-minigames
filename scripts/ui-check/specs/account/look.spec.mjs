@@ -30,17 +30,17 @@ test('[AC-LOOK-01] @sizes signed-in landing: layout, a walk down the page, every
       await L(page, tab).click();
       await page.waitForTimeout(800);
       if (name !== 'find') await expect(L(page, 'account.frRows').first()).toContainText(LONG);
-      await audit.layout({ scope: '#leaderboard' });
+      await audit.layout({ scope: '#account' });
       await audit.shot(`tab-${name}`, L(page, 'account.profileCard'));
       if (name === 'find') {
         await audit.form();
         await L(page, 'account.frSearch').fill(LONG);
         await expect(L(page, 'account.frRows').first()).toContainText('Add', { timeout: 5000 });
         await page.waitForTimeout(400);
-        await audit.layout({ scope: '#leaderboard' });
+        await audit.layout({ scope: '#account' });
         await audit.shot('tab-find-result', L(page, 'account.profileCard'));
       }
-      await contrast(audit, '#leaderboard .fr-actions');
+      await contrast(audit, '#account .fr-actions');
     });
   }
   await audit.console({ allow: LOCAL_LOAD });

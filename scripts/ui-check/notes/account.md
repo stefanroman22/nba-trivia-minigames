@@ -53,8 +53,8 @@ several times in one hour on one stack hits the limit and shows up as HTTP 429 i
   `ul[aria-label='Password requirements' | 'Username requirements']`; errors are `p.auth-error-msg`.
 - `/profile` rows: `#ps-username`, `#ps-photo`, `.ps-row:has(.ps-label:text-is('Player ID'))`. A wrong or refused
   username shows `#ps-username-error` under the field, in place of the live rules, until the player types.
-- Landing profile card is `.profile-card` inside `#leaderboard`; friends panel `.fr-tabs` (Friends, Requests, Find,
-  Blocked); leaderboard scope tabs `#leaderboard .lb-scope`. The card remembers its view in
+- Landing profile card is `.profile-card` inside `#account` of the home page; friends panel `.fr-tabs` (Friends, Requests, Find,
+  Blocked); leaderboard tabs `.lb-page .lb-scope` on `/leaderboard`. The card remembers its view in
   `localStorage['sq:profile-view']`.
 
 ## Intentional exemptions
