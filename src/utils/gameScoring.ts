@@ -63,11 +63,13 @@ export function tttScore(cells: number, perCell: number): number {
 /** The online duel, on any level: fixed by the relay (multiplayer_server/src/turnGames.js), repeated here for the texts. */
 export const TTT_ONLINE = { win: 300, draw: 180, loss: 45 };
 
-/** LeContexto: 350 through the tenth guess, minus 10 per guess after it, floor 100. */
+/** LeContexto: 350 through the tenth guess, minus 10 per guess after it and minus 30 per hint, floor 100. */
 export const CONTEXTO_MAX = 350;
 export const CONTEXTO_FREE_GUESSES = 10;
 export const CONTEXTO_COST = 10;
+export const CONTEXTO_HINT_COST = 30;
 export const CONTEXTO_MIN = 100;
-export function contextoScore(guesses: number): number {
-  return Math.max(CONTEXTO_MIN, CONTEXTO_MAX - CONTEXTO_COST * Math.max(0, guesses - CONTEXTO_FREE_GUESSES));
+export function contextoScore(guesses: number, hints = 0): number {
+  const lost = CONTEXTO_COST * Math.max(0, guesses - CONTEXTO_FREE_GUESSES) + CONTEXTO_HINT_COST * hints;
+  return Math.max(CONTEXTO_MIN, CONTEXTO_MAX - lost);
 }

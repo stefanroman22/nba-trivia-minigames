@@ -29,6 +29,8 @@ import { normalizeAnswer } from "../utils/answerMatch";
 import { buildNameLookup, pickGuessId } from "../utils/questions";
 import { contextoShareText, shareResult } from "../utils/shareResult";
 import { CONTEXTO_MAX, contextoScore } from "../utils/gameScoring";
+import { guessesToHint, pickHint, readSavedEntry, savedEntry } from "../utils/contextoHint";
+import knownPlayers from "../data/known-players.json";
 import type { OnGameEnd, ContextoQuestion } from "../types/types";
 import { fadeIn } from "../motion/variants";
 import { clearDailyBoard, updateDailyGuesses } from "../utils/dailyResume";
@@ -44,10 +46,10 @@ export interface ContextoProps {
   /** Solo daily run: the one other game the end panel offers. */
   next?: NextGame;
   /** Solo daily run: the Paris day the server claimed (MiniGame via renderGame; never passed online, so it
-   *  alone gates all three). It turns on the end panel's Share result and streak line, and the board is
+   *  alone gates them all). It turns on the hint, the end panel's Share result and streak line, and the board is
    *  saved under it after every guess (utils/dailyResume.ts). */
   day?: string;
-  /** Solo daily run resumed after a reload: the guessed player ids (as strings), in guess order. */
+  /** Solo daily run resumed after a reload: the guessed player ids (as strings; a hinted one is "hint:<id>"), in order. */
   resumeGuesses?: string[];
   turn?: unknown;
   onTurnAction?: (a: unknown) => void;
@@ -61,10 +63,15 @@ export function rankColor(rank: number): "good" | "brand" | "bad" {
   return "bad";
 }
 
+/** Players a fan can name: the ones a hint picks from (written by `manage.py known_players`). */
+const KNOWN_PLAYERS: ReadonlySet<number> = new Set(knownPlayers);
+
 interface GuessRow {
   pid: number;
   name: string;
   rank: number;
+  /** Shown by a hint, not guessed: it is not counted in GUESSES. */
+  hint?: boolean;
 }
 
 interface GuessEntry {
@@ -81,6 +88,8 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, next, day, resu
   const reduce = useReducedMotion();
   const [rows, setRows] = useState<GuessRow[]>([]);
   const [guessedIds, setGuessedIds] = useState<Set<number>>(new Set());
+  // The hinted ones among `guessedIds` (which holds every player on the board, in the order they came).
+  const [hintIds, setHintIds] = useState<ReadonlySet<number>>(new Set());
   const [guess, setGuess] = useState("");
   const [won, setWon] = useState(false);
   const [gaveUp, setGaveUp] = useState(false);
@@ -96,6 +105,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, next, day, resu
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const popTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [popKey, setPopKey] = useState(0);
+  const listRef = useRef<HTMLDivElement>(null);
   const endedRef = useRef(false); // hard guard: onGameEnd fires at most once
   // The decided result while the 1.5 s loader beat runs: leaving in that window
   // (Close game) still hands the points to the shell (flushPendingEnd, on unmount).
@@ -144,19 +154,22 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, next, day, resu
   const [restoredIds, setRestoredIds] = useState<ReadonlySet<number>>(() => new Set());
   if (restorePending && ready && lookup) {
     const ids: number[] = [];
+    const hinted = new Set<number>();
     for (const raw of resumeGuesses ?? []) {
-      const pid = Number(raw);
+      const { pid, hinted: isHint } = readSavedEntry(raw);
       const rank = rankById.get(pid);
       if (rank == null || rank === 1 || ids.includes(pid)) continue;
       ids.push(pid);
+      if (isHint) hinted.add(pid);
     }
     setRestorePending(false);
     setRestoredFor(gameInfo);
     setRestoredIds(new Set(ids));
     setGuessedIds(new Set(ids));
+    setHintIds(hinted);
     setRows(
       ids
-        .map((pid) => ({ pid, name: lookup.nameOf(pid) ?? String(pid), rank: rankById.get(pid) as number }))
+        .map((pid) => ({ pid, name: lookup.nameOf(pid) ?? String(pid), rank: rankById.get(pid) as number, hint: hinted.has(pid) }))
         .sort((a, b) => a.rank - b.rank),
     );
   }
@@ -192,6 +205,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, next, day, resu
     pendingEndRef.current = null;
     setRows([]);
     setGuessedIds(new Set());
+    setHintIds(new Set());
     setGuess("");
     setWon(false);
     setGaveUp(false);
@@ -272,6 +286,31 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, next, day, resu
       }
     : undefined;
 
+  const saveBoard = (forDay: string, ids: number[], hinted: ReadonlySet<number>) =>
+    updateDailyGuesses("contexto", forDay, ids.map((id) => savedEntry(id, hinted.has(id))));
+
+  const guessCount = guessedIds.size - hintIds.size;
+  // Solo daily only: online, both players race for the same secret.
+  const hintWait = guessesToHint(guessedIds, hintIds);
+  // What the hint takes off the points of a right next guess (0 once they are at the minimum).
+  const hintCost = contextoScore(guessCount + 1, hintIds.size) - contextoScore(guessCount + 1, hintIds.size + 1);
+
+  const handleHint = () => {
+    if (!day || !question || !lookup || won || gaveUp || hintWait > 0) return;
+    const hint = pickHint(question.ranking, guessedIds, KNOWN_PLAYERS);
+    if (!hint) return;
+    const { pid, rank } = hint;
+    const name = lookup.nameOf(pid) ?? String(pid);
+    const hinted = new Set(hintIds).add(pid);
+    setHintIds(hinted);
+    setGuessedIds((prev) => new Set(prev).add(pid));
+    setRows((prev) => [...prev, { pid, name, rank, hint: true }].sort((a, b) => a.rank - b.rank));
+    saveBoard(day, [...guessedIds, pid], hinted);
+    flash(FEEDBACK.hint(name, rank), "var(--brand)");
+    // The hint is the new best, so it lands at the top of a list the player may have scrolled.
+    listRef.current?.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+  };
+
   const handleGuess = (raw: string) => {
     if (!secret || !ready || won || gaveUp) return;
     if (!normalizeAnswer(raw)) return;
@@ -286,7 +325,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, next, day, resu
       setGuess("");
       return;
     }
-    const nextCount = guessedIds.size + 1;
+    const nextCount = guessCount + 1;
     guessLogRef.current.push({
       question_id: String(secret.person_id),
       answer: name,
@@ -297,11 +336,11 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, next, day, resu
     setRows((prev) => [...prev, { pid, name, rank }].sort((a, b) => a.rank - b.rank));
     setGuess("");
     // Solo daily run: the board is saved after every guess, so a reload picks it up (endOnce clears it).
-    if (day) updateDailyGuesses("contexto", day, [...guessedIds, pid].map(String));
+    if (day) saveBoard(day, [...guessedIds, pid], hintIds);
 
     if (rank === 1) {
       setWon(true);
-      const finalScore = contextoScore(nextCount);
+      const finalScore = contextoScore(nextCount, hintIds.size);
       flash(FEEDBACK.correct(finalScore), "var(--good)");
       sendGuessLog();
       endOnce(finalScore, true, [...rows, { pid, name, rank }].sort((a, b) => a.rank - b.rank));
@@ -336,6 +375,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, next, day, resu
   }
 
   const poolSize = rankById.size;
+  const restoredGuesses = [...restoredIds].filter((id) => !hintIds.has(id)).length;
   const barWidth = (rank: number) =>
     `${Math.max(5, Math.round(100 * (1 - (rank - 1) / Math.max(1, poolSize - 1))))}%`;
   const revealed = won || gaveUp;
@@ -344,7 +384,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, next, day, resu
     <GameFrame>
       <GameFrame.Status
         left={<GameFrame.Label>NAME THE PLAYER</GameFrame.Label>}
-        right={<GameFrame.Score value={guessedIds.size} from={restoredIds.size} label="GUESSES" />}
+        right={<GameFrame.Score value={guessCount} from={restoredGuesses} label="GUESSES" />}
       />
 
       <GameFrame.Board>
@@ -371,7 +411,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, next, day, resu
         <span className="cx-row-rank tnum">#1</span>
       </div>
 
-      <div className={`cx-list${revealed && next ? " is-short" : ""}`}>
+      <div className={`cx-list${revealed && next ? " is-short" : ""}`} ref={listRef}>
         {/* One presence for both states, so the empty prompt fades out as the first row enters.
             popLayout pops the exiting prompt out of flow (over the positioned .cx-list), so the first
             row mounts in its final place; rows have no exit, so popLayout doesn't change them.
@@ -395,7 +435,10 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, next, day, resu
                   transition={{ duration: 0.25 }}
                   className={`cx-row is-${color}${r.rank === 1 ? " is-win" : ""}`}
                 >
-                  <span className="cx-row-name font-display">{r.name}</span>
+                  <span className="cx-row-name font-display">
+                    {r.name}
+                    {r.hint && <span className="cx-hint-tag"> HINT</span>}
+                  </span>
                   <span className="cx-bar-track">
                     <span className="cx-bar-fill" style={{ width: barWidth(r.rank) }} />
                   </span>
@@ -433,6 +476,18 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, next, day, resu
                 </Button>
               </GameFrame.InputRow>
 
+              {day && (
+                <button
+                  type="button"
+                  className="cx-giveup cx-hint"
+                  onClick={handleHint}
+                  aria-disabled={revealed || hintWait > 0 || undefined}
+                >
+                  {hintWait > 0
+                    ? `Hint in ${hintWait} ${hintWait === 1 ? "guess" : "guesses"}`
+                    : hintCost > 0 ? `Hint (−${hintCost} pts)` : "Hint (free)"}
+                </button>
+              )}
               <button
                 type="button"
                 className="cx-giveup"

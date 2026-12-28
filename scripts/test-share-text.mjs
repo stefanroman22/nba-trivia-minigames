@@ -66,6 +66,11 @@ test("wordle: exact text of a won game", () => {
   );
 });
 
+test("wordle: a six-letter word has six squares a row", () => {
+  const lines = wordleShareText({ guesses: ["PLANKS", "JORDAN"], solution: "JORDAN", won: true, day: DAY }).split("\n");
+  assert.deepEqual(lines.slice(2, 4), ["⬛⬛🟨🟨⬛⬛", "🟩🟩🟩🟩🟩🟩"]);
+});
+
 test("wordle: a loss prints X/5 and all five rows", () => {
   const guesses = ["BOBBY", "CRANE", "HOOPS", "DUNKS", "TRAYS"];
   const text = wordleShareText({ guesses, solution: "ABBEY", won: false, day: DAY });
@@ -81,6 +86,12 @@ test("contexto: a win names the guess count, the day, a full bar and the link", 
     text,
     ["Swish Quest · LeContexto 2026-12-09", "4 guesses 🟩🟩🟩🟩🟩", "", "https://swishquest.com/contexto?s=contexto"].join("\n"),
   );
+});
+
+test("contexto: hints are counted apart from guesses and never fill the bar", () => {
+  const line = (rows, won) => contextoShareText({ rows, won, poolSize: 500, day: DAY }).split("\n")[1];
+  assert.equal(line([{ rank: 1 }, { rank: 12, hint: true }, { rank: 60 }], true), "2 guesses, 1 hint 🟩🟩🟩🟩🟩");
+  assert.equal(line([{ rank: 2, hint: true }, { rank: 3, hint: true }, { rank: 490 }], false), "1 guess, 2 hints ⬛⬛⬛⬛⬛");
 });
 
 test("contexto: a give-up still has the count and a partial bar, never a full one", () => {

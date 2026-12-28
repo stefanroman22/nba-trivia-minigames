@@ -296,7 +296,7 @@ Ordered; each one is self-contained. "UI proof" = `node scripts/ui-check/run.mjs
 - Files: `src/Game Renderers/FanFavorites.tsx`, `GameUtils.tsx` (levels + rules copy), the GM adapter.
 - Accept: the hearts row shows 5/3/2; GM-fan-favorites-wrong ends after 5/3/2 misses; UI proof all 7 vps.
 
-**T12. Wordle: a fame floor on the daily word.** Code. Only if the owner says yes (decision 6).
+**T12. Wordle: a fame floor on the daily word.** Built 2026-12-28 as a fixed list of well-known names (`wordle_names.json`). Code. Only if the owner says yes (decision 6).
 - Goal: the daily word comes from surnames of DEEP-or-better players; no levels.
 - Files: `backend/trivia/wordle_daily.py` (`candidate_words`, no-repeat window), tests.
 - Accept: a test shows every candidate belongs to a DEEP+ player and the pool covers the window without

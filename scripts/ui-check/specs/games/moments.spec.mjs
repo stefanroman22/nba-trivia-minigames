@@ -73,7 +73,8 @@ test.describe(() => {
     await audit.goto('/wordle', { waitFor: '.stage-col .idle' });
     await startGame(page);
     await page.waitForTimeout(600);
-    const word = 'ABOUT', TILES = '.wordle-board .line:first-child .tile', KEYS = '.wk .wk-key';
+    const TILES = '.wordle-board .line:first-child .tile', KEYS = '.wk .wk-key';
+    const word = (await page.locator(TILES).count()) === 6 ? 'PLANKS' : 'ABOUT'; // the day's word has five or six letters
     await page.keyboard.type(word, { delay: 40 });
     await page.waitForTimeout(400);
     const labels = await page.locator(KEYS).evaluateAll((ks) => ks.map((k) => k.textContent.trim()));

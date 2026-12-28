@@ -5,7 +5,7 @@
 // part of lint). No images or JSX, so Node can read it (scripts/difficulty/lib/ts-imports.mjs).
 import type { Game } from "../types/types";
 import {
-  CAREER_PATH_COST, CAREER_PATH_MAX, CAREER_PATH_MIN, CONTEXTO_COST, CONTEXTO_FREE_GUESSES, CONTEXTO_MAX, CONTEXTO_MIN,
+  CAREER_PATH_COST, CAREER_PATH_MAX, CAREER_PATH_MIN, CONTEXTO_COST, CONTEXTO_FREE_GUESSES, CONTEXTO_HINT_COST, CONTEXTO_MAX, CONTEXTO_MIN,
   FAN_FAVORITES_MAX, TTT_CELLS, TTT_ONLINE, TTT_POINTS, WHO_ARE_YA_COST, WHO_ARE_YA_MAX,
   WORDLE_ONLINE_PER_GUESS, WORDLE_SOLO_PER_GUESS, tttScore, wordlePoints,
 } from "./gameScoring";
@@ -78,8 +78,8 @@ export const GAME_CONTEXT: Record<string, GameContext> = {
   wordle: {
     points: `${wordlePoints(0, false)} on the first try, ${WORDLE_SOLO_PER_GUESS} less per extra try (online ${wordlePoints(0, true)}, ${WORDLE_ONLINE_PER_GUESS} less)`,
     daily: true,
-    question: "One five-letter player surname",
-    source: "Surnames from the player table, one a day.",
+    question: "The last name of a well-known player, five or six letters",
+    source: "A fixed list of well-known players (backend/trivia/data_static/wordle_names.json), one a day.",
     difficulty: { status: "unsuitable", how: "Everyone shares one word a day." },
   },
   "fan-favorites": {
@@ -105,7 +105,7 @@ export const GAME_CONTEXT: Record<string, GameContext> = {
   },
   bingo: { question: "One card of 16 facts", source: "Cards written by hand.", difficulty: HIDDEN },
   contexto: {
-    points: `${CONTEXTO_MAX}, minus ${CONTEXTO_COST} per guess after the first ${CONTEXTO_FREE_GUESSES}, at least ${CONTEXTO_MIN}`,
+    points: `${CONTEXTO_MAX}, minus ${CONTEXTO_COST} per guess after the first ${CONTEXTO_FREE_GUESSES} and ${CONTEXTO_HINT_COST} per hint, at least ${CONTEXTO_MIN}`,
     daily: true,
     question: "One secret player, found by closeness",
     source: "Question bank, one player a day.",
