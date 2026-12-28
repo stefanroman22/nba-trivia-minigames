@@ -4,14 +4,13 @@
 // Plays as logic.actor (testuser4, minted tokens); Wordle as its own lgc throwaway with a fresh device id. Guest requests
 // go out as fresh simulated clients (lib/auth.mjs clientIp → X-Forwarded-For). Budgets: score-submit 60/h is keyed per
 // account for logic.actor (6 log-session POSTs a run); wordle-play 20/h per throwaway account (3) and per simulated guest (1).
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test, expect } from '../../lib/fixtures.mjs';
 import { backendOrigin, poolGames, prodEnv } from '../../lib/app.mjs';
 import { attempt, clientIp, deleteAccount, said, throwawayName } from '../../lib/auth.mjs';
 import { visibleGames } from '../../../ui-check/lib/games-catalog.mjs';
-import { appRepo, djangoEnv, venvPython } from '../../../ui-check/lib/stack.mjs';
+import { appRepo } from '../../../ui-check/lib/stack.mjs';
 import { ROLES, credentials, forgetAge, mintTokens, seedLegacyTeen } from '../../../check-core/lib/accounts.mjs';
 import { awardRules, receiptProblems } from '../../lib/awarding.mjs';
 
@@ -289,35 +288,6 @@ test('[LC-GAMEDATA-03] the logged-in leaderboard agrees with the points: user_ra
   await lc.done();
 });
 
-/**
- * The daily word for today on the LOCAL sqlite stack. Django picks it from the synced Player table (wordle_daily._pick_word),
- * which a fresh checkout's sqlite does not have, so the first play would 500 "no wordle words available" for a reason that
- * is the environment's, not the app's. When no word exists and no player can supply one, today's word is stored from the
- * bundled backend/trivia/data/wordle.json (the same surnames) — sqlite only (djangoEnv clears DATABASE_URL; asserted again).
- * → 'exists' | 'players' | 'seeded:<word>' | 'error:<msg>'
- */
-function ensureWordleWord() {
-  const code = [
-    'import json, os',
-    'from django.conf import settings',
-    'assert settings.DATABASES["default"]["ENGINE"].endswith("sqlite3"), "not sqlite"',
-    'from trivia import wordle_daily as w',
-    'from trivia.models import WordleDailyWord',
-    'from trivia.utils.text_utils import wordle_word',
-    'day = w.cet_today()',
-    'if WordleDailyWord.objects.filter(date=day).exists(): print("LC:exists")',
-    'elif w.candidate_words(): print("LC:players")',
-    'else:',
-    '    words = [x for x in (wordle_word(s) for s in json.load(open(os.path.join(settings.BASE_DIR, "trivia", "data", "wordle.json"), encoding="utf-8"))) if x]',
-    '    word = words[day.toordinal() % len(words)]',
-    '    WordleDailyWord.objects.get_or_create(date=day, defaults={"word": word})',
-    '    print("LC:seeded:" + word)',
-  ].join('\n');
-  const r = spawnSync(venvPython(appRepo()), ['manage.py', 'shell', '-c', code], { cwd: path.join(appRepo(), 'backend'), env: djangoEnv(), encoding: 'utf8', windowsHide: true, timeout: 60_000 });
-  const m = /LC:(\S+)/.exec(r.stdout || '');
-  return m ? m[1] : `error:${short((r.stderr || r.stdout || `exit ${r.status}`).split('\n').filter(Boolean).pop(), 120)}`;
-}
-
 test('[LC-GAMEDATA-04] Wordle daily gate: status unlocked → the first play returns the word → status locked → a second play is 423 (by account and by device)', async ({ api, lc }) => {
   const route = '/trivia/wordle/daily-play/';
   const origin = backendOrigin(api.base);
@@ -334,9 +304,6 @@ test('[LC-GAMEDATA-04] Wordle daily gate: status unlocked → the first play ret
     }
   };
   try {
-    const seeded = ensureWordleWord();
-    if (seeded.startsWith('error:')) lc.violation('setup', { route, selector: 'the local daily word', measured: seeded, expected: 'today\'s word present or seedable on the local sqlite' });
-    if (seeded.startsWith('seeded:')) lc.metric('daily word seeded (local sqlite has no players)', 1, { unit: '', route, kind: 'data' });
     let word = null;
     await test.step('status before → unlocked', async () => {
       const r = await status(device, t.access);
@@ -345,7 +312,7 @@ test('[LC-GAMEDATA-04] Wordle daily gate: status unlocked → the first play ret
     await test.step('first play → 200 with the word of the day', async () => {
       const r = await play(device, t.access);
       const s = r.json && r.json.series;
-      if (r.status !== 200 || !Array.isArray(s) || s.length !== 1 || !/^[A-Za-z]{5}$/.test(String(s[0])) || !(Date.parse(r.json.next_reset_at) > Date.now())) lc.violation(r.status >= 500 ? 'server-error' : 'wordle-gate', { route, selector: `POST ${route} (first play)`, measured: `${said(r)} ${short(JSON.stringify(r.json), 60)}`, expected: '200 { series: [a five-letter word], next_reset_at }' });
+      if (r.status !== 200 || !Array.isArray(s) || s.length !== 1 || !/^[A-Z]{5,6}$/.test(String(s[0])) || !(Date.parse(r.json.next_reset_at) > Date.now())) lc.violation(r.status >= 500 ? 'server-error' : 'wordle-gate', { route, selector: `POST ${route} (first play)`, measured: `${said(r)} ${short(JSON.stringify(r.json), 60)}`, expected: '200 { series: [a word of five or six letters], next_reset_at }' });
       else word = s[0];
     });
     if (word) {

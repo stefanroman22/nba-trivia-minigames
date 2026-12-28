@@ -120,3 +120,48 @@ test("the offered text reaches the owner gate only when his recorded answer star
     } finally { t.done(); }
   }
 });
+
+test("the stale sweep: a dead run's ticket goes back to To Do and is picked; a heartbeat keeps a live one", () => {
+  const t = setup();
+  try {
+    const dead = t.create("Dead run", "--category", "docs");
+    const live = t.create("Live run", "--category", "backend");
+    t.board("claim", dead);
+    const token = t.board("claim", live).split(" ")[1];
+    // both claimed 91 minutes ago; since then a stranger commented on both, and only the live run sent a heartbeat
+    for (const id of [dead, live]) {
+      const p = path.join(t.dir, "board/tickets", `${id}.md`);
+      writeFileSync(p, readFileSync(p, "utf8").replace(/^(heartbeatAt|updatedAt): .*$/gm, `$1: "${new Date(Date.now() - 91 * 60_000).toISOString()}"`));
+      t.board("comment", id, "--by", "owner-agent", "any news?");
+    }
+    t.board("touch", live, "--token", token);
+    const r = t.run("scripts/team/intake.mjs", ["--remaining", "90", "--lanes", "2"]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, new RegExp(`swept stale card ${dead}`));
+    assert.doesNotMatch(r.stderr, new RegExp(`swept stale card ${live}`));
+    assert.deepEqual(JSON.parse(r.stdout).picks.map((p) => [p.id, p.resumed]), [[dead, false]]);
+    assert.deepEqual(JSON.parse(t.board("list-in-progress")).map((c) => c.id), [live]);
+  } finally { t.done(); }
+});
+
+test("a local run dir is resumed only while its claim holds the ticket, and a running lane's ticket is never picked again", () => {
+  const t = setup();
+  try {
+    const id = t.create("Resume me", "--category", "backend");
+    const intake = (...a) => { const r = t.run("scripts/team/intake.mjs", ["--remaining", "90", "--lanes", "2", ...a]); assert.equal(r.status, 0, r.stderr); return { ...JSON.parse(r.stdout), err: r.stderr }; };
+    const [{ slug }] = intake().picks;
+    assert.deepEqual(intake("--running", slug).picks, [], "picked but not claimed yet: still this lane's");
+    const statePath = path.join(t.root, ".team/run", slug, "state.json");
+    const token = t.board("claim", id).split(" ")[1];
+    writeFileSync(statePath, JSON.stringify({ ...JSON.parse(readFileSync(statePath, "utf8")), claimToken: token }));
+    assert.deepEqual(intake().picks.map((p) => [p.id, p.resumed]), [[id, true]]);
+
+    // swept, then claimed by another run: the leftover run dir is not a resume
+    t.board("set-status", id, "To Do");
+    assert.deepEqual(intake("--running", slug).picks, [], "the lane has not noticed yet: its run dir is in use");
+    t.board("claim", id);
+    const other = intake();
+    assert.deepEqual(other.picks, []);
+    assert.match(other.err, /another claim holds/);
+  } finally { t.done(); }
+});

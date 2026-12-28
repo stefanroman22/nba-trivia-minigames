@@ -23,8 +23,9 @@ tickets/index.json         { "updatedAt": ISO, "tickets": [front matter] }, rebu
                            for the admin page; the commands read the ticket files, never this index
 inbox/<id>.json            one thing that needs the owner
 inbox/index.json           { "updatedAt": ISO, "items": [open items, plus the last 30 answered] }
-inbox/feedback.json        { "cursor": ISO, "rules": [the last 100 filed] }: which of his answers became guideline
-                           rules (scripts/team/owner-feedback.mjs, the daily step of the owner-direction skill)
+inbox/feedback.json        { "cursor": ISO, "rules": [the last 100 filed], "drops": [rules he dropped] }: which of
+                           his answers became guideline rules (scripts/team/owner-feedback.mjs, the daily step of
+                           the owner-direction skill; shape below)
 runs/<division>/<id>.json  one run of one division
 runs/index.json            the latest 30 runs per division, newest first
 ```
@@ -46,6 +47,8 @@ runs/index.json            the latest 30 runs per division, newest first
 | `paused` | `true` or `false` |
 | `attempts` | number |
 | `branch`, `commit`, `model` | text, empty until known |
+| `holder` | the token of the claim that holds the ticket; only while it is `In progress` (any other status removes it) |
+| `heartbeatAt` | ISO 8601 UTC, the holder's last sign of life (`claim`, then `touch`); kept and removed with `holder` |
 | `createdAt`, `updatedAt` | ISO 8601 UTC |
 | `doneAt` | ISO 8601 UTC, set when the status becomes `Done` (shipped), empty before |
 
@@ -66,6 +69,14 @@ A `comment` is never written as `by: "owner"` (`--by owner` is refused): only `d
 `answer` becomes `{ "decision": "approved|changes|answer|dropped", "note": "...", "at": "ISO" }`; when `decide` closes it,
 the same decision word as the ticket's log line.
 
+### Rules from his answers (`inbox/feedback.json`)
+
+`{ "cursor": ISO, "rules": [{ "at", "rule", "file", "ticket", "ref" }], "drops": [{ "ref", "rule", "file", "at", "note", "ticket" }] }`.
+`ref` is the answer the rule came from: `<ticket id>@<ISO>` or an inbox id. A drop's `ticket` is the rules ticket that
+removes it, `"none"` when the rule is in no doc on `dev` (or its ticket never shipped), `null` while pending. The rules ticket carries `guidelines.json`
+(`[{ rule, file, confidence, date, id, ref, replaces?, removes?, drop? }]`; `drop: true` marks a removal), which the
+owner gate reads for class `owner-rules` (`docs/team/PIPELINE.md` §17).
+
 ### Run record
 
 ```json
@@ -78,6 +89,25 @@ the same decision word as the ticket's log line.
 ```
 `items` holds at most 40 entries. `runs/index.json` is `{ "updatedAt": ISO, "divisions": { "<division>": [records] } }`.
 
+### One run per ticket
+
+Every run writes as `pipeline`, so a run is known by its claim token, not by its name.
+
+- `claim <id> [--model <text>] [--token <token>]` takes a ticket from `To Do` to `In progress` and prints
+  `claimed <token>`. The run keeps the token (team-run: `claimToken` in the card's `state.json`). In any other status it is
+  refused, except with `--token` of the claim that already holds the ticket (a run resuming its own card).
+- `touch <id> --token <token>` is the heartbeat: it sets `heartbeatAt`. It is refused when the ticket is not `In progress` or
+  another claim holds it, so it is also the check a run makes before it ships, holds, fails or releases the ticket.
+- `sweep <id> --max-age <minutes>` puts a dead run's ticket back in `To Do` with a log line. It is refused unless the
+  ticket is `In progress` and `heartbeatAt` (`updatedAt` on a ticket without one) is older than that.
+  `scripts/team/intake.mjs` runs it on every ticket older than `maxRunMinutes`.
+- Only `claim` and `touch` with the token count as a sign of life. A `comment`, `set-props` or anything else, by anyone,
+  does not keep a dead run's ticket alive.
+- Refused means exit 4 and nothing written. The check runs on the freshly fetched board inside the compare-and-swap
+  loop, again after every rejected push, so of two claims at the same moment one wins and the other gets exit 4.
+- The token is not a secret (this branch is public): it tells runs apart, it does not keep anyone out.
+- `list-in-progress` prints `holder` and, as `lastEditedTime`, the time the sweep looks at.
+
 ## Commands
 
 `node scripts/board.mjs <command>` replaces `scripts/notion.mjs`. Same commands, arguments and printed
@@ -87,6 +117,8 @@ JSON as before, with a ticket id where a Notion page id was: `list-todo`, `list-
 `set-status <id> <status>`, `set-props <id> ...`, `comment <id> <text>`, `list-comments <id>`,
 `create-card "<title>" ...`, `archive-card <id>`, `find-cards ...`, `find-by-commit ...`. New:
 
+- `touch <id> --token <token>` and `sweep <id> --max-age <minutes>`, and `claim` prints a token and can be refused: see
+  "One run per ticket" above.
 - `create-card` takes the ticket text with `--body-file <file>` (never on the command line) and prints `{ id }`.
   Every front matter key is also a flag (`--status`, `--priority`, `--category`, `--difficulty`, `--target`,
   `--source`, `--needs-owner`, `--paused`, `--attempts`, `--branch`, `--commit`, `--model`, `--created-at`,
@@ -105,6 +137,11 @@ JSON as before, with a ticket id where a Notion page id was: `list-todo`, `list-
   `Done` files a follow-up ticket with his words and prints its id as `followUp`. An inbox id with no ticket
   just closes that item (as `dropped` with `--backlog`). `--note-file` is required for `changes` and `answer`.
   It is refused inside a pipeline run (`TEAM_PIPELINE_RUN=1`, which `scripts/team-run.ps1` sets).
+- `decide <rules ticket id> answer --note-file <file> --drop-rule <ref>`: he drops one guideline rule. `<ref>` must
+  stand in `inbox/feedback.json` `rules` for that ticket, else exit 1 and nothing is written. Writes a `decision` line
+  with `dropRule` and adds the drop. It changes no status, closes no inbox item and files no follow-up ticket; that
+  line is neither an answer to the ticket nor one to read rules from. Refused inside a pipeline run like every
+  `decide`; not with `--backlog`.
 - `inbox [--all]`: the open inbox items as JSON.
 - `pause [--note-file <file>]` / `resume`: the global pause, kept in `control.json` (`{ paused, at, note }`);
   `check-pause` prints `PAUSED` and exits 3 while it is set. A ticket with `paused: true` is left out of
@@ -121,7 +158,8 @@ JSON as before, with a ticket id where a Notion page id was: `list-todo`, `list-
   `--no-needs-human` closes it.
 - Dropped with Notion and Slack: `release-card` (now `decide`), `list-awaiting-feedback`, `clear-slack-ts`,
   `setup`, `migrate`.
-- Exit codes: 0 done, 1 store error or not found, 2 usage error, 3 paused.
+- Exit codes: 0 done, 1 store error or not found, 2 usage error, 3 paused, 4 refused (`claim`, `touch`, `sweep`: nothing
+  was written).
 - `attach <id> <file>`: copies a file into `tickets/<id>.files/`; `get-card` lists them as `files`, and
   `get-spec` copies them next to the brief (what the Notion `Attachments` property was). A ticket that must not
   exist without its file (a checker ticket and its findings.json) is filed with `create-card --attach` instead,
@@ -159,6 +197,61 @@ remote head now counts as written, never re-applied (no doubled log line, no att
 the auth header, for a runner whose remote has no write credentials). `TEAM_ATTACH_DIR` overrides where
 `get-spec` copies attachments (default `.team/attachments/<id>/`). `BOARD_DIR=<directory>` uses a plain
 directory instead, with no git: tests and dry runs.
+
+## Pictures for the owner
+
+The rule (owner, 2026-12-22): when an item asks him to judge something visible on the site, he sees it.
+
+- Any hold, question or proposal about something visible under `src/` carries 1 to 4 pictures. A text change on the
+  site is visual, the privacy, terms and credits pages included.
+- One picture per changed item or flow step: panels at phone width 390 (viewport 390x844), before and after side by
+  side in the same picture when both exist, a short title over each panel, a thin red box around what changed, the
+  exact changed section scrolled into view. When only part of a paragraph, list item or table cell changed, the box goes
+  around the changed words (`boxText`), never around the whole block. A new screen has the single "After" panel.
+- A proposal with nothing built yet shows the current screen it would change.
+- No picture can be made: the item states why.
+- The board is public: test accounts and test data only, no admin page, no Search Console figures. Never picture
+  the operator's name, address or email block (/privacy, /terms): scroll to another section, or state why there is
+  no picture.
+- Each picture is under 300 KB (300,000 bytes), png or jpg.
+- Every image file of a ticket is deleted from the board when the ticket is Done. Git history keeps it, so the
+  public-board limit applies to every picture.
+
+**Manifest.** Every command below takes the same JSON list, 1 to 4 entries:
+`[{ "file": "<path; a relative one starts at the manifest's directory>", "caption": "<one line>" }]`. Each file must be a real png or jpg, not a link, and inside that
+directory (for the `needs-you` and `fail` JSON: inside the directory of the JSON file).
+
+**Making a picture.** `node scripts/team/owner-shot.mjs <spec.json> --out <dir>` captures the section, draws the
+titles and the box, keeps the file under the limit and writes the manifest `<dir>/images.json`. Spec, one entry per
+changed item or flow step (at most 4):
+`[{ name, caption, section, box, boxText?, before?: { url, section?, box?, boxText?, steps?, title? }, after: { url, section?, box?, boxText?, steps?, title? } }]`,
+`boxText` is the exact changed words inside `box`: the red box goes around the lines they stand on (words that are not on
+the before side get no box there; old wording goes in the before side's own `boxText`),
+`title` replaces the panel title (a proposal's current screen is titled "Now"),
+`steps` = `[{ click: selector } | { fill: selector, value }]`. "After" is a dev server in the worktree, "before" one
+in the main checkout on `dev`, each on its own port (`next dev --webpack` in a worktree with linked
+`node_modules`). It exits 1 when the section is missing, the "after" box or its `boxText` matches
+nothing or is out of view, the `boxText` occurs twice in the box, an email address or the operator's address is in view, the page reads a deployed API, or
+the picture cannot get under the limit; 2 when a URL is not `http` on this machine or its path holds `/admin`.
+
+**Attaching.** Pictures need a ticket: they are stored in `tickets/<id>.files/`. File the ticket first.
+
+- `node scripts/team/hold.mjs ... --images <manifest>` or `--no-image <reason file>`, with `--base <ref>` for the
+  diff (default: the run's base commit, else `origin/dev`). A visual hold with neither exits 3 before anything is
+  committed, pushed or written, and so does a base that does not resolve. A review hold is visual when its diff
+  touches `src/` (tests and `.d.ts` files aside); a direction question (`--kind direction`) when the card is
+  `frontend` or `fullstack`, or classify names the area `frontend`, `ui` or `games`.
+- `board.mjs hold-card <id> ... --images <manifest>` or `--no-image-file <file>` (what `hold.mjs` calls): files and
+  inbox item go in the same commit as the hold.
+- The `needs-you` and `fail` JSON of `notify.mjs` take `images` (the manifest entries, with `ticket`) or `noImage`
+  (the reason). A bad picture is a warning and the item still opens without it.
+
+The inbox item then carries `images: [{ name, caption }]`, `noImage: "<reason>"` and `imagesSent: [name]`.
+
+**Sending.** `notify.mjs report` copies each open item's pictures to `.team/attachments/<ticket>/` (or
+`TEAM_ATTACH_DIR`) and prints under the item `Images (N, new):` with one path and caption per line,
+`Images (N, already sent)`, or `No image: <reason>`; `--inbox` prints the count only. The `team-report` chat sends
+the new ones to him and then runs `node scripts/notify.mjs images-sent <item id>...`; `report` itself writes nothing.
 
 ## How the owner is reached
 

@@ -34,7 +34,7 @@ test("the first set covers every round and era at its minimum, without repeats, 
 test("two rounds of asking beat the same number of random labels", () => {
   let ours = 0;
   let random = 0;
-  for (const seed of [1, 2, 3, 4, 5]) {
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
     const first = firstSet(items, axes, { seed });
     let ids = first.ids.slice(0, first.minimum);
     for (let k = 0; k < 2; k++) {
@@ -45,8 +45,8 @@ test("two rounds of asking beat the same number of random labels", () => {
     }
     const rand = rng(seed + 50);
     const shuffled = items.map((i) => [rand(), i.id]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
-    ours += right(say(ids)) / 5;
-    random += right(say(shuffled.slice(0, ids.length))) / 5;
+    ours += right(say(ids)) / 10;
+    random += right(say(shuffled.slice(0, ids.length))) / 10;
   }
   assert.ok(ours > 0.86 && ours > random, `ours ${ours.toFixed(3)}, random ${random.toFixed(3)}`);
 });
