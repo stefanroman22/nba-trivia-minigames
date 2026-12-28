@@ -107,10 +107,10 @@ So a push to `dev` costs 4 deployments, a push to `main` 3 (one of them cancelle
 - **What still adds up:** pushes to `dev`. 25 of them in 24 hours use the whole day. The team pipeline ships each card
   with its own push (37 on 2026-12-23).
 
-**What a push to `dev` runs:** lint, the secret scan, the SEO page check and the Vercel builds. No UI, Logic or test-site check:
+**What a push to `dev` runs:** lint, the secret scan and the Vercel builds. No SEO, UI, Logic or test-site check:
 the owner looks at it on the test site first (owner, 2026-12-27).
 
-**What a promotion goes through** (`gh workflow run dev-ci.yml --ref dev`, on the owner's word): lint and gitleaks → the
+**What a promotion goes through** (`gh workflow run dev-ci.yml --ref dev`, on the owner's word): lint, gitleaks and the SEO page check → the
 promotion PR → the security gate (may auto-fix `dev`) → a stop when anything under `src/` or `public/` changed since the start →
 the **release gate** on exactly the commit that was scanned → the push to `main`. The release gate is the checks side by side
 (`docs/testers/PARALLEL_CHECKS.md`) for what changed since the live version (`docs/testers/RELEASE_SELECTION.md`), plus the test
