@@ -43,7 +43,7 @@
   "mpAside": { "css": "aside.game-aside" },
   "mpInfoBtn": { "role": "button", "name": "How multiplayer works", "exact": true },
   "mpLoginBtn": { "css": "aside.game-aside .gn-login" },
-  "mpGuestName": { "css": "aside.game-aside #guest-name" },
+  "mpGuestName": { "css": "aside.game-aside .gn-as" },
   "mpFriendBtn": { "css": "aside.game-aside .mp-row button:has-text('Play with a friend')" },
   "mpPlay1v1Btn": { "css": "aside.game-aside .mp-row button:has-text('Play 1v1')" },
   "mpRow": { "css": "aside.game-aside .mp-row" },

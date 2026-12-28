@@ -6,6 +6,7 @@ import { Button } from "../ui";
 import { fadeIn } from "../../motion/variants";
 import SwapText from "../motion/SwapText";
 import FriendPlay from "./FriendPlay";
+import { dropRoomInvite, readRoomInvite } from "../../utils/roomInvite";
 import { GuestNameField } from "./GuestName";
 import AutoHeight from "../motion/AutoHeight";
 import { useCardInView } from "./useInView";
@@ -36,10 +37,29 @@ export default function MultiplayerPanel({
   soloInProgress: boolean;
 }) {
   const { open } = useModal();
-  const { mp, self, guest, guestRefused, findAnyMatch } = useMultiplayer();
+  const { mp, self, guest, guestRefused, findAnyMatch, joinFriendRoom } = useMultiplayer();
   const [friendMode, setFriendMode] = useState(false);
   const [friendEntering, setFriendEntering] = useState(false);
   const onFriendMode = useCallback((m: "menu" | "enter") => setFriendEntering(m === "enter"), []);
+
+  // Opened from an invite link: the code entry shows with the code filled in, and joins as soon as it is known who is
+  // here (an account, or a visitor without one). Tried once; what went wrong shows under the code.
+  const [invite, setInvite] = useState<string | null>(null);
+  useEffect(() => {
+    const code = readRoomInvite(window.location.search);
+    if (!code) return;
+    setInvite(code);
+    setFriendMode(true);
+  }, []);
+  const known = !!self || !!guest;
+  const inviteTried = useRef(false);
+  useEffect(() => {
+    if (!invite || !known || inviteTried.current) return;
+    inviteTried.current = true;
+    joinFriendRoom(invite);
+    // A tick later: Next patches the History API in an effect that runs after this one on mount (see MiniGame).
+    window.setTimeout(dropRoomInvite, 0);
+  }, [invite, known, joinFriendRoom]);
 
   const inLobby = mp.phase === "lobby";
   const online = mp.phase !== "idle" && !inLobby;
@@ -112,10 +132,11 @@ export default function MultiplayerPanel({
             {game && (
               <FriendPlay
                 game={game}
+                invite={invite}
                 blocked={soloInProgress}
                 collapsed={collapsed}
                 onExpand={() => setCollapsed(false)}
-                onBack={() => setFriendMode(false)}
+                onBack={() => { setFriendMode(false); setInvite(null); }}
                 onModeChange={onFriendMode}
               />
             )}

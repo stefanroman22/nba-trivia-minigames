@@ -34,19 +34,21 @@ html[data-player] .pitch-guests { display: none; }
 
 /* You against whoever comes: one row, split by VS. */
 .pitch-vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; border: 1px solid var(--line2); border-radius: 12px; background: color-mix(in srgb, var(--bg) 62%, transparent); overflow: hidden; }
-.pitch-side { min-width: 0; min-height: 82px; padding: 10px 12px; }
+.pitch-side { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr); min-width: 0; min-height: 60px; padding: 8px 14px; }
 .pitch-side:first-child { box-shadow: inset 3px 0 0 var(--brand); }
 .pitch-side--them { box-shadow: inset -3px 0 0 var(--line2); }
 .pitch-mid { display: flex; align-items: center; padding: 0 12px; background: var(--bg); font-size: 14px; color: var(--muted); }
-.pitch-who { display: flex; align-items: center; gap: 10px; min-height: 60px; }
+.pitch-who { display: flex; align-items: center; gap: 10px; }
 .pitch-photo { flex: none; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--brand); }
 .pitch-photo--open { display: flex; align-items: center; justify-content: center; border: 1.5px dashed var(--line2); color: var(--muted); font-size: 16px; }
 .pitch-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; font-weight: 700; line-height: 1.3; }
 .pitch-label { font-size: 12px; font-weight: 600; color: var(--muted); }
-.pitch-side .gn { padding: 0; }
-@media (pointer: coarse) { .pitch-side { min-height: 86px; } }
+.pitch-side .gn { margin: 0; font-size: 14px; }
+/* Too narrow for two: only who you are, with no box around it. */
 @container pitch (max-width: 419px) {
-  .pitch-vs { grid-template-columns: minmax(0, 1fr); }
+  .pitch-vs { grid-template-columns: minmax(0, 1fr); border: 0; background: none; overflow: visible; }
+  .pitch-side { min-height: 30px; padding: 0; }
+  .pitch-side:first-child { box-shadow: none; }
   .pitch-mid, .pitch-side--them { display: none; }
 }
 

@@ -503,6 +503,8 @@ interface MultiplayerContextValue {
   guest: { name: string; fallback: string } | null;
   /** Keep a typed name; in a lobby everyone in the room sees it at once. Resolves to why it was refused, or null. */
   setGuestName: (name: string) => Promise<string | null>;
+  /** Why the game server refused the guest's name when they went online (shown at the name), or null. */
+  guestNameProblem: string | null;
   /** The game server takes no guests (an older one, or guest play is switched off): offer to log in instead. */
   guestRefused: boolean;
   findMatch: (game: Game) => void;
@@ -561,6 +563,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   const [guest, setGuest] = useState<{ name: string; fallback: string } | null>(null);
   const [guestSelf, setGuestSelf] = useState<OnlineSelf | null>(null);
   const [guestRefused, setGuestRefused] = useState(false);
+  const [guestNameProblem, setGuestNameProblem] = useState<string | null>(null);
   // What the game server can do (relayInfo, sent on every connect; one from before random games sends nothing).
   const [features, setFeatures] = useState<string[]>([]);
   const featuresRef = useRef(features);
@@ -621,6 +624,8 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
       };
       const onIdentified = (d: { username?: string; nameError?: string } = {}) => {
         if (!d.nameError) guestKnown.current = { socketId: socket.id, name };
+        // In a room the guest's own seat shows it (setGuestName's answer).
+        if (["idle", "searching"].includes(mpRef.current.phase)) setGuestNameProblem(d.nameError ?? null);
         finish(d.nameError ?? null);
       };
       const onRefused = (d: { message?: string } = {}) => finish(d.message || "Log in to play online.");
@@ -998,6 +1003,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
     const before = readGuest().name;
     const show = () => { const g = readGuest(); setGuest({ name: g.name, fallback: g.fallback }); };
     keepGuestName(name);
+    setGuestNameProblem(null);
     show();
     if (mpRef.current.phase !== "lobby") return null;
     const problem = await identifyGuest();
@@ -1087,11 +1093,11 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
 
   const canSeries = features.includes("series");
   const value = useMemo<MultiplayerContextValue>(() => ({
-    mp, self, guest, setGuestName, guestRefused, findAnyMatch, canSeries, proposeRandom, proposeLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame,
+    mp, self, guest, setGuestName, guestNameProblem, guestRefused, findAnyMatch, canSeries, proposeRandom, proposeLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame,
     setRoomSize, startRoom, stopMatch, restartRoom,
     resetFriendJoinError, submitScore, sendTurnAction, proposeAgain, proposeSwitch,
     respondProposal, cancelProposal, leaveMatch, reportProgress, clearNotice,
-  }), [mp, self, guest, setGuestName, guestRefused, findAnyMatch, canSeries, proposeRandom, proposeLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame, setRoomSize, startRoom, stopMatch, restartRoom, resetFriendJoinError, submitScore, sendTurnAction, proposeAgain, proposeSwitch, respondProposal, cancelProposal, leaveMatch, reportProgress, clearNotice]);
+  }), [mp, self, guest, setGuestName, guestNameProblem, guestRefused, findAnyMatch, canSeries, proposeRandom, proposeLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame, setRoomSize, startRoom, stopMatch, restartRoom, resetFriendJoinError, submitScore, sendTurnAction, proposeAgain, proposeSwitch, respondProposal, cancelProposal, leaveMatch, reportProgress, clearNotice]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

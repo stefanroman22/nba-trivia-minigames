@@ -10,7 +10,7 @@ import type { Game } from "../../types/types";
  * popup; it goes after a few seconds.
  */
 export function useQuickMatch(game: Game | undefined, soloInProgress: boolean) {
-  const { mp, findMatch, leaveMatch } = useMultiplayer();
+  const { mp, guestNameProblem, findMatch, leaveMatch } = useMultiplayer();
   const searching = mp.phase === "searching";
   const online = mp.phase !== "idle" && mp.phase !== "lobby";
   const busy = soloInProgress || online;
@@ -42,7 +42,7 @@ export function useQuickMatch(game: Game | undefined, soloInProgress: boolean) {
   // An error stays in the card: once a solo run has started it is old news, also when that run ends.
   if (soloInProgress && searchNotice) setSearchNotice(null);
   const hint = hintShown && busy;
-  const message = hint ? (matchOver ? LEAVE_MATCH_FIRST : GAME_IN_PROGRESS) : !online && mp.notice ? mp.notice.text : null;
+  const message = hint ? (matchOver ? LEAVE_MATCH_FIRST : GAME_IN_PROGRESS) : !online && mp.notice && mp.notice.text !== guestNameProblem ? mp.notice.text : null;
 
   const press = () => {
     if (searching) return leaveMatch();
