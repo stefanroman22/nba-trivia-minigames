@@ -1640,3 +1640,11 @@ Consequences: a cached overview read costs one query when it has rows; after an 
 rows within 60 s; the photo limit is 10 an hour per account and counts every multipart request to `update-profile`,
 also a refused one; two existing upload test classes now clear the cache in `setUp`, because SQLite reuses primary
 keys across tests and the throttle bucket is keyed by them.
+
+## 2026-12-28 — An unban drops the cached boards after the commit (follows the 2026-12-23 design, decision 2)
+Context: `restore()` dropped the boards inside the admin transaction, so a visitor's read before the commit cached the
+player as still banned for up to 60 s.
+Decision: `restore()` registers the drop with `transaction.on_commit`, before it touches Redis, so a Redis error cannot
+skip it. The ban path (`remove()`) keeps its direct drop.
+Alternatives: move both sides now (touches the ban and account-deletion paths; left as a follow-up).
+Consequences: tests that unban and read a board need `captureOnCommitCallbacks(execute=True)`.

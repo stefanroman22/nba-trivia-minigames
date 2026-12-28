@@ -25,6 +25,7 @@ import time
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.db import transaction
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -192,10 +193,11 @@ def remove(user):
 
 def restore(user):
     """Put an unbanned account back: re-record its score in the ZSET and drop the cached boards, so the
-    weekly and guest boards show it at once. The drop comes last, so the gap before the caller's commit is
-    as short as it can be."""
+    weekly and guest boards show it at once. The drop waits for the caller's commit: a board read before
+    it would cache the player as still banned for another BOARD_CACHE_TTL. It is registered first, so a
+    Redis failure in record_score cannot skip it (outside a transaction it runs right here)."""
+    transaction.on_commit(_drop_cached_boards)
     record_score(user)
-    _drop_cached_boards()
 
 
 def friends_board(user):

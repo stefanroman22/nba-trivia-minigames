@@ -14,6 +14,7 @@ from PIL import Image
 from rest_framework.test import APIClient
 
 from trivia.models import GameSession
+from trivia.wordle_daily import cet_today
 from users import friends_cache, leaderboard, strikes
 from users.models import BlockedUser, FriendRequest, Friendship
 from users.test_leaderboard import FakeRedis
@@ -231,16 +232,31 @@ class UnbanBoardCacheTests(TestCase):
 
     def test_unban_clears_the_cached_weekly_and_guest_boards(self):
         self.ban_and_cache_both_boards()
-        strikes.unban_user(self.ann)
+        with self.captureOnCommitCallbacks(execute=True):
+            strikes.unban_user(self.ann)
         self.assert_weekly_board_has_ann()
         self.assertEqual([r["id"] for r in self.board()["top_100_users"]], [self.ann.public_id])
 
     def test_unban_through_the_admin_api_clears_the_cached_weekly_board(self):
         self.ban_and_cache_both_boards()
         admin = client_for(make_user("AdminPlayer", is_staff=True))
-        resp = admin.post(reverse("admin-user-ban", args=[self.ann.public_id]), {"action": "unban"}, format="json")
+        key = leaderboard.WEEKLY_KEY.format(week=leaderboard._week_label(cet_today()))
+        stale = cache.get(key)
+        self.assertIsNotNone(stale)
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = admin.post(reverse("admin-user-ban", args=[self.ann.public_id]), {"action": "unban"}, format="json")
+            # A visitor reads the board before the admin's transaction commits: the old board is cached
+            # again, and only a drop after the commit clears it.
+            cache.set(key, stale)
         self.assertEqual(resp.status_code, 200, resp.content)
         # The admin account is on the all-time board but has played nothing this week.
+        self.assert_weekly_board_has_ann()
+
+    def test_unban_clears_the_boards_even_when_redis_fails(self):
+        self.ban_and_cache_both_boards()
+        with mock.patch("users.leaderboard.record_score", side_effect=ConnectionError):
+            with self.captureOnCommitCallbacks(execute=True), self.assertRaises(ConnectionError):
+                strikes.unban_user(self.ann)
         self.assert_weekly_board_has_ann()
 
     def test_unban_still_re_records_the_score(self):
