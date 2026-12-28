@@ -36,7 +36,7 @@ layout, motion or styling (that is UI check, `scripts/ui-check/CHECKS.md`); the 
 
 | suite | prefix | project | runs against | owns |
 |---|---|---|---|---|
-| live | `LC-LIVE-` | `live` | the live site, guest, GET/HEAD only, no stack; also every 6 h on GitHub Actions (`.github/workflows/logic-live.yml`) | public routes' status and shell, API health, each visible game's data source, the public leaderboard's consistency, Google sign-in configuration, the relay handshake, TTFB |
+| live | `LC-LIVE-` | `live` | the live site, guest, GET/HEAD only, no stack; also twice a day (06:00 and 18:00 UTC) on GitHub Actions (`.github/workflows/logic-live.yml`) | public routes' status and shell, API health, each visible game's data source, the public leaderboard's consistency, Google sign-in configuration, the relay handshake, TTFB |
 | pages | `LC-PAGES-` | `pages` | the local stack (checkout of `--ref`, default main), one Chromium context at desktop-1366 | the same routes on the checkout: status, shell, hydration (a click works) |
 | auth | `LC-AUTH-` | `api`, `pages` | local stack (API; one browser case) | login by username / email / Name#ID, `/me/`, refresh rotation + blacklist, logout, the auth throttles' configuration, Google login's bad input, a deleted account's tokens, the Google button |
 | signup | `LC-SIGNUP-` | `api`, `pages` | local stack (API; one browser case) | the sign-up validation matrix (`lib/matrix.mjs`), frontend/backend rule agreement, the happy path and the throwaway's lifecycle, the form showing the backend's error |
