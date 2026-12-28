@@ -1,6 +1,6 @@
 // Guest navigation: top nav / drawer, footer, game rail and chips, landing grid.
 import { test, expect, L } from '../../lib/fixtures.mjs';
-import { drawerMode, chipsMode, openDrawer, playableGames, gameById, railTarget, explainDisabled, recordFrames, fadeSummary, valleys, searchLatency, LOCAL_LOAD } from '../../lib/guest.mjs';
+import { drawerMode, chipsMode, openDrawer, playableGames, gameById, railTarget, explainDisabled, recordFrames, slideLeftSummary, valleys, searchLatency, LOCAL_LOAD } from '../../lib/guest.mjs';
 import { visibleGames } from '../../lib/games-catalog.mjs';
 
 /** Wait until #games-grid has been scrolled into the upper part of the viewport (the scroll is smooth). */
@@ -60,13 +60,31 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
     await expect(L(page, 'common.navGames')).toBeHidden();
     await expect(L(page, 'common.navMenuButton')).toBeVisible();
 
-    await test.step('the drawer opens and closes with an animation', async () => {
+    await test.step('Sign up opens the login modal on its Sign up tab', async () => {
+      await L(page, 'common.navSignup').click();
+      await expect(modalTitle(page)).toHaveText('Sign up');
+      await page.keyboard.press('Escape');
+      await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
+    });
+    await test.step('the drawer opens and closes with an animation, and the bar stays put', async () => {
+      const bar = () => page.evaluate(() => ['.nav3', '.nav3-left > button', '.nav3-left .nav3-brand', '.nav3-logo', '.nav3-mobile-right'].map((s) => {
+        const r = document.querySelector(s).getBoundingClientRect();
+        return `${s} ${[r.x, r.y, r.width, r.height].map((n) => Math.round(n * 10) / 10).join(',')}`;
+      }));
+      const closed = await bar();
       await audit.motion(async () => { await L(page, 'common.navMenuButton').click(); await expect(L(page, 'common.drawer')).toBeVisible(); }, { watch: ['#nav-drawer'] });
+      const moved = (await bar()).filter((b, i) => b !== closed[i]);
+      if (moved.length) audit.violation('bar-moved', { selector: '.nav3', measured: `with the menu open: ${moved.join('; ')}`, expected: `as with it closed: ${closed.join('; ')}` });
       const frames = await recordFrames(page, '#nav-drawer', async () => { await L(page, 'common.drawerClose').click(); }, { tail: 600 });
-      const exit = fadeSummary(frames);
-      if (exit.intermediate < 1 && !exit.blind) audit.violation('snap', { selector: '#nav-drawer', measured: `closed with no part-way frame among ${exit.frames} sampled`, expected: 'an animated exit' });
+      const exit = slideLeftSummary(frames);
+      if (exit.intermediate < 1 && !exit.blind) audit.violation('snap', { selector: '#nav-drawer', measured: `closed with no part-way frame among ${exit.frames} sampled`, expected: 'a slide out to the left' });
       await expect(L(page, 'common.drawer')).toHaveCount(0);
       await openDrawer(page);
+      await expect(L(page, 'common.drawerClose')).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(L(page, 'common.drawerLogin')).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(L(page, 'common.drawerClose')).toBeFocused();
       await page.keyboard.press('Escape');
       await expect(L(page, 'common.drawer')).toHaveCount(0);
       await expect(L(page, 'common.navMenuButton')).toBeFocused();
@@ -102,6 +120,14 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
       await page.keyboard.press('Escape');
       await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
     });
+    await test.step('with the drawer open, Sign up opens the login modal and closes it', async () => {
+      await openDrawer(page);
+      await L(page, 'common.navSignup').click();
+      await expect(L(page, 'common.drawer')).toHaveCount(0);
+      await expect(modalTitle(page)).toHaveText('Sign up');
+      await page.keyboard.press('Escape');
+      await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
+    });
     await test.step('from a game page, drawer Games routes home and the drawer closes', async () => {
       await audit.goto(first.path, { waitFor: '.stage-col .idle' });
       await openDrawer(page);
@@ -110,10 +136,10 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
       await expect(page).toHaveURL(/\/#games-grid$/);
       await expectGamesInView(page);
     });
-    await test.step('the drawer brand goes home and the drawer closes', async () => {
+    await test.step('with the drawer open, the brand in the bar goes home and closes it', async () => {
       await audit.goto('/privacy', { waitFor: 'main article h1' });
       await openDrawer(page);
-      await L(page, 'common.drawer').locator('a.nav3-brand').click();
+      await L(page, 'common.navBrand').click();
       await expect(L(page, 'common.drawer')).toHaveCount(0);
       await expect(page).toHaveURL(/\/$/);
     });

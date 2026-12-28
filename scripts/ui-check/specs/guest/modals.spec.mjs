@@ -78,7 +78,7 @@ test('[G-MODAL-01] @sizes login, feedback, leaderboard, instructions and multipl
   }
 
   if (drawerMode(vp)) {
-    await test.step('drawer z-index and focus trap', async () => {
+    await test.step('drawer z-index', async () => {
       await audit.goto('/', { waitFor: '#games-grid .gtile' });
       await openDrawer(page);
       const s = await overlayState(page);
