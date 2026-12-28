@@ -16,7 +16,7 @@ re-records the score, so the row comes back with its points.
 Two reads every landing-page visit makes are cached for BOARD_CACHE_TTL in Django's cache (the
 settings.py tiers, as users/friends_cache.py; a cache failure is a miss): the guest global board
 (`guest_top`) and this week's board (`weekly_board`, whose per-player total stays live). Rows may
-lag a finished game by up to that TTL; `remove()` drops both at ban time.
+lag a finished game by up to that TTL; `remove()` drops both at ban time and `restore()` at unban.
 """
 import datetime
 import logging
@@ -25,6 +25,7 @@ import time
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.db import transaction
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -188,6 +189,15 @@ def remove(user):
     if r is None:
         return
     r.zrem(ZKEY, user.public_id)
+
+
+def restore(user):
+    """Put an unbanned account back: re-record its score in the ZSET and drop the cached boards, so the
+    weekly and guest boards show it at once. The drop waits for the caller's commit: a board read before
+    it would cache the player as still banned for another BOARD_CACHE_TTL. It is registered first, so a
+    Redis failure in record_score cannot skip it (outside a transaction it runs right here)."""
+    transaction.on_commit(_drop_cached_boards)
+    record_score(user)
 
 
 def friends_board(user):

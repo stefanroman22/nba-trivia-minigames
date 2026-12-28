@@ -11,6 +11,9 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        # A plain CREATE INDEX, not CONCURRENTLY: it blocks writes to the table while it builds. That is
+        # fine at today's table size (a few thousand accounts, well under a second); on a much larger table
+        # use AddIndexConcurrently in a non-atomic migration instead.
         migrations.AddIndex(
             model_name="customuser",
             index=models.Index(fields=["-points"], name="user_points_desc_idx"),

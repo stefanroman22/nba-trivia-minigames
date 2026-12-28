@@ -154,7 +154,7 @@ def unban_user(user):
         user.strike_count = 0
         user.save(update_fields=["banned_at", "ban_reason", "canonical_email", "strike_count"])
         log_event(user, kind, "none", "unban")
-    leaderboard.record_score(user)
+    leaderboard.restore(user)
 
 
 def _lock_key(ip_hash):
