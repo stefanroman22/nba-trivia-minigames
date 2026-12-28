@@ -28,8 +28,8 @@ A cloud session without his PC asks to connect it, or installs the public guide 
 - Screens: the app's own parts in the app's style, rebuilt bigger for a phone video. The layout may change when the video gets
   better; what the game does may not (owner, 2026-12-28).
 - Orange is the only accent. Green only for a right answer, red only for a wrong one.
-- End card: logo, "Swish Quest is live", "Free. No sign-up to play", the address on an orange button. "Free" never gets a screen of
-  its own (owner, 2026-12-28). The logo appears nowhere else except inside the app.
+- End card: logo centred on its round part (the stripes on its left pull it off centre), "Swish Quest is live", a big "Free",
+  under it smaller "No sign-up to play", the address on an orange button. "Free" never gets a screen of its own (owner, 2026-12-28). The logo appears nowhere else except inside the app.
 
 ## Motion (proposal, checked with the first video)
 - Parts arrive on a long soft landing, 0.45 to 0.7 seconds, one after another, 40 to 80 milliseconds apart.
@@ -40,6 +40,9 @@ A cloud session without his PC asks to connect it, or installs the public guide 
 ## Content
 - Never say how many games there are. Show a few big cards one by one and hint that there is more to find (owner, 2026-12-28).
 - Make the viewer want to play: a question, a clock running down, a winner, a friend to beat, a ranking.
+- Tic-Tac-Toe against someone is drawn with X and O on a real grid: you orange X, the other blue O, the player's name under it.
+- Online play has three ways: a random opponent, a friend, your own room. Show a room with 3 players and never name the limit
+  (owner, 2026-12-28).
 - Players in a demo match or ranking are invented names with initials, never real accounts.
 - A video is posted only when everything it shows works on the live site.
 - Questions and answers come from the game data and are checked.

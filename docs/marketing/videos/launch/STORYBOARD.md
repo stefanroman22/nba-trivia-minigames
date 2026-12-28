@@ -1,70 +1,80 @@
 ---
 format: 1080x1920
-duration: 31s
+duration: 34s
 message: "Swish Quest is live: free NBA trivia games, alone or against a friend"
-arc: Cards -> Tic-Tac-Toe -> Playoffs -> Daily -> Friend -> Match -> Ranking -> Live
+arc: Cards -> Tic-Tac-Toe -> Playoffs -> Daily -> Three ways to play -> Match -> Room -> Ranking -> Live
 audience: NBA fans scrolling on a phone
 ---
 
-Status: version 2, waiting for the owner's approval of every frame. Not animated.
-Post it only once online play without an account is live: frames 8 to 10 need it next to "No sign-up to play".
+Status: version 3, waiting for the owner's approval of every frame. Not animated.
+Post it only once online play without an account is live: frames 8 to 12 need it next to "No sign-up to play".
 
 ## Frame 1: First card (0-1.2s)
 - status: built
 - scene: One big game card lands, already with the question. The next one is on its way in.
 - reads: "Think you know the NBA?"
 
-## Frame 2: More to find (1.2-3.6s)
+## Frame 2: More to find (1.2-3.4s)
 - status: built
 - scene: Cards land one by one, fast. The last ones stay blurred and run off the screen.
 - reads: "And there's more to find"
 
-## Frame 3: Tic-Tac-Toe comes forward (3.6-4.8s)
+## Frame 3: Tic-Tac-Toe comes forward (3.4-4.4s)
 - status: built
 - scene: Its card lifts out of the wall, the rest blurs, and it opens into the game.
 - reads: "Name a player. Take the square"
 
-## Frame 4: One square left (4.8-7.2s)
+## Frame 4: One square left (4.4-6.6s)
 - status: built
 - scene: The squares fill in a quick wave, the last one glows.
 - reads: "One square left. Who fits?"
 
-## Frame 5: Answer (7.2-9.2s)
+## Frame 5: Answer (6.6-8.4s)
 - status: built
 - scene: The name is typed and flips into the square.
 - reads: "You knew that one"
 
-## Frame 6: Playoffs (9.2-12s)
+## Frame 6: Playoffs (8.4-11s)
 - status: built
 - scene: The square grows into the next game. One tap, the card turns green.
 - reads: "2016 Finals. Who won it?"
 
-## Frame 7: Daily Wordle (12-15s)
+## Frame 7: Daily Wordle (11-13.6s)
 - status: built
 - scene: The rows flip letter by letter.
 - reads: "New word. Every day"
 
-## Frame 8: Challenge a friend (15-17.2s)
+## Frame 8: Three ways to play (13.6-16.2s)
+- status: built
+- scene: The three choices stack up one after another. A friend is tapped.
+- reads: "Play online, your way"
+
+## Frame 9: Challenge a friend (16.2-18s)
 - status: built
 - scene: Two player cards slide in from both sides and meet at VS.
 - reads: "Now challenge a friend"
 
-## Frame 9: Online match (17.2-21.2s)
+## Frame 10: Online match (18-22s)
 - status: built
-- scene: Both take squares in turn while the clock runs down. Each needs one more.
+- scene: X and O are drawn stroke by stroke, in turn, while the clock runs down. Each needs one more.
 - reads: "Your turn. 4 seconds left"
 
-## Frame 10: Winner (21.2-23.2s)
+## Frame 11: Winner (22-24s)
 - status: built
-- scene: The row lights up, everything else dims.
+- scene: The last X is drawn, a line strikes through the row.
 - reads: "Three in a row. You win!"
 
-## Frame 11: Ranking (23.2-27s)
+## Frame 12: A room with friends (24-27s)
+- status: built
+- scene: The code flips in, then Mika and Jordi drop into their seats.
+- reads: "More friends? Make a room"
+
+## Frame 13: Ranking (27-30s)
 - status: built
 - scene: The switch slides from Global to Friends, then you move up to first place.
 - reads: "Climb past your friends"
 
-## Frame 12: Live (27-31s)
+## Frame 14: Live (30-34s)
 - status: built
-- scene: Your orange row becomes the address button, the logo lands.
+- scene: Your orange row becomes the address button, the logo lands in the middle.
 - reads: "Swish Quest is live. Free. No sign-up to play. swishquest.com"
