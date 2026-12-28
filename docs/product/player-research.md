@@ -51,6 +51,22 @@ that one causes the other.
   (deltaDNA, 275 games, 2015 to 2016; sponsored, pattern). Games with a first session over 9 minutes had 31% next-day
   return against 20%. The author says the cause may run the other way.
 
+### Difficulty, daily puzzles and the next game
+- **[Wordle 218](https://nerdschalk.com/average-wordle-score-and-stats-what-are-they-and-how-to-find-some/)** (269,929
+  results shared on Twitter, January 2022). 99% solved it. People share good results more, so the real share is lower.
+- **[Wordle 1426](https://pcgamer.com/games/puzzle/todays-wordle-is-the-5th-toughest-ever-ending-streaks-for-50-percent-of-players)**
+  (about two million games). 49.8% solved it, and that made it the fifth hardest ever.
+- **[Predicting Game Difficulty and Churn](https://arxiv.org/pdf/2008.12937)** (Angry Birds Dream Blast, 95,266 players,
+  168 levels; pattern). Harder levels go with more people quitting without finishing them (correlation -0.59).
+- **[Contexto's hints](https://beebom.com/puzzle/how-to-play-contexto)** (article). The original gives a hint word on
+  request, closer than your best guess.
+- **[NYT Games](https://digiday.com/media/the-next-level-for-us-the-new-york-times-eyes-longer-play-sessions-for-games-in-subscription-drive)**
+  (its head of games, interview). The more of its games a subscriber plays, the better they tend to stay. No figure given,
+  and keen players may simply play more games.
+- **[On or Off Track](https://www.colorado.edu/business/faculty-research/2023/04/19/or-track-how-broken-streaks-affect-consumer-decisions)**
+  (seven studies; summary only). Showing an unbroken streak raises later activity; a broken one lowers it, less so when it
+  can be repaired.
+
 ## Questions answered
 
 ### 2026-12-28 When someone's first online opponent is a bot, should the bot win, lose or draw?
@@ -67,4 +83,23 @@ that one causes the other.
   because time breaks ties.
 - **What would change it**: watching five new people play a first match, or 100 first matches where winners do not start
   another match more often than losers.
+- **Stefan**, 2026-12-28: build these guidelines.
+
+### 2026-12-28 Where are the gaps in what the app has today?
+- **Recommendation**: repair the daily games and connect the games to each other before adding new ones. In this order:
+  1. The daily Wordle uses names a fan can know, with a clue after the third miss. Confidence: high.
+  2. A daily offers one next game when it ends. Confidence: medium.
+  3. A hint in LeContexto after about 15 guesses. Confidence: medium.
+  4. A room invite is a link, not only a code. Confidence: medium.
+  5. A shared result opens the same round. Confidence: low to medium.
+- **Why**: the Wordle word is drawn from every five-letter surname in the player table, most of them unknown to fans, while
+  a Wordle half the players solve is already among the hardest ever. A finished daily offers only Share and Close. A
+  room invite is a six-digit code to type.
+- **Case against**: there are few players, so none of this can be proven by numbers here, and more visitors would help more
+  than any of it.
+- **How it should behave**: Wordle takes five-letter names in the KNOWN band of `backend/trivia/questions/fame.py` (76
+  today), and `NO_REPEAT_DAYS` comes down to about 60, or the pool runs dry. The 15 guesses and the third miss are guesses.
+- **Not now**: a third daily before the first two can be won; more ranks, badges or boards. No sign that the three-minute
+  clock in Tic-Tac-Toe drives people away.
+- **What would change it**: visitors who solve the new Wordle leave as often as those who failed the old one.
 - **Stefan**: no answer yet.
