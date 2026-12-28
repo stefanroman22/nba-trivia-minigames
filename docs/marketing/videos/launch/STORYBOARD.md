@@ -6,7 +6,9 @@ arc: Cards -> Starting 5 -> Playoffs -> Daily -> Three ways to play -> Match -> 
 audience: NBA fans scrolling on a phone
 ---
 
-Status: version 6, waiting for the owner's approval of every frame. Not animated.
+Status: version 6, every frame and the logo stills approved by the owner on 2026-12-28. First video rendered with HyperFrames that day
+(40.6 s, no sound yet), reviewed by a second agent, waiting for the owner. Its scenes start up to 2 s later than below, so every
+headline can be read. In the logo animation the ball forms on the left instead of the right, so its path matches the logo's stripes.
 Post it only once online play without an account is live: frames 8 to 12 need it next to "No sign-up to play".
 Starting 5 lineup: Raptors 122-105 Nets, 2019-01-11, game 0021800624, starters checked against the box score on
 basketball-reference.com. Many lineups in the pool have wrong positions: check any other one the same way before it is used.
@@ -87,7 +89,7 @@ third miss), and frame 8: a bot can step in when nobody is waiting, so the video
 
 ## Frame 15: Live (32.4-36s)
 - status: built
-- scene: Logo animation, 9 stills, waiting for the owner's approval. The ranking blurs away and your orange row stays (0 s), the row
+- scene: Logo animation, 9 stills. The ranking blurs away and your orange row stays (0 s), the row
   rolls up into the basketball of the logo (0.25), the ball shoots up with speed lines like the logo's stripes (0.5), the round badge
   with the hoop grows out from under it (0.75), the ball lands on the rim, the stripes sweep in and one ring goes out (1.0), the full
   logo stands still, big (1.2), moves up while the name comes word by word (1.6), "Free" and the button (2.1), all still from 2.6 on.
