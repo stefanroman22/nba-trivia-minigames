@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { useReducedMotion } from 'framer-motion';
 import "../styles/Wordle.css";
 import EndSequence, { type EndSequencePhase } from '../components/EndSequence';
-import ScorePanel from '../components/ScorePanel';
+import ScorePanel, { type NextGame } from '../components/ScorePanel';
 import SubmitGuessPopup from '../components/SubmitGuessPopUp';
 import SwapText from '../components/motion/SwapText';
 import { GameFrame } from '../components/ui';
@@ -63,6 +63,8 @@ interface WordleProps {
   /** Closes the game and returns to idle — the in-place ScorePanel's "Close game".
    *  No "Play again": Wordle is once per day. */
   onClose?: () => void;
+  /** Solo daily run: the one other game the end panel offers. */
+  next?: NextGame;
   /** Online round: 200-point scale (no daily lock online). The word is a random surname, not the
    *  daily word, so nothing is logged. */
   multiplayer?: boolean;
@@ -86,7 +88,7 @@ function restorableGuesses(saved: string[] | undefined, solution: string): strin
   return out;
 }
 
-function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses }: WordleProps) {
+function Wordle({ gameInfo, onGameEnd, onClose, next, multiplayer, day, resumeGuesses }: WordleProps) {
   // Set from the first render (not an effect), so a restored row never paints ungraded first.
   const [solution, setSolution] = useState(() => String(gameInfo?.[0] ?? '').toUpperCase());
   // Rows restored from a saved board: drawn settled (graded, no flip); only later guesses flip.
@@ -386,6 +388,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
               label={endState?.won ? WIN_LABEL.answer : undefined}
               won={endState?.won}
               onClose={onClose}
+              next={next}
               onShare={onShare}
               shareLabel={shareLabel}
               streak={!!day}

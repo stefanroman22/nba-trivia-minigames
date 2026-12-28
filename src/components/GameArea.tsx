@@ -36,6 +36,7 @@ import { useDifficulty } from '../hooks/useDifficulty';
 import { levelPoints } from '../utils/gameScoring';
 import { DAILY_COPY, confirmLeaveDailyRun, dailyQid, fetchDailyStatus, formatDailyCountdown, isDailyLockGame, resumeDailyPlay, setDailyRunInProgress, type DailyLockGame, type DailyStatus } from '../utils/wordleDaily';
 import { beforeDailyReset, findDailyBoard, loadDailyBoard, saveDailyBoard, type DailyBoard } from '../utils/dailyResume';
+import { NEXT_GAME_ID, clearStart, requestStart, startRequested } from '../utils/nextGame';
 import { dailyRecheckDelay } from '../utils/dailyCountdown';
 import ErrorBoundary from './ErrorBoundary';
 import { Stage, CourtLoader, Button, Chip } from './ui';
@@ -95,6 +96,8 @@ interface GameAreaProps {
  *  (MiniGame) and the home page (QuickPlay) both render this one. */
 function GameArea({ gameId, onPickGame, children, embedded = false, dealOnMount = false }: GameAreaProps) {
   const dealFirst = dealOnMount && !isDailyLockGame(gameId);
+  // Opened by a daily game's Next button (utils/nextGame.ts): Play is pressed already.
+  const [startFirst] = useState(() => !embedded && startRequested(gameId));
   // Opacity-only idle swap under reduced motion; null (pre-hydration) counts as not reduced (UI-20).
   const swapVariants = useReducedMotionSafe() ? reducedFade : swap;
   const { count: streakCount, pending: streakPending } = useDailyStreak();
@@ -103,8 +106,8 @@ function GameArea({ gameId, onPickGame, children, embedded = false, dealOnMount 
   const { mp } = useMultiplayer();
   const { confirmLeave } = useRoomGuard();
   const game = games.find(g => g.id === gameId);
-  const [loading, setLoading] = useState(dealFirst);
-  const [gameStarted, setGameStarted] = useState(dealFirst);
+  const [loading, setLoading] = useState(dealFirst || startFirst);
+  const [gameStarted, setGameStarted] = useState(dealFirst || startFirst);
   // The run was dealt by itself (dealOnMount) and nobody has picked an answer yet.
   const [untouched, setUntouched] = useState(dealFirst);
   // The same, for focusFirstIn: the board of a dealt run never takes the focus.
@@ -367,12 +370,13 @@ function GameArea({ gameId, onPickGame, children, embedded = false, dealOnMount 
 
   const handleStart = () => startRun(false);
 
-  // The dealt run, once the saved level is read (it decides what is dealt).
+  // The dealt run, or the one Next asked for, once the saved level is read (it decides what is dealt).
   useEffect(() => {
-    if (dealFirst && (difficultyReady || !game?.difficulties)) void startRun(true);
+    clearStart();
+    if ((dealFirst || startFirst) && (difficultyReady || !game?.difficulties)) void startRun(!startFirst);
     // Once per mount: the run itself changes nothing this depends on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dealFirst, difficultyReady]);
+  }, [dealFirst, startFirst, difficultyReady]);
   // Its first pick makes it a run like any other: its questions count as shown and its time starts now.
   const touchRun = () => {
     if (game) markPeekedSeen(game.id);
@@ -507,12 +511,17 @@ function GameArea({ gameId, onPickGame, children, embedded = false, dealOnMount 
   const inProgress = soloInProgress || online || inLobby;
   // Picking another game while in a room or match asks first (useRoomGuard), then goes;
   // searching and the "Match ended" screen just leave. The current game's own item does nothing.
-  const goToGame = (g: Game) => {
+  // `start`: the game starts by itself on its page (a swap in place, on the home page, shows its idle card).
+  const goToGame = (g: Game, start = false) => {
     if (g.id === game?.id) return;
-    if (mp.phase !== "idle") { void confirmLeave().then((ok) => { if (ok) onPickGame(g); }); return; }
+    const pick = () => { if (start && !embedded) requestStart(g.id); onPickGame(g); };
+    if (mp.phase !== "idle") { void confirmLeave().then((ok) => { if (ok) pick(); }); return; }
     if (inProgress) { showErrorAlert(GAME_IN_PROGRESS, "Game in progress", "Continue playing"); return; }
-    onPickGame(g);
+    pick();
   };
+  // A daily game cannot be played again today: its end and its locked idle card offer one other game instead.
+  const nextGame = isDailyLockGame(gameId) ? visibleGames.find((g) => g.id === NEXT_GAME_ID) : undefined;
+  const playNext = () => { if (nextGame) goToGame(nextGame, true); };
 
   // ---- Derive the single-player stage phase ----
   let stage: "idle" | "loading" | "playing" | "result";
@@ -681,6 +690,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, dealOnMount 
                           )}
                         </AnimatePresence>
                       </AutoHeight>
+                      {nextGame && <Button className="idle-next" onClick={playNext}>Next: {nextGame.name}</Button>}
                     </>
                   ) : (
                     <Button size="lg" onClick={handleStart}>
@@ -730,6 +740,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, dealOnMount 
                 },
                 onPlayAgain: handleStart,
                 onClose: handleRestart,
+                next: nextGame && { name: nextGame.name, onPlay: playNext },
                 onFirstPick: untouched ? touchRun : undefined,
                 // Solo daily run only: the Paris day the server claimed for it (the share text carries it, the
                 // board is saved under it) and the saved guesses it resumes from.

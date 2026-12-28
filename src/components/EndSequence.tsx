@@ -17,7 +17,7 @@ interface EndSequenceProps {
 }
 
 /** The result just appeared: the score and its buttons are brought into view (Rule 4.9), and the keyboard focus, lost
- *  with the answer row, lands on its main button (Play again; Share result in the daily games). */
+ *  with the answer row, lands on its main button (Play again; Next in the daily games). */
 function ScoreSlot({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
