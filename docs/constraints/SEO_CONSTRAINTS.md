@@ -58,11 +58,11 @@ Checked by: `check:seo`; IX-04, IX-05, IX-06.
 
 ## Rule SEO-3: Private or thin pages are noindex and out of the sitemap; robots.txt never hides a linked page
 
-Why: admin, profile, account, credits, coming-soon, thank-you and internal search pages add nothing to search
+Why: admin, profile, leaderboard (loaded in the browser), account, credits, coming-soon, thank-you and internal search pages add nothing to search
 results; a robots.txt block hides the noindex tag, so a linked URL can still be indexed.
 
 - Do: `robots: { index: false }` in the page's metadata (`src/app/admin/page.tsx`,
-  `src/app/profile/page.tsx`, `src/app/credits/page.tsx`, `src/app/coming-soon/page.tsx`), path in
+  `src/app/profile/page.tsx`, `src/app/leaderboard/page.tsx`, `src/app/credits/page.tsx`, `src/app/coming-soon/page.tsx`), path in
   `expectedNoindex`, path not in `src/app/sitemap.ts`.
 - Don't: add a `disallow` to `src/app/robots.ts` to drop a page from the index. `/admin` is the only
   disallowed path and stays so.

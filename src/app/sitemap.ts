@@ -11,5 +11,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     .filter((g) => g.id !== "coming-soon")
     .map((g) => ({ url: `${SITE_URL}${g.urlPath}` }));
   const legal = ["/privacy", "/terms"].map((path) => ({ url: `${SITE_URL}${path}`, lastModified: LEGAL.updatedIso }));
-  return [{ url: `${SITE_URL}/` }, { url: `${SITE_URL}/all-games` }, { url: `${SITE_URL}/leaderboard` }, ...games, ...legal];
+  return [{ url: `${SITE_URL}/` }, { url: `${SITE_URL}/all-games` }, ...games, ...legal];
 }
