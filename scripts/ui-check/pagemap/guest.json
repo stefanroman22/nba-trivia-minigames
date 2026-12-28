@@ -5,7 +5,7 @@
   "nav": { "css": "nav.nav3" },
   "templateWrap": { "css": "#root > div" },
   "heroGrain": { "css": ".hero-grain" },
-  "heroPlayToday": { "role": "button", "name": "Play today's game", "exact": false },
+  "heroPlayToday": { "role": "button", "name": ", today's game", "exact": false },
   "heroBrowse": { "role": "button", "name": "Browse all games", "exact": true },
   "gamesSection": { "css": "#games-grid" },
   "gamesSearch": { "role": "textbox", "name": "Search games" },

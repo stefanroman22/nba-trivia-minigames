@@ -80,8 +80,20 @@ body:has(.modal-backdrop) .hero-grain { animation-play-state: paused; }
 .hero-lead { font-size: clamp(14px, 2vw, 18px); color: var(--muted); max-width: 520px; line-height: 1.55; }
 .hero-cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
 .hero-cta-row .btn { flex: 0 1 auto; }
-/* On a 320px phone the hero leaves 234px: "Play today's game" with the 30px side padding needs 239px. */
-@container hero (max-width: 249px) { .hero-cta-row .btn { padding-inline: 22px; } }
+.hero-today svg { flex: none; }
+html[data-old-day] .hero-today-name { visibility: hidden; } /* a cached page from an earlier day (Landpage oldDayScript) */
+/* The longest name, "Play Guess the Series Winner", needs 328px at full size. A phone gets smaller type and side
+   padding so it stays on one line from 360px up; at 320px it takes a second line inside the same button height. */
+@container hero (max-width: 339px) {
+  .hero-cta-row .btn { font-size: 15px; padding-inline: 18px; }
+}
+@container hero (max-width: 289px) {
+  .hero-cta-row .btn { font-size: 14px; letter-spacing: 0.3px; }
+  .hero-cta-row .hero-today { padding-inline: 12px; }
+}
+@container hero (max-width: 249px) {
+  .hero-cta-row .hero-today { white-space: normal; text-wrap: balance; line-height: 1.2; text-align: left; }
+}
 .hero-foot { margin-top: 4px; }
 .hero-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 22px; }
 .hero-stat { display: flex; flex-direction: column; }

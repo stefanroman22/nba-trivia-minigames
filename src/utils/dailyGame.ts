@@ -1,4 +1,4 @@
-// "Play today's game": one deterministic pick per Europe/Paris day, the same for every player.
+// Today's game, named on the home page's main button: one deterministic pick per Europe/Paris day, the same for every player.
 // Pure (no runtime imports) so it can be unit-tested with plain Node: scripts/test-daily-game.mjs.
 
 /** Games that never count as "today's game": the placeholder, and Wordle and Contexto (each has its own
