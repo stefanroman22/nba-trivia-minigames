@@ -41,6 +41,18 @@ tune `solved` again.
 The research itself was done in the project chat ("Decide app features from player research", 2026-12-28). It covers games
 in general; nothing in it was measured on this site. The honest test is how many people play a second match.
 
+## The level of a random game
+Only Series Winner and Tic-Tac-Toe have levels, so this concerns 2 of the 10 online games.
+- **Of ten random games with levels: 5 Easy, 4 Medium, 1 Hard** (owner, 2026-12-28; `LEVEL_ODDS` in `onlineGames.js`). A series
+  on "Random" uses the same odds.
+- Someone's first match is always Easy. Medium replaces Hard right after a Hard one, and for a person who just lost to the bot.
+- Evidence (research thread, 2026-12-28): harder levels go with more people quitting in a study of 95,266 players of a solo
+  puzzle game (https://arxiv.org/pdf/2008.12937): a pattern, not proof. Nothing supports the exact numbers or the first-match
+  rule; both are reasoned guesses.
+- After Play again, Random game or Choose a game, whoever asked has 5 seconds on the VS screen to set the level
+  (`LEVEL_PICK_MS`, relay event `setLevel`). Play again keeps the last level. The round is dealt when the time is up.
+- Not measured: whether the win shares above hold on every level. The simulation used mixed boards.
+
 ## A series
 3, 5 or 10 games against the same opponent, chosen after any 1v1; the other player has to accept. Every game counts for up
 to 100 points, because games pay between 50 and 350 and one LeContexto would otherwise outweigh everything else

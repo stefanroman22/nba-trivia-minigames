@@ -3,7 +3,7 @@
 // A series: 3, 5 or 10 games in a row between the same two players. Rules only, no sockets: index.js deals the
 // rounds, records each result here and sends every player their own view.
 
-const { ONLINE_GAMES, LEVELS, hasLevels } = require("./onlineGames");
+const { ONLINE_GAMES, hasLevels, randomLevel } = require("./onlineGames");
 
 const LENGTHS = [3, 5, 10];
 // Every game counts for the same: its score as a share of the most it can pay, out of 100. false adds up the
@@ -24,7 +24,7 @@ function createSeries({ games, level }, rand = Math.random) {
 }
 
 function planned(game, level, rand) {
-  const drawn = level === "random" ? LEVELS[Math.floor(rand() * LEVELS.length)] : level;
+  const drawn = level === "random" ? randomLevel({}, rand) : level;
   return { id: game.id, name: game.name, level: hasLevels(game.id) ? drawn : null };
 }
 

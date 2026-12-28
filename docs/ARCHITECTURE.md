@@ -245,10 +245,11 @@ Rules: `docs/constraints/AUTH_CONSTRAINTS.md` AUTH-8.
 ### Nobody waiting, any game, and a series
 - One pool of searches: a player asks for one game or for any game, meets the closest rank first and otherwise anyone.
   When nobody is waiting, the bot **Guest9917** sits down after a second (`docs/product/online-standin.md`).
-- "Any game" draws a random one, on Easy where the game has levels (`onlineGames.js`).
-- After a 1v1 either player can propose: again, another game, a random game, another level, or a **series** of 3, 5 or 10
+- "Any game" draws a random one; where it has levels, half are Easy, most others Medium (`onlineGames.js`).
+- After a 1v1 either player can propose: again, another game, a random game, or a **series** of 3, 5 or 10
   games. The relay holds the series (`series.js`): who won each game, both totals, and the next game, which it starts by
-  itself. Leaving ends it. Private rooms have none of this.
+  itself. Leaving ends it. For a game with levels, whoever asked can
+  set the level for 5 seconds before it is dealt (`setLevel`). Private rooms have none of this.
 - The relay says what it can do on connect (`relayInfo.features`) and the page says it in `identify` (`caps`), so an old page
   or an old relay simply does not offer it.
 

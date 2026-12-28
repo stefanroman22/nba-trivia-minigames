@@ -534,7 +534,7 @@ the match is over (`src/constants/messages.ts`).
 ## Rule MP-19: Equal actions look equal (`.om-pill`), and every online control has a 44px tap area on touch
 
 - The after-play screens end in one `.om-pills` row of identical pills, no icon on any: See answers first,
-  then Back to lobby (friend host, results), then the way out (Close room / Leave room / Exit game; the host
+  then More options (1v1: choose a game, play a series), Back to lobby (friend host, results), then the way out (Close room / Leave room / Exit game; the host
   waiting for others: Change game, Stop match). `om-review`, `om-link` and `om-exit` stay as names of the
   action, without a look of their own on a pill. "Match ended" keeps its `.om-btn` pair, See answers under it.
 - Player names (up to 20 letters, no spaces) go through `PlayerName` and wrap where their words meet, never an ellipsis;

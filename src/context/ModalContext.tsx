@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
-import type { Difficulty, Game } from "../types/types";
+import type { Game } from "../types/types";
 import type { SeriesLength, SeriesLevel } from "../utils/seriesView";
 import type { ReviewRound } from "../utils/reviewRounds";
 
@@ -34,9 +34,9 @@ export interface GamePickerPayload {
   title?: string;
 }
 
-/** After a 1v1: pick the next game's level, or the length and level of a series. */
+/** After a 1v1: the other ways to go on, or the length and level of a series. */
 export type MatchOptionsPayload =
-  | { kind: "level"; title: string; level?: Difficulty | null; onPick: (level: Difficulty) => void }
+  | { kind: "more"; title: string; onGame: () => void; onSeries: () => void }
   | { kind: "series"; title: string; onPick: (games: SeriesLength, level: SeriesLevel) => void };
 
 /** Where the Multiplayer card's (i) was pressed: the info modal explains that screen. */

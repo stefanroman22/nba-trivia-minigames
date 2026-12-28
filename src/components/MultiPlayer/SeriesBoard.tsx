@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { motion } from "framer-motion";
 import "../../styles/Series.css";
 import AnimatedNumber from "../motion/AnimatedNumber";
+import CountdownBar from "./CountdownBar";
 import PlayerName from "./PlayerName";
 import type { LiveSeries } from "../../context/MultiplayerContext";
 import { levelName, type SeriesTotals } from "../../utils/seriesView";
@@ -43,11 +43,7 @@ export default function SeriesBoard({ series, opponent }: { series: LiveSeries; 
         <div className="sb-next" role="status">
           <span className="sb-next-lbl">Next game</span>
           <span className="sb-next-name font-display">{next.name}</span>
-          {series.nextAt !== null && (
-            <span className="sb-bar" aria-hidden="true">
-              <motion.i initial={{ scaleX: 1 }} animate={{ scaleX: 0 }} transition={{ duration: Math.max(0, series.nextAt - Date.now()) / 1000, ease: "linear" }} />
-            </span>
-          )}
+          {series.nextAt !== null && <CountdownBar until={series.nextAt} />}
         </div>
       )}
     </div>

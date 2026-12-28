@@ -34,26 +34,23 @@ export const levelName = (level: SeriesLevel): string => LEVEL_NAMES[level];
 export const SERIES_LEVELS = (["easy", "medium", "hard", "random"] as const).map((key) => ({ key, label: LEVEL_NAMES[key] }));
 export const playedIn = (s: SeriesView): number => s.games.filter((g) => g.result).length;
 
-export type ProposalKind = "again" | "switch" | "random" | "level" | "series";
+export type ProposalKind = "again" | "switch" | "random" | "series";
 export interface ProposalDetails { type: ProposalKind; gameName?: string; level?: SeriesLevel; games?: number }
 
 /** What a request is for: "Alex <wants ...>". */
 export function proposalText({ type, gameName, level, games }: ProposalDetails): string {
-  const on = level ? ` on ${levelName(level)}` : "";
   switch (type) {
-    case "switch": return `wants to switch to ${gameName || "another game"}${on}`;
+    case "switch": return `wants to switch to ${gameName || "another game"}`;
     case "random": return "wants to play a random game";
-    case "level": return `wants to play this game${on}`;
     case "series": return `wants to play a series of ${games} games, ${level === "random" ? "each on a random level" : `level ${levelName(level ?? "easy")}`}`;
     default: return "wants a rematch";
   }
 }
 /** The same request, from the side that sent it. */
-export function sentText({ type, gameName, level, games }: ProposalDetails): string {
+export function sentText({ type, gameName, games }: ProposalDetails): string {
   switch (type) {
     case "switch": return `Switch to ${gameName || "new game"} sent`;
     case "random": return "Random game request sent";
-    case "level": return `${levelName(level ?? "easy")} level request sent`;
     case "series": return `Series of ${games} request sent`;
     default: return "Rematch request sent";
   }

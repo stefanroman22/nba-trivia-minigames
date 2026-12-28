@@ -45,7 +45,7 @@ async function startRelay(env = {}) {
     env: {
       ...process.env, PORT: String(port), API_BASE_URL: `http://127.0.0.1:${backendPort}`, CORS_ORIGINS: "http://localhost:5173",
       DATA_PUBLIC_BASE: "", QUESTIONS_PUBLIC_BASE: `http://127.0.0.1:${backendPort}`, MULTIPLAYER_SHARED_SECRET: "relay-key",
-      GRACE_MS: "600", MIN_FINISH_SCALE: "0", STANDIN: "on", STANDIN_WAIT_MS: "150", STANDIN_SPEED: "40", SERIES_HOLD_MS: "150", ...env,
+      GRACE_MS: "600", MIN_FINISH_SCALE: "0", STANDIN: "on", STANDIN_WAIT_MS: "150", STANDIN_SPEED: "40", SERIES_HOLD_MS: "150", LEVEL_PICK_MS: "500", ...env,
     },
     stdio: ["ignore", "pipe", "inherit"],
   });
@@ -244,20 +244,54 @@ test("any game: the closest rank first, otherwise whoever is there; a random gam
   }
 });
 
-test("the level can be changed, and is what is dealt", async () => {
+test("whoever asked for the game sets its level for a few seconds, and that is what is dealt", async () => {
   const [a, b] = [await player(), await player()];
   const [{ code, level }] = await pair(a, b, { game: { id: "series-winner" } });
   assert.equal(level, null); // a game that was asked for keeps its usual mix
   await next(a, "roundData");
-  const asked = next(b, "proposalReceived");
-  a.emit("proposeLevel", { code, level: "hard" });
-  assert.deepEqual([(await asked).type, (await asked).level], ["level", "hard"]);
-  const restart = next(a, "matchRestart");
+  const restarts = [next(a, "matchRestart"), next(b, "matchRestart")];
   const dealt = next(a, "roundData");
-  b.emit("respondProposal", { code, accept: true });
-  assert.equal((await restart).level, "hard");
-  const hard = (await dealt).gameData.filter((r) => seriesDifficulty(r) === "hard").length;
-  assert.equal(hard, 5);
+  b.once("proposalReceived", () => b.emit("respondProposal", { code, accept: true }));
+  a.emit("proposeAgain", { code });
+  const [ra, rb] = await Promise.all(restarts);
+  assert.deepEqual([ra.level, ra.levelPick.mine, ra.levelPick.mix, rb.levelPick.mine], [null, true, true, false]);
+  assert.ok(ra.levelPick.inMs > 0 && ra.levelPick.inMs <= 500);
+  const refused = next(b, "levelChanged");
+  b.emit("setLevel", { code, level: "easy" }); // not theirs to set
+  assert.equal((await refused).level, null);
+  const seen = next(b, "levelChanged");
+  a.emit("setLevel", { code, level: "hard" });
+  assert.equal((await seen).level, "hard");
+  const round = await dealt;
+  assert.equal(round.level, "hard");
+  assert.equal(round.gameData.filter((r) => seriesDifficulty(r) === "hard").length, 5);
+  const late = next(a, "levelChanged");
+  a.emit("setLevel", { code, level: "easy" });
+  assert.equal((await late).level, "hard");
+  // Again: the level stays what it was, and the mix is no longer offered.
+  await wait(3000); // a room restarts at most every 3 s
+  const again = next(a, "matchRestart");
+  b.once("proposalReceived", () => b.emit("respondProposal", { code, accept: true }));
+  a.emit("proposeAgain", { code });
+  const r = await again;
+  assert.deepEqual([r.level, r.levelPick.mix], ["hard", false]);
+  // Leaving while the level is open: no round comes and nothing of the last one is settled again.
+  a.on("roundData", () => assert.fail("dealt after leaving"));
+  const left = next(b, "opponentLeft");
+  a.emit("leaveMatch", { code });
+  await left;
+  await wait(600);
+});
+
+test("a game without levels starts at once", async () => {
+  const [a, b] = [await player(), await player()];
+  const [{ code }] = await pair(a, b, { game: { id: "name-logo" } });
+  await next(a, "roundData");
+  const restart = next(a, "matchRestart");
+  b.once("proposalReceived", () => b.emit("respondProposal", { code, accept: true }));
+  a.emit("proposeAgain", { code });
+  assert.equal((await restart).levelPick, null);
+  await next(a, "roundData", 300);
 });
 
 test("an older page is not sent what it can't show", async () => {
@@ -303,7 +337,7 @@ for (const [opponent, games] of [["a person", 10], ["the stand-in", 5]]) {
 }
 
 test("a series: requests wait until it is over, a broken game is replaced", async () => {
-  const [a, b] = [await player(), await player()];
+  const [a, b] = [await player({ port: offRelay.port }), await player({ port: offRelay.port })]; // its questions are not cached yet
   const [{ code }] = await pair(a, b, { game: { id: "name-logo" } });
   await next(a, "roundData");
   brokenGame = "career-path";

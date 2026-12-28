@@ -216,6 +216,7 @@ MULTIPLAYER_SHARED_SECRET=<same random value as Django's>  # 1v1 points, and the
 GUEST_PLAY=off                                       # optional: stops play without an account at once (the site then shows "Log in to play online")
 STANDIN=off                                          # optional: no bot (Guest9917) when nobody is waiting; the search then runs 30 s
 STANDIN_WAIT_MS=1000                                 # optional: how long a search waits for a person before the bot sits down
+LEVEL_PICK_MS=5000                                   # optional: how long the level can change before a round starts
 SERIES_HOLD_MS=9000                                  # optional: result and standings between two games of a series
 GUEST_LIVE_PER_ADDRESS=60                            # optional: guests online at the same time from one network address (60 is the default)
 PORT=4000
