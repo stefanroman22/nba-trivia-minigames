@@ -26,6 +26,7 @@ from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 
 from trivia.models import Feedback, GameSession
+from users.counted import COUNTED_ROWS
 
 # Trunc function per granularity.
 TRUNC = {"day": TruncDay, "week": TruncWeek, "month": TruncMonth, "year": TruncYear}
@@ -326,9 +327,10 @@ def admin_feedback_list(request):
 @api_view(["GET"])
 @permission_classes([IsAdminUser])
 def admin_feedback_stats(request):
-    """Every aggregate the Feedback tab draws, over the SAME filtered set."""
+    """Every aggregate the Feedback tab draws, over the SAME filtered set, minus what admin accounts sent
+    (users.counted): the list still shows those rows."""
     f = _parse_filters(request)
-    qs = _queryset(f)
+    qs = _queryset(f).filter(COUNTED_ROWS)
     gran = f["granularity"]
 
     agg = qs.aggregate(
@@ -350,7 +352,7 @@ def admin_feedback_stats(request):
     span = f["end"] - f["start"]
     prev = _queryset(
         f, start=f["start"] - span, end=f["start"] - timedelta(microseconds=1)
-    ).aggregate(count=Count("id"), avg=Avg("rating"))
+    ).filter(COUNTED_ROWS).aggregate(count=Count("id"), avg=Avg("rating"))
 
     dist = {r: 0 for r in range(1, 6)}
     for row in qs.values("rating").order_by().annotate(n=Count("id")):

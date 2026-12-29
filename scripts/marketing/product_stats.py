@@ -12,8 +12,9 @@ What it reads (all already recorded by the app; nothing here adds a new processi
   - analytics_event      the first-party event table, once the tracking ticket ships it (table absent: "events": null)
 
 What leaves the database: counts, rates and dates. No user id, username, email, IP, message or note. Staff accounts
-(is_staff) are left out of every count, because at this site's size the owner's own plays would skew them; guests
-cannot be told apart, so a staff member playing logged out still counts.
+(is_staff) are left out of every count (users.counted), because at this site's size the owner's own plays would skew
+them. Guests cannot be told apart; since 2026-12-28 a browser an admin signed in on does not send its logged-out plays
+(src/utils/uncounted.ts), earlier ones are still in the counts.
 
 Safety: every query runs inside one transaction marked READ ONLY (Postgres) or with PRAGMA query_only (sqlite), so a
 bug here cannot write. The database is whatever Django's settings pick: DATABASE_URL when set (production), else the
@@ -147,9 +148,10 @@ def read_only(cursor, vendor: str):
 def collect(now: dt.datetime) -> dict:
     from django.contrib.auth import get_user_model
     from django.db import connection, transaction
-    from django.db.models import Count, Min, Q
+    from django.db.models import Count, Min
 
     from trivia.models import Feedback, GameSession, QuestionReport
+    from users.counted import COUNTED_ROWS, COUNTED_USERS
     from users.models import DailyActivity
 
     User = get_user_model()
@@ -162,8 +164,7 @@ def collect(now: dt.datetime) -> dict:
         with connection.cursor() as cur:
             read_only(cur, connection.vendor)
 
-        not_staff = Q(user__isnull=True) | Q(user__is_staff=False)
-        sessions = GameSession.objects.filter(not_staff, finished_at__gte=min(since, since56))
+        sessions = GameSession.objects.filter(COUNTED_ROWS, finished_at__gte=min(since, since56))
         rows = list(sessions.values_list("game", "mode", "user_id", "finished_at"))
         day = lambda t: t.astimezone(dt.timezone.utc).date()  # noqa: E731
 
@@ -184,7 +185,7 @@ def collect(now: dt.datetime) -> dict:
             modes[m].append(day(t))
 
         staff_ids = set(User.objects.filter(is_staff=True).values_list("id", flat=True))
-        signups = list(User.objects.filter(is_staff=False, date_joined__gte=since).values_list("date_joined", "google_sub"))
+        signups = list(User.objects.filter(COUNTED_USERS, date_joined__gte=since).values_list("date_joined", "google_sub"))
         week_signups = bucket_weeks([day(t) for t, _ in signups], starts)
         week_google = bucket_weeks([day(t) for t, g in signups if g], starts)
 
@@ -207,13 +208,13 @@ def collect(now: dt.datetime) -> dict:
             for u, t in GameSession.objects.filter(user_id__in=list(first_day), finished_at__gte=cohort_lo).values_list("user_id", "finished_at"):
                 play_days[u].add(day(t))
 
-        fb = list(Feedback.objects.filter(created_at__gte=since56).values_list("created_at", "rating", "status"))
+        fb = list(Feedback.objects.filter(COUNTED_ROWS, created_at__gte=since56).values_list("created_at", "rating", "status"))
         fb28 = [(t, r) for t, r, _ in fb if day(t) >= today - 28 * DAY]
         ratings = defaultdict(int)
         for _, r in fb28:
             if r:
                 ratings[str(r)] += 1
-        reports = list(QuestionReport.objects.filter(created_at__gte=now - 28 * DAY).values("game").annotate(n=Count("id")).order_by("-n", "game"))
+        reports = list(QuestionReport.objects.filter(COUNTED_ROWS, created_at__gte=now - 28 * DAY).values("game").annotate(n=Count("id")).order_by("-n", "game"))
 
         events = None
         if EVENTS_TABLE in connection.introspection.table_names():
