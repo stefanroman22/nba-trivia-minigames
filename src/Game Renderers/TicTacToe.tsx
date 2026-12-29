@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import AutocompleteInput from "../components/AutoCompleteInput";
 import EndSequence, { type EndSequencePhase } from "../components/EndSequence";
@@ -62,6 +62,8 @@ export interface TicTacToeProps {
   turn?: unknown; // present in the duel: the server's TttTurnState
   onTurnAction?: (action: unknown) => void;
   multiplayer?: boolean;
+  /** The duel: the level of the match (LevelTag). */
+  levelTag?: ReactNode;
 }
 
 interface GuessEntry {
@@ -171,7 +173,7 @@ export function TttBoard({ ariaLabel, rows, cols, cell, selectedCell, onSelect, 
   );
 }
 
-function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose, turn, onTurnAction, multiplayer }: TicTacToeProps) {
+function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose, turn, onTurnAction, multiplayer, levelTag }: TicTacToeProps) {
   const isMultiplayer = multiplayer === true;
   const mpState = (turn ?? null) as TttTurnState | null;
 
@@ -455,19 +457,22 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
           left={
             <GameFrame.Label>
               <span className={`ttt-turn${myTurn ? " is-you" : ""}`}>
-                <SwapText>{terminal ? "FINAL" : myTurn ? "YOUR TURN" : "OPPONENT'S TURN"}</SwapText>
+                <SwapText>{terminal ? "FINAL" : myTurn ? "YOUR TURN" : "THEIR TURN"}</SwapText>
               </span>
             </GameFrame.Label>
           }
           center={
-            <span
-              className="ttt-clock tnum"
-              role="timer"
-              aria-label={`${mpSecondsLeft} seconds left`}
-              data-low={mpSecondsLeft <= 5 || undefined}
-            >
-              0:{String(mpSecondsLeft).padStart(2, "0")}
-            </span>
+            <>
+              {levelTag}
+              <span
+                className="ttt-clock tnum"
+                role="timer"
+                aria-label={`${mpSecondsLeft} seconds left`}
+                data-low={mpSecondsLeft <= 5 || undefined}
+              >
+                0:{String(mpSecondsLeft).padStart(2, "0")}
+              </span>
+            </>
           }
           right={<GameFrame.Score value={myCells} label="CELLS" />}
         />

@@ -100,6 +100,8 @@ interface RenderGameArgs {
   turn?: unknown;
   onTurnAction?: (a: unknown) => void;
   multiplayer?: boolean;
+  /** Online only, games with levels: the level this match is on, for the status row. */
+  levelTag?: ReactNode;
   /** Solo daily runs only (MiniGame; OnlineMatch passes neither): the Paris day the server claimed
    *  ("YYYY-MM-DD"), for the share text and the saved board (utils/dailyResume.ts), and the saved guesses a
    *  resumed run starts from. */
@@ -124,6 +126,7 @@ export const renderGame = ({
   turn,
   onTurnAction,
   multiplayer,
+  levelTag,
   day,
   dailyGuesses,
   friendHits,
@@ -142,6 +145,7 @@ export const renderGame = ({
           onClose={onClose}
           onFirstPick={onFirstPick}
           friendHits={friendHits}
+          levelTag={levelTag}
         />
       );
 
@@ -279,6 +283,7 @@ export const renderGame = ({
           turn={turn}
           onTurnAction={onTurnAction}
           multiplayer={multiplayer}
+          levelTag={levelTag}
         />
       );
 

@@ -232,6 +232,7 @@ export default function OnlineMatch() {
             turn: mp.turnState,
             onTurnAction: sendTurnAction,
             multiplayer: true,
+            levelTag: mp.level && <LevelTag level={mp.level} />,
             // Normally unused: the board's chunk is preloaded from the search / VS card on.
             fallback: <CourtLoader label="Loading the game..." scale={0.8} />,
           })}
@@ -241,7 +242,6 @@ export default function OnlineMatch() {
         )}
         <div className="om-playbar">
           <SessionTimer startedAt={playStartedAt} />
-          <LevelTag level={mp.level} />
           {mp.opponents.map((o, i) => (
             <OpponentChip key={playerKey(o) || i} name={o.username || "Player"} photo={o.profile_photo} state={chipStateOf(mp, o)} />
           ))}

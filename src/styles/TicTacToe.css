@@ -26,6 +26,13 @@
   color: var(--bad);
   border-color: var(--bad);
 }
+/* The duel's row also holds the match's level: at 320px the three places only fit, centred, a little tighter. */
+@media (max-width: 340px) {
+  .gf-status-center:has(> .sb-level) { gap: 4px; }
+  .gf-status-center > .sb-level { padding-inline: 5px; }
+  .sb-level + .ttt-clock { padding-inline: 7px; }
+  .ttt-turn { letter-spacing: 0.4px; }
+}
 /* The duel's turn state is the status label itself; only the "it's on you" emphasis is game-specific. */
 .ttt-turn.is-you {
   color: var(--brand);

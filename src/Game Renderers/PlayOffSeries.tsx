@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import ProgressBar from "../components/ui/ProgressBar";
 import SubmitGuessPopup from "../components/SubmitGuessPopUp";
@@ -37,6 +37,8 @@ interface PlayOffSeriesProps {
   onFirstPick?: () => void;
   /** A friend's shared round: how many of these series the friend got right. */
   friendHits?: number;
+  /** Online: the level of the match (LevelTag). */
+  levelTag?: ReactNode;
 }
 
 type Rounds = Extract<AnswerReview, { game: "series-winner" }>["rounds"];
@@ -48,6 +50,7 @@ function PlayOffSeries({
   onClose,
   onFirstPick,
   friendHits,
+  levelTag,
 }: PlayOffSeriesProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null);
@@ -243,6 +246,7 @@ function PlayOffSeries({
     <GameFrame>
       <GameFrame.Status
         left={<GameFrame.Label>ROUND <SwapText className="tnum">{currentIndex + 1}</SwapText><span className="tnum">/{seriesList.length}</span></GameFrame.Label>}
+        center={levelTag}
         right={<GameFrame.Score value={score} />}
       />
       <ProgressBar value={currentIndex + (showWinner || ended ? 1 : 0)} max={seriesList.length} />

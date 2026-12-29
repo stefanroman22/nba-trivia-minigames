@@ -322,7 +322,8 @@ centres, a lone score stays flush right. Never pass `""`, `<span />` or `&nbsp;`
 
 ### RULE 4.2c — The status row has three fixed places
 `<GameFrame.Status left center right>`: `left` is the progress, `center` the lives (`<GameFrame.Lives left={n} max={3} />`)
-or a clock, `right` the number (`<GameFrame.Score>`). Never put one of them anywhere else, and never on a row of its own.
+or a clock, `right` the number (`<GameFrame.Score>`). Online, a game with levels shows the match's level in `center`
+(`levelTag`; owner, 2026-12-29), before Tic-Tac-Toe's clock. Never put one of them anywhere else, and never on a row of its own.
 
 | Game | `left` | `center` | `right` |
 |---|---|---|---|
