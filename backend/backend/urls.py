@@ -12,6 +12,7 @@ urlpatterns = [
     path('robots.txt', robots_txt, name='robots-txt'),
     path('api/health/', health_view, name='health'),
     path('admin/', admin.site.urls),
+    path('api/admin/social/', include('social.urls')),
     path('api/admin/', include('trivia.admin_urls')),
     path('api/', include('users.urls')),
     path('trivia/', include('trivia.urls')),
