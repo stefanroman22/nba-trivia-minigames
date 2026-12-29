@@ -12,11 +12,13 @@
 .gf:has(.cx-list) .endseq { min-height: calc(var(--cx-end) + var(--cx-next, 0px)); }
 /* On a phone the end has one more row, "Next: <game>": the list gives up one row (44px + its 6px gap) for it, so the
    frame keeps its height (Rule 6.2). */
+.gf:has(.cx-list) .endseq, .cx-list { transition: min-height 0.3s var(--ease-out), height 0.3s var(--ease-out); }
+/* From the random page the buttons take two rows at every width. */
+.gf:has(.cx-list.is-random) { --cx-next: 50px; }
 @media (max-width: 519px) {
-  .gf:has(.cx-list) .endseq, .cx-list { transition: min-height 0.3s var(--ease-out), height 0.3s var(--ease-out); }
   .gf:has(.cx-list.is-short) { --cx-next: 50px; }
 }
-@media (max-width: 519px) and (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce) {
   .gf:has(.cx-list) .endseq, .cx-list { transition: none; }
 }
 /* Give up sits at the foot of the slot, midway between the answer row and Close game; the daily's hint stands left of it,

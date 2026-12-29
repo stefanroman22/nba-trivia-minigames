@@ -356,7 +356,8 @@ const noSwap = () => 0.1; // rand() < 0.5 keeps the published side (and makes sh
   await server.close();
   gameData._resetForTest();
   const [fbA, fbB] = await room("2");
-  check("relay: data host down -> falls back to the backend endpoint", backendCalls.length === 1 && backendCalls[0] === "http://backend.test/trivia/playoff-series/",
+  // Every match has a level and the endpoint knows none, so fetchRound takes its rows from six rounds.
+  check("relay: data host down -> falls back to the backend endpoint", backendCalls.length === 6 && backendCalls.every((u) => u === "http://backend.test/trivia/playoff-series/"),
     backendCalls.join(", "));
   check("relay: fallback round reaches both members unchanged", fbA?.length === 5 && canonical(fbA) === canonical(fbB));
 

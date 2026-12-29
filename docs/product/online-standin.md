@@ -43,15 +43,15 @@ in general; nothing in it was measured on this site. The honest test is how many
 
 ## The level of a random game
 Only Series Winner and Tic-Tac-Toe have levels, so this concerns 2 of the 10 online games.
-- **Of ten random games with levels: 5 Easy, 4 Medium, 1 Hard** (owner, 2026-12-28; `LEVEL_ODDS` in `onlineGames.js`). A series
-  on "Random" uses the same odds.
-- Someone's first match is always Easy. Medium replaces Hard right after a Hard one, and for a person who just lost to the bot.
-- Play 1v1 on the home page is always Easy (owner, 2026-12-29); on a game's own page it keeps that game's mix. The level shows
-  in the game's top row while playing.
+- **Of ten games with levels: 6 Easy, 3 Medium, 1 Hard, wherever a level is drawn** (owner, 2026-12-29): the Random game page,
+  Play 1v1, a series on "Random", and each round of a private room. `LEVEL_ODDS` stands in `onlineGames.js` (relay) and
+  `src/utils/randomLevel.ts` (site); `test/levels.test.js` fails when the two differ. No other rule changes a drawn level.
+- Not drawn: Play 1v1 on the home page is always Easy (owner, 2026-12-29), and a level a player picks is kept. The level
+  shows in the game's top row while playing.
 - Evidence (research thread, 2026-12-28): harder levels go with more people quitting in a study of 95,266 players of a solo
-  puzzle game (https://arxiv.org/pdf/2008.12937): a pattern, not proof. Nothing supports the exact numbers or the first-match
-  rule; both are reasoned guesses.
-- After Play again or Change game (Random game is its first card), whoever asked has 5 seconds on the VS screen to set the level
+  puzzle game (https://arxiv.org/pdf/2008.12937): a pattern, not proof. Nothing supports the exact numbers.
+- After a random game the end screen has Random again and Change game; Random again draws the game and the level, so there is no
+  level choice. After Play again or Change game, whoever asked has 5 seconds on the VS screen to set the level
   (`LEVEL_PICK_MS`, relay event `setLevel`). Play again keeps the last level. The round is dealt when the time is up.
 - Not measured: whether the win shares above hold on every level. The simulation used mixed boards.
 

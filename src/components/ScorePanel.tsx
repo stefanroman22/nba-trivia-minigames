@@ -1,4 +1,6 @@
+import { useContext } from "react";
 import { Button } from "./ui";
+import { RandomEndContext } from "../context/RandomEndContext";
 import { focusResult } from "../utils/keyboardFocus";
 import DailyStreakLine from "./DailyStreakLine";
 import RankUpLine from "./RankUpLine";
@@ -59,19 +61,34 @@ export function ScoreLine({ score, label, outOf, won }: ScoreLineProps) {
 }
 
 /** Share result · Play again · Close game, Play again on the centre line (owner, 2026-12-25; ui.css); renders nothing when
- *  no handler is given. A daily game has "Next: <game>" in Play again's place; on a phone it takes a row of its own. */
+ *  no handler is given. A daily game has "Next: <game>" in Play again's place; on a phone it takes a row of its own.
+ *  From the random page: Random again and Change game, and under them Share result and Close game (owner, 2026-12-29). */
 export function ScoreActions({ onPlayAgain, next, onClose, onShare, shareLabel = SHARE_LABEL }: ScoreActionsProps) {
+  const random = useContext(RandomEndContext);
   if (!onPlayAgain && !onClose && !onShare) return null;
+  const shareText = (
+    // reserveWidth holds the button at its widest label, so the swap never moves its neighbours.
+    <SwapText reserveWidth={SHARE_STATES.includes(shareLabel) ? SHARE_STATES : [...SHARE_STATES, shareLabel]}>
+      {shareLabel}
+    </SwapText>
+  );
+  if (random) {
+    return (
+      <div className="scorepanel-actions is-random" ref={focusResult}>
+        <Button size="sm" onClick={random.onAgain}>Random again</Button>
+        <Button size="sm" variant="secondary" onClick={random.onChangeGame}>Change game</Button>
+        {onShare && <Button size="sm" variant="secondary" onClick={onShare}>{shareText}</Button>}
+        {onClose && <Button size="sm" variant="secondary" onClick={onClose}>Close game</Button>}
+      </div>
+    );
+  }
   return (
     <div className={`scorepanel-actions${next ? " has-next" : ""}`} ref={focusResult}>
       {onShare && (
         // Beside Play again or Next it is neutral like Close game, so the row keeps one orange button; alone with
         // Close game it is the primary action.
         <Button size="sm" variant={onPlayAgain || next ? "secondary" : "primary"} onClick={onShare}>
-          {/* reserveWidth holds the button at its widest label, so the swap never moves its neighbours. */}
-          <SwapText reserveWidth={SHARE_STATES.includes(shareLabel) ? SHARE_STATES : [...SHARE_STATES, shareLabel]}>
-            {shareLabel}
-          </SwapText>
+          {shareText}
         </Button>
       )}
       {onPlayAgain && <Button size="sm" onClick={onPlayAgain}>Play again</Button>}

@@ -316,14 +316,11 @@ test('[G-NAV-03] game rail (desktop) or chips (mobile) switch games with the pag
       await expect(target).toHaveAttribute('aria-current', 'true');
     });
   }
-  await test.step('Random game opens another game', async () => {
-    const from = new URL(page.url()).pathname;
+  await test.step('Random game opens its own page', async () => {
     await items.first().click();
-    await expect(page).not.toHaveURL(new RegExp(`${from}$`));
-    const to = new URL(page.url()).pathname;
-    const g = playable.find((x) => x.path === to);
-    expect(g, `${to} is a playable game`).toBeTruthy();
-    await expect(L(page, 'guest.gameTitle')).toHaveText(g.name);
+    await expect(page).toHaveURL(/\/random-game$/);
+    await expect(L(page, 'guest.gameTitle')).toHaveText('Random game');
+    await expect(items.first()).toHaveAttribute('aria-current', 'true');
   });
   for (const rule of ['no-fade', 'fade-stuck', 'double-transition']) {
     const hits = fadeProblems.filter((p) => p.rule === rule);
@@ -341,7 +338,7 @@ test('[G-NAV-04] landing grid: search filters instantly, clearing restores, ever
   test.setTimeout(240_000);
   const playable = playableGames();
   // Every game, then Random game, then Coming soon.
-  const games = [...playable, { id: 'random', name: 'Random game' }, ...visibleGames().filter((g) => g.id === 'coming-soon')];
+  const games = [...playable, { id: 'random', name: 'Random game', path: '/random-game' }, ...visibleGames().filter((g) => g.id === 'coming-soon')];
   await audit.goto('/', { waitFor: '#games-grid .gtile' });
   const tiles = L(page, 'guest.gameTiles');
   const search = L(page, 'guest.gamesSearch');
@@ -369,15 +366,6 @@ test('[G-NAV-04] landing grid: search filters instantly, clearing restores, ever
       await tile.scrollIntoViewIfNeeded();
       if (g.id === 'coming-soon') { await expect(tile).toBeDisabled(); return; }
       if (await tile.evaluate((e) => e.getAttribute('aria-disabled') === 'true')) { await explainDisabled(audit, cap, g, 'landing card'); return; }
-      if (g.id === 'random') {
-        await expect(tile).toContainText(g.name);
-        await tile.click();
-        await expect.poll(() => playable.some((x) => x.path === new URL(page.url()).pathname), { message: 'Random game opens a playable game' }).toBe(true);
-        await expect(L(page, 'guest.gameTitle')).toBeVisible();
-        await page.goBack();
-        await expect(tiles.first()).toBeVisible();
-        return;
-      }
       await expect(tile).toHaveAttribute('href', g.path);
       await tile.click();
       await expect(page).toHaveURL(new RegExp(`${g.path}$`));

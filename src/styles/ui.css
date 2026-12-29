@@ -335,6 +335,12 @@
 @media (max-width: 345px) {
   .scorepanel-actions > .btn { font-size: 12px; }
 }
+/* From the random page: two equal columns, Random again and Change game over the rest. */
+.scorepanel-actions.scorepanel-actions.is-random { display: grid; grid-template-columns: 1fr 1fr; width: 100%; max-width: 320px; gap: 6px; }
+.scorepanel-actions.scorepanel-actions.is-random > .btn { justify-self: stretch; }
+.scorepanel:has(.is-random) { gap: 6px; }
+.scorepanel:has(.is-random) > .rankup-slot { margin-top: -6px; }
+.scorepanel:has(.is-random) > .dstreak-end { margin-top: -4px; }
 /* A daily game's "Next: <game>" (ScorePanel.tsx) stands where Play again does. The name needs the width: the row may use
    the frame's, and on a phone the button takes a row of its own, above the other two. */
 .scorepanel:has(.has-next) { max-width: 480px; }

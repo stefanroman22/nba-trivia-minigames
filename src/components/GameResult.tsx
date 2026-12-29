@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import Confetti from 'react-confetti'
 import Button from './ui/Button'
+import { RandomEndContext } from '../context/RandomEndContext'
 import AnimatedNumber from './motion/AnimatedNumber'
 import { resultIn } from '../motion/variants'
 
@@ -18,6 +19,7 @@ interface GameResultProps {
 }
 
 function GameResult({ score, maxPoints, onPlayAgain, onClose, onReport }: GameResultProps) {
+  const random = useContext(RandomEndContext);
   const reduce = useReducedMotion();
   const [size, setSize] = useState({ w: 0, h: 0 });
 
@@ -76,9 +78,19 @@ function GameResult({ score, maxPoints, onPlayAgain, onClose, onReport }: GameRe
         )}
         <p style={{ fontSize: 13.5, color: "var(--muted)", maxWidth: 300, lineHeight: 1.5 }}>{message}</p>
         <div style={{ display: "flex", gap: 10, marginTop: 14, width: "100%" }}>
-          {onPlayAgain && <Button block autoFocus onClick={onPlayAgain}>Play again</Button>}
-          <Button block autoFocus={!onPlayAgain} variant="secondary" onClick={onClose}>Close game</Button>
+          {random ? (
+            <>
+              <Button block autoFocus onClick={random.onAgain}>Random again</Button>
+              <Button block variant="secondary" onClick={random.onChangeGame}>Change game</Button>
+            </>
+          ) : (
+            <>
+              {onPlayAgain && <Button block autoFocus onClick={onPlayAgain}>Play again</Button>}
+              <Button block autoFocus={!onPlayAgain} variant="secondary" onClick={onClose}>Close game</Button>
+            </>
+          )}
         </div>
+        {random && <Button block variant="secondary" onClick={onClose}>Close game</Button>}
         {onReport && <button type="button" className="report-link" onClick={onReport}>Report a problem</button>}
       </motion.div>
     </div>

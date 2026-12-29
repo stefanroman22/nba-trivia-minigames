@@ -241,7 +241,8 @@ function makeRoom(code, gameId, game, members, type = "match", size = 2) {
     lobbyTimer: null,                        // TTL handle while a friend lobby waits for the host to start
     turn: null,                              // turnGames per-room state (turn-based games only)
     turnTimer: null,                         // turnGames per-turn/phase timeout handle
-    level: null,                             // easy | medium | hard for the games that have levels; null = the usual mix
+    level: null,                             // easy | medium | hard, for the games that have levels; null in a lobby
+    randomFor: [],                           // the uids this game was drawn for (they asked for a random one)
     series: null,                            // series.js state while (and after) a series is played
     seriesTimer: null,                       // the next game of the series
     credited: new Set(),                     // uids already credited for this round (dealRound renews it)
@@ -675,12 +676,12 @@ function restartRound(room, gameObj, why, { notice = null, pickBy = null } = {})
     clearRound(room);
     room.dealGen = (room.dealGen || 0) + 1; // a deal still loading is for the round before this one
     room.pick = {
-      by: pickBy, until: Date.now() + LEVEL_PICK_MS, mix: !room.level,
+      by: pickBy, until: Date.now() + LEVEL_PICK_MS,
       timer: setTimeout(() => { closeLevelPick(room); dealRound(room); }, LEVEL_PICK_MS),
     };
   }
   room.members.forEach((u, i) => toUid(u, "matchRestart", {
-    game: gameObj, level: levelOfRoom(room), levelPick: pickView(room, u), series: seriesView(room, u), ...(notice && i > 0 ? { message: notice } : {}),
+    game: gameObj, level: levelOfRoom(room), levelPick: pickView(room, u), random: room.randomFor.includes(u), series: seriesView(room, u), ...(notice && i > 0 ? { message: notice } : {}),
   }));
   if (!room.pick) dealRound(room);
   console.log(`Room ${room.code} restart (${why} -> ${gameObj.id})`);
@@ -690,9 +691,9 @@ function closeLevelPick(room) {
   if (room.pick) clearTimeout(room.pick.timer);
   room.pick = null;
 }
-/** The open level choice as `uid` sees it. `mix`: the last round had no level of its own, which stays an option. */
+/** The open level choice as `uid` sees it. */
 const pickView = (room, uid) => (room.pick
-  ? { mine: room.pick.by === uid, mix: room.pick.mix, inMs: Math.max(0, room.pick.until - Date.now()) } : null);
+  ? { mine: room.pick.by === uid, inMs: Math.max(0, room.pick.until - Date.now()) } : null);
 
 /** A player is gone (left, or didn't reconnect). 1v1 rooms and a leaving HOST end the room for
  *  everyone; a guest leaving a friend room frees the seat: the lobby carries on, a round carries on
@@ -807,6 +808,7 @@ function snapshotFor(room, uid) {
     gameData: room.gameData,
     level: levelOfRoom(room),
     levelPick: pickView(room, uid),
+    random: room.randomFor.includes(uid),
     series: seriesView(room, uid),
     yourScore: room.scores[uid],
     opponentScore: room.scores[opps[0]],
@@ -857,13 +859,6 @@ function gameFor(...uids) {
   return cleanGame(randomGame({ avoid, newcomer: uids.some(standin.isNewcomer) }));
 }
 
-/** A random game's level: easy for someone's first match, then by the odds, but no hard one right after a hard one
- *  or for a person who just lost to the stand-in (docs/product/online-standin.md). */
-function levelFor(people, last = null) {
-  if (people.some(standin.isNewcomer)) return "easy";
-  return randomLevel({ noHard: last === "hard" || people.every(standin.justLost) });
-}
-
 /** Seat two queue entries in a fresh 1v1 room and deal the first round. */
 function createMatchRoom(entryA, entryB) {
   const asked = entryA.game ?? entryB.game;
@@ -875,8 +870,9 @@ function createMatchRoom(entryA, entryB) {
     return false;
   }
   const room = makeRoom(code, game.id, game, [entryA.uid, entryB.uid]);
-  // A level one of them came with (the home page's Play 1v1 is always easy); else a random game draws one.
-  room.level = entryA.level ?? entryB.level ?? (asked ? null : levelFor(people));
+  // A level one of them came with (the home page's Play 1v1 is always easy), else a random one.
+  room.level = entryA.level ?? entryB.level ?? randomLevel();
+  room.randomFor = [entryA, entryB].filter((e) => !e.game).map((e) => e.uid);
   rooms.set(code, room);
   [entryA.uid, entryB.uid].forEach((u) => {
     const p = players.get(u);
@@ -891,13 +887,13 @@ function createMatchRoom(entryA, entryB) {
     code, role: "host", roomType: "match", roomSize: 2,
     you: publicUser(players.get(host)?.user, host),
     opponent: publicUser(players.get(guest)?.user, host),
-    opponents: [publicUser(players.get(guest)?.user, host)], game, level: levelOfRoom(room),
+    opponents: [publicUser(players.get(guest)?.user, host)], game, level: levelOfRoom(room), random: room.randomFor.includes(host),
   });
   toUid(guest, "matchFound", {
     code, role: "guest", roomType: "match", roomSize: 2,
     you: publicUser(players.get(guest)?.user, guest),
     opponent: publicUser(players.get(host)?.user, guest),
-    opponents: [publicUser(players.get(host)?.user, guest)], game, level: levelOfRoom(room),
+    opponents: [publicUser(players.get(host)?.user, guest)], game, level: levelOfRoom(room), random: room.randomFor.includes(guest),
   });
   console.log(`Match ${code} (${game.id})`);
 
@@ -1029,15 +1025,18 @@ function registerAccept(room, byUid) {
     });
     return;
   }
+  const random = prop.type === "random";
+  if (prop.type !== "again") room.randomFor = random ? [...room.members] : [];
   if (prop.type === "series") {
     room.series = series.createSeries(prop);
     playSeriesGame(room);
     return;
   }
   // A random game is drawn now, so neither player knows it before the other has said yes.
-  if (prop.type === "random") room.level = levelFor(peopleIn(room), levelOfRoom(room));
-  restartRound(room, prop.type === "random" ? gameFor(...peopleIn(room)) : prop.game, prop.type,
-    { pickBy: players.get(prop.fromUid)?.caps ? prop.fromUid : null });
+  // Its level is random too, so nobody picks one.
+  if (random) room.level = randomLevel();
+  restartRound(room, random ? gameFor(...peopleIn(room)) : prop.game, prop.type,
+    { pickBy: !random && players.get(prop.fromUid)?.caps ? prop.fromUid : null });
 }
 
 /** A friend lobby that never fills evaporates, freeing its code for reuse. */
@@ -1058,6 +1057,7 @@ function startFriendMatch(room) {
     room.lobbyTimer = null;
   }
   room.phase = "intro";
+  room.level = randomLevel(); // nobody picks one in a private room
   room.members.forEach((uid) => {
     const opps = othersOf(room, uid);
     toUid(uid, "matchFound", {
@@ -1068,7 +1068,7 @@ function startFriendMatch(room) {
       you: publicUser(players.get(uid)?.user, uid),
       opponent: publicUser(players.get(opps[0])?.user, uid),           // legacy 1v1 shape
       opponents: opps.map((m) => publicUser(players.get(m)?.user, uid)),
-      game: room.game,
+      game: room.game, level: levelOfRoom(room),
     });
   });
   console.log(`Friend match ${room.code}: ${room.members.length} players (${room.gameId})`);
@@ -1495,6 +1495,7 @@ io.on("connection", (socket) => {
     if (midRound) room.switchedAt = Date.now();
     const notice = !midRound ? null
       : gameObj.id === room.gameId ? "The host restarted the game." : `The host switched to ${gameObj.name}.`;
+    room.level = randomLevel();
     restartRound(room, gameObj, midRound ? "host, mid-round" : "host", { notice });
   });
 
@@ -1613,12 +1614,12 @@ io.on("connection", (socket) => {
   socket.on("proposeRandom", ({ code } = {}) => propose("random", code));
   socket.on("proposeSeries", ({ code, games, level } = {}) => propose("series", code, { games, level }));
 
-  // The player who asked for this game sets its level before it is dealt (null: the mix it had).
+  // The player who asked for this game sets its level before it is dealt.
   socket.on("setLevel", ({ code, level } = {}) => {
     const room = rooms.get(code);
     const uid = uidOf(socket);
     if (!room?.members.includes(uid)) return roomGone(uid, code);
-    if (room.pick?.by === uid && (cleanLevel(level) || (level === null && room.pick.mix))) {
+    if (room.pick?.by === uid && cleanLevel(level)) {
       room.level = level;
       room.members.forEach((m) => toUid(m, "levelChanged", { level }));
     } else {

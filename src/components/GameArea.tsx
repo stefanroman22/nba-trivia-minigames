@@ -4,7 +4,7 @@ import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react
 import { AnimatePresence, motion } from 'framer-motion';
 import { useDispatch } from 'react-redux';
 import { games, playableGames, visibleGames, railBackground } from '../utils/GameUtils';
-import { RANDOM_CARD, pickRandom } from '../utils/randomGame';
+import { RANDOM_CARD, drawRandom, type RandomDraw } from '../utils/randomGame';
 import { useModal } from '../context/ModalContext';
 import { useMultiplayer } from '../context/MultiplayerContext';
 import { useRoomGuard } from '../hooks/useRoomGuard';
@@ -27,6 +27,8 @@ import { setSoloRunSaver } from '../utils/soloRun';
 import { flushSeenToServer, markPeekedSeen, syncSeenFromServer } from '../utils/seen';
 import { BACKEND_ORIGIN } from '../configurations/backend';
 import SwapText from './motion/SwapText';
+import LevelTag from './LevelTag';
+import { levelName } from '../utils/seriesView';
 import AutoHeight, { AutoSize } from './motion/AutoHeight';
 import DifficultySwitch from './DifficultySwitch';
 import DailyStreakLine from './DailyStreakLine';
@@ -43,6 +45,7 @@ import { dailyRecheckDelay } from '../utils/dailyCountdown';
 import ErrorBoundary from './ErrorBoundary';
 import { Stage, CourtLoader, Button, Chip } from './ui';
 import { FeedbackSlotContext } from '../context/FeedbackSlotContext';
+import { RandomEndContext } from '../context/RandomEndContext';
 import { FOCUSABLE } from '../hooks/useFocusTrap';
 import { fadeIn, reducedFade, swap } from "../motion/variants";
 import { useReducedMotionSafe } from "../hooks/useReducedMotionSafe";
@@ -81,9 +84,10 @@ function resumableBoard(game: DailyLockGame, status: DailyStatus | null): DailyB
 }
 
 interface GameAreaProps {
+  /** The page's game, or RANDOM_CARD.id: then every Play draws a game and a level, and plays it right here. */
   gameId?: string;
   /** Another game was picked in the rail or the chip strip, and nothing holds the player here. */
-  onPickGame?: (game: Game) => void;
+  onPickGame?: (game: Pick<Game, "id" | "urlPath">) => void;
   /** Rows under the stage, in its column (a game page's How to play). */
   children?: ReactNode;
   /** The area is one section of a page (home): one game with no list of others and no Multiplayer card, and closing the
@@ -100,7 +104,11 @@ interface GameAreaProps {
 
 /** One game to play: the chip strip (phone), the rail (desktop), the stage and the Multiplayer card. The game pages
  *  (MiniGame) and the home page (QuickPlay) both render this one. */
-function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange, defaultDifficulty, dealOnMount = false }: GameAreaProps) {
+function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSoloChange, defaultDifficulty, dealOnMount = false }: GameAreaProps) {
+  const random = pageId === RANDOM_CARD.id;
+  // The random page's current run; null on its idle card, where no game is known yet.
+  const [draw, setDraw] = useState<RandomDraw | null>(null);
+  const gameId = random ? draw?.game.id : pageId;
   const dealFirst = dealOnMount && !isDailyLockGame(gameId);
   // Opened by a daily game's Next button (utils/nextGame.ts): Play is pressed already.
   const [startFirst] = useState(() => !embedded && startRequested(gameId));
@@ -111,7 +119,11 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
   const { open } = useModal();
   const { mp } = useMultiplayer();
   const { confirmLeave } = useRoomGuard();
-  const game = games.find(g => g.id === gameId);
+  const dailyCards = useDailyCardState();
+  const shownGame = games.find(g => g.id === gameId);
+  const game = shownGame;
+  // What the page says it is: the drawn game while one runs, else Random game itself.
+  const shown = game ?? (random ? RANDOM_CARD : undefined);
   const [loading, setLoading] = useState(dealFirst || startFirst);
   const [gameStarted, setGameStarted] = useState(dealFirst || startFirst);
   // The run was dealt by itself (dealOnMount) and nobody has picked an answer yet.
@@ -223,7 +235,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
       const box = strip.getBoundingClientRect();
       if (a.left < box.left || a.right > box.right) strip.scrollLeft += a.left - box.left - 16;
     }
-  }, [gameId]);
+  }, [pageId]);
   // Desktop games list: the open game is in view, clear of the bottom fade (the list's padding-bottom): centred
   // on load and on a game change, then moved only as far as needed while the list's height glides with the stage. Only the list scrolls, never
   // the page, and once the player has scrolled it (its position is not the one left here) it stays theirs.
@@ -249,7 +261,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
     const ro = new ResizeObserver(() => showActive(false));
     ro.observe(list);
     return () => ro.disconnect();
-  }, [gameId]);
+  }, [pageId]);
   const saveRailStrip = () => {
     try {
       sessionStorage.setItem(RAIL_STRIP_KEY, String(railStripRef.current?.scrollLeft ?? 0));
@@ -316,8 +328,10 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
       // History API refused (sandboxed frame): the address just keeps it
     }
   };
-  const startRun = async (dealt: boolean) => {
+  // `drawn`: the random page's pick for this run, not in state yet.
+  const startRun = async (dealt: boolean, drawn?: RandomDraw, game = drawn?.game ?? shownGame) => {
     if (!game || startingRef.current) return;
+    if (drawn) setDraw(drawn);
     setUntouched(dealt);
     dealtRef.current = dealt;
     setLoading(true);
@@ -363,7 +377,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
       const load = async () => {
         if (resume) return resumeDailyPlay(resume);
         if (friend) return game.fetchData({ ids: friend.ids });
-        const claimed = await (game.difficulties ? game.fetchData({ difficulty, peek: dealt }) : game.fetchData());
+        const claimed = await (game.difficulties ? game.fetchData({ difficulty: drawn?.level ?? difficulty, peek: dealt }) : game.fetchData());
         // A fresh daily claim saves its empty board the moment it resolves (not after the loader's hold), so
         // a reload during the loader or before the first guess resumes too.
         if (dailyGame && claimed.success && claimed.day) {
@@ -383,19 +397,26 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
       if (!result) {
         if (!dealt) game.handleError({ title: "Couldn't load the game", message: "Check your connection and try again." });
         setGameStarted(false);
+        setDraw(null);
       } else if (result.success) {
         setGameData(result.data ?? []);
         runDayRef.current = result.day;
         setRunDay(result.day);
         // The level fetchData dealt this board on (this press's pick, not the live switch; a friend's round has its own).
-        const level = result.difficulty ?? difficulty;
+        const level = result.difficulty ?? drawn?.level ?? difficulty;
         runDifficultyRef.current = game.difficulties ? level : undefined;
         setRunPays(levelPoints(game, level) ?? { each: game.pointsPerCorrect, max: game.maxPoints });
         setRunGuesses(resume?.guesses ?? []);
+      } else if (drawn && result.locked) {
+        // A daily played today after all (in another tab): draw again.
+        startingRef.current = 0;
+        startRandom();
+        return;
       } else {
         if (result.gone) dropFriendRound(); // the next Play is a normal game
         if (!dealt) game.handleError(result.error ?? { title: "Something went wrong", message: "Please try again." });
         setGameStarted(false);
+        setDraw(null);
       }
       setLoading(false);
     } finally {
@@ -403,7 +424,19 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
     }
   };
 
-  const handleStart = () => startRun(false);
+  // The random page: any game but the one just played and a daily already played today.
+  const lastDrawRef = useRef<string | undefined>(undefined);
+  const drawnDailiesRef = useRef(new Set<string>());
+  const startRandom = () => {
+    if (startingRef.current) return;
+    const next = drawRandom(playableGames.filter((g) =>
+      g.id !== lastDrawRef.current && !dailyCards.card(g.id).locked && !drawnDailiesRef.current.has(g.id)));
+    if (!next) return;
+    lastDrawRef.current = next.game.id;
+    if (isDailyLockGame(next.game.id)) drawnDailiesRef.current.add(next.game.id);
+    void startRun(false, next);
+  };
+  const handleStart = () => (random ? startRandom() : void startRun(false));
 
   // The dealt run, or the one Next asked for, once the saved level is read (it decides what is dealt).
   useEffect(() => {
@@ -436,6 +469,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
   const handleRestart = async () => {
     dispatch(clearRankUp());
     setGameStarted(false);
+    setDraw(null);
     setGameData([]);
     setScore(0);
     setShowResult(false);
@@ -448,6 +482,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
   const closeRun = () => {
     setGameData([]);
     setGameStarted(false);
+    setDraw(null);
     setLoading(false);
     // Close game while the board fades into a result screen lands on the idle card, not the result.
     setShowResult(false);
@@ -463,9 +498,10 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
 
   // Another game under the same area: its first render is already its own idle card, so the last game's data never
   // reaches this one's board.
-  const [shownGame, setShownGame] = useState(gameId);
-  if (shownGame !== gameId) {
-    setShownGame(gameId);
+  const [shownPage, setShownPage] = useState(pageId);
+  if (shownPage !== pageId) {
+    setShownPage(pageId);
+    setDraw(null);
     setLoading(false);
     setGameStarted(false);
     setUntouched(false);
@@ -483,7 +519,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
     runScoreRef.current = 0;
     runIdRef.current += 1;
     startingRef.current = 0;
-  }, [gameId, dispatch]);
+  }, [pageId, dispatch]);
 
   // Log a finished single-player game exactly once (guarded by awardedRef).
   // The session log is also what awards the points: the server records the
@@ -596,14 +632,14 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
   // Picking another game while in a room or match asks first (useRoomGuard), then goes;
   // searching and the "Match ended" screen just leave, and so does a solo run (settleRun). The current game's own item does nothing.
   // `start`: the game starts by itself on its page (a swap in place, on the home page, shows its idle card).
-  const goToGame = (g: Game, start = false) => {
-    if (g.id === game?.id) return;
+  const goToGame = (g: Pick<Game, "id" | "urlPath">, start = false) => {
+    if (g.id === pageId) return;
     const pick = () => { if (start && !embedded) requestStart(g.id); onPickGame?.(g); };
     if (mp.phase !== "idle") { void confirmLeave().then((ok) => { if (ok) pick(); }); return; }
     pick();
   };
   // A daily game cannot be played again today: its end and its locked idle card offer one other game instead.
-  const nextGame = isDailyLockGame(gameId) ? visibleGames.find((g) => g.id === NEXT_GAME_ID) : undefined;
+  const nextGame = isDailyLockGame(gameId) && !random ? visibleGames.find((g) => g.id === NEXT_GAME_ID) : undefined;
   const playNext = () => { if (nextGame) goToGame(nextGame, true); };
 
   // ---- Derive the single-player stage phase ----
@@ -662,12 +698,6 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
     return () => { cancelled = true; window.clearTimeout(id); document.removeEventListener("visibilitychange", onVisible); };
   }, [gameId, stage, dailyStatus]);
 
-  const dailyCards = useDailyCardState();
-  // Any game but the one on screen and a daily already played today.
-  const goToRandom = () => {
-    const g = pickRandom(playableGames.filter((x) => x.id !== game?.id && !dailyCards.card(x.id).locked));
-    if (g) goToGame(g);
-  };
   // A resumable day is not locked: the same Play button (same slot and key) resumes the saved board.
   const dailyLocked = isDailyLockGame(gameId) && !!dailyStatus?.locked && !resumeBoard;
   const dailyPending = isDailyLockGame(gameId) && dailyStatus === undefined;
@@ -707,6 +737,10 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
   const openReport = () => { if (game) open("reportQuestion", { game: game.id, rounds: reportRounds }); };
 
   const pays = levelPoints(game, difficulty);
+  const randomEnd = random ? {
+    onAgain: startRandom,
+    onChangeGame: () => open("gamePicker", { solo: true, onPick: (g: Game) => goToGame(g), onRandom: startRandom }),
+  } : null;
   const renderStage = () => {
     switch (stage) {
       case "idle":
@@ -715,13 +749,14 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
             {/* Two groups, one under the other; side by side on a phone held sideways (MiniGame.css), so Play is
                 on the first screen at every size (Rule 2.1). */}
             <div className="idle-about">
-            <div className="idle-thumb" style={{ backgroundImage: game?.backgroundImage }} />
+            <div className="idle-thumb" style={{ backgroundImage: shown?.backgroundImage }} />
             <div className="idle-head">
-              <p className="idle-name font-display">{game?.name}</p>
-              <p style={{ fontSize: 14, color: "var(--muted)", lineHeight: 1.5 }}>{game?.description}</p>
+              <p className="idle-name font-display">{shown?.name}</p>
+              <p style={{ fontSize: 14, color: "var(--muted)", lineHeight: 1.5 }}>{shown?.description}</p>
             </div>
             <div className="idle-chips">
-              <Chip>{game?.roundsLabel ?? "5 rounds"}</Chip>
+              <Chip>{random ? `${playableGames.length} games` : game?.roundsLabel ?? "5 rounds"}</Chip>
+              {random && <Chip>random level</Chip>}
               {friendRound ? <Chip>no points</Chip> : (game?.maxPoints ?? 0) > 0 && (
                 <Chip>up to <span className="tnum" style={{ color: "var(--brand)", fontWeight: 700, marginLeft: 4 }}>{game?.maxPoints.toLocaleString("en-US")}</span> pts</Chip>
               )}
@@ -797,10 +832,12 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
           </div>
         );
       case "loading":
-        return <CourtLoader label="Warming up the court…" />;
+        // The random page names what was drawn while it loads.
+        return <CourtLoader label={draw ? `${draw.game.name}${draw.level ? `, ${levelName(draw.level)}` : ""}` : "Warming up the court…"} />;
       case "playing":
         return (
           <div className="playing-wrap" ref={focusFirstIn} data-untouched={untouched || undefined}>
+            <RandomEndContext.Provider value={randomEnd}>
             <FeedbackSlotContext.Provider value={feedbackSlot}>
               <ErrorBoundary inline>
               {renderGame({
@@ -808,6 +845,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
                 gameData,
                 pointsPerCorrect: runPays.each,
                 onScore: noteScore,
+                levelTag: random && draw?.level && <LevelTag level={draw.level} />,
                 onGameEnd: (finalScore: number, opts?: { inPlace?: boolean; review?: AnswerReview }) => {
                   // A late end from another run (switched game, Play again) is dropped; the run that Close
                   // game just retired still gets its decided result awarded, below.
@@ -846,6 +884,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
               })}
               </ErrorBoundary>
             </FeedbackSlotContext.Provider>
+            </RandomEndContext.Provider>
             {/* Shell-owned feedback slot: game popups portal here so "Correct! +10"
                 shows in one consistent spot in the gap above the leave link for every game.
                 Hidden once an in-place game ends: the ScorePanel buttons take this spot (Rule 6.4). */}
@@ -863,7 +902,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
         );
       case "result":
         // Wordle and Contexto are once per day: Play again would only hit the daily lock, so their result offers Close game alone.
-        return <GameResult score={score} maxPoints={runPays.max} onPlayAgain={isDailyLockGame(gameId) ? undefined : handleStart} onClose={handleRestart} onReport={reportable ? openReport : undefined} />;
+        return <RandomEndContext.Provider value={randomEnd}><GameResult score={score} maxPoints={runPays.max} onPlayAgain={isDailyLockGame(gameId) && !random ? undefined : handleStart} onClose={handleRestart} onReport={reportable ? openReport : undefined} /></RandomEndContext.Provider>;
     }
   };
 
@@ -872,7 +911,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
   const roomChip = (
     <Chip variant="brand" dot>
       <SwapText>
-        {online ? (mp.roomType === "friend" ? "PRIVATE MATCH" : "ONLINE 1V1") : inLobby ? "PRIVATE ROOM" : game?.tag}
+        {online ? (mp.roomType === "friend" ? "PRIVATE MATCH" : "ONLINE 1V1") : inLobby ? "PRIVATE ROOM" : shown?.tag}
       </SwapText>
     </Chip>
   );
@@ -886,12 +925,12 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
       <>
       {/* Mobile game strip */}
       <div className="rail-strip" ref={railStripRef} onScroll={saveRailStrip}>
-        <button className={`rail-chip is-random${heldOnline ? " is-locked" : ""}`} onClick={goToRandom}>{RANDOM_CARD.name}</button>
+        <button aria-current={random ? "true" : undefined} className={`rail-chip is-random${random ? " is-active" : ""}${heldOnline ? " is-locked" : ""}`} onClick={() => goToGame(RANDOM_CARD)}>{RANDOM_CARD.name}</button>
         {visibleGames.map((g) => (
           <button
             key={g.id}
-            aria-current={g.id === game?.id ? "true" : undefined}
-            className={`rail-chip${g.id === game?.id ? " is-active" : ""}${heldOnline && g.id !== game?.id ? " is-locked" : ""}`}
+            aria-current={g.id === pageId ? "true" : undefined}
+            className={`rail-chip${g.id === pageId ? " is-active" : ""}${heldOnline && g.id !== pageId ? " is-locked" : ""}`}
             disabled={g.id === "coming-soon" || dailyCards.card(g.id).locked}
             onClick={() => goToGame(g)}
           >
@@ -905,7 +944,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
       <aside className="rail" aria-label="All games">
         <div className="rail-head"><span>ALL GAMES</span><span>{playableGames.length}</span></div>
         {/* Above the scrolling list, so it is there however far down the current game is. */}
-        <button className={`rail-item is-random${heldOnline ? " is-locked" : ""}`} onClick={goToRandom}>
+        <button aria-current={random ? "true" : undefined} className={`rail-item is-random${random ? " is-active" : ""}${heldOnline ? " is-locked" : ""}`} onClick={() => goToGame(RANDOM_CARD)}>
           <span className="rail-thumb" style={{ backgroundImage: RANDOM_CARD.railImage }} />
           <span className="rail-meta">
             <span className="rail-name">{RANDOM_CARD.name}</span>
@@ -918,8 +957,8 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
               key={g.id}
               disabled={g.id === "coming-soon" || dailyCards.card(g.id).locked}
               onClick={() => goToGame(g)}
-              aria-current={g.id === game?.id ? "true" : undefined}
-              className={`rail-item${g.id === game?.id ? " is-active" : ""}${dailyCards.card(g.id).locked ? " is-played" : ""}${heldOnline && g.id !== game?.id ? " is-locked" : ""}`}
+              aria-current={g.id === pageId ? "true" : undefined}
+              className={`rail-item${g.id === pageId ? " is-active" : ""}${dailyCards.card(g.id).locked ? " is-played" : ""}${heldOnline && g.id !== pageId ? " is-locked" : ""}`}
             >
               <span className="rail-thumb" style={{ backgroundImage: railBackground(g) }} />
               <span className="rail-meta">
@@ -943,9 +982,9 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
         <div className="stage-title">
           {embedded
             ? <h2 className="font-display stage-name">{game?.name}</h2>
-            : <h1 className="font-display" style={{ fontSize: "clamp(19px,2.6vw,26px)" }}>{game?.name}</h1>}
+            : <h1 className="font-display" style={{ fontSize: "clamp(19px,2.6vw,26px)" }}>{random ? <SwapText>{shown?.name}</SwapText> : shown?.name}</h1>}
           {!embedded && (
-            <button className="info-btn" aria-label="How to play" onClick={() => game && open("instructions", { game, onPlay: stage === "idle" && !heldOnline && !dailyLocked && !dailyPending ? handleStart : undefined })}>
+            <button className="info-btn" aria-label="How to play" onClick={() => shown && open("instructions", { game: shown, onPlay: stage === "idle" && !heldOnline && !dailyLocked && !dailyPending ? handleStart : undefined })}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg>
             </button>
           )}
@@ -975,7 +1014,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
       {/* Reaching for the card (hover, press, keyboard focus) fetches the match screen if idle hasn't yet. */}
       {!embedded && (
         <aside className="game-aside" aria-label="Multiplayer" onPointerEnter={preloadOnline} onPointerDown={preloadOnline} onFocus={preloadOnline}>
-          <MultiplayerPanel game={game} soloInProgress={soloInProgress} />
+          <MultiplayerPanel game={random ? undefined : game} random={random} soloInProgress={soloInProgress} />
         </aside>
       )}
     </div>

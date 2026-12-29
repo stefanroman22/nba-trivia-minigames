@@ -651,6 +651,9 @@ the same daily. It stands in Play again's place; below 520 px it takes a row of 
 inside the height the frame already has (Rule 6.2). The idle card of a daily game already played today shows the same button
 under the countdown.
 
+**A random game** (`/random-game`) ends with four buttons in two rows: Random again and Change game, then Share result and Close
+game. That holds for a daily game too, instead of `Next`. `ScoreActions` does it from `RandomEndContext`; a game passes nothing.
+
 **Rounds games** (Series Winner, Name the Logo, Award Winner, Who Would Win) have no board left at the end, so their final
 board is `<RoundRecap rows label />` (`src/components/RoundRecap.tsx`) in `Board`: one row per round with its number, the
 question, the answer (green right, red wrong, muted neither) and the points. Nothing is left to reveal, so they go

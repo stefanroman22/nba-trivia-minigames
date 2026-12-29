@@ -116,6 +116,7 @@ export const OFFLINE_PY = ['backend/**/management/**', 'backend/trivia/questions
 export const ROUTES = {
   'src/app/page.tsx': ['pages', 'friends', 'auth'], // the home page: friends panel, log-in card (its playable game is GameArea, in GROUPS.site)
   'src/app/all-games/page.tsx': ['pages'],
+  'src/app/random-game/page.tsx': ['pages'],
   'src/app/leaderboard/page.tsx': ['pages', 'leaderboard', 'friends'],
   'src/app/profile/page.tsx': ['profile'],
   'src/app/privacy/page.tsx': ['pages'],

@@ -7,6 +7,7 @@ const path = require("node:path");
 const { spawn } = require("node:child_process");
 const { io } = require(path.join(__dirname, "..", "..", "node_modules", "socket.io-client"));
 const { seriesDifficulty } = require("../src/seriesDifficulty");
+const { LEVELS } = require("../src/onlineGames");
 
 const SERIES = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "backend/trivia/data/playoff.json"), "utf8"));
 // Dealt in turn, a third of every level: six rounds of five always hold five of the level asked for.
@@ -224,7 +225,7 @@ test("any game: paired with someone who wants a certain game, in that game", asy
   assert.equal(fa.game.id, "starting-five");
 });
 
-test("any game: the closest rank first, otherwise whoever is there; a random game on easy", async () => {
+test("any game: the closest rank first, otherwise whoever is there; a random game on a random level", async () => {
   const [rook, star, mvp] = [await player({ who: "rook", port: offRelay.port }), await player({ who: "star", port: offRelay.port }), await player({ who: "mvp", port: offRelay.port })];
   const found = next(mvp, "matchFound");
   rook.emit("findMatch", { game: { id: "name-logo" } });
@@ -238,13 +239,11 @@ test("any game: the closest rank first, otherwise whoever is there; a random gam
   const late = next(g, "matchFound");
   g.emit("findMatch", { any: true }); // far from Rook's... still better than nobody
   assert.equal((await late).opponent.username, "Rook");
-  let level;
   for (let i = 0; i < 6; i++) {
     const [x, y] = [await player({ port: offRelay.port }), await player({ port: offRelay.port })];
     const [fx] = await pair(x, y, { any: true });
     assert.ok(!["wordle", "career-path", "who-are-ya", "contexto"].includes(fx.game.id), "a newcomer's first game");
-    assert.equal(fx.level, ["series-winner", "tictactoe"].includes(fx.game.id) ? "easy" : null);
-    level ??= fx.level;
+    assert.equal(LEVELS.includes(fx.level), ["series-winner", "tictactoe"].includes(fx.game.id));
     x.close(); y.close();
   }
 });
@@ -252,18 +251,18 @@ test("any game: the closest rank first, otherwise whoever is there; a random gam
 test("whoever asked for the game sets its level for a few seconds, and that is what is dealt", async () => {
   const [a, b] = [await player(), await player()];
   const [{ code, level }] = await pair(a, b, { game: { id: "series-winner" } });
-  assert.equal(level, null); // a game that was asked for keeps its usual mix
-  await next(a, "roundData");
+  assert.ok(LEVELS.includes(level)); // nobody picked one: it is drawn, and all of the round is on it
+  assert.deepEqual((await next(a, "roundData")).gameData.map(seriesDifficulty), Array(5).fill(level));
   const restarts = [next(a, "matchRestart"), next(b, "matchRestart")];
   const dealt = next(a, "roundData");
   b.once("proposalReceived", () => b.emit("respondProposal", { code, accept: true }));
   a.emit("proposeAgain", { code });
   const [ra, rb] = await Promise.all(restarts);
-  assert.deepEqual([ra.level, ra.levelPick.mine, ra.levelPick.mix, rb.levelPick.mine], [null, true, true, false]);
+  assert.deepEqual([ra.level, ra.levelPick.mine, rb.levelPick.mine], [level, true, false]);
   assert.ok(ra.levelPick.inMs > 0 && ra.levelPick.inMs <= 500);
   const refused = next(b, "levelChanged");
   b.emit("setLevel", { code, level: "easy" }); // not theirs to set
-  assert.equal((await refused).level, null);
+  assert.equal((await refused).level, level);
   const seen = next(b, "levelChanged");
   a.emit("setLevel", { code, level: "hard" });
   assert.equal((await seen).level, "hard");
@@ -273,13 +272,13 @@ test("whoever asked for the game sets its level for a few seconds, and that is w
   const late = next(a, "levelChanged");
   a.emit("setLevel", { code, level: "easy" });
   assert.equal((await late).level, "hard");
-  // Again: the level stays what it was, and the mix is no longer offered.
+  // Again: the level stays what it was.
   await wait(3000); // a room restarts at most every 3 s
   const again = next(a, "matchRestart");
   b.once("proposalReceived", () => b.emit("respondProposal", { code, accept: true }));
   a.emit("proposeAgain", { code });
   const r = await again;
-  assert.deepEqual([r.level, r.levelPick.mix], ["hard", false]);
+  assert.deepEqual([r.level, r.levelPick.mine], ["hard", true]);
   // Leaving while the level is open: no round comes and nothing of the last one is settled again.
   a.on("roundData", () => assert.fail("dealt after leaving"));
   const left = next(b, "opponentLeft");
@@ -298,7 +297,43 @@ test("a level sent with the search is the match's, against the stand-in and agai
   const [a, b, c, d] = [await player(), await player(), await player(), await player()];
   assert.deepEqual((await pair(a, b, { game: easy.game }, easy)).map((m) => m.level), ["easy", "easy"]);
   const [junk] = await pair(c, d, { ...easy, level: "impossible" });
-  assert.equal(junk.level, null);
+  assert.ok(LEVELS.includes(junk.level));
+});
+
+test("a random game says so to whoever asked for one, and Random again draws another with no level to pick", async () => {
+  const [a, b] = [await player(), await player()];
+  const [ma, mb] = await pair(a, b, { any: true }, { game: { id: "guess-mvps" } });
+  assert.deepEqual([ma.random, mb.random], [true, false]);
+  const { code } = ma;
+  await wait(3000); // a room restarts at most every 3 s
+  const restarts = [next(a, "matchRestart"), next(b, "matchRestart")];
+  b.once("proposalReceived", () => b.emit("respondProposal", { code, accept: true }));
+  a.emit("proposeRandom", { code });
+  for (const r of await Promise.all(restarts)) assert.deepEqual([r.random, r.levelPick, r.game.id !== "guess-mvps"], [true, null, true]);
+  await wait(3000);
+  const picked = next(a, "matchRestart");
+  b.once("proposalReceived", () => b.emit("respondProposal", { code, accept: true }));
+  a.emit("proposeSwitch", { code, game: { id: "name-logo" } });
+  assert.equal((await picked).random, false);
+});
+
+test("a private room plays each round on one random level", async () => {
+  const [host, guest] = [await player(), await player()];
+  const created = next(host, "friendRoomCreated");
+  host.emit("createFriendRoom", { game: { id: "series-winner" }, size: 2 });
+  const { code } = await created;
+  const joined = next(guest, "friendRoomJoined");
+  guest.emit("joinFriendRoom", { code });
+  await joined;
+  const [found, dealt] = [next(guest, "matchFound"), next(guest, "roundData")];
+  host.emit("startRoomNow", { code });
+  const { level } = await found;
+  assert.ok(LEVELS.includes(level));
+  assert.deepEqual((await dealt).gameData.map(seriesDifficulty), Array(5).fill(level));
+  await wait(3000); // a room restarts at most every 3 s
+  const [again, round] = [next(guest, "matchRestart"), next(guest, "roundData")];
+  host.emit("restartRoom", { code });
+  assert.deepEqual((await round).gameData.map(seriesDifficulty), Array(5).fill((await again).level));
 });
 
 test("a game without levels starts at once", async () => {

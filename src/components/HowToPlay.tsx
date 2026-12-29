@@ -7,7 +7,7 @@ const PARTS = ["example", "points", "tip"] as const;
  *  reworded for this section (SECTION_RULES), then its own example round, points and tip, all from
  *  configurations/howToPlay.ts and not in the modal, so crawlers and AI answers can read them without JavaScript.
  *  Sits below the shell, never in the stage. */
-export default function HowToPlay({ game }: { game: Game }) {
+export default function HowToPlay({ game }: { game: Pick<Game, "id" | "name" | "intro" | "rules"> }) {
   const more = HOW_TO_PLAY[game.id];
   const reworded = SECTION_RULES[game.id];
   const intro = reworded?.intro ?? game.intro;

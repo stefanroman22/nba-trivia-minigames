@@ -104,7 +104,7 @@ export interface Proposal extends ProposalDetails {
 /** The series, with the relay's countdown turned into a time on this device's clock. */
 export type LiveSeries = SeriesView & { nextAt: number | null };
 /** The seconds before a round in which whoever asked for it sets its level (`until`: on this device's clock). */
-export interface LevelPick { mine: boolean; mix: boolean; until: number }
+export interface LevelPick { mine: boolean; until: number }
 
 /** Live per-opponent presence/progress, keyed by public id (username fallback). */
 export interface OppStatus {
@@ -149,9 +149,11 @@ export interface MpState {
   game: Game | null;
   /** Searching for an opponent in any game (`game` is then null until one is found). */
   any: boolean;
-  /** The level this game is played on; null for the usual mix and for games without levels. */
+  /** The level this game is played on; null for games without levels. */
   level: Difficulty | null;
   levelPick: LevelPick | null;
+  /** This game was drawn at random for this player: its end offers another random one. */
+  random: boolean;
   series: LiveSeries | null;
   roomType: RoomType | null;
   roomSize: number;
@@ -188,7 +190,7 @@ export interface MpState {
 }
 
 const initial: MpState = {
-  phase: "idle", code: null, game: null, any: false, level: null, levelPick: null, series: null, roomType: null, roomSize: 2, role: null,
+  phase: "idle", code: null, game: null, any: false, level: null, levelPick: null, random: false, series: null, roomType: null, roomSize: 2, role: null,
   queueInfo: null, opponents: [], oppStatus: {}, lobby: null, friendPending: null,
   friendJoinError: null, gameData: null, turnState: null, introElapsed: false, yourScore: null, review: null,
   opponentScore: null, standings: null, outcome: null, proposal: null, ended: null,
@@ -209,7 +211,7 @@ type Action =
   | { t: "FIND"; game: Game | null }
   | { t: "SEARCHING"; inQueue?: number; position?: number }
   | { t: "NO_OPPONENT" }
-  | { t: "MATCH_FOUND"; code: number; role: "host" | "guest"; opponents: PlayerInfo[]; game: Game; level: Difficulty | null; roomType: RoomType; roomSize: number }
+  | { t: "MATCH_FOUND"; code: number; role: "host" | "guest"; opponents: PlayerInfo[]; game: Game; level: Difficulty | null; random: boolean; roomType: RoomType; roomSize: number }
   | { t: "LEVEL"; level: Difficulty | null }
   | { t: "ROUND_DATA"; gameData: GameData[]; game?: Game }
   | { t: "TURN_STATE"; state: unknown }
@@ -217,7 +219,7 @@ type Action =
   | { t: "INTRO_ELAPSED" }
   | { t: "SUBMITTED"; score: number; review?: AnswerReview }
   | { t: "MATCH_RESULT"; yourScore: number; opponentScore: number; outcome: Outcome; standings: Standing[] | null; series: LiveSeries | null; self?: ReviewSelf }
-  | { t: "MATCH_RESTART"; game?: Game; level: Difficulty | null; levelPick: LevelPick | null; series: LiveSeries | null; message?: string }
+  | { t: "MATCH_RESTART"; game?: Game; level: Difficulty | null; levelPick: LevelPick | null; random: boolean; series: LiveSeries | null; message?: string }
   | { t: "FRIEND_CREATE" }
   | { t: "FRIEND_JOIN" }
   | { t: "FRIEND_LOBBY"; lobby: LobbySnapshot }
@@ -263,6 +265,7 @@ interface ResumeSnapshot {
   /** Not sent by a relay from before levels and series. */
   level?: Difficulty | null;
   levelPick?: LevelPick | null;
+  random?: boolean;
   series?: LiveSeries | null;
 }
 
@@ -299,7 +302,7 @@ function reducer(state: MpState, a: Action): MpState {
     case "MATCH_FOUND":
       return {
         ...initial, phase: "intro", code: a.code, role: a.role, opponents: a.opponents,
-        oppStatus: freshStatus(a.opponents), game: a.game, level: a.level, roomType: a.roomType,
+        oppStatus: freshStatus(a.opponents), game: a.game, level: a.level, random: a.random, roomType: a.roomType,
         roomSize: a.roomSize, introElapsed: false,
       };
     case "LEVEL":
@@ -340,7 +343,7 @@ function reducer(state: MpState, a: Action): MpState {
     case "MATCH_RESTART":
       return {
         ...state, phase: "intro", introElapsed: false, gameData: null, turnState: null,
-        game: a.game ?? state.game, level: a.level, levelPick: a.levelPick, series: a.series,
+        game: a.game ?? state.game, level: a.level, levelPick: a.levelPick, random: a.random, series: a.series,
         yourScore: null, review: null, opponentScore: null, outcome: null, standings: null, proposal: null,
         // A guest whose round the host switched mid-play is told why the game changed under them.
         notice: a.message ? { kind: "info", text: a.message } : state.notice?.kind === "points" ? null : state.notice,
@@ -463,7 +466,7 @@ function reducer(state: MpState, a: Action): MpState {
           : null);
       const anyOffline = s.opponents.some((o) => o.online === false);
       return {
-        ...initial, phase, code: s.code, game: s.game, level: s.level ?? null, levelPick: s.levelPick ?? null, series: s.series ?? null, roomType: s.roomType ?? "match",
+        ...initial, phase, code: s.code, game: s.game, level: s.level ?? null, levelPick: s.levelPick ?? null, random: s.random === true, series: s.series ?? null, roomType: s.roomType ?? "match",
         roomSize: s.roomSize ?? 2, role: s.role,
         opponents: s.opponents.map((o) => ({
           id: o.id, masked: o.masked, guest: o.guest, username: o.username, profile_photo: o.profile_photo, rank: o.rank, points: o.points,
@@ -502,8 +505,8 @@ const withLocalGame = (l: LobbySnapshot): LobbySnapshot => ({ ...l, game: localG
 const liveSeries = (v?: SeriesView | null): LiveSeries | null =>
   v ? { ...v, nextAt: v.nextInMs == null ? null : Date.now() + v.nextInMs } : null;
 
-type WirePick = { mine: boolean; mix: boolean; inMs: number };
-const livePick = (v?: WirePick | null): LevelPick | null => (v ? { mine: v.mine, mix: v.mix, until: Date.now() + v.inMs } : null);
+type WirePick = { mine: boolean; inMs: number };
+const livePick = (v?: WirePick | null): LevelPick | null => (v ? { mine: v.mine, until: Date.now() + v.inMs } : null);
 
 /** Strip non-serializable fields (functions) before sending a game over the socket. */
 function serializeGame(g: Game) {
@@ -527,9 +530,9 @@ interface MultiplayerContextValue {
   guestNameProblem: string | null;
   /** The game server takes no guests (an older one, or guest play is switched off): offer to log in instead. */
   guestRefused: boolean;
-  /** `level`: the match is played on it (games with levels); left out, the usual mix. */
+  /** `level`: the match is played on it (games with levels); left out, a random one. */
   findMatch: (game: Game, level?: Difficulty) => void;
-  /** 1v1 against anyone, in whatever game: a random one, on easy where it has levels. */
+  /** 1v1 against anyone, in whatever game: a random one, on a random level where it has levels. */
   findAnyMatch: () => void;
   /** The game server knows levels, random games and series (one from before them does not). */
   canSeries: boolean;
@@ -553,8 +556,8 @@ interface MultiplayerContextValue {
   proposeAgain: () => void;
   proposeSwitch: (game: Game) => void;
   proposeRandom: () => void;
-  /** While levelPick is mine: the level of the round about to start (null: the mix). */
-  setLevel: (level: Difficulty | null) => void;
+  /** While levelPick is mine: the level of the round about to start. */
+  setLevel: (level: Difficulty) => void;
   proposeSeries: (games: SeriesLength, level: SeriesLevel) => void;
   respondProposal: (accept: boolean) => void;
   cancelProposal: () => void;
@@ -819,7 +822,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
       searching: (d: { inQueue?: number; position?: number } = {}) =>
         dispatch({ t: "SEARCHING", inQueue: d?.inQueue, position: d?.position }),
       noOpponent: () => dispatch({ t: "NO_OPPONENT" }),
-      matchFound: (d: { code: number; role: "host" | "guest"; opponent: PlayerInfo; opponents?: PlayerInfo[]; game: Game; level?: Difficulty | null; roomType?: RoomType; roomSize?: number }) => {
+      matchFound: (d: { code: number; role: "host" | "guest"; opponent: PlayerInfo; opponents?: PlayerInfo[]; game: Game; level?: Difficulty | null; random?: boolean; roomType?: RoomType; roomSize?: number }) => {
         // The search was cancelled while this was on its way: give the seat back.
         if ((d.roomType ?? "match") === "match" && mpRef.current.phase !== "searching") {
           socket.emit("leaveMatch", { code: d.code });
@@ -827,7 +830,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
         }
         clockOffsetRef.current = null;
         dispatch({
-          t: "MATCH_FOUND", code: d.code, role: d.role, game: localGame(d.game) as Game, level: d.level ?? null,
+          t: "MATCH_FOUND", code: d.code, role: d.role, game: localGame(d.game) as Game, level: d.level ?? null, random: d.random === true,
           opponents: (d.opponents ?? [d.opponent]).map(photo),
           roomType: d.roomType ?? "match", roomSize: d.roomSize ?? 2,
         });
@@ -862,8 +865,8 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
         }
       },
       levelChanged: (d: { level: Difficulty | null }) => dispatch({ t: "LEVEL", level: d.level }),
-      matchRestart: (d: { game?: Game; level?: Difficulty | null; levelPick?: WirePick | null; series?: SeriesView | null; message?: string }) =>
-        dispatch({ t: "MATCH_RESTART", game: localGame(d.game) ?? undefined, level: d.level ?? null, levelPick: livePick(d.levelPick), series: liveSeries(d.series), message: typeof d?.message === "string" ? d.message : undefined }),
+      matchRestart: (d: { game?: Game; level?: Difficulty | null; levelPick?: WirePick | null; random?: boolean; series?: SeriesView | null; message?: string }) =>
+        dispatch({ t: "MATCH_RESTART", game: localGame(d.game) ?? undefined, level: d.level ?? null, levelPick: livePick(d.levelPick), random: d.random === true, series: liveSeries(d.series), message: typeof d?.message === "string" ? d.message : undefined }),
       friendRoomCreated: (d: LobbySnapshot) => dispatch({ t: "FRIEND_LOBBY", lobby: withLocalGame(d) }),
       friendRoomJoined: (d: LobbySnapshot) => dispatch({ t: "FRIEND_LOBBY", lobby: withLocalGame(d) }),
       friendLobbyUpdate: (d: LobbySnapshot) => dispatch({ t: "FRIEND_LOBBY", lobby: withLocalGame(d) }),
@@ -1074,7 +1077,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   const proposeSwitch = useCallback((game: Game) =>
     socket.emit("proposeSwitch", { code: codeRef.current, game: serializeGame(game) }), []);
   const proposeRandom = useCallback(() => socket.emit("proposeRandom", { code: codeRef.current }), []);
-  const setLevel = useCallback((level: Difficulty | null) => {
+  const setLevel = useCallback((level: Difficulty) => {
     dispatch({ t: "LEVEL", level });
     socket.emit("setLevel", { code: codeRef.current, level });
   }, []);

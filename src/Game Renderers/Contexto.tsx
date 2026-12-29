@@ -13,11 +13,12 @@
 // precomputed ranking. Names are resolved against the shared names list
 // (useNames / buildNameLookup). Spec:
 // docs/superpowers/specs/2026-09-10-questions-store-design.md §10.3.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import AutocompleteInput from "../components/AutoCompleteInput";
 import EndSequence, { type EndSequencePhase } from "../components/EndSequence";
 import ScorePanel, { type NextGame } from "../components/ScorePanel";
+import { RandomEndContext } from "../context/RandomEndContext";
 import SubmitGuessPopup from "../components/SubmitGuessPopUp";
 import { Button, GameFrame, Spinner } from "../components/ui";
 import PlayerPhoto from "../components/ui/PlayerPhoto";
@@ -91,6 +92,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, next, day, resu
   const [guessedIds, setGuessedIds] = useState<Set<number>>(new Set());
   // The hinted ones among `guessedIds` (which holds every player on the board, in the order they came).
   const [hintIds, setHintIds] = useState<ReadonlySet<number>>(new Set());
+  const random = useContext(RandomEndContext);
   const [guess, setGuess] = useState("");
   const [won, setWon] = useState(false);
   const [gaveUp, setGaveUp] = useState(false);
@@ -411,7 +413,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, next, day, resu
         <span className="cx-row-rank tnum">#1</span>
       </div>
 
-      <div className={`cx-list${revealed && next ? " is-short" : ""}`} ref={listRef}>
+      <div className={`cx-list${revealed && random ? " is-random" : revealed && next ? " is-short" : ""}`} ref={listRef}>
         {/* One presence for both states, so the empty prompt fades out as the first row enters.
             popLayout pops the exiting prompt out of flow (over the positioned .cx-list), so the first
             row mounts in its final place; rows have no exit, so popLayout doesn't change them.
