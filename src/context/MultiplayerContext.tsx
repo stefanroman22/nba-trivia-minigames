@@ -527,7 +527,8 @@ interface MultiplayerContextValue {
   guestNameProblem: string | null;
   /** The game server takes no guests (an older one, or guest play is switched off): offer to log in instead. */
   guestRefused: boolean;
-  findMatch: (game: Game) => void;
+  /** `level`: the match is played on it (games with levels); left out, the usual mix. */
+  findMatch: (game: Game, level?: Difficulty) => void;
   /** 1v1 against anyone, in whatever game: a random one, on easy where it has levels. */
   findAnyMatch: () => void;
   /** The game server knows levels, random games and series (one from before them does not). */
@@ -606,6 +607,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   const actionSeq = useRef(0);
   // The search request (by actionSeq id) that reached the server, so a reconnect can re-send it.
   const searchSent = useRef(0);
+  const searchLevel = useRef<Difficulty | undefined>(undefined);
   const mpRef = useRef(mp);
   mpRef.current = mp;
   // Smallest device-minus-relay clock offset seen in this match (rebaseTurnClock). Reset by matchFound, which
@@ -795,7 +797,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
       const game = s.game;
       void identifyNow().then((problem) => {
         if (problem) return dispatch({ t: "MATCH_ERROR", message: problem });
-        socket.emit("findMatch", game ? { game: serializeGame(game) } : { any: true });
+        socket.emit("findMatch", game ? { game: serializeGame(game), level: searchLevel.current } : { any: true });
       });
     };
     socket.on("connect", requeue);
@@ -978,18 +980,20 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
     return socket.connected ? null : UNREACHABLE;
   }, []);
 
-  const findMatch = useCallback(async (game: Game) => {
+  const findMatch = useCallback(async (game: Game, level?: Difficulty) => {
     const id = ++actionSeq.current;
+    searchLevel.current = level;
     dispatch({ t: "FIND", game }); // instant: the button reads "Cancel" / searching straight away
     const problem = (await readyOnline()) ?? (await identifyNow());
     if (actionSeq.current !== id) return; // cancelled while connecting
     if (problem) return dispatch({ t: "MATCH_ERROR", message: problem });
-    socket.emit("findMatch", { game: serializeGame(game) });
+    socket.emit("findMatch", { game: serializeGame(game), level });
     searchSent.current = id;
   }, [readyOnline, identifyNow]);
 
   const findAnyMatch = useCallback(async () => {
     const id = ++actionSeq.current;
+    searchLevel.current = undefined;
     dispatch({ t: "FIND", game: null });
     const problem = (await readyOnline()) ?? (await identifyNow());
     if (actionSeq.current !== id) return; // cancelled while connecting

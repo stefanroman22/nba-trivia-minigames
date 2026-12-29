@@ -875,7 +875,8 @@ function createMatchRoom(entryA, entryB) {
     return false;
   }
   const room = makeRoom(code, game.id, game, [entryA.uid, entryB.uid]);
-  if (!asked) room.level = levelFor(people);
+  // A level one of them came with (the home page's Play 1v1 is always easy); else a random game draws one.
+  room.level = entryA.level ?? entryB.level ?? (asked ? null : levelFor(people));
   rooms.set(code, room);
   [entryA.uid, entryB.uid].forEach((u) => {
     const p = players.get(u);
@@ -1253,9 +1254,10 @@ io.on("connection", (socket) => {
   // --- Matchmaking ---
   // Paired on arrival: a player within RANK_REACH levels if one is waiting, else anyone waiting
   // (pickOpponent). `any: true` instead of a game: whatever game the other one wants, or a random one.
+  // `level` with a game: the match is on it, also for an opponent who asked for none.
   // Nobody there: Guest9917 sits down after STANDIN_WAIT_MS (seatStandin), or, when it may not, the search
   // waits up to MATCH_TIMEOUT_MS.
-  socket.on("findMatch", async ({ game: sent, any } = {}) => {
+  socket.on("findMatch", async ({ game: sent, any, level } = {}) => {
     const uid = await verifiedUid();
     if (!uid) {
       socket.emit("matchError", { message: "You need to be signed in to play online." });
@@ -1275,7 +1277,7 @@ io.on("connection", (socket) => {
     // A previous search's timer must not fire against this fresh queue entry.
     if (socket._findTimeout) clearTimeout(socket._findTimeout);
 
-    const me = { uid, user: players.get(uid)?.user, game, since: Date.now() };
+    const me = { uid, user: players.get(uid)?.user, game, level: game && cleanLevel(level), since: Date.now() };
     const other = pickOpponent(me);
     if (other && createMatchRoom(other, me)) {
       dropFromQueues(other.uid);

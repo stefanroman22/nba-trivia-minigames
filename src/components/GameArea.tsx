@@ -882,13 +882,17 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
           {embedded
             ? <h2 className="font-display stage-name">{game?.name}</h2>
             : <h1 className="font-display" style={{ fontSize: "clamp(19px,2.6vw,26px)" }}>{game?.name}</h1>}
-          <button className="info-btn" aria-label="How to play" onClick={() => game && open("instructions", { game, onPlay: stage === "idle" && !dailyLocked && !dailyPending ? handleStart : undefined })}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg>
-          </button>
+          {!embedded && (
+            <button className="info-btn" aria-label="How to play" onClick={() => game && open("instructions", { game, onPlay: stage === "idle" && !dailyLocked && !dailyPending ? handleStart : undefined })}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg>
+            </button>
+          )}
           <AutoSize axis="width" style={{ marginLeft: "auto" }}>
             {embedded ? (
-              <AnimatePresence initial={false}>
-                {mpActive && <motion.div key="room" className="stage-side" variants={fadeIn} initial="hidden" animate="visible" exit="exit">{roomChip}</motion.div>}
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div key={mpActive ? "room" : "all"} className="stage-side" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
+                  {mpActive ? roomChip : <Button size="sm" variant="secondary" href="/all-games">See all games</Button>}
+                </motion.div>
               </AnimatePresence>
             ) : roomChip}
           </AutoSize>
