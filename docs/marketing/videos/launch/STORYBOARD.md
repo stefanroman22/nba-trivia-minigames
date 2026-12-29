@@ -7,7 +7,7 @@ audience: NBA fans scrolling on a phone
 ---
 
 Status: every frame approved by the owner on 2026-12-28. Video 1 (40.6 s) was not smooth enough for him. Video 2 follows his
-feedback of that evening and waits for him. The frames below are the approved plan; video 2 differs from them here:
+feedback of that evening; he liked it on 2026-12-29. Next: the post texts, then music, then his yes to post. The frames below are the approved plan; video 2 differs from them here:
 - Frames 1 to 3: one scroll down through eight games, Tic-Tac-Toe first and Starting 5 last, then a zoom into that card. The headline
   "Can you name all five?" is gone, because the zoom goes straight into the game.
 - Frames 4 to 6: about one second for each question. Frame 7: every letter is typed, then turned one by one.

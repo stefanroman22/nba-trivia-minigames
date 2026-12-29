@@ -15,6 +15,7 @@ from django.utils import timezone
 from trivia.models import GameSession
 from users.consent import stamp_consent
 from users.progression_recount import recount_progression
+from users.tokens import revoke_sessions
 
 User = get_user_model()
 
@@ -40,6 +41,7 @@ class Command(BaseCommand):
         created = 0
         for name, days, points in PLAYERS:
             created += self._player(name, days, points, password)
+        self._admin(os.environ.get("TEST_ADMIN_EMAIL"))
         self._tidy_up()
         recount_progression(User, GameSession)
         self.stdout.write(self.style.SUCCESS(f"seed_test_site: {created} new, {len(PLAYERS)} players in all."))
@@ -52,6 +54,27 @@ class Command(BaseCommand):
         User.objects.filter(email="testverylongplayernameforthelayout@swishquest.test").delete()
         GameSession.objects.filter(user__email="testplayerone@swishquest.test").delete()
         User.objects.filter(email="testplayerone@swishquest.test").update(points=0)
+
+    @transaction.atomic
+    def _admin(self, email):
+        """The one account that may open the admin panel here; nobody without the setting. It has no password: only
+        Google can prove the address is theirs (views._user_for_google_identity links by the verified email), and
+        the sign-up here is open to anybody, so a password somebody chose for this address is taken away too."""
+        email = User.objects.normalize_login_email(email)
+        email = email if "@" in email else ""  # a placeholder in Vercel is no address
+        User.objects.filter(is_staff=True).exclude(email__iexact=email).update(is_staff=False)
+        if not email:
+            return
+        user = User.objects.filter(email__iexact=email).first()
+        if user is None:
+            user = User(email=email, username="TestAdmin")
+            stamp_consent(user, "signup_text")
+        if user.has_usable_password():
+            user.set_unusable_password()
+            if user.pk:
+                revoke_sessions(user)
+        user.is_staff = True
+        user.save()
 
     @transaction.atomic
     def _player(self, name, days, points, password):

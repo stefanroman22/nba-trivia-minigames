@@ -8,15 +8,19 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from trivia.models import GameSession
+from users.tokens import issue_session_tokens
 
 User = get_user_model()
 
 
 class SeedTestSiteTests(TestCase):
-    def seed(self, password="Test-pass-123"):
-        with mock.patch.dict(os.environ, {"TEST_PLAYER_PASSWORD": password} if password else {}):
+    def seed(self, password="Test-pass-123", admin=""):
+        with mock.patch.dict(os.environ, {"TEST_ADMIN_EMAIL": admin, **({"TEST_PLAYER_PASSWORD": password} if password else {})}):
             if not password:
                 os.environ.pop("TEST_PLAYER_PASSWORD", None)
             call_command("seed_test_site", stdout=StringIO())
@@ -55,6 +59,42 @@ class SeedTestSiteTests(TestCase):
     def test_no_password_means_no_login(self):
         self.seed(password=None)
         self.assertFalse(User.objects.first().has_usable_password())
+
+    def test_no_admin_outside_the_test_site(self):
+        self.seed(admin="owner@example.com")
+        self.assertEqual(User.objects.count(), 0)
+
+    @override_settings(TEST_SITE=True)
+    def test_one_admin_who_signs_in_with_google(self):
+        self.seed(admin=" Owner@Example.com ")
+        self.seed(admin="owner@example.com")
+        admin = User.objects.get(is_staff=True)
+        self.assertEqual((admin.email, admin.is_superuser, admin.has_usable_password()), ("owner@example.com", False, False))
+        with mock.patch("users.views.verify_google_code", return_value={"sub": "g-1", "email": "owner@example.com", "name": ""}):
+            resp = self.client.post(reverse("google_login"), {"code": "c"}, content_type="application/json")
+        self.assertEqual((resp.status_code, resp.json()["user"]["is_admin"]), (200, True))
+        with mock.patch("users.views.verify_google_code", return_value={"sub": "g-2", "email": "other@example.com", "name": ""}):
+            resp = self.client.post(reverse("google_login"), {"code": "c"}, content_type="application/json")
+        self.assertEqual((resp.status_code, resp.json()["user"]["is_admin"]), (200, False))
+
+    @override_settings(TEST_SITE=True)
+    def test_a_password_chosen_for_the_admin_address_stops_working(self):
+        user = User.objects.create_user(username="Squatter", email="owner@example.com", password="Chosen-pass-1")
+        refresh = str(issue_session_tokens(user))
+        self.seed(admin="owner@example.com")
+        user.refresh_from_db()
+        self.assertEqual((user.is_staff, user.has_usable_password()), (True, False))
+        with self.assertRaises(TokenError):
+            RefreshToken(refresh)
+
+    @override_settings(TEST_SITE=True)
+    def test_the_rights_go_with_the_setting(self):
+        self.seed(admin="owner@example.com")
+        self.seed(admin="new@example.com")
+        self.assertEqual(User.objects.get(is_staff=True).email, "new@example.com")
+        self.seed(admin="replace-me")
+        self.assertFalse(User.objects.filter(is_staff=True).exists())
+        self.assertEqual(User.objects.filter(email__startswith="replace").count(), 0)
 
 
 class LiveDatabaseGuardTests(SimpleTestCase):
