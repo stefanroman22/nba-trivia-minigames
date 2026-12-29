@@ -72,7 +72,7 @@ const FILTERS = [
   { value: "admins", label: "Admins" },
 ];
 
-const MODE_LABEL: Record<string, string> = { single: "Solo", match: "Online 1v1", friend: "Friend room" };
+const MODE_LABEL: Record<string, string> = { single: "Solo", match: "Online 1v1", friend: "Friend room", challenge: "Friend's round" };
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */

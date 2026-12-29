@@ -71,6 +71,17 @@ class ScoreAwardTests(TestCase):
         # The award is backed by an audit row.
         self.assertEqual(GameSession.objects.filter(user=self.user, score=250, awarded=350).count(), 1)
 
+    def test_a_friends_shared_round_is_logged_and_adds_no_points(self):
+        for _ in range(2):
+            res = self._finish(game="series-winner", mode="challenge", score=200, difficulty="hard")
+            self.assertEqual(res.status_code, 200)
+            self.assertEqual(res.json()["awarded"], 0)
+        self.assertEqual(self.points(), 0)
+        rows = GameSession.objects.filter(user=self.user, mode="challenge", score=200, awarded=0, difficulty="hard")
+        self.assertEqual(rows.count(), 2)
+        # It does not use up the first-game bonus of the day either.
+        self.assertEqual(self._finish(game="series-winner", score=100).json()["awarded"], 100 + FIRST_GAME_BONUS)
+
     def test_difficulty_is_stored_on_the_credited_row_and_changes_no_points(self):
         res = self._finish(game="tictactoe", score=100, difficulty="hard")
         self.assertEqual(res.status_code, 200)

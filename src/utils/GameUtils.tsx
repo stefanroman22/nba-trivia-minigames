@@ -1,6 +1,6 @@
 
 import type { Difficulty, Game } from "../types/types";
-import { fetchGamePool, fetchWholePool } from "./pool";
+import { fetchGamePool, fetchSharedRound, fetchWholePool } from "./pool";
 import { playContextoDaily, playWordleDaily } from "./wordleDaily";
 import { fetchQuestion } from "./questions";
 import { showErrorAlert } from "./Alerts";
@@ -165,7 +165,9 @@ export const games: Game[] = [
     pointsPerCorrect: SERIES_POINTS.medium,
     maxPoints: SERIES_POINTS.hard * SERIES_ROUNDS,
     difficulties: levels(SERIES_POINTS),
-    fetchData: (opts) => fetchGamePool("playoff", SERIES_ROUNDS, opts?.difficulty, opts?.peek),
+    fetchData: (opts) => opts?.ids
+      ? fetchSharedRound("playoff", opts.ids)
+      : fetchGamePool("playoff", SERIES_ROUNDS, opts?.difficulty, opts?.peek),
     handleError: handleErrorDefault,
   },
   {

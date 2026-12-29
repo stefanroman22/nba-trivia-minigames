@@ -218,7 +218,10 @@ async function shareAllCheck({ page, audit, cap, fiber, vp }, id, name) {
     audit.violation('share-text', { selector: 'navigator.clipboard', measured: 'nothing was copied', expected: 'the share text on the clipboard' });
   } else {
     const head = `Swish Quest · ${name}`;
-    const url = `${ORIGIN}/${id}?s=${id}`;
+    // Series Winner's link also names the round just played (`r`, `b` = right picks): GM-SHARE-FRIEND-series-winner.
+    const right = turns.filter((t) => t.correct).length;
+    const round = id === 'series-winner' ? new RegExp(`&r=[0-9a-z]{30}&b=${right}$`).exec(clip)?.[0] ?? '&r=<round>' : '';
+    const url = `${ORIGIN}/${id}?s=${id}${round}`;
     const want = await EXPECT[id](page, ctx, turns, head, url);
     if (!clip.startsWith(`${head} `)) audit.violation('share-text', { selector: 'clipboard', measured: JSON.stringify(clip), expected: `the header "${head} <score>" (the catalogue name)` });
     if (!clip.endsWith(`\n\n${url}`)) audit.violation('share-text', { selector: 'clipboard', measured: JSON.stringify(clip), expected: `a blank line, then exactly ${url}` });
@@ -250,3 +253,46 @@ for (const id of IDS) {
     });
   });
 }
+
+// A shared result opens the same round for a friend (src/utils/friendRound.ts), who sees both scores and earns nothing.
+test('[GM-SHARE-FRIEND-series-winner] A shared Series Winner result opens the same round for a friend', async ({ page, audit, cap, fiber, vp }) => {
+  test.setTimeout(240_000);
+  const adapter = adapterFor('series-winner');
+  const copyOnly = () => {
+    delete Navigator.prototype.share;
+    navigator.clipboard.writeText = async (t) => { window.__uicShareClip = String(t); };
+  };
+  const rounds = (p) => p.locator('.recap-row').evaluateAll((rows) => rows.map((r) => `${r.querySelector('.recap-question').textContent}|${r.querySelector('.recap-answer').lastChild.textContent}`));
+  const play = async (plan) => {
+    const ctx = newCtx({ cap, fiber, vp, audit }, 'share');
+    await startGame(page);
+    const { turns } = await playTurns(page, adapter, ctx, { plan: planFor(adapter, plan) });
+    await page.locator('.scorepanel').waitFor({ timeout: 10_000 });
+    await page.waitForTimeout(700);
+    return turns.filter((t) => t.correct).length;
+  };
+  await page.context().addInitScript(copyOnly);
+  await audit.goto(adapter.path, { waitFor: '.stage-col .idle' });
+  const senderRight = await play('partial');
+  const senderRounds = await rounds(page);
+  await page.locator(".stage-inner button:has-text('Share result')").first().click();
+  const link = await page.waitForFunction(() => window.__uicShareClip?.split('\n').pop()).then((h) => h.jsonValue());
+
+  // The friend's browser: nothing of the sender's is left (the same page, so the suite's capture keeps working).
+  await page.context().clearCookies();
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  const logged = page.waitForRequest((r) => r.url().includes('/trivia/log-session/') && r.postDataJSON()?.mode === 'challenge', { timeout: 120_000 });
+  await audit.goto(link.replace(ORIGIN, ''), { waitFor: '.idle-friend' });
+  await audit.shot('friend-idle');
+  await expect(page.locator('.idle-friend')).toContainText(`${senderRight} of 5`);
+  await expect(page.locator('.idle-diff')).toHaveCount(0);
+  const right = await play('perfect');
+  await audit.shot('friend-end');
+  expect(await rounds(page), 'the friend plays the same series in the same order').toEqual(senderRounds);
+  await expect(page.locator('.scorepanel-duel .scorepanel-line')).toHaveCount(2);
+  await expect(page.locator('.scorepanel-verdict')).toHaveText(right > senderRight ? 'You beat your friend!' : "It's a tie with your friend.");
+  await logged;
+  expect(new URL(page.url()).search, 'a finished round leaves the address').toBe('');
+  await audit.console({ allow: GAMES_LOCAL_LOAD });
+  await audit.done();
+});
