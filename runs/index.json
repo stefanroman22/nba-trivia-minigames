@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-28T17:29:50.056Z",
+  "updatedAt": "2026-12-29T01:06:31.059Z",
   "divisions": {
     "checks": [
       {
@@ -1209,6 +1209,25 @@
     ],
     "team": [
       {
+        "id": "team-20261229T0106Z",
+        "division": "team",
+        "name": "team-run",
+        "startedAt": "2026-12-29T01:06:00.000Z",
+        "finishedAt": "2026-12-29T01:06:30.000Z",
+        "status": "skipped",
+        "summary": "Skipped: the team pipeline is paused (owner, 2026-12-25). Nothing picked, nothing shipped.",
+        "counts": {
+          "shipped": 0,
+          "held": 0,
+          "failed": 0,
+          "leftTodo": null
+        },
+        "items": [],
+        "needsOwner": 21,
+        "url": null,
+        "notes": []
+      },
+      {
         "id": "team-20261228T0906Z",
         "division": "team",
         "name": "team-run",
@@ -2195,31 +2214,6 @@
           "leftTodo": 0
         },
         "items": [],
-        "needsOwner": 32,
-        "url": null,
-        "notes": []
-      },
-      {
-        "id": "team-20261221T0106Z",
-        "division": "team",
-        "name": "team-run",
-        "startedAt": "2026-12-21T01:06:22.000Z",
-        "finishedAt": "2026-12-21T01:30:00.000Z",
-        "status": "ok",
-        "summary": "1 shipped to dev, nothing left in To Do.",
-        "counts": {
-          "shipped": 1,
-          "held": 0,
-          "failed": 0,
-          "leftTodo": 0
-        },
-        "items": [
-          {
-            "title": "[check-bug] G-A11Y-01: wait for leaderboard to settle before axe",
-            "result": "shipped",
-            "ref": "t-20261220-check-bug-g-a11y-01-g-a11y-01-runs-axe"
-          }
-        ],
         "needsOwner": 32,
         "url": null,
         "notes": []
