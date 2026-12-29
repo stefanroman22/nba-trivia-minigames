@@ -315,9 +315,10 @@ textarea.so-text { min-height: 96px; field-sizing: content; }
 .so-table .is-n { text-align: right; white-space: nowrap; }
 .so-table th:first-child, .so-table td:first-child { padding-left: 16px; }
 .so-table th:last-child, .so-table td:last-child { padding-right: 16px; text-align: right; }
-.so-cell-post { display: flex; align-items: center; gap: 12px; }
-.so-cell-post > svg { flex: none; color: var(--muted); }
-.so-cell-names { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+/* Stays a table cell: as a flex box its border no longer lined up with the row's. */
+.so-cell-post { white-space: nowrap; }
+.so-cell-post > svg { display: inline-block; flex: none; margin-right: 12px; color: var(--muted); vertical-align: middle; }
+.so-cell-names { white-space: normal; vertical-align: middle; max-width: calc(100% - 34px); display: inline-flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .so-cell-title { padding: 0; border: none; background: none; color: var(--text); font: inherit; font-weight: 700; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .so-cell-date { color: var(--muted); white-space: nowrap; }
 .so-cell-none { color: var(--muted); text-align: right; }
@@ -336,7 +337,7 @@ textarea.so-text { min-height: 96px; field-sizing: content; }
   .so-table tr { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px 8px; align-items: center; padding: 14px 16px; }
   .so-table tr + tr { border-top: 1px solid var(--line); }
   .so-table td, .so-table td:first-child, .so-table td:last-child { padding: 0; border: none; }
-  .so-table .so-cell-post { grid-column: 1 / 4; }
+  .so-table .so-cell-post { grid-column: 1 / 4; display: flex; align-items: center; }
   .so-table .so-cell-date { grid-column: 4 / -1; text-align: right; }
   .so-table .is-n { display: flex; flex-direction: column; text-align: left; font-weight: 600; }
   .so-table .is-n::before { content: attr(data-label); color: var(--muted); font-size: 12px; font-weight: 500; }
