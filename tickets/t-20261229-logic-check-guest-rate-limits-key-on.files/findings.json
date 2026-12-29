@@ -1,0 +1,241 @@
+{
+  "checker": "logic",
+  "runId": "20261229-1108-logic",
+  "mode": "prod",
+  "ref": "main",
+  "head": "843345ef8a8208b4cc4e8b5387e67821b44e450f",
+  "source": "logic-check fp:5850dbc01b06 ids:UIC-20261229-1108-logic-001 run:20261229-1108-logic",
+  "generatedAt": "2026-12-29T11:39:11.044Z",
+  "findings": [
+    {
+      "checker": "logic",
+      "rule": "advisory",
+      "title": "Guest rate limits key on the client-supplied X-Forwarded-For (NUM_PROXIES unset): owner decision",
+      "severity": "minor",
+      "category": "security",
+      "owner": "ci",
+      "suite": "signup",
+      "persona": "guest",
+      "where": {
+        "route": "/api/signup/",
+        "viewports": [
+          "api"
+        ],
+        "selector": "x-forwarded-for"
+      },
+      "current": "left out: the board is public; reproduce it from the acceptance checks and the files below",
+      "expected": "A guest is keyed on the address the host's proxy saw: the 11th sign-up POST from one machine within the hour is throttled (429), whatever X-Forwarded-For it sends.",
+      "evidence": {
+        "checkId": null,
+        "metrics": [
+          "11 POST /api/signup/ with distinct X-Forwarded-For → 11 × 400, 0 × 429"
+        ],
+        "shots": []
+      },
+      "files": [
+        {
+          "path": "backend/backend/settings.py",
+          "line": 160,
+          "why": "REST_FRAMEWORK: no NUM_PROXIES, so DRF uses the whole X-Forwarded-For header as the guest ident"
+        },
+        {
+          "path": "backend/backend/throttles.py",
+          "why": "the UserRateThrottle subclasses (auth-login, auth-signup, auth-refresh, …) that key guests by that ident"
+        },
+        {
+          "path": "scripts/logic-check/notes/logic.md",
+          "why": "\"Owner advisories\": safe only behind a proxy that overwrites the header"
+        }
+      ],
+      "fix": {
+        "change": [
+          "Owner decision first: Django runs behind the host's proxy; set REST_FRAMEWORK NUM_PROXIES from an env var (0 locally = REMOTE_ADDR, the host's proxy count in production) so DRF takes the hop the proxy appended.",
+          "This ends the per-request X-Forwarded-For technique Logic Check's auth and signup suites use to stay off the real 10/h sign-up and 30/h login buckets (scripts/logic-check/lib/auth.mjs clientIp, notes/logic.md): plan their budget in the same change."
+        ],
+        "rules": [
+          "AUTH-9",
+          "BE-19"
+        ]
+      },
+      "acceptance": {
+        "criteria": [
+          "From one machine, the 11th sign-up POST within the hour answers 429 even though each POST sends a different X-Forwarded-For (the first 10 answer 400 \"All fields are required.\")."
+        ],
+        "assertions": [
+          {
+            "api": {
+              "persona": "guest",
+              "method": "POST",
+              "path": "/api/signup/",
+              "body": {},
+              "headers": {
+                "X-Forwarded-For": "198.51.100.1"
+              }
+            },
+            "expect": {
+              "status": 400
+            }
+          },
+          {
+            "api": {
+              "persona": "guest",
+              "method": "POST",
+              "path": "/api/signup/",
+              "body": {},
+              "headers": {
+                "X-Forwarded-For": "198.51.100.2"
+              }
+            },
+            "expect": {
+              "status": 400
+            }
+          },
+          {
+            "api": {
+              "persona": "guest",
+              "method": "POST",
+              "path": "/api/signup/",
+              "body": {},
+              "headers": {
+                "X-Forwarded-For": "198.51.100.3"
+              }
+            },
+            "expect": {
+              "status": 400
+            }
+          },
+          {
+            "api": {
+              "persona": "guest",
+              "method": "POST",
+              "path": "/api/signup/",
+              "body": {},
+              "headers": {
+                "X-Forwarded-For": "198.51.100.4"
+              }
+            },
+            "expect": {
+              "status": 400
+            }
+          },
+          {
+            "api": {
+              "persona": "guest",
+              "method": "POST",
+              "path": "/api/signup/",
+              "body": {},
+              "headers": {
+                "X-Forwarded-For": "198.51.100.5"
+              }
+            },
+            "expect": {
+              "status": 400
+            }
+          },
+          {
+            "api": {
+              "persona": "guest",
+              "method": "POST",
+              "path": "/api/signup/",
+              "body": {},
+              "headers": {
+                "X-Forwarded-For": "198.51.100.6"
+              }
+            },
+            "expect": {
+              "status": 400
+            }
+          },
+          {
+            "api": {
+              "persona": "guest",
+              "method": "POST",
+              "path": "/api/signup/",
+              "body": {},
+              "headers": {
+                "X-Forwarded-For": "198.51.100.7"
+              }
+            },
+            "expect": {
+              "status": 400
+            }
+          },
+          {
+            "api": {
+              "persona": "guest",
+              "method": "POST",
+              "path": "/api/signup/",
+              "body": {},
+              "headers": {
+                "X-Forwarded-For": "198.51.100.8"
+              }
+            },
+            "expect": {
+              "status": 400
+            }
+          },
+          {
+            "api": {
+              "persona": "guest",
+              "method": "POST",
+              "path": "/api/signup/",
+              "body": {},
+              "headers": {
+                "X-Forwarded-For": "198.51.100.9"
+              }
+            },
+            "expect": {
+              "status": 400
+            }
+          },
+          {
+            "api": {
+              "persona": "guest",
+              "method": "POST",
+              "path": "/api/signup/",
+              "body": {},
+              "headers": {
+                "X-Forwarded-For": "198.51.100.10"
+              }
+            },
+            "expect": {
+              "status": 400
+            }
+          },
+          {
+            "api": {
+              "persona": "guest",
+              "method": "POST",
+              "path": "/api/signup/",
+              "body": {},
+              "headers": {
+                "X-Forwarded-For": "198.51.100.11"
+              }
+            },
+            "expect": {
+              "status": 429
+            }
+          }
+        ]
+      },
+      "fingerprint": "advisory|/api/signup|x-forwarded-for",
+      "id": "UIC-20261229-1108-logic-001",
+      "status": "open",
+      "validatedAt": "2026-12-29T11:39:10.651Z",
+      "validatedHash": "ca0b09e9b7ca",
+      "validatedMode": "prod",
+      "guards": [
+        "assertion #1",
+        "assertion #2",
+        "assertion #3",
+        "assertion #4",
+        "assertion #5",
+        "assertion #6",
+        "assertion #7",
+        "assertion #8",
+        "assertion #9",
+        "assertion #10"
+      ]
+    }
+  ]
+}

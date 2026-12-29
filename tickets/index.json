@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29T11:38:15.502Z",
+  "updatedAt": "2026-12-29T11:39:11.316Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1272,6 +1272,25 @@
       "model": "",
       "createdAt": "2026-12-28T12:12:15.583Z",
       "updatedAt": "2026-12-28T12:12:15.583Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261229-logic-check-guest-rate-limits-key-on",
+      "title": "[logic-check] Guest rate limits key on the client-supplied X-Forwarded-For (NUM_PROXIES unset): owner decision",
+      "status": "To Do",
+      "priority": "P2",
+      "category": "CI/CD",
+      "difficulty": "standard",
+      "target": "main",
+      "source": "logic-check fp:5850dbc01b06 ids:UIC-20261229-1108-logic-001 run:20261229-1108-logic",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-29T11:39:11.316Z",
+      "updatedAt": "2026-12-29T11:39:11.316Z",
       "doneAt": ""
     },
     {
