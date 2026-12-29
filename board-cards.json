@@ -455,9 +455,9 @@
     "key": "f8774d78abac",
     "card": "t-20261226-check-bug-gm-starting-five-perfect-gm",
     "status": "To Do",
-    "decision": "create",
-    "run": "20261226-1009",
-    "at": "2026-12-26T10:27:32.254Z"
+    "decision": "skip:open",
+    "run": "20261229-1109",
+    "at": "2026-12-29T11:42:52.637Z"
   },
   "alignment|/profile|.pw-rule-icon": {
     "key": "282dce38b560",
@@ -489,7 +489,49 @@
     "card": "t-20261226-check-bug-gm-starting-five-perfect-gm",
     "status": "To Do",
     "decision": "skip:open",
-    "run": "20261228-1141",
-    "at": "2026-12-28T12:12:14.840Z"
+    "run": "20261229-1109",
+    "at": "2026-12-29T11:42:52.637Z"
+  },
+  "advisory|/api/signup|x-forwarded-for": {
+    "key": "5850dbc01b06",
+    "card": "t-20261229-logic-check-guest-rate-limits-key-on",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261229-1108-logic",
+    "at": "2026-12-29T11:39:10.698Z",
+    "id": "UIC-20261229-1108-logic-001"
+  },
+  "check-bug|env|harness-app-route-skew": {
+    "key": "03fd43e123ab",
+    "card": "t-20261229-check-bug-lc-pages-01-lc-live-01-page",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261229-1108-logic",
+    "at": "2026-12-29T11:39:12.583Z"
+  },
+  "alignment|/profile|.ps-note-slot li.pw-rule.is-bad .pw-rule-icon": {
+    "key": "6d51b20ca17e",
+    "card": "t-20261229-ui-check-rule-check-marks-sit-off",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261229-1109",
+    "at": "2026-12-29T11:42:50.804Z",
+    "id": "UIC-20261229-1109-001"
+  },
+  "check-bug|spec|account-dev-specs-vs-main-app": {
+    "key": "075d8a4346e7",
+    "card": "t-20261228-check-bug-ac-profile-01-the-smoke-runs",
+    "status": "To Do",
+    "decision": "skip:open",
+    "run": "20261229-1109",
+    "at": "2026-12-29T11:42:52.637Z"
+  },
+  "check-bug|spec|mp-results-spec-ahead-of-main": {
+    "key": "07b6e2e74eec",
+    "card": "t-20261229-check-bug-mp-result-01-results-spec",
+    "status": "To Do",
+    "decision": "create",
+    "run": "20261229-1109",
+    "at": "2026-12-29T11:42:52.637Z"
   }
 }
