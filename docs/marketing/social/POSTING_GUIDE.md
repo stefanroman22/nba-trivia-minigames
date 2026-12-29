@@ -2,6 +2,7 @@
 
 What to post, how long, how much text and when, per platform. Researched 2026-12-28 for a new account with no followers.
 How sure we are: **rule** = the platform says so. **study** = measured on many accounts. **our choice** = no good data, we test it.
+How to write the text next to a post: `docs/marketing/social/POST_TEXT.md`.
 Review it every three months, or when a platform changes a rule.
 
 ## The short version
@@ -12,8 +13,8 @@ Review it every three months, or when a platform changes a rule.
 | Video length to start | 15 to 30 s | 20 to 45 s | 15 to 35 s | 30 to 60 s, only as proof |
 | Posts a week | 3 to 5 | 3 to 5 | 2 to 4 | 2 to 3 |
 | First times to test (Amsterdam) | Tue to Thu 19:00, Sat 16:00 | Tue to Thu 18:00 and 21:00 | Fri 18:00 and 22:30 | Tue to Thu 11:00 and 16:00 |
-| Hashtags | 3 to 5, the maximum is 5 | up to 5, the maximum is 5 | 2 to 3 | 0 to 3 |
-| Caption | 1 or 2 lines | point in the first line | title: hook in the first 40 characters | hook in the first 140, 900 to 1,800 in all |
+| Hashtags | 3 to 5, the maximum is 5 | up to 5, the maximum is 5 | 0 to 2 | 0 to 3 |
+| Post text (`POST_TEXT.md`) | up to 40 characters | 50 to 100 characters | title of 21 to 40 characters | 300 to 600 characters with a video or image |
 | Link | profile, if the app allows it | profile | profile | plain address in the text, own image |
 
 One video can go on TikTok, Instagram and Shorts. Upload the clean file each time, never a download from another app.
