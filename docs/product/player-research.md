@@ -102,4 +102,5 @@ that one causes the other.
 - **Not now**: a third daily before the first two can be won; more ranks, badges or boards. No sign that the three-minute
   clock in Tic-Tac-Toe drives people away.
 - **What would change it**: visitors who solve the new Wordle leave as often as those who failed the old one.
-- **Stefan**: no answer yet.
+- **Limits**: visitor games include our own logged-out tests and bunch on a few days, so they support this weakly.
+- **Stefan**, 2026-12-28: build all five. The Wordle clue goes online too.
