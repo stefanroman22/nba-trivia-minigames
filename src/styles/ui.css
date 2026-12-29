@@ -564,6 +564,20 @@
 
 /* ---------- RoundRecap (RoundRecap.tsx): the final board of a rounds game ---------- */
 .recap { width: 100%; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+[data-autosize="height"]:has([data-gliding]) { height: auto !important; }
+.recap-box { width: 100%; display: flex; flex-direction: column; }
+/* The rounds behind "View all": the box grows, and clips only what has not come out yet. */
+.recap-rest { overflow: hidden; }
+.recap-rest > .recap { padding-top: 6px; }
+.recap-more {
+  align-self: center; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 14px;
+  background: none; border: 0; color: var(--brand); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.recap-more .chev { transform: rotate(90deg); transition: transform 0.3s var(--ease-out); }
+.recap-more.is-open .chev { transform: rotate(-90deg); }
+@media (hover: hover) { .recap-more:hover { text-decoration: underline; text-underline-offset: 4px; } }
+.recap-more:active { color: var(--brand2); }
+@media (prefers-reduced-motion: reduce) { .recap-more .chev { transition: none; } }
 .recap-row {
   --recap-tone: var(--muted);
   --recap-soft: var(--surface3);

@@ -408,7 +408,7 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose, onScore }: Who
       <GameFrame.Board>
         <AnimatePresence mode="wait" initial={false} onExitComplete={() => setBoardGone(true)}>
           {ended ? (
-            <RoundRecap key="recap" label="How you voted" rows={picks.map(recapRow).filter((row) => row !== null)} />
+            <RoundRecap key="recap" label="How you voted" limit={5} rows={picks.map(recapRow).filter((row) => row !== null)} />
           ) : (
             <motion.div key="arena" variants={fadeIn} exit="exit" className={`www-arena${picked ? " is-picked" : ""}`}>
               {sideCard("a")}

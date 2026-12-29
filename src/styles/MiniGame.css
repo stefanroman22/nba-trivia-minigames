@@ -109,6 +109,8 @@
 .rail-item:active:not(:disabled), .rail-chip:active:not(:disabled) { border-color: var(--brand); }
 .rail-item.is-active { border-color: var(--brand); background: var(--brand-soft); }
 .rail-item:disabled { cursor: not-allowed; opacity: 0.55; }
+/* Random game stands above the scrolling list, in line with its items (.rail-list has 2px on each side). */
+.rail > .rail-item { flex: none; width: calc(100% - 4px); margin: 0 2px; }
 .rail-thumb { width: 40px; height: 40px; border-radius: 9px; background-size: cover; background-position: center; flex: none; }
 .rail-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
 .rail-name { font-weight: 700; font-size: 13.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

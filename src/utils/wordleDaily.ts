@@ -240,5 +240,6 @@ export function confirmLeaveDailyRun(): Promise<boolean> {
     `Leave today's ${copy.short}?`,
     "Close game",
     "Keep playing",
+    game !== "wordle",
   );
 }

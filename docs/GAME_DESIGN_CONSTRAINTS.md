@@ -655,6 +655,7 @@ under the countdown.
 board is `<RoundRecap rows label />` (`src/components/RoundRecap.tsx`) in `Board`: one row per round with its number, the
 question, the answer (green right, red wrong, muted neither) and the points. Nothing is left to reveal, so they go
 straight from the last round to `score`, with no `loader` (Who Would Win keeps it: its score waits for the last votes). The recap hugs its content and never scrolls inside.
+More than five rounds (Who Would Win has ten): `limit={5}` shows five, and "View all 10" opens the rest with a glide (owner, 2026-12-29).
 
 A hidden game may keep `GameResult`, with a written reason in `scripts/game-result-allowlist.json`. A call that ends through another flow is
 exempted with `// game-results: online-duel` on its line (TicTacToe's online duel).

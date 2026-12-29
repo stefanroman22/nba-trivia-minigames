@@ -172,7 +172,7 @@ test('[G-RAIL-01] @sizes the game you are on shows in the list of games, and the
   }, chips ? { box: '.rail-strip', item: '.rail-strip .rail-chip.is-active' } : { box: 'aside.rail', item: 'aside.rail .rail-item.is-active' });
   if (!at || at.hidden > 4) audit.violation('current-hidden', { selector: chips ? '.rail-chip.is-active' : '.rail-item.is-active', measured: at ? `${at.hidden}px of ${g.name} lies outside the list` : 'no current game marked', expected: 'the current game is in view in the list' });
   if (!chips) {
-    const { head, rows } = await page.evaluate(() => ({ head: document.querySelector('aside.rail').innerText.split('\n').slice(0, 3).join(' '), rows: [...document.querySelectorAll('aside.rail .rail-item:not([disabled])')].length }));
+    const { head, rows } = await page.evaluate(() => ({ head: document.querySelector('aside.rail').innerText.split('\n').slice(0, 3).join(' '), rows: [...document.querySelectorAll('aside.rail .rail-item:not([disabled]):not(.is-random)')].length }));
     const n = +(/\b(\d+)\b/.exec(head) || [])[1];
     if (n !== playableGames().length || rows !== n) audit.violation('wrong-count', { selector: 'aside.rail', measured: `the list says ${Number.isNaN(n) ? 'no number' : `${n} games`}, ${playableGames().length} can be played (${rows} enabled)`, expected: `${playableGames().length}` });
   }

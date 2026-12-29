@@ -1,17 +1,29 @@
 import { visibleGames } from "../../utils/GameUtils";
+import { RANDOM_CARD, pickRandom } from "../../utils/randomGame";
 import { NOT_ONLINE, roomBounds } from "../../utils/roomSizes";
 import type { GamePickerPayload } from "../../context/ModalContext";
 import { useMultiplayer } from "../../context/MultiplayerContext";
 
-/** Grid of games to switch a room to. Scrolls inside the modal (a sheet on phones), never the page. */
-export default function GamePickerModal({ currentId, seated = 0, onPick, onClose }: GamePickerPayload & { onClose: () => void }) {
+/** Grid of games to switch a room to, a random one first. Scrolls inside the modal (a sheet on phones), never the page. */
+export default function GamePickerModal({ currentId, seated = 0, onPick, onRandom, onClose }: GamePickerPayload & { onClose: () => void }) {
   const games = visibleGames.filter((g) => !NOT_ONLINE.has(g.id));
   // Private rooms add no points to profiles (MP-6), so a friend room's tiles name the game's kind,
   // not its points; 1v1 keeps "up to N pts".
   const friend = useMultiplayer().mp.roomType === "friend";
+  const random = () => {
+    onClose();
+    if (onRandom) return onRandom();
+    const g = pickRandom(games.filter((x) => x.id !== currentId && seated <= roomBounds(x.id).max));
+    if (g) onPick(g);
+  };
   return (
     <div className="gp-scroll">
       <div className="gp-grid">
+        <button type="button" className="gp-item is-random" onClick={random}>
+          <span className="gp-thumb" style={{ backgroundImage: RANDOM_CARD.backgroundImage }} aria-hidden="true" />
+          <span className="gp-name">{RANDOM_CARD.name}</span>
+          <span className="gp-note">we pick one</span>
+        </button>
         {games.map((g) => {
           const { max } = roomBounds(g.id);
           const current = g.id === currentId;

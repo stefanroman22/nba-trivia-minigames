@@ -487,6 +487,10 @@ all use it, so a hidden game has no tile, no rail entry and a 404 route. Raw `ga
 lookups by id/path where the game is already known (`MiniGame.tsx` resolving the URL, `GameArea.tsx`, the
 `gameCatalog` id checks in `FeedbackModal.tsx`, `FeedbackTab.tsx`, `Admin.tsx`).
 
+**Random game (owner, 2026-12-29)** is a card in every one of these lists: just before Coming soon on the grids, first in the
+rail, the strip and the pickers. It picks with equal chance among the games that can be played there, never the one on
+screen or a daily already played today. It is no game, so it is not in `games`: `RANDOM_CARD` in `src/utils/randomGame.ts`.
+
 ```tsx
 ❌ WRONG — a new picker listing every catalogue entry, hidden ones included
 import { games } from "../utils/GameUtils";

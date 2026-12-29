@@ -4,6 +4,7 @@ import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react
 import { AnimatePresence, motion } from 'framer-motion';
 import { useDispatch } from 'react-redux';
 import { games, playableGames, visibleGames, railBackground } from '../utils/GameUtils';
+import { RANDOM_CARD, pickRandom } from '../utils/randomGame';
 import { useModal } from '../context/ModalContext';
 import { useMultiplayer } from '../context/MultiplayerContext';
 import { useRoomGuard } from '../hooks/useRoomGuard';
@@ -662,6 +663,11 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
   }, [gameId, stage, dailyStatus]);
 
   const dailyCards = useDailyCardState();
+  // Any game but the one on screen and a daily already played today.
+  const goToRandom = () => {
+    const g = pickRandom(playableGames.filter((x) => x.id !== game?.id && !dailyCards.card(x.id).locked));
+    if (g) goToGame(g);
+  };
   // A resumable day is not locked: the same Play button (same slot and key) resumes the saved board.
   const dailyLocked = isDailyLockGame(gameId) && !!dailyStatus?.locked && !resumeBoard;
   const dailyPending = isDailyLockGame(gameId) && dailyStatus === undefined;
@@ -880,6 +886,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
       <>
       {/* Mobile game strip */}
       <div className="rail-strip" ref={railStripRef} onScroll={saveRailStrip}>
+        <button className={`rail-chip is-random${heldOnline ? " is-locked" : ""}`} onClick={goToRandom}>{RANDOM_CARD.name}</button>
         {visibleGames.map((g) => (
           <button
             key={g.id}
@@ -897,6 +904,14 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
       <div className="rail-cell">
       <aside className="rail" aria-label="All games">
         <div className="rail-head"><span>ALL GAMES</span><span>{playableGames.length}</span></div>
+        {/* Above the scrolling list, so it is there however far down the current game is. */}
+        <button className={`rail-item is-random${heldOnline ? " is-locked" : ""}`} onClick={goToRandom}>
+          <span className="rail-thumb" style={{ backgroundImage: RANDOM_CARD.railImage }} />
+          <span className="rail-meta">
+            <span className="rail-name">{RANDOM_CARD.name}</span>
+            <span className="rail-sub">we pick one</span>
+          </span>
+        </button>
         <div className="rail-list" ref={railListRef}>
           {visibleGames.map((g) => (
             <button

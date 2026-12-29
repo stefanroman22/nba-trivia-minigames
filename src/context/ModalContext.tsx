@@ -31,15 +31,15 @@ export interface GamePickerPayload {
   /** Players seated now: games with a smaller cast are shown but disabled. */
   seated?: number;
   onPick: (game: Game) => void;
+  /** The Random game card, when the game server draws the game; otherwise one is drawn here and picked. */
+  onRandom?: () => void;
   title?: string;
 }
 
-/** After a 1v1: the other ways to go on, or the length and level of a series. */
+/** After a 1v1: the length and level of a series. */
 export interface MatchOptionsPayload {
   title: string;
   onPick: (games: SeriesLength, level: SeriesLevel) => void;
-  /** One game of their choice instead of a series. */
-  onGame: () => void;
 }
 
 /** Where the Multiplayer card's (i) was pressed: the info modal explains that screen. */
