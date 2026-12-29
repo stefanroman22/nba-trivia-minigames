@@ -58,7 +58,8 @@ export default function TermsPage() {
         {LEGAL.service} is provided free of charge and &ldquo;as is&rdquo;. To pay for running it, the site may show
         advertising. Ads can appear, change or stop at any time, and you never have to click, watch or buy anything to
         play. Questions, answers and statistics come from public sources and may contain mistakes. Games, points, ranks and
-        features can change, pause or end, and the service can be unavailable from time to time. Points, ranks and
+        features can change, pause or end, and the service can be unavailable from time to time. When nobody is waiting for an
+        online 1v1, your opponent can be a bot that we run. Points, ranks and
         leaderboard positions have no cash or other value and cannot be transferred. We will not charge you for the service
         without agreeing it with you first.
       </p>
@@ -67,7 +68,7 @@ export default function TermsPage() {
       <LegalList>
         <li>Do not use a display name or photo that is hateful, sexual, violent, harassing, misleading, impersonates someone, or shows someone who has not agreed to it.</li>
         <li>Do not harass, threaten or abuse other players, in matches or elsewhere.</li>
-        <li>Do not cheat: no bots, scripts or automation, no farming of points, no exploiting bugs, no sharing answers during a match. Report bugs to us instead.</li>
+        <li>Do not cheat: no bots, scripts or automation of your own, no farming of points, no exploiting bugs, no sharing answers during a match. Report bugs to us instead.</li>
         <li>Do not click, view or reload ads artificially: no clicking ads to help us or to hurt us, no asking others to, no bots, scripts or tools that load or click ads, and no hiding or disguising ads. We may suspend an account that does this (section 7).</li>
         <li>Do not attack, overload, scrape or try to break into the service or other people&apos;s accounts.</li>
         <li>Do not use the service for anything unlawful.</li>

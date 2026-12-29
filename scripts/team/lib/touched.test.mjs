@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classifyTouched, gameIdFor, seoCheckOnly } from "./touched.mjs";
+import { classifyTouched, gameIdFor, seoCheckOnly, visibleFiles } from "./touched.mjs";
 
 test("docs-only diff", () => {
   const c = classifyTouched(["docs/team/RETRO.md", "README.md"]);
@@ -52,4 +52,9 @@ test("gameIdFor maps renderer names", () => {
   assert.equal(gameIdFor("PlayOffSeries.tsx"), "series-winner");
   assert.equal(gameIdFor("GuessMvps.tsx"), "guess-mvps");
   assert.equal(gameIdFor("RenderGame.tsx"), null);
+});
+
+test("visibleFiles: everything under src/ the owner can see, text pages included", () => {
+  assert.deepEqual(visibleFiles(["src/app/privacy/page.tsx", "src/Game Renderers/Wordle.tsx", "src/utils/x.test.ts", "src/types/x.d.ts", "backend/a.py", "scripts/src/a.mjs"]),
+    ["src/app/privacy/page.tsx", "src/Game Renderers/Wordle.tsx"]);
 });

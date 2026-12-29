@@ -13,6 +13,7 @@ import "../styles/PlayOffSeries.css";
 import { createGuessLogger } from "../utils/guessLog";
 import { SERIES_POINTS } from "../utils/gameScoring";
 import { seriesDifficulty } from "../utils/seriesDifficulty";
+import { friendRoundQuery } from "../utils/friendRound";
 import { roundsShareText } from "../utils/shareResult";
 import { useShareButton } from "../hooks/useShareButton";
 import { FEEDBACK } from "../constants/messages";
@@ -34,6 +35,8 @@ interface PlayOffSeriesProps {
   onClose?: () => void;
   /** The board was dealt before anyone asked for it (home page): called on its first pick, whose time isn't logged. */
   onFirstPick?: () => void;
+  /** A friend's shared round: how many of these series the friend got right. */
+  friendHits?: number;
 }
 
 type Rounds = Extract<AnswerReview, { game: "series-winner" }>["rounds"];
@@ -44,6 +47,7 @@ function PlayOffSeries({
   onPlayAgain,
   onClose,
   onFirstPick,
+  friendHits,
 }: PlayOffSeriesProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null);
@@ -263,11 +267,16 @@ function PlayOffSeries({
                 <ScorePanel
                   score={score}
                   outOf={seriesList.reduce((sum, s) => sum + pointsOf(s), 0)}
+                  friendScore={friendHits == null ? undefined : friendHits * pointsOf(seriesList[0])}
                   onPlayAgain={onPlayAgain}
                   onClose={onClose}
                   onShare={() => share(roundsShareText({
                     game: "series-winner",
                     marks: ended.map((r) => (r.pick === r.winner ? "hit" : "miss")),
+                    round: friendRoundQuery({
+                      ids: ended.map((r) => r.matchId),
+                      hits: ended.filter((r) => r.pick === r.winner).length,
+                    }),
                   }))}
                   shareLabel={shareLabel}
                 />

@@ -1,6 +1,7 @@
 import { BACKEND_URL } from "../configurations/backend";
 import type { User } from "../store/userSlice";
 import { isAccessTokenExpired, isSessionUser } from "./session";
+import { skipsRecording } from "./uncounted";
 import { banFromResponse, isBanPayload, reportBan } from "./ban";
 
 // Token-refresh queue: many requests can 401 at once, but only one refresh should
@@ -205,6 +206,11 @@ export async function refreshSession(): Promise<RefreshResult> {
 
 export async function apiFetch(url: string, options: RequestInit = {}) {
   const usedToken = getAccessToken();
+
+  // A logged-out game on the owner's own browser is not recorded (utils/uncounted.ts): answered as the server would.
+  if (skipsRecording(url, !!usedToken || !!getRefreshToken(), globalThis.location?.hostname ?? "")) {
+    return Response.json({ ok: true, awarded: 0, points: 0, rank: null, rank_up: null, logged: 0 });
+  }
 
   // Detect if body is FormData
   const isFormData = options.body instanceof FormData;

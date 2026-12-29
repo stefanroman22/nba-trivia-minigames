@@ -16,6 +16,7 @@ import { Avatar, Button, CourtLoader, Field, Select } from "../ui";
 import Modal from "../ui/Modal";
 import AutoHeight from "../motion/AutoHeight";
 import SwapText from "../motion/SwapText";
+import { isBrowserUncounted, setBrowserUncounted } from "../../utils/uncounted";
 import { friendPhotoUrl } from "../../hooks/useFriends";
 import { games as gameCatalog } from "../../utils/GameUtils";
 import { ListBars, TimeBars } from "./UsersCharts";
@@ -71,7 +72,7 @@ const FILTERS = [
   { value: "admins", label: "Admins" },
 ];
 
-const MODE_LABEL: Record<string, string> = { single: "Solo", match: "Online 1v1", friend: "Friend room" };
+const MODE_LABEL: Record<string, string> = { single: "Solo", match: "Online 1v1", friend: "Friend room", challenge: "Friend's round" };
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
@@ -639,6 +640,7 @@ export default function UsersTab() {
   const [listLoading, setListLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [uncounted, setUncounted] = useState(isBrowserUncounted);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -777,6 +779,22 @@ export default function UsersTab() {
           <span className="admin-muted au-tracked">
             <SwapText>{o?.time.tracked_since ? `Time on site tracked since ${fmtDate(o.time.tracked_since)}` : " "}</SwapText>
           </span>
+        </div>
+        <div className="au-uncounted">
+          <span className="admin-muted">
+            Admin accounts are left out of these numbers. Games you play logged out on this browser:
+          </span>
+          <button
+            type="button"
+            className={`fb-pill${uncounted ? " is-active" : ""}`}
+            aria-pressed={uncounted}
+            onClick={() => {
+              setBrowserUncounted(!uncounted);
+              setUncounted(!uncounted);
+            }}
+          >
+            <SwapText reserveWidth={["Not counted", "Counted"]}>{uncounted ? "Not counted" : "Counted"}</SwapText>
+          </button>
         </div>
       </div>
 

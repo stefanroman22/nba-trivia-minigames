@@ -3,7 +3,10 @@
 import { STATUS } from "../../lib/team-config.mjs";
 import { allItems, allTickets, readLog, str, wasDropped } from "../../lib/board-model.mjs";
 
-/** The cursor and the last rules filed: { cursor: ISO, rules: [{ at, rule, file, ticket }] } */
+/** The cursor, the last rules filed and the rules he dropped:
+ *  { cursor: ISO, rules: [{ at, rule, file, ticket, ref }], drops: [{ ref, rule, file, at, note, ticket }] }.
+ *  `ref` is the answer's ref; a drop's `ticket` is the rules ticket that removes it, "none" when the rule was in no
+ *  doc, null while pending. */
 export const FEEDBACK_PATH = "inbox/feedback.json";
 /** Where reading starts. Earlier answers are not read: six rules from 2026-12-22 were put in OWNER_PROFILE.md by hand. */
 const FIRST_CURSOR = "2026-12-23T00:00:00.000Z";
@@ -19,23 +22,25 @@ const TARGETS = [
   /^\.claude\/skills\/(marketing|seo|seo-indexing|seo-onpage|seo-research)\/SKILL\.md$/,
   /^\.claude\/agents\/(marketing-[a-z-]+|seo|browser-qa|ui-check-[a-z-]+|logic-check-triage)\.md$/,
 ];
-const CONFIDENCE = ["high", "medium", "low"];
+export const CONFIDENCE = ["high", "medium", "low"];
+/** The marker insertRule ends a rule's line with: `(owner, <date>, <id>)`. */
+export const RULE_MARK_RX = /\(owner, \d{4}-\d{2}-\d{2}, [a-z0-9][a-z0-9-]*\)\s*$/;
 const EMAIL_RX = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
 const MONEY_RX = /[$€£]\s?\d|\b(?:eur|usd|gbp)\s?\d|\b\d[\d.,]*\s?k?\s?(?:[$€£]|(?:eur|euros?|usd|dollars?|gbp|pounds?)\b)/i;
 
 export function readFeedback(files) {
   const f = files[FEEDBACK_PATH] === undefined ? {} : JSON.parse(str(files[FEEDBACK_PATH]));
-  return { cursor: f.cursor || FIRST_CURSOR, rules: f.rules || [] };
+  return { cursor: f.cursor || FIRST_CURSOR, rules: f.rules || [], drops: f.drops || [] };
 }
 
-/** His answers later than the cursor, oldest first. Only `note` is his words; `title` and `why` are context. */
-export function unreadAnswers(files) {
-  const { cursor } = readFeedback(files);
+/** Every answer he gave, oldest first. Only `note` is his words; `title` and `why` are context. A line that drops a
+ *  rule (`decide --drop-rule`) is not an answer to read rules from. */
+export function allAnswers(files) {
   const items = allItems(files);
   const out = [];
   for (const { meta } of allTickets(files, { archived: true })) {
     for (const l of readLog(files, meta.id)) {
-      if (l.kind !== "decision" || l.by !== "owner") continue;
+      if (l.kind !== "decision" || l.by !== "owner" || l.dropRule) continue;
       const why = items.find((i) => i.ticket === meta.id && i.answer?.at === l.at)?.why || "";
       out.push({ ref: `${meta.id}@${l.at}`, at: l.at, title: meta.title, why, decision: l.decision, note: str(l.note).trim() });
     }
@@ -43,7 +48,13 @@ export function unreadAnswers(files) {
   for (const i of items) {
     if (!i.ticket && i.answer?.by === "owner") out.push({ ref: i.id, at: i.answer.at, title: i.title, why: i.why || "", decision: i.answer.decision, note: str(i.answer.note).trim() });
   }
-  return out.filter((a) => a.note && a.at > cursor).sort((a, b) => a.at.localeCompare(b.at) || a.ref.localeCompare(b.ref));
+  return out.sort((a, b) => a.at.localeCompare(b.at) || a.ref.localeCompare(b.ref));
+}
+
+/** His answers with words, later than the cursor, oldest first. */
+export function unreadAnswers(files) {
+  const { cursor } = readFeedback(files);
+  return allAnswers(files).filter((a) => a.note && a.at > cursor);
 }
 
 /** The id of a feedback ticket that has not shipped yet, or null. One an agent parked in Backlog still waits (its
@@ -55,19 +66,24 @@ export function waitingTicket(files) {
   return t ? t.meta.id : null;
 }
 
+/** Is this a file a rule may be written to? */
+export const isTarget = (file) => TARGETS.some((re) => re.test(String(file)));
+
 /** Why a rule may not be written, or null. r: { rule, file, confidence, replaces? } */
 export function ruleProblem(r) {
   if (typeof r.rule !== "string" || !r.rule.trim()) return "the rule must be text, or null for an answer that is not a rule";
   if (/[\r\n]/.test(r.rule)) return "the rule must be one line";
   if (EMAIL_RX.test(r.rule)) return "the rule holds an email address (the repository is public)";
   if (MONEY_RX.test(r.rule)) return "the rule holds a money figure (the repository is public)";
-  if (!TARGETS.some((re) => re.test(String(r.file)))) return `${r.file} is not a file this step may write`;
+  if (!isTarget(r.file)) return `${r.file} is not a file this step may write`;
   if (!CONFIDENCE.includes(r.confidence)) return `confidence must be one of: ${CONFIDENCE.join(", ")}`;
   if (r.replaces !== undefined && r.replaces !== null && !norm(r.replaces)) return "replaces must be text from the entry it replaces";
   return null;
 }
 
 const norm = (s) => String(s).replace(/\s+/g, " ").trim();
+/** The same rule in the same file, whatever its spacing: how a dropped rule is known when it comes back. */
+export const sameRule = (a, b) => a.file === b.file && norm(a.rule) === norm(b.rule);
 const indentOf = (line) => /^\s*/.exec(line)[0].length;
 
 /** Line ranges [start, end) of every list item, continuation lines and nested items included. */
@@ -176,4 +192,33 @@ export function insertRule(text, r) {
     }
   }
   return lines.join(eol).replace(/\s+$/, "") + eol;
+}
+
+/** Every entry of a doc as one line each: its list items, or in the game doc the headings of its numbered rules. */
+export function entriesOf(text, file) {
+  const lines = splitLines(text);
+  if (file === GAME_DOC) return lines.filter((l) => /^### RULE \d/.test(l)).map((l) => norm(l.replace(/^###\s+/, "")));
+  return bullets(lines).map(([a, b]) => norm(lines.slice(a, b).join(" ")));
+}
+
+/**
+ * A doc's text without the entry insertRule wrote for `r` (a rule he dropped). No such entry, or more than one: the
+ * text unchanged. The game doc's later rules keep their numbers.
+ * @param {string} text  @param {{ rule: string, file: string, confidence: string, date: string, id: string }} r
+ */
+export function removeRule(text, r) {
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const lines = splitLines(text);
+  const rule = wording(r);
+  const from = `(owner, ${r.date}, ${r.id})`;
+  const hits = lines.flatMap((line, i) => {
+    if (r.file !== GAME_DOC) return line.trimEnd().endsWith(`] ${rule} ${from}`) ? [[i, i + 1]] : [];
+    // the heading, the blank line, its dated bullet and one blank line after it
+    const head = GAME_RULE_RX.test(line) && line.endsWith(` — ${rule}`)
+      && lines[i + 1] === "" && lines[i + 2] === `- **${r.date}** [${r.confidence}] ${from}`;
+    return head ? [[i, lines[i + 3] === "" ? i + 4 : i + 3]] : [];
+  });
+  if (hits.length !== 1) return text;
+  const [a, b] = hits[0];
+  return [...lines.slice(0, a), ...lines.slice(b)].join(eol).replace(/\s+$/, "") + eol;
 }

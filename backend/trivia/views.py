@@ -1,5 +1,4 @@
 import csv
-import hmac
 import logging
 import os
 import json
@@ -7,7 +6,6 @@ import random
 from contextlib import nullcontext
 from django.conf import settings
 from django.db import transaction
-from django.db.models.functions import Length
 from django.http import JsonResponse
 from rest_framework.decorators import api_view, authentication_classes, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -19,13 +17,13 @@ from trivia.models import (
     GameSession,
     GuessLog,
     Mvp,
-    Player,
     PlayoffSeries,
     QuestionReport,
     SeenQuestion,
     StartingFiveGame,
     Team,
 )
+from backend.relay_key import is_relay
 from backend.throttles import (
     FeedbackRateThrottle,
     GuessLogRateThrottle,
@@ -45,7 +43,6 @@ from trivia.data_pipeline.starting_five import (
 from trivia.utils.fan_favorites import load_seed as load_fan_favorites_seed
 from trivia.utils.logo_utils import logo
 from trivia.games import HIDDEN_GAMES
-from trivia.utils.text_utils import wordle_word
 from trivia import wordle_daily
 from trivia import awarding
 
@@ -93,7 +90,7 @@ def _playoff_row(s):
 
 
 def get_random_playoff_series(request):
-    qs = list(PlayoffSeries.objects.order_by('?')[:5])
+    qs = list(PlayoffSeries.real_series().order_by('?')[:5])
     if qs:
         return JsonResponse({'series': [_playoff_row(s) for s in qs]})
     # Fallback: bundled JSON (already in the team_a/team_b shape).
@@ -192,15 +189,10 @@ def get_starting_five(request):
 
 def get_wordle(request):
     try:
-        # Sample a few random 5-letter surnames; return the first that cleans to
-        # exactly five ASCII letters (accents stripped, e.g. Jokić -> Jokic).
-        for ln in (
-            Player.objects.annotate(ln=Length('last_name')).filter(ln=5)
-            .order_by('?').values_list('last_name', flat=True)[:20]
-        ):
-            w = wordle_word(ln)
-            if w:
-                return JsonResponse({'series': [w]}, status=200)
+        # The same words the daily game draws from.
+        words = wordle_daily.candidate_words()
+        if words:
+            return JsonResponse({'series': [random.choice(words)]}, status=200)
         return JsonResponse({'error': 'no wordle words available'}, status=500)
     except Exception:
         logger.exception("get_wordle failed")
@@ -261,6 +253,18 @@ def wordle_daily_play(request):
 
     wordle_daily.record_play(user, device_id, day, 'wordle')
     return JsonResponse({'series': [daily_word.word], 'day': day.isoformat(), 'next_reset_at': next_reset})
+
+
+@api_view(["POST"])
+@authentication_classes([])  # a lookup in a committed file: nothing is stored or read about the player
+@permission_classes([AllowAny])
+def wordle_clue(request):
+    """Body { word, guesses }: the clue after three misses, the player's name once the game is over
+    (trivia.wordle_daily.clue_for). Solo and online alike: online each player asks for his own board."""
+    data = request.data if isinstance(request.data, dict) else {}
+    guesses = data.get("guesses")
+    guesses = [str(g).upper() for g in guesses[:wordle_daily.MAX_GUESSES]] if isinstance(guesses, list) else []
+    return JsonResponse(wordle_daily.clue_for(str(data.get("word") or "").upper(), guesses))
 
 
 @api_view(["GET"])
@@ -413,13 +417,16 @@ def log_session(request):
 
     A game with levels may send `difficulty` (easy | medium | hard); it is stored on the GameSession
     (awarding.normalise_difficulty), anything else as "", and it never changes the points.
+
+    Mode `challenge` is a round opened from a friend's shared result (src/utils/friendRound.ts). It can be
+    replayed knowing the answers, so it is logged and never credited.
     """
     body = request.data or {}
     game = str(body.get('game', ''))[:40]
     if not game:
         return JsonResponse({'error': 'game is required'}, status=400)
     mode = str(body.get('mode', 'single'))
-    mode = mode if mode in ('single', 'match', 'friend') else 'single'
+    mode = mode if mode in ('single', 'match', 'friend', 'challenge') else 'single'
     difficulty = awarding.normalise_difficulty(body.get('difficulty'))
     credited = game in _CREDITED_GAMES
     # Clamped to the game's own ceiling (awarding.GAME_MAX_POINTS), so a forged submission is worth at
@@ -433,7 +440,7 @@ def log_session(request):
     user = request.user if request.user.is_authenticated else None
 
     # Online results are credited by the relay (multiplayer_result), never by the browser (AUTH-7),
-    # and guests have no account to credit: both are logged and awarded nothing.
+    # guests have no account to credit, and a friend's round pays nothing: all are logged and awarded nothing.
     # An unknown or hidden game id is not a play a browser can have finished, so it is logged with
     # score 0 and credited nothing.
     if user is None or mode != 'single' or not credited:
@@ -542,9 +549,7 @@ def multiplayer_result(request):
     The payload may carry a top-level `difficulty` (easy | medium | hard) for the board's level; it is
     normalised like log_session's and stored on each row, "" when absent (the relay sends none yet).
     """
-    secret = settings.MULTIPLAYER_SHARED_SECRET
-    given = request.headers.get('X-Relay-Key', '')
-    if not secret or not hmac.compare_digest(given.encode(), secret.encode()):
+    if not is_relay(request):
         return JsonResponse({'error': 'forbidden'}, status=403)
     body = request.data or {}
     game = str(body.get('game', ''))[:40]

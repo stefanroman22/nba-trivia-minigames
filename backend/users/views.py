@@ -13,6 +13,7 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.parsers import JSONParser, MultiPartParser, FormParser
+from backend.relay_key import is_relay
 from backend.throttles import (
     AccountDataRateThrottle,
     LeaderboardRateThrottle,
@@ -591,6 +592,9 @@ def check_name(request):
 
     Instant feedback for the signup and profile forms. Never strikes, never logs, and never names
     the matched term — the word lists stay on the server.
+
+    The multiplayer relay asks it too, for the name a guest picked. Guests have no player id beside
+    their name, so with the relay's key a name an account already has is refused as well.
     """
     if not isinstance(request.data, dict):
         return Response({"ok": False, "error": USERNAME_RULES}, status=status.HTTP_400_BAD_REQUEST)
@@ -600,6 +604,8 @@ def check_name(request):
     verdict = check_username(username)
     if verdict.tier != "ok":
         return Response({"ok": False, "error": message_for(verdict)})
+    if is_relay(request) and _username_taken(username):
+        return Response({"ok": False, "error": "That name belongs to a player. Please choose another."})
     return Response({"ok": True})
 
 

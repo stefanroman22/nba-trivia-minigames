@@ -20,10 +20,10 @@ class ClassicFallbackTests(TestCase):
         self.assertEqual(res.status_code, 500)
         self.assertEqual(res.json(), {"error": "No team data available."})
 
-    def test_wordle_empty_store_is_json_error(self):
+    def test_wordle_needs_no_store(self):
         res = self.client.get(reverse("wordle"))
-        self.assertEqual(res.status_code, 500)
-        self.assertEqual(res.json(), {"error": "no wordle words available"})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(len(res.json()["series"]), 1)
 
     def test_all_players_fall_back_to_curated_dataset(self):
         res = self.client.get(reverse("all-players"))

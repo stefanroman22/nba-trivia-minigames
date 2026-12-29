@@ -1,0 +1,390 @@
+// End to end: 1v1 in any game, Guest9917, levels and series, on a real relay with a fake Django and question store.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const http = require("node:http");
+const path = require("node:path");
+const { spawn } = require("node:child_process");
+const { io } = require(path.join(__dirname, "..", "..", "node_modules", "socket.io-client"));
+const { seriesDifficulty } = require("../src/seriesDifficulty");
+
+const SERIES = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "backend/trivia/data/playoff.json"), "utf8"));
+// Dealt in turn, a third of every level: six rounds of five always hold five of the level asked for.
+const BY_LEVEL = ["easy", "medium", "hard"].map((l) => SERIES.filter((r) => seriesDifficulty(r) === l));
+let dealtSeries = 0;
+const nextSeries = () => { const i = dealtSeries++; const of = BY_LEVEL[i % 3]; return of[Math.floor(i / 3) % of.length]; };
+const PEOPLE = { // token -> account
+  rook: { id: "ROOK22", username: "Rook", points: 10, rank: "Rookie" },
+  mvp: { id: "MVPX22", username: "Mvp", points: 9000, rank: "MVP" },
+  star: { id: "STAR22", username: "Star", points: 8000, rank: "All-NBA" },
+};
+const token = (name) => name.padEnd(40, "x");
+const NAMES = Array.from({ length: 40 }, (_, i) => ({ id: i + 1, full_name: `Player ${String.fromCharCode(65 + (i % 26))}${i}`, aliases: [], birth_year: 1980, draft: null }));
+const credits = [];
+let backend, backendPort, relay, offRelay, brokenGame = null;
+const sockets = [];
+
+const freePort = () => new Promise((resolve) => { const s = http.createServer().listen(0, () => { const p = s.address().port; s.close(() => resolve(p)); }); });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function questions(url) {
+  const base = `http://127.0.0.1:${backendPort}/questions`;
+  if (url === "/questions/manifest.json") {
+    return { schema: 1, version: "t", names: `${base}/names.json`, games: Object.fromEntries(["tictactoe", "career-path", "who-are-ya", "contexto"].map((g) => [g, { index: `${base}/${g}/index.json` }])) };
+  }
+  if (url === "/questions/names.json") return NAMES;
+  const [, , game, file] = url.split("/");
+  if (game === brokenGame) return null;
+  if (file === "index.json") return { items: game === "tictactoe" ? [["e1", "easy"], ["h1", "hard"]] : Array.from({ length: 12 }, (_, i) => [`q${i}`]) };
+  if (game === "tictactoe") {
+    const c = (label) => ({ type: "team", value: label, label });
+    return { qid: file, rows: ["A", "B", "C"].map(c), cols: [c(file === "h1.json" ? "hard" : "easy"), c("E"), c("F")], valid: Array(9).fill(NAMES.map((n) => n.id)) };
+  }
+  return { qid: "q1", teams: [1, 2, 3, 4] };
+}
+
+async function startRelay(env = {}) {
+  const port = await freePort();
+  const proc = spawn(process.execPath, [path.join(__dirname, "..", "src", "index.js")], {
+    env: {
+      ...process.env, PORT: String(port), API_BASE_URL: `http://127.0.0.1:${backendPort}`, CORS_ORIGINS: "http://localhost:5173",
+      DATA_PUBLIC_BASE: "", QUESTIONS_PUBLIC_BASE: `http://127.0.0.1:${backendPort}`, MULTIPLAYER_SHARED_SECRET: "relay-key",
+      GRACE_MS: "600", MIN_FINISH_SCALE: "0", STANDIN: "on", STANDIN_WAIT_MS: "150", STANDIN_SPEED: "40", SERIES_HOLD_MS: "150", LEVEL_PICK_MS: "500", ...env,
+    },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  await new Promise((resolve, reject) => {
+    proc.stdout.on("data", (d) => String(d).includes("Multiplayer server on") && resolve());
+    proc.once("exit", () => reject(new Error("server exited early")));
+  });
+  return { port, proc };
+}
+
+test.before(async () => {
+  backend = http.createServer(async (req, res) => {
+    let raw = "";
+    for await (const c of req) raw += c;
+    const send = (body, status = 200) => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify(body)); };
+    if (req.url.startsWith("/questions/")) { const q = questions(req.url); return send(q ?? {}, q ? 200 : 404); }
+    if (req.url === "/api/check-name/") return send({ ok: true });
+    if (req.url === "/trivia/multiplayer-result/") { credits.push(JSON.parse(raw)); return send({ ok: true, results: [] }); }
+    if (req.url === "/trivia/playoff-series/") return send({ series: Array.from({ length: 5 }, nextSeries) });
+    if (req.url.startsWith("/trivia/")) return send({ series: [{ answers: Array(8).fill({}) }, {}, {}, {}, {}] });
+    const who = Object.keys(PEOPLE).find((n) => req.headers.authorization === `Bearer ${token(n)}`);
+    return send(who ? { user: PEOPLE[who] } : {}, who ? 200 : 401);
+  });
+  await new Promise((r) => backend.listen(0, r));
+  backendPort = backend.address().port;
+  [relay, offRelay] = await Promise.all([startRelay(), startRelay({ STANDIN: "off" })]);
+});
+test.after(() => { sockets.forEach((s) => s.close()); relay?.proc.kill(); offRelay?.proc.kill(); backend?.close(); });
+
+let made = 0;
+const next = (s, event, ms = 5000) => new Promise((resolve, reject) => {
+  const t = setTimeout(() => reject(new Error(`timed out waiting for ${event}`)), ms);
+  s.once(event, (d) => { clearTimeout(t); resolve(d); });
+});
+/** A connected visitor, or the account `who`. `caps: null` = a page from before series. */
+async function player({ who, port = relay.port, caps = ["series"], address = `10.1.0.${++made}` } = {}) {
+  const s = io(`http://127.0.0.1:${port}`, { transports: ["websocket"], reconnection: false, forceNew: true, extraHeaders: { "x-forwarded-for": address } });
+  sockets.push(s);
+  s.info = next(s, "relayInfo");
+  await next(s, "connect");
+  if (who) { s.emit("identify", { token: token(who), caps }); await wait(120); return s; }
+  const known = next(s, "identified");
+  s.emit("identify", { guest: { key: (++made).toString(16).padStart(64, "b"), name: `Guest${1000 + made}` }, caps });
+  s.me = await known;
+  return s;
+}
+/** Two searches that find each other. */
+async function pair(a, b, askA, askB = askA) {
+  const found = [next(a, "matchFound"), next(b, "matchFound")];
+  a.emit("findMatch", askA);
+  await next(a, "searching");
+  b.emit("findMatch", askB);
+  return Promise.all(found);
+}
+/** Plays whatever this player is dealt until told to stop: a fixed score, or legal Tic-Tac-Toe moves. */
+function autoplay(s, code, score) {
+  let used = 0;
+  s.on("roundData", () => s.emit("submitScore", { code, score, elapsedMs: 9000 }));
+  s.on("turnState", ({ state }) => {
+    const me = s.me?.id ?? s.uid;
+    if (state.turnUid !== me || state.winnerUid || state.draw) return;
+    const cell = state.board.findIndex((c) => !c);
+    const free = NAMES.filter((n) => !state.board.some((c) => c?.playerId === n.id));
+    s.emit("turnAction", { code, action: { type: "claim", cell, playerName: free[used++ % free.length].full_name } });
+  });
+}
+
+test("nobody waiting: Guest9917 takes the seat at once, plays, and says yes to another game", async () => {
+  const a = await player();
+  assert.deepEqual((await a.info).features, ["anyGame", "level", "series"]);
+  const at = Date.now();
+  const found = next(a, "matchFound");
+  a.emit("findMatch", { game: { id: "name-logo" } });
+  const m = await found;
+  assert.ok(Date.now() - at < 1500);
+  assert.deepEqual([m.opponent.username, m.opponent.guest, m.game.id, m.role], ["Guest9917", true, "name-logo", "host"]);
+  assert.ok(!JSON.stringify(m).match(/stand-?in|bot/i), "the match says who it is");
+  await next(a, "roundData");
+  const result = next(a, "matchResult");
+  a.emit("submitScore", { code: m.code, score: 50, elapsedMs: 1 });
+  const r = await result;
+  assert.equal(r.outcome, "win"); // 50 is the most the game pays and the stand-in is never faster
+  assert.ok([0, 10, 20, 30, 40, 50].includes(r.opponentScore));
+  assert.equal(r.standings.length, 2);
+  const again = next(a, "matchRestart");
+  a.emit("proposeAgain", { code: m.code });
+  assert.equal((await again).game.id, "name-logo");
+  a.emit("leaveMatch", { code: m.code });
+  await wait(100);
+  assert.equal(credits.length, 0, "a match between a guest and the stand-in was credited");
+});
+
+test("the stand-in finishes by itself, and its seat is gone after the match", async () => {
+  const a = await player();
+  const found = next(a, "matchFound");
+  a.emit("findMatch", { game: { id: "guess-mvps" } });
+  const { code } = await found;
+  await next(a, "opponentFinished");
+  a.emit("leaveMatch", { code });
+  await wait(100);
+  const health = await (await fetch(`http://127.0.0.1:${relay.port}/health`)).json();
+  assert.equal(health.players, health.sockets);
+});
+
+test("an account is credited against the stand-in, the stand-in never is", async () => {
+  const a = await player({ who: "rook" });
+  const found = next(a, "matchFound");
+  a.emit("findMatch", { game: { id: "guess-mvps" } });
+  const { code } = await found;
+  await next(a, "roundData");
+  const result = next(a, "matchResult");
+  a.emit("submitScore", { code, score: 60, elapsedMs: 9000 });
+  await result;
+  await wait(150);
+  assert.deepEqual(credits.at(-1).results.map((r) => [r.public_id, r.score]), [["ROOK22", 60]]);
+  a.emit("leaveMatch", { code });
+});
+
+test("two people are paired at once, never with the stand-in", async () => {
+  const [a, b] = [await player(), await player()];
+  const at = Date.now();
+  const [fa, fb] = await pair(a, b, { game: { id: "name-logo" } });
+  assert.ok(Date.now() - at < 140, "slower than the stand-in's wait");
+  assert.deepEqual([fa.opponent.username, fb.opponent.username], [b.me.username, a.me.username]);
+  // A third person finds nobody free, so they get the stand-in too: it can sit in any number of matches.
+  const [c, d] = [await player(), await player()];
+  const found = [next(c, "matchFound"), next(d, "matchFound")];
+  c.emit("findMatch", { game: { id: "name-logo" } });
+  d.emit("findMatch", { game: { id: "guess-mvps" } });
+  const both = await Promise.all(found);
+  assert.deepEqual(both.map((m) => m.opponent.username), ["Guest9917", "Guest9917"]);
+  assert.notEqual(both[0].opponent.id, both[1].opponent.id);
+});
+
+test("Tic-Tac-Toe against the stand-in is played to a result", async () => {
+  const a = await player();
+  const found = next(a, "matchFound");
+  a.emit("findMatch", { game: { id: "tictactoe" } });
+  const { code } = await found;
+  let turns = 0;
+  a.on("turnState", () => turns++);
+  // Only every other turn is used, so the stand-in gets to play.
+  let mine = 0;
+  a.on("turnState", ({ state }) => {
+    if (state.turnUid !== a.me.id || state.winnerUid || state.draw) return;
+    const cell = state.board.map((c, i) => (c ? -1 : i)).filter((i) => i >= 0).at(-1);
+    const free = NAMES.find((n) => !state.board.some((c) => c?.playerId === n.id) && n.id > 20);
+    if (cell !== undefined) a.emit("turnAction", { code, action: { type: "claim", cell, playerName: free.full_name } });
+    mine++;
+  });
+  const r = await next(a, "matchResult", 15000);
+  assert.ok([300, 180, 45].includes(r.yourScore) && mine > 1 && turns > 3);
+});
+
+test("switched off, or past its limit, the search just goes on", async () => {
+  const off = await player({ port: offRelay.port });
+  off.emit("findMatch", { game: { id: "name-logo" } });
+  await assert.rejects(next(off, "matchFound", 500));
+  off.emit("cancelFind");
+  const a = await player();
+  for (let i = 0; i < 9; i++) {
+    const found = next(a, "matchFound", 500);
+    a.emit("findMatch", { game: { id: "name-logo" } });
+    if (i === 8) { await assert.rejects(found); a.emit("cancelFind"); break; }
+    a.emit("leaveMatch", { code: (await found).code });
+  }
+});
+
+test("any game: paired with someone who wants a certain game, in that game", async () => {
+  const [a, b] = [await player(), await player()];
+  const [fa] = await pair(a, b, { any: true }, { game: { id: "starting-five" } });
+  assert.equal(fa.game.id, "starting-five");
+});
+
+test("any game: the closest rank first, otherwise whoever is there; a random game on easy", async () => {
+  const [rook, star, mvp] = [await player({ who: "rook", port: offRelay.port }), await player({ who: "star", port: offRelay.port }), await player({ who: "mvp", port: offRelay.port })];
+  const found = next(mvp, "matchFound");
+  rook.emit("findMatch", { game: { id: "name-logo" } });
+  await next(rook, "searching");
+  star.emit("findMatch", { game: { id: "guess-mvps" } });
+  await next(star, "searching");
+  mvp.emit("findMatch", { any: true });
+  const m = await found;
+  assert.deepEqual([m.opponent.username, m.game.id], ["Star", "guess-mvps"]);
+  const g = await player({ port: offRelay.port });
+  const late = next(g, "matchFound");
+  g.emit("findMatch", { any: true }); // far from Rook's... still better than nobody
+  assert.equal((await late).opponent.username, "Rook");
+  let level;
+  for (let i = 0; i < 6; i++) {
+    const [x, y] = [await player({ port: offRelay.port }), await player({ port: offRelay.port })];
+    const [fx] = await pair(x, y, { any: true });
+    assert.ok(!["wordle", "career-path", "who-are-ya", "contexto"].includes(fx.game.id), "a newcomer's first game");
+    assert.equal(fx.level, ["series-winner", "tictactoe"].includes(fx.game.id) ? "easy" : null);
+    level ??= fx.level;
+    x.close(); y.close();
+  }
+});
+
+test("whoever asked for the game sets its level for a few seconds, and that is what is dealt", async () => {
+  const [a, b] = [await player(), await player()];
+  const [{ code, level }] = await pair(a, b, { game: { id: "series-winner" } });
+  assert.equal(level, null); // a game that was asked for keeps its usual mix
+  await next(a, "roundData");
+  const restarts = [next(a, "matchRestart"), next(b, "matchRestart")];
+  const dealt = next(a, "roundData");
+  b.once("proposalReceived", () => b.emit("respondProposal", { code, accept: true }));
+  a.emit("proposeAgain", { code });
+  const [ra, rb] = await Promise.all(restarts);
+  assert.deepEqual([ra.level, ra.levelPick.mine, ra.levelPick.mix, rb.levelPick.mine], [null, true, true, false]);
+  assert.ok(ra.levelPick.inMs > 0 && ra.levelPick.inMs <= 500);
+  const refused = next(b, "levelChanged");
+  b.emit("setLevel", { code, level: "easy" }); // not theirs to set
+  assert.equal((await refused).level, null);
+  const seen = next(b, "levelChanged");
+  a.emit("setLevel", { code, level: "hard" });
+  assert.equal((await seen).level, "hard");
+  const round = await dealt;
+  assert.equal(round.level, "hard");
+  assert.equal(round.gameData.filter((r) => seriesDifficulty(r) === "hard").length, 5);
+  const late = next(a, "levelChanged");
+  a.emit("setLevel", { code, level: "easy" });
+  assert.equal((await late).level, "hard");
+  // Again: the level stays what it was, and the mix is no longer offered.
+  await wait(3000); // a room restarts at most every 3 s
+  const again = next(a, "matchRestart");
+  b.once("proposalReceived", () => b.emit("respondProposal", { code, accept: true }));
+  a.emit("proposeAgain", { code });
+  const r = await again;
+  assert.deepEqual([r.level, r.levelPick.mix], ["hard", false]);
+  // Leaving while the level is open: no round comes and nothing of the last one is settled again.
+  a.on("roundData", () => assert.fail("dealt after leaving"));
+  const left = next(b, "opponentLeft");
+  a.emit("leaveMatch", { code });
+  await left;
+  await wait(600);
+});
+
+test("a game without levels starts at once", async () => {
+  const [a, b] = [await player(), await player()];
+  const [{ code }] = await pair(a, b, { game: { id: "name-logo" } });
+  await next(a, "roundData");
+  const restart = next(a, "matchRestart");
+  b.once("proposalReceived", () => b.emit("respondProposal", { code, accept: true }));
+  a.emit("proposeAgain", { code });
+  assert.equal((await restart).levelPick, null);
+  await next(a, "roundData", 300);
+});
+
+test("a guest can take another name once a game or a series is over, not during it", async () => {
+  const keys = ["e", "f"].map((c) => c.repeat(64));
+  const [a, b] = [await player({ port: offRelay.port }), await player({ port: offRelay.port })];
+  const known = async (s, i, name) => { const d = next(s, "identified"); s.emit("identify", { guest: { key: keys[i], name }, caps: ["series"] }); return d; };
+  await known(a, 0, "Before1"); await known(b, 1, "Other1");
+  const [{ code }] = await pair(a, b, { game: { id: "name-logo" } });
+  await next(a, "roundData");
+  assert.match((await known(a, 0, "During1")).nameError, /once the game is over/);
+  const play = async () => { const r = next(a, "matchResult"); a.emit("submitScore", { code, score: 50, elapsedMs: 9000 }); b.emit("submitScore", { code, score: 20, elapsedMs: 9000 }); return r; };
+  await play();
+  const seen = next(b, "opponentRenamed");
+  const now = await known(a, 0, "After1");
+  assert.deepEqual([now.username, now.nameError ?? null], ["After1", null]);
+  assert.deepEqual(await seen, { id: now.id, username: "After1" });
+  // Between two games of a series the name stays; after the last one it is free again.
+  b.once("proposalReceived", () => b.emit("respondProposal", { code, accept: true }));
+  let last;
+  a.on("matchResult", (d) => { last = d.series; });
+  const first = next(a, "matchResult");
+  autoplay(a, code, 50); autoplay(b, code, 20);
+  a.me = now; b.me = await known(b, 1, "Other1");
+  a.emit("proposeSeries", { code, games: 3, level: "easy" });
+  await first;
+  assert.match((await known(a, 0, "Between1")).nameError, /once the game is over/);
+  for (let i = 0; i < 150 && !last?.done; i++) await wait(100);
+  assert.equal((await known(a, 0, "Done1")).username, "Done1");
+});
+
+test("an older page is not sent what it can't show", async () => {
+  const [a, old] = [await player(), await player({ caps: null })];
+  const [{ code }] = await pair(a, old, { game: { id: "name-logo" } });
+  old.on("proposalReceived", () => assert.fail("it was sent"));
+  const no = next(a, "matchError");
+  a.emit("proposeSeries", { code, games: 3, level: "easy" });
+  assert.match((await no).message, /out of date/);
+});
+
+for (const [opponent, games] of [["a person", 10], ["the stand-in", 5]]) {
+  test(`a series of ${games} against ${opponent}: standings after every game, the next one by itself, one winner`, async () => {
+    const a = await player();
+    const b = opponent === "a person" ? await player() : null;
+    const found = next(a, "matchFound");
+    let code;
+    if (b) [{ code }] = await pair(a, b, { game: { id: "name-logo" } });
+    else { a.emit("findMatch", { game: { id: "name-logo" } }); ({ code } = await found); }
+    await next(a, "roundData");
+    if (b) b.on("proposalReceived", () => b.emit("respondProposal", { code, accept: true }));
+    const played = [];
+    const restarts = [];
+    a.on("matchRestart", (d) => restarts.push(d));
+    a.on("matchResult", (d) => played.push(d));
+    autoplay(a, code, 50);
+    if (b) autoplay(b, code, 20);
+    a.emit("proposeSeries", { code, games, level: "random" });
+    for (let i = 0; i < 600 && !played.at(-1)?.series?.done; i++) await wait(100);
+    assert.equal(played.length, games);
+    const ids = played[0].series.games.map((g) => g.id);
+    assert.equal(new Set(ids).size, games);
+    assert.deepEqual(restarts.map((r) => r.game.id), ids);
+    played.forEach((p, i) => {
+      assert.equal(p.series.games.filter((g) => g.result).length, i + 1);
+      assert.equal(p.series.nextInMs === null, i === games - 1);
+    });
+    const end = played.at(-1).series;
+    assert.equal(end.you.points, end.games.reduce((n, g) => n + g.result.you, 0));
+    assert.ok(["win", "loss", "tie"].includes(end.outcome));
+    if (b) assert.equal(end.outcome, "win");
+  });
+}
+
+test("a series: requests wait until it is over, a broken game is replaced", async () => {
+  const [a, b] = [await player({ port: offRelay.port }), await player({ port: offRelay.port })]; // its questions are not cached yet
+  const [{ code }] = await pair(a, b, { game: { id: "name-logo" } });
+  await next(a, "roundData");
+  brokenGame = "career-path";
+  b.on("proposalReceived", () => b.emit("respondProposal", { code, accept: true }));
+  autoplay(a, code, 50);
+  autoplay(b, code, 20);
+  let last;
+  a.on("matchResult", (d) => { last = d.series; });
+  a.once("matchRestart", () => {
+    b.on("proposalPending", () => assert.fail("a request in the middle of a series"));
+    b.emit("proposeAgain", { code });
+  });
+  a.emit("proposeSeries", { code, games: 10, level: "easy" });
+  for (let i = 0; i < 200 && !last?.done; i++) await wait(100);
+  assert.ok(last.done && !last.games.some((g) => g.id === "career-path"), "the broken game stayed in the plan");
+  brokenGame = null;
+});

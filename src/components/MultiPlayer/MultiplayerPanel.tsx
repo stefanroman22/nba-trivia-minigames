@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { useSelector } from "react-redux";
 import { useModal, type MultiplayerInfoContext } from "../../context/ModalContext";
 import { useMultiplayer, type Notice } from "../../context/MultiplayerContext";
 import { Button } from "../ui";
@@ -8,9 +7,10 @@ import { fadeIn } from "../../motion/variants";
 import { GAME_IN_PROGRESS, LEAVE_MATCH_FIRST } from "../../constants/messages";
 import SwapText from "../motion/SwapText";
 import FriendPlay from "./FriendPlay";
+import { dropRoomInvite, readRoomInvite } from "../../utils/roomInvite";
+import { GuestNameField } from "./GuestName";
 import AutoHeight from "../motion/AutoHeight";
 import { useCardInView } from "./useInView";
-import type { RootState } from "../../store";
 import type { Game } from "../../types/types";
 
 const EASE = [0.22, 1, 0.36, 1] as [number, number, number, number];
@@ -35,12 +35,30 @@ export default function MultiplayerPanel({
   /** A solo run is being played: started, and not yet over (result screen or ended in place). */
   soloInProgress: boolean;
 }) {
-  const { isLoggedIn, user } = useSelector((state: RootState) => state.user);
   const { open } = useModal();
-  const { mp, findMatch, leaveMatch } = useMultiplayer();
+  const { mp, self, guest, guestNameProblem, guestRefused, findMatch, findAnyMatch, joinFriendRoom, leaveMatch } = useMultiplayer();
   const [friendMode, setFriendMode] = useState(false);
   const [friendEntering, setFriendEntering] = useState(false);
   const onFriendMode = useCallback((m: "menu" | "enter") => setFriendEntering(m === "enter"), []);
+
+  // Opened from an invite link: the code entry shows with the code filled in, and joins as soon as it is known who is
+  // here (an account, or a visitor without one). Tried once; what went wrong shows under the code.
+  const [invite, setInvite] = useState<string | null>(null);
+  useEffect(() => {
+    const code = readRoomInvite(window.location.search);
+    if (!code) return;
+    setInvite(code);
+    setFriendMode(true);
+  }, []);
+  const known = !!self || !!guest;
+  const inviteTried = useRef(false);
+  useEffect(() => {
+    if (!invite || !known || inviteTried.current) return;
+    inviteTried.current = true;
+    joinFriendRoom(invite);
+    // A tick later: Next patches the History API in an effect that runs after this one on mount (see MiniGame).
+    window.setTimeout(dropRoomInvite, 0);
+  }, [invite, known, joinFriendRoom]);
 
   const inLobby = mp.phase === "lobby";
   const online = mp.phase !== "idle" && !inLobby;
@@ -55,7 +73,7 @@ export default function MultiplayerPanel({
 
   // The (i) explains the screen it is pressed on: the choice, the friend menu or code entry, the
   // host's or a guest's lobby, a 1v1 match (or the search for one), the host's or a guest's private match.
-  const lobbyHost = !!mp.lobby && (user?.id ? mp.lobby.hostUid === user.id : mp.lobby.hostUid === user?.username);
+  const lobbyHost = !!mp.lobby && mp.lobby.hostUid === self?.id;
   const infoContext: MultiplayerInfoContext =
     inLobby ? (lobbyHost ? "hostLobby" : "guestLobby")
       : searching ? "match"
@@ -72,9 +90,10 @@ export default function MultiplayerPanel({
   // disabled (Button `blocked`) but a press shows GAME_IN_PROGRESS (LEAVE_MATCH_FIRST once the match is over) inside this card — same view, no
   // popup — and the card glides to fit it (AutoHeight); it fades out after a few seconds.
   const busy = soloInProgress || online || searching;
-  const matchOver = mp.phase === "results" || mp.phase === "ended";
+  const seriesOn = Boolean(mp.series && !mp.series.done);
+  const matchOver = (mp.phase === "results" && !seriesOn) || mp.phase === "ended";
   const playLabel = searching ? "Cancel"
-    : mp.phase === "results" ? "Match finished"
+    : mp.phase === "results" && !seriesOn ? "Match finished"
       : mp.phase === "ended" ? "Match ended"
         : online ? "In a match" : "Play 1v1";
   const [hintShown, setHintShown] = useState(false);
@@ -97,7 +116,7 @@ export default function MultiplayerPanel({
   // An error stays in the card: once a solo run has started it is old news, also when that run ends.
   if (soloInProgress && searchNotice) setSearchNotice(null);
   const hint = hintShown && busy;
-  const message = hint ? (matchOver ? LEAVE_MATCH_FIRST : GAME_IN_PROGRESS) : !online && mp.notice ? mp.notice.text : null;
+  const message = hint ? (matchOver ? LEAVE_MATCH_FIRST : GAME_IN_PROGRESS) : !online && mp.notice && mp.notice.text !== guestNameProblem ? mp.notice.text : null;
   // Only a message that answers the player is brought into view (MP-17): a blocked press, a search that just
   // ended, or anything while the open room or the code entry is on screen. A notice never does so during a solo
   // run, nor does the late "+N pts" of a match that was left.
@@ -125,28 +144,40 @@ export default function MultiplayerPanel({
 
       {/* Glides to each state's height (choice -> code/lobby -> match) instead of snapping. */}
       <AutoHeight className="mp-glide">
+      {/* A visitor without an account says who they are here, above both ways to play. In a room, their own seat
+          has it; while a game or a series is on the name is fixed, so it is gone. Between two games it is back,
+          without Log in, which would end the match. */}
+      <AnimatePresence initial={false}>
+        {guest && !guestRefused && (mp.phase === "idle" || searching || matchOver) && (
+          <motion.div key="guest-name" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
+            <GuestNameField locked={searching || mp.friendPending !== null} login={!matchOver} />
+          </motion.div>
+        )}
+      </AnimatePresence>
       <AnimatePresence mode="wait" onExitComplete={() => setFriendShown(showFriend)}>
         {showFriend ? (
           <motion.div key="friend" {...swap} className="mp-friend">
             {game && (
               <FriendPlay
                 game={game}
+                invite={invite}
                 blocked={soloInProgress}
                 collapsed={collapsed}
                 onExpand={() => setCollapsed(false)}
-                onBack={() => setFriendMode(false)}
+                onBack={() => { setFriendMode(false); setInvite(null); }}
                 onModeChange={onFriendMode}
               />
             )}
           </motion.div>
         ) : (
           <motion.div key="choice" {...swap} className="mp-choice">
-            {!isLoggedIn ? (
+            {guest && guestRefused ? (
               <>
                 <p className="fp-sub">Challenge a random opponent, or set up a private room with friends.</p>
                 <Button variant="secondary" size="lg" onClick={() => open("login")}>Log in to play online</Button>
               </>
             ) : (
+              <>
               <div className="mp-row">
                 {/* One button across idle / searching / in a match / match over: the label swaps inside a
                     reserved box, so pressing Play 1v1 never replaces or resizes the control. */}
@@ -166,6 +197,15 @@ export default function MultiplayerPanel({
                   Play with a friend
                 </Button>
               </div>
+              {/* The 1v1 in any game. Its real button is still to be designed (Stefan, 2026-12-28). */}
+              <AnimatePresence initial={false}>
+                {!busy && (
+                  <motion.button key="any" type="button" className="mp-any" onClick={() => findAnyMatch()} variants={fadeIn} initial="hidden" animate="visible" exit="exit">
+                    Or play a random game 1v1
+                  </motion.button>
+                )}
+              </AnimatePresence>
+              </>
             )}
 
           </motion.div>

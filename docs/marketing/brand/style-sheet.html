@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Swish Quest styles</title><link rel="stylesheet" href="brand.css">
+<style>
+  body { margin: 0; width: 1080px; padding: 44px; }
+  h2 { font: 700 13px "Chakra Petch"; color: var(--muted); margin: 34px 0 14px; }
+  h2:first-of-type { margin-top: 26px; }
+  .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+  .sws { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
+  .sw i { display: block; height: 72px; border-radius: 10px; border: 1px solid var(--line2); margin-bottom: 8px; }
+  .sw b, .sw span { display: block; font-size: 13px; } .sw span, .sp span, .rd span { color: var(--muted); font-size: 12px; }
+  .sp i { display: block; background: var(--brand); margin-bottom: 8px; } .row.end { align-items: flex-end; gap: 30px; }
+  .rd i { display: block; width: 130px; height: 60px; background: var(--surface2); border: 1px solid var(--line2); margin-bottom: 8px; }
+  .brandline { display: flex; align-items: center; gap: 12px; font-size: 24px; } .brandline img { width: 48px; }
+  .stage-shell { padding: 30px; width: 420px; } .stage-shell > div { position: relative; }
+</style></head><body>
+<div class="brandline font-display"><img src="../../../public/logo-512.png" alt=""><span>Swish <span style="color:var(--brand)">Quest</span></span></div>
+<h2>Colors</h2><div class="sws"><div class="sw"><i style="background:var(--bg)"></i><b>bg</b><span data-token="--bg"></span></div><div class="sw"><i style="background:var(--bg2)"></i><b>bg2</b><span data-token="--bg2"></span></div><div class="sw"><i style="background:var(--surface)"></i><b>surface</b><span data-token="--surface"></span></div><div class="sw"><i style="background:var(--surface2)"></i><b>surface2</b><span data-token="--surface2"></span></div><div class="sw"><i style="background:var(--surface3)"></i><b>surface3</b><span data-token="--surface3"></span></div><div class="sw"><i style="background:var(--text)"></i><b>text</b><span data-token="--text"></span></div><div class="sw"><i style="background:var(--muted)"></i><b>muted</b><span data-token="--muted"></span></div><div class="sw"><i style="background:var(--brand)"></i><b>brand</b><span data-token="--brand"></span></div><div class="sw"><i style="background:var(--brand2)"></i><b>brand2</b><span data-token="--brand2"></span></div><div class="sw"><i style="background:var(--brand-deep)"></i><b>brand-deep</b><span data-token="--brand-deep"></span></div><div class="sw"><i style="background:var(--good)"></i><b>good</b><span data-token="--good"></span></div><div class="sw"><i style="background:var(--bad)"></i><b>bad</b><span data-token="--bad"></span></div></div>
+<h2>Fonts</h2>
+<div class="font-display hero-h1" style="font-size:58px">Russo One for headings</div>
+<p class="hero-lead" style="font-size:18px;max-width:none;margin:12px 0 0">Chakra Petch for text, in weights 400, 500, 600 and 700. Jokić, Dončić, Šarić.</p>
+<h2>Spacing, in pixels</h2><div class="row end"><div class="sp"><i style="width:4px;height:4px"></i><span>4</span></div><div class="sp"><i style="width:6px;height:6px"></i><span>6</span></div><div class="sp"><i style="width:8px;height:8px"></i><span>8</span></div><div class="sp"><i style="width:10px;height:10px"></i><span>10</span></div><div class="sp"><i style="width:12px;height:12px"></i><span>12</span></div><div class="sp"><i style="width:16px;height:16px"></i><span>16</span></div><div class="sp"><i style="width:20px;height:20px"></i><span>20</span></div><div class="sp"><i style="width:30px;height:30px"></i><span>30</span></div><div class="sp"><i style="width:44px;height:44px"></i><span>44</span></div></div>
+<h2>Corners, in pixels</h2><div class="row"><div class="rd"><i style="border-radius:10px"></i><span>10 buttons</span></div><div class="rd"><i style="border-radius:14px"></i><span>14 tiles</span></div><div class="rd"><i style="border-radius:16px"></i><span>16 cards</span></div><div class="rd"><i style="border-radius:18px"></i><span>18 hero</span></div><div class="rd"><i style="border-radius:999px"></i><span>chips</span></div></div>
+<h2>Parts</h2>
+<div class="row"><span class="btn btn-primary btn-lg">Play now</span><span class="btn btn-secondary btn-lg">Browse all games</span><span class="chip">Chip</span><span class="chip chip-brand">Brand</span><span class="chip chip-good">Right</span><span class="chip chip-bad">Wrong</span></div>
+<div class="row" style="margin-top:20px;align-items:stretch"><div class="stage-shell"><div class="stage-dots" style="position:absolute"></div><div class="font-display" style="font-size:24px">Game stage</div><div style="color:var(--muted);margin-top:8px">Card, orange glow, fine dots, soft shadow</div></div><div class="surface" style="padding:30px;width:420px"><div class="font-display" style="font-size:24px">Card</div><div style="color:var(--muted);margin-top:8px">Surface color with a hairline border</div></div></div>
+<script>const c = getComputedStyle(document.documentElement); document.querySelectorAll("[data-token]").forEach((e) => { e.textContent = c.getPropertyValue(e.dataset.token); });</script>
+</body></html>

@@ -7,9 +7,9 @@ const SECTIONS = {
   oneVsOne: {
     title: "Play 1v1",
     points: [
-      "You play a random opponent who is online now: someone within one rank of you if one is waiting, otherwise anyone.",
+      "You play a random opponent who is online now: someone within one rank of you if one is waiting, otherwise anyone. If nobody is waiting, a bot plays you.",
       "You both get the same questions. The higher score wins; on a tie, the faster time wins.",
-      "Your points are added to your profile. A rematch or a game switch needs your opponent to accept.",
+      "With an account, your points are added to your profile. After a game you can ask for a rematch, another game, or a series of 3, 5 or 10.",
     ],
   },
   friends: {
@@ -24,7 +24,7 @@ const SECTIONS = {
     title: "Generate a code",
     points: [
       "You're the host. Pick how many players the room is for (2 to 4, within what the game allows).",
-      "Share the 6-digit code with your friends; each of them enters it to take a seat.",
+      "Send your friends the invite link, or the 6-digit code to type; either gives them a seat.",
       "You start the game once everyone is in. Private rooms don't add points to profiles.",
     ],
   },
@@ -45,7 +45,7 @@ const SECTIONS = {
     ],
   },
   guestLobby: {
-    title: "You're a guest",
+    title: "You joined this room",
     points: [
       "The host picks the game and the number of players, and starts when everyone is in.",
       "You can leave at any time; your seat opens up for someone else.",
@@ -61,7 +61,7 @@ const SECTIONS = {
     ],
   },
   guestMatch: {
-    title: "You're a guest",
+    title: "You joined this room",
     points: [
       "Everyone plays the same questions. The best score wins; on equal scores, the faster time wins.",
       "The host runs the room: they can switch the game at any time, even mid-round, or stop the match.",

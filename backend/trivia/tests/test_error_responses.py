@@ -46,7 +46,7 @@ class ErrorResponseTests(TestCase):
         })
 
     def test_wordle(self):
-        with patch.object(Player.objects, "annotate", side_effect=OperationalError(LEAK)):
+        with patch("trivia.views.wordle_daily.candidate_words", side_effect=OSError(LEAK)):
             with self.assertLogs("trivia.views", level="ERROR"):
                 res = self.client.get(reverse("wordle"))
         self._assert_constant(res, {"error": "no wordle words available"})

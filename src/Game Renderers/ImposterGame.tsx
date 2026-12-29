@@ -14,16 +14,15 @@
 // derived from the prop, a shared 500ms tick for the deadline, timersRef +
 // later()/clearTimers() for every delayed call, and onGameEnd fired at most once
 // (endedRef guard) once the reveal is finalized.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type Ref } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useSelector } from "react-redux";
 import AutocompleteInput from "../components/AutoCompleteInput";
 import SubmitGuessPopup from "../components/SubmitGuessPopUp";
 import { Button, GameFrame, ProgressBar, Spinner } from "../components/ui";
 import { playerKey, useMultiplayer } from "../context/MultiplayerContext";
-import type { RootState } from "../store";
 import type { ImposterQuestion, OnGameEnd } from "../types/types";
 import { imposterReview } from "../utils/turnReview";
+import { keyboardFocus } from "../utils/keyboardFocus";
 import "../styles/ImposterGame.css";
 
 const CLUE_LIMIT = 30; // matches the server's clue slice
@@ -105,14 +104,16 @@ function SeatAvatar({ seat }: { seat: Seat }) {
 
 /** The reveal: who the imposter was, their steal guess, and the scoreboard (best first).
  *  The live reveal phase and the answer review both render it. */
-export function ImposterReveal({ imposterName, imposterGuess, guessCorrect, seats }: {
+export function ImposterReveal({ imposterName, imposterGuess, guessCorrect, seats, panelRef }: {
   imposterName: string;
   imposterGuess: string | null;
   guessCorrect: boolean | null;
   seats: (Seat & { isImposter: boolean; score: number })[];
+  /** Live game only: makes the panel focusable, for a keyboard player whose control just left. */
+  panelRef?: Ref<HTMLDivElement>;
 }) {
   return (
-    <div className="imp-reveal">
+    <div className="imp-reveal" ref={panelRef} tabIndex={panelRef ? 0 : undefined}>
       <div className="imp-verdict">
         <span className="imp-verdict-name font-display">{imposterName}</span>
         <span className="imp-verdict-tag">was the Imposter</span>
@@ -155,9 +156,8 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction, 
   const state = (turn ?? null) as ImposterState | null;
   const reduce = useReducedMotion();
 
-  const { mp } = useMultiplayer();
-  const user = useSelector((s: RootState) => s.user.user);
-  const selfUid = playerKey(user);
+  const { mp, self } = useMultiplayer();
+  const selfUid = playerKey(self);
 
   const [clueText, setClueText] = useState("");
   const [guessText, setGuessText] = useState("");
@@ -166,6 +166,10 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction, 
   const [popup, setPopup] = useState({ text: "", color: "" });
 
   const endedRef = useRef(false);
+  // The control a keyboard player last pressed (null after a mouse or touch press).
+  const pressedRef = useRef<HTMLElement | null>(null);
+  const selfCardRef = useRef<HTMLButtonElement>(null);
+  const revealRef = useRef<HTMLDivElement>(null);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const later = (fn: () => void, ms: number) => {
     timersRef.current.push(setTimeout(fn, ms));
@@ -196,13 +200,24 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction, 
     setGuessText("");
   }, [state?.phase, state?.turnUid]);
 
+  // The server's next state removes the clue row, the ring or the guess row. When the pressed control went
+  // with it, hand the focus on: to the player's own card, then to the reveal (its guess field if it has one).
+  useEffect(() => {
+    const pressed = pressedRef.current;
+    if (!pressed || pressed.isConnected || document.activeElement !== document.body) return;
+    const reveal = revealRef.current;
+    const target = reveal ? (reveal.closest(".gf")?.querySelector("input") ?? reveal) : selfCardRef.current;
+    target?.focus({ preventScroll: true });
+    pressedRef.current = target;
+  }, [state?.phase, state?.turnUid, state?.awaitingGuess]);
+
   // Roster: map every uid the server references to a display name + avatar.
   const seatByUid = useMemo(() => {
     const m = new Map<string, Seat>();
     m.set(selfUid, {
       uid: selfUid,
-      name: user?.username || "You",
-      photo: user?.profile_photo,
+      name: self?.username || "You",
+      photo: self?.profile_photo,
       isSelf: true,
     });
     mp.opponents.forEach((o) => {
@@ -210,7 +225,7 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction, 
       if (!m.has(uid)) m.set(uid, { uid, name: o.username || "Player", photo: o.profile_photo, isSelf: false });
     });
     return m;
-  }, [selfUid, user, mp.opponents]);
+  }, [selfUid, self, mp.opponents]);
 
   const seatOf = (uid: string): Seat =>
     seatByUid.get(uid) ?? { uid, name: "Player", photo: null, isSelf: uid === selfUid };
@@ -328,6 +343,7 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction, 
     if (!myTurn) return;
     const text = clueText.trim().slice(0, CLUE_LIMIT);
     if (!text) return;
+    pressedRef.current = keyboardFocus();
     emit({ type: "clue", text });
     setClueText("");
     flashPopup("Clue sent", "var(--muted)");
@@ -335,6 +351,7 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction, 
 
   const castVote = (targetUid: string) => {
     if (state.phase !== "vote" || myVote || targetUid === selfUid) return;
+    pressedRef.current = keyboardFocus();
     emit({ type: "vote", targetUid });
     flashPopup(`Voted ${seatOf(targetUid).name}`, "var(--muted)");
   };
@@ -342,6 +359,7 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction, 
   const submitGuess = (raw: string) => {
     const name = raw.trim();
     if (!name) return;
+    pressedRef.current = keyboardFocus();
     emit({ type: "guess", playerName: name });
     setGuessText("");
     flashPopup("Guess locked", "var(--muted)");
@@ -384,6 +402,7 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction, 
 
       {state.phase === "reveal" ? (
         <ImposterReveal
+          panelRef={revealRef}
           imposterName={seatOf(state.imposterUid ?? "").name}
           imposterGuess={state.imposterGuess}
           guessCorrect={state.guessCorrect}
@@ -400,9 +419,10 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction, 
             return (
               <button
                 key={seat.uid}
+                ref={seat.isSelf ? selfCardRef : undefined}
                 type="button"
                 className={`imp-card${isTurn ? " is-turn" : ""}${picked ? " is-picked" : ""}${votable ? " is-votable" : ""}`}
-                disabled={!votable}
+                aria-disabled={!votable || undefined}
                 aria-label={
                   state.phase === "vote"
                     ? seat.isSelf
@@ -461,7 +481,7 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction, 
                 }}
                 autoFocus
               />
-              <Button size="sm" onClick={submitClue} disabled={clueText.trim() === ""}>
+              <Button size="sm" onClick={submitClue} softDisabled={clueText.trim() === ""}>
                 Send
               </Button>
             </GameFrame.InputRow>
@@ -488,7 +508,7 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction, 
                 customStyleInput={{ width: "100%", maxWidth: "none", height: "44px", padding: "0 12px", fontSize: "0.85rem" }}
                 customStyleSuggestion={{ fontSize: "0.8rem", maxHeight: "150px", minWidth: "100%" }}
               />
-              <Button size="sm" onClick={() => submitGuess(guessText)} disabled={guessText.trim() === ""}>
+              <Button size="sm" onClick={() => submitGuess(guessText)} softDisabled={guessText.trim() === ""}>
                 Guess
               </Button>
             </GameFrame.InputRow>

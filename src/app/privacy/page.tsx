@@ -62,6 +62,7 @@ export default function PrivacyPage() {
           ["Rate-limit counters (your IP address, in our database)", "Stop sign-in guessing and request flooding", "Legitimate interests", "About an hour"],
           ["Server logs kept by our hosting provider (IP address, time, address requested)", "Security and keeping the service running", "Legitimate interests", "A short period set by the provider"],
           ["Multiplayer: while you play online, your display name, ID, rank, points and photo are held in a game server's memory", "Run the match", "Contract", "Until the match ends. Your final score is then saved to your game history and points, as for a solo game"],
+          ["Playing online as a guest: the name you choose (or a \"Guest\" name with a number) and a random ID, and, for guests and accounts alike, the network (IP) address you connect from, and how your last online games went, all held in the game server's memory", "Run the match; choose how well our bot plays when it is your opponent; limit how many guests and room codes one address can use, and stop someone earning points by playing against themselves", "Contract; legitimate interests (preventing abuse)", "Name and ID: until the match ends or you leave; the ID and your last results at most 15 minutes longer. Address: while you are connected or your place is kept, and at most 15 minutes longer. None of it is saved, and a guest's online result is not saved either"],
           ["Ads (not live yet): when we switch ads on and a page shows an ad, your browser will connect to Google, which receives your IP address, browser and device details, the address of the page and, if you allow it, reads and sets advertising cookies (section 11). We never pass Google anything from your account. Until then no ad code loads", "Show non-personalised ads that pay for the service, limit how often you see the same ad, and stop ad fraud", "Consent for advertising cookies (asked in the EEA, UK and Switzerland before any ad cookie is set); legitimate interests for showing a basic ad without cookies and for fraud prevention", "We keep nothing ourselves except totals Google reports to us (earnings, numbers of ads shown), which are not about you. Google keeps its data as its privacy policy says; cookie lifetimes are in section 11"],
           ["Your cookie choices (not live yet; when we switch ads on): what you choose in the privacy message, stored as a code in a cookie in your browser", "Remember your choice and prove it was given", "Legal obligation", "13 months, then we ask again; earlier if you change it with Privacy and cookie settings"],
         ]}
@@ -85,7 +86,7 @@ export default function PrivacyPage() {
       <LegalHeading id="public">3. What other people can see</LegalHeading>
       <LegalList>
         <li><strong>Everyone</strong> who opens the site can see leaderboard rows: display name, player ID, rank, points and photo (if you added one). This applies to every account, whatever its age.</li>
-        <li><strong>Other players</strong> can find you by name or player ID, see your photo, and send a friend request; online opponents see your name, ID, rank, points and photo during a match.</li>
+        <li><strong>Other players</strong> can find you by name or player ID, see your photo, and send a friend request; online opponents see your name, ID, rank, points and photo during a match. If you play online as a guest, they see the name you chose, marked as a guest, with a standard picture.</li>
         <li><strong>Nobody else</strong> sees your email, your game history, your time on the site, your country, your answers or your feedback. Only the operator, and anyone the operator authorises to run the service, can read those.</li>
         <li><strong>Advertisers</strong> never see your account. Ads (not live yet): when we switch ads on, Google and, if you allow it, its ad partners will see your browser as described in sections 5 and 11, not who you are on {LEGAL.service}.</li>
       </LegalList>
@@ -243,7 +244,8 @@ export default function PrivacyPage() {
         when you sign up, by email or with Google, and the app does not check it. Every account is treated the same: on
         the public leaderboard, found by name or player ID, shown by name to other players in online matches, and free to
         add a profile photo. If we learn that an account belongs to someone younger than {LEGAL.minimumAge}, we delete it.
-        Anyone can play as a guest, and a guest&apos;s answers are not tied to a person. Parents and guardians can write to{" "}
+        Anyone can play as a guest, also online against other people, and a guest&apos;s answers are not tied to a person. A
+        guest who plays online should not use their real name. Players cannot send each other messages. Parents and guardians can write to{" "}
         <MailLink /> to ask us to remove a child&apos;s data.
       </p>
       <p>
@@ -269,6 +271,7 @@ export default function PrivacyPage() {
           ["Cached game data and questions (gamedata:…, questions:…) and player pools (in the browser's IndexedDB, database nba-pool-cache)", "Start games quickly and play offline", "Until the data is updated"],
           ["When you were last in an online room (mp:resumeAt)", "Bring you back into a live online room after a reload", "6 minutes at most; removed when you leave the room"],
           ["Questions you have already been shown (seen:…)", "So you don't get the same question twice", "Until you clear them"],
+          ["The name you play online with as a guest, and the random key behind your guest ID (sq:guest)", "Keep your name, and give you your place back after a reload or a lost connection", "Until you clear it"],
           ["Points you scored as a guest (sq:guest-points, this tab only)", "Add them to a new account if you sign up in the same visit", "Until you close the tab"],
         ]}
       />

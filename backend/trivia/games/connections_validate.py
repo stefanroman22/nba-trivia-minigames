@@ -17,7 +17,8 @@ members must actually satisfy the group's label — draft year, jersey, "Born in
 <country>", "No. 1 overall pick" (with an optional decade), position words
 ("bigs"/"centers"/"forwards"/"guards") and college names the curated dataset
 knows. Labels it cannot read (teammate/nickname/award groups) and players
-missing from players_curated.json are SKIPPED.
+missing from players_curated.json are SKIPPED, and every label skipped that way
+is listed by unchecked_labels(): a passing board is only proven for the others.
 Duplicate-group check: no board may reuse another board's four members as a
 group, whatever the two are labelled or how they are tiered.
 """
@@ -247,6 +248,15 @@ def validate(boards, curated_index):
     return problems
 
 
+def unchecked_labels(boards, curated_index):
+    """[(qid, label)] of the groups whose label no check could read, or of which only the
+    position word was read ("Scoring-title guards"): a person has to make sure no tile of
+    another group fits them."""
+    colleges = _colleges(curated_index)
+    return [(b.get("qid", "?"), g["label"]) for b in boards for g in b.get("groups", [])
+            if _own_derive(g["label"], colleges)[0] in (None, "position")]
+
+
 def main():
     boards = _load(SEED)
     if boards is None:
@@ -255,7 +265,13 @@ def main():
     curated = _load(CURATED)
     if curated is None:
         print("WARN: players_curated.json missing -- running structural checks only")
-    problems = validate(boards, _index_curated(curated))
+    index = _index_curated(curated)
+    unchecked = unchecked_labels(boards, index)
+    print(f"NOT CHECKED: {len(unchecked)} of {sum(len(b.get('groups', [])) for b in boards)} labels cannot be "
+          "read from the data; check them by hand:")
+    for qid, label in unchecked:
+        print(f"  - {qid}: {label}")
+    problems = validate(boards, index)
     if problems:
         print(f"FAIL: {len(problems)} problem(s):")
         for p in problems:

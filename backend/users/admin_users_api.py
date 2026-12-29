@@ -8,6 +8,9 @@ the ordinary friends endpoints (users.friends): the admin is a player like any o
 Time on the site and country come from users.activity (DailyActivity); games from GameSession
 (mode "single" is logged by the browser, "match"/"friend" by the relay — nothing is counted twice).
 
+Admin accounts are left out of every number of the overview and of the list (users.counted); the list
+shows them with ?filter=admins or a search.
+
 Everything here REQUIRES is_staff (IsAdminUser). Rows carry email addresses, so this module is the
 gate, not the frontend's `is_admin` hint.
 """
@@ -25,6 +28,7 @@ from trivia import awarding
 from trivia.models import Feedback, GameSession, QuestionReport
 from trivia.wordle_daily import CET, cet_today
 from users import strikes
+from users.counted import COUNTED_ROWS, COUNTED_USERS
 from users.friends import _relationship_map
 from users.models import RANK_CHOICES, BlockedUser, DailyActivity, FriendRequest, Friendship, ModerationEvent
 
@@ -61,7 +65,7 @@ def _period(request):
         period = "30d"
     today = cet_today()
     if period == "all":
-        first = User.objects.order_by("date_joined").values_list("date_joined", flat=True).first()
+        first = User.objects.filter(COUNTED_USERS).order_by("date_joined").values_list("date_joined", flat=True).first()
         start_day = first.astimezone(CET).date() if first else today
     else:
         start_day = today - datetime.timedelta(days=PERIOD_DAYS[period] - 1)
@@ -130,10 +134,10 @@ def admin_users_overview(request):
     """Everything above the Users tab's list for ?period=7d|30d|90d|12m|all (default 30d)."""
     period, start_day, start_dt, today, gran = _period(request)
 
-    users = User.objects.all()
-    activity = DailyActivity.objects.all()
+    users = User.objects.filter(COUNTED_USERS)
+    activity = DailyActivity.objects.filter(COUNTED_ROWS)
     period_activity = activity.filter(day__gte=start_day)
-    sessions = GameSession.objects.filter(finished_at__gte=start_dt)
+    sessions = GameSession.objects.filter(COUNTED_ROWS, finished_at__gte=start_dt)
     online = sessions.filter(mode__in=ONLINE_MODES)
 
     def active_since(days):
@@ -192,7 +196,7 @@ def admin_users_overview(request):
             "total": users.count(),
             "new": users.filter(date_joined__gte=start_dt).count(),
             "banned": users.filter(banned_at__isnull=False).count(),
-            "admins": users.filter(is_staff=True).count(),
+            "admins": User.objects.filter(is_staff=True).count(),
             "google": users.filter(google_sub__isnull=False).count(),
         },
         "active": {
@@ -305,6 +309,8 @@ def admin_users_list(request):
 
     today = cet_today()
     flt = str(params.get("filter") or "all")
+    if flt != "admins" and not q:
+        qs = qs.filter(COUNTED_USERS)  # the same players the overview counts
     if flt == "active_7d":
         qs = qs.filter(pk__in=DailyActivity.objects.filter(day__gt=today - datetime.timedelta(days=7)).values("user"))
     elif flt == "inactive_30d":
