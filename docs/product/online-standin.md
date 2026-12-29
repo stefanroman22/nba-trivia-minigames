@@ -46,6 +46,8 @@ Only Series Winner and Tic-Tac-Toe have levels, so this concerns 2 of the 10 onl
 - **Of ten random games with levels: 5 Easy, 4 Medium, 1 Hard** (owner, 2026-12-28; `LEVEL_ODDS` in `onlineGames.js`). A series
   on "Random" uses the same odds.
 - Someone's first match is always Easy. Medium replaces Hard right after a Hard one, and for a person who just lost to the bot.
+- Play 1v1 on the home page is always Easy (owner, 2026-12-29); on a game's own page it keeps that game's mix. The level shows
+  next to the timer while playing.
 - Evidence (research thread, 2026-12-28): harder levels go with more people quitting in a study of 95,266 players of a solo
   puzzle game (https://arxiv.org/pdf/2008.12937): a pattern, not proof. Nothing supports the exact numbers or the first-match
   rule; both are reasoned guesses.

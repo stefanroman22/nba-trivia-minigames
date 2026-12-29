@@ -288,6 +288,19 @@ test("whoever asked for the game sets its level for a few seconds, and that is w
   await wait(600);
 });
 
+test("a level sent with the search is the match's, against the stand-in and against someone who sent none", async () => {
+  const easy = { game: { id: "series-winner" }, level: "easy" };
+  const solo = await player();
+  const [found, dealt] = [next(solo, "matchFound"), next(solo, "roundData")];
+  solo.emit("findMatch", easy);
+  assert.equal((await found).level, "easy");
+  assert.deepEqual((await dealt).gameData.map(seriesDifficulty), Array(5).fill("easy"));
+  const [a, b, c, d] = [await player(), await player(), await player(), await player()];
+  assert.deepEqual((await pair(a, b, { game: easy.game }, easy)).map((m) => m.level), ["easy", "easy"]);
+  const [junk] = await pair(c, d, { ...easy, level: "impossible" });
+  assert.equal(junk.level, null);
+});
+
 test("a game without levels starts at once", async () => {
   const [a, b] = [await player(), await player()];
   const [{ code }] = await pair(a, b, { game: { id: "name-logo" } });

@@ -241,6 +241,7 @@ export default function OnlineMatch() {
         )}
         <div className="om-playbar">
           <SessionTimer startedAt={playStartedAt} />
+          <LevelTag level={mp.level} />
           {mp.opponents.map((o, i) => (
             <OpponentChip key={playerKey(o) || i} name={o.username || "Player"} photo={o.profile_photo} state={chipStateOf(mp, o)} />
           ))}
@@ -335,7 +336,7 @@ export default function OnlineMatch() {
         <p className="om-ended-msg">{mp.ended?.message || "Your opponent left the match."}</p>
         <div className="om-actions">
           {mp.game && mp.roomType !== "friend" && (
-            <button className="om-btn om-btn--primary" onClick={() => (wasAny.current ? findAnyMatch() : findMatch(mp.game as Game))}>Find new match</button>
+            <button className="om-btn om-btn--primary" onClick={() => (wasAny.current ? findAnyMatch() : findMatch(mp.game as Game, mp.level ?? undefined))}>Find new match</button>
           )}
           <button className="om-btn om-btn--ghost" onClick={leaveMatch}>Exit game</button>
         </div>

@@ -13,7 +13,7 @@
   "gameTilesEmpty": { "css": "#games-grid .games-empty" },
   "quickPlay": { "css": "#quick-play" },
   "quickPlayPicks": { "css": "#quick-play .pos-pick" },
-  "quickPlayLink": { "css": "#quick-play .pitch-actions a" },
+  "quickPlayLink": { "css": "#quick-play .stage-title a" },
   "allGamesTiles": { "css": "main .gtile" },
   "leaderboardPage": { "css": ".lb-page" },
   "leaderboardTabs": { "css": ".lb-page .lb-scope button[role='tab']" },
