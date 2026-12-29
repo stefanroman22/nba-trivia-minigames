@@ -16,6 +16,17 @@ on LinkedIn (2026-12-29). Every number below is a correlation: it shows what goe
 
 Write a new text for each platform. Never paste one everywhere.
 
+The other three, added 2026-12-29. Facebook and X rest on old engagement figures, Reddit on nothing measured:
+| | Facebook | X | Reddit |
+|---|---|---|---|
+| Aim for (characters, no hashtags) | up to 80 | 71 to 100 | title of 20 to 80, text up to 300 |
+| Never over | 125 | 280, hashtags included (the app's limit) | text 600, title 300 (the app's limit) |
+| Hashtags | 0 to 2 | 0 to 2 | none |
+| Address | plain address in the text | leave it out, it is on the profile | in the text, and say the site is yours |
+| Voice | a fan | a fan | Stefan, "I", asking for criticism |
+
+Reddit is posted by hand, one community at a time, after reading its rules on self-promotion: r/Basketball forbids links to your own site.
+
 ## What the research says
 - **TikTok: shorter wins, two studies point the same way.** Against similar videos, texts of 1 to 40 characters got 1.61 times the views, 41 to 100
   got 1.10, longer ones 0.68 or less (Virlo, 38,872 videos). Engagement also falls from 4.9% under 30 words to 3.9% over 90
@@ -47,7 +58,7 @@ the number of games, player counts, a real opponent promised, or anything that s
 
 ## Check
 `python3 scripts/marketing/social/check_text.py <folder>/texts.json` checks length, hashtags and banned words; the
-rest is read by eye. A separate agent then checks
+rest is read by eye. The rules live in `backend/social/text_rules.py`; the admin panel (`/admin`, Social) checks with the same ones. A separate agent then checks
 every claim against the code or the live site. The format is in the script's first lines.
 
 ## Learn
@@ -62,4 +73,5 @@ After 8 to 10 posts on one platform, change one thing (length, or question again
 [LigoSocial](https://ligosocial.com/research/linkedin-post-length), [MagicPost](https://magicpost.in/blog/how-long-should-a-linkedin-post-be) (longer gets more likes too),
 [LinkedIn on AI text](https://news.linkedin.com/2026/keeping-conversations-real-on-linkedin),
 [Shorts titles](https://www.overseeros.com/blog/best-youtube-shorts-title-length),
+[Facebook and X lengths](https://posteverywhere.ai/blog/social-media-benchmark-report) (quotes Hootsuite, method not shown),
 [simple headlines](https://news.osu.edu/simple-headlines-attract-more-online-news-readers/)

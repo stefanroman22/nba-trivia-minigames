@@ -19,11 +19,17 @@ Review it every three months, or when a platform changes a rule.
 
 One video can go on TikTok, Instagram and Shorts. Upload the clean file each time, never a download from another app.
 
+Facebook, X and Reddit, first times to test (Amsterdam, added 2026-12-29): Facebook Tue to Thu 15:00, X Tue to Thu 16:00, Reddit Tue and Wed 14:00.
+All times are also in `backend/social/text_rules.py`, which offers them in the admin panel. Change both.
+
 ## Best time to post
 The large studies disagree with each other, and none looks at accounts without followers. For TikTok, Buffer (7.1 million posts) puts
 Saturday first while Sprout Social says to avoid weekends. For Instagram the best hour runs from 03:00 to 19:00. So the times above
 are starting points: they catch the evening in Europe and midday or afternoon on the US East Coast. Post in two fixed slots, compare after
 about 10 posts in each, and keep the better one. The video itself matters more than the hour.
+For Facebook, Buffer (14 million posts) finds 08:00 to 10:00 best and the afternoon weakest, Sprout Social 12:00 to 20:00 on Tuesday and Wednesday. For X,
+Buffer (8.7 million) finds 09:00 to 11:00, Sprout 12:00 to 18:00. Our times fall in Sprout's hours here and in Buffer's on the US East Coast. Reddit's comes
+from 6,600 top posts in 22 communities, none of them about sport.
 Summer time starts on 14 March 2027 in the US and on 28 March in Europe: in between, the difference is 5 hours and not 6.
 
 ## Every video
@@ -83,4 +89,5 @@ posts ready a week before.
 - Instagram: [who gets recommended](https://creators.instagram.com/blog/instagram-recommendations-eligibility-tips-creators), [covered areas](https://www.facebook.com/business/ads-guide/update/image/instagram-reels), [hashtags](https://www.socialmediatoday.com/news/instagram-implements-new-limits-on-hashtag-use/808309/), [times, Buffer](https://buffer.com/library/best-time-to-post-on-instagram), [times, Later](https://later.com/blog/best-time-to-post-on-instagram), [how often](https://buffer.com/library/how-often-to-post-on-instagram/)
 - Shorts: [length and music](https://support.google.com/youtube/answer/15424877?hl=en), [links](https://support.google.com/youtube/answer/13748639?hl=en), [times](https://buffer.com/library/best-time-to-post-on-youtube/), [first videos](https://vidiq.com/research/youtube-first-10-videos-study/)
 - LinkedIn: [profile or page](https://metricool.com/press-release-linkedin-study-2026/), [times](https://buffer.com/resources/best-time-to-post-on-linkedin/), [links](https://buffer.com/resources/data-linkedin-links/), [formats](https://www.socialinsider.io/social-media-benchmarks/linkedin)
+- Facebook: [Buffer](https://www.buffer.com/library/best-time-to-post-on-facebook/), [Sprout](https://sproutsocial.com/insights/best-times-to-post-on-facebook/). X: [Buffer](https://buffer.com/resources/best-time-to-post-on-twitter/), [Sprout](https://sproutsocial.com/insights/best-times-to-post-on-twitter/). Reddit: [top posts](https://www.redditapis.com/blogs/best-time-to-post-on-reddit-2026)
 - [Reading speed](https://partnerhelp.netflixstudios.com/hc/en-us/articles/217350977-English-USA-Timed-Text-Style-Guide), [contrast](https://www.w3.org/WAI/WCAG21/Understanding/contrast-minimum), [NBA dates](https://www.nba.com/news/key-dates)

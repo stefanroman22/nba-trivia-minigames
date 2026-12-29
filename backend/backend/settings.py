@@ -67,6 +67,7 @@ INSTALLED_APPS = [
     "rest_framework_simplejwt.token_blacklist",
     'users',
     'trivia',
+    'social',
     'corsheaders',
     'django.contrib.admin',
     'django.contrib.auth',
@@ -405,6 +406,11 @@ CSRF_COOKIE_SECURE = False  # Keep as-is
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+
+# Private store for the videos and images of social posts (social/media.py). Empty = not set up.
+SOCIAL_STORAGE_URL = os.environ.get("SOCIAL_STORAGE_URL", "")
+SOCIAL_STORAGE_KEY = os.environ.get("SOCIAL_STORAGE_KEY", "")
+SOCIAL_STORAGE_BUCKET = os.environ.get("SOCIAL_STORAGE_BUCKET", "social-media")
 
 
 # Production hardening: when DEBUG is off, require HTTPS for cookies/redirects and

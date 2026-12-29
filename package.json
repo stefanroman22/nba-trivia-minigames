@@ -34,6 +34,7 @@
     "test:series-difficulty": "node --experimental-strip-types scripts/test-series-difficulty.mjs",
     "test:daily-game": "node --experimental-strip-types scripts/test-daily-game.mjs",
     "test:uncounted": "node --experimental-strip-types scripts/test-uncounted.mjs",
+    "test:social-core": "node --experimental-strip-types scripts/test-social-core.mjs",
     "test:guest-streak": "node --experimental-strip-types scripts/test-guest-streak.mjs",
     "test:in-app-browser": "node --experimental-strip-types scripts/test-in-app-browser.mjs",
     "test:daily-countdown": "node --experimental-strip-types scripts/test-daily-countdown.mjs",

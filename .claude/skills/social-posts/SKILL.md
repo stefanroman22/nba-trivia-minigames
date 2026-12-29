@@ -20,11 +20,13 @@ week before anything is published. The repository is public: no player numbers, 
 Also a task on its own: "write the text for this post".
 1. Look at the finished video or image, and read its storyboard. Know which platforms it goes to.
 2. Write one text per platform by `POST_TEXT.md`: TikTok up to 40 characters, Instagram 50 to 100, a Shorts title of 21 to 40, LinkedIn
-   300 to 600. Write three versions of each first line for yourself and keep the plainest one.
+   300 to 600, Facebook up to 80, X 71 to 100, Reddit a title and a short text. Write three versions of each first line for yourself and keep the plainest one.
 3. Save them as `texts.json` in the post's shared folder and run `python3 scripts/marketing/social/check_text.py <file>`. Fix every FAIL.
    A note needs a reason to stay.
 4. A separate agent checks every claim in the code or on the live site. Something that is not live yet is named, with what must happen first.
 5. Show Stefan the texts ready to copy, one block per platform, and name the LinkedIn sentences only he can confirm.
+6. The post belongs in the admin panel: `/admin`, Social, New post, with the video and this `texts.json`. Stefan plans it, marks it as
+   posted and adds the numbers there. Never plan or mark a post yourself without his word.
 
 ## Make the week
 1. Work in the project's shared folder: `/mnt/project-files/marketing/social/<iso-week>/`. The list of quiz items
