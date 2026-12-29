@@ -33,7 +33,7 @@ event data yet, and a pipeline whose queue is shared with everything else. So:
 | Ads planner | `.claude/agents/marketing-ads-planner.md` | sonnet, medium | first run; the traffic band changed, an ads/legal ticket shipped or an ads decision was answered; every 91 days; dispatch | `docs/marketing/ads-readiness.md`, an ads ticket when the plan lacks one |
 | Strategist | `.claude/agents/marketing-strategist.md` | fable, high | the traffic band changed (at most every 84 days); dispatch (`--strategy`) | `docs/marketing/strategy.md`, decision proposals |
 | Scout | `.claude/agents/marketing-scout.md` | sonnet, medium | every two weeks, a full discovery run once a quarter (not part of the weekly run; see "Competitor tracking and proposals"); dispatch | `docs/marketing/competitors.md`, `competitors.json`, `proposals.md` |
-| Social | `.claude/agents/marketing-social.md` | sonnet, medium | one week of posts on request or on the weekly social run (skill `social-posts`); not part of the weekly run | videos, captions and a LinkedIn text in the project's shared folder; publishes only after the owner's yes |
+| Social | `.claude/agents/marketing-social.md` | sonnet, medium | one week of posts, or the text for one post (`docs/marketing/social/POST_TEXT.md`), on request or on the weekly social run (skill `social-posts`); not part of the weekly run | videos, captions and a LinkedIn text in the project's shared folder; publishes only after the owner's yes |
 
 Why these models: the lead's call (what is worth the pipeline's time, from mixed and noisy data) is the one judgement
 that matters each week, so it gets opus. The analyst and the ads planner work from a prepared digest with a clear

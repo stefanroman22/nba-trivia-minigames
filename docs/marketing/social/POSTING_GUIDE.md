@@ -2,6 +2,7 @@
 
 What to post, how long, how much text and when, per platform. Researched 2026-12-28 for a new account with no followers.
 How sure we are: **rule** = the platform says so. **study** = measured on many accounts. **our choice** = no good data, we test it.
+How to write the text next to a post: `docs/marketing/social/POST_TEXT.md`.
 Review it every three months, or when a platform changes a rule.
 
 ## The short version
@@ -11,19 +12,28 @@ Review it every three months, or when a platform changes a rule.
 | Main post | Video | Reel, then carousel | Video | Text with an image, or a document |
 | Video length to start | 15 to 30 s | 20 to 45 s | 15 to 35 s | 30 to 60 s, only as proof |
 | Posts a week | 3 to 5 | 3 to 5 | 2 to 4 | 2 to 3 |
-| First times to test (Amsterdam) | Tue to Thu 19:00, Sat 16:00 | Tue to Thu 18:00 and 21:00 | Fri 18:00 and 22:30 | Tue to Thu 11:00 and 16:00 |
-| Hashtags | 3 to 5, the maximum is 5 | up to 5, the maximum is 5 | 2 to 3 | 0 to 3 |
-| Caption | 1 or 2 lines | point in the first line | title: hook in the first 40 characters | hook in the first 140, 900 to 1,800 in all |
+| First times to test (New York) | Tue to Thu 16:00, Sat 17:00 | Tue to Thu 12:00 and 18:00 | Fri 16:00 and 18:00 | Tue to Thu 11:00 and 16:00 |
+| Hashtags | 3 to 5, the maximum is 5 | up to 5, the maximum is 5 | 0 to 2 | 0 to 3 |
+| Post text (`POST_TEXT.md`) | up to 40 characters | 50 to 100 characters | title of 21 to 40 characters | 300 to 600 characters with a video or image |
 | Link | profile, if the app allows it | profile | profile | plain address in the text, own image |
 
 One video can go on TikTok, Instagram and Shorts. Upload the clean file each time, never a download from another app.
 
+Facebook, X and Reddit, first times to test (New York): Facebook Tue to Thu 09:00, X Tue to Thu 10:00, Reddit Tue and Wed 08:00.
+All times are also in `backend/social/text_rules.py`, which offers them in the admin panel. Change both.
+
 ## Best time to post
-The large studies disagree with each other, and none looks at accounts without followers. For TikTok, Buffer (7.1 million posts) puts
-Saturday first while Sprout Social says to avoid weekends. For Instagram the best hour runs from 03:00 to 19:00. So the times above
-are starting points: they catch the evening in Europe and midday or afternoon on the US East Coast. Post in two fixed slots, compare after
-about 10 posts in each, and keep the better one. The video itself matters more than the hour.
-Summer time starts on 14 March 2027 in the US and on 28 March in Europe: in between, the difference is 5 hours and not 6.
+**All posting times are New York time (owner, 2026-12-29): the players we want are in the US.** The panel and the accounts in Buffer use it too.
+New York is 6 hours behind Amsterdam, and 5 hours from 14 to 28 March 2027 and from 31 October to 7 November 2027.
+
+The large studies disagree with each other, and none looks at accounts without followers. They count in the viewer's own time, so New York
+hours fit the US East Coast; on the West Coast it is 3 hours earlier. For TikTok, Buffer (7.1 million posts) puts Saturday first while Sprout
+Social says to avoid weekends and favours Tuesday to Thursday afternoon. For Instagram the best hour runs from 03:00 to 19:00; 12:00 and 18:00
+are Buffer's Wednesday hours. For Shorts, Buffer finds Friday 16:00 and 18:00. For Facebook, Buffer (14 million posts) finds 08:00 to 10:00 best,
+Sprout Social 12:00 to 20:00. For X, Buffer (8.7 million) finds 09:00 to 11:00, Sprout 12:00 to 18:00. Reddit's comes from 6,600 top posts in 22
+communities, none of them about sport.
+So the times above are starting points. Post in two fixed slots, compare after about 10 posts in each, and keep the better one. The video
+itself matters more than the hour.
 
 ## Every video
 - The question is on screen in the first frame. No logo first. (our choice; TikTok's ad advice says the point within 3 s)
@@ -82,4 +92,5 @@ posts ready a week before.
 - Instagram: [who gets recommended](https://creators.instagram.com/blog/instagram-recommendations-eligibility-tips-creators), [covered areas](https://www.facebook.com/business/ads-guide/update/image/instagram-reels), [hashtags](https://www.socialmediatoday.com/news/instagram-implements-new-limits-on-hashtag-use/808309/), [times, Buffer](https://buffer.com/library/best-time-to-post-on-instagram), [times, Later](https://later.com/blog/best-time-to-post-on-instagram), [how often](https://buffer.com/library/how-often-to-post-on-instagram/)
 - Shorts: [length and music](https://support.google.com/youtube/answer/15424877?hl=en), [links](https://support.google.com/youtube/answer/13748639?hl=en), [times](https://buffer.com/library/best-time-to-post-on-youtube/), [first videos](https://vidiq.com/research/youtube-first-10-videos-study/)
 - LinkedIn: [profile or page](https://metricool.com/press-release-linkedin-study-2026/), [times](https://buffer.com/resources/best-time-to-post-on-linkedin/), [links](https://buffer.com/resources/data-linkedin-links/), [formats](https://www.socialinsider.io/social-media-benchmarks/linkedin)
+- Facebook: [Buffer](https://www.buffer.com/library/best-time-to-post-on-facebook/), [Sprout](https://sproutsocial.com/insights/best-times-to-post-on-facebook/). X: [Buffer](https://buffer.com/resources/best-time-to-post-on-twitter/), [Sprout](https://sproutsocial.com/insights/best-times-to-post-on-twitter/). Reddit: [top posts](https://www.redditapis.com/blogs/best-time-to-post-on-reddit-2026)
 - [Reading speed](https://partnerhelp.netflixstudios.com/hc/en-us/articles/217350977-English-USA-Timed-Text-Style-Guide), [contrast](https://www.w3.org/WAI/WCAG21/Understanding/contrast-minimum), [NBA dates](https://www.nba.com/news/key-dates)
