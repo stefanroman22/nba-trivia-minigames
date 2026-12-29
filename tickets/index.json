@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29T11:39:13.154Z",
+  "updatedAt": "2026-12-29T11:42:51.422Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1310,6 +1310,25 @@
       "model": "",
       "createdAt": "2026-12-29T11:39:13.154Z",
       "updatedAt": "2026-12-29T11:39:13.154Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261229-ui-check-rule-check-marks-sit-off",
+      "title": "[ui-check] Rule check marks sit off-centre in their round badges (username and password rules)",
+      "status": "To Do",
+      "priority": "P2",
+      "category": "frontend",
+      "difficulty": "standard",
+      "target": "main",
+      "source": "ui-check fp:6d51b20ca17e ids:UIC-20261229-1109-001 run:20261229-1109",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-29T11:42:51.422Z",
+      "updatedAt": "2026-12-29T11:42:51.422Z",
       "doneAt": ""
     },
     {

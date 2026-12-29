@@ -1,0 +1,192 @@
+{
+  "checker": "ui",
+  "runId": "20261229-1109",
+  "mode": "prod",
+  "ref": "main",
+  "head": "843345ef8a8208b4cc4e8b5387e67821b44e450f",
+  "source": "ui-check fp:6d51b20ca17e ids:UIC-20261229-1109-001 run:20261229-1109",
+  "generatedAt": "2026-12-29T11:42:51.145Z",
+  "findings": [
+    {
+      "rule": "alignment",
+      "title": "Rule check marks sit off-centre in their round badges (username and password rules)",
+      "severity": "minor",
+      "category": "visual",
+      "owner": "frontend",
+      "suite": "account",
+      "persona": "solo",
+      "where": {
+        "route": "/profile",
+        "state": "editing the username, \"bad name!\" typed",
+        "viewports": [
+          "phone-390",
+          "desktop-1366"
+        ],
+        "selector": ".ps-note-slot li.pw-rule.is-bad .pw-rule-icon"
+      },
+      "current": "The check, cross and dash (13×13 px) sit in the top left corner of their 18×18 px badge, about 2.5 px off centre both ways. The badge computes display: block, so its align-items / justify-content: center do nothing.",
+      "expected": "Each mark is centred in its 18×18 px badge, in every state (ok, bad, pending).",
+      "evidence": {
+        "checkId": "AC-PROFILE-01",
+        "metrics": [
+          {
+            "label": "computed display of .pw-rule-icon",
+            "value": "block (flex needed for its centring)",
+            "vp": "phone-390"
+          },
+          {
+            "label": "computed display of .pw-rule-icon",
+            "value": "block (flex needed for its centring)",
+            "vp": "desktop-1366"
+          }
+        ],
+        "shots": [
+          "shots/AC-PROFILE-01/account@phone-390-invalid-chars.jpg",
+          "shots/AC-PROFILE-01/account@desktop-1366-invalid-chars.jpg"
+        ]
+      },
+      "files": [
+        {
+          "path": "src/components/PasswordRules.tsx",
+          "line": 10,
+          "why": "puts pw-rule-icon on SwapText itself; same line on main and dev"
+        },
+        {
+          "path": "src/components/motion/SwapText.tsx",
+          "line": 152,
+          "why": "sets an inline display: inline-block, which beats the class"
+        },
+        {
+          "path": "src/styles/Modal.css",
+          "line": 312,
+          "why": ".pw-rule-icon { display: inline-flex; align-items: center; justify-content: center } is overridden (line 353 on main)"
+        }
+      ],
+      "fix": {
+        "change": [
+          "In RuleIcon (src/components/PasswordRules.tsx) render a plain <span className=\"pw-rule-icon\"> as the badge and put <SwapText swapKey={state}> with the svg inside it, without the class. The badge then keeps its flex centring and stays still while only the mark swaps.",
+          "Leave SwapText.tsx and the CSS as they are."
+        ],
+        "reuse": [
+          "SwapText in src/components/motion/SwapText.tsx"
+        ],
+        "build": [],
+        "rules": [
+          "UI-21"
+        ]
+      },
+      "acceptance": {
+        "assertions": [
+          {
+            "persona": "solo",
+            "viewport": "phone-390",
+            "route": "/profile",
+            "steps": [
+              {
+                "click": ".ps-row:has(#ps-username) button.ps-link-btn"
+              },
+              {
+                "fill": [
+                  "#ps-username",
+                  "bad name!"
+                ]
+              },
+              {
+                "wait": 1000
+              }
+            ],
+            "expect": [
+              {
+                "count": [
+                  ".ps-note-slot li.pw-rule.is-bad .pw-rule-icon",
+                  "==",
+                  1
+                ]
+              },
+              {
+                "minSize": [
+                  ".ps-note-slot li.pw-rule.is-bad .pw-rule-icon",
+                  18,
+                  18
+                ]
+              },
+              {
+                "style": [
+                  ".ps-note-slot li.pw-rule.is-bad .pw-rule-icon",
+                  "align-items",
+                  "center"
+                ]
+              },
+              {
+                "style": [
+                  ".ps-note-slot li.pw-rule.is-bad .pw-rule-icon",
+                  "display",
+                  "flex"
+                ]
+              }
+            ]
+          },
+          {
+            "persona": "solo",
+            "viewport": "desktop-1366",
+            "route": "/profile",
+            "steps": [
+              {
+                "click": ".ps-row:has(#ps-username) button.ps-link-btn"
+              },
+              {
+                "fill": [
+                  "#ps-username",
+                  "bad name!"
+                ]
+              },
+              {
+                "wait": 1000
+              }
+            ],
+            "expect": [
+              {
+                "count": [
+                  ".ps-note-slot li.pw-rule.is-bad .pw-rule-icon",
+                  "==",
+                  1
+                ]
+              },
+              {
+                "minSize": [
+                  ".ps-note-slot li.pw-rule.is-bad .pw-rule-icon",
+                  18,
+                  18
+                ]
+              },
+              {
+                "style": [
+                  ".ps-note-slot li.pw-rule.is-bad .pw-rule-icon",
+                  "align-items",
+                  "center"
+                ]
+              },
+              {
+                "style": [
+                  ".ps-note-slot li.pw-rule.is-bad .pw-rule-icon",
+                  "display",
+                  "flex"
+                ]
+              }
+            ]
+          }
+        ],
+        "criteria": [
+          "The mark is centred in its badge in the ok, bad and pending states",
+          "The sign-up form (username and password rules) uses the same component and shows the same centred marks"
+        ]
+      },
+      "fingerprint": "alignment|/profile|.ps-note-slot li.pw-rule.is-bad .pw-rule-icon",
+      "id": "UIC-20261229-1109-001",
+      "status": "open",
+      "validatedAt": "2026-12-29T11:42:43.288Z",
+      "validatedHash": "a12784dc867f",
+      "validatedMode": "prod"
+    }
+  ]
+}
