@@ -18,15 +18,15 @@ RULES = {
     "linkedin": ((300, 600), 900, (0, 3)),
     "reddit": ((0, 300), 600, (0, 0)),
 }
-# First times to test (docs/marketing/social/POSTING_GUIDE.md): weekdays with Monday = 0, Amsterdam time.
+# First times to test (docs/marketing/social/POSTING_GUIDE.md): weekdays with Monday = 0, New York time.
 TIMES = {
-    "tiktok": [((1, 2, 3), "19:00"), ((5,), "16:00")],
-    "instagram": [((1, 2, 3), "18:00"), ((1, 2, 3), "21:00")],
-    "shorts": [((4,), "18:00"), ((4,), "22:30")],
-    "facebook": [((1, 2, 3), "15:00")],
-    "x": [((1, 2, 3), "16:00")],
+    "tiktok": [((1, 2, 3), "16:00"), ((5,), "17:00")],
+    "instagram": [((1, 2, 3), "12:00"), ((1, 2, 3), "18:00")],
+    "shorts": [((4,), "16:00"), ((4,), "18:00")],
+    "facebook": [((1, 2, 3), "09:00")],
+    "x": [((1, 2, 3), "10:00")],
     "linkedin": [((1, 2, 3), "11:00"), ((1, 2, 3), "16:00")],
-    "reddit": [((1, 2), "14:00")],
+    "reddit": [((1, 2), "08:00")],
 }
 LINKEDIN_ALONE = (600, 900)
 # Only Reddit has a separate title; Reddit itself refuses more than 300.

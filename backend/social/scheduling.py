@@ -16,7 +16,7 @@ from social import buffer, media
 from social.models import SocialMetric, SocialPost, SocialVariant
 from social.text_rules import check
 
-TZ = ZoneInfo("Europe/Amsterdam")
+TZ = ZoneInfo("America/New_York")
 LEAD = datetime.timedelta(minutes=5)
 CLAIM = datetime.timedelta(minutes=5)
 # Buffer's free plan answers 3,000 requests a month, and every post read is one of them.

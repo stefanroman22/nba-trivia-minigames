@@ -1,28 +1,33 @@
 /**
- * The Social tab's rules without React or network: Amsterdam times and the text as it is copied.
+ * The Social tab's rules without React or network: New York times (the players are in the US; owner, 2026-12-29)
+ * and the text as it is copied.
  * Pure on purpose, so `npm run test:social-core` can check the clock changes.
  */
-export const ZONE = "Europe/Amsterdam";
+export const ZONE = "America/New_York";
+/** Where the owner lives: shown beside a chosen time, never typed. */
+const HOME_ZONE = "Europe/Amsterdam";
 
 /* ------------------------------------------------------------------ */
-/*  Amsterdam time, whatever the browser's own zone is                 */
+/*  New York time, whatever the browser's own zone is                  */
 /* ------------------------------------------------------------------ */
-/** A day (YYYY-MM-DD) and a time (HH:MM) on the Amsterdam clock: what the date and time fields hold. */
+/** A day (YYYY-MM-DD) and a time (HH:MM) on the New York clock: what the date and time fields hold. */
 export type Wall = { day: string; time: string };
 
-const WALL = new Intl.DateTimeFormat("en-GB", {
-  timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+const clock = (timeZone: string) => new Intl.DateTimeFormat("en-GB", {
+  timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
+const WALL = clock(ZONE);
+const HOME = clock(HOME_ZONE);
 
-export function toWall(moment: string | number): Wall {
-  const p = Object.fromEntries(WALL.formatToParts(new Date(moment)).map((x) => [x.type, x.value]));
+export function toWall(moment: string | number, zone = WALL): Wall {
+  const p = Object.fromEntries(zone.formatToParts(new Date(moment)).map((x) => [x.type, x.value]));
   return { day: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
 }
 
 /** The moment as ISO with its offset. Null for a time that does not exist (the hour skipped in March); an hour
- *  that comes twice (October) is the first of the two. */
+ *  that comes twice (November) is the first of the two. */
 export function fromWall({ day, time }: Wall): string | null {
-  for (const offset of ["+02:00", "+01:00"]) {
+  for (const offset of ["-04:00", "-05:00"]) {
     const iso = `${day}T${time}:00${offset}`;
     const at = Date.parse(iso);
     if (Number.isNaN(at)) return null;
@@ -62,6 +67,11 @@ export const fmtMonth = (month: string) => `${MONTHS[Number(month.slice(5, 7)) -
 export function fmtMoment(moment: string, now = Date.now()): string {
   const w = toWall(moment);
   return `${fmtDay(w.day, toWall(now).day)}, ${w.time}`;
+}
+/** The same moment on the owner's own clock: "Wed 30 Dec, 22:00 in Amsterdam". */
+export function fmtHome(moment: string, now = Date.now()): string {
+  const w = toWall(moment, HOME);
+  return `${fmtDay(w.day, toWall(now, HOME).day)}, ${w.time} in Amsterdam`;
 }
 
 /** The next moments a platform's rules suggest, soonest first. */

@@ -14,7 +14,7 @@
 
 Everything here REQUIRES is_staff (IsAdminUser): drafts are private. Only schedule/ leads to a post online
 (social/scheduling.py), and only when an admin presses it.
-Days are Amsterdam days, the owner's own.
+Days are New York days: the players are in the US (owner, 2026-12-29).
 """
 import datetime
 import math
@@ -34,7 +34,7 @@ from social import buffer, media, scheduling
 from social.models import SocialMetric, SocialPost, SocialVariant
 from social.text_rules import LINKEDIN_ALONE, PLATFORMS, RULES, TIMES, TITLE_AIM, TITLE_LIMIT, check
 
-TZ = ZoneInfo("Europe/Amsterdam")
+TZ = ZoneInfo("America/New_York")
 METRICS = SocialMetric.FIELDS
 MAX_COUNT = 2_000_000_000
 # What the panel itself may set. "scheduled" and "failed" belong to the posting service.

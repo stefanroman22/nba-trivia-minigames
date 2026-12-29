@@ -1,7 +1,7 @@
 /**
  * Admin panel, Social tab: the posts we made with their text per platform, the calendar, and how they did.
  *
- * A post is scheduled with Buffer for the accounts connected there, and posted by hand for the others. Every time is an Amsterdam time. Text that is not saved is kept (useSocialDrafts).
+ * A post is scheduled with Buffer for the accounts connected there, and posted by hand for the others. Every time is a New York time. Text that is not saved is kept (useSocialDrafts).
  * Data: backend/social/api.py through socialApi.ts.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -255,7 +255,7 @@ export default function SocialTab() {
           aria-label="Social"
         />
         <p className="so-hint">
-          {howItPosts(data)}All times are Amsterdam times.
+          {howItPosts(data)}All times are New York times.
         </p>
       </div>
       {problem && <p className="so-notice" role="status">{problem}</p>}

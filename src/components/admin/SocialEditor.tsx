@@ -16,7 +16,7 @@ import {
   ACCEPT, MARK_LABEL, METRICS, PLATFORM_LABEL, deletePost, fileProblem, handingOver, markOf, messageOf, scheduleVariant, takeBackVariant,
   updatePost, updateVariant, type Account, type Platform, type PlatformRule, type SocialData, type SocialPost, type Variant, type VariantPatch,
 } from "./socialApi";
-import { composeText, countChars, fmtDay, fmtMoment, fromWall, parseTags, suggestTimes, toWall, type Wall } from "./socialCore";
+import { composeText, countChars, fmtDay, fmtHome, fmtMoment, fromWall, parseTags, suggestTimes, toWall, type Wall } from "./socialCore";
 
 const sentence = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 const fmt = (n: number) => n.toLocaleString("en-US");
@@ -399,7 +399,7 @@ function PlatformPane({ post, v, rule, account, now, draft, onDraft, onSettled, 
             <Field id={`${id}-pday`} name="posted_day" type="date" max={today} value={postedWhen.day} onChange={(e) => setPostedWhen((w) => ({ ...w, day: e.target.value }))} />
           </div>
           <div className="so-field">
-            <label className="so-label" htmlFor={`${id}-ptime`}>Time</label>
+            <label className="so-label" htmlFor={`${id}-ptime`}>New York time</label>
             <Field id={`${id}-ptime`} name="posted_time" type="time" value={postedWhen.time} onChange={(e) => setPostedWhen((w) => ({ ...w, time: e.target.value }))} />
           </div>
         </div>
@@ -498,17 +498,21 @@ function PlatformPane({ post, v, rule, account, now, draft, onDraft, onSettled, 
   else if (editable && byBuffer && !canSchedule) bufferLine = `Add the ${post.kind} first, then Buffer can post this.`;
   else if (shown === "planned" && canSchedule) bufferLine = "Buffer does not have this post yet. Press Schedule, or post it yourself.";
 
+  const chosen = when.day && when.time ? fromWall(when) : null;
   const whenBlock = (
         <div className="so-when" inert={scheduling}>
-          <div className="so-when-fields">
-            <div className="so-field">
-              <label className="so-label" htmlFor={`${id}-day`}>Day</label>
-              <Field id={`${id}-day`} name="day" type="date" min={today} value={when.day} onChange={(e) => onDraft(v.id, { day: e.target.value })} />
+          <div className="so-field">
+            <div className="so-when-fields">
+              <div className="so-field">
+                <label className="so-label" htmlFor={`${id}-day`}>Day</label>
+                <Field id={`${id}-day`} name="day" type="date" min={today} value={when.day} onChange={(e) => onDraft(v.id, { day: e.target.value })} />
+              </div>
+              <div className="so-field">
+                <label className="so-label" htmlFor={`${id}-time`}>New York time</label>
+                <Field id={`${id}-time`} name="time" type="time" value={when.time} onChange={(e) => onDraft(v.id, { time: e.target.value })} />
+              </div>
             </div>
-            <div className="so-field">
-              <label className="so-label" htmlFor={`${id}-time`}>Time</label>
-              <Field id={`${id}-time`} name="time" type="time" value={when.time} onChange={(e) => onDraft(v.id, { time: e.target.value })} />
-            </div>
+            {chosen && <span className="so-help tnum">{fmtHome(chosen, now)}</span>}
           </div>
           <div className="so-field">
             <span className="so-label" id={`${id}-good`}>Good moments</span>
