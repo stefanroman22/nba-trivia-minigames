@@ -28,9 +28,9 @@
       "question": "Enable Vercel Web Analytics on the Hobby plan for the frontend project (dashboard: project, Analytics, Enable), after the Privacy Policy line in mkt-vercel-analytics.md is live.",
       "why": "Page views, referrers, countries and devices with no cookie. Hobby pauses collection at its monthly cap instead of charging; moving to Pro would be a money decision and is not asked here.",
       "cost": "free on Hobby; the dashboard click is the owner's",
-      "status": "approved",
-      "answeredOn": "2026-12-08",
-      "note": "Yes",
+      "status": "declined",
+      "answeredOn": "2026-12-28",
+      "note": "Declined by the owner on 2026-12-28 (approved 2026-12-08): finished games are enough for now. Do not propose it again; only \"approve D3\" brings it back.",
       "proposedOn": "2026-12-07",
       "proposedBy": "research 2026-12-07"
     },
