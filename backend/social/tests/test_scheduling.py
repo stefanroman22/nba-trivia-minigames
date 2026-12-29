@@ -106,6 +106,7 @@ class SchedulingTests(Base):
         res = self.press(vid)
         self.assertEqual((res.status_code, res.data["preparing"]), (200, False), res.data)
         sent = self.buffer.sent()
+        self.assertEqual(sent["metadata"], {"tiktok": {"isBrandOrganic": True}})
         self.assertEqual(sent["channelId"], "c-tiktok")
         self.assertEqual(sent["text"], "Beat a friend at NBA trivia #NBA #NBATrivia #hoops")
         self.assertEqual(sent["assets"], [{"video": {"id": "a1"}}])

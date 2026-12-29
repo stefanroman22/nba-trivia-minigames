@@ -130,6 +130,8 @@ def metadata(platform, kind, title):
     if platform == "shorts":
         return {"youtube": {"type": "short", "title": title, "categoryId": YOUTUBE_SPORTS, "privacy": "public",
                             "madeForKids": False}}
+    if platform == "tiktok":  # TikTok's rule for a post about your own business: the label "Promotional content"
+        return {"tiktok": {"isBrandOrganic": True}}
     return {}
 
 
