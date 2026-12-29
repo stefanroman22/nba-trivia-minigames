@@ -53,7 +53,8 @@ expired token first); those three handlers `await socket.identifying` and re-che
 relay resumes from its own seat record and otherwise answers through `roomGone`. The
 client sends no `user` object (the relay never read it, and a profile photo stored as a data URL
 pushed the packet past the relay's 16 KB `maxHttpBufferSize`, which silently drops the socket: keep
-every client event small); a token-less identify is refused (`identifyError`),
+every client event small). A visitor without an account sends `{ guest: { key, name }, code? }` instead and is keyed as
+`guest-…` (AUTH-8); sending it again renames them, except while they search or while a game or a series is on. An identify with neither is refused (`identifyError`),
 and a banned token is refused and disconnected. `identity.js` is the only `Authorization` user in
 `multiplayer_server/src/` (Acceptance check 8). Scores and `game` objects are still client-claimed
 (MP-2).
@@ -129,7 +130,7 @@ if (room.gameId === "imposter") return initImposter(room, helpers);
 
 ## Rule MP-4: Event names are camelCase; client emits are action verbs, server emits pair a success event with a feature-scoped error event
 
-Client to server: `identify` (`{ token, code? }`; refusal is `identifyError { code, message }`), `findMatch`, `cancelFind`, `createFriendRoom`, `joinFriendRoom`,
+Client to server: `identify` (`{ token, code? }` or `{ guest: { key, name }, code? }`; answers `identified { id, username, nameError? }`, refusal is `identifyError { code, message }`), `findMatch`, `cancelFind`, `createFriendRoom`, `joinFriendRoom`,
 `changeFriendGame`, `startRoomNow`, `setRoomSize`, `stopMatch`, `restartRoom`, `turnAction`,
 `submitScore`, `reportProgress`, `proposeAgain`, `proposeSwitch`, `respondProposal`,
 `cancelProposal`, `leaveMatch`. Server to client pairs are
@@ -343,8 +344,8 @@ question both modes).
 **Transport caveat:** `MultiplayerProvider` is mounted for every route in `src/app/providers.tsx`;
 `src/socket.ts` calls `io(...)` at module load (autoConnect default) but only in the browser
 (`typeof window === "undefined"` yields `null`, so touch `socket` only in effects/handlers); the
-identify effect emits on every `connect` for any logged-in user. So a solo player still opens a
-socket; "works single-player" means the game keeps working with the relay down. Multiplayer entry
+identify effect emits on every `connect` for any logged-in user. So a signed-in solo player still opens a
+socket (a guest's opens only on an online press, or to resume a room); "works single-player" means the game keeps working with the relay down. Multiplayer entry
 points fail soft: `guardOnline()` refuses without a user or `socket.connected` and raises a
 notice, never a throw.
 
@@ -533,7 +534,7 @@ the match is over (`src/constants/messages.ts`).
 ## Rule MP-19: Equal actions look equal (`.om-pill`), and every online control has a 44px tap area on touch
 
 - The after-play screens end in one `.om-pills` row of identical pills, no icon on any: See answers first,
-  then Back to lobby (friend host, results), then the way out (Close room / Leave room / Exit game; the host
+  then Play a series (1v1; its window also has Choose a game), Back to lobby (friend host, results), then the way out (Close room / Leave room / Exit game; the host
   waiting for others: Change game, Stop match). `om-review`, `om-link` and `om-exit` stay as names of the
   action, without a look of their own on a pill. "Match ended" keeps its `.om-btn` pair, See answers under it.
 - Player names (up to 20 letters, no spaces) go through `PlayerName` and wrap where their words meet, never an ellipsis;
@@ -552,6 +553,17 @@ the match is over (`src/constants/messages.ts`).
 .om-pill { height: 32px; border: 1px solid var(--line2); border-radius: 999px; … }
 @media (pointer: coarse) { .om-pill::after { inset: -7px -1px; } }
 ```
+
+---
+
+## Rule MP-20: The bot is an ordinary member without a socket, and a series lives on the relay
+
+- Guest9917 (`standin.js`) acts through the same functions as a player's events. No special case in the client: the page never
+  learns that an opponent is the bot, and nothing about it goes to Django. Its numbers live in `SETTINGS` only.
+- Its score and time are drawn before the round, never from how the person is doing in it.
+- Series totals, winner and next game come from the relay (`viewFor`); the client shows them and counts nothing itself.
+- A new online game needs a line in `onlineGames.js` (`test/levels.test.js` fails otherwise) and in `SETTINGS.games`.
+- Tests and checks that need a lonely search to stay lonely start the relay with `STANDIN=off`.
 
 ---
 

@@ -57,7 +57,7 @@ does, where it lives, where it's hosted, and how safe it is.
   (`/leaderboard`), and the login/signup popups.
 - Renders each minigame and tracks your score during play.
 - Talks to the backend for anything account-related (login, your points, the leaderboard).
-- Keeps a live connection to the multiplayer server while you are signed in (guests hold none), used
+- Keeps a live connection to the multiplayer server while you are signed in (a guest's opens when they press an online button), used
   by **Play Online** and **Play with a friend** (private rooms with a share code).
 
 ### The games available
@@ -229,8 +229,34 @@ Node host instead.
    past the grace window, the other is told immediately and the match ends. Friend rooms are
    more forgiving (below).
 
+### Playing online without an account
+A visitor picks a name ("Guest4821" if they leave the box empty) and plays 1v1 or in private rooms like anyone
+else, with the standard photo and "Guest" where accounts show their ID. They can change the name between games: not while searching, nor while a game or a series is on (`guestNameLocked`); an opponent on the result screen gets `opponentRenamed`.
+- **Who they are**: a random key in their browser (`sq:guest`); the server turns it into a `guest-…` ID. Nothing is
+  stored on our side, and a login token never falls back to a guest.
+- **Names**: the account rules (3 to 20 letters, digits, underscores), the same word and reserved-name checks, and never
+  the name of an existing account.
+- **Points**: a guest's 1v1 score joins the guest points of that tab, which a sign-up in the same visit carries over. An
+  account earns points against a guest as usual, except against a guest on its own network.
+- **Limits and off switch**: per network address; `GUEST_PLAY=off` on the relay (`docs/DEPLOYMENT.md`).
+
+Rules: `docs/constraints/AUTH_CONSTRAINTS.md` AUTH-8.
+
+### Nobody waiting, any game, and a series
+- One pool of searches: a player asks for one game or for any game, meets the closest rank first and otherwise anyone.
+  When nobody is waiting, the bot **Guest9917** sits down after a second (`docs/product/online-standin.md`).
+- "Any game" draws a random one; where it has levels, half are Easy, most others Medium (`onlineGames.js`).
+- After a 1v1 either player can propose: again, another game, a random game, or a **series** of 3, 5 or 10
+  games. The relay holds the series (`series.js`): who won each game, both totals, and the next game, which it starts by
+  itself. Leaving ends it. For a game with levels, whoever asked can
+  set the level for 5 seconds before it is dealt (`setLevel`). Private rooms have none of this.
+- The relay says what it can do on connect (`relayInfo.features`) and the page says it in `identify` (`caps`), so an old page
+  or an old relay simply does not offer it.
+
 ### "Play with a friend" (private rooms)
-Logged-in players can also skip matchmaking and play with a friend:
+Players can also skip matchmaking and play with a friend:
+- **Share link** in the lobby (open or collapsed) copies, and on a phone also opens the share sheet with, `/<game>?room=<code>` on the site's own address (`src/utils/roomInvite.ts`);
+  opening it joins the room, with or without an account.
 - The host presses **Generate code** and gets a **6-digit room code** to share (codes are
   crypto-random, so they can't be guessed in order).
 - The friend presses **Enter code** and types it in. Room size depends on the game: most

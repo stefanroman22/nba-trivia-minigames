@@ -225,15 +225,15 @@ return JsonResponse({'ok': True, **awarding.award(user, game, mode, score, durat
 
 ## Rule AUTH-8: The multiplayer relay identifies a socket by its verified access token, never by the client's claim
 
-`identify` carries `{ user, token }`, and only the token counts. `multiplayer_server/src/identity.js`
+`identify` carries `{ token }` (an account) or `{ guest: { key, name } }` (a visitor, below), and for an account only the
+token counts. `multiplayer_server/src/identity.js`
 `verifyToken` sends it as `Authorization: Bearer` to Django's `GET /api/me/` (so the same
 `BanAwareJWTAuthentication` gate applies) and caches the verdict per token for `VERIFY_TTL_MS` (60 s). The
 relay keys the player by the **server's** payload (`uid = /me/ user.id`, email stripped), never by
 `user.id` from the socket. 403 `account_banned` → `identifyError { code, message }` and
 `socket.disconnect(true)`; 401/other 4xx → `invalid_token`; network error/5xx → `auth_unavailable` (fails
 closed, not cached). `findMatch`, `createFriendRoom` and `joinFriendRoom` `await socket.identifying` and
-re-check the token before acting. A token-less (old) client is not identified — supporting it would keep
-the id-spoofing hole. The client (`MultiplayerContext.tsx` `identifyNow`) refreshes an expired access
+re-check the token before acting. An identify with neither a token nor a guest key is refused. The client (`MultiplayerContext.tsx` `identifyNow`) refreshes an expired access
 token before emitting. `identity.js` is the only `Authorization` user in `multiplayer_server/src/`. Scores
 and `game` objects sent over the socket are still client-claimed (MP-2): nothing privilege-sensitive
 (awards, account mutation) may trust this channel, and any change to `identify` is `risk: high`.
@@ -249,6 +249,14 @@ socket.identifying = identity.verifyToken(token).then((verdict) => {
   onIdentified(verdict.user);   // uid = the server's user.id
 });
 ```
+
+**Guests (`multiplayer_server/src/guests.js`).** The uid is `guest-` + a hash of the browser's random key, so a guest can
+only be the guest whose key they hold and never an account; the key is a secret: never log it, send it to another player
+or echo it. A message with a token is an account or refused, never a guest. The name goes through Django's
+`/api/check-name/` with `X-Relay-Key` (which skips that endpoint's throttle and also refuses existing account names); if it
+cannot be checked, it is not used. A guest is never credited (AUTH-7), and an account is not credited for a match against a
+guest on its own address (`creditRoom`, `pointsWithheld`). Guests are capped per address (`addressOf`: the leftmost
+`X-Forwarded-For`, IPv6 per /64). Another identity on the same socket gives up the old one's seat first.
 
 ## Rule AUTH-9: Sensitive endpoints are throttled per view, and the cache backend is what makes that real
 

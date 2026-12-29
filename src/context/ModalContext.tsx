@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import type { Game } from "../types/types";
+import type { SeriesLength, SeriesLevel } from "../utils/seriesView";
 import type { ReviewRound } from "../utils/reviewRounds";
 
 /** Which overlay is currently open. `null` = nothing open. */
-export type ModalKind = "login" | "feedback" | "instructions" | "multiplayerInfo" | "gamePicker" | "answerReview" | "reportQuestion" | "ladder" | "confirmLogout";
+export type ModalKind = "login" | "feedback" | "instructions" | "multiplayerInfo" | "gamePicker" | "matchOptions" | "answerReview" | "reportQuestion" | "ladder" | "confirmLogout";
 
 export interface InstructionsPayload {
   game: Game;
@@ -33,6 +34,14 @@ export interface GamePickerPayload {
   title?: string;
 }
 
+/** After a 1v1: the other ways to go on, or the length and level of a series. */
+export interface MatchOptionsPayload {
+  title: string;
+  onPick: (games: SeriesLength, level: SeriesLevel) => void;
+  /** One game of their choice instead of a series. */
+  onGame: () => void;
+}
+
 /** Where the Multiplayer card's (i) was pressed: the info modal explains that screen. */
 export type MultiplayerInfoContext =
   | "choice" | "friendMenu" | "friendEnter" | "hostLobby" | "guestLobby" | "match" | "hostMatch" | "guestMatch";
@@ -53,7 +62,7 @@ export interface ConfirmLogoutPayload {
 }
 
 // Per-kind payloads.
-export type ModalPayload = InstructionsPayload | LoginPayload | FeedbackPayload | GamePickerPayload | MultiplayerInfoPayload | ReportQuestionPayload | ConfirmLogoutPayload | undefined;
+export type ModalPayload = InstructionsPayload | LoginPayload | FeedbackPayload | GamePickerPayload | MatchOptionsPayload | MultiplayerInfoPayload | ReportQuestionPayload | ConfirmLogoutPayload | undefined;
 
 interface ModalContextValue {
   kind: ModalKind | null;

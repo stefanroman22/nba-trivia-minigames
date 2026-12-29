@@ -380,6 +380,15 @@
    labels sit comfortably without wrapping. */
 .mp-row { display: flex; gap: 8px; width: 100%; }
 .mp-row > .btn { flex: 1; min-width: 0; padding: 0 10px; font-size: 12.5px; }
+/* 1v1 in any game: a quiet line under the two buttons, 44px to tap. */
+.mp-any {
+  display: block; width: 100%; min-height: 44px; margin: 4px 0 -12px;
+  background: none; border: none; cursor: pointer;
+  font: inherit; font-size: 13px; color: var(--muted);
+  text-decoration: underline; text-underline-offset: 3px;
+}
+@media (hover: hover) { .mp-any:hover { color: var(--text); } }
+.mp-any:active { color: var(--text); }
 /* Cancel (while matchmaking) matches OnlineMatch's own cancel button: a quiet
    bordered ghost, so it doesn't compete with "Play with a friend" beside it. */
 .mp-row .btn-ghost { border-color: var(--line2); }

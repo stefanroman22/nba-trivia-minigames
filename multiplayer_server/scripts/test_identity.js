@@ -107,7 +107,7 @@ function loadRelay() {
   let n = 0;
   return function makeSocket() {
     const socket = {
-      id: `s${++n}`, handlers: {}, events: [], disconnected: false,
+      id: `s${++n}`, handlers: {}, events: [], disconnected: false, handshake: { headers: {}, address: "127.0.0.1" },
       on(e, fn) { this.handlers[e] = fn; },
       emit(e, p) { this.events.push([e, p]); },
       use() {}, join() {}, leave() {},

@@ -248,6 +248,15 @@ async function copyText(text: string): Promise<ShareOutcome> {
   return legacyCopy(text) ? "copied" : "failed";
 }
 
+/** Copies a link, and on phones opens the share sheet with it as well, so "Link copied" is true either way.
+ *  `copied` answers at once; `closed` once the sheet is gone (at once without one). Neither rejects. */
+export function shareLink(link: string): { copied: Promise<boolean>; closed: Promise<void> } {
+  // Both start in the same tick: the sheet needs the press that asked for it.
+  const copied = copyText(link).then((outcome) => outcome === "copied");
+  const closed = canUseShareSheet(link) ? navigator.share({ text: link }).catch(() => {}) : Promise.resolve();
+  return { copied, closed };
+}
+
 /** Opens the share sheet on phones, else copies the text. Never throws. A player closing the sheet
  *  (AbortError) resolves "failed", so the button does not claim a copy that did not happen; a sheet that
  *  refuses (NotAllowedError, TypeError) falls back to the copy. */
