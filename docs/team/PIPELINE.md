@@ -17,7 +17,7 @@ Tickets come from Stefan in a chat (the `tickets` skill writes them to the promp
 owner agent. He hears from the pipeline in a chat too: twice a day a scheduled session reports what
 shipped and lists every open inbox item, and he answers there (§12).
 
-**SEO rules before dev** (`docs/seo/README.md` "Before dev"). When a plan file is an SEO path
+**SEO rules before dev** (`docs/seo/README.md` "Before main"). When a plan file is an SEO path
 (`scripts/seo/lib/seo-paths.mjs`: pages, layouts, sitemap, robots, `GameUtils.tsx`, the SEO config…), the brief quotes
 `docs/constraints/SEO_CONSTRAINTS.md`. Gate 1 runs `npm run check:seo` (inside `npm run lint`, or alone for an
 SEO-only config change). Gate 2, on an SEO diff with the production build served, runs the IX audit and the on-page

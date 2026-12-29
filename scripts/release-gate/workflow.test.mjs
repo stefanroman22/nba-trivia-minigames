@@ -99,6 +99,12 @@ test('dev-ci.yml: these tests run in the lint job, which the promotion needs', (
   assert.match(key(dev.jobs.promote, 'needs'), /\[lint,/);
 });
 
+test('dev-ci.yml: the SEO check never runs on dev, and stops a promotion before its PR (owner, 2026-12-28)', () => {
+  assert.equal(key(dev.jobs['seo-pages'], 'if'), "github.event_name == 'workflow_dispatch'");
+  assert.match(key(dev.jobs['promote-pr'], 'needs'), /[ []seo-pages[\],]/);
+  assert.equal(key(dev.jobs['promote-pr'], 'if'), "github.event_name == 'workflow_dispatch'"); // no always(): a failed need stops it
+});
+
 test('dev-ci.yml: the promotion needs the gate\'s pass on the scanned commit, or the owner\'s skip', () => {
   const p = dev.jobs.promote;
   for (const n of ['lint', 'security', 'security-gate', 'same-ui', 'functional-gate', 'test-site', 'gate-report', 'gate-skip']) assert.match(key(p, 'needs'), new RegExp(`[\\[ ]${n}[\\],]`), n);

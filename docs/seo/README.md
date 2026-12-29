@@ -33,9 +33,9 @@ the playbook follows: `docs/seo/indexing-guide.md`. Config: `scripts/seo/config.
 Both workflows are `workflow_dispatch`-able; their knobs are under "The two workflows" below. GitHub runs schedules
 and `push: main` workflows only from `main`: both files are inert until dev is promoted (as `checks-weekly.yml`).
 
-## Before dev
+## Before main
 
-The audits above run after a deploy to `main`. The same rules are checked earlier, before work lands on `dev`, in three
+The audits above run after a deploy to `main`. The same rules are checked earlier, in three
 layers (design `docs/superpowers/specs/2026-10-26-seo-dev-gate-design.md`). The files that trigger them are one list,
 `scripts/seo/lib/seo-paths.mjs` (pages, layouts, sitemap, robots, manifest, share images, `site.ts`, `GameUtils.tsx`,
 `JsonLd.tsx`, `MiniGame.tsx`, `scripts/seo/config.json`, `keyword-map.json`).
@@ -44,7 +44,7 @@ layers (design `docs/superpowers/specs/2026-10-26-seo-dev-gate-design.md`). The 
 |---|---|---|---|
 | 1. rules | `docs/constraints/SEO_CONSTRAINTS.md` (`SEO-1` … `SEO-9`, each naming the check that proves it) | quoted in the team brief when a plan file is an SEO path; read by humans | no |
 | 2. static check | `npm run check:seo` (`scripts/check-seo.mjs`, part of `npm run lint`): the source only, no build | pipeline gate 1 (verify: `npm run lint` for frontend changes, `check:seo` alone for an SEO-only config change); `dev-ci` lint job | yes |
-| 3. built-page check | `audit.mjs` (IX) and `onpage.mjs` (OP) against the locally served production build, judged as swishquest.com | pipeline gate 2 (QA, `scripts/team/lib/seo-gate.mjs`, before the browser starts); `dev-ci` job `seo-pages` (push and PR to `dev`) | IX failures only; OP results are warnings |
+| 3. built-page check | `audit.mjs` (IX) and `onpage.mjs` (OP) against the locally served production build, judged as swishquest.com | pipeline gate 2 (QA, `scripts/team/lib/seo-gate.mjs`, before the browser starts); `dev-ci` job `seo-pages` (a promotion of `dev` to `main` only, never a push or PR to `dev`: owner, 2026-12-28) | IX failures only; OP results are warnings |
 
 Commands, locally (a production build: `npm run build`, then `next start -p 5400`; without `--run-dir` the files go
 to `<home>/seo/runs/<runId>/`, `seo-pages` passes `--run-dir seo-gate/audit` and `seo-gate/onpage`):
@@ -68,8 +68,8 @@ one QA failure per id (`seo IX-nn: <evidence>`, up to three evidence lines), and
 exit; an exit 1 is run once more and fails only if the second run fails too). In QA a transient result (a request that failed after retries), an infra exit (2) or a timeout is a note, and
 a diff touching no SEO path, or a build served by `next dev`, runs no audit. OP failures never block: QA lists them as
 `seo warning OP-nn …` notes, `seo-pages` as warnings in the job summary. The QA verdict notes carry one line
-`seo: IX pass|FAIL … · on-page <n> warning(s)`; `seo-pages` uploads `digest.md` and `onpage-summary.md` (7 days) and is
-not a promotion prerequisite.
+`seo: IX pass|FAIL … · on-page <n> warning(s)`; `seo-pages` uploads `digest.md` and `onpage-summary.md` (7 days), and
+a failure stops the promotion before its PR.
 
 ## The weekly run, step by step
 
