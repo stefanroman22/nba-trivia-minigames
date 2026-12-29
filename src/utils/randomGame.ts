@@ -7,7 +7,9 @@ import randomBgRail from "../assets/Games Backrounds/rail/random_game.jpg";
 export const RANDOM_CARD = {
   id: "random",
   name: "Random game",
-  description: "Can't choose? We pick one of all the games for you.",
+  description: "Can't choose? It's random every time.",
+  /** The small line under the name, where a game shows its points. */
+  note: "random every time",
   tag: "SURPRISE",
   backgroundImage: `url('${randomBg.src}')`,
   railImage: `url('${randomBgRail.src}')`,

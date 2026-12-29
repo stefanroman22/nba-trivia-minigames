@@ -22,7 +22,7 @@ export default function GamePickerModal({ currentId, seated = 0, onPick, onRando
         <button type="button" className="gp-item is-random" onClick={random}>
           <span className="gp-thumb" style={{ backgroundImage: RANDOM_CARD.backgroundImage }} aria-hidden="true" />
           <span className="gp-name">{RANDOM_CARD.name}</span>
-          <span className="gp-note">we pick one</span>
+          <span className="gp-note">{RANDOM_CARD.note}</span>
         </button>
         {games.map((g) => {
           const { max } = roomBounds(g.id);

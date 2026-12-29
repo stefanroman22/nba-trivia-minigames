@@ -909,7 +909,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
           <span className="rail-thumb" style={{ backgroundImage: RANDOM_CARD.railImage }} />
           <span className="rail-meta">
             <span className="rail-name">{RANDOM_CARD.name}</span>
-            <span className="rail-sub">we pick one</span>
+            <span className="rail-sub">{RANDOM_CARD.note}</span>
           </span>
         </button>
         <div className="rail-list" ref={railListRef}>
