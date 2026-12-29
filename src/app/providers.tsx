@@ -7,6 +7,7 @@ import { accountBanned, hydrateSession, login, logout, type User } from "../stor
 import { apiFetch, clearTokens, getAccessToken, getRefreshToken, refreshSession, SessionNetworkError } from "../utils/Api";
 import { clearCachedUser, isAccessTokenExpired, prewarmBackend, readCachedUser, writeCachedUser } from "../utils/session";
 import { BACKEND_URL } from "../configurations/backend";
+import { markAdminBrowser } from "../utils/uncounted";
 import { setBanHandler } from "../utils/ban";
 import { useActivityTracker } from "../hooks/useActivityTracker";
 import { ModalProvider } from "../context/ModalContext";
@@ -52,6 +53,7 @@ function AppEffects() {
       const next = store.getState().user;
       if (next === prev) return;
       prev = next;
+      if (next.user?.is_admin) markAdminBrowser(); // its logged-out games stay out of the usage numbers
       if (next.user) writeCachedUser(next.user);
       else if (next.authChecked) clearCachedUser();
     });

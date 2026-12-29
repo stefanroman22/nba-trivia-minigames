@@ -1,9 +1,10 @@
-// Adapter: NBA Wordle (src/Game Renderers/Wordle.tsx). The daily player last name (5 letters), 5 attempts, a physical
-// keyboard and an on-screen one; 500 − 100 per attempt used (online rounds: 200 − 40). Any five letters are accepted (no dictionary). A solve
+// Adapter: NBA Wordle (src/Game Renderers/Wordle.tsx). The daily player last name (5 or 6 letters), 5 attempts, a physical
+// keyboard and an on-screen one; 500 − 100 per attempt used (online rounds: 200 − 40). Any letters are accepted (no dictionary). A solve
 // pops "Correct! +N"; a miss shows NOTHING but the tile flip (no popup, Rule 6.3 for the last one too), so those turns
-// return `feedback: false`. Ends in place: the keyboard stays until the last row lands (1.75 s), then a 0.5 s loader and
+// return `feedback: false`. Ends in place: the keyboard stays until the last row lands (1.75 s, 2.05 s for six letters), then a 0.5 s loader and
 // the ScorePanel (Close game ONLY — accepted deviation: once per day, a replay would hit the 423 lock); the status
-// label becomes `ANSWER: <WORD>`.
+// label becomes `ANSWER: <WORD>`. The line above the tiles (`.wordle-clue`) gives a clue after three misses and names the
+// player at the end (`POST /trivia/wordle/clue/`).
 //
 // Server gate (backend/trivia/wordle_daily.py + views.wordle_daily_play): ONE play per Europe/Paris day per account OR per
 // device id (a union: locked when either played; the id is localStorage `nba-mg:wordle-device-id`, so a fresh browser
@@ -21,8 +22,15 @@ const MAX_GUESSES = 5;
 const POINTS_PER_GUESS = WORDLE_SOLO_PER_GUESS;
 const ONLINE_POINTS_PER_GUESS = WORDLE_ONLINE_PER_GUESS; // online rounds pay less per attempt (wordlePoints)
 const perGuess = (ctx) => (ctx && ctx.online ? ONLINE_POINTS_PER_GUESS : POINTS_PER_GUESS);
-/** Five-letter strings (the game has no dictionary); the first one that is not the solution is used. */
-const MISSES = ['ABOUT', 'HOUSE', 'MIGHT', 'PLANK', 'FJORD', 'QUIRK', 'ZZZZZ'];
+/** Wrong guesses per word length (the game has no dictionary). Each miss takes the next one that is not the solution: a
+ *  word already on the board uses no row ("Already tried"). */
+const MISSES = {
+  5: ['ABOUT', 'HOUSE', 'MIGHT', 'PLANK', 'FJORD', 'QUIRK', 'ZZZZZ'],
+  6: ['PLANKS', 'HOUSED', 'MIGHTY', 'FJORDS', 'QUIRKY', 'ZZZZZZ'],
+};
+/** Enter to the last tile turned (Wordle.tsx rowLandedMs). */
+const rowLandedMs = (word) => (word.length - 1) * 300 + 550;
+const CLUE_AFTER_MISSES = 3;
 
 /**
  * Submitted rows so far, as the key of a turn; null once the game is ending (a row of five greens, or the fifth row), so
@@ -37,7 +45,7 @@ const readState = (page) => page.evaluate(() => {
   return `rows ${graded.length}`;
 });
 
-/** Type five letters: even guesses on the physical keyboard, odd ones on the on-screen keys (both input paths run). */
+/** Type a word: even guesses on the physical keyboard, odd ones on the on-screen keys (both input paths run). */
 async function enter(page, word, turn) {
   if (turn % 2 === 0) {
     await page.keyboard.type(word, { delay: 25 });
@@ -64,7 +72,7 @@ export default {
   idleAfterPlay: 'games.idleNote', // Close game lands on "Next word available in …", not on Play
   freshAccount: true, // every scenario is its own account + fresh device id (once-per-day gate)
   // The message waits for the last tile (Rule 11.5): its budget starts there. That the tiles start at once is GM-KEYS-01's.
-  feedback: { selector: '.feedback-slot > *', copy: true, afterMs: 1750 },
+  feedback: { selector: '.feedback-slot > *', copy: true },
   scenarios: {
     perfect: true, // solved on the first attempt → 500 (online 200)
     wrong: true, // five misses → the answer is revealed, 0 points
@@ -96,22 +104,29 @@ export default {
         });
       st.guesses = 0;
     }
-    const word = correct ? st.solution : MISSES.find((w) => w !== st.solution);
+    const word = correct ? st.solution : MISSES[st.solution.length].filter((w) => w !== st.solution)[st.guesses];
     const points = correct ? (MAX_GUESSES - st.guesses) * perGuess(ctx) : null;
     await enter(page, word, st.guesses);
     st.guesses++;
     const next = await nextTurn(page, keyOf, st.key, shellIsOver, { timeout: 20_000 });
     st.key = next.key;
     // A miss shows no popup by design (the tile flip is the feedback): only the solve is checked for copy.
-    return { over: next.over, truth: correct ? st.solution : null, points, feedback: correct };
+    return { over: next.over, truth: correct ? st.solution : null, points, feedback: correct, afterMs: rowLandedMs(word) };
   },
 
   isOver: shellIsOver,
 
-  /** In place: the status label names the word, every guessed row stays on the board, and there is no Play again. */
+  /** In place: the status label names the word, the line above the tiles the player, every guessed row stays on the board, and there is no Play again. */
   async endReveal(page, ctx, turns) {
     const problems = [];
     const { solution } = ctx.state;
+    // The name is fetched once the last row has landed.
+    await page.waitForFunction((w) => (document.querySelector('.playing-wrap .wordle-clue')?.textContent || '').toUpperCase().normalize('NFD').replace(/[^A-Z ]/g, '').includes(w), solution, { timeout: 5000 })
+      .catch(() => problems.push(`the line above the tiles does not name the player (${solution})`));
+    if (turns.filter((t) => !t.correct).length >= CLUE_AFTER_MISSES) {
+      const clues = (await ctx.cap.entries(/\/trivia\/wordle\/clue\/?(\?|$)/)).filter((e) => e.status === 200 && e.body && e.body.clue);
+      if (!clues.length) problems.push(`no clue came after ${CLUE_AFTER_MISSES} misses`);
+    }
     const end = await page.evaluate(() => {
       const label = document.querySelector('.playing-wrap .gf-status-left');
       const rect = label ? label.getBoundingClientRect() : null;

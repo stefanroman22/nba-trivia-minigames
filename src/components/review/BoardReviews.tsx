@@ -53,6 +53,7 @@ export function WordleReview({ review }: { review: Of<"wordle"> }) {
         <div className="ar-wordle-answer">
           <span className="ar-cap">The answer</span>
           <Line guess={review.solution} solution={review.solution} isSubmitted />
+          {review.name && <span className="font-display">{review.name}</span>}
         </div>
       </div>
     </>
@@ -355,12 +356,13 @@ export function WhoAreYaReview({ review }: { review: Of<"who-are-ya"> }) {
 
 /** LeContexto: the secret player as the #1 card, then your guesses by rank. */
 export function ContextoReview({ review }: { review: Of<"contexto"> }) {
+  const guesses = review.rows.filter((r) => !r.hint).length;
   const bar = (rank: number) =>
     `${Math.max(5, Math.round(100 * (1 - (rank - 1) / Math.max(1, review.poolSize - 1))))}%`;
   return (
     <>
       <ReviewSummary>
-        {review.won ? <>Found in <Guesses n={review.rows.length} bold /></> : <>Gave up after <Guesses n={review.rows.length} /></>}
+        {review.won ? <>Found in <Guesses n={guesses} bold /></> : <>Gave up after <Guesses n={guesses} /></>}
       </ReviewSummary>
       <div className={`cx-reveal ${review.won ? "is-good" : "is-brand"}`}>
         <span className="cx-reveal-photo"><PlayerPhoto personId={review.secret.person_id} alt={review.secret.full_name} frame="avatar" /></span>
@@ -374,7 +376,7 @@ export function ContextoReview({ review }: { review: Of<"contexto"> }) {
         <div className="cx-list" role="list" aria-label="Your guesses">
           {review.rows.map((r) => (
             <div key={r.pid} role="listitem" className={`cx-row is-${rankColor(r.rank)}${r.rank === 1 ? " is-win" : ""}`}>
-              <span className="cx-row-name font-display">{r.name}</span>
+              <span className="cx-row-name font-display">{r.name}{r.hint && <span className="cx-hint-tag"> HINT</span>}</span>
               <span className="cx-bar-track"><span className="cx-bar-fill" style={{ width: bar(r.rank) }} /></span>
               <span className="cx-row-rank tnum">#{r.rank}</span>
             </div>

@@ -39,13 +39,13 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Independent reference grader (the app's own is src/utils/shareResult.ts gradeGuess): hit, near-miss, miss. */
 function grade(guess, solution) {
-  const out = Array(5).fill('⬛');
+  const out = Array(solution.length).fill('⬛');
   const left = {};
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < solution.length; i++) {
     if (guess[i] === solution[i]) out[i] = '🟩';
     else left[solution[i]] = (left[solution[i]] || 0) + 1;
   }
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < solution.length; i++) {
     if (out[i] === '🟩') continue;
     if (left[guess[i]] > 0) { out[i] = '🟨'; left[guess[i]]--; }
   }
@@ -64,9 +64,9 @@ async function claimedDay(cap, game) {
 const EXPECT = {
   async wordle(page, ctx, turns, day) {
     const solution = ctx.state.solution;
-    const rows = await page.evaluate(() => [...document.querySelectorAll('.playing-wrap .wordle-board .line')]
+    const rows = await page.evaluate((letters) => [...document.querySelectorAll('.playing-wrap .wordle-board .line')]
       .map((r) => [...r.querySelectorAll('.tile')].map((t) => (t.textContent || '').trim()).join('').toUpperCase())
-      .filter((w) => w.length === 5));
+      .filter((w) => w.length === letters), solution.length);
     const won = turns.some((t) => t.correct);
     const text = [`Swish Quest · NBA Wordle ${day} ${won ? rows.length : 'X'}/5`, '', ...rows.map((w) => grade(w, solution)), '', `${ORIGIN}/wordle?s=wordle`].join('\n');
     return { text, secrets: [solution] };
@@ -163,8 +163,9 @@ async function shareCheck({ page, audit, cap, fiber, vp }, id) {
       const label = (b) => (b.innerText || '').replace(/\s+/g, ' ').trim();
       const shareBtn = btns.find((b) => /Share result/.test(b.textContent || ''));
       const closeBtn = btns.find((b) => label(b) === 'Close game');
+      const nextBtn = btns.find((b) => /^Next: \S/.test(label(b)));
       return {
-        share: box(shareBtn), close: box(closeBtn), label: shareBtn ? label(shareBtn) : null,
+        share: box(shareBtn), close: box(closeBtn), next: box(nextBtn), label: shareBtn ? label(shareBtn) : null,
         score: box(document.querySelector('.playing-wrap .scorepanel-line')),
         stage: box(document.querySelector('.stage-inner')), vw: document.documentElement.clientWidth,
       };
@@ -174,8 +175,9 @@ async function shareCheck({ page, audit, cap, fiber, vp }, id) {
     await audit.shot('end');
     if (!g0.close) audit.violation('end-buttons', { selector: '.scorepanel-actions', measured: 'no Close game beside Share result', expected: 'Share result and Close game in one row' });
     else if (Math.abs(g0.share.top - g0.close.top) > 1) audit.violation('share-layout', { selector: '.scorepanel-actions', measured: `Share result top ${g0.share.top}px, Close game top ${g0.close.top}px`, expected: 'both buttons in one row' });
-    if (g0.score && g0.score.bottom > Math.min(g0.share.top, g0.close ? g0.close.top : Infinity) + 0.5) audit.violation('score-not-above', { selector: '.scorepanel-line', measured: `score bottom ${g0.score.bottom}px > buttons top ${g0.share.top}px`, expected: 'score line above the end buttons (Rule 7.0)' });
-    for (const [name, b] of [['Share result', g0.share], ['Close game', g0.close]]) {
+    if (!g0.next) audit.violation('end-buttons', { selector: '.scorepanel-actions', measured: 'no "Next: <game>" button at the end of the daily game', expected: 'one other game to play next (Rule 7.3)' });
+    if (g0.score && g0.score.bottom > Math.min(g0.next?.top ?? Infinity, g0.share.top, g0.close ? g0.close.top : Infinity) + 0.5) audit.violation('score-not-above', { selector: '.scorepanel-line', measured: `score bottom ${g0.score.bottom}px > buttons top ${g0.share.top}px`, expected: 'score line above the end buttons (Rule 7.0)' });
+    for (const [name, b] of [['Next', g0.next], ['Share result', g0.share], ['Close game', g0.close]]) {
       if (!b || !g0.stage) continue;
       if (b.left < g0.stage.left - 0.5 || b.right > g0.stage.right + 0.5 || b.left < 0 || b.right > g0.vw + 0.5) {
         audit.violation('share-layout', { selector: '.scorepanel-actions', measured: `${name} spans ${b.left}–${b.right}px, stage ${g0.stage.left}–${g0.stage.right}px, viewport ${g0.vw}px`, expected: 'both end buttons inside the stage and the viewport, not clipped' });

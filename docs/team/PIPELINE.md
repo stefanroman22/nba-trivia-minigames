@@ -72,8 +72,12 @@ double quotes inside a title argument (they get stripped); use single quotes.
 
 - **Backlog** — draft; the pipeline ignores it.
 - **To Do** — queued; the next run claims it (unless `needsOwner` or `paused` is set on it).
-- **In progress** — a run owns it. If a run dies mid-task the ticket stays here and the next run
-  resumes it from `.team/run/<slug>/state.json` (intake detects the existing run dir).
+- **In progress** — one run owns it, by its claim token (`holder`; BOARD.md, "One run per ticket"). A second
+  claim is refused (exit 4) and that run skips the ticket. The owning run sends a heartbeat (`board.mjs touch`) at
+  least every 40 minutes; a comment is not one. If a run dies mid-task the ticket stays here and the next run on the same
+  machine resumes it from `.team/run/<slug>/state.json` when that run dir's `claimToken` still holds the ticket. Any other
+  run's intake sends it back to To Do 90 minutes (`maxRunMinutes`) after the last heartbeat. A run that lost its ticket
+  that way notices before it ships, holds or fails it (`touch` exits 4) and drops the card without changing the ticket.
 - **QA** — its commit is on `dev` (and on the dev Vercel site), waiting for promotion to `main`
   (automatic when everything on `dev` was cleared, §17; otherwise yours).
   **QA with `needsOwner: true` and a `branch` of `review/<slug>`** — held for you: finished work that is
@@ -204,7 +208,9 @@ step 6b) before pushing `main`. PRs to `main` (ui-fix, relay) get the gate like 
 - **Lockfile stuck** (`team-run already running` but no run is actually happening):
   delete `.team/run.lock`, then retry.
 - **Ticket stuck In progress with no run dir** (`.team/run/<slug>/` is gone): the run that claimed
-  it died or was killed. `node scripts/board.mjs set-status <id> "To Do"`.
+  it died or was killed. Do nothing: the first intake more than 90 minutes after its last heartbeat (`heartbeatAt` on the
+  ticket) sweeps it back to To Do. Sooner, when you are sure the run is dead: `node scripts/board.mjs set-status <id> "To Do"`.
+  A run that was alive after all is refused at its next `touch` and stops.
 - **Scheduled run appears to have done nothing**: `node scripts/board.mjs check-pause` (a pause
   stops every run), then the newest file in `.team/logs/` (remember it's UTF-16LE), the team run
   records (`runs/team/` on `team-state`, or the report), and the active `gh` account (§8a).
@@ -505,6 +511,7 @@ round cap, the owner-only surfaces and what clears them never depend on a prompt
 | Verdict | Condition | What happens |
 |---|---|---|
 | approve | the diff touches no owner-only surface | ship to `dev`; the commit is stamped `Owner-Review: agent <patch id>` |
+| approve | the ticket with rules from his answers, whatever its paths | ship to `dev` when class `owner-rules` (below) proves the whole diff, never promoted automatically; else **hold** |
 | approve | a class (below) clears every owner-only file | ship to `dev`, stamped `Owner-Review: agent`; promoted automatically only for class 1, otherwise he promotes it |
 | approve | he approved it ("approved", not "change this") and only other files, a migration number or the offered row changed since (class 6) | ship to `dev`, stamped `Owner-Review: owner`; he promotes it |
 | approve | an owner-only file that nothing clears | **hold** |
@@ -522,7 +529,7 @@ user views, models and URLs, Django settings, URLs and throttles, the admin API,
 form), database migrations, the multiplayer relay (everything but its tests and sims), CI and deploys
 (workflows, `vercel.json`, `next.config.*`, the moderation service), dependency pins (the root lockfile,
 `backend/requirements*.txt`), the pipeline's own rules (the gate scripts and their `lib/` modules, intake,
-hold, `board.mjs`, `notify.mjs`, the board store and model, the team config, the release gate
+hold, `board.mjs`, `notify.mjs`, `owner-feedback.mjs` with `lib/guidelines.mjs`, the board store and model, the team config, the release gate
 (`scripts/release-gate/`, `scripts/check-parallel/`, `scripts/test-site/`), the security scripts
 and `.security/`, the `stefan` and `code-reviewer` agents, the `ship`, `team-run`, `team-report` and owner
 skills, `OWNER_PROFILE.md`, `CLAUDE.md`), question and game data and the code that builds it, and the
@@ -546,6 +553,7 @@ script cannot prove is held.
 | 5 untested | a finished card whose only open point is an environment that could not test it | `untested` plus 3 proven screens in `checked`; no owner-only surface, no check card | as any approval |
 | 6 `same-as-approved` | a card he approved that came back with its migration renumbered, with the offered row on a privacy, terms or credits page, or with only other files changed | each owner-only file has the same text before and after as on `review/<slug>`, apart from that number or row | no: `dev` only, his promote |
 | `fixture-mute` (false positive) | an entry added to `.security/ignore.json` | the advisory places that fingerprint in a test fixture; any other mute is held with a yes/no question | no: his promote |
+| 7 `owner-rules` | the nightly ticket with rules from his answers (source `owner feedback …`), as a whole | the diff is exactly what the writer makes of the rules filed on the board (the eight checks below) | no: `dev` only, his promote |
 
 **The script holds more than the table says.**
 - Every class: a link is held, and so is a file that is added, deleted or too large to read where the proof
@@ -581,6 +589,54 @@ renumbered or offered form). An added line that sets `NEXT_PUBLIC_ADS_ENABLED` o
 on any path. Money, new legal purposes or data collection, switching ads on, new modes and points and new
 questions stay his.
 
+**Rules from his answers (class 7; he chose "Save automatically", 2026-12-23).** The night run words rules from
+what he recorded with `board.mjs decide` (`owner-direction` skill, step 0) and files one ticket. `owner-gate.mjs`
+knows that ticket by its source (`card.source` or the board's copy), reads its `guidelines.json`, his answers and his
+drops from the board, never from the run directory, and passes them to `ownerRules()` in `clear-classes.mjs`. The agent's
+`approve` is still needed; its verdict can only add a hold. The first point that fails holds the whole ticket, also for
+target files that are not owner-only by path (`PROMPT_STANDARD.md`, a division's agent file):
+
+1. The filed rules can be read from the board, and each may be written at all: one line, no email address or money
+   figure, a file on the writer's list, a known confidence.
+2. No rule replaces or removes an older entry (`replaces`).
+3. Each added rule names a recorded answer of his that has words, and carries its id and date. Each removal matches a
+   recorded drop with the same ref, rule and file. Every date and id forms the marker `(owner, <date>, <id>)` that the
+   promote gate looks for.
+4. No added rule is on a held subject: money, sign-in (accounts, permissions), legal text, secrets, production
+   releases (also merge, publish, push, launch), what the agents may clear, ask, skip or decide without him, the
+   database, the relay, CI, dependencies, game data or motion timing, or anything with a negation about the owner. None
+   is worded like a rule he dropped.
+5. No rule about the same thing stands in its file or comes with it: at least 3 shared words and 60 % of the shorter
+   rule's (all of them when it has fewer than 3). A script cannot tell agreeing from contradicting. A rule with no
+   word to compare is held.
+6. The diff edits exactly the files the filed rules name: all of them, no other, each an edit with both texts read.
+7. Each new text is byte for byte what `insertRule` / `removeRule` (`scripts/team/lib/guidelines.mjs`) make of the old
+   one with that file's rules.
+8. No non-blank line is removed unless it belongs to a rule he dropped.
+
+It also holds when the diff cannot be read, the ticket has `Target = main`, or a touched file is not in the diff. When
+the board has no ticket for the card or cannot be read, any diff with a rule line is held.
+
+- **Dev only.** The proof says nothing about production. A commit that adds or removes a line ending in
+  `(owner, <date>, <id>)` is never promoted automatically, on any path and whoever cleared it, and neither is a merge
+  that itself changed a guideline file.
+- **It would stop auto-promotion for everything.** Auto-promotion is off (owner, 2026-12-27), so today every release is
+  his word anyway. Turned on, promotion takes the whole range `main..dev`. Once a rules commit is on
+  `dev`, nothing on `dev` is promoted automatically, other cleared cards included, until Stefan promotes by hand. With a
+  rule most nights that means most releases are his. The report shows such a rule as `on dev, waits for your release`.
+- **Dropping.** The report lists each new rule with its file, the words it came from and `drop: <ref>`. His "drop that
+  one" is `decide <rules ticket id> answer --note-file <file> --drop-rule <ref>` (`team-report` skill). The next run
+  files the removal, which clears the same way; a rule dropped while its ticket still waits is left out when the ticket
+  is written (one already built on a held branch is removed by a later run). The same answer never produces it again.
+  The run looks for the rule in the doc on `origin/dev`, not only in its own checkout; a drop it cannot settle stays
+  pending for the next run.
+- **What the script cannot prove.** (a) That the wording is what he meant: it proves the answer exists, not that the
+  rule follows from it. (b) That he said it: the board is trusted, and anyone who can push `team-state` can write an
+  answer. (c) A rule on a held subject in words that are not on the list, or a contradiction in other words, in prose
+  or in another file: only list items of the same file are compared (the numbered rule headings in the game doc).
+  The owner review and his reading of the report line are the second net. False holds are expected (a common word such
+  as `key`, `account` or `review`); each costs one inbox item.
+
 **The advisory is the record for class 1, and the gate trusts it.** The gate reads the private draft security advisory named in
 the card's spec (`Security advisory (private): GHSA-…`) itself, with the read-only token
 `SECURITY_ADVISORY_READ_TOKEN` (environment, then `.env.team`); it never reads the run directory's copy.
@@ -612,6 +668,8 @@ proves nothing by itself. `stamp` refuses a commit that already carries a hand-t
 **Hold** (`scripts/team/hold.mjs`). The work is committed and pushed to the branch `review/<slug>`
 (never to `dev`), and in one board write the ticket's log gets the hold line, the ticket goes to QA with
 `needsOwner: true` and that branch, and an inbox item opens with why, what is open and a compare link.
+About anything visible on the site it carries pictures (`--images`) or why there are none (`--no-image`; `docs/team/BOARD.md`,
+"Pictures for the owner"): a text change on the site is visual.
 Vercel builds a preview for the branch; the link is on the branch's latest commit in GitHub. The next
 report session (or the run's own last message) shows it to him; he answers in that chat:
 - the option that adds an exact text the item offered → `approved` with a note that starts `With the offered text:`.
@@ -648,8 +706,10 @@ lacks was cleared: a valid `Owner-Review:` trailer (commits that touch only docs
 an owner-only surface passes only with an `agent` trailer and when the gate proves class 1 again from the
 commit's own diff and the advisory named in the trailer; with another class, an `owner` trailer or without
 that proof, Stefan promotes it by hand. A commit that sets the ads flag or writes a publisher id blocks on
-any path. A class 1 commit needs the Actions secret `SECURITY_ADVISORY_READ_TOKEN` (the read-only token, no
-cost) in `auto-promote.yml`; until he adds it, such a commit waits for him. A merge commit that changes
+any path, and so does one that adds or removes a rule from his answers (class 7): from then on the whole range waits for
+his manual promote. A class 1 commit needs the
+Actions secret `SECURITY_ADVISORY_READ_TOKEN` (the read-only token, no cost) in `auto-promote.yml`; until he adds it,
+such a commit waits for him. A merge commit that changes
 nothing itself is skipped; a merge with its own changes (a conflict resolution, an edit made inside it) cannot be cleared by anyone but Stefan.
 If everything is cleared it dispatches the normal promotion with the commit it checked (`auto_sha`): PR,
 security gate, push to `main`, tickets to Done, then one run of the production probes five minutes later.

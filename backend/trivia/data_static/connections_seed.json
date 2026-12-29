@@ -1340,11 +1340,11 @@
       "Shaquille O'Neal",
       "Karl Malone",
       "Hakeem Olajuwon",
-      "Dennis Rodman"
+      "Dirk Nowitzki"
     ],
     "groups": [
       {
-        "label": "1990s dominant centers",
+        "label": "No. 1 overall pick centers (1984-1992)",
         "difficulty": 2,
         "members": [
           "Hakeem Olajuwon",
@@ -1354,12 +1354,12 @@
         ]
       },
       {
-        "label": "Elite power forwards",
+        "label": "MVP power forwards",
         "difficulty": 1,
         "members": [
           "Karl Malone",
           "Charles Barkley",
-          "Dennis Rodman",
+          "Dirk Nowitzki",
           "Tim Duncan"
         ]
       },
@@ -1400,7 +1400,7 @@
       "Manu Ginobili",
       "Kristaps Porzingis",
       "Luka Doncic",
-      "Yao Ming",
+      "Rik Smits",
       "Dikembe Mutombo",
       "Hakeem Olajuwon",
       "Domantas Sabonis"
@@ -1417,7 +1417,7 @@
         ]
       },
       {
-        "label": "Current international superstars",
+        "label": "Active international stars (5+ All-NBA)",
         "difficulty": 1,
         "members": [
           "Nikola Jokic",
@@ -1427,10 +1427,10 @@
         ]
       },
       {
-        "label": "International Hall-of-Fame bigs",
+        "label": "1990s international All-Star centers",
         "difficulty": 3,
         "members": [
-          "Yao Ming",
+          "Rik Smits",
           "Dikembe Mutombo",
           "Hakeem Olajuwon",
           "Patrick Ewing"
@@ -1454,7 +1454,7 @@
       "Desmond Mason",
       "Dee Brown",
       "Fred Jones",
-      "Vince Carter",
+      "Donovan Mitchell",
       "Spud Webb",
       "Isaiah Rider",
       "Kobe Bryant",
@@ -1464,7 +1464,7 @@
       "Zach LaVine",
       "Jason Richardson",
       "Larry Nance",
-      "Nate Robinson",
+      "Brent Barry",
       "Aaron Gordon",
       "Michael Jordan"
     ],
@@ -1476,7 +1476,7 @@
           "Blake Griffin",
           "Zach LaVine",
           "Aaron Gordon",
-          "Vince Carter"
+          "Donovan Mitchell"
         ]
       },
       {
@@ -1500,12 +1500,12 @@
         ]
       },
       {
-        "label": "Blindfold / iconic dunk moments",
+        "label": "1990s Dunk Contest winners",
         "difficulty": 4,
         "members": [
           "Kobe Bryant",
           "Dee Brown",
-          "Nate Robinson",
+          "Brent Barry",
           "Isaiah Rider"
         ]
       }
@@ -1578,7 +1578,7 @@
     "qid": "cn-026",
     "tiles": [
       "Trae Young",
-      "Stephen Curry",
+      "Kyrie Irving",
       "Dikembe Mutombo",
       "Ben Wallace",
       "Russell Westbrook",
@@ -1587,7 +1587,7 @@
       "Rudy Gobert",
       "Allen Iverson",
       "Damian Lillard",
-      "Dennis Rodman",
+      "Wes Unseld",
       "Andre Drummond",
       "Kevin Love",
       "Moses Malone",
@@ -1599,14 +1599,14 @@
         "label": "Point-guard scoring wizards",
         "difficulty": 1,
         "members": [
-          "Stephen Curry",
+          "Kyrie Irving",
           "Chris Paul",
           "Trae Young",
           "Damian Lillard"
         ]
       },
       {
-        "label": "Multiple-time DPOY / shot blockers",
+        "label": "Multiple-time DPOY winners",
         "difficulty": 3,
         "members": [
           "Rudy Gobert",
@@ -1629,7 +1629,7 @@
         "label": "Elite rebounders",
         "difficulty": 4,
         "members": [
-          "Dennis Rodman",
+          "Wes Unseld",
           "Kevin Love",
           "Andre Drummond",
           "Moses Malone"
@@ -1955,7 +1955,7 @@
   {
     "qid": "cn-032",
     "tiles": [
-      "Kyle Lowry",
+      "Lou Williams",
       "Kyrie Irving",
       "Klay Thompson",
       "DeMar DeRozan",
@@ -2000,7 +2000,7 @@
           "Jamal Crawford",
           "JJ Redick",
           "Goran Dragic",
-          "Kyle Lowry"
+          "Lou Williams"
         ]
       },
       {
@@ -2275,11 +2275,11 @@
       "Anthony Davis",
       "Earl Monroe",
       "Julius Erving",
-      "Nate Archibald",
+      "Bill Bradley",
       "Vinnie Johnson",
       "Gail Goodrich",
       "World B. Free",
-      "George Gervin",
+      "Dave DeBusschere",
       "James Harden",
       "Pete Maravich",
       "Allen Iverson",
@@ -2290,7 +2290,7 @@
     "groups": [
       {
         "label": "'The ___' nicknames",
-        "difficulty": 3,
+        "difficulty": 1,
         "members": [
           "Allen Iverson",
           "Paul Pierce",
@@ -2299,7 +2299,7 @@
         ]
       },
       {
-        "label": "Iconic one-word nicknames",
+        "label": "Nicknamed MVPs (before 2000)",
         "difficulty": 2,
         "members": [
           "Earvin Johnson",
@@ -2309,12 +2309,12 @@
         ]
       },
       {
-        "label": "Old-school flashy guards",
-        "difficulty": 1,
+        "label": "1973 champion Knicks",
+        "difficulty": 3,
         "members": [
           "Earl Monroe",
-          "Nate Archibald",
-          "George Gervin",
+          "Bill Bradley",
+          "Dave DeBusschere",
           "Walt Frazier"
         ]
       },

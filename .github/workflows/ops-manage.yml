@@ -5,7 +5,7 @@ name: Ops command
 # that branch's code). Anything outside the allow-list is refused. A push run reads the
 # command's arguments from `backend/ops/args/<command>.txt` on that branch when the file
 # exists (one line, whitespace-separated, no shell expansion). A manual dispatch takes arguments
-# only for tictactoe_difficulty and question_writer, through the `args` input: same splitting, characters limited to
+# only for tictactoe_difficulty, question_writer and starting_five_positions, through the `args` input: same splitting, characters limited to
 # [A-Za-z0-9_=.,:-] and spaces, checked before Django starts; `args` on any other command is refused.
 on:
   workflow_dispatch:
@@ -24,8 +24,9 @@ on:
           - sync_leaderboard
           - tictactoe_difficulty
           - question_writer
+          - starting_five_positions
       args:
-        description: "arguments, tictactoe_difficulty / question_writer only (e.g. --generate-easy 1200 --seed 2026, or export --game tictactoe); letters, digits, _=.,:- and spaces"
+        description: "arguments, tictactoe_difficulty / question_writer / starting_five_positions only (e.g. --generate-easy 1200 --seed 2026, or export --game tictactoe); letters, digits, _=.,:- and spaces"
         required: false
         default: ""
         type: string
@@ -70,12 +71,12 @@ jobs:
             cmd=$(printf '%s' "$REF_NAME" | sed -E 's#^ops/run-([a-z_]+)(-.*)?$#\1#')
           fi
           case "$cmd" in
-            import_editorial_seeds|showmigrations|factory_supply|apply_editorial_proposals|seed_who_would_win_votes|recount_progression|sync_leaderboard|tictactoe_difficulty|question_writer) ;;
+            import_editorial_seeds|showmigrations|factory_supply|apply_editorial_proposals|seed_who_would_win_votes|recount_progression|sync_leaderboard|tictactoe_difficulty|question_writer|starting_five_positions) ;;
             *) echo "::error::command '$cmd' is not allow-listed"; exit 1 ;;
           esac
           if [ -n "$INPUT_ARGS" ]; then
-            if [ "$cmd" != "tictactoe_difficulty" ] && [ "$cmd" != "question_writer" ]; then
-              echo "::error::args are accepted only for tictactoe_difficulty and question_writer, not '$cmd'"; exit 1
+            if [ "$cmd" != "tictactoe_difficulty" ] && [ "$cmd" != "question_writer" ] && [ "$cmd" != "starting_five_positions" ]; then
+              echo "::error::args are accepted only for tictactoe_difficulty, question_writer and starting_five_positions, not '$cmd'"; exit 1
             fi
             export LC_ALL=C
             allowed='^[A-Za-z0-9_=.,: -]*$'
@@ -90,9 +91,15 @@ jobs:
           fi
           echo "cmd=$cmd" >> "$GITHUB_OUTPUT"
           echo "running: $cmd"
+      # Reads box scores with nba_api, through the relay (stats.nba.com refuses runner addresses).
+      - name: Install the NBA fetch dependencies
+        if: steps.pick.outputs.cmd == 'starting_five_positions'
+        run: pip install -r requirements-pipeline.txt
       - name: Run it
         env:
           CMD: ${{ steps.pick.outputs.cmd }}
+          NBA_RELAY_BASE: ${{ steps.pick.outputs.cmd == 'starting_five_positions' && vars.NBA_RELAY_BASE || '' }}
+          NBA_RELAY_KEY: ${{ steps.pick.outputs.cmd == 'starting_five_positions' && secrets.NBA_RELAY_KEY || '' }}
         run: |
           set -euo pipefail
           args=()
