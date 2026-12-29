@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29T01:25:27.250Z",
+  "updatedAt": "2026-12-29T09:06:35.267Z",
   "divisions": {
     "checks": [
       {
@@ -1209,6 +1209,25 @@
     ],
     "team": [
       {
+        "id": "team-20261229T0906Z",
+        "division": "team",
+        "name": "team-run",
+        "startedAt": "2026-12-29T09:06:20.000Z",
+        "finishedAt": "2026-12-29T09:06:34.000Z",
+        "status": "skipped",
+        "summary": "Paused by the owner since 25 Dec: nothing ran.",
+        "counts": {
+          "shipped": 0,
+          "held": 0,
+          "failed": 0,
+          "leftTodo": 0
+        },
+        "items": [],
+        "needsOwner": 21,
+        "url": null,
+        "notes": []
+      },
+      {
         "id": "team-20261229T0106Z",
         "division": "team",
         "name": "team-run",
@@ -2198,25 +2217,6 @@
             "text": "setup script missing: deps installed in-run. Branch-name clash: SEO cards share the slug seo-rs-seo-geo-research-idea; the generative-AI card was held on review/seo-rs-seo-geo-research-idea-genai because review/seo-rs-seo-geo-research-idea already holds an older card. Verify gate lacks scripts/seo tests; worktree symlinked node_modules breaks Turbopack build."
           }
         ]
-      },
-      {
-        "id": "team-20261221T0906Z",
-        "division": "team",
-        "name": "team-run",
-        "startedAt": "2026-12-21T09:06:46.000Z",
-        "finishedAt": "2026-12-21T09:06:46.000Z",
-        "status": "skipped",
-        "summary": "Nothing to do.",
-        "counts": {
-          "shipped": 0,
-          "held": 0,
-          "failed": 0,
-          "leftTodo": 0
-        },
-        "items": [],
-        "needsOwner": 32,
-        "url": null,
-        "notes": []
       }
     ],
     "testers": [
