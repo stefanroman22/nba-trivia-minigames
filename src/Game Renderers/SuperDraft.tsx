@@ -42,6 +42,7 @@ import { useNames } from "../hooks/useNames";
 import { apiFetch } from "../utils/Api";
 import { normalizeAnswer } from "../utils/answerMatch";
 import { buildNameLookup, fetchQuestion, hashStr } from "../utils/questions";
+import { focusResult } from "../utils/keyboardFocus";
 import type { OnGameEnd, SuperDraftQuestion, SuperDraftSlot } from "../types/types";
 import type { AnswerReview } from "../types/review";
 import "../styles/SuperDraft.css";
@@ -569,7 +570,7 @@ export default function SuperDraft({
             variant="secondary"
             className="sd-reroll"
             onClick={reroll}
-            disabled={rerollUsed}
+            softDisabled={rerollUsed}
             aria-label={rerollUsed ? "Re-roll already used" : "Re-roll all pools (one per game)"}
           >
             <SwapText>{rerollUsed ? "Re-roll used" : "Re-roll ×1"}</SwapText>
@@ -645,7 +646,7 @@ export default function SuperDraft({
             size="md"
             aria-label="Confirm pick"
             onClick={() => submitPick(draftValue)}
-            disabled={!draftValue.trim()}
+            softDisabled={!draftValue.trim()}
           >
             Draft
           </Button>
@@ -676,7 +677,7 @@ export default function SuperDraft({
               <SwapText>{copied ? "Copied!" : "Share result"}</SwapText>
             </button>
             {(onPlayAgain || onClose) && (
-              <div className="sd-result-actions">
+              <div className="sd-result-actions" ref={focusResult}>
                 {onPlayAgain && (
                   <Button size="sm" block onClick={onPlayAgain}>
                     Play again

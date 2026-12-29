@@ -13,7 +13,7 @@ schedule those. The same checks also stand between a commit and production: see 
 | Weekly checks | `checks-weekly.yml` → `scripts/check-run.mjs` | Sunday 02:00 Europe/Paris | Sun 01:05, backup Sun 07:35 | every Logic and UI check on main |
 | Security scan | `security.yml` (weekly job) → `scripts/security/run.mjs` | Friday 12:00 Europe/Amsterdam | Fri 11:05, backup Fri 15:35 | `docs/security/README.md` |
 | Checks side by side | `checks-parallel.yml` → `scripts/check-parallel/run.mjs` | none (at a release, or by hand) | none | what the release changed: `PARALLEL_CHECKS.md` |
-| Live probes | `logic-live.yml` | none (no period) | every 6 h | the read-only `LC-LIVE-` checks against production |
+| Live probes | `logic-live.yml` | none (no period) | 06:00 and 18:00 (twice a day) | the read-only `LC-LIVE-` checks against production |
 | **Test-site checks** | `test-site.yml` → `scripts/test-site/run.mjs` | none (at a release, or by hand) | none | the made-up test players log in, play alone and play each other online on the test site (below) |
 
 **Once per period, whenever the trigger arrives.** GitHub fires this repo's crons 3-23 h late and sometimes not at
@@ -44,11 +44,11 @@ the job also opens an inbox item (named below).
 | `testers` / `smoke-daily` | `smoke-daily.yml` | "The daily smoke test passed every basic check on the live code (…)." | never |
 | `testers` / `release-gate` | `dev-ci.yml` (each release) | that the checks passed, how many, and what was not needed; `skipped` with the reason when the owner released without it | a blocked release (one item per commit) |
 | `checks` / `checks-weekly` | `checks-weekly.yml` (or the PC task) | "The weekly checks ran on the live code and found no new problem." | never |
-| `checks` / `logic-live` | `logic-live.yml` (4 a day) | the live probes passed, or which checks failed and whether a ticket was filed | never |
+| `checks` / `logic-live` | `logic-live.yml` (twice a day) | the live probes passed, or which checks failed and whether a ticket was filed | never |
 | `security` / `security-weekly` | `security.yml` | "The weekly security scan found nothing new, …" | a leaked credential (only the owner can revoke it) |
 | `seo` / `seo-weekly`, `seo` / `seo-audit` | `seo-weekly.yml`, `seo-audit.yml` (each push to main) | the pages checked and indexed; after a deploy, whether anything broke | an owner-actions change |
 | `marketing` / `marketing-weekly` | `marketing-weekly.yml` | the tickets filed and the decisions waiting | each new owner decision |
-| `data` / `game-data-freshness` | `game-data-freshness.yml` (daily) | "The daily game-data check found every game's published data up to date (…)." | stale games to publish (one item, refreshed daily) |
+| `data` / `game-data-freshness` | `game-data-freshness.yml` (Mondays 06:30 UTC, backup 12:30 UTC) | "The weekly game-data check found every game's published data up to date (…)." | stale games to publish (one item, refreshed weekly) |
 | `data` / `game-data-usage` | `game-data-usage.yml` (Mondays) | the live data version, the published files and the week's data deployments | never |
 | `data` / `data-refresh`, `data` / `factory-nightly` | `data-refresh.yml`, `factory-nightly.yml` | both disabled since October 2026; the record is wired for when the owner turns one back on | a failed dataset build or validation, an unmerged dataset PR |
 
@@ -140,6 +140,18 @@ npm run test:test-site                                      # the unit tests
 
 Against a local copy, add `--api http://localhost:8000 --relay http://localhost:4000` (Django with `TEST_SITE=True`,
 seeded). A failure on GitHub keeps the result and masked screenshots for 7 days.
+
+## The upgrade check
+
+`node scripts/upgrade-check/run.mjs` (`upgrade-check.yml`) answers one question about a release: do signed-in players and
+online matches survive it? It runs the old version (main), the candidate and the deployed relay against each other on one
+machine, with its own Postgres (steps `LC-UPG-01`..`06`, `scripts/logic-check/CHECKS.md`). It runs only on a push
+to a `ci-test/upgrade-check…` branch or by hand ("Run workflow", which GitHub offers only once the workflow file is on
+`main`), is stopped after 10 minutes, and is **not part of the release gate yet**: a red run blocks nothing. The deployed
+relay is taken from the last successful `relay-deploy.yml` run on `main`; a deploy dispatched from another branch, or a
+rollback in the Railway dashboard, is not seen, and the run then tests the wrong old relay (its header names the commit).
+Locally: `npm run upgrade:check -- --pg-bin /usr/lib/postgresql/16/bin`. A test branch deploys nothing: Vercel builds only `main`
+and `dev`.
 
 ## What it costs
 

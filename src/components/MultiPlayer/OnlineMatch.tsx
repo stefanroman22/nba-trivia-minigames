@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import "../../styles/Multiplayer.css";
-import { playerKey, useMultiplayer } from "../../context/MultiplayerContext";
+import { playerKey, useMultiplayer, type LevelPick } from "../../context/MultiplayerContext";
 import { useModal } from "../../context/ModalContext";
 import { renderGame, preloadGameRenderer } from "../../Game Renderers/RenderGame";
 import ErrorBoundary from "../ErrorBoundary";
@@ -15,11 +15,14 @@ import { tagOf } from "./playerTag";
 import PlayerName from "./PlayerName";
 import RankUpLine from "../RankUpLine";
 import SeriesBoard, { LevelTag } from "./SeriesBoard";
+import CountdownBar from "./CountdownBar";
+import SegmentedTabs from "../motion/SegmentedTabs";
+import { DIFFICULTY_LEVELS } from "../../hooks/useDifficulty";
 import { SERIES_RESULT_MS, playedIn, proposalText, sentText, type SeriesLength } from "../../utils/seriesView";
 import AnimatedNumber from "../motion/AnimatedNumber";
 import { useStageInView } from "./useInView";
 import defaultAvatar from "../../assets/default.png";
-import type { Game, GameData, PlayerInfo } from "../../types/types";
+import type { Difficulty, Game, GameData, PlayerInfo } from "../../types/types";
 
 /** Stable empty round for turn games (no gameData): a fresh [] per render would re-trigger renderers' `[gameInfo]` effects. */
 const EMPTY_ROUND: GameData[] = [];
@@ -61,7 +64,7 @@ function fmtElapsed(ms: number): string {
 
 /** The full online-match experience, driven entirely by the multiplayer store. */
 export default function OnlineMatch() {
-  const { mp, submitScore, sendTurnAction, proposeAgain, respondProposal, cancelProposal, leaveMatch, findMatch, findAnyMatch, clearNotice, stopMatch, restartRoom, proposeSwitch, proposeRandom, proposeLevel, proposeSeries, canSeries, self } = useMultiplayer();
+  const { mp, submitScore, sendTurnAction, proposeAgain, respondProposal, cancelProposal, leaveMatch, findMatch, findAnyMatch, clearNotice, stopMatch, restartRoom, proposeSwitch, proposeRandom, proposeSeries, setLevel, canSeries, self } = useMultiplayer();
   const { open } = useModal();
 
   // Wall-clock start of the current round, re-armed on every transition INTO
@@ -125,14 +128,9 @@ export default function OnlineMatch() {
   const pickGame = () => open("gamePicker", {
     currentId: mp.game?.id,
     seated: mp.roomSize,
-    onPick: (g: Game) => {
-      if (isFriend) return restartRoom(g);
-      if (!canSeries || !g.difficulties) return proposeSwitch(g);
-      open("matchOptions", { kind: "level", title: g.name, level: mp.level, onPick: (level) => proposeSwitch(g, level) });
-    },
+    onPick: (g: Game) => (isFriend ? restartRoom(g) : proposeSwitch(g)),
   });
-  const pickLevel = () => open("matchOptions", { kind: "level", title: "Change level", level: mp.level, onPick: proposeLevel });
-  const pickSeries = () => open("matchOptions", { kind: "series", title: "Play a series", onPick: proposeSeries });
+  const pickSeries = () => open("matchOptions", { title: "Play a series", onPick: proposeSeries, onGame: pickGame });
   // Friend rooms: the host can switch everyone to another game mid-round (no handshake) or stop the
   // match (everyone back to the lobby); a guest leaves the room. One line of quiet links while the round
   // is on (intro, playing); once you're done the same actions are pills.
@@ -171,12 +169,12 @@ export default function OnlineMatch() {
       onCancel={cancelProposal}
     />
   );
-  const morePills = more && !mp.proposal && (
-    <>
-      <button type="button" className="om-pill" onClick={pickSeries}>Play a series</button>
-      <button type="button" className="om-pill" onClick={pickGame}>Change game</button>
-      {mp.game?.difficulties && <button type="button" className="om-pill" onClick={pickLevel}>Change level</button>}
-    </>
+  // Two ways to go on are buttons, a series sits between See answers and the way out. One game of their choice
+  // is in the series window, so the result stays readable.
+  const seriesPill = more && !mp.proposal && (
+    <button type="button" className="om-pill" onClick={pickSeries}>
+      Play a series
+    </button>
   );
 
   // ---- Per-phase body ----
@@ -196,14 +194,16 @@ export default function OnlineMatch() {
     body = (
       <motion.div key="intro" {...swap} className="om-stage">
         <span className="om-eyebrow">{mp.roomType === "friend" ? "Private match" : series ? `Series, game ${series.at + 1} of ${series.games.length}` : "Match found"}</span>
-        {mp.roomType === "match" && <p className="om-gameline">{mp.game?.name}<LevelTag level={mp.level} /></p>}
+        {mp.roomType === "match" && <p className="om-gameline">{mp.game?.name}{!mp.levelPick?.mine && <LevelTag level={mp.level} />}</p>}
+        {/* Above the cards, so it is on screen for all of its few seconds on a phone held sideways too. */}
+        {mp.levelPick && <LevelChoice pick={mp.levelPick} level={mp.level} onPick={setLevel} opponent={mp.opponents[0]?.username || "Your opponent"} />}
         <Matchup mp={mp} />
         {/* A round that failed to load: the line swaps to the error and the phase's own exit control
             fades in under it (the box glides to fit), so nobody is stuck on the VS card. */}
         <AutoHeight style={{ width: "100%" }}>
           <p className="om-introline">
-            <SwapText swapKey={mp.error ? "error" : mp.gameData || mp.turnState ? "ready" : "loading"}>
-              {mp.error ? mp.error : mp.gameData || mp.turnState ? "Get ready..." : "Loading the game..."}
+            <SwapText swapKey={mp.error ? "error" : mp.gameData || mp.turnState || mp.levelPick ? "ready" : "loading"}>
+              {mp.error ? mp.error : mp.gameData || mp.turnState || mp.levelPick ? "Get ready..." : "Loading the game..."}
             </SwapText>
           </p>
           <AnimatePresence initial={false}>
@@ -285,7 +285,7 @@ export default function OnlineMatch() {
         {series.done && resultActions}
         <div className="om-pills">
           {series.done && reviewPill}
-          {series.done && morePills}
+          {series.done && seriesPill}
           {leavePill}
         </div>
       </motion.div>
@@ -319,7 +319,7 @@ export default function OnlineMatch() {
         {!series && resultActions}
         <div className="om-pills">
           {reviewPill}
-          {!series && morePills}
+          {!series && seriesPill}
           {isHost && <button type="button" className="om-pill om-link" onClick={stopMatch}>Back to lobby</button>}
           {leavePill}
         </div>
@@ -360,6 +360,26 @@ export default function OnlineMatch() {
 }
 
 /* ---------------- Sub-components ---------------- */
+
+const LEVELS_AND_MIX = [{ key: "mix", label: "Mixed" }, ...DIFFICULTY_LEVELS] as const;
+
+/** The seconds before a round in which its level can still change: the choice (for whoever asked for the game)
+ *  over a line that runs out. The round starts by itself on what is chosen then. */
+function LevelChoice({ pick, level, onPick, opponent }: { pick: LevelPick; level: Difficulty | null; onPick: (level: Difficulty | null) => void; opponent: string }) {
+  return (
+    <div className="om-level">
+      <span className="om-introline">{pick.mine ? "Pick the level" : `${opponent} picks the level`}</span>
+      {pick.mine && (
+        <SegmentedTabs<Difficulty | "mix">
+          kind="radio" className="idle-diff" itemClassName="idle-diff-item" thumbRadius={8}
+          options={pick.mix ? LEVELS_AND_MIX : DIFFICULTY_LEVELS} value={level ?? "mix"}
+          onChange={(key) => onPick(key === "mix" ? null : key)} aria-label="Level"
+        />
+      )}
+      <CountdownBar until={pick.until} />
+    </div>
+  );
+}
 
 function Matchup({ mp, showScores = false }: { mp: Mp; showScores?: boolean }) {
   const { self } = useMultiplayer();

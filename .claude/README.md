@@ -48,6 +48,8 @@ changing an agent's effort means editing its file.
   (opus / medium): turn one suite's digest into findings (`docs/ui-check/README.md`)
 - `logic-check-triage` — Logic Check triage (sonnet / medium): turns a Logic run's failures into findings, only
   when a check failed (`docs/logic-check/README.md`)
+- `feature-advisor` — answers Stefan's product questions from research on player behaviour (opus / high); advises
+  only, writes only `docs/product/player-research.md`
 - verify gate — `scripts/team/verify.mjs` (lint / typecheck / build / Django tests; no agent)
 
 `model` in `.claude/settings.json` (`fable`) is the model of an interactive session in this repo, the

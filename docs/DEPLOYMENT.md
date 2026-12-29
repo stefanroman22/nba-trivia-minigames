@@ -107,10 +107,10 @@ So a push to `dev` costs 4 deployments, a push to `main` 3 (one of them cancelle
 - **What still adds up:** pushes to `dev`. 25 of them in 24 hours use the whole day. The team pipeline ships each card
   with its own push (37 on 2026-12-23).
 
-**What a push to `dev` runs:** lint, the secret scan, the SEO page check and the Vercel builds. No UI, Logic or test-site check:
+**What a push to `dev` runs:** lint, the secret scan and the Vercel builds. No SEO, UI, Logic or test-site check:
 the owner looks at it on the test site first (owner, 2026-12-27).
 
-**What a promotion goes through** (`gh workflow run dev-ci.yml --ref dev`, on the owner's word): lint and gitleaks → the
+**What a promotion goes through** (`gh workflow run dev-ci.yml --ref dev`, on the owner's word): lint, gitleaks and the SEO page check → the
 promotion PR → the security gate (may auto-fix `dev`) → a stop when anything under `src/` or `public/` changed since the start →
 the **release gate** on exactly the commit that was scanned → the push to `main`. The release gate is the checks side by side
 (`docs/testers/PARALLEL_CHECKS.md`) for what changed since the live version (`docs/testers/RELEASE_SELECTION.md`), plus the test
@@ -216,6 +216,7 @@ MULTIPLAYER_SHARED_SECRET=<same random value as Django's>  # 1v1 points, and the
 GUEST_PLAY=off                                       # optional: stops play without an account at once (the site then shows "Log in to play online")
 STANDIN=off                                          # optional: no bot (Guest9917) when nobody is waiting; the search then runs 30 s
 STANDIN_WAIT_MS=1000                                 # optional: how long a search waits for a person before the bot sits down
+LEVEL_PICK_MS=5000                                   # optional: how long the level can change before a round starts
 SERIES_HOLD_MS=9000                                  # optional: result and standings between two games of a series
 GUEST_LIVE_PER_ADDRESS=60                            # optional: guests online at the same time from one network address (60 is the default)
 PORT=4000
@@ -322,7 +323,7 @@ is retired 30 days after the switch (steps in the design doc, phase 6).
 |---|---|---|
 | **Publish button** | Actions → **Publish game data** (`publish-game-data.yml`): `games` empty = all (or e.g. `career-path,contexto`), `target` vercel, untick `dry_run` | manually, or triggered by the monthly data refresh |
 | **Questions (hidden games only)** | No workflow: the Supabase snapshot of superdraft/imposter, which is also the site/relay fallback read (above), was last written by `manage.py maintain_questions`, which no workflow or script runs any more. Questions are written only through the question writer (`.claude/skills/nba-question-writer`) in a session the owner starts (CLAUDE.md "Game data"), and it has no superdraft/imposter guide yet, so bringing these games back is an owner decision | never while the games are hidden (nothing runs the old command) |
-| **Freshness alert** | `game-data-freshness.yml` runs `manage.py publish_game_data_v3 --check-only` (no DB writes; question games are materialized from their current rows, no maintenance) and posts one message to Slack `#agent-backend` naming games whose DB data isn't published yet, with a link to the button | daily 06:30 UTC + manual; silent when everything is fresh |
+| **Freshness alert** | `game-data-freshness.yml` runs `manage.py publish_game_data_v3 --check-only` (no DB writes; question games are materialized from their current rows, no maintenance) and posts one message to Slack `#agent-backend` naming games whose DB data isn't published yet, with a link to the button | Mondays 06:30 UTC, backup 12:30 UTC + manual; silent when everything is fresh |
 | **Usage report** | `game-data-usage.yml` runs `backend/scripts/vercel_usage_report.py` and posts to `#agent-backend`: live data version, size of the published set (raw and gzip'd), data deployments this week, link to the Vercel usage dashboard | Mondays 07:00 UTC + manual |
 | **Data refresh** | `data-refresh.yml` (sync → curated → validate → land → supply; see `docs/DATA_PIPELINE.md` "Cloud refresh"), dispatches `publish-game-data.yml` itself | 1st of the month 01:00 UTC + manual |
 | **PC refresh (fallback)** | `backend/scripts/refresh_nba_data.cmd` (Task Scheduler "NBA Data Refresh"): **disabled on 2026-10-16**, kept as a manual fallback (re-enable with `schtasks /Change /TN "NBA Data Refresh" /ENABLE`); needs `gh` logged in as `stefanroman22` | off |

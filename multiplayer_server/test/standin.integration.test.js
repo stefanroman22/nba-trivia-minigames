@@ -9,6 +9,10 @@ const { io } = require(path.join(__dirname, "..", "..", "node_modules", "socket.
 const { seriesDifficulty } = require("../src/seriesDifficulty");
 
 const SERIES = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "backend/trivia/data/playoff.json"), "utf8"));
+// Dealt in turn, a third of every level: six rounds of five always hold five of the level asked for.
+const BY_LEVEL = ["easy", "medium", "hard"].map((l) => SERIES.filter((r) => seriesDifficulty(r) === l));
+let dealtSeries = 0;
+const nextSeries = () => { const i = dealtSeries++; const of = BY_LEVEL[i % 3]; return of[Math.floor(i / 3) % of.length]; };
 const PEOPLE = { // token -> account
   rook: { id: "ROOK22", username: "Rook", points: 10, rank: "Rookie" },
   mvp: { id: "MVPX22", username: "Mvp", points: 9000, rank: "MVP" },
@@ -45,7 +49,7 @@ async function startRelay(env = {}) {
     env: {
       ...process.env, PORT: String(port), API_BASE_URL: `http://127.0.0.1:${backendPort}`, CORS_ORIGINS: "http://localhost:5173",
       DATA_PUBLIC_BASE: "", QUESTIONS_PUBLIC_BASE: `http://127.0.0.1:${backendPort}`, MULTIPLAYER_SHARED_SECRET: "relay-key",
-      GRACE_MS: "600", MIN_FINISH_SCALE: "0", STANDIN: "on", STANDIN_WAIT_MS: "150", STANDIN_SPEED: "40", SERIES_HOLD_MS: "150", ...env,
+      GRACE_MS: "600", MIN_FINISH_SCALE: "0", STANDIN: "on", STANDIN_WAIT_MS: "150", STANDIN_SPEED: "40", SERIES_HOLD_MS: "150", LEVEL_PICK_MS: "500", ...env,
     },
     stdio: ["ignore", "pipe", "inherit"],
   });
@@ -62,8 +66,9 @@ test.before(async () => {
     for await (const c of req) raw += c;
     const send = (body, status = 200) => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify(body)); };
     if (req.url.startsWith("/questions/")) { const q = questions(req.url); return send(q ?? {}, q ? 200 : 404); }
+    if (req.url === "/api/check-name/") return send({ ok: true });
     if (req.url === "/trivia/multiplayer-result/") { credits.push(JSON.parse(raw)); return send({ ok: true, results: [] }); }
-    if (req.url === "/trivia/playoff-series/") return send({ series: Array.from({ length: 5 }, () => SERIES[Math.floor(Math.random() * SERIES.length)]) });
+    if (req.url === "/trivia/playoff-series/") return send({ series: Array.from({ length: 5 }, nextSeries) });
     if (req.url.startsWith("/trivia/")) return send({ series: [{ answers: Array(8).fill({}) }, {}, {}, {}, {}] });
     const who = Object.keys(PEOPLE).find((n) => req.headers.authorization === `Bearer ${token(n)}`);
     return send(who ? { user: PEOPLE[who] } : {}, who ? 200 : 401);
@@ -244,20 +249,82 @@ test("any game: the closest rank first, otherwise whoever is there; a random gam
   }
 });
 
-test("the level can be changed, and is what is dealt", async () => {
+test("whoever asked for the game sets its level for a few seconds, and that is what is dealt", async () => {
   const [a, b] = [await player(), await player()];
   const [{ code, level }] = await pair(a, b, { game: { id: "series-winner" } });
   assert.equal(level, null); // a game that was asked for keeps its usual mix
   await next(a, "roundData");
-  const asked = next(b, "proposalReceived");
-  a.emit("proposeLevel", { code, level: "hard" });
-  assert.deepEqual([(await asked).type, (await asked).level], ["level", "hard"]);
-  const restart = next(a, "matchRestart");
+  const restarts = [next(a, "matchRestart"), next(b, "matchRestart")];
   const dealt = next(a, "roundData");
-  b.emit("respondProposal", { code, accept: true });
-  assert.equal((await restart).level, "hard");
-  const hard = (await dealt).gameData.filter((r) => seriesDifficulty(r) === "hard").length;
-  assert.equal(hard, 5);
+  b.once("proposalReceived", () => b.emit("respondProposal", { code, accept: true }));
+  a.emit("proposeAgain", { code });
+  const [ra, rb] = await Promise.all(restarts);
+  assert.deepEqual([ra.level, ra.levelPick.mine, ra.levelPick.mix, rb.levelPick.mine], [null, true, true, false]);
+  assert.ok(ra.levelPick.inMs > 0 && ra.levelPick.inMs <= 500);
+  const refused = next(b, "levelChanged");
+  b.emit("setLevel", { code, level: "easy" }); // not theirs to set
+  assert.equal((await refused).level, null);
+  const seen = next(b, "levelChanged");
+  a.emit("setLevel", { code, level: "hard" });
+  assert.equal((await seen).level, "hard");
+  const round = await dealt;
+  assert.equal(round.level, "hard");
+  assert.equal(round.gameData.filter((r) => seriesDifficulty(r) === "hard").length, 5);
+  const late = next(a, "levelChanged");
+  a.emit("setLevel", { code, level: "easy" });
+  assert.equal((await late).level, "hard");
+  // Again: the level stays what it was, and the mix is no longer offered.
+  await wait(3000); // a room restarts at most every 3 s
+  const again = next(a, "matchRestart");
+  b.once("proposalReceived", () => b.emit("respondProposal", { code, accept: true }));
+  a.emit("proposeAgain", { code });
+  const r = await again;
+  assert.deepEqual([r.level, r.levelPick.mix], ["hard", false]);
+  // Leaving while the level is open: no round comes and nothing of the last one is settled again.
+  a.on("roundData", () => assert.fail("dealt after leaving"));
+  const left = next(b, "opponentLeft");
+  a.emit("leaveMatch", { code });
+  await left;
+  await wait(600);
+});
+
+test("a game without levels starts at once", async () => {
+  const [a, b] = [await player(), await player()];
+  const [{ code }] = await pair(a, b, { game: { id: "name-logo" } });
+  await next(a, "roundData");
+  const restart = next(a, "matchRestart");
+  b.once("proposalReceived", () => b.emit("respondProposal", { code, accept: true }));
+  a.emit("proposeAgain", { code });
+  assert.equal((await restart).levelPick, null);
+  await next(a, "roundData", 300);
+});
+
+test("a guest can take another name once a game or a series is over, not during it", async () => {
+  const keys = ["e", "f"].map((c) => c.repeat(64));
+  const [a, b] = [await player({ port: offRelay.port }), await player({ port: offRelay.port })];
+  const known = async (s, i, name) => { const d = next(s, "identified"); s.emit("identify", { guest: { key: keys[i], name }, caps: ["series"] }); return d; };
+  await known(a, 0, "Before1"); await known(b, 1, "Other1");
+  const [{ code }] = await pair(a, b, { game: { id: "name-logo" } });
+  await next(a, "roundData");
+  assert.match((await known(a, 0, "During1")).nameError, /once the game is over/);
+  const play = async () => { const r = next(a, "matchResult"); a.emit("submitScore", { code, score: 50, elapsedMs: 9000 }); b.emit("submitScore", { code, score: 20, elapsedMs: 9000 }); return r; };
+  await play();
+  const seen = next(b, "opponentRenamed");
+  const now = await known(a, 0, "After1");
+  assert.deepEqual([now.username, now.nameError ?? null], ["After1", null]);
+  assert.deepEqual(await seen, { id: now.id, username: "After1" });
+  // Between two games of a series the name stays; after the last one it is free again.
+  b.once("proposalReceived", () => b.emit("respondProposal", { code, accept: true }));
+  let last;
+  a.on("matchResult", (d) => { last = d.series; });
+  const first = next(a, "matchResult");
+  autoplay(a, code, 50); autoplay(b, code, 20);
+  a.me = now; b.me = await known(b, 1, "Other1");
+  a.emit("proposeSeries", { code, games: 3, level: "easy" });
+  await first;
+  assert.match((await known(a, 0, "Between1")).nameError, /once the game is over/);
+  for (let i = 0; i < 150 && !last?.done; i++) await wait(100);
+  assert.equal((await known(a, 0, "Done1")).username, "Done1");
 });
 
 test("an older page is not sent what it can't show", async () => {
@@ -303,7 +370,7 @@ for (const [opponent, games] of [["a person", 10], ["the stand-in", 5]]) {
 }
 
 test("a series: requests wait until it is over, a broken game is replaced", async () => {
-  const [a, b] = [await player(), await player()];
+  const [a, b] = [await player({ port: offRelay.port }), await player({ port: offRelay.port })]; // its questions are not cached yet
   const [{ code }] = await pair(a, b, { game: { id: "name-logo" } });
   await next(a, "roundData");
   brokenGame = "career-path";

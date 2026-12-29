@@ -54,7 +54,7 @@ const identity = require("./identity");
 const guests = require("./guests");
 const standin = require("./standin");
 const series = require("./series");
-const { gameOf, hasLevels, cleanLevel, randomGame, roundMax } = require("./onlineGames");
+const { gameOf, hasLevels, cleanLevel, randomGame, randomLevel, roundMax } = require("./onlineGames");
 
 // Which browser origins may use this server. Production must name them explicitly and
 // should never list localhost: that is what keeps a developer's local site off the
@@ -80,6 +80,8 @@ const STANDIN_MAX_PER_PLAYER = 8;
 const STANDIN_MAX_PER_ADDRESS = 40;
 const STANDIN_MAX_LIVE = 1000;
 // Between two games of a series: the result of the game, then the standings with the next game (SeriesBoard.tsx).
+// Who asked for another game can set its level this long before it is dealt (games with levels only).
+const LEVEL_PICK_MS = Number(process.env.LEVEL_PICK_MS) || 5000;
 const SERIES_HOLD_MS = Number(process.env.SERIES_HOLD_MS) || 9000;
 const GRACE_MS = Number(process.env.GRACE_MS) || 30000; // reconnect window before a dropped player forfeits
 const PROPOSAL_TIMEOUT_MS = 30000; // how long a play-again / switch request stays open
@@ -378,27 +380,29 @@ async function fetchEndpoint(gameId) {
   return Array.isArray(body) ? body : body.series ?? body.pool ?? [];
 }
 
-/** Load a round and broadcast it to both members; resolves the room into "playing". */
-async function dealRound(room) {
-  // Starting a fresh round: cancel any turn timer and clear stale turn state
-  // from a previous game (e.g. after a play-again/switch off a turn game), and
-  // the previous round's payload so a resume mid-switch can't snapshot it
-  // (turn games have no gameData; the round branch re-assigns it below).
+/** Drop the previous round: cancel any turn timer and clear stale turn state from a previous game (e.g. after a
+ *  play-again/switch off a turn game), and its payload so a resume mid-switch can't snapshot it (turn games have
+ *  no gameData). The new round has no scores yet, from this moment: a leave before it is dealt must not see the
+ *  previous round's scores and settle (and credit) that round again. */
+function clearRound(room) {
   if (room.turnTimer) clearTimeout(room.turnTimer);
   room.turnTimer = null;
   room.turn = null;
   room.gameData = null;
   room.roundAt = null;
+  room.scores = Object.fromEntries(room.members.map((m) => [m, null]));
+  room.times = Object.fromEntries(room.members.map((m) => [m, null]));
+}
+
+/** Load a round and broadcast it to both members; resolves the room into "playing". */
+async function dealRound(room) {
+  clearRound(room);
   room.dealtAt = Date.now();
   if (room.type === "match") peopleIn(room).forEach((uid) => standin.noteGame(uid, room.gameId));
   // This deal's generation: backToLobby/destroyRoom (and any newer deal) bump it, so a round
   // that finishes loading after the room moved on can tell it is stale.
   const gen = (room.dealGen = (room.dealGen || 0) + 1);
   room.credited = new Set(); // uids already credited for this round (see creditRoom)
-  // The new round has no scores yet, from the start of the load: a leave while it loads must not
-  // see the previous round's scores and settle (and credit) that round again.
-  room.scores = Object.fromEntries(room.members.map((m) => [m, null]));
-  room.times = Object.fromEntries(room.members.map((m) => [m, null]));
   // Turn-based games don't fetch a shared round — they boot a server-authoritative
   // state machine that broadcasts turnState instead of roundData.
   if (TURN_GAMES.has(room.gameId)) {
@@ -616,6 +620,7 @@ function destroyRoom(room, reason) {
   if (room.lobbyTimer) clearTimeout(room.lobbyTimer);
   if (room.turnTimer) clearTimeout(room.turnTimer); // turn-game per-turn/phase timer
   if (room.seriesTimer) clearTimeout(room.seriesTimer);
+  closeLevelPick(room);
   standin.clearTimers(room);
   room.dealGen = (room.dealGen || 0) + 1; // invalidates any deal still loading
   Object.values(room.graceTimers).forEach((t) => clearTimeout(t));
@@ -653,8 +658,9 @@ function backToLobby(room, message, exceptUid = null) {
 
 /** Deal a fresh round of `gameObj` to the whole room (play again / switch). Shared by the 1v1
  *  proposal handshake (registerAccept) and the friend-room host's restartRoom. `notice` (a host
- *  switching mid-round) goes to everyone but members[0]. dealRound drops whatever round was live. */
-function restartRound(room, gameObj, why, notice = null) {
+ *  switching mid-round) goes to everyone but members[0]. `pickBy` may set the level for LEVEL_PICK_MS, when the
+ *  game has levels; it is dealt after that. dealRound drops whatever round was live. */
+function restartRound(room, gameObj, why, { notice = null, pickBy = null } = {}) {
   clearProposal(room);
   standin.clearTimers(room);
   if (room.seriesTimer) clearTimeout(room.seriesTimer);
@@ -664,12 +670,29 @@ function restartRound(room, gameObj, why, notice = null) {
   room.gameId = gameObj.id;
   room.game = gameObj;
   room.phase = "intro";
+  closeLevelPick(room);
+  if (pickBy && hasLevels(room.gameId)) {
+    clearRound(room);
+    room.dealGen = (room.dealGen || 0) + 1; // a deal still loading is for the round before this one
+    room.pick = {
+      by: pickBy, until: Date.now() + LEVEL_PICK_MS, mix: !room.level,
+      timer: setTimeout(() => { closeLevelPick(room); dealRound(room); }, LEVEL_PICK_MS),
+    };
+  }
   room.members.forEach((u, i) => toUid(u, "matchRestart", {
-    game: gameObj, level: levelOfRoom(room), series: seriesView(room, u), ...(notice && i > 0 ? { message: notice } : {}),
+    game: gameObj, level: levelOfRoom(room), levelPick: pickView(room, u), series: seriesView(room, u), ...(notice && i > 0 ? { message: notice } : {}),
   }));
-  dealRound(room);
+  if (!room.pick) dealRound(room);
   console.log(`Room ${room.code} restart (${why} -> ${gameObj.id})`);
 }
+
+function closeLevelPick(room) {
+  if (room.pick) clearTimeout(room.pick.timer);
+  room.pick = null;
+}
+/** The open level choice as `uid` sees it. `mix`: the last round had no level of its own, which stays an option. */
+const pickView = (room, uid) => (room.pick
+  ? { mine: room.pick.by === uid, mix: room.pick.mix, inMs: Math.max(0, room.pick.until - Date.now()) } : null);
 
 /** A player is gone (left, or didn't reconnect). 1v1 rooms and a leaving HOST end the room for
  *  everyone; a guest leaving a friend room frees the seat: the lobby carries on, a round carries on
@@ -783,6 +806,7 @@ function snapshotFor(room, uid) {
     opponentOnline: isOnline(opps[0]),             // legacy 1v1 shape
     gameData: room.gameData,
     level: levelOfRoom(room),
+    levelPick: pickView(room, uid),
     series: seriesView(room, uid),
     yourScore: room.scores[uid],
     opponentScore: room.scores[opps[0]],
@@ -833,6 +857,13 @@ function gameFor(...uids) {
   return cleanGame(randomGame({ avoid, newcomer: uids.some(standin.isNewcomer) }));
 }
 
+/** A random game's level: easy for someone's first match, then by the odds, but no hard one right after a hard one
+ *  or for a person who just lost to the stand-in (docs/product/online-standin.md). */
+function levelFor(people, last = null) {
+  if (people.some(standin.isNewcomer)) return "easy";
+  return randomLevel({ noHard: last === "hard" || people.every(standin.justLost) });
+}
+
 /** Seat two queue entries in a fresh 1v1 room and deal the first round. */
 function createMatchRoom(entryA, entryB) {
   const asked = entryA.game ?? entryB.game;
@@ -844,7 +875,7 @@ function createMatchRoom(entryA, entryB) {
     return false;
   }
   const room = makeRoom(code, game.id, game, [entryA.uid, entryB.uid]);
-  if (!asked) room.level = "easy"; // a random game starts easy; the players can change it afterwards
+  if (!asked) room.level = levelFor(people);
   rooms.set(code, room);
   [entryA.uid, entryB.uid].forEach((u) => {
     const p = players.get(u);
@@ -956,10 +987,10 @@ function guestsFull(address) {
   return all >= GUEST_LIVE_MAX || here >= GUEST_LIVE_PER_ADDRESS;
 }
 
-/** A guest's name is theirs to change until a game starts: not while searching, nor in a started room. */
+/** A guest's name is theirs to change between games: not while searching, nor while a game or a series is on. */
 function guestNameLocked(uid) {
   const room = rooms.get(players.get(uid)?.roomCode);
-  if (room) return room.phase !== "lobby";
+  if (room) return room.phase !== "lobby" && !(room.phase === "results" && (!room.series || room.series.done));
   return waiting.some((p) => p.uid === uid);
 }
 
@@ -975,9 +1006,11 @@ async function verifyGuest({ key, name }, address) {
   let nameError = null;
   if (typeof name !== "string" || name !== players.get(uid)?.user.username) {
     const allowCall = () => !overLimit(nameWindows, address, GUEST_NAME_WINDOW_MS, GUEST_NAME_MAX_TRIES);
+    // As it was when they asked: a next game that starts during the check doesn't undo a name chosen before it.
+    const locked = guestNameLocked(uid);
     const verdict = await guests.checkName(name, { allowCall });
     if (!verdict.ok) nameError = verdict.message;
-    else if (guestNameLocked(uid)) nameError = "You can change your name before the game starts.";
+    else if (locked) nameError = "You can change your name once the game is over.";
   }
   const username = nameError ? players.get(uid)?.user.username ?? guests.defaultName() : name;
   return { ok: true, nameError, user: { id: uid, guest: true, username, photo_version: 0, rank: null, points: null } };
@@ -1000,9 +1033,10 @@ function registerAccept(room, byUid) {
     playSeriesGame(room);
     return;
   }
-  if (prop.level) room.level = prop.level;
   // A random game is drawn now, so neither player knows it before the other has said yes.
-  restartRound(room, prop.type === "random" ? gameFor(...peopleIn(room)) : prop.game, prop.type);
+  if (prop.type === "random") room.level = levelFor(peopleIn(room), levelOfRoom(room));
+  restartRound(room, prop.type === "random" ? gameFor(...peopleIn(room)) : prop.game, prop.type,
+    { pickBy: players.get(prop.fromUid)?.caps ? prop.fromUid : null });
 }
 
 /** A friend lobby that never fills evaporates, freeing its code for reuse. */
@@ -1175,6 +1209,8 @@ io.on("connection", (socket) => {
       if (lobby?.phase === "lobby" && prev.user.username !== user.username) {
         const snap = lobbySnapshot(lobby);
         lobby.members.forEach((m) => toUid(m, "friendLobbyUpdate", snap));
+      } else if (lobby && prev.user.username !== user.username) {
+        othersOf(lobby, uid).forEach((m) => toUid(m, "opponentRenamed", { id: publicIdOf(uid, m), username: user.username }));
       }
       return;
     }
@@ -1457,7 +1493,7 @@ io.on("connection", (socket) => {
     if (midRound) room.switchedAt = Date.now();
     const notice = !midRound ? null
       : gameObj.id === room.gameId ? "The host restarted the game." : `The host switched to ${gameObj.name}.`;
-    restartRound(room, gameObj, midRound ? "host, mid-round" : "host", notice);
+    restartRound(room, gameObj, midRound ? "host, mid-round" : "host", { notice });
   });
 
   // --- Turn-based game actions (tictactoe / imposter) ---
@@ -1521,7 +1557,7 @@ io.on("connection", (socket) => {
   // --- Play-again / switch-game proposals ---
   // One member proposes; every OTHER member must accept before the room restarts
   // (for a 1v1 room that's the single opponent, for a friend room both friends).
-  // `level` changes the level of this game and the next ones; `games` is a series' length.
+  // `games` and `level` are a series' length and level; any other game's level is set once it is agreed (setLevel).
   const propose = (type, code, { game, level: asked, games } = {}) => {
     const room = rooms.get(code);
     const uid = uidOf(socket);
@@ -1533,9 +1569,8 @@ io.on("connection", (socket) => {
     // A decided turn game whose result is still held (turnGames endTTT): no rematch before it is out.
     if (room.turn?.settling) return;
     if (room.series && !room.series.done) return; // the next game comes by itself
-    const level = type === "series" && asked === "random" ? asked : cleanLevel(asked);
+    const level = asked === "random" ? asked : cleanLevel(asked);
     if (type === "series" && !(series.LENGTHS.includes(games) && level)) return;
-    if (type === "level" && !(level && hasLevels(room.gameId))) return;
 
     // If someone else already has a proposal open, treat this as an accept.
     if (room.proposal && room.proposal.fromUid !== uid) {
@@ -1557,7 +1592,7 @@ io.on("connection", (socket) => {
       socket.emit("matchError", { message: "Your opponent's page is out of date for that. Play again or change the game instead." });
       return;
     }
-    const gameObj = type === "switch" ? cleanGame(game) : type === "again" || type === "level" ? room.game : null;
+    const gameObj = type === "switch" ? cleanGame(game) : type === "again" ? room.game : null;
     if (type === "switch" && !gameObj) return;
 
     room.proposal = {
@@ -1572,10 +1607,22 @@ io.on("connection", (socket) => {
   };
 
   socket.on("proposeAgain", ({ code } = {}) => propose("again", code));
-  socket.on("proposeSwitch", ({ code, game, level } = {}) => propose("switch", code, { game, level }));
-  socket.on("proposeRandom", ({ code, level } = {}) => propose("random", code, { level }));
-  socket.on("proposeLevel", ({ code, level } = {}) => propose("level", code, { level }));
+  socket.on("proposeSwitch", ({ code, game } = {}) => propose("switch", code, { game }));
+  socket.on("proposeRandom", ({ code } = {}) => propose("random", code));
   socket.on("proposeSeries", ({ code, games, level } = {}) => propose("series", code, { games, level }));
+
+  // The player who asked for this game sets its level before it is dealt (null: the mix it had).
+  socket.on("setLevel", ({ code, level } = {}) => {
+    const room = rooms.get(code);
+    const uid = uidOf(socket);
+    if (!room?.members.includes(uid)) return roomGone(uid, code);
+    if (room.pick?.by === uid && (cleanLevel(level) || (level === null && room.pick.mix))) {
+      room.level = level;
+      room.members.forEach((m) => toUid(m, "levelChanged", { level }));
+    } else {
+      socket.emit("levelChanged", { level: levelOfRoom(room) }); // too late: this is what is dealt
+    }
+  });
 
   socket.on("respondProposal", ({ code, accept } = {}) => {
     const room = rooms.get(code);

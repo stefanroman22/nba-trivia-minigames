@@ -73,6 +73,20 @@ class PlayoffSeries(models.Model):
         indexes = [models.Index(fields=["season"])]
         verbose_name_plural = "playoff series"
 
+    @classmethod
+    def round_robin(cls):
+        """Rows that are not series: their loser lost another one in the same postseason, which only
+        the 1953-54 round robin allows. The stored round label does not tell them apart."""
+        other_loss = cls.objects.filter(
+            season=models.OuterRef("season"), loser_team_id=models.OuterRef("loser_team_id"),
+        ).exclude(pk=models.OuterRef("pk"))
+        return cls.objects.filter(models.Exists(other_loss))
+
+    @classmethod
+    def real_series(cls):
+        """Every row that can be asked: all but the round robin."""
+        return cls.objects.exclude(pk__in=cls.round_robin().values("pk"))
+
     def __str__(self):
         return f"{self.season} {self.round}: {self.winner_name} def. {self.loser_name}"
 
@@ -147,7 +161,7 @@ class GameSession(models.Model):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL
     )
     game = models.CharField(max_length=40)
-    mode = models.CharField(max_length=10, default="single")  # single | match | friend
+    mode = models.CharField(max_length=10, default="single")  # single | match | friend | challenge
     score = models.IntegerField(default=0)
     # What actually landed on the account for this play (the score in full, plus any
     # first-game / streak bonus) — trivia.awarding writes it; the weekly board sums it. 0 for guests,

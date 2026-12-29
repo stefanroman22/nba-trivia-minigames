@@ -89,7 +89,7 @@ export default function MultiplayerPanel({
   const cardView = inLobby ? (collapsed ? "slim" : "lobby") : friendMode && friendEntering && !online ? "enter" : null;
   // Starting a 1v1, what holds it back and what it answers: shared with the home page (MatchPitch).
   const match = useQuickMatch(game, soloInProgress);
-  const { busy, hint, showHint, searchNotice } = match;
+  const { busy, matchOver, hint, showHint, searchNotice } = match;
   // A refused guest name is explained at the name (GuestNameField).
   const message = match.message === guestNameProblem ? null : match.message;
   // Only a message that answers the player is brought into view (MP-17): a blocked press, a search that just
@@ -120,11 +120,12 @@ export default function MultiplayerPanel({
       {/* Glides to each state's height (choice -> code/lobby -> match) instead of snapping. */}
       <AutoHeight className="mp-glide">
       {/* A visitor without an account says who they are here, above both ways to play. In a room, their own seat
-          has it; in a match the name is fixed, so it is gone (its Log in would end the match). */}
+          has it; while a game or a series is on the name is fixed, so it is gone. Between two games it is back,
+          without Log in, which would end the match. */}
       <AnimatePresence initial={false}>
-        {guest && !guestRefused && (mp.phase === "idle" || searching) && (
+        {guest && !guestRefused && (mp.phase === "idle" || searching || matchOver) && (
           <motion.div key="guest-name" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
-            <GuestNameField locked={searching || mp.friendPending !== null} />
+            <GuestNameField locked={searching || mp.friendPending !== null} login={!matchOver} />
           </motion.div>
         )}
       </AnimatePresence>

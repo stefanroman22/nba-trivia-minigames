@@ -137,11 +137,14 @@ export function TttBoard({ ariaLabel, rows, cols, cell, selectedCell, onSelect, 
                 className={`ttt-cell${mine ? " is-mine" : theirs ? " is-theirs" : ""}${
                   selected ? " is-selected" : ""
                 }${stealable ? " is-stealable" : ""}${revealed ? " is-revealed" : ""}`}
-                disabled={disabled}
+                aria-disabled={disabled || undefined}
                 aria-label={`${r.label} and ${cols[ci].label}${
                   name ? `: ${name}${mine ? ", yours" : theirs ? ", opponent's" : revealed ? ", missed" : ""}` : ""
                 }`}
-                onClick={() => onSelect(selected ? null : index)}
+                onClick={() => {
+                  if (disabled) return;
+                  onSelect(selected ? null : index);
+                }}
                 animate={animateClaim ? { scale: name ? [1, 1.06, 1] : 1 } : undefined}
                 transition={{ duration: 0.3 }}
               >
@@ -535,7 +538,7 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
               size="md"
               aria-label="Confirm move"
               onClick={handleMpSubmit}
-              disabled={!myTurn || terminal || selectedCell == null || guess.trim() === ""}
+              softDisabled={!myTurn || terminal || selectedCell == null || guess.trim() === ""}
             >
               <SwapText reserveWidth={["Claim", "Steal"]}>{stealMode ? "Steal" : "Claim"}</SwapText>
             </Button>
@@ -637,7 +640,7 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
                 size="md"
                 aria-label="Confirm guess"
                 onClick={handleSoloSubmit}
-                disabled={finished || selectedCell == null || guess.trim() === ""}
+                softDisabled={finished || selectedCell == null || guess.trim() === ""}
               >
                 Confirm
               </Button>

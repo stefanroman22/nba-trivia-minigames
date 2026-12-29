@@ -216,7 +216,7 @@ test("a guest renames in the lobby and the others see it; not once the game star
   assert.equal((await found).opponent.username, "Dunker");
   const late = await identify(other, other.key, "Sneaky");
   assert.equal(late.username, "Dunker");
-  assert.match(late.nameError, /before the game starts/);
+  assert.match(late.nameError, /once the game is over/);
 });
 
 test("a guest who drops resumes their seat with their key; the id alone does not", async () => {

@@ -145,6 +145,8 @@ common way a new or edited game ends up inconsistent with the rest of the app.
 |---|---|
 | `docs/GAME_DESIGN_CONSTRAINTS.md` | building or reviewing any game's UI (see above — mandatory) |
 | `docs/constraints/UI_SHELL_CONSTRAINTS.md` | changing anything players see outside a game: pages, header, footer, windows, notices, forms, wording (UI-38 to UI-46: what may be on a screen at all) |
+| `docs/STYLE_GUIDE.md` | choosing a colour, font, size, spacing or corner, in the app or in a marketing image |
+| `docs/marketing/brand/VIDEO_STYLE.md` | making any Swish Quest video: the shared video guide, the brand on top, and the steps (the owner approves a still of every frame before it is animated) |
 | `docs/ARCHITECTURE.md` | changing how the frontend/backend/multiplayer/DB talk to each other |
 | `docs/DATA_PIPELINE.md` | touching `trivia/data_pipeline/`, adding a data source, or changing how pools are built |
 | `docs/DEPLOYMENT.md` | changing env vars, hosting config, or anything that affects production |
@@ -160,6 +162,7 @@ common way a new or edited game ends up inconsistent with the rest of the app.
 | `docs/ui-check/README.md` | running UI audits or fixing UI-check findings |
 | `docs/logic-check/README.md` | running Logic Check (API, socket, page status), fixing its findings, or the nightly `nba-checks` run and its block/catch-up channel |
 | `docs/marketing/README.md` | the marketing team: the weekly run, its tickets, the owner decisions (D1–D9), ads readiness |
+| `docs/product/player-research.md` | deciding what a feature should do or whether to build it: checked research on player behaviour and past answers (the `feature-advisor` agent answers new questions) |
 | `docs/testers/README.md` | the daily smoke (`npm run smoke`), when each scheduled check runs, or why a scheduled run was skipped |
 | `docs/CACHING_SCALING_PLAN.md` | deciding whether friends/leaderboard data needs Redis caching, or touching `users/leaderboard.py`/`users/friends.py`'s query shape |
 

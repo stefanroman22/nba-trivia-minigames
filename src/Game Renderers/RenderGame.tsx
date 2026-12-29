@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { NextGame } from "../components/ScorePanel";
 import { preloadable } from "../utils/preloadable";
 import NoPageFound from "../views/NoPageFound";
 import { getContrastColor } from "../constants/nbaTeamColors";
@@ -90,6 +91,8 @@ interface RenderGameArgs {
   onPlayAgain?: () => void;
   /** Closes the game and returns to idle — the in-place end panels' "Close game". */
   onClose?: () => void;
+  /** Solo daily games only: the one other game their end panel offers. */
+  next?: NextGame;
   /** A board that dealt itself (GameArea's dealOnMount): called on its first pick. */
   onFirstPick?: () => void;
   /** Turn-engine games only (tictactoe/imposter/connections, contract #6):
@@ -102,6 +105,8 @@ interface RenderGameArgs {
    *  resumed run starts from. */
   day?: string;
   dailyGuesses?: string[];
+  /** A friend's shared round (Series Winner): how many the friend got right, shown beside the player's score. */
+  friendHits?: number;
   /** Shown only if the board mounts before its code chunk is in: the caller's own loader (the shell's
    *  loading-phase loader solo, OnlineMatch's online), so the wait looks like the loading it follows. */
   fallback?: ReactNode;
@@ -114,12 +119,14 @@ export const renderGame = ({
   onGameEnd,
   onPlayAgain,
   onClose,
+  next,
   onFirstPick,
   turn,
   onTurnAction,
   multiplayer,
   day,
   dailyGuesses,
+  friendHits,
   fallback,
 }: RenderGameArgs) => {
   switch (gameId) {
@@ -134,6 +141,7 @@ export const renderGame = ({
           onPlayAgain={onPlayAgain}
           onClose={onClose}
           onFirstPick={onFirstPick}
+          friendHits={friendHits}
         />
       );
 
@@ -182,6 +190,7 @@ export const renderGame = ({
           gameInfo={gameData as string[]}
           onGameEnd={onGameEnd}
           onClose={onClose}
+          next={next}
           multiplayer={multiplayer}
           day={day}
           resumeGuesses={dailyGuesses}
@@ -254,6 +263,7 @@ export const renderGame = ({
           onGameEnd={onGameEnd}
           onPlayAgain={onPlayAgain}
           onClose={onClose}
+          multiplayer={multiplayer}
         />
       );
 
@@ -290,8 +300,10 @@ export const renderGame = ({
           gameInfo={gameData as ContextoQuestion[]}
           onGameEnd={onGameEnd}
           onClose={onClose}
+          next={next}
           day={day}
           resumeGuesses={dailyGuesses}
+          multiplayer={multiplayer}
         />
       );
 

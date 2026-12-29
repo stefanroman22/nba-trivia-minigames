@@ -74,7 +74,7 @@ function NameForm({ name, refused = null, onDone }: { name: string; refused?: st
 
 /** Who a visitor without an account plays as, in one line: "Playing as Guest4821", with a pencil for who wants another
  *  name. `locked`: a search is on or a room is opening, so the name can't change. */
-export function GuestNameField({ locked }: { locked: boolean }) {
+export function GuestNameField({ locked, login = true }: { locked: boolean; login?: boolean }) {
   const { guest, guestNameProblem } = useMultiplayer();
   const { open } = useModal();
   const [editing, setEditing] = useState(false);
@@ -98,7 +98,7 @@ export function GuestNameField({ locked }: { locked: boolean }) {
         <span>Playing as <strong className="gn-name"><PlayerName name={name} /></strong></span>
         {!locked && <EditName buttonRef={pencilRef} onClick={() => setEditing(true)} />}
       </span>
-      <button type="button" className="gn-login" onClick={() => open("login")}>Log in</button>
+      {login && <button type="button" className="gn-login" onClick={() => open("login")}>Log in</button>}
     </motion.div>
   );
 }

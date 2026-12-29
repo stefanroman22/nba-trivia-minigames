@@ -45,9 +45,10 @@ export const SHARE_GAME_NAMES: Record<ShareGame, string> = {
 /** The first line's lead: `Swish Quest · <game name>`. */
 const headOf = (game: ShareGame) => `Swish Quest · ${SHARE_GAME_NAMES[game]}`;
 
-/** `https://swishquest.com/<game>?s=<game>`: `?s=` only marks a visitor who came from a share. */
-export function shareUrl(game: ShareGame): string {
-  return `${SHARE_ORIGIN}/${game}?s=${game}`;
+/** `https://swishquest.com/<game>?s=<game>`: `?s=` only marks a visitor who came from a share. `round` (Series
+ *  Winner) is the query that opens the same round for a friend (friendRound.ts). */
+export function shareUrl(game: ShareGame, round = ""): string {
+  return `${SHARE_ORIGIN}/${game}?s=${game}${round ? `&${round}` : ""}`;
 }
 
 /** Per-letter grade of one guess: 'correct' (hit), 'present' (near-miss), 'absent' (miss). The Wordle
@@ -101,8 +102,9 @@ export function wordleShareText({ guesses, solution, won, day }: WordleShareInpu
 }
 
 export interface ContextoShareInput {
-  /** Every guess row of the run; only the ranks are read (to size the closeness bar), never the names. */
-  rows: Array<{ rank: number }>;
+  /** Every row of the run; only the ranks are read (to size the closeness bar), never the names. A hinted row is
+   *  counted apart and does not fill the bar. */
+  rows: Array<{ rank: number; hint?: boolean }>;
   won: boolean;
   /** Size of the ranked pool, the scale the bar is drawn against. */
   poolSize: number;
@@ -125,10 +127,12 @@ function closenessBar(rows: Array<{ rank: number }>, won: boolean, poolSize: num
 }
 
 export function contextoShareText({ rows, won, poolSize, day }: ContextoShareInput): string {
-  const n = rows.length;
-  const count = `${n} ${n === 1 ? "guess" : "guesses"}`;
+  const own = rows.filter((r) => !r.hint);
+  const n = own.length;
+  const hints = rows.length - n;
+  const count = `${n} ${n === 1 ? "guess" : "guesses"}${hints ? `, ${hints} ${hints === 1 ? "hint" : "hints"}` : ""}`;
   // A loss has the same header as a win: the bar, never full on a loss, carries the result.
-  return [`${headOf("contexto")} ${day}`, `${count} ${closenessBar(rows, won, poolSize)}`, "", shareUrl("contexto")].join("\n");
+  return [`${headOf("contexto")} ${day}`, `${count} ${closenessBar(own, won, poolSize)}`, "", shareUrl("contexto")].join("\n");
 }
 
 // ---- Family builders (every visible game but the daily two) ----
@@ -137,7 +141,7 @@ export function contextoShareText({ rows, won, poolSize, day }: ContextoShareInp
 // name, so the text is spoiler-free by construction.
 
 /** Builds the D5 text from a score label and the emoji line(s). */
-const familyText = (game: ShareGame, score: string, bar: string) => [`${headOf(game)} ${score}`, bar, "", shareUrl(game)].join("\n");
+const familyText = (game: ShareGame, score: string, bar: string, round?: string) => [`${headOf(game)} ${score}`, bar, "", shareUrl(game, round)].join("\n");
 
 /** One round's verdict: right ("hit"), a partial ("near", Who Would Win: against the crowd), wrong or skipped ("miss"). */
 export type RoundMark = "hit" | "near" | "miss";
@@ -149,12 +153,14 @@ export interface RoundsShareInput {
   marks: RoundMark[];
   /** The score shown after the name; defaults to `<hits>/<rounds>` (Who Would Win passes `<pts>/100`). */
   scoreLabel?: string;
+  /** The link's query for this very round (friendRound.friendRoundQuery); omitted, the link opens the game. */
+  round?: string;
 }
 
 /** Round games (Series Winner, Name the Club, Guess the Award Winner, Who Would Win): `7/10` and one square per round. */
-export function roundsShareText({ game, marks, scoreLabel }: RoundsShareInput): string {
+export function roundsShareText({ game, marks, scoreLabel, round }: RoundsShareInput): string {
   const hits = marks.filter((m) => m === "hit").length;
-  return familyText(game, scoreLabel ?? `${hits}/${marks.length}`, marks.map((m) => ROUND_EMOJI[m]).join(""));
+  return familyText(game, scoreLabel ?? `${hits}/${marks.length}`, marks.map((m) => ROUND_EMOJI[m]).join(""), round);
 }
 
 export interface BoardShareInput {

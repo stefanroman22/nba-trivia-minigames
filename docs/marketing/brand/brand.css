@@ -1,0 +1,16 @@
+/* The site's styles, for marketing images. Nothing is copied: a change in the app's stylesheets shows here too.
+   Only the font addresses are repeated, because an image is rendered from a file and not from the website. */
+@import "../../../src/styles/theme.css";
+@import "../../../src/styles/ui.css";
+@import "../../../src/styles/LandPage.css";
+
+@font-face { font-family: "Chakra Petch"; font-weight: 400; src: url("../../../public/fonts/chakra-petch-400-latin.woff2") format("woff2"); }
+@font-face { font-family: "Chakra Petch"; font-weight: 500; src: url("../../../public/fonts/chakra-petch-500-latin.woff2") format("woff2"); }
+@font-face { font-family: "Chakra Petch"; font-weight: 600; src: url("../../../public/fonts/chakra-petch-600-latin.woff2") format("woff2"); }
+@font-face { font-family: "Chakra Petch"; font-weight: 700; src: url("../../../public/fonts/chakra-petch-700-latin.woff2") format("woff2"); }
+@font-face { font-family: "Chakra Petch"; font-weight: 400; src: url("../../../public/fonts/chakra-petch-400-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+1E00-1EFF; }
+@font-face { font-family: "Chakra Petch"; font-weight: 500; src: url("../../../public/fonts/chakra-petch-500-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+1E00-1EFF; }
+@font-face { font-family: "Chakra Petch"; font-weight: 600; src: url("../../../public/fonts/chakra-petch-600-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+1E00-1EFF; }
+@font-face { font-family: "Chakra Petch"; font-weight: 700; src: url("../../../public/fonts/chakra-petch-700-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+1E00-1EFF; }
+@font-face { font-family: "Russo One"; font-weight: 400; src: url("../../../public/fonts/russo-one-400-latin.woff2") format("woff2"); }
+@font-face { font-family: "Russo One"; font-weight: 400; src: url("../../../public/fonts/russo-one-400-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+1E00-1EFF; }

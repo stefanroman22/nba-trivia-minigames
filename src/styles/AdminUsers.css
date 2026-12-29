@@ -3,6 +3,8 @@
 
 .au-tracked { margin-left: auto; }
 
+.au-uncounted { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
 .au-chart-empty { height: 100%; display: flex; align-items: center; justify-content: center; }
 
 .au-list-label { margin: 8px 0 0; }

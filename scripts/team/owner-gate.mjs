@@ -9,15 +9,21 @@
 // The approval is recorded against the diff's patch id (lib/patch-id.mjs). `stamp` refuses a commit whose own id is
 // not that one, so an edit made after the review cannot ride on it, and the trailer it writes carries the id, which
 // scripts/team/promote-gate.mjs checks again before anything reaches main.
+// The ticket with rules from the owner's answers (source "owner feedback …", scripts/team/owner-feedback.mjs) ships only
+// when its diff is exactly the rules filed on the board (class owner-rules, lib/clear-classes.mjs), to dev only.
 // Usage: node scripts/team/owner-gate.mjs <slug> --base <sha> [--repo <dir>]
 //        node scripts/team/owner-gate.mjs stamp <slug> [--repo <dir>] [--onto origin/dev]
 import { execFileSync } from "node:child_process";
 import { existsSync, renameSync } from "node:fs";
 import { resolve } from "node:path";
 import { ROOT, loadConfig } from "../lib/team-config.mjs";
+import { openStore } from "../lib/board-store.mjs";
+import { filesDir, readTicket, str } from "../lib/board-model.mjs";
 import { touchedFiles } from "./lib/touched.mjs";
 import { runDir, readJson, writeJson, readState, writeState } from "./lib/state.mjs";
 import { decide, ownerOnlyHits, trailerLine, TRAILER_KEY } from "./lib/owner-rules.mjs";
+import { ruleLineHits } from "./lib/clear-classes.mjs";
+import { SOURCE, allAnswers, readFeedback } from "./lib/guidelines.mjs";
 import { fileChanges } from "./lib/diff-read.mjs";
 import { findingScope, ADVISORY_KEY } from "./lib/finding-scope.mjs";
 import { worktreePatchId, commitPatchId, branchPatchId } from "./lib/patch-id.mjs";
@@ -74,17 +80,39 @@ const round = ownerDecision ? state.ownerRounds || 0 : (state.ownerRounds || 0) 
 // what the clearing classes prove from (lib/clear-classes.mjs): the diff with the text of its owner-only files, the
 // private advisory the card names, and, when the diff is not the one Stefan approved, the one he was shown
 const forkOf = (a, b) => execFileSync("git", ["-C", repo, "merge-base", a, b], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-const diffOf = (from, to) => fileChanges(repo, from, to, { blobs: ownerOnlyHits(fileChanges(repo, from, to).map((c) => c.path)).flatMap((h) => h.files) });
+const diffOf = (from, to, more = []) => fileChanges(repo, from, to, { blobs: [...ownerOnlyHits(fileChanges(repo, from, to).map((c) => c.path)).flatMap((h) => h.files), ...more] });
+
+/**
+ * What the board holds for the ticket with rules from the owner's answers (class owner-rules): its filed rules, his
+ * recorded answers and the rules he dropped. `rules` null: this card is not that ticket. Read from the board itself,
+ * never from the run directory, which the agents write. `known`: the board has this card's ticket, so its word that
+ * this is another card counts. What cannot be read is UNREAD, which holds.
+ */
+const UNREAD = { filed: null, answers: [], drops: [] };
+function boardRules() {
+  const isRules = (source) => String(source || "").startsWith(SOURCE);
+  let files = {};
+  try { files = openStore().read(); } catch { /* the board cannot be reached: the same as one without this ticket */ }
+  const ticket = readTicket(files, card.id);
+  if (!isRules(card.source) && !isRules(ticket?.meta.source)) return { known: Boolean(ticket), rules: null };
+  try {
+    return { known: Boolean(ticket), rules: { filed: JSON.parse(str(files[`${filesDir(card.id)}guidelines.json`])), answers: allAnswers(files), drops: readFeedback(files).drops } };
+  } catch { return { known: Boolean(ticket), rules: UNREAD }; }
+}
 const holds = (why) => ({ action: "hold", trailer: null, promotable: false, why, fixes: [], hits: [] });
 let d;
 if (!patchId) d = holds("the card changed no file, so there is nothing to ship");
 else try {
   const files = touchedFiles(repo, base);
-  const changes = diffOf(forkOf(base, "HEAD"), null);
+  const board = boardRules();
+  const filed = Array.isArray(board.rules?.filed) ? board.rules.filed.map((r) => r?.file) : [];
+  const changes = diffOf(forkOf(base, "HEAD"), null, filed);
+  // when the board does not say whose ticket this is, a diff with a rule line is held like the rules ticket
+  const rules = board.rules ?? (!board.known && ruleLineHits(changes).length ? UNREAD : null);
   const scope = await findingScope(card.spec);
   let approved = null;
   if (changedSinceApproval) try { approved = diffOf(forkOf("origin/dev", `origin/${card.held.branch}`), `origin/${card.held.branch}`); } catch { approved = null; }
-  d = decide({ files, verdict, round, maxRounds, ownerDecision, changes, scope, approved, offered: card.held?.offered || "", checkCard: card.target === "main" });
+  d = decide({ files, verdict, round, maxRounds, ownerDecision, changes, scope, approved, offered: card.held?.offered || "", checkCard: card.target === "main", rules });
 } catch (e) { d = holds(`the diff could not be read, so nothing about it is proved (${String(e.message).split("\n")[0]})`); }
 
 // keep each round's verdict (the next review reads the earlier ones) and never count one file twice

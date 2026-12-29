@@ -50,7 +50,7 @@ export function useQuickMatch(game: Game | undefined, soloInProgress: boolean) {
     if (game) void findMatch(game);
   };
 
-  return { searching, busy, blocked: soloInProgress || (online && !searching), label, hint, message, searchNotice, showHint, press };
+  return { searching, busy, matchOver, blocked: soloInProgress || (online && !searching), label, hint, message, searchNotice, showHint, press };
 }
 
 export type QuickMatch = ReturnType<typeof useQuickMatch>;

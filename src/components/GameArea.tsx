@@ -33,9 +33,11 @@ import { GAME_IN_PROGRESS } from '../constants/messages';
 import { useDailyCardState } from '../hooks/useDailyCardState';
 import { useHoldHeightAfterRoom } from '../hooks/useHoldHeightAfterRoom';
 import { useDifficulty } from '../hooks/useDifficulty';
-import { levelPoints } from '../utils/gameScoring';
+import { levelPoints, SERIES_ROUNDS } from '../utils/gameScoring';
+import { readFriendRound, type FriendRound } from '../utils/friendRound';
 import { DAILY_COPY, confirmLeaveDailyRun, dailyQid, fetchDailyStatus, formatDailyCountdown, isDailyLockGame, resumeDailyPlay, setDailyRunInProgress, type DailyLockGame, type DailyStatus } from '../utils/wordleDaily';
 import { beforeDailyReset, findDailyBoard, loadDailyBoard, saveDailyBoard, type DailyBoard } from '../utils/dailyResume';
+import { NEXT_GAME_ID, clearStart, requestStart, startRequested } from '../utils/nextGame';
 import { dailyRecheckDelay } from '../utils/dailyCountdown';
 import ErrorBoundary from './ErrorBoundary';
 import { Stage, CourtLoader, Button, Chip } from './ui';
@@ -99,6 +101,8 @@ interface GameAreaProps {
  *  (MiniGame) and the home page (QuickPlay) both render this one. */
 function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange, defaultDifficulty, dealOnMount = false }: GameAreaProps) {
   const dealFirst = dealOnMount && !isDailyLockGame(gameId);
+  // Opened by a daily game's Next button (utils/nextGame.ts): Play is pressed already.
+  const [startFirst] = useState(() => !embedded && startRequested(gameId));
   // Opacity-only idle swap under reduced motion; null (pre-hydration) counts as not reduced (UI-20).
   const swapVariants = useReducedMotionSafe() ? reducedFade : swap;
   const { count: streakCount, pending: streakPending } = useDailyStreak();
@@ -107,8 +111,8 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
   const { mp } = useMultiplayer();
   const { confirmLeave } = useRoomGuard();
   const game = games.find(g => g.id === gameId);
-  const [loading, setLoading] = useState(dealFirst);
-  const [gameStarted, setGameStarted] = useState(dealFirst);
+  const [loading, setLoading] = useState(dealFirst || startFirst);
+  const [gameStarted, setGameStarted] = useState(dealFirst || startFirst);
   // The run was dealt by itself (dealOnMount) and nobody has picked an answer yet.
   const [untouched, setUntouched] = useState(dealFirst);
   // The same, for focusFirstIn: the board of a dealt run never takes the focus.
@@ -118,6 +122,14 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
   // The idle switch's pick (games with difficulties: saved per game); Play, Play again
   // and the instructions' Play deal it.
   const { difficulty, setDifficulty, ready: difficultyReady } = useDifficulty(game, defaultDifficulty);
+  // A shared result's link names the round it came from (utils/friendRound.ts): Play opens that round, for no points,
+  // until it has been finished once. Read before the first client paint, like the saved level.
+  const [friendRound, setFriendRound] = useState<FriendRound | null>(null);
+  useLayoutEffect(() => {
+    setFriendRound(gameId === "series-winner" && !embedded ? readFriendRound(window.location.search) : null);
+  }, [gameId, embedded]);
+  // The friend's round this run is playing (null = a normal run), kept through the end screen.
+  const [runFriend, setRunFriend] = useState<FriendRound | null>(null);
   const [showResult, setShowResult] = useState(false);
   // An in-place game (answers stay on screen) has ended: its ScorePanel now owns
   // the only "Close game", so the shell's leave link becomes "Report a problem" or is hidden (one per screen).
@@ -288,6 +300,18 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
   // the idle screen while it fades out) is ignored instead of starting a second run, which for a daily
   // game hit the 423 lock and dropped the board of the run that had already claimed the day.
   const startingRef = useRef(0);
+  // The friend's round is over: Play and Play again deal normal games, and a reload does not bring it back.
+  const dropFriendRound = () => {
+    setFriendRound(null);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("r");
+      url.searchParams.delete("b");
+      window.history.replaceState(null, "", url);
+    } catch {
+      // History API refused (sandboxed frame): the address just keeps it
+    }
+  };
   const startRun = async (dealt: boolean) => {
     if (!game || startingRef.current) return;
     setUntouched(dealt);
@@ -310,6 +334,8 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
     runDayRef.current = undefined;
     setRunDay(undefined);
     runDifficultyRef.current = undefined;
+    const friend = dealt ? null : friendRound;
+    setRunFriend(friend);
     // A daily game's saved unfinished board for today (its play is already recorded): resumed, never claimed
     // again. Read again at the press, not from the state: another tab may have played on (its newer guesses
     // count) or finished it (save cleared: the claim below then answers "Already played today").
@@ -331,6 +357,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
       const dailyGame = isDailyLockGame(game.id) ? game.id : null;
       const load = async () => {
         if (resume) return resumeDailyPlay(resume);
+        if (friend) return game.fetchData({ ids: friend.ids });
         const claimed = await (game.difficulties ? game.fetchData({ difficulty, peek: dealt }) : game.fetchData());
         // A fresh daily claim saves its empty board the moment it resolves (not after the loader's hold), so
         // a reload during the loader or before the first guess resumes too.
@@ -355,11 +382,13 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
         setGameData(result.data ?? []);
         runDayRef.current = result.day;
         setRunDay(result.day);
-        // The level fetchData dealt this board on (this press's pick, not the live switch).
-        runDifficultyRef.current = game.difficulties ? difficulty : undefined;
-        setRunPays(levelPoints(game, difficulty) ?? { each: game.pointsPerCorrect, max: game.maxPoints });
+        // The level fetchData dealt this board on (this press's pick, not the live switch; a friend's round has its own).
+        const level = result.difficulty ?? difficulty;
+        runDifficultyRef.current = game.difficulties ? level : undefined;
+        setRunPays(levelPoints(game, level) ?? { each: game.pointsPerCorrect, max: game.maxPoints });
         setRunGuesses(resume?.guesses ?? []);
       } else {
+        if (result.gone) dropFriendRound(); // the next Play is a normal game
         if (!dealt) game.handleError(result.error ?? { title: "Something went wrong", message: "Please try again." });
         setGameStarted(false);
       }
@@ -371,12 +400,13 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
 
   const handleStart = () => startRun(false);
 
-  // The dealt run, once the saved level is read (it decides what is dealt).
+  // The dealt run, or the one Next asked for, once the saved level is read (it decides what is dealt).
   useEffect(() => {
-    if (dealFirst && (difficultyReady || !game?.difficulties)) void startRun(true);
+    clearStart();
+    if ((dealFirst || startFirst) && (difficultyReady || !game?.difficulties)) void startRun(!startFirst);
     // Once per mount: the run itself changes nothing this depends on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dealFirst, difficultyReady]);
+  }, [dealFirst, startFirst, difficultyReady]);
   // Its first pick makes it a run like any other: its questions count as shown and its time starts now.
   const touchRun = () => {
     if (game) markPeekedSeen(game.id);
@@ -461,7 +491,10 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
     const level = runDifficultyRef.current;
     // Guests have no account to credit: keep a display-only total for this tab, credited at signup (utils/guestPoints).
     const signedIn = !!getAccessToken();
-    if (!signedIn) addGuestPoints(finalScore);
+    // A friend's round pays nothing, on the account or on this tab: it can be replayed knowing the answers.
+    const friendly = !!runFriend;
+    if (friendly) dropFriendRound();
+    if (!signedIn && !friendly) addGuestPoints(finalScore);
     // A guest's daily streak: kept on this device, recorded before the request so a slow or failed award can't lose it.
     if (!signedIn && day && isDailyLockGame(game.id)) recordGuestStreak(day, finalScore);
     try {
@@ -471,7 +504,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
         method: "POST",
         body: JSON.stringify({
           game: game.id,
-          mode: "single",
+          mode: friendly ? "challenge" : "single",
           score: finalScore,
           duration_ms: playStartRef.current ? Date.now() - playStartRef.current : 0,
           // Solo Wordle / Contexto: the day daily-play claimed, unchanged (never computed here).
@@ -480,6 +513,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
           ...(level ? { difficulty: level } : {}),
         }),
       });
+      if (friendly) return; // nothing was earned, so there is nothing to apply or to warn about
       const data = await response.json().catch(() => ({}));
       // Only complain about the run the player is still looking at.
       const current = mountedRef.current && runIdRef.current === runId;
@@ -512,12 +546,17 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
   useEffect(() => { onSoloChange?.(soloInProgress); }, [onSoloChange, soloInProgress]);
   // Picking another game while in a room or match asks first (useRoomGuard), then goes;
   // searching and the "Match ended" screen just leave. The current game's own item does nothing.
-  const goToGame = (g: Game) => {
+  // `start`: the game starts by itself on its page (a swap in place, on the home page, shows its idle card).
+  const goToGame = (g: Game, start = false) => {
     if (g.id === game?.id) return;
-    if (mp.phase !== "idle") { void confirmLeave().then((ok) => { if (ok) onPickGame?.(g); }); return; }
+    const pick = () => { if (start && !embedded) requestStart(g.id); onPickGame?.(g); };
+    if (mp.phase !== "idle") { void confirmLeave().then((ok) => { if (ok) pick(); }); return; }
     if (inProgress) { showErrorAlert(GAME_IN_PROGRESS, "Game in progress", "Continue playing"); return; }
-    onPickGame?.(g);
+    pick();
   };
+  // A daily game cannot be played again today: its end and its locked idle card offer one other game instead.
+  const nextGame = isDailyLockGame(gameId) ? visibleGames.find((g) => g.id === NEXT_GAME_ID) : undefined;
+  const playNext = () => { if (nextGame) goToGame(nextGame, true); };
 
   // ---- Derive the single-player stage phase ----
   let stage: "idle" | "loading" | "playing" | "result";
@@ -631,7 +670,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
             </div>
             <div className="idle-chips">
               <Chip>{game?.roundsLabel ?? "5 rounds"}</Chip>
-              {(game?.maxPoints ?? 0) > 0 && (
+              {friendRound ? <Chip>no points</Chip> : (game?.maxPoints ?? 0) > 0 && (
                 <Chip>up to <span className="tnum" style={{ color: "var(--brand)", fontWeight: 700, marginLeft: 4 }}>{game?.maxPoints.toLocaleString("en-US")}</span> pts</Chip>
               )}
             </div>
@@ -644,10 +683,16 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
             <AnimatePresence initial={false}>
               {game?.difficulties && !inLobby && !dailyLocked && !dailyPending && (
                 <motion.div key="difficulty" className="idle-diff-wrap" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
-                  <DifficultySwitch value={difficulty} onChange={setDifficulty} ready={difficultyReady} />
+                  {friendRound ? (
+                    <p className="idle-friend">
+                      A friend got <span className="tnum">{friendRound.hits} of {SERIES_ROUNDS}</span> right on this round. Can you {friendRound.hits === SERIES_ROUNDS ? "match" : "beat"} that?
+                    </p>
+                  ) : (
+                    <DifficultySwitch value={difficulty} onChange={setDifficulty} ready={difficultyReady} />
+                  )}
                   {/* Levels that pay differently say so. The line is always there, so a pick moves nothing; it is
                       hidden until the saved level is read, like the switch's thumb. */}
-                  {pays && (
+                  {pays && !friendRound && (
                     <p className={`idle-diff-pays${difficultyReady ? "" : " is-pending"}`} aria-live="polite">
                       <SwapText swapKey={difficulty}>{`${pays.each} points per correct answer, up to ${pays.max}`}</SwapText>
                     </p>
@@ -686,6 +731,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
                           )}
                         </AnimatePresence>
                       </AutoHeight>
+                      {nextGame && <Button className="idle-next" onClick={playNext}>Next: {nextGame.name}</Button>}
                     </>
                   ) : (
                     <Button size="lg" onClick={handleStart}>
@@ -735,11 +781,13 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
                 },
                 onPlayAgain: handleStart,
                 onClose: handleRestart,
+                next: nextGame && { name: nextGame.name, onPlay: playNext },
                 onFirstPick: untouched ? touchRun : undefined,
                 // Solo daily run only: the Paris day the server claimed for it (the share text carries it, the
                 // board is saved under it) and the saved guesses it resumes from.
                 day: runDay,
                 dailyGuesses: runGuesses,
+                friendHits: runFriend?.hits,
                 // Normally unused: Play preloads the board's chunk under the loading phase.
                 fallback: <CourtLoader label="Warming up the court…" />,
               })}

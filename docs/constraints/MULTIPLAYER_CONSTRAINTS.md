@@ -54,7 +54,7 @@ relay resumes from its own seat record and otherwise answers through `roomGone`.
 client sends no `user` object (the relay never read it, and a profile photo stored as a data URL
 pushed the packet past the relay's 16 KB `maxHttpBufferSize`, which silently drops the socket: keep
 every client event small). A visitor without an account sends `{ guest: { key, name }, code? }` instead and is keyed as
-`guest-…` (AUTH-8); sending it again renames them, until their match starts. An identify with neither is refused (`identifyError`),
+`guest-…` (AUTH-8); sending it again renames them, except while they search or while a game or a series is on. An identify with neither is refused (`identifyError`),
 and a banned token is refused and disconnected. `identity.js` is the only `Authorization` user in
 `multiplayer_server/src/` (Acceptance check 8). Scores and `game` objects are still client-claimed
 (MP-2).
@@ -534,7 +534,7 @@ the match is over (`src/constants/messages.ts`).
 ## Rule MP-19: Equal actions look equal (`.om-pill`), and every online control has a 44px tap area on touch
 
 - The after-play screens end in one `.om-pills` row of identical pills, no icon on any: See answers first,
-  then Back to lobby (friend host, results), then the way out (Close room / Leave room / Exit game; the host
+  then Play a series (1v1; its window also has Choose a game), Back to lobby (friend host, results), then the way out (Close room / Leave room / Exit game; the host
   waiting for others: Change game, Stop match). `om-review`, `om-link` and `om-exit` stay as names of the
   action, without a look of their own on a pill. "Match ended" keeps its `.om-btn` pair, See answers under it.
 - Player names (up to 20 letters, no spaces) go through `PlayerName` and wrap where their words meet, never an ellipsis;

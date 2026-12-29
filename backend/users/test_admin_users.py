@@ -97,7 +97,7 @@ class AdminUsersApiTests(TestCase):
 
     def test_overview_totals_for_the_last_30_days(self):
         data = self.api.get(reverse("admin-users-overview"), {"period": "30d"}).json()
-        self.assertEqual(data["users"]["total"], 3)
+        self.assertEqual(data["users"]["total"], 2)  # the admin account is not counted
         self.assertEqual(data["active"]["period"], 1)  # Bob's only day is 40 days ago
         self.assertEqual(data["active"]["today"], 1)
         self.assertEqual(data["time"]["period_seconds"], 900)
@@ -108,9 +108,22 @@ class AdminUsersApiTests(TestCase):
         self.assertEqual(data["games"]["online_players"], 1)
         self.assertEqual(len(data["series"]["buckets"]), 30)
         self.assertEqual(sum(b["seconds"] for b in data["series"]["buckets"]), 900)
-        self.assertEqual(sum(b["signups"] for b in data["series"]["buckets"]), 3)
+        self.assertEqual(sum(b["signups"] for b in data["series"]["buckets"]), 2)
         self.assertEqual({c["country"] for c in data["countries"]}, {"RO", "NL"})
         self.assertEqual(data["top_time"][0]["public_id"], self.ann.public_id)
+
+    def test_an_admins_own_use_changes_no_number(self):
+        urls = [(reverse("admin-users-overview"), {"period": p}) for p in ("7d", "30d", "all")]
+        before = [self.api.get(u, p).json() for u, p in urls]
+        for mode in ("single", "match"):
+            GameSession.objects.create(user=self.admin, game="tictactoe", mode=mode, score=50, duration_ms=60000)
+        DailyActivity.objects.create(
+            user=self.admin, day=cet_today(), seconds=5000, country="FR", last_seen_at=timezone.now()
+        )
+        self.assertEqual([self.api.get(u, p).json() for u, p in urls], before)
+        self.assertEqual(before[0]["users"]["admins"], 1)
+        found = self.api.get(reverse("admin-users"), {"q": "admin@"}).json()
+        self.assertEqual([r["public_id"] for r in found["rows"]], [self.admin.public_id])
 
     def test_every_period_answers(self):
         for period in ("7d", "30d", "90d", "12m", "all", "nonsense"):
@@ -119,7 +132,7 @@ class AdminUsersApiTests(TestCase):
 
     def test_list_rows_sorts_and_filters(self):
         data = self.api.get(reverse("admin-users"), {"sort": "time"}).json()
-        self.assertEqual(data["total"], 3)
+        self.assertEqual(data["total"], 2)
         first = data["rows"][0]
         self.assertEqual(first["public_id"], self.ann.public_id)
         self.assertEqual((first["app_seconds"], first["games"], first["online_games"]), (900, 2, 1))
@@ -130,11 +143,11 @@ class AdminUsersApiTests(TestCase):
 
         self.assertEqual(ids(filter="online"), [self.ann.public_id])
         self.assertEqual(ids(filter="active_7d"), [self.ann.public_id])
-        self.assertEqual(set(ids(filter="inactive_30d")), {self.admin.public_id, self.bob.public_id})
+        self.assertEqual(set(ids(filter="inactive_30d")), {self.bob.public_id})
         self.assertEqual(ids(filter="admins"), [self.admin.public_id])
         self.assertEqual(ids(q="bob@"), [self.bob.public_id])
         self.assertEqual(ids(country="ro"), [self.ann.public_id])
-        self.assertEqual(len(ids(sort="last_seen")), 3)
+        self.assertEqual(len(ids(sort="last_seen")), 2)
 
     def test_detail_reports_usage_games_and_the_admins_relationship(self):
         FriendRequest.objects.create(sender=self.admin, receiver=self.ann)
