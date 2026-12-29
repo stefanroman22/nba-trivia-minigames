@@ -1,8 +1,7 @@
 /**
  * Admin panel, Social tab: the posts we made with their text per platform, the calendar, and how they did.
  *
- * This tab plans and records; nothing here puts a post online (the owner posts by hand until a posting
- * service is connected). Every time is an Amsterdam time. Text that is not saved is kept (useSocialDrafts).
+ * A post is scheduled with Buffer for the accounts connected there, and posted by hand for the others. Every time is an Amsterdam time. Text that is not saved is kept (useSocialDrafts).
  * Data: backend/social/api.py through socialApi.ts.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -19,7 +18,9 @@ import SocialCalendar from "./SocialCalendar";
 import SocialEditor from "./SocialEditor";
 import { NewPostForm, PostList } from "./SocialPosts";
 import SocialStatsView, { type StatsFilters } from "./SocialStats";
-import { fetchSocial, keepMedia, messageOf, uploadMedia, type Platform, type SocialData, type SocialPost } from "./socialApi";
+import {
+  PLATFORM_LABEL, fetchSocial, keepMedia, messageOf, syncSocial, uploadMedia, type Platform, type SocialData, type SocialPost,
+} from "./socialApi";
 import { toWall } from "./socialCore";
 import "../../styles/AdminSocial.css";
 
@@ -32,6 +33,14 @@ type View = (typeof VIEWS)[number]["key"];
 
 /** A file on its way to a post. Kept here, so it goes on when the opened post is closed. */
 export type UploadState = { busy: boolean; label: string; error: string | null; note: string | null };
+
+/** What goes online by itself and what does not, from the accounts Buffer can post to now. */
+function howItPosts(data: SocialData): string {
+  const names = data.connected.filter((c) => c.ok).map((c) => PLATFORM_LABEL[c.platform]);
+  if (names.length === 0) return data.service_error ? "" : "You plan here and post by hand: nothing goes online by itself. ";
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return `Buffer posts for ${list}. ${names.length < data.platforms.length ? "The rest you post by hand. " : ""}`;
+}
 
 export default function SocialTab() {
   const reduce = useReducedMotionSafe();
@@ -59,7 +68,37 @@ export default function SocialTab() {
   }, [reloadKey]);
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
 
+  // Counts what changed here, so an answer that was read before a change never undoes it.
+  const edits = useRef(0);
+  /** Reads everything again without a trace on screen: the opened post, its video and the typed text stay. */
+  const refresh = useCallback(async (): Promise<SocialPost[]> => {
+    let seen: number, fresh: SocialData;
+    do {
+      seen = edits.current;
+      fresh = await fetchSocial();
+    } while (seen !== edits.current);
+    setData((d) => ({ ...fresh, posts: fresh.posts.map((p) => keepMedia(p, d?.posts.find((o) => o.id === p.id))) }));
+    return fresh.posts;
+  }, []);
+
+  // Once per visit: what did Buffer put online since the last time? A failure changes nothing here.
+  const [synced, setSynced] = useState(0);
+  const asked = useRef(false);
+  const serviceReady = data?.service_ready ?? false;
+  useEffect(() => {
+    if (!serviceReady || asked.current) return;
+    asked.current = true;
+    syncSocial()
+      .then(async (changed) => {
+        if (!changed) return;
+        setSynced((n) => n + 1);
+        await refresh();
+      })
+      .catch(() => {});
+  }, [serviceReady, refresh]);
+
   const putPost = useCallback((post: SocialPost) => {
+    edits.current += 1;
     setData((d) => {
       if (!d) return d;
       const old = d.posts.find((p) => p.id === post.id);
@@ -132,9 +171,11 @@ export default function SocialTab() {
   const shown = open ? data.posts.find((p) => p.id === open.id) : undefined;
   const firstPlatform = (p: SocialPost): Platform =>
     (p.variants.find((v) => v.status === "planned") ?? p.variants.find((v) => v.status === "draft") ?? p.variants[0]).platform;
-  const problem = !data.storage_ready
-    ? "The video storage is not set up yet, so videos can't be added or played. Texts and the calendar work."
-    : data.media_error && `${data.media_error} Texts and the calendar still work.`;
+  const problems = [
+    data.storage_ready ? data.media_error : "The video storage is not set up yet, so videos can't be added or played.",
+    data.service_error,
+  ].filter(Boolean);
+  const problem = problems.length > 0 && `${problems.join(" ")} Texts and the calendar still work.`;
 
   const pane = shown ? `post-${shown.id}` : adding ? "new" : view;
   let content;
@@ -150,7 +191,9 @@ export default function SocialTab() {
         onDraft={change}
         onSettled={settle}
         onPost={putPost}
+        onRefresh={refresh}
         onDeleted={() => {
+          edits.current += 1;
           setData((d) => d && { ...d, posts: d.posts.filter((p) => p.id !== shown.id) });
           close();
         }}
@@ -191,7 +234,7 @@ export default function SocialTab() {
   } else if (view === "calendar") {
     content = <SocialCalendar posts={data.posts} now={now} month={month} onMonth={setMonth} onOpen={openPost} onGoToPosts={() => setView("posts")} />;
   } else {
-    content = <SocialStatsView posts={data.posts} platforms={data.platforms} filters={filters} onFilters={setFilters} onPost={putPost} onOpen={openPost} now={now} />;
+    content = <SocialStatsView synced={synced} posts={data.posts} platforms={data.platforms} connected={data.connected} filters={filters} onFilters={setFilters} onPost={putPost} onOpen={openPost} now={now} />;
   }
 
   return (
@@ -212,7 +255,7 @@ export default function SocialTab() {
           aria-label="Social"
         />
         <p className="so-hint">
-          {data.connected.length === 0 && "You plan here and post by hand: nothing goes online by itself. "}All times are Amsterdam times.
+          {howItPosts(data)}All times are Amsterdam times.
         </p>
       </div>
       {problem && <p className="so-notice" role="status">{problem}</p>}

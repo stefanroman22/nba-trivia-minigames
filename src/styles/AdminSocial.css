@@ -212,6 +212,11 @@ textarea.so-text { min-height: 96px; field-sizing: content; }
 @media (hover: hover) { .so-chip:hover { color: var(--text); background: var(--surface2); } }
 .so-chip.is-on { color: var(--brand); border-color: var(--brand); background: var(--brand-soft); }
 
+/* Not to be changed while the post is handed to Buffer. */
+.so-fields, .so-when { transition: opacity 0.2s ease; }
+.so-fields[inert], .so-when[inert] { opacity: 0.55; }
+.so-preparing { padding-top: 10px; }
+
 .so-act { display: flex; flex-direction: column; gap: 10px; }
 .so-ask { display: flex; flex-direction: column; gap: 14px; }
 .so-ask .so-field { max-width: 460px; }

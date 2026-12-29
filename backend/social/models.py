@@ -47,6 +47,9 @@ class SocialVariant(models.Model):
     # The posting service's id for this post, and its last error.
     external_id = models.CharField(max_length=100, blank=True)
     error = models.CharField(max_length=300, blank=True)
+    # The file at the posting service while it is not part of a post yet, and the media_key it was made from.
+    asset_id = models.CharField(max_length=100, blank=True)
+    asset_key = models.CharField(max_length=200, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

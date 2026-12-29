@@ -155,8 +155,11 @@ copy kept for a day), 3 s and 1 MB per file; the URL comes only from `TEAM_STATE
 `TEAM_STATE_BRANCH`, and a file it cannot read is `null` with `stale: true`, never a 5xx.
 `social/` (the Django app `backend/social/`) backs the Social tab: posts with one text, time and status per
 platform, and statistics computed from daily running totals. The browser uploads a video straight to a private
-Supabase bucket with a signed address, and plays it from one that expires. Nothing in it posts: a posting service is
-not connected yet, so "planned" means that the owner posts it by hand.
+Supabase bucket with a signed address, and plays it from one that expires. A post goes online in one
+of two ways. "Planned" means that the owner posts it by hand. "Scheduled" means that Buffer has it and posts it at its
+time (`backend/social/buffer.py` talks to Buffer, `scheduling.py` decides), only for accounts connected in Buffer.
+`sync/`, called when the tab opens, reads back what went online and its numbers. Buffer's free plan allows 3,000 requests
+a month, so the numbers are read at most once in 20 hours.
 
 ### Player identity (built for millions of accounts)
 - Every account gets a **permanent 6-character public ID** (e.g. `#K7F3QD`) generated from

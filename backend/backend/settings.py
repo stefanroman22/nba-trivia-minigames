@@ -411,6 +411,8 @@ MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 SOCIAL_STORAGE_URL = os.environ.get("SOCIAL_STORAGE_URL", "")
 SOCIAL_STORAGE_KEY = os.environ.get("SOCIAL_STORAGE_KEY", "")
 SOCIAL_STORAGE_BUCKET = os.environ.get("SOCIAL_STORAGE_BUCKET", "social-media")
+# Buffer, which puts social posts online at their time (social/buffer.py). Empty = posting by hand.
+BUFFER_API_KEY = os.environ.get("BUFFER_API_KEY", "").strip()
 
 
 # Production hardening: when DEBUG is off, require HTTPS for cookies/redirects and

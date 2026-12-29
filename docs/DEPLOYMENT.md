@@ -202,6 +202,7 @@ MODERATION_SHARED_SECRET=<same random value as the moderation project>
 #   GET /api/admin/divisions/ reads the automated divisions' state (public branch, docs/team/BOARD.md). Leave unset.
 # optional: SOCIAL_STORAGE_URL (https://<ref>.supabase.co), SOCIAL_STORAGE_KEY (secret) and SOCIAL_STORAGE_BUCKET (default social-media):
 #   the PRIVATE bucket with the videos of the admin panel's Social tab. Unset = no videos there, the rest of the tab works.
+# optional: BUFFER_API_KEY (secret): scheduled social posts and their numbers. Production only: the test site must not post. Unset = posting by hand.
 ```
 The `SUPABASE_S3_*` / `SUPABASE_STORAGE_BUCKET` / `QUESTIONS_PUBLIC_BASE` set (see `backend/.env.example`) is for the old questions pipeline only (`maintain_questions`, `upload_dataset`: hidden games + the fallback snapshot) — not needed on Vercel, nor by `publish_game_data_v3`.
 `DATA_PUBLIC_BASE` (the static game-data host's public URL) is read only by `manage.py publish_game_data_v3`, which runs in the manual `publish-game-data.yml` workflow (repo variable `vars.DATA_PUBLIC_BASE`) — not needed on Vercel either.

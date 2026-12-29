@@ -69,7 +69,7 @@ export default function SocialCalendar({ posts, now, month, onMonth, onOpen, onG
   if (nothing) {
     return (
       <div className="admin-empty so-nothing">
-        <p>Nothing is planned yet. Open a post, choose a day and a time, and press Plan.</p>
+        <p>Nothing is planned yet. Open a post, choose a day and a time, and plan it.</p>
         <Button size="sm" onClick={onGoToPosts}>Go to posts</Button>
       </div>
     );

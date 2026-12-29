@@ -11,7 +11,7 @@ import { Dialog, ErrorLine, PlatformIcon } from "./SocialBits";
 import { ListBars, TimeBars } from "./UsersCharts";
 import {
   METRICS, METRIC_LABEL, PLATFORM_LABEL, fetchSocialStats, messageOf, saveNumbers,
-  type Metric, type Numbers, type Platform, type SocialPost, type SocialStats, type StatsPeriod, type StatsRow,
+  type Account, type Metric, type Numbers, type Platform, type SocialPost, type SocialStats, type StatsPeriod, type StatsRow,
 } from "./socialApi";
 import { fmtDay, fmtMoment, parseCount, toWall } from "./socialCore";
 
@@ -102,9 +102,12 @@ function NumbersForm({ row, known, today, onSaved, onClose }: {
 /* ------------------------------------------------------------------ */
 /*  The view                                                           */
 /* ------------------------------------------------------------------ */
-export default function SocialStatsView({ posts, platforms, filters, onFilters, onPost, onOpen, now }: {
+export default function SocialStatsView({ posts, platforms, connected, synced, filters, onFilters, onPost, onOpen, now }: {
   posts: SocialPost[];
   platforms: Platform[];
+  connected: Account[];
+  /** Goes up when new numbers came in from Buffer. */
+  synced: number;
   filters: StatsFilters;
   onFilters: (f: StatsFilters) => void;
   onPost: (p: SocialPost) => void;
@@ -129,7 +132,7 @@ export default function SocialStatsView({ posts, platforms, filters, onFilters, 
       .catch((e) => { if (!controller.signal.aborted) setError(messageOf(e)); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [period, platform, reloadKey]);
+  }, [period, platform, reloadKey, synced]);
 
   const labels = useMemo(() => stats?.days.map((d) => fmtDay(d.day).slice(4)) ?? [], [stats]);
   const values = useMemo(() => stats?.days.map((d) => d[metric]) ?? [], [stats, metric]);
@@ -137,6 +140,7 @@ export default function SocialStatsView({ posts, platforms, filters, onFilters, 
     () => (stats?.platforms ?? []).map((p) => ({ key: p.platform, label: PLATFORM_LABEL[p.platform], value: p[metric] })).sort((a, b) => b.value - a.value),
     [stats, metric]);
 
+  const byBuffer = connected.some((c) => c.ok && (!platform || c.platform === platform));
   const unit = METRIC_LABEL[metric].toLowerCase();
   const measured = stats?.rows.some((r) => r.measured) ?? false;
   const known = adding ? posts.find((p) => p.id === adding.post_id)?.variants.find((v) => v.id === adding.variant_id)?.metrics ?? null : null;
@@ -154,7 +158,7 @@ export default function SocialStatsView({ posts, platforms, filters, onFilters, 
   } else if (stats.rows.length === 0) {
     body = (
       <div className="admin-empty">
-        {platform ? `Nothing is posted on ${PLATFORM_LABEL[platform as Platform]} yet.` : "Nothing is posted yet."} Mark a post as posted and you can add its numbers here.
+        {platform ? `Nothing is posted on ${PLATFORM_LABEL[platform as Platform]} yet.` : "Nothing is posted yet."} {byBuffer ? "The numbers of a post stand here once it is online." : "Mark a post as posted and you can add its numbers here."}
       </div>
     );
   } else {
@@ -174,7 +178,7 @@ export default function SocialStatsView({ posts, platforms, filters, onFilters, 
             {!platform && <ListBars title={`${METRIC_LABEL[metric]} per platform`} items={bars} format={fmt} unit={unit} />}
           </div>
         ) : (
-          <div className="admin-empty">No numbers yet. Press Add numbers next to a post.</div>
+          <div className="admin-empty">No numbers yet. {byBuffer ? "Buffer adds them after a day for the posts it put online. For the others, press Add numbers next to a post." : "Press Add numbers next to a post."}</div>
         )}
         <div className="surface so-table-box">
           <table className="so-table">

@@ -59,13 +59,18 @@ export type PlatformRule = {
   title_limit?: number;
 };
 
+/** An account connected in Buffer. `ok` is false when Buffer can no longer post to it. */
+export type Account = { platform: Platform; name: string; ok: boolean };
+
 export type SocialData = {
   posts: SocialPost[];
   platforms: Platform[];
   rules: Record<Platform, PlatformRule>;
   storage_ready: boolean;
   media_error: string | null;
-  connected: string[];
+  connected: Account[];
+  service_ready: boolean;
+  service_error: string | null;
 };
 
 export type StatsPeriod = "7d" | "30d" | "90d" | "all";
@@ -134,6 +139,25 @@ export type VariantPatch = {
   url?: string;
 };
 export const updateVariant = (id: number, body: VariantPatch) => post(`variants/${id}/`, send("PATCH", body));
+
+/* Buffer, the service that puts a post online at its time. */
+type Handed = { post: SocialPost; preparing: boolean };
+const handing = new Map<number, Promise<Handed>>();
+/** The call that is handing this post to Buffer right now, if any: it goes on when its screen is closed. */
+export const handingOver = (id: number) => handing.get(id);
+/** Hands a planned post to Buffer. `preparing`: Buffer still reads the file and nothing is scheduled, so ask again.
+ *  One call at a time per post: a second one gets the answer of the first. */
+export function scheduleVariant(id: number): Promise<Handed> {
+  const running = handing.get(id);
+  if (running) return running;
+  const started = call<Handed>(`variants/${id}/schedule/`, send("POST", {})).finally(() => handing.delete(id));
+  handing.set(id, started);
+  return started;
+}
+export const takeBackVariant = (id: number) => post(`variants/${id}/take-back/`, send("POST", {}));
+/** Reads from Buffer what went online and how it does. True when something changed. */
+export const syncSocial = () => call<{ changed: boolean }>("sync/", send("POST", {})).then((d) => d.changed);
+
 export const saveNumbers = (id: number, body: { day: string } & Numbers) => post(`variants/${id}/metrics/`, send("PUT", body));
 export const fetchSocialStats = (period: StatsPeriod, platform: string, signal?: AbortSignal) =>
   call<SocialStats>(`stats/?${new URLSearchParams({ period, platform })}`, signal ? { signal } : {});

@@ -7,9 +7,13 @@
     POST   posts/<id>/upload/        a one-time address for a file: {content_type, size}
     PATCH  variants/<id>/            text, title, hashtags, planned_at, status, url
     PUT    variants/<id>/metrics/    the totals of one day, typed in by hand
+    POST   variants/<id>/schedule/   hands a planned post to the posting service, which puts it online at its time
+    POST   variants/<id>/take-back/  takes it back, so it can be changed
+    POST   sync/                     reads from the posting service what went online and how it does
     GET    stats/                    totals, per platform, per day and per post
 
-Everything here REQUIRES is_staff (IsAdminUser): drafts are private. Nothing in this module posts anything.
+Everything here REQUIRES is_staff (IsAdminUser): drafts are private. Only schedule/ leads to a post online
+(social/scheduling.py), and only when an admin presses it.
 Days are Amsterdam days, the owner's own.
 """
 import datetime
@@ -26,7 +30,7 @@ from rest_framework.parsers import BaseParser
 from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 
-from social import media
+from social import buffer, media, scheduling
 from social.models import SocialMetric, SocialPost, SocialVariant
 from social.text_rules import LINKEDIN_ALONE, PLATFORMS, RULES, TIMES, TITLE_AIM, TITLE_LIMIT, check
 
@@ -163,6 +167,16 @@ def _rules():
             for p, (aim, limit, tags) in RULES.items()}
 
 
+def _service():
+    """The accounts that can post by themselves. A service that is down must not hide the panel."""
+    try:
+        found, error = buffer.channels(), None
+    except buffer.BufferError as exc:
+        found, error = {}, str(exc)
+    return {"connected": [{"platform": p, "name": found[p]["name"], "ok": found[p]["ok"]} for p in PLATFORMS if p in found],
+            "service_ready": buffer.ready(), "service_error": error}
+
+
 def _find(model, pk):
     row = model.objects.filter(pk=pk).first()
     if row is None:
@@ -176,6 +190,8 @@ def _guard(view):
         try:
             return view(request, *args, **kwargs)
         except Invalid as exc:
+            return _bad(str(exc))
+        except (scheduling.Refused, buffer.BufferError) as exc:
             return _bad(str(exc))
         except media.MediaError as exc:
             return _bad(str(exc), 503)
@@ -196,8 +212,7 @@ def posts(request):
         return Response({
             "posts": [_post_json(p, urls) for p in rows], "platforms": PLATFORMS, "rules": _rules(),
             "storage_ready": media.ready(), "media_error": media_error,
-            # Filled in by the posting service once one is connected.
-            "connected": [],
+            **_service(),
         })
     data = _body(request)
     title = _text(data.get("title", ""), 120, "The title")
@@ -233,6 +248,8 @@ def post_detail(request, pk):
         post.title = _text(data["title"], 120, "The title")
         if not post.title:
             raise Invalid("Give the post a name.")
+    if "media_key" in data and post.variants.filter(status=SocialVariant.SCHEDULED).exists():
+        raise Invalid("Part of this post is scheduled with this file. Take it back first.")
     for field in ("media_key", "poster_key"):
         if field in data:
             # An empty poster is fine: a new video whose picture could not be made must not keep the old one.
@@ -329,10 +346,39 @@ def variant_detail(request, pk):
                 raise Invalid("A post can't be online in the future.")
         else:
             variant.posted_at = None
+        if target != variant.status:
+            variant.external_id = ""  # by hand from here on: the service's numbers are of another state
         variant.status = target
-        variant.error = ""
+        if "status" in data:
+            variant.error = ""
         variant.save()
     return Response({"post": _one(request, variant.post_id)})
+
+
+@api_view(["POST"])
+@permission_classes([IsAdminUser])
+@_guard
+def variant_schedule(request, pk):
+    """`preparing`: the service is still reading the video. Nothing is scheduled yet; ask again in a few seconds."""
+    variant = _find(SocialVariant, pk)
+    done = scheduling.schedule(pk, request)
+    return Response({"post": _one(request, variant.post_id), "preparing": not done})
+
+
+@api_view(["POST"])
+@permission_classes([IsAdminUser])
+@_guard
+def variant_take_back(request, pk):
+    variant = _find(SocialVariant, pk)
+    scheduling.take_back(pk)
+    return Response({"post": _one(request, variant.post_id)})
+
+
+@api_view(["POST"])
+@permission_classes([IsAdminUser])
+@_guard
+def sync(request):
+    return Response({"changed": scheduling.sync()})
 
 
 @api_view(["PUT"])

@@ -13,8 +13,8 @@ import { Dialog, ErrorLine, MarkIcon, PlatformIcon, Reveal } from "./SocialBits"
 import { BackButton, FilePick, KindGlyph, KindLine } from "./SocialPosts";
 import type { UploadState } from "./SocialTab";
 import {
-  ACCEPT, MARK_LABEL, METRICS, PLATFORM_LABEL, deletePost, fileProblem, markOf, messageOf, updatePost, updateVariant,
-  type Platform, type PlatformRule, type SocialData, type SocialPost, type Variant, type VariantPatch,
+  ACCEPT, MARK_LABEL, METRICS, PLATFORM_LABEL, deletePost, fileProblem, handingOver, markOf, messageOf, scheduleVariant, takeBackVariant,
+  updatePost, updateVariant, type Account, type Platform, type PlatformRule, type SocialData, type SocialPost, type Variant, type VariantPatch,
 } from "./socialApi";
 import { composeText, countChars, fmtDay, fmtMoment, fromWall, parseTags, suggestTimes, toWall, type Wall } from "./socialCore";
 
@@ -24,10 +24,12 @@ const fmt = (n: number) => n.toLocaleString("en-US");
 /* ------------------------------------------------------------------ */
 /*  The video or image                                                 */
 /* ------------------------------------------------------------------ */
-function Media({ post, upload, canUpload, onFile, onExpired }: {
+function Media({ post, upload, canUpload, scheduled, onFile, onExpired }: {
   post: SocialPost;
   upload?: UploadState;
   canUpload: boolean;
+  /** Buffer has this file for a scheduled post, so it can't change now. */
+  scheduled: boolean;
   onFile: (f: File) => void;
   onExpired: () => void;
 }) {
@@ -84,10 +86,11 @@ function Media({ post, upload, canUpload, onFile, onExpired }: {
         label={upload?.busy ? upload.label : post.has_media ? `Replace ${what}` : `Add the ${what}`}
         accept={ACCEPT[post.kind]}
         name="media"
-        disabled={!canUpload || !!upload?.busy}
+        disabled={!canUpload || scheduled || !!upload?.busy}
         onFile={pick}
       />
       <ErrorLine text={problem ?? (upload?.error ? `The ${what} was not added. ${upload.error}` : null)} />
+      <Reveal show={scheduled}><p className="so-help">To replace it, take back what is scheduled first.</p></Reveal>
       <Reveal show={!!upload?.note}><p className="so-help">{upload?.note}</p></Reveal>
     </div>
   );
@@ -185,22 +188,34 @@ function stateLine(v: Variant, now: number): string {
   return markOf(v, now) === "late" ? `Not posted yet. It was planned for ${when}` : `Planned for ${when}`;
 }
 
-type Action = "save" | "plan" | "unplan" | "skip" | "unskip" | "posted" | "unpost" | "link";
+/** Can Buffer post this kind of post on this platform? The same rules as backend/social/scheduling.py. */
+const suits = (post: SocialPost, platform: Platform) =>
+  post.kind === "video" || (post.kind === "image" ? platform !== "shorts" : !["tiktok", "instagram", "shorts"].includes(platform));
+const LEAD_MS = 5 * 60_000;
+/** While Buffer reads a video: how often to ask, and when to stop. */
+const ASK_MS = 5000;
+const ASK_LONGEST_MS = 3 * 60_000;
+const LOST = "Buffer lost the connection with this account. Connect it again in Buffer.";
+
+type Action = "schedule" | "takeBack" | "save" | "plan" | "unplan" | "skip" | "unskip" | "posted" | "unpost" | "link";
 /** Fields with the server's name for them, so what was sent can be dropped from the draft. */
 const wordsPatch = (w: Words): VariantPatch => ({ text: w.text, title: w.title, hashtags: parseTags(w.tags) });
 
 /* ------------------------------------------------------------------ */
 /*  One platform                                                       */
 /* ------------------------------------------------------------------ */
-function PlatformPane({ post, v, rule, now, draft, onDraft, onSettled, onPost }: {
+function PlatformPane({ post, v, rule, account, now, draft, onDraft, onSettled, onPost, onRefresh }: {
   post: SocialPost;
   v: Variant;
   rule: PlatformRule;
+  /** This platform's account in Buffer, when there is one. */
+  account?: Account;
   now: number;
   draft?: SocialDraft;
   onDraft: (id: number, patch: SocialDraft) => void;
   onSettled: (id: number, sent: SocialDraft) => void;
   onPost: (p: SocialPost) => void;
+  onRefresh: () => Promise<SocialPost[]>;
 }) {
   const id = useId();
   const reduce = useReducedMotionSafe();
@@ -208,7 +223,17 @@ function PlatformPane({ post, v, rule, now, draft, onDraft, onSettled, onPost }:
   const [done, setDone] = useState<Action | "copy" | "copyTitle" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
-  const [link, setLink] = useState(v.url);
+  /** Null until it is typed in: the saved link can still arrive from Buffer. */
+  const [typedLink, setLink] = useState<string | null>(null);
+  const link = typedLink ?? v.url;
+  /** Scheduling saves the plan first. Until it is done, the buttons stay those of the state it started in. */
+  const [startedAs, setStartedAs] = useState(v.status);
+  const [preparing, setPreparing] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const [postedWhen, setPostedWhen] = useState<Wall>({ day: "", time: "" });
 
   useEffect(() => {
@@ -217,9 +242,13 @@ function PlatformPane({ post, v, rule, now, draft, onDraft, onSettled, onPost }:
     return () => window.clearTimeout(t);
   }, [done]);
 
-  const words = wordsOf(v, draft);
-  const dirty = hasUnsaved(v, draft);
   const editable = v.status === "draft" || v.status === "planned" || v.status === "failed";
+  const words = wordsOf(v, editable ? draft : undefined);
+  const dirty = hasUnsaved(v, draft);
+  const byBuffer = !!account?.ok && suits(post, v.platform);
+  const canSchedule = byBuffer && (post.kind === "text" || post.has_media);
+  const scheduling = busy === "schedule";
+  const shown = scheduling ? startedAs : v.status;
   const saved: Wall = v.planned_at && (v.status === "planned" || Date.parse(v.planned_at) > now) ? toWall(v.planned_at) : { day: "", time: "" };
   const when: Wall = { day: draft?.day ?? saved.day, time: draft?.time ?? saved.time };
   const moved = v.status === "planned" && (when.day !== saved.day || when.time !== saved.time);
@@ -236,6 +265,7 @@ function PlatformPane({ post, v, rule, now, draft, onDraft, onSettled, onPost }:
       onPost(next);
       onSettled(v.id, sent);
       setAsking(false);
+      setLink(null);
       setDone(action);
     } catch (e) {
       setError(messageOf(e));
@@ -263,6 +293,59 @@ function PlatformPane({ post, v, rule, now, draft, onDraft, onSettled, onPost }:
     const planned_at = moment();
     if (planned_at) return run("plan", { ...(dirty ? wordsPatch(words) : {}), planned_at, status: "planned" }, { ...words, ...when });
   };
+  /** After a refusal or no answer the post may have changed anyway. True when it did get where it had to go. */
+  const arrived = async (goal: Variant["status"]) => {
+    const posts = await onRefresh().catch(() => []);
+    const is = posts.find((p) => p.id === post.id)?.variants.find((x) => x.id === v.id)?.status;
+    return is === goal || is === "posted";
+  };
+  const schedule = async () => {
+    if (busy) return;
+    setError(null);
+    const planned_at = moment();
+    if (!planned_at) return;
+    if (Date.parse(planned_at) < Date.now() + LEAD_MS) return setError("Choose a time at least 5 minutes from now.");
+    setStartedAs(v.status);
+    setBusy("schedule");
+    try {
+      // This pane was closed and opened again while the first call still ran: wait for that one.
+      const running = await handingOver(v.id)?.catch(() => null);
+      if (running && !running.preparing) return;
+      onPost(await updateVariant(v.id, { ...(dirty ? wordsPatch(words) : {}), planned_at, status: "planned" }));
+      onSettled(v.id, { ...words, ...when });
+      const stopAt = Date.now() + ASK_LONGEST_MS;
+      for (;;) {
+        const answer = await scheduleVariant(v.id);
+        onPost(answer.post);
+        // Closed while Buffer was reading: nothing is scheduled, so stopping is safe.
+        if (!answer.preparing || !mounted.current) return;
+        if (Date.now() + ASK_MS > stopAt) {
+          setError(`Buffer is still reading the ${post.kind}, so this is not scheduled. Wait a minute and press Schedule again.`);
+          return;
+        }
+        setPreparing(true);
+        await new Promise((resolve) => window.setTimeout(resolve, ASK_MS));
+        if (!mounted.current) return;
+      }
+    } catch (e) {
+      if (!(await arrived("scheduled"))) setError(messageOf(e));
+    } finally {
+      setBusy(null);
+      setPreparing(false);
+    }
+  };
+  const takeBack = async () => {
+    if (busy) return;
+    setBusy("takeBack");
+    setError(null);
+    try {
+      onPost(await takeBackVariant(v.id));
+    } catch (e) {
+      if (!(await arrived("planned"))) setError(messageOf(e));
+    } finally {
+      setBusy(null);
+    }
+  };
   const markPosted = (e: FormEvent) => {
     e.preventDefault();
     const posted_at = postedWhen.day && postedWhen.time ? fromWall(postedWhen) : null;
@@ -283,6 +366,14 @@ function PlatformPane({ post, v, rule, now, draft, onDraft, onSettled, onPost }:
   const saveButton = (
     <Button variant="secondary" onClick={() => void save()} softDisabled={!!busy || (!dirty && !moved)}>
       <SwapText reserveWidth={["Save", "Saving…", "Saved"]}>{saveLabel}</SwapText>
+    </Button>
+  );
+  const prepareLabel = `Preparing ${post.kind}…`;
+  const scheduleButton = (
+    <Button onClick={() => void schedule()} softDisabled={!!busy}>
+      <SwapText reserveWidth={["Schedule", "Scheduling…", prepareLabel]}>
+        {!scheduling ? "Schedule" : preparing ? prepareLabel : "Scheduling…"}
+      </SwapText>
     </Button>
   );
   const quiet = (action: Action, label: string, press: () => void) => (
@@ -325,15 +416,16 @@ function PlatformPane({ post, v, rule, now, draft, onDraft, onSettled, onPost }:
         </div>
       </form>
     );
-  } else if (v.status === "planned") {
+  } else if (shown === "planned") {
     actions = (
       <>
         <div className="so-actions">
-          <Button onClick={askPosted} softDisabled={!!busy}>Mark as posted</Button>
+          {canSchedule ? scheduleButton : <Button onClick={askPosted} softDisabled={!!busy}>Mark as posted</Button>}
           {saveButton}
           {copyButton}
         </div>
         <div className="so-quiets">
+          {canSchedule && quiet("posted", "Mark as posted", askPosted)}
           {quiet("unplan", "Remove from calendar", () => void run("unplan", { status: "draft" }, when))}
           {quiet("skip", "Skip this platform", () => void run("skip", { status: "skipped" }))}
         </div>
@@ -343,13 +435,16 @@ function PlatformPane({ post, v, rule, now, draft, onDraft, onSettled, onPost }:
     actions = (
       <>
         <div className="so-actions">
-          <Button onClick={() => void plan()} softDisabled={!!busy}>
-            <SwapText reserveWidth={["Plan", "Planning…"]}>{busy === "plan" ? "Planning…" : "Plan"}</SwapText>
-          </Button>
+          {canSchedule ? scheduleButton : (
+            <Button onClick={() => void plan()} softDisabled={!!busy}>
+              <SwapText reserveWidth={["Plan", "Planning…"]}>{busy === "plan" ? "Planning…" : "Plan"}</SwapText>
+            </Button>
+          )}
           {saveButton}
           {copyButton}
         </div>
         <div className="so-quiets">
+          {canSchedule && quiet("plan", "Plan, I post it myself", () => void plan())}
           {quiet("posted", "Mark as posted", askPosted)}
           {quiet("skip", "Skip this platform", () => void run("skip", { status: "skipped" }))}
         </div>
@@ -382,11 +477,29 @@ function PlatformPane({ post, v, rule, now, draft, onDraft, onSettled, onPost }:
       </div>
     );
   } else {
-    actions = <div className="so-actions">{copyButton}</div>;
+    actions = (
+      <div className="so-actions">
+        <Button variant="secondary" onClick={() => void takeBack()} softDisabled={!!busy}>
+          <SwapText reserveWidth={["Take back", "Taking back…"]}>{busy === "takeBack" ? "Taking back…" : "Take back"}</SwapText>
+        </Button>
+        {copyButton}
+      </div>
+    );
   }
 
+  /** What Buffer does with this post, in one line above the buttons. */
+  let bufferLine: string | null = null;
+  if (v.status === "scheduled") {
+    const passed = !!v.planned_at && Date.parse(v.planned_at) <= now;
+    bufferLine = account && !account.ok ? `${LOST} To change this post, take it back first.`
+      : passed ? "Its time has passed. Reload this page in a few minutes to see if it is online."
+        : "Buffer posts this at that time. To change it, take it back first.";
+  } else if (editable && account && !account.ok) bufferLine = LOST;
+  else if (editable && byBuffer && !canSchedule) bufferLine = `Add the ${post.kind} first, then Buffer can post this.`;
+  else if (shown === "planned" && canSchedule) bufferLine = "Buffer does not have this post yet. Press Schedule, or post it yourself.";
+
   const whenBlock = (
-        <div className="so-when">
+        <div className="so-when" inert={scheduling}>
           <div className="so-when-fields">
             <div className="so-field">
               <label className="so-label" htmlFor={`${id}-day`}>Day</label>
@@ -428,7 +541,7 @@ function PlatformPane({ post, v, rule, now, draft, onDraft, onSettled, onPost }:
 
       <div className={`so-write${editable ? "" : " is-read"}`}>
         {editable && (
-          <div className="so-fields">
+          <div className="so-fields" inert={scheduling}>
             {v.platform === "reddit" && (
               <div className="so-field">
                 <span className="so-label-row">
@@ -461,6 +574,7 @@ function PlatformPane({ post, v, rule, now, draft, onDraft, onSettled, onPost }:
                   <span>Use {rule.hashtags[0]} to {rule.hashtags[1]}</span>
                   <span className="tnum">{parseTags(words.tags).length}</span>
                 </span>
+                {v.platform === "shorts" && account && <span className="so-help">Buffer puts the hashtags and the site link in the description.</span>}
               </div>
             )}
             <AutoHeight>
@@ -493,12 +607,12 @@ function PlatformPane({ post, v, rule, now, draft, onDraft, onSettled, onPost }:
         )}
         <div className="so-side">
           <span className="so-label">Preview</span>
-          <Preview platform={v.platform} words={editable ? words : wordsOf(v)} />
+          <Preview platform={v.platform} words={words} />
           {v.status === "posted" && (
             <p className="so-help">
               {v.metrics
                 ? `${METRICS.map((m) => `${fmt(v.metrics?.[m] ?? 0)} ${m}`).join(", ")} (${fmtDay(v.metrics.day, today)})`
-                : "No numbers yet. Add them under Statistics."}
+                : account?.ok ? "No numbers yet. If Buffer posted this, it adds them after a day." : "No numbers yet. Add them under Statistics."}
             </p>
           )}
         </div>
@@ -508,7 +622,7 @@ function PlatformPane({ post, v, rule, now, draft, onDraft, onSettled, onPost }:
         <AutoHeight>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
-              key={asking ? "ask" : v.status}
+              key={asking ? "ask" : `${shown}-${canSchedule}`}
               className="so-act"
               variants={reduce ? reducedFade : fadeIn}
               initial="hidden"
@@ -516,10 +630,14 @@ function PlatformPane({ post, v, rule, now, draft, onDraft, onSettled, onPost }:
               exit="exit"
             >
               {editable && !asking && whenBlock}
+              {!asking && bufferLine && <p className="so-help">{bufferLine}</p>}
               {actions}
             </motion.div>
           </AnimatePresence>
         </AutoHeight>
+        <Reveal show={preparing}>
+          <p className="so-help so-preparing" role="status">Buffer is reading the {post.kind}. Keep this post open until it says Scheduled.</p>
+        </Reveal>
         <ErrorLine text={error} />
       </div>
     </div>
@@ -530,7 +648,7 @@ function PlatformPane({ post, v, rule, now, draft, onDraft, onSettled, onPost }:
 /*  The opened post                                                    */
 /* ------------------------------------------------------------------ */
 export default function SocialEditor({
-  post, platform, onPlatform, data, now, drafts, onDraft, onSettled, onPost, onDeleted, onBack, backLabel, upload, onFile, onMediaExpired,
+  post, platform, onPlatform, data, now, drafts, onDraft, onSettled, onPost, onRefresh, onDeleted, onBack, backLabel, upload, onFile, onMediaExpired,
 }: {
   post: SocialPost;
   platform: Platform;
@@ -541,6 +659,7 @@ export default function SocialEditor({
   onDraft: (id: number, patch: SocialDraft) => void;
   onSettled: (id: number, sent: SocialDraft) => void;
   onPost: (p: SocialPost) => void;
+  onRefresh: () => Promise<SocialPost[]>;
   onDeleted: () => void;
   onBack: () => void;
   backLabel: string;
@@ -575,7 +694,7 @@ export default function SocialEditor({
     <div className="so-stack">
       <BackButton label={backLabel} onClick={onBack} />
       <article className={`surface so-post${post.kind === "text" ? " is-text" : ""}`}>
-        {post.kind !== "text" && <Media post={post} upload={upload} canUpload={data.storage_ready} onFile={onFile} onExpired={onMediaExpired} />}
+        {post.kind !== "text" && <Media post={post} upload={upload} canUpload={data.storage_ready} scheduled={post.variants.some((x) => x.status === "scheduled")} onFile={onFile} onExpired={onMediaExpired} />}
         <div className="so-main">
           <Title post={post} onPost={onPost} />
           <SegmentedTabs
@@ -605,11 +724,13 @@ export default function SocialEditor({
                   post={post}
                   v={v}
                   rule={data.rules[v.platform]}
+                  account={data.connected.find((c) => c.platform === v.platform)}
                   now={now}
                   draft={drafts[v.id]}
                   onDraft={onDraft}
                   onSettled={onSettled}
                   onPost={onPost}
+                  onRefresh={onRefresh}
                 />
               </motion.div>
             </AnimatePresence>
