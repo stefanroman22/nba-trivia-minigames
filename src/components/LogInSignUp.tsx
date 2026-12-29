@@ -7,7 +7,7 @@ import { isBanPayload, reportBan } from "../utils/ban";
 import { nameNoteSlot, useNameVerdict } from "../utils/nameCheck";
 import { usernameRules } from "../utils/usernameRules";
 import { login, updateUsername } from "../store/userSlice";
-import { BACKEND_URL } from "../configurations/backend";
+import { BACKEND_URL, GOOGLE_CLIENT_ID } from "../configurations/backend";
 import { isInAppBrowser } from "../utils/inAppBrowser";
 import PasswordRules from "./PasswordRules";
 import { passwordRules } from "../utils/passwordRules";
@@ -775,7 +775,7 @@ function SuccessPane({ welcome, reduce, onSkip }: SuccessPaneProps) {
 // only loads when the login modal actually mounts.
 export default function LogInSignUpWithGoogle(props: LogInSignUpProps) {
   return (
-    <GoogleOAuthProvider clientId="504454176332-ut7po2glf32fv3dajltgnb5aho65er7i.apps.googleusercontent.com">
+    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
       <LogInSignUp {...props} />
     </GoogleOAuthProvider>
   );

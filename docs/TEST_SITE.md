@@ -44,6 +44,12 @@ Why not a copy of the live data: it is personal data. `seed_test_site` makes up 
    `multiplayer_server/api/index.js` hands Vercel the server; on Railway nothing changes.
 6. Project `nba-minigames`, Preview, branch `dev`:
    `VITE_SOCKET_URL=https://relay-test-git-dev-stefanromanpers-5412s-projects.vercel.app`.
+7. Google sign-in: an OAuth client of its own, "Swish Quest test site", in the same Google project, with the JavaScript
+   origin `https://dev.swishquest.com`; the live client is not touched. `CLIENT_ID` and `CLIENT_SECRET` in `backend-test`
+   and the same id as `VITE_GOOGLE_CLIENT_ID` in `nba-minigames`, all Preview, branch `dev`.
+8. Admin: `TEST_ADMIN_EMAIL` in `backend-test` (Preview, branch `dev`; never written in this public repository). Every
+   deploy makes that address the only admin of the test site, without a password: it signs in with Google. Take the
+   setting out and redeploy, and nobody is admin. The live site ignores it.
 
 The test players are also the ones the automatic checks use: `docs/testers/README.md`, "The test-site checks".
 
@@ -57,4 +63,7 @@ delete the projects `backend-test` and `relay-test`, remove `VITE_SOCKET_URL` (s
 - Online play works, with limits: rooms live in the memory of one function instance (players who land on different ones do
   not meet), Vercel ends a connection after 5 minutes (the app reconnects), and a random 1v1 pays no points because the
   game server shares no secret with the test backend. Good for tests, not for real traffic.
-- Profile photo upload (answers 503: no photo check there) and Google log in, until both get their own settings.
+- Profile photo upload (answers 503: no photo check there), until it gets its own settings.
+- Live numbers: the admin panel shows the made-up players and what is done here. Its Social tab has no Buffer key and no
+  video storage on purpose: a key would post to the real accounts, and a storage key opens a whole Supabase project.
+  Texts, times and the calendar work.
