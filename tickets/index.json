@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29T11:42:53.529Z",
+  "updatedAt": "2026-12-29T11:42:56.521Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1329,6 +1329,25 @@
       "model": "",
       "createdAt": "2026-12-29T11:42:51.422Z",
       "updatedAt": "2026-12-29T11:42:51.422Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261229-check-bug-mp-result-01-results-spec",
+      "title": "[check-bug] MP-RESULT-01: results spec from dev expects \"Play a series\", main still shows \"Change game\" and t…",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "pipeline",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "check-bug fp:07b6e2e74eec cb:MP-RESULT-01; checker:ui run:20261229-1109",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-29T11:42:56.521Z",
+      "updatedAt": "2026-12-29T11:42:56.521Z",
       "doneAt": ""
     },
     {
