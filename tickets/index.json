@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29T11:39:11.316Z",
+  "updatedAt": "2026-12-29T11:39:13.154Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1291,6 +1291,25 @@
       "model": "",
       "createdAt": "2026-12-29T11:39:11.316Z",
       "updatedAt": "2026-12-29T11:39:11.316Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20261229-check-bug-lc-pages-01-lc-live-01-page",
+      "title": "[check-bug] LC-PAGES-01, LC-LIVE-01: Page checks expect /all-games and /leaderboard even when the app under t…",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "pipeline",
+      "difficulty": "standard",
+      "target": "dev",
+      "source": "check-bug fp:03fd43e123ab cb:LC-PAGES-01; cb:LC-LIVE-01; checker:logic run:20261229-1108-logic",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2026-12-29T11:39:13.154Z",
+      "updatedAt": "2026-12-29T11:39:13.154Z",
       "doneAt": ""
     },
     {
