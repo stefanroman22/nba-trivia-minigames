@@ -196,7 +196,7 @@ give way first, and on a phone held sideways what the game is (`.idle-about`) st
 Easy / Medium / Hard switch (`src/components/DifficultySwitch.tsx`, state in
 `src/hooks/useDifficulty.ts`) between the chips and Play:
 - always the same three levels with these labels, never two and never a game-specific label; default
-  Medium; the pick reaches `fetchData({ difficulty })`;
+  Medium (Easy in the home page's playable game: `defaultDifficulty`); the pick reaches `fetchData({ difficulty })`;
 - hidden in a friend room and while a daily game is locked (or its lock check is still pending);
   omitted for a game without `difficulties`, never an empty slot (Rule 4.2a);
 - remembered per game in `localStorage` (`sq:difficulty:<gameId>`), no URL parameter or server
@@ -739,7 +739,7 @@ switch. An ad is only ever `<AdSlot placement>` (`src/components/ads/AdSlot.tsx`
 
 | Page | Allowed | Mount |
 |---|---|---|
-| Home (`/`) | Between two sections | `landing`: after `#games-grid`, before `#account` (`Landpage.tsx`) |
+| Home (`/`) | Between two sections | `landing`: after `#games-grid`, before the feedback band (`Landpage.tsx`) |
 | Game (`/<game>`) | Below the end-of-game panel and below the how-to-play text | `game`: after `.game-layout`, still inside `<main>` (`MiniGame.tsx`) |
 
 - **150 px.** The slot's box sits at least 150 px (`AD_MIN_CLEARANCE`) from every game control, link,

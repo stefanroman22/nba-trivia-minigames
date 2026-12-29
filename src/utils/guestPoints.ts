@@ -1,6 +1,6 @@
 // Points a guest has scored in this browser tab. Guests have no account to credit, so the total
 // lives in sessionStorage (gone with the tab, empty in a fresh or private window) and is sent once,
-// at signup, so the new account starts with it (capped server-side). GuestPanel shows it; MiniGame
+// at signup, so the new account starts with it (capped server-side). GameArea
 // adds to it when a guest finishes a game.
 const KEY = "sq:guest-points";
 
@@ -17,7 +17,7 @@ export function addGuestPoints(points: number): void {
   try {
     sessionStorage.setItem(KEY, String(readGuestPoints() + Math.floor(points)));
   } catch {
-    // storage blocked: the panel simply shows no total
+    // storage blocked: nothing to credit at signup
   }
 }
 
