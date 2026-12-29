@@ -130,7 +130,7 @@ export default function OnlineMatch() {
     seated: mp.roomSize,
     onPick: (g: Game) => (isFriend ? restartRoom(g) : proposeSwitch(g)),
   });
-  const pickSeries = () => open("matchOptions", { kind: "series", title: "Play a series", onPick: proposeSeries });
+  const pickSeries = () => open("matchOptions", { title: "Play a series", onPick: proposeSeries, onGame: pickGame });
   // Friend rooms: the host can switch everyone to another game mid-round (no handshake) or stop the
   // match (everyone back to the lobby); a guest leaves the room. One line of quiet links while the round
   // is on (intro, playing); once you're done the same actions are pills.
@@ -169,10 +169,11 @@ export default function OnlineMatch() {
       onCancel={cancelProposal}
     />
   );
-  // Two ways to go on are buttons; the rarer two are one tap further, so the result stays readable.
-  const morePill = more && !mp.proposal && (
-    <button type="button" className="om-pill" onClick={() => open("matchOptions", { kind: "more", title: "More options", onGame: pickGame, onSeries: pickSeries })}>
-      More options
+  // Two ways to go on are buttons, a series sits between See answers and the way out. One game of their choice
+  // is in the series window, so the result stays readable.
+  const seriesPill = more && !mp.proposal && (
+    <button type="button" className="om-pill" onClick={pickSeries}>
+      Play a series
     </button>
   );
 
@@ -284,7 +285,7 @@ export default function OnlineMatch() {
         {series.done && resultActions}
         <div className="om-pills">
           {series.done && reviewPill}
-          {series.done && morePill}
+          {series.done && seriesPill}
           {leavePill}
         </div>
       </motion.div>
@@ -318,7 +319,7 @@ export default function OnlineMatch() {
         {!series && resultActions}
         <div className="om-pills">
           {reviewPill}
-          {!series && morePill}
+          {!series && seriesPill}
           {isHost && <button type="button" className="om-pill om-link" onClick={stopMatch}>Back to lobby</button>}
           {leavePill}
         </div>

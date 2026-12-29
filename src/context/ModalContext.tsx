@@ -35,9 +35,12 @@ export interface GamePickerPayload {
 }
 
 /** After a 1v1: the other ways to go on, or the length and level of a series. */
-export type MatchOptionsPayload =
-  | { kind: "more"; title: string; onGame: () => void; onSeries: () => void }
-  | { kind: "series"; title: string; onPick: (games: SeriesLength, level: SeriesLevel) => void };
+export interface MatchOptionsPayload {
+  title: string;
+  onPick: (games: SeriesLength, level: SeriesLevel) => void;
+  /** One game of their choice instead of a series. */
+  onGame: () => void;
+}
 
 /** Where the Multiplayer card's (i) was pressed: the info modal explains that screen. */
 export type MultiplayerInfoContext =

@@ -6,29 +6,13 @@ import "../../styles/Series.css";
 
 const LENGTHS = SERIES_LENGTHS.map((n) => ({ key: String(n), label: `${n} games` }));
 
-/** After a 1v1: the ways to go on that are not on the result itself, or the form for a series. */
+/** After a 1v1: the request for a series, or for one game of their choice. */
 export default function MatchOptionsModal({ options, onClose }: { options: MatchOptionsPayload; onClose: () => void }) {
-  if (options.kind === "series") return <SeriesForm onPick={options.onPick} onClose={onClose} />;
-  return (
-    <div className="mo mo--choices">
-      <button type="button" className="mo-choice" onClick={options.onGame}>
-        <span className="mo-lbl">Choose a game</span>
-        <span className="mo-note">Stay with this opponent and pick what you play next.</span>
-      </button>
-      <button type="button" className="mo-choice" onClick={options.onSeries}>
-        <span className="mo-lbl">Play a series</span>
-        <span className="mo-note">3, 5 or 10 different games. Most points at the end wins.</span>
-      </button>
-    </div>
-  );
-}
-
-function SeriesForm({ onPick, onClose }: { onPick: Extract<MatchOptionsPayload, { kind: "series" }>["onPick"]; onClose: () => void }) {
   const [length, setLength] = useState("5");
   const [level, setLevel] = useState<SeriesLevel>("easy");
   const send = () => {
     onClose();
-    onPick(SERIES_LENGTHS.find((n) => String(n) === length) ?? 5, level);
+    options.onPick(SERIES_LENGTHS.find((n) => String(n) === length) ?? 5, level);
   };
   return (
     <div className="mo">
@@ -44,6 +28,7 @@ function SeriesForm({ onPick, onClose }: { onPick: Extract<MatchOptionsPayload, 
         Every game is a different one and counts for up to 100 points. Most points at the end wins. The level is used in the games that have levels.
       </p>
       <button className="modal-primary-btn" style={{ height: 46 }} onClick={send}>Ask your opponent</button>
+      <p className="mo-note mo-one">Only one game? <button type="button" className="mo-link" onClick={options.onGame}>Choose a game</button></p>
     </div>
   );
 }

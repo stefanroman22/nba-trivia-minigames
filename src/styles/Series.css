@@ -45,21 +45,16 @@
 .om-level .idle-diff { width: 100%; max-width: 340px; }
 .om-level .idle-diff-item { min-width: 0; padding-inline: 4px; }
 
-/* More options, and the request form of a series */
-.mo--choices { gap: 10px; }
-.mo-choice {
-  display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 14px 16px; text-align: left; cursor: pointer;
-  border: 1px solid var(--line2); border-radius: 12px; background: var(--surface2); font: inherit;
-  transition: border-color 0.2s ease;
-}
-@media (hover: hover) { .mo-choice:hover { border-color: var(--brand); } }
-.mo-choice:active { border-color: var(--brand); }
+/* The request form of a series */
 .mo { display: flex; flex-direction: column; gap: 16px; }
 .mo-field { display: flex; flex-direction: column; gap: 8px; }
 .mo-lbl { font-size: 13px; font-weight: 700; color: var(--text); }
 .mo-note { font-size: 13px; line-height: 1.5; color: var(--muted); }
 .mo .idle-diff { width: 100%; max-width: none; }
 .mo .idle-diff-item { min-width: 0; padding-inline: 4px; }
+.mo-one { text-align: center; }
+.mo-link { padding: 12px 4px; margin: -12px 0; font-weight: 700; color: var(--brand); cursor: pointer; }
+@media (hover: hover) { .mo-link:hover { text-decoration: underline; } }
 
 /* A phone held sideways: two columns, totals and the next game beside the list. */
 @media (max-height: 500px) and (orientation: landscape) {

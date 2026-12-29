@@ -124,7 +124,7 @@ test('[MP-PROP-02] change-game proposal from the results: the picker (1v1 notes 
   const target = gameById('name-logo');
   await toResults(pair);
 
-  await L(host.page, 'multiplayer.resultsMore').click({ timeout: 10_000 });
+  await L(host.page, 'multiplayer.resultsSeries').click({ timeout: 10_000 });
   await L(host.page, 'multiplayer.resultsChooseGame').click({ timeout: 10_000 });
   await expect(L(host.page, 'multiplayer.pickerGrid')).toBeVisible();
   await host.page.waitForTimeout(400);
