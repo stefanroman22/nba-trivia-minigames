@@ -18,13 +18,15 @@ import { roundsShareText } from "../utils/shareResult";
 import { useShareButton } from "../hooks/useShareButton";
 import { FEEDBACK, PLACEHOLDER } from "../constants/messages";
 import { fadeIn } from "../motion/variants";
-import type { MvpSeason, OnGameEnd } from "../types/types";
+import type { MvpSeason, OnGameEnd, OnScore } from "../types/types";
+import { useReportScore } from "../hooks/useReportScore";
 import type { AnswerReview } from "../types/review";
 
 interface GuessMvpsProps {
   seasonsList: MvpSeason[];
   pointsPerCorrect: number;
   onGameEnd: OnGameEnd;
+  onScore?: OnScore;
   onPlayAgain?: () => void;
   /** Passed by the solo shell only (online leaves it undefined): marks a solo run, which ends in place and whose
    *  decided result is flushed on unmount (Close game during the last reveal). */
@@ -45,12 +47,13 @@ const noBreakSeason = (text: string): ReactNode =>
     i % 2 ? <span key={i} style={{ whiteSpace: "nowrap" }}>{part}</span> : <Fragment key={i}>{part}</Fragment>
   );
 
-function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd, onPlayAgain, onClose }: GuessMvpsProps) {
+function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd, onPlayAgain, onClose, onScore }: GuessMvpsProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [guess, setGuess] = useState("");
   const [showAnswer, setShowAnswer] = useState(false);
   const [showPointsAnimation, setShowPointsAnimation] = useState(false);
   const [score, setScore] = useState(0);
+  useReportScore(score, onScore);
   // Solo only: every round as played, set once the last reveal is over. The recap then takes the board's place
   // (an online match moves on to its own screen).
   const [ended, setEnded] = useState<Rounds | null>(null);

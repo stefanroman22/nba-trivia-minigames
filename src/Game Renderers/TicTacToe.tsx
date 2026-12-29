@@ -12,7 +12,8 @@ import { apiFetch } from "../utils/Api";
 import { useNames } from "../hooks/useNames";
 import { buildNameLookup } from "../utils/questions";
 import { normalizeAnswer } from "../utils/answerMatch";
-import type { Criterion, GridConfig, OnGameEnd, TicTacToeQuestion } from "../types/types";
+import type { Criterion, GridConfig, OnGameEnd, OnScore, TicTacToeQuestion } from "../types/types";
+import { useReportScore } from "../hooks/useReportScore";
 import type { AnswerReview } from "../types/review";
 import { tttReview } from "../utils/turnReview";
 import { popIn } from "../motion/variants";
@@ -55,6 +56,7 @@ export interface TicTacToeProps {
   /** Points per claimed cell on the level played (solo; the relay scores the duel). */
   pointsPerCorrect: number;
   onGameEnd: OnGameEnd;
+  onScore?: OnScore;
   /** Solo only: the in-place end panel's "Play again". */
   onPlayAgain?: () => void;
   /** Solo only: closes the game and returns to idle (the in-place "Close game"). */
@@ -173,7 +175,7 @@ export function TttBoard({ ariaLabel, rows, cols, cell, selectedCell, onSelect, 
   );
 }
 
-function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose, turn, onTurnAction, multiplayer, levelTag }: TicTacToeProps) {
+function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose, turn, onTurnAction, multiplayer, levelTag, onScore }: TicTacToeProps) {
   const isMultiplayer = multiplayer === true;
   const mpState = (turn ?? null) as TttTurnState | null;
 
@@ -295,6 +297,7 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
   const soloSecondsLeft = soloDeadline == null ? SOLO_SECONDS : Math.max(0, Math.ceil((soloDeadline - now) / 1000));
   const soloScore = tttScore(Object.keys(solved).length, pointsPerCorrect);
   const soloMax = tttScore(TTT_CELLS, pointsPerCorrect);
+  useReportScore(soloScore, onScore);
 
   // Rule 7.2: only unearned answers are revealed. Row-major, one cell every REVEAL_STEP_MS;
   // prefer a player not used elsewhere so the board doesn't repeat one name.

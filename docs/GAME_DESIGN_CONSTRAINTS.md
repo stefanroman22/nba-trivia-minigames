@@ -393,6 +393,10 @@ the end panel's `Close game` button (`GameResult` or `ScorePanel`); the shell li
 becomes `Report a problem`, which leaves nothing (Rule 4.5). A game never renders its own leave control and never labels one anything else.
 Exception: the multiplayer `OnlineMatch` leave-match control.
 
+A solo game can be left at any moment and keeps the points it earned (Stefan, 2026-12-29): a renderer that pays per right
+answer reports its running score with `useReportScore(score, onScore)`, and the shell saves it once, whichever way the player
+leaves. Daily games keep their board instead; a game that pays only for the solved answer has nothing to report.
+
 **Why:** two leave controls, or three names for one, make the player hesitate.
 **Check:** `grep -nE 'Exit|Leave|Quit' "src/Game Renderers/<Game>.tsx"` finds no button copy.
 

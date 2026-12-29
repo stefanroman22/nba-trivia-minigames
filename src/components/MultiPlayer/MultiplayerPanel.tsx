@@ -10,6 +10,7 @@ import { dropRoomInvite, readRoomInvite } from "../../utils/roomInvite";
 import { GuestNameField } from "./GuestName";
 import AutoHeight from "../motion/AutoHeight";
 import { useCardInView } from "./useInView";
+import { useRoomGuard } from "../../hooks/useRoomGuard";
 import { useQuickMatch } from "./useQuickMatch";
 import Play1v1Button from "./Play1v1Button";
 import type { Game } from "../../types/types";
@@ -89,7 +90,8 @@ export default function MultiplayerPanel({
   const cardView = inLobby ? (collapsed ? "slim" : "lobby") : friendMode && friendEntering && !online ? "enter" : null;
   // Starting a 1v1, what holds it back and what it answers: shared with the home page (MatchPitch).
   const match = useQuickMatch(game, soloInProgress);
-  const { busy, matchOver, hint, showHint, searchNotice } = match;
+  const { busy, matchOver, hint, searchNotice } = match;
+  const { confirmLeave } = useRoomGuard();
   // A refused guest name is explained at the name (GuestNameField).
   const message = match.message === guestNameProblem ? null : match.message;
   // Only a message that answers the player is brought into view (MP-17): a blocked press, a search that just
@@ -136,7 +138,6 @@ export default function MultiplayerPanel({
               <FriendPlay
                 game={game}
                 invite={invite}
-                blocked={soloInProgress}
                 collapsed={collapsed}
                 onExpand={() => setCollapsed(false)}
                 onBack={() => { setFriendMode(false); setInvite(null); }}
@@ -155,7 +156,7 @@ export default function MultiplayerPanel({
               <>
               <div className="mp-row">
                 <Play1v1Button match={match} size="sm" />
-                <Button variant="secondary" size="sm" blocked={busy} onClick={() => (busy ? showHint() : setFriendMode(true))}>
+                <Button variant="secondary" size="sm" onClick={() => { void confirmLeave().then((ok) => { if (ok) setFriendMode(true); }); }}>
                   Play with a friend
                 </Button>
               </div>

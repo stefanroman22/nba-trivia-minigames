@@ -8,6 +8,7 @@ import { nbaTeams } from "../constants/nbaTeams";
 import type {
   GameData,
   OnGameEnd,
+  OnScore,
   PlayoffSeries,
   NbaTeamLogo,
   MvpSeason,
@@ -87,6 +88,8 @@ interface RenderGameArgs {
   gameData: GameData[];
   pointsPerCorrect?: number;
   onGameEnd: OnGameEnd;
+  /** Single-player only: the points so far of a game that pays per right answer. */
+  onScore?: OnScore;
   /** Single-player only: the in-place end panels' "Play again". */
   onPlayAgain?: () => void;
   /** Closes the game and returns to idle — the in-place end panels' "Close game". */
@@ -119,6 +122,7 @@ export const renderGame = ({
   gameData,
   pointsPerCorrect = 0,
   onGameEnd,
+  onScore,
   onPlayAgain,
   onClose,
   next,
@@ -141,6 +145,7 @@ export const renderGame = ({
           buttonTeamStyle={buttonTeamStyle}
           getContrastColor={getContrastColor}
           onGameEnd={onGameEnd}
+          onScore={onScore}
           onPlayAgain={onPlayAgain}
           onClose={onClose}
           onFirstPick={onFirstPick}
@@ -156,6 +161,7 @@ export const renderGame = ({
           seriesList={gameData as NbaTeamLogo[]}
           pointsPerCorrect={pointsPerCorrect}
           onGameEnd={onGameEnd}
+          onScore={onScore}
           onPlayAgain={onPlayAgain}
           onClose={onClose}
           allTeams={nbaTeams}
@@ -169,6 +175,7 @@ export const renderGame = ({
           seasonsList={gameData as MvpSeason[]}
           pointsPerCorrect={pointsPerCorrect}
           onGameEnd={onGameEnd}
+          onScore={onScore}
           onPlayAgain={onPlayAgain}
           onClose={onClose}
         />
@@ -181,6 +188,7 @@ export const renderGame = ({
           gameInfo={gameData as StartingFiveGame[]}
           pointsPerCorrect={pointsPerCorrect}
           onGameEnd={onGameEnd}
+          onScore={onScore}
           onPlayAgain={onPlayAgain}
           onClose={onClose}
         />
@@ -207,6 +215,7 @@ export const renderGame = ({
           fallback={fallback}
           gameInfo={gameData as FanFavoritesQuestion[]}
           onGameEnd={onGameEnd}
+          onScore={onScore}
           onPlayAgain={onPlayAgain}
           onClose={onClose}
         />
@@ -278,6 +287,7 @@ export const renderGame = ({
           gameInfo={gameData as (GridConfig | TicTacToeQuestion)[]}
           pointsPerCorrect={pointsPerCorrect}
           onGameEnd={onGameEnd}
+          onScore={onScore}
           onPlayAgain={onPlayAgain}
           onClose={onClose}
           turn={turn}
@@ -354,6 +364,7 @@ export const renderGame = ({
           fallback={fallback}
           gameInfo={gameData as WwwMatchup[]}
           onGameEnd={onGameEnd}
+          onScore={onScore}
           onPlayAgain={onPlayAgain}
           onClose={onClose}
         />

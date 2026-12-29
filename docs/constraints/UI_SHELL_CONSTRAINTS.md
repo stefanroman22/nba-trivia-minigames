@@ -239,8 +239,8 @@ first when it opens a modal.
 
 Errors and one-shot confirmations go through `showErrorAlert` in
 `src/utils/Alerts.tsx`, which lazy-imports `sweetalert2` (kept out of the startup bundle) and style it
-with `swal2-custom-popup` / `swal2-custom-button`. `GameArea.tsx` uses it for `GAME_IN_PROGRESS`
-("Close or finish current game first."). The button says "OK" unless the caller names what it does. An error that has a place on the screen goes there instead (UI-40). Reserve `ModalHost` for in-app content (forms, lists, instructions). There is no toast
+with `swal2-custom-popup` / `swal2-custom-button`. `GameArea.tsx` uses it for a score the server refused
+("Your score wasn't saved"). The button says "OK" unless the caller names what it does. An error that has a place on the screen goes there instead (UI-40). Reserve `ModalHost` for in-app content (forms, lists, instructions). There is no toast
 library; the in-game "Correct! +10" line is the shell-owned feedback slot
 (`GAME_DESIGN_CONSTRAINTS.md` Rule 6.1), not a toast.
 
@@ -250,10 +250,10 @@ pane (`SuccessBadge`), never a SweetAlert.
 
 ```tsx
 ❌ WRONG — a one-off error routed through the modal system
-open("error", { message: GAME_IN_PROGRESS });
+open("error", { message: data.error });
 
 ✅ RIGHT — src/components/GameArea.tsx
-showErrorAlert(GAME_IN_PROGRESS, "Game in progress", "Continue playing");
+showErrorAlert(data.error, "Your score wasn't saved");
 ```
 
 The `.swal2-*` overrides live in `src/styles/LandPage.css` (global via `layout.tsx`) even though the
