@@ -290,9 +290,9 @@ test('[G-NAV-03] game rail (desktop) or chips (mobile) switch games with the pag
 
   await expect(L(page, chips ? 'guest.railStrip' : 'guest.railList')).toBeVisible();
   await expect(L(page, chips ? 'guest.railList' : 'guest.railStrip')).toBeHidden();
-  await expect(items).toHaveCount(games.length);
+  await expect(items).toHaveCount(games.length + 1); // Random game first, then every game
   const names = await items.evaluateAll((els, chipMode) => els.map((e) => (chipMode ? e.textContent : e.querySelector('.rail-name').textContent).trim()), chips);
-  expect(names).toEqual(games.map((g) => g.name));
+  expect(names).toEqual(['Random game', ...games.map((g) => g.name)]);
   await expect(railTarget(page, vp, games.find((g) => g.id === 'coming-soon'))).toBeDisabled();
 
   const fadeProblems = []; // one violation per kind at the end, not one line per game
@@ -316,6 +316,15 @@ test('[G-NAV-03] game rail (desktop) or chips (mobile) switch games with the pag
       await expect(target).toHaveAttribute('aria-current', 'true');
     });
   }
+  await test.step('Random game opens another game', async () => {
+    const from = new URL(page.url()).pathname;
+    await items.first().click();
+    await expect(page).not.toHaveURL(new RegExp(`${from}$`));
+    const to = new URL(page.url()).pathname;
+    const g = playable.find((x) => x.path === to);
+    expect(g, `${to} is a playable game`).toBeTruthy();
+    await expect(L(page, 'guest.gameTitle')).toHaveText(g.name);
+  });
   for (const rule of ['no-fade', 'fade-stuck', 'double-transition']) {
     const hits = fadeProblems.filter((p) => p.rule === rule);
     if (hits.length) {
@@ -330,8 +339,9 @@ test('[G-NAV-03] game rail (desktop) or chips (mobile) switch games with the pag
 
 test('[G-NAV-04] landing grid: search filters instantly, clearing restores, every card opens its game', async ({ page, audit, cap }) => {
   test.setTimeout(240_000);
-  const games = visibleGames();
   const playable = playableGames();
+  // Every game, then Random game, then Coming soon.
+  const games = [...playable, { id: 'random', name: 'Random game' }, ...visibleGames().filter((g) => g.id === 'coming-soon')];
   await audit.goto('/', { waitFor: '#games-grid .gtile' });
   const tiles = L(page, 'guest.gameTiles');
   const search = L(page, 'guest.gamesSearch');
@@ -359,6 +369,15 @@ test('[G-NAV-04] landing grid: search filters instantly, clearing restores, ever
       await tile.scrollIntoViewIfNeeded();
       if (g.id === 'coming-soon') { await expect(tile).toBeDisabled(); return; }
       if (await tile.evaluate((e) => e.getAttribute('aria-disabled') === 'true')) { await explainDisabled(audit, cap, g, 'landing card'); return; }
+      if (g.id === 'random') {
+        await expect(tile).toContainText(g.name);
+        await tile.click();
+        await expect.poll(() => playable.some((x) => x.path === new URL(page.url()).pathname), { message: 'Random game opens a playable game' }).toBe(true);
+        await expect(L(page, 'guest.gameTitle')).toBeVisible();
+        await page.goBack();
+        await expect(tiles.first()).toBeVisible();
+        return;
+      }
       await expect(tile).toHaveAttribute('href', g.path);
       await tile.click();
       await expect(page).toHaveURL(new RegExp(`${g.path}$`));

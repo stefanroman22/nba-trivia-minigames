@@ -32,7 +32,7 @@ import { BAN_CODE, reportBan } from "../utils/ban";
 import { GUEST_NAME_RULES, guestDisplayName, isGuestName, readGuest, setGuestName as keepGuestName, storeGuest } from "../utils/guestIdentity";
 import { addGuestPoints } from "../utils/guestPoints";
 import { rebaseTurnClock, withPhoto } from "../utils/onlineWire";
-import { askLeaveRoom, isRoomHost } from "../utils/roomLeave";
+import { askLeaveRoom } from "../utils/roomLeave";
 import { isAccessTokenExpired } from "../utils/session";
 import { NOT_ONLINE } from "../utils/roomSizes";
 import type { ProposalDetails, SeriesLength, SeriesLevel, SeriesView } from "../utils/seriesView";
@@ -527,7 +527,8 @@ interface MultiplayerContextValue {
   guestNameProblem: string | null;
   /** The game server takes no guests (an older one, or guest play is switched off): offer to log in instead. */
   guestRefused: boolean;
-  findMatch: (game: Game) => void;
+  /** `level`: the match is played on it (games with levels); left out, the usual mix. */
+  findMatch: (game: Game, level?: Difficulty) => void;
   /** 1v1 against anyone, in whatever game: a random one, on easy where it has levels. */
   findAnyMatch: () => void;
   /** The game server knows levels, random games and series (one from before them does not). */
@@ -564,6 +565,8 @@ interface MultiplayerContextValue {
 
 /** What this version can show, told to the relay: it never sends a series to a page that can't. */
 const CAPS = ["series"];
+/** How close together a refused invite and the resumed room must be to belong together. */
+const INVITE_CLASH_MS = 4000;
 
 /** For a relay without random games: we draw one, not one of the hard single puzzles. */
 const HARD_PUZZLES = new Set(["wordle", "career-path", "who-are-ya", "contexto"]);
@@ -601,11 +604,15 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   isGuestRef.current = isGuest;
   const selfRef = useRef(self);
   selfRef.current = self;
+  // The room code last asked for, and one that was just refused (see the invite effect below).
+  const wantedRoom = useRef<string | null>(null);
+  const refusedRoom = useRef<{ code: string; at: number } | null>(null);
   // The UI flips to busy on click and the request goes out once the connection is ready; a cancel /
   // leave in between bumps this, so the stale request is dropped instead of sent.
   const actionSeq = useRef(0);
   // The search request (by actionSeq id) that reached the server, so a reconnect can re-send it.
   const searchSent = useRef(0);
+  const searchLevel = useRef<Difficulty | undefined>(undefined);
   const mpRef = useRef(mp);
   mpRef.current = mp;
   // Smallest device-minus-relay clock offset seen in this match (rebaseTurnClock). Reset by matchFound, which
@@ -795,7 +802,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
       const game = s.game;
       void identifyNow().then((problem) => {
         if (problem) return dispatch({ t: "MATCH_ERROR", message: problem });
-        socket.emit("findMatch", game ? { game: serializeGame(game) } : { any: true });
+        socket.emit("findMatch", game ? { game: serializeGame(game), level: searchLevel.current } : { any: true });
       });
     };
     socket.on("connect", requeue);
@@ -868,8 +875,10 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
         dispatch({ t: "MEMBER_LEFT", id: d?.id, username: d?.username, message: d?.message || "A player left the match." }),
       friendError: (d: { message: string }) =>
         dispatch({ t: "FRIEND_ERROR", message: d?.message || "Something went wrong. Please try again." }),
-      friendJoinError: (d: { message: string }) =>
-        dispatch({ t: "FRIEND_JOIN_ERROR", message: d?.message || "Couldn't join that room." }),
+      friendJoinError: (d: { message: string }) => {
+        dispatch({ t: "FRIEND_JOIN_ERROR", message: d?.message || "Couldn't join that room." });
+        refusedRoom.current = wantedRoom.current ? { code: wantedRoom.current, at: Date.now() } : null;
+      },
       opponentProgress: (d: { id?: string | null; username?: string; round: number; total: number }) =>
         dispatch({ t: "OPP_PROGRESS", id: d.id, username: d.username, round: d.round, total: d.total }),
       opponentRenamed: (d: { id?: string; username?: string } = {}) => {
@@ -978,18 +987,20 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
     return socket.connected ? null : UNREACHABLE;
   }, []);
 
-  const findMatch = useCallback(async (game: Game) => {
+  const findMatch = useCallback(async (game: Game, level?: Difficulty) => {
     const id = ++actionSeq.current;
+    searchLevel.current = level;
     dispatch({ t: "FIND", game }); // instant: the button reads "Cancel" / searching straight away
     const problem = (await readyOnline()) ?? (await identifyNow());
     if (actionSeq.current !== id) return; // cancelled while connecting
     if (problem) return dispatch({ t: "MATCH_ERROR", message: problem });
-    socket.emit("findMatch", { game: serializeGame(game) });
+    socket.emit("findMatch", { game: serializeGame(game), level });
     searchSent.current = id;
   }, [readyOnline, identifyNow]);
 
   const findAnyMatch = useCallback(async () => {
     const id = ++actionSeq.current;
+    searchLevel.current = undefined;
     dispatch({ t: "FIND", game: null });
     const problem = (await readyOnline()) ?? (await identifyNow());
     if (actionSeq.current !== id) return; // cancelled while connecting
@@ -1014,6 +1025,8 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   }, [readyOnline, identifyNow]);
 
   const joinFriendRoom = useCallback(async (code: string) => {
+    wantedRoom.current = code;
+    refusedRoom.current = null;
     const id = ++actionSeq.current;
     dispatch({ t: "FRIEND_JOIN" }); // instant "Joining…"
     const problem = (await readyOnline()) ?? (await identifyNow());
@@ -1087,7 +1100,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   // ---- Keep the room's game page mounted: a room that goes live elsewhere, or a host who changes
   //      the lobby's game, moves the player to that page. A page the player left on their own
   //      (browser Back, a footer link: controls that don't go through useRoomGuard) is not undone:
-  //      searching and "Match ended" simply leave; a live room or match asks first, and only "Stay"
+  //      a search or a match that is over simply leaves; a live room or match asks first, and only "Stay"
   //      returns to the game. ----
   const roomPageRef = useRef<{ room: string; path: string } | null>(null);
   const askingLeaveRef = useRef(false);
@@ -1105,17 +1118,28 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
       navigate(target, { state: { id: mp.game.id } });
       return;
     }
-    if (mp.phase === "searching" || mp.phase === "ended") { leaveMatch(); return; }
     askingLeaveRef.current = true;
-    const s = mpRef.current;
-    const host = isRoomHost({ phase: s.phase, roomType: s.roomType, role: s.role, hostUid: s.lobby?.hostUid }, selfRef.current);
-    void askLeaveRoom(s.phase, s.roomType, host).then((ok) => {
+    void askLeaveRoom(mpRef.current, selfRef.current).then((ok) => {
       askingLeaveRef.current = false;
       if (ok) { leaveMatch(); return; }
       const now = mpRef.current;
       if (now.phase !== "idle" && now.game?.urlPath) navigate(now.game.urlPath, { state: { id: now.game.id } });
     });
   }, [mp.code, mp.phase, mp.game, pathname, navigate, leaveMatch]);
+
+  // ---- An invite link opened while seated elsewhere: the relay refuses it and hands the old room or match back
+  //      (resumeMatch, in either order). Ask which of the two it is. ----
+  useEffect(() => {
+    const refused = refusedRoom.current;
+    if (!refused || mp.code == null || mp.phase === "idle") return;
+    refusedRoom.current = null;
+    if (Date.now() - refused.at > INVITE_CLASH_MS || String(mp.code) === refused.code) return;
+    void askLeaveRoom(mp, selfRef.current).then((ok) => {
+      if (!ok) return;
+      leaveMatch();
+      void joinFriendRoom(refused.code);
+    });
+  }, [mp, leaveMatch, joinFriendRoom]);
 
   const canSeries = features.includes("series");
   const value = useMemo<MultiplayerContextValue>(() => ({

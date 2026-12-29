@@ -10,11 +10,12 @@ import { useQuickMatch } from "./useQuickMatch";
 import { useAuthStatus } from "../../hooks/useAuthStatus";
 import type { Game } from "../../types/types";
 
-/** The home page's way into a live match: Play 1v1 opens the game's own page, which looks for an opponent at once. */
+/** The home page's way into a live match: Play 1v1 opens the game's own page, which looks for an opponent at once.
+ *  Always on easy: it is most visitors' first match. */
 export default function MatchPitch({ game, titleId, soloInProgress }: { game?: Game; titleId: string; soloInProgress: boolean }) {
   const { guest, guestRefused } = useMultiplayer();
   const { open } = useModal();
-  const match = useQuickMatch(game, soloInProgress);
+  const match = useQuickMatch(game, soloInProgress, "easy");
   const auth = useAuthStatus();
   const refused = guest !== null && guestRefused;
 
@@ -31,7 +32,6 @@ export default function MatchPitch({ game, titleId, soloInProgress }: { game?: G
           {refused
             ? <Button size="lg" onClick={() => open("login")}>Log in to play online</Button>
             : <Play1v1Button match={match} size="lg" />}
-          <Button size="lg" variant="secondary" href="/all-games">See all games</Button>
         </div>
         {/* The answer to a press here: why it can't start now. */}
         <AutoHeight>

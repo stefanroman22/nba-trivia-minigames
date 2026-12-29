@@ -19,13 +19,15 @@ import { twoLineEm } from "../utils/nameFit";
 import { FEEDBACK, PLACEHOLDER, WIN_LABEL } from "../constants/messages";
 import { boardShareText } from "../utils/shareResult";
 import { useShareButton } from "../hooks/useShareButton";
-import type { FanFavoritesQuestion, OnGameEnd } from "../types/types";
+import type { FanFavoritesQuestion, OnGameEnd, OnScore } from "../types/types";
+import { useReportScore } from "../hooks/useReportScore";
 import type { AnswerReview } from "../types/review";
 import "../styles/FanFavorites.css";
 
 interface FanFavoritesProps {
   gameInfo: FanFavoritesQuestion[];
   onGameEnd: OnGameEnd;
+  onScore?: OnScore;
   onPlayAgain?: () => void;
   onClose?: () => void;
 }
@@ -48,7 +50,7 @@ const LONG_BOARD = 11;
 const surveyDateLabel = (date: string) =>
   new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
-function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavoritesProps) {
+function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose, onScore }: FanFavoritesProps) {
   const [revealed, setRevealed] = useState<Record<number, boolean>>({});
   const [lostReveal, setLostReveal] = useState<Record<number, boolean>>({});
   const [numberLifes, setNumberLifes] = useState(3);
@@ -75,6 +77,7 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
   const { shareLabel, share } = useShareButton();
 
   const question = gameInfo && gameInfo.length > 0 ? gameInfo[0] : null;
+  useReportScore(fanFavoritesScore(Object.values(revealed).filter(Boolean).length, question?.answers.length ?? 0), onScore);
 
   // All delayed work goes through these so an exit/unmount can never fire a
   // stale onGameEnd (or setState) for an abandoned game.

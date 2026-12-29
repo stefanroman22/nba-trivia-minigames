@@ -19,7 +19,8 @@ import { useReducedMotionSafe } from "../hooks/useReducedMotionSafe";
 import { FEEDBACK, PLACEHOLDER, WIN_LABEL } from "../constants/messages";
 import { fadeInUp, reducedFade } from "../motion/variants";
 import SwapText from "../components/motion/SwapText";
-import type { StartingFiveGame, StartingFivePlayer, OnGameEnd } from "../types/types";
+import type { StartingFiveGame, StartingFivePlayer, OnGameEnd, OnScore } from "../types/types";
+import { useReportScore } from "../hooks/useReportScore";
 import type { AnswerReview } from "../types/review";
 import "../styles/StartingFive.css";
 
@@ -27,6 +28,7 @@ interface StartingFiveProps {
   gameInfo: StartingFiveGame[];
   pointsPerCorrect: number;
   onGameEnd: OnGameEnd;
+  onScore?: OnScore;
   onPlayAgain?: () => void;
   /** Closes the game and returns to the idle screen (Rule 7.3). */
   onClose?: () => void;
@@ -66,7 +68,7 @@ export function RevealedFace({ name }: { name: string }) {
   );
 }
 
-function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose }: StartingFiveProps) {
+function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose, onScore }: StartingFiveProps) {
   const [guess, setGuess] = useState("");
   const [correctGuesses, setCorrectGuesses] = useState<Record<string, string>>({});
   const [lostReveal, setLostReveal] = useState<Record<string, string>>({});
@@ -76,6 +78,7 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
   const [bottomPhase, setBottomPhase] = useState<EndSequencePhase>("input");
   const [showPointsAnimation, setShowPointsAnimation] = useState(false);
   const [score, setScore] = useState(0);
+  useReportScore(score, onScore);
   const [allPlayers, setAllPlayers] = useState<string[]>([]);
   // Every player name's key: a suffix is forgiven only when the typed name is not another real player.
   const knownKeys = useMemo(() => (allPlayers.length ? new Set(allPlayers.map(nameKey)) : null), [allPlayers]);

@@ -181,8 +181,11 @@ There is no `hostUid` field on a room. `lobbySnapshot()` derives `hostUid: room.
 `room.members[0] !== uid`. `FriendPlay.tsx` compares `lobby.hostUid` to the user's public id
 (username fallback) instead of a stored flag. A leaving guest is removed; a leaving host closes
 the room; either way the host never changes mid-room. Every control that leaves a room asks first
-through `useRoomGuard().confirmLeave` (`src/utils/roomLeave.ts`): the nav logo, Games link and
-page links (`goPage`: Profile, Admin, the profile menu) alike.
+through `useRoomGuard().confirmLeave` (`src/utils/roomLeave.ts`): the nav logo, Games link,
+page links (`goPage`: Profile, Admin, the profile menu), the other games in the rail and Play with a friend alike. The
+question says what ends (match, series, room). A search, "Match ended" and the result of a single 1v1 end nothing, so they
+just leave. Logging in or out and an invite link opened while seated elsewhere ask too. A solo game never asks (Stefan,
+2026-12-29): starting a search or a room, or going anywhere else, saves its points (`GameArea.settleRun`).
 
 A guest leaving (or dropping past the grace) is removed by `removeMember()`; the host never
 changes. A leaving host closes the room. Friend rooms are host-driven: `startRoomNow`,
@@ -519,7 +522,7 @@ idle screen ("The host ended the match.") shows in the Multiplayer card only (`.
 
 The Multiplayer card follows the match in one `SwapText` each. Friend room: "Private match in progress.",
 then "Match finished. The room is still open." (results) or "Match ended.". Its Play 1v1 button: "In a match",
-"Match finished", "Match ended", always blocked; a press says `GAME_IN_PROGRESS`, or `LEAVE_MATCH_FIRST` once
+"Match finished", "Match ended", always blocked (Play with a friend beside it is not: it asks to leave first); a press says `GAME_IN_PROGRESS`, or `LEAVE_MATCH_FIRST` once
 the match is over (`src/constants/messages.ts`).
 
 ```tsx
@@ -534,7 +537,7 @@ the match is over (`src/constants/messages.ts`).
 ## Rule MP-19: Equal actions look equal (`.om-pill`), and every online control has a 44px tap area on touch
 
 - The after-play screens end in one `.om-pills` row of identical pills, no icon on any: See answers first,
-  then Play a series (1v1; its window also has Choose a game), Back to lobby (friend host, results), then the way out (Close room / Leave room / Exit game; the host
+  then Play a series (1v1), Back to lobby (friend host, results), then the way out (Close room / Leave room / Exit game; the host
   waiting for others: Change game, Stop match). `om-review`, `om-link` and `om-exit` stay as names of the
   action, without a look of their own on a pill. "Match ended" keeps its `.om-btn` pair, See answers under it.
 - Player names (up to 20 letters, no spaces) go through `PlayerName` and wrap where their words meet, never an ellipsis;

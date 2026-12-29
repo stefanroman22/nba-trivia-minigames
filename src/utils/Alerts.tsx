@@ -38,8 +38,10 @@ export async function showErrorAlert(message: string, title: string = "Something
   });
 }
 
-/** Yes/no question in the same popup style; resolves true when confirmed. Escape/Back/Stay = false. */
-export async function showConfirm(message: string, title: string, confirmButtonText: string, cancelButtonText = "Stay"): Promise<boolean> {
+/** Yes/no question in the same popup style; resolves true when confirmed. Escape/Back/Stay = false.
+ *  `returnFocus: false`: the button that asked does not get the focus back (a game typed on the page itself, Wordle,
+ *  where Enter would press that button again). */
+export async function showConfirm(message: string, title: string, confirmButtonText: string, cancelButtonText = "Stay", returnFocus = true): Promise<boolean> {
   let Swal: SwalStatic;
   try {
     Swal = await getSwal();
@@ -59,6 +61,7 @@ export async function showConfirm(message: string, title: string, confirmButtonT
     showCancelButton: true,
     reverseButtons: true,
     focusCancel: true,
+    returnFocus,
     customClass: {
       popup: "swal2-custom-popup",
       confirmButton: "swal2-custom-button",

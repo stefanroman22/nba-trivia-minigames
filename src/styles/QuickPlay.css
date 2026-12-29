@@ -33,7 +33,6 @@ html[data-player] .pitch-guests { display: none; }
 .pitch-lead { max-width: 46ch; font-size: clamp(14px, 1.5vw, 17px); line-height: 1.5; color: color-mix(in srgb, var(--text) 78%, transparent); text-wrap: pretty; }
 
 .pitch-actions { display: flex; flex-wrap: wrap; gap: 12px; }
-.pitch-actions .btn-ghost { border-color: var(--line2); }
 @container pitch (max-width: 419px) {
   .pitch-actions .btn { flex: 1 1 0; padding-inline: 10px; font-size: 15px; white-space: nowrap; }
 }
@@ -57,12 +56,12 @@ html[data-player] .pitch-guests { display: none; }
 .home-game .game-grid { display: block; }
 .home-game .stage-col { gap: 0; }
 /* As wide as the game's own frame (ui.css .gf), so the name and the board share their left edge. */
-.home-game .stage-title { width: calc(100% - 2 * var(--qp-pad)); max-width: 560px; min-height: 30px; margin: 16px auto 0; position: relative; z-index: 1; } /* above the stage: the info button's 44px tap area reaches into it */
+.home-game .stage-title { width: calc(100% - 2 * var(--qp-pad)); max-width: 560px; min-height: 38px; margin: 16px auto 0; position: relative; z-index: 1; } /* above the stage: the button's 44px tap area reaches into it */
 .home-game .stage-shell { border: 0; border-radius: 0 0 16px 16px; background: none; box-shadow: none; }
 .home-game .stage-dots { display: none; }
 .home-game .stage-inner { --stage-pad: var(--qp-pad); padding-top: 18px; }
 .stage-name { font-size: clamp(15px, 4.2vw, 19px); line-height: 1.15; text-wrap: balance; }
-.stage-side { display: flex; align-items: center; height: 30px; }
+.stage-side { display: flex; align-items: center; height: 38px; white-space: nowrap; }
 
 /* The space a game takes, reserved before it is there, so nothing below it ever moves: first by the card (.is-waiting,
    no chunk yet), then by the loader of the game that deals itself (data-dealing). --qp-board is the game's own height,
@@ -74,7 +73,7 @@ html[data-player] .pitch-guests { display: none; }
 @media (max-height: 480px) { .home-game { --qp-board: 297px; } }
 @media (min-width: 820px) { .home-game { --qp-pad: 24px; } }
 @media (max-height: 480px) { .home-game { --qp-pad: 14px; } }
-.home-game.is-waiting { display: grid; align-items: center; min-height: calc(var(--qp-stage) + 48px); }
+.home-game.is-waiting { display: grid; align-items: center; min-height: calc(var(--qp-stage) + 54px); }
 .home-game.is-waiting .home-game-view { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .home-game .game-layout[data-dealing] .stage-inner { min-height: var(--qp-stage); max-height: none; }
 .home-game-note { font-size: 14px; color: var(--muted); text-align: center; }

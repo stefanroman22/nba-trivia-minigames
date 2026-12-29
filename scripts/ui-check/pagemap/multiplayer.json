@@ -65,7 +65,7 @@
   "reviewBtn": { "css": ".stage-inner .om-stage .om-review" },
   "playAgain": { "css": ".stage-inner .om-stage--results .om-result-actions button:has-text('Play again')" },
   "resultsSeries": { "css": ".stage-inner .om-stage--results .om-pills button:has-text('Play a series')" },
-  "resultsChooseGame": { "css": ".modal-panel .mo-link:has-text('Choose a game')" },
+  "resultsChangeGame": { "css": ".stage-inner .om-stage--results .om-result-actions button:has-text('Change game')" },
   "backToLobby": { "css": ".stage-inner .om-stage--results button.om-link" },
   "prompt": { "css": ".stage-inner .om-stage--results .om-prompt" },
   "promptText": { "css": ".stage-inner .om-stage--results .om-prompt .om-prompt-text" },

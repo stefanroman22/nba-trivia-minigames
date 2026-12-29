@@ -32,8 +32,8 @@ const swap = {
  * the live lobby (seats, share code, host controls). The host picks the room
  * size and starts the match from the lobby; the match then takes over the stage.
  */
-export default function FriendPlay({ game, blocked = false, collapsed = false, onExpand, onBack, onModeChange, invite = null }: {
-  game: Game; blocked?: boolean; onBack?: () => void;
+export default function FriendPlay({ game, collapsed = false, onExpand, onBack, onModeChange, invite = null }: {
+  game: Game; onBack?: () => void;
   /** The open room shows as its slim overview (the card's head has the Hide button); `onExpand` opens it again. */
   collapsed?: boolean; onExpand?: () => void;
   /** Told when the card switches between its menu and the code entry (the card's (i) follows it). */
@@ -309,12 +309,12 @@ export default function FriendPlay({ game, blocked = false, collapsed = false, o
     key = "menu";
     body = (
       <>
-        <SizeStepper value={size} min={bounds.min} max={bounds.max} onChange={setSize} disabled={blocked || searching || creating} />
+        <SizeStepper value={size} min={bounds.min} max={bounds.max} onChange={setSize} disabled={searching || creating} />
         <div className="fp-actions fp-actions--row">
-          <Button size="sm" disabled={blocked || searching || creating} onClick={() => createFriendRoom(game, size)}>
+          <Button size="sm" disabled={searching || creating} onClick={() => createFriendRoom(game, size)}>
             <SwapText>{creating ? "Creating…" : "Generate code"}</SwapText>
           </Button>
-          <Button variant="secondary" size="sm" disabled={blocked || searching || creating} onClick={() => setMode("enter")}>
+          <Button variant="secondary" size="sm" disabled={searching || creating} onClick={() => setMode("enter")}>
             Enter code
           </Button>
         </div>
@@ -322,7 +322,7 @@ export default function FriendPlay({ game, blocked = false, collapsed = false, o
             left this view with more empty space at the bottom than the other Multiplayer views.
             The Multiplayer card's AutoHeight glides the size change (UI-23). */}
         <AnimatePresence initial={false}>
-          {(searching || blocked) && (
+          {searching && (
             <motion.p key="fp-hint" className="fp-sub" style={{ fontSize: 12 }} role="status" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
               {GAME_IN_PROGRESS}
             </motion.p>

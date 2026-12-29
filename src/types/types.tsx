@@ -280,6 +280,8 @@ export interface Game {
  *  result overview. Omitted = today's overview flow.
  *  `review` is the round's read-only answer snapshot (types/review.ts): online it feeds the
  *  "See answers" modal once the player has finished; single-player ignores it. */
+/** Solo only: the points a game has earned so far, called on every change (hooks/useReportScore). */
+export type OnScore = (score: number) => void;
 export type OnGameEnd = (finalScore: number, opts?: { inPlace?: boolean; review?: AnswerReview }) => void;
 
 export interface RoomState {
