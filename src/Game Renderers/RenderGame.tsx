@@ -8,6 +8,7 @@ import { nbaTeams } from "../constants/nbaTeams";
 import type {
   GameData,
   OnGameEnd,
+  OnScore,
   PlayoffSeries,
   NbaTeamLogo,
   MvpSeason,
@@ -87,6 +88,8 @@ interface RenderGameArgs {
   gameData: GameData[];
   pointsPerCorrect?: number;
   onGameEnd: OnGameEnd;
+  /** Single-player only: the points so far of a game that pays per right answer. */
+  onScore?: OnScore;
   /** Single-player only: the in-place end panels' "Play again". */
   onPlayAgain?: () => void;
   /** Closes the game and returns to idle — the in-place end panels' "Close game". */
@@ -100,6 +103,8 @@ interface RenderGameArgs {
   turn?: unknown;
   onTurnAction?: (a: unknown) => void;
   multiplayer?: boolean;
+  /** Online only, games with levels: the level this match is on, for the status row. */
+  levelTag?: ReactNode;
   /** Solo daily runs only (MiniGame; OnlineMatch passes neither): the Paris day the server claimed
    *  ("YYYY-MM-DD"), for the share text and the saved board (utils/dailyResume.ts), and the saved guesses a
    *  resumed run starts from. */
@@ -117,6 +122,7 @@ export const renderGame = ({
   gameData,
   pointsPerCorrect = 0,
   onGameEnd,
+  onScore,
   onPlayAgain,
   onClose,
   next,
@@ -124,6 +130,7 @@ export const renderGame = ({
   turn,
   onTurnAction,
   multiplayer,
+  levelTag,
   day,
   dailyGuesses,
   friendHits,
@@ -138,10 +145,12 @@ export const renderGame = ({
           buttonTeamStyle={buttonTeamStyle}
           getContrastColor={getContrastColor}
           onGameEnd={onGameEnd}
+          onScore={onScore}
           onPlayAgain={onPlayAgain}
           onClose={onClose}
           onFirstPick={onFirstPick}
           friendHits={friendHits}
+          levelTag={levelTag}
         />
       );
 
@@ -152,6 +161,7 @@ export const renderGame = ({
           seriesList={gameData as NbaTeamLogo[]}
           pointsPerCorrect={pointsPerCorrect}
           onGameEnd={onGameEnd}
+          onScore={onScore}
           onPlayAgain={onPlayAgain}
           onClose={onClose}
           allTeams={nbaTeams}
@@ -165,6 +175,7 @@ export const renderGame = ({
           seasonsList={gameData as MvpSeason[]}
           pointsPerCorrect={pointsPerCorrect}
           onGameEnd={onGameEnd}
+          onScore={onScore}
           onPlayAgain={onPlayAgain}
           onClose={onClose}
         />
@@ -177,6 +188,7 @@ export const renderGame = ({
           gameInfo={gameData as StartingFiveGame[]}
           pointsPerCorrect={pointsPerCorrect}
           onGameEnd={onGameEnd}
+          onScore={onScore}
           onPlayAgain={onPlayAgain}
           onClose={onClose}
         />
@@ -203,6 +215,7 @@ export const renderGame = ({
           fallback={fallback}
           gameInfo={gameData as FanFavoritesQuestion[]}
           onGameEnd={onGameEnd}
+          onScore={onScore}
           onPlayAgain={onPlayAgain}
           onClose={onClose}
         />
@@ -274,11 +287,13 @@ export const renderGame = ({
           gameInfo={gameData as (GridConfig | TicTacToeQuestion)[]}
           pointsPerCorrect={pointsPerCorrect}
           onGameEnd={onGameEnd}
+          onScore={onScore}
           onPlayAgain={onPlayAgain}
           onClose={onClose}
           turn={turn}
           onTurnAction={onTurnAction}
           multiplayer={multiplayer}
+          levelTag={levelTag}
         />
       );
 
@@ -349,6 +364,7 @@ export const renderGame = ({
           fallback={fallback}
           gameInfo={gameData as WwwMatchup[]}
           onGameEnd={onGameEnd}
+          onScore={onScore}
           onPlayAgain={onPlayAgain}
           onClose={onClose}
         />

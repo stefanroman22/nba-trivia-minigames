@@ -30,7 +30,6 @@
   border: 1px solid var(--line2); border-radius: 999px;
   font-size: 11px; font-weight: 600; color: var(--muted);
 }
-.om-playbar .sb-level { align-self: center; }
 
 .sb-next { display: grid; justify-items: center; gap: 2px; }
 .sb-next-lbl { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
@@ -53,9 +52,6 @@
 .mo-note { font-size: 13px; line-height: 1.5; color: var(--muted); }
 .mo .idle-diff { width: 100%; max-width: none; }
 .mo .idle-diff-item { min-width: 0; padding-inline: 4px; }
-.mo-one { text-align: center; }
-.mo-link { padding: 12px 4px; margin: -12px 0; font-weight: 700; color: var(--brand); cursor: pointer; }
-@media (hover: hover) { .mo-link:hover { text-decoration: underline; } }
 
 /* A phone held sideways: two columns, totals and the next game beside the list. */
 @media (max-height: 500px) and (orientation: landscape) {

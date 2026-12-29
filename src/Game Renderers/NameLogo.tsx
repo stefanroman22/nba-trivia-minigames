@@ -18,7 +18,8 @@ import { roundsShareText } from "../utils/shareResult";
 import { useShareButton } from "../hooks/useShareButton";
 import { FEEDBACK, PLACEHOLDER } from "../constants/messages";
 import { fadeIn } from "../motion/variants";
-import type { NbaTeamLogo, OnGameEnd } from "../types/types";
+import type { NbaTeamLogo, OnGameEnd, OnScore } from "../types/types";
+import { useReportScore } from "../hooks/useReportScore";
 import type { AnswerReview } from "../types/review";
 import "../styles/NameLogo.css";
 
@@ -26,6 +27,7 @@ interface NameLogoProps {
   seriesList: NbaTeamLogo[];
   pointsPerCorrect: number;
   onGameEnd: OnGameEnd;
+  onScore?: OnScore;
   allTeams: string[];
   onPlayAgain?: () => void;
   /** Passed by the solo shell only (online leaves it undefined): marks a solo run, which ends in place and whose
@@ -54,13 +56,14 @@ function longestLineChars(name: string): number {
   return best;
 }
 
-function NameLogo({ seriesList, pointsPerCorrect, onGameEnd, allTeams, onPlayAgain, onClose }: NameLogoProps) {
+function NameLogo({ seriesList, pointsPerCorrect, onGameEnd, allTeams, onPlayAgain, onClose, onScore }: NameLogoProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [guess, setGuess] = useState("");
   const [, setSuggestions] = useState([]);
   const [showAnswer, setShowAnswer] = useState(false);
   const [showPointsAnimation, setShowPointsAnimation] = useState(false);
   const [score, setScore] = useState(0);
+  useReportScore(score, onScore);
   // Solo only: every round as played, set once the last reveal is over. The recap then takes the board's place
   // (an online match moves on to its own screen).
   const [ended, setEnded] = useState<Rounds | null>(null);

@@ -125,12 +125,15 @@ export default function OnlineMatch() {
 
   const isFriend = mp.roomType === "friend";
   const isHost = isFriend && mp.role === "host";
+  // After a 1v1 the two can go on in more ways than a rematch; a private room is its host's to run.
+  const more = !isFriend && canSeries;
   const pickGame = () => open("gamePicker", {
     currentId: mp.game?.id,
     seated: mp.roomSize,
     onPick: (g: Game) => (isFriend ? restartRoom(g) : proposeSwitch(g)),
+    onRandom: more ? proposeRandom : undefined,
   });
-  const pickSeries = () => open("matchOptions", { title: "Play a series", onPick: proposeSeries, onGame: pickGame });
+  const pickSeries = () => open("matchOptions", { title: "Play a series", onPick: proposeSeries });
   // Friend rooms: the host can switch everyone to another game mid-round (no handshake) or stop the
   // match (everyone back to the lobby); a guest leaves the room. One line of quiet links while the round
   // is on (intro, playing); once you're done the same actions are pills.
@@ -155,8 +158,6 @@ export default function OnlineMatch() {
     </button>
   );
 
-  // After a 1v1 the two can go on in more ways than a rematch; a private room is its host's to run.
-  const more = !isFriend && canSeries;
   const resultActions = (
     <ResultActions
       mp={mp}
@@ -164,13 +165,11 @@ export default function OnlineMatch() {
       isHost={isHost}
       onAgain={isFriend ? () => restartRoom() : series ? () => proposeSeries(series.games.length as SeriesLength, series.level) : proposeAgain}
       onPickGame={pickGame}
-      onRandom={more ? proposeRandom : undefined}
       onRespond={respondProposal}
       onCancel={cancelProposal}
     />
   );
-  // Two ways to go on are buttons, a series sits between See answers and the way out. One game of their choice
-  // is in the series window, so the result stays readable.
+  // Two ways to go on are buttons, a series sits between See answers and the way out.
   const seriesPill = more && !mp.proposal && (
     <button type="button" className="om-pill" onClick={pickSeries}>
       Play a series
@@ -232,6 +231,7 @@ export default function OnlineMatch() {
             turn: mp.turnState,
             onTurnAction: sendTurnAction,
             multiplayer: true,
+            levelTag: mp.level && <LevelTag level={mp.level} />,
             // Normally unused: the board's chunk is preloaded from the search / VS card on.
             fallback: <CourtLoader label="Loading the game..." scale={0.8} />,
           })}
@@ -241,7 +241,6 @@ export default function OnlineMatch() {
         )}
         <div className="om-playbar">
           <SessionTimer startedAt={playStartedAt} />
-          <LevelTag level={mp.level} />
           {mp.opponents.map((o, i) => (
             <OpponentChip key={playerKey(o) || i} name={o.username || "Player"} photo={o.profile_photo} state={chipStateOf(mp, o)} />
           ))}
@@ -518,15 +517,13 @@ function ResultHeadline({ outcome, series = false }: { outcome: "win" | "loss" |
 }
 
 function ResultActions({
-  mp, isFriend, isHost, onAgain, onPickGame, onRandom, onRespond, onCancel,
+  mp, isFriend, isHost, onAgain, onPickGame, onRespond, onCancel,
 }: {
   mp: ReturnType<typeof useMultiplayer>["mp"];
   isFriend: boolean;
   isHost: boolean;
   onAgain: () => void;
   onPickGame: () => void;
-  /** Takes Change game's place (which is then a pill). */
-  onRandom?: () => void;
   onRespond: (accept: boolean) => void;
   onCancel: () => void;
 }) {
@@ -566,9 +563,7 @@ function ResultActions({
       <div className="om-result-actions">
         <div className="om-actions">
           <button className="om-btn om-btn--primary" onClick={onAgain}>Play again</button>
-          {onRandom
-            ? <button className="om-btn om-btn--secondary" onClick={onRandom}>Random game</button>
-            : <button className="om-btn om-btn--secondary" onClick={onPickGame}>Change game</button>}
+          <button className="om-btn om-btn--secondary" onClick={onPickGame}>Change game</button>
         </div>
       </div>
     );

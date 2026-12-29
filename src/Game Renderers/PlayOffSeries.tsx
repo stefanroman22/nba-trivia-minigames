@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import ProgressBar from "../components/ui/ProgressBar";
 import SubmitGuessPopup from "../components/SubmitGuessPopUp";
@@ -18,7 +18,8 @@ import { roundsShareText } from "../utils/shareResult";
 import { useShareButton } from "../hooks/useShareButton";
 import { FEEDBACK } from "../constants/messages";
 import { fadeIn, fadeInUp, reducedFade } from "../motion/variants";
-import type { PlayoffSeries, OnGameEnd } from "../types/types";
+import type { PlayoffSeries, OnGameEnd, OnScore } from "../types/types";
+import { useReportScore } from "../hooks/useReportScore";
 import type { AnswerReview } from "../types/review";
 
 /** What a right pick of this series pays: its own level decides, so an online round can mix them. */
@@ -29,6 +30,7 @@ interface PlayOffSeriesProps {
   buttonTeamStyle: CSSProperties;
   getContrastColor: (hex: string) => string;
   onGameEnd: OnGameEnd;
+  onScore?: OnScore;
   onPlayAgain?: () => void;
   /** Passed by the solo shell only (online leaves it undefined): marks a solo run, which ends in place and whose
    *  decided result is flushed on unmount (Close game during the last reveal). */
@@ -37,6 +39,8 @@ interface PlayOffSeriesProps {
   onFirstPick?: () => void;
   /** A friend's shared round: how many of these series the friend got right. */
   friendHits?: number;
+  /** Online: the level of the match (LevelTag). */
+  levelTag?: ReactNode;
 }
 
 type Rounds = Extract<AnswerReview, { game: "series-winner" }>["rounds"];
@@ -48,11 +52,14 @@ function PlayOffSeries({
   onClose,
   onFirstPick,
   friendHits,
+  levelTag,
+  onScore,
 }: PlayOffSeriesProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null);
   const [showWinner, setShowWinner] = useState(false);
   const [score, setScore] = useState(0);
+  useReportScore(score, onScore);
   // Solo only: every round as played, set once the last reveal is over. The recap then takes the board's place
   // (an online match moves on to its own screen).
   const [ended, setEnded] = useState<Rounds | null>(null);
@@ -243,6 +250,7 @@ function PlayOffSeries({
     <GameFrame>
       <GameFrame.Status
         left={<GameFrame.Label>ROUND <SwapText className="tnum">{currentIndex + 1}</SwapText><span className="tnum">/{seriesList.length}</span></GameFrame.Label>}
+        center={levelTag}
         right={<GameFrame.Score value={score} />}
       />
       <ProgressBar value={currentIndex + (showWinner || ended ? 1 : 0)} max={seriesList.length} />

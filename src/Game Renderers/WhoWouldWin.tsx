@@ -13,12 +13,14 @@ import { apiFetch } from "../utils/Api";
 import { pointsFor, WWW_MAX_POINTS, WWW_POINTS_MAJORITY, WWW_POINTS_MINORITY } from "../utils/whoWouldWinPoints";
 import { roundsShareText, type RoundMark } from "../utils/shareResult";
 import { useShareButton } from "../hooks/useShareButton";
-import type { WwwMatchup, OnGameEnd } from "../types/types";
+import type { WwwMatchup, OnGameEnd, OnScore } from "../types/types";
+import { useReportScore } from "../hooks/useReportScore";
 import "../styles/WhoWouldWin.css";
 
 interface WhoWouldWinProps {
   gameInfo: WwwMatchup[];
   onGameEnd: OnGameEnd;
+  onScore?: OnScore;
   onPlayAgain?: () => void;
   onClose?: () => void;
 }
@@ -47,13 +49,15 @@ const END_LOADER_MS = 1500;
 const totalScore = (picks: PickRecord[], tallies: TallyMap) =>
   picks.reduce((sum, p) => sum + pointsFor(p.choice, tallies[p.qid]), 0);
 
-function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinProps) {
+function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose, onScore }: WhoWouldWinProps) {
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState<Side | null>(null);
   const [picks, setPicks] = useState<PickRecord[]>([]);
   // Community split per matchup. Absent for a picked matchup = still loading;
   // "error" = the tally request failed (play continues without a split).
   const [tallies, setTallies] = useState<TallyMap>({});
+  // A vote whose split has not come in yet counts as the majority, like at the end.
+  useReportScore(totalScore(picks, tallies), onScore);
   const [phase, setPhase] = useState<EndSequencePhase>("input");
   // The last board has faded out: only then does the result come in, with the final board and in the same step.
   const [boardGone, setBoardGone] = useState(false);
@@ -404,7 +408,7 @@ function WhoWouldWin({ gameInfo, onGameEnd, onPlayAgain, onClose }: WhoWouldWinP
       <GameFrame.Board>
         <AnimatePresence mode="wait" initial={false} onExitComplete={() => setBoardGone(true)}>
           {ended ? (
-            <RoundRecap key="recap" label="How you voted" rows={picks.map(recapRow).filter((row) => row !== null)} />
+            <RoundRecap key="recap" label="How you voted" limit={5} rows={picks.map(recapRow).filter((row) => row !== null)} />
           ) : (
             <motion.div key="arena" variants={fadeIn} exit="exit" className={`www-arena${picked ? " is-picked" : ""}`}>
               {sideCard("a")}

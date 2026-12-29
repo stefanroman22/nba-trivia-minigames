@@ -6,7 +6,7 @@ import "../../styles/Series.css";
 
 const LENGTHS = SERIES_LENGTHS.map((n) => ({ key: String(n), label: `${n} games` }));
 
-/** After a 1v1: the request for a series, or for one game of their choice. */
+/** After a 1v1: the request for a series. */
 export default function MatchOptionsModal({ options, onClose }: { options: MatchOptionsPayload; onClose: () => void }) {
   const [length, setLength] = useState("5");
   const [level, setLevel] = useState<SeriesLevel>("easy");
@@ -28,7 +28,6 @@ export default function MatchOptionsModal({ options, onClose }: { options: Match
         Every game is a different one and counts for up to 100 points. Most points at the end wins. The level is used in the games that have levels.
       </p>
       <button className="modal-primary-btn" style={{ height: 46 }} onClick={send}>Ask your opponent</button>
-      <p className="mo-note mo-one">Only one game? <button type="button" className="mo-link" onClick={options.onGame}>Choose a game</button></p>
     </div>
   );
 }

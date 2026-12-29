@@ -221,8 +221,8 @@ export function formatDailyCountdown(nextResetAt: string): string {
 
 // ---- Leaving a daily run ----
 // A daily play is recorded when it starts; the board is saved after each guess (utils/dailyResume.ts) and
-// can be finished today. The game page marks the run here and every way out asks first (useRoomGuard's
-// confirmLeave, the shell's Close game) or lets the browser warn (beforeunload, on the page).
+// can be finished today. The game page marks the run here: Close game asks first, and the browser warns before
+// a reload (beforeunload, on the page). Any other way out just goes.
 let dailyRunInProgress: DailyLockGame | null = null;
 
 /** The game page reports whether a daily run is in progress (null when none is). */
@@ -240,5 +240,6 @@ export function confirmLeaveDailyRun(): Promise<boolean> {
     `Leave today's ${copy.short}?`,
     "Close game",
     "Keep playing",
+    game !== "wordle",
   );
 }

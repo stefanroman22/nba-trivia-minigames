@@ -144,7 +144,7 @@ export default function ModalHost() {
     const p = payload as GamePickerPayload | undefined;
     title = p?.title ?? "Change game";
     wide = true;
-    content = p?.onPick ? <GamePickerModal currentId={p.currentId} seated={p.seated} onPick={p.onPick} onClose={close} /> : null;
+    content = p?.onPick ? <GamePickerModal currentId={p.currentId} seated={p.seated} onPick={p.onPick} onRandom={p.onRandom} onClose={close} /> : null;
   } else if (kind === "matchOptions") {
     const p = payload as MatchOptionsPayload | undefined;
     title = p?.title ?? "";

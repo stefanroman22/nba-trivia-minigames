@@ -4,6 +4,7 @@ import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react
 import { AnimatePresence, motion } from 'framer-motion';
 import { useDispatch } from 'react-redux';
 import { games, playableGames, visibleGames, railBackground } from '../utils/GameUtils';
+import { RANDOM_CARD, pickRandom } from '../utils/randomGame';
 import { useModal } from '../context/ModalContext';
 import { useMultiplayer } from '../context/MultiplayerContext';
 import { useRoomGuard } from '../hooks/useRoomGuard';
@@ -22,6 +23,7 @@ import { reviewRounds } from '../utils/reviewRounds';
 import { apiFetch, getAccessToken } from '../utils/Api';
 import { addGuestPoints } from '../utils/guestPoints';
 import { recordGuestStreak } from '../utils/guestStreak';
+import { setSoloRunSaver } from '../utils/soloRun';
 import { flushSeenToServer, markPeekedSeen, syncSeenFromServer } from '../utils/seen';
 import { BACKEND_ORIGIN } from '../configurations/backend';
 import SwapText from './motion/SwapText';
@@ -29,7 +31,6 @@ import AutoHeight, { AutoSize } from './motion/AutoHeight';
 import DifficultySwitch from './DifficultySwitch';
 import DailyStreakLine from './DailyStreakLine';
 import { useDailyStreak } from '../hooks/useDailyStreak';
-import { GAME_IN_PROGRESS } from '../constants/messages';
 import { useDailyCardState } from '../hooks/useDailyCardState';
 import { useHoldHeightAfterRoom } from '../hooks/useHoldHeightAfterRoom';
 import { useDifficulty } from '../hooks/useDifficulty';
@@ -88,7 +89,7 @@ interface GameAreaProps {
   /** The area is one section of a page (home): one game with no list of others and no Multiplayer card, and closing the
    *  game never scrolls the page to its top. */
   embedded?: boolean;
-  /** A solo run was started, or is over: whatever else would end it (home's Play 1v1) waits meanwhile. */
+  /** A solo run was started, or is over. */
   onSoloChange?: (inProgress: boolean) => void;
   /** The level for someone who never picked one for this game (Medium when left out). */
   defaultDifficulty?: Difficulty;
@@ -176,6 +177,9 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
   // Guarantees a finished game awards profile points exactly once — shared by
   // the result-overview and the in-place (answers-in-view) end paths.
   const awardedRef = useRef(false);
+  // The points this run has earned so far, told by its board (onScore): saved when the player leaves halfway (settleRun).
+  const runScoreRef = useRef(0);
+  const noteScore = useCallback((points: number) => { runScoreRef.current = points; }, []);
   // Bumped on every new run (Play / game switch) and read back when the
   // background log-session call lands, so a slow response from a previous run
   // can't surface an error alert over a run that's already been restarted.
@@ -324,6 +328,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
     setEndedInPlace(false);
     setReview(undefined);
     awardedRef.current = false;
+    runScoreRef.current = 0;
     runIdRef.current += 1;
     const runId = runIdRef.current;
     startingRef.current = runId;
@@ -439,7 +444,8 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
     glideToIdle();
   };
 
-  const handleExit = () => {
+  // The stage back on its idle card, whatever was on it.
+  const closeRun = () => {
     setGameData([]);
     setGameStarted(false);
     setLoading(false);
@@ -448,6 +454,10 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
     setScore(0);
     setEndedInPlace(false);
     setReview(undefined);
+  };
+  const handleExit = () => {
+    settleRun();
+    closeRun();
     glideToIdle();
   };
 
@@ -470,6 +480,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
   useEffect(() => {
     dispatch(clearRankUp()); // the previous game's result is left
     awardedRef.current = false;
+    runScoreRef.current = 0;
     runIdRef.current += 1;
     startingRef.current = 0;
   }, [gameId, dispatch]);
@@ -502,6 +513,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
       // and are simply awarded nothing.
       const response = await apiFetch(`${BACKEND_ORIGIN}/trivia/log-session/`, {
         method: "POST",
+        keepalive: true, // a score saved while the page closes still arrives
         body: JSON.stringify({
           game: game.id,
           mode: friendly ? "challenge" : "single",
@@ -537,21 +549,57 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
     }
   };
 
-  // A game is "locked in" while actively playing single-player, in an online
-  // match, or waiting in a friend room. Locked rail/strip items stay pressable:
-  // a press explains (solo) or asks before leaving (room or match).
+  // A solo run left halfway (another game, Close game, a 1v1 or room, another page, a reload, logging out) keeps the
+  // points it had earned: they are saved like a finished game's, once per run (awardedRef). Not for a daily game (its
+  // board is saved instead and finished later that day) nor a friend's round (it pays nothing). True when it saved.
+  const settleRun = () => {
+    if (!game || awardedRef.current || isDailyLockGame(game.id) || runFriend || runScoreRef.current <= 0) return false;
+    void awardPoints(runScoreRef.current);
+    flushSeenToServer(game.id);
+    return true;
+  };
+
+  // A player in an online match or a friend room is held there: the other games look locked but stay pressable, and
+  // a press asks before leaving. A solo run holds nobody.
   // A run that ended in place is over too (its ScorePanel shows), though the board stays on screen.
   const soloInProgress = gameStarted && !showResult && !endedInPlace && !untouched;
-  const inProgress = soloInProgress || online || inLobby;
+  const heldOnline = online || inLobby;
+  // The latest render's functions, for the listeners and the unmount below.
+  const leaveRef = useRef({ settleRun, closeRun });
+  useLayoutEffect(() => { leaveRef.current = { settleRun, closeRun }; });
+  // This page is left (any link, the browser's Back).
+  useEffect(() => () => { leaveRef.current.settleRun(); }, []);
+  // Left by a reload, by closing the tab or by going to another site; and the account's own end, logging out.
+  useEffect(() => {
+    if (!soloInProgress) return;
+    let saved = false;
+    const onHide = () => { saved = leaveRef.current.settleRun() || saved; };
+    // Back on the same page out of the browser's cache: that run is paid, so it is over.
+    const onShow = (e: PageTransitionEvent) => { if (e.persisted && saved) leaveRef.current.closeRun(); };
+    window.addEventListener("pagehide", onHide);
+    window.addEventListener("pageshow", onShow);
+    setSoloRunSaver(() => { if (leaveRef.current.settleRun()) leaveRef.current.closeRun(); });
+    return () => {
+      window.removeEventListener("pagehide", onHide);
+      window.removeEventListener("pageshow", onShow);
+      setSoloRunSaver(null);
+    };
+  }, [soloInProgress]);
+  // A search, a room or a match started: the solo run is over, and one still loading never comes up behind it.
+  useEffect(() => {
+    if (!mpActive || !soloInProgress) return;
+    if (startingRef.current) { runIdRef.current += 1; startingRef.current = 0; }
+    leaveRef.current.settleRun();
+    leaveRef.current.closeRun();
+  }, [mpActive, soloInProgress]);
   useEffect(() => { onSoloChange?.(soloInProgress); }, [onSoloChange, soloInProgress]);
   // Picking another game while in a room or match asks first (useRoomGuard), then goes;
-  // searching and the "Match ended" screen just leave. The current game's own item does nothing.
+  // searching and the "Match ended" screen just leave, and so does a solo run (settleRun). The current game's own item does nothing.
   // `start`: the game starts by itself on its page (a swap in place, on the home page, shows its idle card).
   const goToGame = (g: Game, start = false) => {
     if (g.id === game?.id) return;
     const pick = () => { if (start && !embedded) requestStart(g.id); onPickGame?.(g); };
     if (mp.phase !== "idle") { void confirmLeave().then((ok) => { if (ok) pick(); }); return; }
-    if (inProgress) { showErrorAlert(GAME_IN_PROGRESS, "Game in progress", "Continue playing"); return; }
     pick();
   };
   // A daily game cannot be played again today: its end and its locked idle card offer one other game instead.
@@ -615,14 +663,18 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
   }, [gameId, stage, dailyStatus]);
 
   const dailyCards = useDailyCardState();
+  // Any game but the one on screen and a daily already played today.
+  const goToRandom = () => {
+    const g = pickRandom(playableGames.filter((x) => x.id !== game?.id && !dailyCards.card(x.id).locked));
+    if (g) goToGame(g);
+  };
   // A resumable day is not locked: the same Play button (same slot and key) resumes the saved board.
   const dailyLocked = isDailyLockGame(gameId) && !!dailyStatus?.locked && !resumeBoard;
   const dailyPending = isDailyLockGame(gameId) && dailyStatus === undefined;
 
   // A daily run in progress (its play is already recorded; the board is saved after each guess and can be
-  // finished today): Close game below, and useRoomGuard's confirmLeave behind the Back arrow, the logo and
-  // the Games link, ask first, and the browser warns before a reload or closing the tab. The footer links and
-  // the browser's Back do not ask: the saved board stays, so nothing is lost.
+  // finished today): Close game below says so first, and the browser warns before a reload or closing the tab.
+  // Going to another game or page does not ask: the saved board stays, so nothing is lost.
   const dailyRunGame = isDailyLockGame(gameId) && (stage === "loading" || stage === "playing") && !endedInPlace ? gameId : null;
   useEffect(() => {
     if (!dailyRunGame) return;
@@ -755,6 +807,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
                 gameId: game?.id,
                 gameData,
                 pointsPerCorrect: runPays.each,
+                onScore: noteScore,
                 onGameEnd: (finalScore: number, opts?: { inPlace?: boolean; review?: AnswerReview }) => {
                   // A late end from another run (switched game, Play again) is dropped; the run that Close
                   // game just retired still gets its decided result awarded, below.
@@ -833,11 +886,12 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
       <>
       {/* Mobile game strip */}
       <div className="rail-strip" ref={railStripRef} onScroll={saveRailStrip}>
+        <button className={`rail-chip is-random${heldOnline ? " is-locked" : ""}`} onClick={goToRandom}>{RANDOM_CARD.name}</button>
         {visibleGames.map((g) => (
           <button
             key={g.id}
             aria-current={g.id === game?.id ? "true" : undefined}
-            className={`rail-chip${g.id === game?.id ? " is-active" : ""}${inProgress && g.id !== game?.id ? " is-locked" : ""}`}
+            className={`rail-chip${g.id === game?.id ? " is-active" : ""}${heldOnline && g.id !== game?.id ? " is-locked" : ""}`}
             disabled={g.id === "coming-soon" || dailyCards.card(g.id).locked}
             onClick={() => goToGame(g)}
           >
@@ -850,6 +904,14 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
       <div className="rail-cell">
       <aside className="rail" aria-label="All games">
         <div className="rail-head"><span>ALL GAMES</span><span>{playableGames.length}</span></div>
+        {/* Above the scrolling list, so it is there however far down the current game is. */}
+        <button className={`rail-item is-random${heldOnline ? " is-locked" : ""}`} onClick={goToRandom}>
+          <span className="rail-thumb" style={{ backgroundImage: RANDOM_CARD.railImage }} />
+          <span className="rail-meta">
+            <span className="rail-name">{RANDOM_CARD.name}</span>
+            <span className="rail-sub">{RANDOM_CARD.note}</span>
+          </span>
+        </button>
         <div className="rail-list" ref={railListRef}>
           {visibleGames.map((g) => (
             <button
@@ -857,7 +919,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
               disabled={g.id === "coming-soon" || dailyCards.card(g.id).locked}
               onClick={() => goToGame(g)}
               aria-current={g.id === game?.id ? "true" : undefined}
-              className={`rail-item${g.id === game?.id ? " is-active" : ""}${dailyCards.card(g.id).locked ? " is-played" : ""}${inProgress && g.id !== game?.id ? " is-locked" : ""}`}
+              className={`rail-item${g.id === game?.id ? " is-active" : ""}${dailyCards.card(g.id).locked ? " is-played" : ""}${heldOnline && g.id !== game?.id ? " is-locked" : ""}`}
             >
               <span className="rail-thumb" style={{ backgroundImage: railBackground(g) }} />
               <span className="rail-meta">
@@ -883,7 +945,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange
             ? <h2 className="font-display stage-name">{game?.name}</h2>
             : <h1 className="font-display" style={{ fontSize: "clamp(19px,2.6vw,26px)" }}>{game?.name}</h1>}
           {!embedded && (
-            <button className="info-btn" aria-label="How to play" onClick={() => game && open("instructions", { game, onPlay: stage === "idle" && !dailyLocked && !dailyPending ? handleStart : undefined })}>
+            <button className="info-btn" aria-label="How to play" onClick={() => game && open("instructions", { game, onPlay: stage === "idle" && !heldOnline && !dailyLocked && !dailyPending ? handleStart : undefined })}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg>
             </button>
           )}

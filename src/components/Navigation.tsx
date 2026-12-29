@@ -158,7 +158,7 @@ function Navigation({ type = "full" }: NavigationProps) {
   const reveal = useLoginReveal();
   const authStatus = useAuthStatus();
   const { open } = useModal();
-  const { confirmLeave } = useRoomGuard();
+  const { confirmLeave, confirmLogin } = useRoomGuard();
   const { requestLogOut } = useLogout();
   const pathname = usePathname();
   const [drawer, setDrawer] = useState(false);
@@ -179,7 +179,7 @@ function Navigation({ type = "full" }: NavigationProps) {
 
   const goHome = async () => {
     setDrawer(false);
-    if (pathname !== "/" && !(await confirmLeave())) return; // asks only when it leaves a room, match or daily run
+    if (pathname !== "/" && !(await confirmLeave())) return; // asks only when it leaves a room or match
     navigate("/");
   };
 
@@ -202,8 +202,14 @@ function Navigation({ type = "full" }: NavigationProps) {
     open(kind, payload);
   };
 
+  // Logging in ends the room or match a visitor is in: that is asked first.
+  const openLogin = async (payload?: ModalPayload) => {
+    setDrawer(false);
+    if (await confirmLogin()) open("login", payload);
+  };
+
   // Route to a page (closes the mobile drawer if it's open).
-  // Asks the same leave question as the logo and the Games link while in a room, match or locked daily.
+  // Asks the same leave question as the logo and the Games link while in a room or match.
   const goPage = async (path: string) => {
     setDrawer(false);
     if (!(await confirmLeave())) return;
@@ -252,7 +258,7 @@ function Navigation({ type = "full" }: NavigationProps) {
         {user ? (
           <ProfileMenu user={user} reveal={reveal} onSettings={() => goPage("/profile")} onLogout={requestLogOut} />
         ) : (
-          <Button size="lg" onClick={() => openModal("login")}>Sign In</Button>
+          <Button size="lg" onClick={() => openLogin()}>Sign In</Button>
         )}
       </div>
 
@@ -262,7 +268,7 @@ function Navigation({ type = "full" }: NavigationProps) {
         {user && <ProfileMenu user={user} reveal={reveal} onSettings={() => goPage("/profile")} onLogout={logOut} />}
         <AnimatePresence mode="popLayout" initial={false}>
           {authStatus === "guest" && (
-            <Button key="signup" size="sm" variants={reveal.variants} initial="hidden" animate="visible" exit="exit" onClick={() => openModal("login", { mode: "signup" })}>Sign up</Button>
+            <Button key="signup" size="sm" variants={reveal.variants} initial="hidden" animate="visible" exit="exit" onClick={() => openLogin({ mode: "signup" })}>Sign up</Button>
           )}
         </AnimatePresence>
       </div>
@@ -304,7 +310,7 @@ function Navigation({ type = "full" }: NavigationProps) {
                 {user?.is_admin && <motion.button type="button" variants={LINK_IN} onClick={() => goPage("/admin")} className="drawer-link">Admin</motion.button>}
               </motion.div>
               <div className="drawer-foot">
-                <button type="button" className="drawer-auth" onClick={user ? logOut : () => openModal("login")}>
+                <button type="button" className="drawer-auth" onClick={user ? logOut : () => openLogin()}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21v-1a8 8 0 0 1 16 0v1" /></svg>
                   {user ? "Log out" : "Log in / Sign up"}
                 </button>

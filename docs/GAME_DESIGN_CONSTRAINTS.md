@@ -322,7 +322,8 @@ centres, a lone score stays flush right. Never pass `""`, `<span />` or `&nbsp;`
 
 ### RULE 4.2c — The status row has three fixed places
 `<GameFrame.Status left center right>`: `left` is the progress, `center` the lives (`<GameFrame.Lives left={n} max={3} />`)
-or a clock, `right` the number (`<GameFrame.Score>`). Never put one of them anywhere else, and never on a row of its own.
+or a clock, `right` the number (`<GameFrame.Score>`). Online, a game with levels shows the match's level in `center`
+(`levelTag`; owner, 2026-12-29), before Tic-Tac-Toe's clock. Never put one of them anywhere else, and never on a row of its own.
 
 | Game | `left` | `center` | `right` |
 |---|---|---|---|
@@ -391,6 +392,10 @@ While playing, the only leave control is the shell's `.exit-link` (`Close game`)
 the end panel's `Close game` button (`GameResult` or `ScorePanel`); the shell link is then hidden or
 becomes `Report a problem`, which leaves nothing (Rule 4.5). A game never renders its own leave control and never labels one anything else.
 Exception: the multiplayer `OnlineMatch` leave-match control.
+
+A solo game can be left at any moment and keeps the points it earned (Stefan, 2026-12-29): a renderer that pays per right
+answer reports its running score with `useReportScore(score, onScore)`, and the shell saves it once, whichever way the player
+leaves. Daily games keep their board instead; a game that pays only for the solved answer has nothing to report.
 
 **Why:** two leave controls, or three names for one, make the player hesitate.
 **Check:** `grep -nE 'Exit|Leave|Quit' "src/Game Renderers/<Game>.tsx"` finds no button copy.
@@ -650,6 +655,7 @@ under the countdown.
 board is `<RoundRecap rows label />` (`src/components/RoundRecap.tsx`) in `Board`: one row per round with its number, the
 question, the answer (green right, red wrong, muted neither) and the points. Nothing is left to reveal, so they go
 straight from the last round to `score`, with no `loader` (Who Would Win keeps it: its score waits for the last votes). The recap hugs its content and never scrolls inside.
+More than five rounds (Who Would Win has ten): `limit={5}` shows five, and "View all 10" opens the rest with a glide (owner, 2026-12-29).
 
 A hidden game may keep `GameResult`, with a written reason in `scripts/game-result-allowlist.json`. A call that ends through another flow is
 exempted with `// game-results: online-duel` on its line (TicTacToe's online duel).
