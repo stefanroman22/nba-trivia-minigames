@@ -10,6 +10,7 @@ import { dailyGameId, parisDateKey } from "../utils/dailyGame";
 import Navigation from "../components/Navigation";
 import UserProfile from "../components/UserProfile";
 import GuestPanel from "../components/GuestPanel";
+import Leaderboard from "../components/Leaderboard";
 import { StreakDays } from "../components/DailyStreakLine";
 import Reveal from "../components/motion/Reveal";
 import GamesGrid from "../components/GamesGrid";
@@ -19,7 +20,7 @@ import AutoHeight from "../components/motion/AutoHeight";
 import SwapText from "../components/motion/SwapText";
 import { reducedFade, swap } from "../motion/variants";
 import { useReducedMotionSafe } from "../hooks/useReducedMotionSafe";
-import { Button } from "../components/ui";
+import { Button, Spinner } from "../components/ui";
 import { useModal } from "../context/ModalContext";
 import { useDailyCardState } from "../hooks/useDailyCardState";
 import { useDailyStreak } from "../hooks/useDailyStreak";
@@ -44,6 +45,9 @@ const readDay = () => parisDateKey(new Date());
 const oldDayScript = (renderedDay: string) =>
   `try{if(new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())!=="${renderedDay}")document.documentElement.dataset.oldDay=""}catch(e){}`;
 
+/** The same for a browser that holds a session (key: useAuthStatus): LandPage.css then never shows it the sign-up card. */
+const PLAYER_SCRIPT = `try{if(localStorage.getItem("refreshToken"))document.documentElement.dataset.player=""}catch(e){}`;
+
 /** `notice`: server-rendered bar above the hero (LegalChangeNotice), passed in so it stays a server component.
  *  `renderedDay`: the Paris day the server rendered this page for ("YYYY-MM-DD"), so its HTML names that day's game. */
 const Landpage = ({ notice, renderedDay }: { notice?: ReactNode; renderedDay: string }) => {
@@ -55,6 +59,8 @@ const Landpage = ({ notice, renderedDay }: { notice?: ReactNode; renderedDay: st
   const heroAuth = useAuthStatus();
   // The profile card fades in on a fresh login only (never on a cold load of an existing session).
   const profileReveal = useLoginReveal();
+  // From here on React knows who is looking.
+  useLayoutEffect(() => { if (heroAuth !== "unknown") delete document.documentElement.dataset.player; }, [heroAuth]);
   const { open } = useModal();
   const dailyCards = useDailyCardState();
   // A player with a streak and a daily left today gets one line: the streak, then the daily still open.
@@ -76,7 +82,7 @@ const Landpage = ({ notice, renderedDay }: { notice?: ReactNode; renderedDay: st
   return (
     <div className="app-shell">
       {/* Only in the server's HTML: a script rendered in the browser never runs. */}
-      {heroAuth === "unknown" && <script dangerouslySetInnerHTML={{ __html: oldDayScript(renderedDay) }} />}
+      {heroAuth === "unknown" && <script dangerouslySetInnerHTML={{ __html: oldDayScript(renderedDay) + PLAYER_SCRIPT }} />}
       <Navigation type="full" />
 
       <main className="page">
@@ -142,24 +148,25 @@ const Landpage = ({ notice, renderedDay }: { notice?: ReactNode; renderedDay: st
           </div>
         </section>
 
-        {/* ===== ONE GAME, READY TO PLAY ===== */}
+        {/* ===== PLAY 1V1, AND THE SAME GAME TO TRY ALONE ===== */}
         <QuickPlay />
+
+        {/* ===== LEADERBOARD, AND THE SIGN-UP CARD (VISITOR) / PROFILE ===== */}
+        <section id="account" className="engage-section" aria-label="Leaderboard and your account">
+          <Leaderboard home />
+          <Reveal id="account-card" className="engage-card">
+            {user ? <motion.div className="profile-card" {...profileReveal}><UserProfile /></motion.div>
+              : heroAuth === "player" ? <div className="profile-card is-waiting"><Spinner label="Loading your profile" /></div>
+                : <GuestPanel />}
+          </Reveal>
+        </section>
 
         {/* ===== GAMES GRID ===== */}
         <GamesGrid id="games-grid" title="Pick a game" subtitle="Jump straight in." />
 
-        {/* Ad slot between two sections, the games and the account card (renders nothing while ads are off),
-            RULE 10.1: AdSlot owns the 150 px clearance from the tiles above and the card below. */}
+        {/* Ad slot between two sections, the games and the feedback band (renders nothing while ads are off),
+            RULE 10.1: AdSlot owns the 150 px clearance from the tiles above and the band below. */}
         <AdSlot placement="landing" />
-
-        {/* ===== ACCOUNT: guest panel / profile ===== */}
-        <section id="account" className="engage-section">
-          <Reveal>
-            <div className="engage-card">
-              {user ? <motion.div className="profile-card" {...profileReveal}><UserProfile /></motion.div> : <GuestPanel />}
-            </div>
-          </Reveal>
-        </section>
 
         {/* ===== FEEDBACK BAND ===== */}
         <section className="feedback-section">

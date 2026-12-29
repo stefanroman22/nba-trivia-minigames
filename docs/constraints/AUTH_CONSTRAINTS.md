@@ -199,7 +199,7 @@ return JsonResponse({'ok': True, **awarding.award(...)})
 
 `log_session` is `AllowAny`: a guest's request has no JWT, `user` is `None`, a `GameSession` row is still
 written, and the response is `awarded: 0, points: 0, rank: None`. `GameArea.tsx` says so ("guests log
-anonymously and are simply awarded nothing") and `GuestPanel.tsx` prompts sign-in. Only `mode == 'single'`
+anonymously and are simply awarded nothing") and the header and the home page's `GuestPanel` prompt sign-in. Only `mode == 'single'`
 awards there; a browser posting `match`/`friend` gets a session logged and 0 points. Random 1v1 matches are
 credited by the relay instead; private friend rooms are never credited (since 2026-10-11: `creditRoom` returns
 for `room.type === "friend"`, so no POST and no `pointsAwarded`). When a 1v1 round settles (or a player leaves

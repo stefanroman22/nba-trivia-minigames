@@ -17,7 +17,7 @@ export const AD_MIN_CLEARANCE = 150;
  *  (.stage-col / .stage-shell), the result panel, a modal, the nav or the footer link rows, never between
  *  rounds or over a result, and nothing before a game can be played (no pre-roll, no interstitial).
  *  - `landing`: the home page, between two sections: after the games grid (#games-grid), before the
- *    account card (#account).
+ *    feedback band.
  *  - `game`: a game page, below the whole game area (after .game-layout: the stage with its end-of-game
  *    panel, the rail and the Multiplayer card), which also puts it below the how-to-play text (the
  *    instructions modal, opened from the stage title's info button); still inside <main>, above the footer.

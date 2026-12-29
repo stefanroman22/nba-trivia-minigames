@@ -105,9 +105,9 @@ async function fetchBoard(userKey: string | null, scope: LeaderboardScope): Prom
 /**
  * Loads a leaderboard scope from /get-users/ (global, or friends when
  * `scope: "friends"`). Results are cached client-side per scope and
- * auto-refresh every 5 minutes.
+ * auto-refresh every 5 minutes. `enabled: false`: nothing is fetched yet (a board far below the screen).
  */
-export function useLeaderboard(scope: LeaderboardScope = "global"): LeaderboardData {
+export function useLeaderboard(scope: LeaderboardScope = "global", enabled = true): LeaderboardData {
   const { user } = useSelector((state: RootState) => state.user);
   const userKey = user?.id ?? user?.username ?? null;
 
@@ -123,14 +123,16 @@ export function useLeaderboard(scope: LeaderboardScope = "global"): LeaderboardD
 
   // Initial load (or refetch when the signed-in user/scope changes or data is stale).
   useEffect(() => {
+    if (!enabled) return;
     const cache = caches[scope];
     const stale = !cache || cache.userKey !== userKey || Date.now() - cache.fetchedAt >= LEADERBOARD_TTL_MS;
     if (stale) fetchBoard(userKey, scope);
-  }, [userKey, scope]);
+  }, [userKey, scope, enabled]);
 
   // Tick: keep relative-time labels live and auto-refresh once data is stale. A hidden tab does not
   // fetch (a page left open would call the API every 30 s for nobody); it catches up when shown.
   useEffect(() => {
+    if (!enabled) return;
     const refreshIfStale = () => {
       if (document.visibilityState !== "visible") return;
       setNow(Date.now());
@@ -143,7 +145,7 @@ export function useLeaderboard(scope: LeaderboardScope = "global"): LeaderboardD
       clearInterval(id);
       document.removeEventListener("visibilitychange", refreshIfStale);
     };
-  }, [userKey, scope]);
+  }, [userKey, scope, enabled]);
 
   const refresh = useCallback(() => { fetchBoard(userKey, scope); }, [userKey, scope]);
 
