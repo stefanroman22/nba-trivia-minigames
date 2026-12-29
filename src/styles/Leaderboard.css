@@ -1,4 +1,5 @@
-/* The Leaderboard page (views/LeaderboardPage): title and switch, then one card with the podium and the list. */
+/* The leaderboard (components/Leaderboard): title and switch, then one card with the podium and the list. On /leaderboard,
+   and as one card with the top 5 on the home page (.lb-home, at the end). */
 /* overflow-anchor: the page keeps the "Show top 10" button in place itself while the list folds. */
 .lb-page { max-width: 760px; padding-top: 26px; overflow-anchor: none; }
 .lb-head { display: flex; flex-direction: column; gap: 16px; margin-bottom: 16px; }
@@ -89,7 +90,7 @@
 .lb-pod .lb-name, .lb-pod .lb-sub { width: 100%; }
 .lb-pod .lb-pts { margin-top: 2px; font-size: 15px; }
 .lb-pod.is-self .lb-name { color: var(--brand); }
-/* Heights: RISE in LeaderboardPage.tsx. They glide when a player takes another place. */
+/* Heights: RISE in Leaderboard.tsx. They glide when a player takes another place. */
 .lb-pod-clip { display: block; overflow: hidden; height: 46px; border-radius: 12px 12px 0 0; transition: height 0.3s var(--ease-out); }
 .lb-pod[data-place="1"] .lb-pod-clip { height: 92px; }
 .lb-pod[data-place="2"] .lb-pod-clip { height: 66px; }
@@ -205,4 +206,37 @@ button.lb-self:active { background: color-mix(in srgb, var(--brand) 22%, transpa
   .lb-self { gap: 9px; padding-inline: 14px; }
   .lb-podium { gap: 6px; padding-inline: 8px; }
   .lb-pod .lb-name { font-size: 13px; }
+}
+
+/* ---- The home page's card: title, switch, top 5 and the link in one box ---- */
+/* The switch goes by the card's own width: beside the title in a wide one, under it in a narrow one. */
+.lb-home {
+  --lb-pad: 24px;
+  container: lb-home / inline-size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--line2);
+  border-radius: 16px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.lb-home .lb-head { flex-direction: column; align-items: stretch; gap: 14px; margin: 0; padding: var(--lb-pad) var(--lb-pad) 0; }
+.lb-home .lb-title { font-size: clamp(22px, 2.2vw, 30px); }
+.lb-home .lb-scope { flex: none; width: auto; background: var(--surface2); }
+@container lb-home (min-width: 560px) {
+  .lb-home .lb-head { flex-direction: row; align-items: center; justify-content: space-between; gap: 24px; }
+  .lb-home .lb-scope { width: 320px; }
+}
+.lb-home .lb-board { border: 0; border-radius: 0; background: none; }
+.lb-home .lb-list { padding-inline: calc(var(--lb-pad) - 10px); }
+.lb-home .lb-self { padding-inline: var(--lb-pad); }
+.lb-home .lb-more { margin-top: auto; padding: 12px var(--lb-pad) var(--lb-pad); }
+/* Every state is as tall as the top 5, so nothing below moves when the board comes in or another tab opens.
+   .keeps-self: a player's own place comes under it. */
+.lb-home .lb-view { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; min-height: 382px; }
+.lb-home.keeps-self .lb-board { padding-bottom: 56px; }
+@media (max-width: 480px) {
+  .lb-home { --lb-pad: 16px; }
+  .lb-home .lb-list { padding-inline: calc(var(--lb-pad) - 6px); }
 }

@@ -12,7 +12,7 @@ test('[G-MODAL-01] @sizes login, feedback, ranks, instructions and multiplayer-i
   const modals = [
     { kind: 'login', title: 'Log in', route: '/', ready: '#games-grid .gtile', open: () => openLogin(page, vp) },
     { kind: 'feedback', title: 'Feedback', route: '/', ready: '#games-grid .gtile', open: async () => { const t = L(page, 'guest.feedbackBandBtn'); await t.scrollIntoViewIfNeeded(); await t.click(); return t; } },
-    { kind: 'ranks', title: 'Ranks', route: '/', ready: '#games-grid .gtile', open: async () => { const t = page.getByRole('button', { name: 'See all ranks' }); await t.scrollIntoViewIfNeeded(); await t.click(); return t; } },
+    { kind: 'ranks', title: 'Ranks', route: '/', ready: '#games-grid .gtile', open: async () => { const menu = drawerMode(vp); if (menu) await openDrawer(page); await page.getByRole('button', { name: 'Ranks', exact: true }).click(); return menu ? L(page, 'common.navMenuButton') : page.getByRole('button', { name: 'Ranks', exact: true }); } },
     { kind: 'instructions', title: 'How to play', route: game.path, ready: '.stage-col .idle', open: async () => { const t = L(page, 'guest.gameInfoBtn'); await t.click(); return t; } },
     { kind: 'multiplayer-info', title: 'How multiplayer works', route: game.path, ready: '.stage-col .idle', open: async () => { const t = L(page, 'guest.mpInfoBtn'); await t.click(); return t; }, titleRe: /multiplayer/i },
   ];

@@ -82,12 +82,16 @@ function resumableBoard(game: DailyLockGame, status: DailyStatus | null): DailyB
 interface GameAreaProps {
   gameId?: string;
   /** Another game was picked in the rail or the chip strip, and nothing holds the player here. */
-  onPickGame: (game: Game) => void;
+  onPickGame?: (game: Game) => void;
   /** Rows under the stage, in its column (a game page's How to play). */
   children?: ReactNode;
-  /** The area is one section of a page (home): the game's name is an h3, a pick swaps the game in place, and
-   *  closing a game never scrolls the page to its top. */
+  /** The area is one section of a page (home): one game with no list of others and no Multiplayer card, and closing the
+   *  game never scrolls the page to its top. */
   embedded?: boolean;
+  /** A solo run was started, or is over: whatever else would end it (home's Play 1v1) waits meanwhile. */
+  onSoloChange?: (inProgress: boolean) => void;
+  /** The level for someone who never picked one for this game (Medium when left out). */
+  defaultDifficulty?: Difficulty;
   /** Deal the first run on mount, with no press, no scroll and no focus. Until its first pick the run counts as
    *  not started: nothing is locked, no question is used up and nothing is timed. Never pass it for a daily game. */
   dealOnMount?: boolean;
@@ -95,7 +99,7 @@ interface GameAreaProps {
 
 /** One game to play: the chip strip (phone), the rail (desktop), the stage and the Multiplayer card. The game pages
  *  (MiniGame) and the home page (QuickPlay) both render this one. */
-function GameArea({ gameId, onPickGame, children, embedded = false, dealOnMount = false }: GameAreaProps) {
+function GameArea({ gameId, onPickGame, children, embedded = false, onSoloChange, defaultDifficulty, dealOnMount = false }: GameAreaProps) {
   const dealFirst = dealOnMount && !isDailyLockGame(gameId);
   // Opened by a daily game's Next button (utils/nextGame.ts): Play is pressed already.
   const [startFirst] = useState(() => !embedded && startRequested(gameId));
@@ -115,9 +119,9 @@ function GameArea({ gameId, onPickGame, children, embedded = false, dealOnMount 
   const dealtRef = useRef(dealFirst);
   const [gameData, setGameData] = useState<GameData[]>([]);
   const [score, setScore] = useState(0);
-  // The idle switch's pick (games with difficulties: saved per game, Medium by default); Play, Play again
+  // The idle switch's pick (games with difficulties: saved per game); Play, Play again
   // and the instructions' Play deal it.
-  const { difficulty, setDifficulty, ready: difficultyReady } = useDifficulty(game);
+  const { difficulty, setDifficulty, ready: difficultyReady } = useDifficulty(game, defaultDifficulty);
   // A shared result's link names the round it came from (utils/friendRound.ts): Play opens that round, for no points,
   // until it has been finished once. Read before the first client paint, like the saved level.
   const [friendRound, setFriendRound] = useState<FriendRound | null>(null);
@@ -270,7 +274,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, dealOnMount 
   // never waits on it, and the online match screen.
   useEffect(() => whenIdle(() => {
     void preloadGameRenderer(gameId);
-    // The home page waits for a reach for the Multiplayer card: most visitors there never play online.
+    // On the home page it comes with the search itself: most visitors there never play online.
     if (!embedded) preloadOnline();
   }), [gameId, embedded]);
 
@@ -447,8 +451,8 @@ function GameArea({ gameId, onPickGame, children, embedded = false, dealOnMount 
     glideToIdle();
   };
 
-  // Another game (the home page swaps it in place): its first render is already its own idle card, so the last
-  // game's data never reaches this one's board.
+  // Another game under the same area: its first render is already its own idle card, so the last game's data never
+  // reaches this one's board.
   const [shownGame, setShownGame] = useState(gameId);
   if (shownGame !== gameId) {
     setShownGame(gameId);
@@ -485,7 +489,7 @@ function GameArea({ gameId, onPickGame, children, embedded = false, dealOnMount 
     const runId = runIdRef.current;
     const day = runDayRef.current;
     const level = runDifficultyRef.current;
-    // Guests have no account to credit: keep a display-only total for this tab (GuestPanel).
+    // Guests have no account to credit: keep a display-only total for this tab, credited at signup (utils/guestPoints).
     const signedIn = !!getAccessToken();
     // A friend's round pays nothing, on the account or on this tab: it can be replayed knowing the answers.
     const friendly = !!runFriend;
@@ -539,12 +543,13 @@ function GameArea({ gameId, onPickGame, children, embedded = false, dealOnMount 
   // A run that ended in place is over too (its ScorePanel shows), though the board stays on screen.
   const soloInProgress = gameStarted && !showResult && !endedInPlace && !untouched;
   const inProgress = soloInProgress || online || inLobby;
+  useEffect(() => { onSoloChange?.(soloInProgress); }, [onSoloChange, soloInProgress]);
   // Picking another game while in a room or match asks first (useRoomGuard), then goes;
   // searching and the "Match ended" screen just leave. The current game's own item does nothing.
   // `start`: the game starts by itself on its page (a swap in place, on the home page, shows its idle card).
   const goToGame = (g: Game, start = false) => {
     if (g.id === game?.id) return;
-    const pick = () => { if (start && !embedded) requestStart(g.id); onPickGame(g); };
+    const pick = () => { if (start && !embedded) requestStart(g.id); onPickGame?.(g); };
     if (mp.phase !== "idle") { void confirmLeave().then((ok) => { if (ok) pick(); }); return; }
     if (inProgress) { showErrorAlert(GAME_IN_PROGRESS, "Game in progress", "Continue playing"); return; }
     pick();
@@ -809,11 +814,23 @@ function GameArea({ gameId, onPickGame, children, embedded = false, dealOnMount 
     }
   };
 
+  // One chip whose label swaps (SwapText): three conditional <Chip>s reused one element and
+  // changed its text instantly (UI_SHELL_CONSTRAINTS "State labels swap, never snap").
+  const roomChip = (
+    <Chip variant="brand" dot>
+      <SwapText>
+        {online ? (mp.roomType === "friend" ? "PRIVATE MATCH" : "ONLINE 1V1") : inLobby ? "PRIVATE ROOM" : game?.tag}
+      </SwapText>
+    </Chip>
+  );
+
   // .game-layout is the grid from 820px up (.game-grid is display: contents there), so the How to play
   // row (children) sits in the stage's own column. is-room: a private room is open (MiniGame.css)
   return (
     <div className="game-layout" data-dealing={(untouched && stage !== "idle") || undefined}>
     <div ref={gridRef} className={`game-grid${inLobby ? " is-room" : ""}`}>
+      {!embedded && (
+      <>
       {/* Mobile game strip */}
       <div className="rail-strip" ref={railStripRef} onScroll={saveRailStrip}>
         {visibleGames.map((g) => (
@@ -856,29 +873,28 @@ function GameArea({ gameId, onPickGame, children, embedded = false, dealOnMount 
         </div>
       </aside>
       </div>
+      </>
+      )}
 
       {/* Center stage */}
       <section className="stage-col" ref={stageColRef}>
         <div className="stage-title">
           {embedded
-            ? <h3 className="font-display" style={{ fontSize: "clamp(13px,3.9vw,20px)" }}><SwapText>{game?.name}</SwapText></h3>
+            ? <h2 className="font-display stage-name">{game?.name}</h2>
             : <h1 className="font-display" style={{ fontSize: "clamp(19px,2.6vw,26px)" }}>{game?.name}</h1>}
           <button className="info-btn" aria-label="How to play" onClick={() => game && open("instructions", { game, onPlay: stage === "idle" && !dailyLocked && !dailyPending ? handleStart : undefined })}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg>
           </button>
-          {/* One chip whose label swaps (SwapText): three conditional <Chip>s reused one element and
-              changed its text instantly (UI_SHELL_CONSTRAINTS "State labels swap, never snap"). */}
           <AutoSize axis="width" style={{ marginLeft: "auto" }}>
-            <Chip variant="brand" dot>
-              <SwapText>
-                {online ? (mp.roomType === "friend" ? "PRIVATE MATCH" : "ONLINE 1V1") : inLobby ? "PRIVATE ROOM" : game?.tag}
-              </SwapText>
-            </Chip>
+            {embedded ? (
+              <AnimatePresence initial={false}>
+                {mpActive && <motion.div key="room" className="stage-side" variants={fadeIn} initial="hidden" animate="visible" exit="exit">{roomChip}</motion.div>}
+              </AnimatePresence>
+            ) : roomChip}
           </AutoSize>
         </div>
 
-        {/* Embedded, a pick changes the game under the same stage: its idle card cross-fades too. */}
-        <Stage phaseKey={online ? "online" : embedded ? `${gameId}:${stage}` : stage}>
+        <Stage phaseKey={online ? "online" : stage}>
           {online ? (
             // A match screen whose chunk failed to load shows the stage's notice, not the full-page error;
             // Try again fetches the chunk first.
@@ -891,9 +907,11 @@ function GameArea({ gameId, onPickGame, children, embedded = false, dealOnMount 
 
       {/* Aside: one merged Multiplayer card, same on mobile and desktop. */}
       {/* Reaching for the card (hover, press, keyboard focus) fetches the match screen if idle hasn't yet. */}
-      <aside className="game-aside" aria-label="Multiplayer" onPointerEnter={preloadOnline} onPointerDown={preloadOnline} onFocus={preloadOnline}>
-        <MultiplayerPanel game={game} soloInProgress={soloInProgress} />
-      </aside>
+      {!embedded && (
+        <aside className="game-aside" aria-label="Multiplayer" onPointerEnter={preloadOnline} onPointerDown={preloadOnline} onFocus={preloadOnline}>
+          <MultiplayerPanel game={game} soloInProgress={soloInProgress} />
+        </aside>
+      )}
     </div>
     {children}
     </div>
