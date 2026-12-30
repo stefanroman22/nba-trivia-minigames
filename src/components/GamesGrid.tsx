@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useNavigate } from "../hooks/useNavigate";
 import { playableGames, visibleGames } from "../utils/GameUtils";
-import { RANDOM_CARD, pickRandom } from "../utils/randomGame";
+import { RANDOM_CARD } from "../utils/randomGame";
 import AutoHeight from "./motion/AutoHeight";
 import { durations, easing } from "../motion/tokens";
 import { reducedFade, swap } from "../motion/variants";
@@ -17,7 +17,7 @@ const TILE_MOVE = { layout: { duration: durations.slow, ease: easing.out } };
 // Every game, then Random game, then Coming soon.
 const games = [
   ...playableGames,
-  { ...RANDOM_CARD, maxPoints: 0, urlPath: undefined },
+  { ...RANDOM_CARD, maxPoints: 0 },
   ...visibleGames.filter((g) => !playableGames.includes(g)),
 ];
 
@@ -37,11 +37,6 @@ export default function GamesGrid({ title, subtitle, id, page = false }: GamesGr
   const [query, setQuery] = useState("");
   const dailyCards = useDailyCardState();
   const openGame = (gameId: string, urlPath: string) => navigate(urlPath, { state: { id: gameId } });
-  // Any game but a daily already played today.
-  const openRandom = () => {
-    const g = pickRandom(playableGames.filter((x) => !dailyCards.card(x.id).locked));
-    if (g) openGame(g.id, g.urlPath);
-  };
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -93,7 +88,7 @@ export default function GamesGrid({ title, subtitle, id, page = false }: GamesGr
                 index={index}
                 disabled={game.id === "coming-soon" || dailyPlayed}
                 href={game.urlPath}
-                onClick={() => (game.urlPath ? openGame(game.id, game.urlPath) : openRandom())}
+                onClick={() => openGame(game.id, game.urlPath)}
               />
               </motion.div>
             );

@@ -391,11 +391,14 @@ the `ScorePanel` buttons are then the last component.
 While playing, the only leave control is the shell's `.exit-link` (`Close game`). On a result it is
 the end panel's `Close game` button (`GameResult` or `ScorePanel`); the shell link is then hidden or
 becomes `Report a problem`, which leaves nothing (Rule 4.5). A game never renders its own leave control and never labels one anything else.
-Exception: the multiplayer `OnlineMatch` leave-match control.
+Online, a 1v1 says `Close game` too; a private room says `Leave room` or `Close room`.
 
 A solo game can be left at any moment and keeps the points it earned (Stefan, 2026-12-29): a renderer that pays per right
 answer reports its running score with `useReportScore(score, onScore)`, and the shell saves it once, whichever way the player
 leaves. Daily games keep their board instead; a game that pays only for the solved answer has nothing to report.
+The home page's Series Winner is kept too (Stefan, 2026-12-30; `src/utils/keptRound.ts`): for the browser session it comes back
+at the same question with its answers and score, and no new questions are dealt on that level until it is finished. Points saved
+on leaving are not saved again: the rest of the round saves only what it earns on top.
 
 **Why:** two leave controls, or three names for one, make the player hesitate.
 **Check:** `grep -nE 'Exit|Leave|Quit' "src/Game Renderers/<Game>.tsx"` finds no button copy.
@@ -642,14 +645,19 @@ There is no screen change at the end: call
 `input` (the live action row) → `loader` (`<Spinner label="Calculating score…" />`, 1.5 s, while the
 answers reveal — Rule 7.2) → `score` (`<ScorePanel>` with `onPlayAgain` and `onClose`). A game that
 puts its result at the top renders `ScoreLine` in `Status` and `ScoreActions` in the score slot.
-`EndSequence`, `ScorePanel` and `Spinner` are shell-owned; never restyle them. The buttons are one row at every
-width from 320 px up, 44 px high on touch.
+`EndSequence`, `ScorePanel` and `Spinner` are shell-owned; never restyle them.
 
-**A daily game** (Wordle, LeContexto) has no Play again. Its main button is `Next: <game>` (`next`, solo only): one named game
-without a daily limit (`NEXT_GAME_ID` in `src/utils/nextGame.ts`), which starts at once on its own page. Never another round of
-the same daily. It stands in Play again's place; below 520 px it takes a row of its own above Share result and Close game,
-inside the height the frame already has (Rule 6.2). The idle card of a daily game already played today shows the same button
-under the countdown.
+**The buttons are the same after every game, alone or online** (owner, 2026-12-30): two big ones, Play again and Change game
+(`.om-actions`), and under them a row of small ones (`.om-pills`): Share (online: See answers), Play series, Close game. Both rows
+fit on one line from 320 px up. `ScoreActions` draws them; what differs comes from `RunEndContext`, and a game passes nothing for it:
+- the random page: Random again instead of Play again;
+- a daily game (Wordle, LeContexto): Next game, which starts one game without a daily limit (`NEXT_GAME_ID` in
+  `src/utils/nextGame.ts`) on its own page. Never another round of the same daily. The second row stays inside the height the frame
+  already has (Rule 6.2). The idle card of a daily already played today shows `Next: <game>` under the countdown;
+- inside a solo series: where the series stands, Next game (See results after the last one) and Close game, nothing else.
+
+**A solo series** (`src/utils/soloSeries.ts`, on `/random-game`): 3, 5 or 10 random games without the dailies, each worth up to
+100 points in the series and its normal points on the profile. The best total per length and level stays on the device.
 
 **Rounds games** (Series Winner, Name the Logo, Award Winner, Who Would Win) have no board left at the end, so their final
 board is `<RoundRecap rows label />` (`src/components/RoundRecap.tsx`) in `Board`: one row per round with its number, the
@@ -820,7 +828,7 @@ starts; the message and the field after a wrong answer; the score at the end. Sc
 
 ### RULE 11.3 — The same part is the same in every game
 Title, status row, answer field (height, text size, hint from `PLACEHOLDER`, Rule 4.8), submit label and height, wrong-answer message, end buttons
-(Share result · Play again · Close game, Play again on the centre line; owner, 2026-12-25), end screen. A board game is compared with Wordle. Use the shared part (Rule 8.1), never
+(Rule 7.3), end screen. A board game is compared with Wordle. Use the shared part (Rule 8.1), never
 a size of its own.
 
 **Why:** one game with another button height or word reads as another product.
@@ -888,7 +896,7 @@ Deliberate and reviewed — do not "fix" these. A game may break a rule only wit
 | NBA Grid | `.endseq` min-height 70 px, 127 px up to 480 px wide (`.gf:has(.ng-board)`) | 6.2 | its hint and input dock share one height; on phones the stage is as tall in play as at the end, so the page below it settles where it was | 2026-12-25 |
 | SuperDraft | bespoke `.sd-result` panel | 8.1 | it has a Share action with no shared equivalent; it ends in place, so there is one end screen | ≤ 2026-10 |
 | Imposter | custom explainer screen | 2.1 | multiplayer-only rules screen inside the room, not the shell idle | ≤ 2026-10 |
-| Wordle, Contexto | `ScorePanel` with `Next: <game>` instead of Play again | 7.3 | once per day solo: a replay POSTs `daily-play` and hits the 423 lock | 2026-10 |
+| Wordle, Contexto | `ScorePanel` with Next game instead of Play again | 7.3 | once per day solo: a replay POSTs `daily-play` and hits the 423 lock | 2026-10 |
 | Wordle, TicTacToe, Heatmap, Who Would Win | `color: #fff` on brand/good fills | 0.1 | no white token exists; `ui.css` sets the same precedent | ≤ 2026-10 |
 | All games showing teams | team colours from nbaTeamColors as badge fill, ring and name gradient (not tokens) | 0.1 | team identity is data; contrast is computed per theme/surface (teamBadge.ts, teamNameGradient.ts), ≥4.5:1 text, ≥3:1 ring | 2026-10 |
 

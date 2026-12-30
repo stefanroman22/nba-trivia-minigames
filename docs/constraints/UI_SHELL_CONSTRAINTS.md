@@ -304,7 +304,8 @@ is live (rendered by `ModalHost` for `login`) and imports `FontAwesomeIcon` (`fa
 
 ## Rule UI-12: Fixed/sticky chrome uses the existing z-index scale — don't pick an arbitrary number
 
-Observed shell scale, low to high: `.nav3` (`Navigation.css`) `40` < `.modal-backdrop` (`Modal.css`) `60` < `.drawer-backdrop` and `.drawer-panel` (`Navigation.css`) `70`. A new
+Observed shell scale, low to high: `.nav3` (`Navigation.css`) `40` < `.modal-backdrop` (`Modal.css`) `60` < `.drawer-backdrop` and `.drawer-panel` (`Navigation.css`) `70` < `.mv` (`Challenge.css`, the loading screen on the way to a match) `85` < `.ch-host` (`Challenge.css`) `90`: a friend's challenge can be answered for a
+minute, so it shows over everything, also an open window. Nothing else goes there. A new
 page-level fixed/sticky element slots into this scale, and is built as UI-26 says. Local stacking inside a card (`.gtile-*` 0–2,
 `.seg-label` 1, `.feedback-slot` 5 in `MiniGame.css`, `.games-search svg` 1) is a separate concern.
 Existing outliers, not to be copied: `EnvBadge.tsx` `9999` (dev-only badge), the confetti layer in
@@ -488,8 +489,9 @@ lookups by id/path where the game is already known (`MiniGame.tsx` resolving the
 `gameCatalog` id checks in `FeedbackModal.tsx`, `FeedbackTab.tsx`, `Admin.tsx`).
 
 **Random game (owner, 2026-12-29)** is a card in every one of these lists: just before Coming soon on the grids, first in the
-rail, the strip and the pickers. It picks with equal chance among the games that can be played there, never the one on
-screen or a daily already played today. It is no game, so it is not in `games`: `RANDOM_CARD` in `src/utils/randomGame.ts`.
+rail, the strip and the pickers. On the grids, the rail and the strip it opens its own page, `/random-game`: Play there draws a
+game and a level and plays it in place, and the end offers Random again and Change game first (`RunEndContext`). It draws with
+equal chance among the games that can be played there, never the last one drawn or a daily already played today. It is no game, so it is not in `games`: `RANDOM_CARD` in `src/utils/randomGame.ts`.
 
 ```tsx
 ❌ WRONG — a new picker listing every catalogue entry, hidden ones included

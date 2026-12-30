@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { useReducedMotion } from 'framer-motion';
 import "../styles/Wordle.css";
 import EndSequence, { type EndSequencePhase } from '../components/EndSequence';
-import ScorePanel, { type NextGame } from '../components/ScorePanel';
+import ScorePanel from '../components/ScorePanel';
 import SubmitGuessPopup from '../components/SubmitGuessPopUp';
 import SwapText from '../components/motion/SwapText';
 import { GameFrame } from '../components/ui';
@@ -63,13 +63,11 @@ interface WordleProps {
   /** Closes the game and returns to idle — the in-place ScorePanel's "Close game".
    *  No "Play again": Wordle is once per day. */
   onClose?: () => void;
-  /** Solo daily run: the one other game the end panel offers. */
-  next?: NextGame;
   /** Online round: 200-point scale (no daily lock online). The word is a random surname, not the
    *  daily word, so nothing is logged. */
   multiplayer?: boolean;
   /** Solo daily run: the Paris day the server claimed (MiniGame via renderGame; never passed online, so it
-   *  alone gates all three). It turns on the end panel's Share result and streak line, and the board is
+   *  alone gates all three). It turns on the end panel's Share and streak line, and the board is
    *  saved under it after every guess (utils/dailyResume.ts). */
   day?: string;
   /** Solo daily run resumed after a reload: the guesses already played, shown graded at once. */
@@ -88,7 +86,7 @@ function restorableGuesses(saved: string[] | undefined, solution: string): strin
   return out;
 }
 
-function Wordle({ gameInfo, onGameEnd, onClose, next, multiplayer, day, resumeGuesses }: WordleProps) {
+function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses }: WordleProps) {
   // Set from the first render (not an effect), so a restored row never paints ungraded first.
   const [solution, setSolution] = useState(() => String(gameInfo?.[0] ?? '').toUpperCase());
   // Rows restored from a saved board: drawn settled (graded, no flip); only later guesses flip.
@@ -105,7 +103,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, next, multiplayer, day, resumeGu
   const lockedRef = useRef(false);
   const [bottomPhase, setBottomPhase] = useState<EndSequencePhase>("input");
   const [endState, setEndState] = useState<{ score: number; won: boolean; played: string[] } | null>(null);
-  const [shareLabel, setShareLabel] = useState('Share result');
+  const [shareLabel, setShareLabel] = useState('Share');
   const shareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const endTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Every guess, sent to the guess log on game end / unmount; timed from when the puzzle is shown.
@@ -200,7 +198,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, next, multiplayer, day, resumeGu
     // A new word starts with the Share label at rest (as Contexto's new question does).
     if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
     shareTimerRef.current = null;
-    setShareLabel('Share result');
+    setShareLabel('Share');
   }, [gameInfo]);
 
   const submitGuess = useCallback(() => {
@@ -286,7 +284,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, next, multiplayer, day, resumeGu
           if (outcome !== 'copied') return;
           setShareLabel('Copied!');
           if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
-          shareTimerRef.current = setTimeout(() => setShareLabel('Share result'), 1800);
+          shareTimerRef.current = setTimeout(() => setShareLabel('Share'), 1800);
         });
       }
     : undefined;
@@ -388,7 +386,6 @@ function Wordle({ gameInfo, onGameEnd, onClose, next, multiplayer, day, resumeGu
               label={endState?.won ? WIN_LABEL.answer : undefined}
               won={endState?.won}
               onClose={onClose}
-              next={next}
               onShare={onShare}
               shareLabel={shareLabel}
               streak={!!day}

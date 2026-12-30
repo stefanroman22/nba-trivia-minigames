@@ -24,7 +24,7 @@ function createSeries({ games, level }, rand = Math.random) {
 }
 
 function planned(game, level, rand) {
-  const drawn = level === "random" ? randomLevel({}, rand) : level;
+  const drawn = level === "random" ? randomLevel(rand) : level;
   return { id: game.id, name: game.name, level: hasLevels(game.id) ? drawn : null };
 }
 

@@ -1,12 +1,14 @@
-import { visibleGames } from "../../utils/GameUtils";
+import { playableGames, visibleGames } from "../../utils/GameUtils";
 import { RANDOM_CARD, pickRandom } from "../../utils/randomGame";
 import { NOT_ONLINE, roomBounds } from "../../utils/roomSizes";
 import type { GamePickerPayload } from "../../context/ModalContext";
 import { useMultiplayer } from "../../context/MultiplayerContext";
+import { useDailyCardState } from "../../hooks/useDailyCardState";
 
-/** Grid of games to switch a room to, a random one first. Scrolls inside the modal (a sheet on phones), never the page. */
-export default function GamePickerModal({ currentId, seated = 0, onPick, onRandom, onClose }: GamePickerPayload & { onClose: () => void }) {
-  const games = visibleGames.filter((g) => !NOT_ONLINE.has(g.id));
+/** Grid of games to switch a room to (or, `solo`, to play alone), a random one first. Scrolls inside the modal (a sheet on phones), never the page. */
+export default function GamePickerModal({ solo = false, currentId, seated = 0, onPick, onRandom, onClose }: GamePickerPayload & { onClose: () => void }) {
+  const daily = useDailyCardState();
+  const games = solo ? playableGames : visibleGames.filter((g) => !NOT_ONLINE.has(g.id));
   // Private rooms add no points to profiles (MP-6), so a friend room's tiles name the game's kind,
   // not its points; 1v1 keeps "up to N pts".
   const friend = useMultiplayer().mp.roomType === "friend";
@@ -28,14 +30,15 @@ export default function GamePickerModal({ currentId, seated = 0, onPick, onRando
           const { max } = roomBounds(g.id);
           const current = g.id === currentId;
           const tooSmall = seated > max;
-          const note = current ? "Playing now" : tooSmall ? `${max} players only` : friend ? g.tag : `up to ${g.maxPoints.toLocaleString("en-US")} pts`;
+          const played = solo && daily.card(g.id).locked;
+          const note = current ? "Playing now" : tooSmall ? `${max} players only` : played ? "played today" : friend || !g.maxPoints ? g.tag : `up to ${g.maxPoints.toLocaleString("en-US")} pts`;
           return (
             <button
               key={g.id}
               type="button"
               className={`gp-item${current ? " is-current" : ""}`}
               aria-current={current ? "true" : undefined}
-              disabled={current || tooSmall}
+              disabled={current || tooSmall || played}
               onClick={() => { onClose(); onPick(g); }}
             >
               <span className="gp-thumb" style={{ backgroundImage: g.backgroundImage }} aria-hidden="true" />

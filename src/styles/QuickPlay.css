@@ -36,6 +36,11 @@ html[data-player] .pitch-guests { display: none; }
 @container pitch (max-width: 419px) {
   .pitch-actions .btn { flex: 1 1 0; padding-inline: 10px; font-size: 15px; white-space: nowrap; }
 }
+/* The narrowest phones: still next to each other. */
+@container pitch (max-width: 299px) {
+  .pitch-actions { gap: 8px; }
+  .pitch-actions .btn { padding-inline: 6px; font-size: 14px; }
+}
 .pitch-message { padding-top: 12px; font-size: 14px; line-height: 1.5; }
 
 @media (min-width: 900px) {

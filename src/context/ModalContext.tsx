@@ -7,7 +7,7 @@ import type { ReviewRound } from "../utils/reviewRounds";
 export type ModalKind = "login" | "feedback" | "instructions" | "multiplayerInfo" | "gamePicker" | "matchOptions" | "answerReview" | "reportQuestion" | "ladder" | "confirmLogout";
 
 export interface InstructionsPayload {
-  game: Game;
+  game: Pick<Game, "intro" | "rules">;
   /** Called by "Got it — let's play" when the game is idle. */
   onPlay?: () => void;
 }
@@ -26,6 +26,8 @@ export interface FeedbackPayload {
 
 /** The game picker (lobby "Change game", results "Change game"). */
 export interface GamePickerPayload {
+  /** Picking a game to play alone: every game is listed, a daily already played today is not pickable. */
+  solo?: boolean;
   /** The room's current game: listed but not pickable. */
   currentId?: string;
   /** Players seated now: games with a smaller cast are shown but disabled. */
@@ -39,6 +41,8 @@ export interface GamePickerPayload {
 /** After a 1v1: the length and level of a series. */
 export interface MatchOptionsPayload {
   title: string;
+  /** A series to play alone: it starts at once, nobody is asked. */
+  solo?: boolean;
   onPick: (games: SeriesLength, level: SeriesLevel) => void;
 }
 

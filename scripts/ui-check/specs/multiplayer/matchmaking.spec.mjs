@@ -101,7 +101,7 @@ test('[MP-MATCH-01] Play 1v1 on the same game: searching → match found → VS 
   if (!hostBtn.texts.includes('Cancel') || hostBtn.remounts) host.audit.violation('swap', { selector: '.mp-row button', measured: `${hostBtn.texts.join(' → ')} (${hostBtn.remounts} remounts)`, expected: 'Play 1v1 → Cancel inside the same button' });
   for (const [p, t] of [[host, ht], [joiner, jt]]) p.audit.metrics.push({ kind: 'note', label: 'screens', value: stateTrail(t), unit: '', route: p.audit.route });
 
-  // Leave the match (both): Exit game on the host ends it for the joiner too (MP-RES-01 owns that screen).
+  // Leave the match (both): Close game on the host ends it for the joiner too (MP-RES-01 owns that screen).
   await L(host.page, 'multiplayer.exitGameLink').click();
   await waitState(host, 'idle');
   await waitState(joiner, 'ended');

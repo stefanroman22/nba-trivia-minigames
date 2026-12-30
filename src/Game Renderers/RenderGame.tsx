@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import type { NextGame } from "../components/ScorePanel";
 import { preloadable } from "../utils/preloadable";
 import NoPageFound from "../views/NoPageFound";
 import { getContrastColor } from "../constants/nbaTeamColors";
@@ -94,10 +93,11 @@ interface RenderGameArgs {
   onPlayAgain?: () => void;
   /** Closes the game and returns to idle — the in-place end panels' "Close game". */
   onClose?: () => void;
-  /** Solo daily games only: the one other game their end panel offers. */
-  next?: NextGame;
   /** A board that dealt itself (GameArea's dealOnMount): called on its first pick. */
   onFirstPick?: () => void;
+  /** The home page's kept game (utils/keptRound.ts): the answers it resumes from, and every answer from there on. */
+  picks?: string[];
+  onPicks?: (picks: string[]) => void;
   /** Turn-engine games only (tictactoe/imposter/connections, contract #6):
    *  authoritative server state + action sender, wired by OnlineMatch. */
   turn?: unknown;
@@ -125,8 +125,9 @@ export const renderGame = ({
   onScore,
   onPlayAgain,
   onClose,
-  next,
   onFirstPick,
+  picks,
+  onPicks,
   turn,
   onTurnAction,
   multiplayer,
@@ -149,6 +150,8 @@ export const renderGame = ({
           onPlayAgain={onPlayAgain}
           onClose={onClose}
           onFirstPick={onFirstPick}
+          picks={picks}
+          onPicks={onPicks}
           friendHits={friendHits}
           levelTag={levelTag}
         />
@@ -202,7 +205,6 @@ export const renderGame = ({
           gameInfo={gameData as string[]}
           onGameEnd={onGameEnd}
           onClose={onClose}
-          next={next}
           multiplayer={multiplayer}
           day={day}
           resumeGuesses={dailyGuesses}
@@ -315,7 +317,6 @@ export const renderGame = ({
           gameInfo={gameData as ContextoQuestion[]}
           onGameEnd={onGameEnd}
           onClose={onClose}
-          next={next}
           day={day}
           resumeGuesses={dailyGuesses}
           multiplayer={multiplayer}

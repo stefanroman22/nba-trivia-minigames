@@ -1,4 +1,5 @@
-import { Button } from "./ui";
+import { useContext } from "react";
+import { RunEndContext } from "../context/RunEndContext";
 import { focusResult } from "../utils/keyboardFocus";
 import DailyStreakLine from "./DailyStreakLine";
 import RankUpLine from "./RankUpLine";
@@ -17,16 +18,8 @@ export interface ScoreLineProps {
   won?: boolean;
 }
 
-/** The one other game a daily game's end offers. */
-export interface NextGame {
-  name: string;
-  onPlay: () => void;
-}
-
 export interface ScoreActionsProps {
   onPlayAgain?: () => void;
-  /** The daily games, which have no Play again: the main button starts this other game. */
-  next?: NextGame;
   /** Closes the game and returns to the idle screen. */
   onClose?: () => void;
   /** Shares the spoiler-free result (solo runs of every visible game); no button when absent. */
@@ -35,7 +28,7 @@ export interface ScoreActionsProps {
   shareLabel?: string;
 }
 
-const SHARE_LABEL = "Share result";
+const SHARE_LABEL = "Share";
 /** Every label the Share button shows; SwapText reserves the widest. */
 const SHARE_STATES: readonly string[] = [SHARE_LABEL, "Copied!"];
 
@@ -58,25 +51,31 @@ export function ScoreLine({ score, label, outOf, won }: ScoreLineProps) {
   );
 }
 
-/** Share result · Play again · Close game, Play again on the centre line (owner, 2026-12-25; ui.css); renders nothing when
- *  no handler is given. A daily game has "Next: <game>" in Play again's place; on a phone it takes a row of its own. */
-export function ScoreActions({ onPlayAgain, next, onClose, onShare, shareLabel = SHARE_LABEL }: ScoreActionsProps) {
-  if (!onPlayAgain && !onClose && !onShare) return null;
+/** The end of every solo run, the same two rows as after a 1v1 (OnlineMatch; owner, 2026-12-30): Play again and Change
+ *  game big, under them Share, Play series and Close game. Renders nothing when no handler is given. */
+export function ScoreActions({ onPlayAgain, onClose, onShare, shareLabel = SHARE_LABEL }: ScoreActionsProps) {
+  const end = useContext(RunEndContext);
+  const again = end.again ?? (onPlayAgain && { label: "Play again", onPlay: onPlayAgain });
+  if (!again && !onClose && !onShare) return null;
   return (
-    <div className={`scorepanel-actions${next ? " has-next" : ""}`} ref={focusResult}>
-      {onShare && (
-        // Beside Play again or Next it is neutral like Close game, so the row keeps one orange button; alone with
-        // Close game it is the primary action.
-        <Button size="sm" variant={onPlayAgain || next ? "secondary" : "primary"} onClick={onShare}>
-          {/* reserveWidth holds the button at its widest label, so the swap never moves its neighbours. */}
-          <SwapText reserveWidth={SHARE_STATES.includes(shareLabel) ? SHARE_STATES : [...SHARE_STATES, shareLabel]}>
-            {shareLabel}
-          </SwapText>
-        </Button>
-      )}
-      {onPlayAgain && <Button size="sm" onClick={onPlayAgain}>Play again</Button>}
-      {next && <Button size="sm" className="scorepanel-next" onClick={next.onPlay}>Next: {next.name}</Button>}
-      {onClose && <Button size="sm" variant="secondary" onClick={onClose}>Close game</Button>}
+    <div className="scorepanel-actions" ref={focusResult}>
+      {end.series && <p className="scorepanel-note tnum">{end.series}</p>}
+      <div className="om-actions">
+        {again && <button type="button" className="om-btn om-btn--primary" onClick={again.onPlay}>{again.label}</button>}
+        {end.onChangeGame && <button type="button" className="om-btn om-btn--secondary" onClick={end.onChangeGame}>Change game</button>}
+      </div>
+      <div className="om-pills">
+        {onShare && !end.series && (
+          <button type="button" className="om-pill" onClick={onShare}>
+            {/* reserveWidth holds the button at its widest label, so the swap never moves its neighbours. */}
+            <SwapText reserveWidth={SHARE_STATES.includes(shareLabel) ? SHARE_STATES : [...SHARE_STATES, shareLabel]}>
+              {shareLabel}
+            </SwapText>
+          </button>
+        )}
+        {end.onSeries && <button type="button" className="om-pill" onClick={end.onSeries}>Play series</button>}
+        {onClose && <button type="button" className="om-pill" onClick={onClose}>Close game</button>}
+      </div>
     </div>
   );
 }
@@ -100,7 +99,7 @@ function friendVerdict(score: number, friendScore: number): string {
  * a game that puts its result at the top of the frame renders the two halves in
  * different slots (Career Path), with `RankUpLine` under the score.
  */
-export default function ScorePanel({ score, label, outOf, won, onPlayAgain, next, onClose, onShare, shareLabel, streak, friendScore }: ScorePanelProps) {
+export default function ScorePanel({ score, label, outOf, won, onPlayAgain, onClose, onShare, shareLabel, streak, friendScore }: ScorePanelProps) {
   return (
     <div className="scorepanel">
       {friendScore == null ? <ScoreLine score={score} label={label} outOf={outOf} won={won} /> : (
@@ -116,7 +115,7 @@ export default function ScorePanel({ score, label, outOf, won, onPlayAgain, next
       <RankUpLine />
       {/* Only a scoring play counts towards the streak, so only then can a new count still arrive. */}
       {streak && <DailyStreakLine reserve={score > 0} />}
-      <ScoreActions onPlayAgain={onPlayAgain} next={next} onClose={onClose} onShare={onShare} shareLabel={shareLabel} />
+      <ScoreActions onPlayAgain={onPlayAgain} onClose={onClose} onShare={onShare} shareLabel={shareLabel} />
     </div>
   );
 }

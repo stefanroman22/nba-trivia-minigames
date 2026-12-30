@@ -203,7 +203,7 @@ function armEndOverlay(windowMs) {
       st.frames++;
       const pops = [...document.querySelectorAll('.feedback-slot > *')].filter(seen);
       if (pops.length) {
-        const controls = [...document.querySelectorAll('.scorepanel-actions .btn, .scorepanel-line, .endseq-slot .btn'), ...resultButtons()].filter(seen);
+        const controls = [...document.querySelectorAll('.scorepanel-actions button, .scorepanel-line, .endseq-slot .btn'), ...resultButtons()].filter(seen);
         let hit = null;
         for (const p of pops) for (const c of controls) if (!hit && meets(box(p), box(c))) hit = { p, c };
         if (hit) {

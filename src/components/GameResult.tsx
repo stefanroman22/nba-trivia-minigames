@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import Confetti from 'react-confetti'
-import Button from './ui/Button'
+import { ScoreActions } from './ScorePanel'
 import AnimatedNumber from './motion/AnimatedNumber'
 import { resultIn } from '../motion/variants'
 
 interface GameResultProps {
   score: number,
   maxPoints: number,
-  /** Restarts and auto-launches the same game (no extra Play press). Omit to
-   *  show Close game alone (Wordle, Contexto: once per day, a replay would hit the daily lock). */
+  /** Restarts and auto-launches the same game (no extra Play press). Omit for
+   *  the daily games (once per day, a replay would hit the daily lock). */
   onPlayAgain?: () => void,
   /** Closes the game and returns to the generic no-game screen. */
   onClose: () => void,
@@ -75,10 +75,7 @@ function GameResult({ score, maxPoints, onPlayAgain, onClose, onReport }: GameRe
           </div>
         )}
         <p style={{ fontSize: 13.5, color: "var(--muted)", maxWidth: 300, lineHeight: 1.5 }}>{message}</p>
-        <div style={{ display: "flex", gap: 10, marginTop: 14, width: "100%" }}>
-          {onPlayAgain && <Button block autoFocus onClick={onPlayAgain}>Play again</Button>}
-          <Button block autoFocus={!onPlayAgain} variant="secondary" onClick={onClose}>Close game</Button>
-        </div>
+        <div style={{ marginTop: 14, width: "100%" }}><ScoreActions onPlayAgain={onPlayAgain} onClose={onClose} /></div>
         {onReport && <button type="button" className="report-link" onClick={onReport}>Report a problem</button>}
       </motion.div>
     </div>

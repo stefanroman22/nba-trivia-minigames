@@ -32,6 +32,7 @@ export default function MatchPitch({ game, titleId, soloInProgress }: { game?: G
           {refused
             ? <Button size="lg" onClick={() => open("login")}>Log in to play online</Button>
             : <Play1v1Button match={match} size="lg" />}
+          <Button size="lg" variant="secondary" href="/all-games">See all games</Button>
         </div>
         {/* The answer to a press here: why it can't start now. */}
         <AutoHeight>
