@@ -76,13 +76,14 @@
 .on-link::after { content: ""; position: absolute; inset: -12px -10px; }
 @media (hover: hover) { .on-link:hover { text-decoration: underline; } }
 .on-link:active { text-decoration: underline; }
-.on-foot { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.on-foot { display: flex; flex-direction: column; align-items: center; gap: 18px; padding-top: 4px; }
 .on-foot .om-room { margin: 0; }
 .on-code-copy {
   position: relative; display: inline-flex; align-items: center; gap: 7px; padding: 0; border: 0; background: none;
   color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; transition: color 0.2s ease;
 }
-.on-code-copy::after { content: ""; position: absolute; inset: -8px -10px; }
+/* 44px to touch: up to the button above it, and into the room above the way out. */
+.on-code-copy::after { content: ""; position: absolute; inset: -10px -10px -14px; }
 .on-code-copy strong { font-size: 15px; letter-spacing: 1px; color: var(--text); }
 .on-code-copy svg { width: 14px; height: 14px; }
 @media (hover: hover) { .on-code-copy:hover { color: var(--brand); } }
