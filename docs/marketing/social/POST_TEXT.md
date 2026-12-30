@@ -53,7 +53,10 @@ Reddit is posted by hand, one community at a time, after reading its rules on se
 4. At most one request: play, answer, or tell me. Not two.
 5. Cut every word that can go. Then read it aloud once.
 
-Never: "Thrilled to", "tag a friend", "elevate", "unleash", "seamless", "Excited to announce", "Hey guys", "Let's dive in", "game changer", "Did you know", "Not just X, but Y", "comment YES", rows of emoji, long dashes,
+What every text about the site says (owner, 2026-12-30): challenge a friend, play online, and that there are several games.
+Never that you can play alone, and never how many games there are.
+
+Never: "Thrilled to", "tag a friend", "elevate", "unleash", "seamless", "Excited to announce", "Hey guys", "Let's dive in", "game changer", "Did you know", "Not just X, but Y", "comment YES", "play alone", rows of emoji, long dashes,
 the number of games, player counts, a real opponent promised, or anything that sounds as if the NBA is behind it.
 
 ## Check

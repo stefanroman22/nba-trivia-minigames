@@ -35,6 +35,7 @@ TITLE_AIM, TITLE_LIMIT = (20, 80), 300
 BANNED = [
     "excited to announce", "thrilled to", "hey guys", "let's dive", "dive in", "game changer", "game-changer", "did you know",
     "comment yes", "tag a friend", "elevate", "unleash", "seamless", "official nba", "real opponent", "real players",
+    "play alone", "alone or", "play solo", "single player", "single-player",
 ]
 EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF]")
 NUMBERS = r"\d[\d,.]*|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen"
