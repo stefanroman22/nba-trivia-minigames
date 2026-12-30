@@ -73,8 +73,9 @@ export default function OnlineSetup() {
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div key={what} variants={swap} initial="hidden" animate="visible" exit="exit">
                   {what === "random" && <p className="on-note">Any game, on a random level.</p>}
+                  {/* The picker's Random game is the Random switch: the game stays unknown until the match is made. */}
                   {what === "game" && (
-                    <button type="button" className="on-game" onClick={() => open("gamePicker", { currentId: undefined, onPick: setGame })}>
+                    <button type="button" className="on-game" onClick={() => open("gamePicker", { currentId: undefined, onPick: setGame, onRandom: () => setWhat("random") })}>
                       <span className="on-game-thumb" style={{ backgroundImage: game.backgroundImage }} aria-hidden="true" />
                       <span className="on-game-name"><SwapText>{game.name}</SwapText></span>
                       <span className="on-game-change">Change</span>
