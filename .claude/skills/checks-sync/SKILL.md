@@ -1,6 +1,6 @@
 ---
 name: checks-sync
-description: Bring the release checks in step with the app - write checks for what is new on dev, take out checks of what was removed, update scripts/check-coverage/map.json - and merge it into dev without the owner once the guard, a second reader and CI agree. Use for the nightly run, when a release stopped because something new has no check (SRC-COVERAGE), or when Stefan asks "are the checks up to date?".
+description: Bring the release checks in step with the app - write checks for what is new on dev, take out checks of what was removed, update scripts/check-coverage/map.json - and merge it into dev without the owner once the guard, a second reader and CI agree. Use before every release, for the nightly run, when a release stopped because something new has no check (SRC-COVERAGE), or when Stefan asks "are the checks up to date?".
 ---
 
 # Checks in step with the app

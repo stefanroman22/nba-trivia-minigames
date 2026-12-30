@@ -15,8 +15,10 @@ Pre-flight:
   before triggering step 1, and keep the output for the report.
 - **What will run.** `git fetch origin main dev && node scripts/check-parallel/run.mjs plan --scope needed --live origin/main` on a
   checkout of `dev` prints it. No check runs on a push to `dev`, so nothing is known to pass before step 1.
-- **Do the checks match the app?** `node scripts/check-coverage/run.mjs --base origin/main` on that checkout (seconds). "Not covered": the
-  release would stop on it, so run the `checks-sync` skill first; it merges into `dev` by itself (owner, 2026-12-30), then go on.
+- **Bring the checks up to date first, every release** (owner, 2026-12-30: automatically, before the checks run). On that checkout:
+  `node scripts/check-coverage/run.mjs changed` and `node scripts/check-coverage/run.mjs --base origin/main`. Exit 3 and nothing "not covered": go on.
+  Otherwise run the `checks-sync` skill now; it merges into `dev` by itself. Then step 1, on the new `dev`. Only checks changed, so
+  the owner's OK on what he saw still stands. A part it could not cover: tell him in one line what is not checked, and go on if the comparison lets it.
 - **Legal version dates.** If the promotion carries a new terms/privacy version (`TERMS_VERSION` in
   `backend/users/consent.py` differs from production's), on the day the production frontend is promoted reset
   the dates in `src/configurations/legal.ts`: `updated` and `UPDATED_ISO` to that day and `version` (the same value as

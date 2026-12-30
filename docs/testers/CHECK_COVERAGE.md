@@ -7,9 +7,11 @@ The release checks are code. They do not know by themselves that a page was adde
 |---|---|---|
 | **The comparison** (`scripts/check-coverage/run.mjs`) | every release, in the lane "Small tests, and whether the checks match the app" | reads what the app has now and stops the release when a part has no check and no written gap |
 | **The small tests** (`scripts/check-parallel/small.mjs`) | the same lane | every `scripts/test-*.mjs`, the game server's tests and Django's. Found by looking: a new one joins by itself |
-| **The skill `checks-sync`** (Claude) | at night, or on request | reads what changed on `dev`, writes and removes checks, and merges that into `dev` by itself when the guard agrees |
+| **The skill `checks-sync`** (Claude) | before every release (first step of `promote-to-prod`), every night, or on request | reads what changed on `dev`, writes and removes checks, and merges that into `dev` by itself when the guard agrees |
 
-No AI changes a check during a release: a release that writes its own exam passes it.
+The update before a release is finished and merged before the checks start; from then on no AI changes a check to get that release through.
+A release started with the button on GitHub skips the update (no Claude runs there): the comparison still stops it when something new has no check.
+The nightly run keeps the update before a release short.
 
 ## What the comparison knows
 
