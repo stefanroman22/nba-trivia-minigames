@@ -277,7 +277,9 @@
 .om-friend.is-icon .om-friend-lbl > span { display: none; }
 
 .om-introline { font-size: 13px; color: var(--muted); }
-.om-queue-note { font-size: 12px; color: var(--muted); max-width: 300px; line-height: 1.45; }
+/* Takes no room while it is empty: the stage's gap is part of the note. */
+.om-queue { margin-top: -8px; }
+.om-queue-note { padding-top: 8px; font-size: 12px; color: var(--muted); max-width: 300px; line-height: 1.45; }
 
 /* ---- Result headline ---- */
 .om-headline { font-size: clamp(22px, 6vw, 30px); }

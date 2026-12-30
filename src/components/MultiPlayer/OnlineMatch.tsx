@@ -195,9 +195,15 @@ export default function OnlineMatch() {
     body = (
       <motion.div key="searching" {...swap} className="om-stage om-stage--compact">
         <CourtLoader label={self?.guest ? "Finding an opponent..." : "Finding an opponent near your rank..."} scale={0.8} />
-        {mp.queueInfo && mp.queueInfo.inQueue > 1 && (
-          <p className="om-queue-note">{`#${mp.queueInfo.position} in queue · the match widens the longer you wait`}</p>
-        )}
+        {/* Only a game the player picked: a random one stays unknown until the match. */}
+        {mp.game && !mp.random && <NextGame name={mp.game.name} level={mp.level} />}
+        <AutoHeight className="om-queue">
+          <AnimatePresence initial={false}>
+            {mp.queueInfo && mp.queueInfo.inQueue > 1 && (
+              <motion.p key="queue" className="om-queue-note" variants={fadeIn} initial="hidden" animate="visible" exit="exit">{`#${mp.queueInfo.position} in queue · the match widens the longer you wait`}</motion.p>
+            )}
+          </AnimatePresence>
+        </AutoHeight>
         <button className="om-btn om-btn--ghost" onClick={leaveMatch} style={{ marginTop: 6 }}>Cancel</button>
       </motion.div>
     );

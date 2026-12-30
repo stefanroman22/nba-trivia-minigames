@@ -227,7 +227,7 @@ interface LobbySnapshot {
 }
 
 type Action =
-  | { t: "FIND"; game: Game | null }
+  | { t: "FIND"; game: Game | null; level?: Difficulty; /** Drawn here, not picked. */ random?: boolean }
   | { t: "SEARCHING"; inQueue?: number; position?: number }
   | { t: "NO_OPPONENT" }
   | { t: "MATCH_FOUND"; code: number; role: "host" | "guest"; opponents: PlayerInfo[]; game: Game; level: Difficulty | null; random: boolean; roomType: RoomType; roomSize: number; series: LiveSeries | null; introUntil: number }
@@ -312,7 +312,7 @@ function patchStatus(
 function reducer(state: MpState, a: Action): MpState {
   switch (a.t) {
     case "FIND":
-      return { ...initial, phase: "searching", game: a.game, any: a.game === null };
+      return { ...initial, phase: "searching", game: a.game, any: a.game === null, level: a.level ?? null, random: a.random === true };
     case "SEARCHING": {
       const queueInfo = a.inQueue != null && a.position != null ? { inQueue: a.inQueue, position: a.position } : state.queueInfo;
       if (state.phase === "searching" && queueInfo === state.queueInfo) return state;
@@ -1122,7 +1122,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   const findMatch = useCallback(async (game: Game, level?: Difficulty) => {
     const id = ++actionSeq.current;
     searchLevel.current = level;
-    dispatch({ t: "FIND", game }); // instant: the button reads "Cancel" / searching straight away
+    dispatch({ t: "FIND", game, level }); // instant: the button reads "Cancel" / searching straight away
     const problem = (await readyOnline()) ?? (await identifyNow());
     if (actionSeq.current !== id) return; // cancelled while connecting
     if (problem) return dispatch({ t: "MATCH_ERROR", message: problem });
@@ -1142,7 +1142,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
       socket.emit("findMatch", { any: true });
     } else {
       const game = drawGame();
-      dispatch({ t: "FIND", game });
+      dispatch({ t: "FIND", game, random: true });
       socket.emit("findMatch", { game: serializeGame(game) });
     }
     searchSent.current = id;
