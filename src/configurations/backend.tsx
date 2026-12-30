@@ -8,6 +8,6 @@ export const PHOTO_CHECK_URL = process.env.VITE_PHOTO_CHECK_URL ?? "";
 // like /trivia/*. Falls back to local dev if the env var is missing.
 export const BACKEND_ORIGIN = (BACKEND_URL || "http://localhost:8000/api").replace(/\/api\/?$/, "");
 
-// Google sign-in: public by design. The test site has a client of its own (docs/TEST_SITE.md).
+// Google sign-in: public by design. The live site and the test site share this client (docs/TEST_SITE.md).
 export const GOOGLE_CLIENT_ID =
   process.env.VITE_GOOGLE_CLIENT_ID || "504454176332-ut7po2glf32fv3dajltgnb5aho65er7i.apps.googleusercontent.com";
