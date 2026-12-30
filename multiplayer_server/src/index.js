@@ -55,7 +55,7 @@ const guests = require("./guests");
 const standin = require("./standin");
 const series = require("./series");
 const friends = require("./friends");
-const { gameOf, hasLevels, cleanLevel, randomGame, randomLevel, roundMax } = require("./onlineGames");
+const { ONLINE_GAMES, gameOf, hasLevels, cleanLevel, randomGame, randomLevel, roundMax } = require("./onlineGames");
 
 // Which browser origins may use this server. Production must name them explicitly and
 // should never list localhost: that is what keeps a developer's local site off the
@@ -256,8 +256,36 @@ function makeRoom(code, gameId, game, members, type = "match", size = 2) {
     randomFor: [],                           // the uids this game was drawn for (they asked for a random one)
     series: null,                            // series.js state while (and after) a series is played
     seriesTimer: null,                       // the next game of the series
+    open: false,                             // friend room: seats for as many as what it plays allows (no size picked)
+    next: NO_PLAN,                           // friend room: what the host has it play (cleanPlan)
+    played: [],                              // friend room: who was dealt the last round (the others joined after it)
+    recent: [],                              // friend room: its last games, so a random one is another
     credited: new Set(),                     // uids already credited for this round (dealRound renews it)
   };
+}
+
+/** What a friend room plays: a random game, a series, or (neither) the game it names on `level` (null: a random one). */
+const NO_PLAN = { any: false, series: null, level: null };
+function cleanPlan({ any, level, series: run } = {}) {
+  const wanted = cleanSeries(run);
+  return { any: any === true && !wanted, series: wanted, level: cleanLevel(level) };
+}
+/** How many can play it: a random game or a series draws only games that seat everyone. */
+const castOf = (room) => (room.next.any || room.next.series ? turnGames.roomConfigFor(null) : turnGames.roomConfigFor(room.gameId));
+/** The room's size after what it plays changed, never below who is seated. */
+function fitRoom(room) {
+  const { min, max } = castOf(room);
+  return Math.min(max, Math.max(min, room.members.length, room.open ? max : room.capacity));
+}
+/** The online games that seat everyone in the room. */
+const fitting = (room) => ONLINE_GAMES.filter((g) => turnGames.roomConfigFor(g.id).max >= room.members.length);
+/** In the room, but not in the round its results show: they came in after it and see the lobby until the next one. */
+const newcomersOf = (room) => (room.type === "friend" && room.phase === "results" ? room.members.filter((m) => !room.played.includes(m)) : []);
+function tellNewcomers(room) {
+  const fresh = newcomersOf(room);
+  if (fresh.length === 0) return;
+  const snap = lobbySnapshot(room);
+  fresh.forEach((m) => toUid(m, "friendLobbyUpdate", snap));
 }
 
 /** A friend room's player count within its game's bounds, never below who is already seated. */
@@ -474,7 +502,9 @@ function rankRoom(room) {
   // Time only separates players who scored: at 0 nobody achieved anything, and ranking by time made
   // whoever gave up first the winner of a 0-0 (Wordle: both out of guesses). Every 0 ties.
   const timeKey = (e) => (e.score <= 0 ? 0 : room.times[e.uid] == null ? Infinity : room.times[e.uid]);
+  const late = newcomersOf(room);
   const ranked = room.members
+    .filter((m) => !late.includes(m))
     .map((uid) => ({ uid, score: room.scores[uid] ?? 0, elapsedMs: room.times[uid] ?? null }))
     .sort((a, b) => b.score - a.score || timeKey(a) - timeKey(b));
   const best = ranked[0];
@@ -573,7 +603,8 @@ function settleMatch(room) {
 function seriesView(room, uid) {
   if (!room.series) return null;
   const between = room.phase === "results" && !room.series.done;
-  return series.viewFor(room.series, uid, othersOf(room, uid)[0], between ? Math.max(0, room.series.nextAt - Date.now()) : null);
+  return series.viewFor(room.series, uid, othersOf(room, uid), between ? Math.max(0, room.series.nextAt - Date.now()) : null,
+    (id) => ({ id: publicIdOf(id, uid), username: nameOf(id) }));
 }
 
 /** Deal the series' current game. */
@@ -648,6 +679,13 @@ function destroyRoom(room, reason) {
   console.log(`Room ${room.code} destroyed (${reason})`);
 }
 
+/** Stop the series, wherever it is. */
+function endSeries(room) {
+  if (room.seriesTimer) clearTimeout(room.seriesTimer);
+  room.seriesTimer = null;
+  room.series = null;
+}
+
 /** Everyone back to the lobby: the room lives on with its code and seats, the round is dropped
  *  (a friend room credits nothing). `exceptUid` gets the snapshot but not the message. */
 function backToLobby(room, message, exceptUid = null) {
@@ -657,9 +695,14 @@ function backToLobby(room, message, exceptUid = null) {
   room.gameData = null;
   room.dealGen = (room.dealGen || 0) + 1; // invalidates any deal still loading
   clearProposal(room);
+  closeLevelPick(room);
+  endSeries(room);
   room.scores = Object.fromEntries(room.members.map((m) => [m, null]));
   room.times = Object.fromEntries(room.members.map((m) => [m, null]));
   room.phase = "lobby";
+  // Someone joined after a game that is too small for everyone: a random one that isn't.
+  if (room.members.length > castOf(room).max) room.next = { ...NO_PLAN, any: true };
+  room.capacity = fitRoom(room);
   armLobbyTimer(room);
   const snap = lobbySnapshot(room);
   room.members.forEach((m) => {
@@ -681,7 +724,9 @@ function restartRound(room, gameObj, why, { notice = null, pickBy = null } = {})
   room.restartedAt = Date.now();
   room.gameId = gameObj.id;
   room.game = gameObj;
+  const late = newcomersOf(room);
   room.phase = "intro";
+  noteRound(room);
   closeLevelPick(room);
   if (pickBy && hasLevels(room.gameId)) {
     clearRound(room);
@@ -691,7 +736,9 @@ function restartRound(room, gameObj, why, { notice = null, pickBy = null } = {})
       timer: setTimeout(() => { closeLevelPick(room); dealRound(room); }, LEVEL_PICK_MS),
     };
   }
-  room.members.forEach((u, i) => toUid(u, "matchRestart", {
+  // Who came in after the last round meets the others first.
+  late.forEach((u) => toUid(u, "matchFound", friendMatchFor(room, u)));
+  room.members.forEach((u, i) => !late.includes(u) && toUid(u, "matchRestart", {
     game: gameObj, level: levelOfRoom(room), levelPick: pickView(room, u), random: room.randomFor.includes(u), series: seriesView(room, u), ...(notice && i > 0 ? { message: notice } : {}),
   }));
   if (!room.pick) dealRound(room);
@@ -750,7 +797,9 @@ function removeMember(room, uid, why) {
     return;
   }
   clearProposal(room);
-  room.members.forEach((m) => toUid(m, "memberLeft", { id: shownId.get(m) ?? null, username: name, message: `${name} left the match.` }));
+  const late = newcomersOf(room);
+  tellNewcomers(room);
+  room.members.filter((m) => !late.includes(m)).forEach((m) => toUid(m, "memberLeft", { id: shownId.get(m) ?? null, username: name, message: `${name} left the match.` }));
   // Their missing score no longer holds up the settle (only a round being played: not one still loading).
   const live = room.phase === "playing" || room.phase === "waiting";
   if (live && room.members.every((m) => room.scores[m] != null)) settleMatch(room);
@@ -763,9 +812,11 @@ function clearProposal(room) {
 
 /** Public view of a friend lobby, broadcast on every membership/game change. */
 function lobbySnapshot(room) {
-  const { min, max } = turnGames.roomConfigFor(room.gameId);
+  const { min, max } = castOf(room);
   return {
     code: room.code,
+    open: room.open,
+    next: room.next,
     game: room.game,
     capacity: room.capacity,
     min,                                     // the game's player bounds, for the host's size stepper
@@ -800,6 +851,8 @@ function snapshotFor(room, uid) {
   if (phase === "playing" || phase === "waiting") {
     phase = room.scores[uid] != null ? "waiting" : "playing";
   }
+  const late = newcomersOf(room).includes(uid);
+  if (late) phase = "lobby";
   const standings = phase === "results" ? standingsFor(room, uid) : null;
   return {
     code: room.code,
@@ -824,7 +877,7 @@ function snapshotFor(room, uid) {
     yourScore: room.scores[uid],
     opponentScore: room.scores[opps[0]],
     standings,
-    lobby: room.phase === "lobby" ? lobbySnapshot(room) : null,
+    lobby: phase === "lobby" ? lobbySnapshot(room) : null,
     proposal,
   };
 }
@@ -1107,29 +1160,66 @@ function armLobbyTimer(room) {
   }, LOBBY_TTL_MS);
 }
 
+/** Who plays the round that starts now, and which game it is. */
+function noteRound(room) {
+  room.played = [...room.members];
+  room.recent = [...room.recent, room.gameId].slice(-6);
+}
+
+/** Set the room up for what its host chose: the series and its first game, a random game, or the one it names. */
+function drawNext(room) {
+  const { any, series: run, level } = room.next;
+  endSeries(room);
+  room.randomFor = any ? [...room.members] : [];
+  if (run) {
+    room.series = series.createSeries({ ...run, from: fitting(room) });
+    const first = room.series.plan[0];
+    room.level = first.level ?? randomLevel();
+    return cleanGame(gameOf(first.id));
+  }
+  room.level = level ?? randomLevel();
+  return any ? cleanGame(randomGame({ avoid: room.recent, from: fitting(room) })) : room.game;
+}
+
+/** A friend room's match as `uid` meets it. */
+function friendMatchFor(room, uid) {
+  const opps = othersOf(room, uid);
+  return {
+    code: room.code,
+    role: uid === room.members[0] ? "host" : "guest",
+    roomType: "friend",
+    roomSize: room.members.length,
+    you: publicUser(players.get(uid)?.user, uid),
+    opponent: publicUser(players.get(opps[0])?.user, uid),           // legacy 1v1 shape
+    opponents: opps.map((m) => publicUser(players.get(m)?.user, uid)),
+    game: room.game, level: levelOfRoom(room), random: room.randomFor.includes(uid), series: seriesView(room, uid),
+  };
+}
+
 /** The host started the room — flip it into a live match (same flow as matchmaking). */
 function startFriendMatch(room) {
   if (room.lobbyTimer) {
     clearTimeout(room.lobbyTimer);
     room.lobbyTimer = null;
   }
+  room.game = drawNext(room);
+  room.gameId = room.game.id;
   room.phase = "intro";
-  room.level = randomLevel(); // nobody picks one in a private room
-  room.members.forEach((uid) => {
-    const opps = othersOf(room, uid);
-    toUid(uid, "matchFound", {
-      code: room.code,
-      role: uid === room.members[0] ? "host" : "guest",
-      roomType: "friend",
-      roomSize: room.members.length,
-      you: publicUser(players.get(uid)?.user, uid),
-      opponent: publicUser(players.get(opps[0])?.user, uid),           // legacy 1v1 shape
-      opponents: opps.map((m) => publicUser(players.get(m)?.user, uid)),
-      game: room.game, level: levelOfRoom(room),
-    });
-  });
+  noteRound(room);
+  room.members.forEach((uid) => toUid(uid, "matchFound", friendMatchFor(room, uid)));
   console.log(`Friend match ${room.code}: ${room.members.length} players (${room.gameId})`);
   dealRound(room);
+}
+
+/** Why this room can't play what its host asked for right now, or null. */
+function planProblem(room) {
+  const { min, max } = castOf(room);
+  const seated = room.members.length;
+  if (seated < min) return `Need at least ${min} players to start.`;
+  if (seated > max) return `${room.game.name} is for ${max} players; ${seated} are seated.`;
+  // A page from before series would show one wrong, or not at all.
+  if ((room.next.any || room.next.series) && !room.members.every((m) => players.get(m)?.caps)) return "A player's page is out of date. Ask everyone to reload it.";
+  return null;
 }
 
 // =========================
@@ -1144,7 +1234,7 @@ io.on("connection", (socket) => {
   //    flushes what it buffered while offline (a final score, a turn) BEFORE our identify, and
   //    the server would drop them as anonymous. A socket that never identifies: the hold times out.
   // What this server can do beyond the first version, for a site that may be newer or older than it is.
-  socket.emit("relayInfo", { features: ["anyGame", "level", "series", "challenge"] });
+  socket.emit("relayInfo", { features: ["anyGame", "level", "series", "challenge", "rooms"] });
   const eventWindows = new Map();
   let held = [];
   let identSettled = false;
@@ -1284,6 +1374,7 @@ io.on("connection", (socket) => {
         const snap = lobbySnapshot(lobby);
         lobby.members.forEach((m) => toUid(m, "friendLobbyUpdate", snap));
       } else if (lobby && prev.user.username !== user.username) {
+        tellNewcomers(lobby);
         othersOf(lobby, uid).forEach((m) => toUid(m, "opponentRenamed", { id: publicIdOf(uid, m), username: user.username }));
       }
       return;
@@ -1455,7 +1546,7 @@ io.on("connection", (socket) => {
   });
 
   // --- Friend rooms (private share-code lobbies for 2-4 players; the host starts the game) ---
-  socket.on("createFriendRoom", async ({ game: sent, size } = {}) => {
+  socket.on("createFriendRoom", async ({ game: sent, size, open, ...plan } = {}) => {
     const uid = await verifiedUid();
     if (!uid) {
       socket.emit("friendError", { message: "You need to be signed in to create a room." });
@@ -1478,6 +1569,9 @@ io.on("connection", (socket) => {
       return;
     }
     const room = makeRoom(code, game.id, game, [uid], "friend", size);
+    room.next = cleanPlan(plan);
+    room.open = open === true;
+    room.capacity = fitRoom(room);
     rooms.set(code, room);
     dropChallenges(uid);
     const p = players.get(uid);
@@ -1510,11 +1604,13 @@ io.on("connection", (socket) => {
       });
       return;
     }
-    if (room.phase !== "lobby") {
+    // Between two games there is room for more; a series is played by who started it.
+    const between = room.phase === "results" && !(room.series && !room.series.done);
+    if (room.phase !== "lobby" && !between) {
       socket.emit("friendJoinError", { message: "That match has already started." });
       return;
     }
-    if (room.members.length >= room.capacity) {
+    if (room.members.length >= (between && room.open ? turnGames.roomConfigFor(null).max : room.capacity)) {
       socket.emit("friendJoinError", { message: "That room is already full." });
       return;
     }
@@ -1527,32 +1623,37 @@ io.on("connection", (socket) => {
     const p = players.get(uid);
     if (p) p.roomCode = room.code;
     socket.join(room.code);
-    armLobbyTimer(room); // joining is activity — give the lobby a fresh TTL
+    if (!between) armLobbyTimer(room); // joining is activity — give the lobby a fresh TTL
     console.log(`Friend room ${room.code}: ${room.members.length}/${room.capacity} joined`);
     // A full room waits for the host to start it (startRoomNow); nothing starts by itself.
     const snap = lobbySnapshot(room);
     socket.emit("friendRoomJoined", snap);
-    othersOf(room, uid).forEach((m) => toUid(m, "friendLobbyUpdate", snap));
+    const late = newcomersOf(room);
+    othersOf(room, uid).forEach((m) => (between && !late.includes(m)
+      ? toUid(m, "memberJoined", { player: publicUser(players.get(uid)?.user, m), message: `${nameOf(uid)} joined the room.` })
+      : toUid(m, "friendLobbyUpdate", snap)));
   });
 
-  // Host-only: swap which game the room will play (lobby phase only).
-  socket.on("changeFriendGame", ({ code, game: sent } = {}) => {
+  // Host-only: what the room will play (lobby phase only): a game, a random one (`any`) or a series.
+  socket.on("changeFriendGame", ({ code, game: sent, ...asked } = {}) => {
     const room = rooms.get(Number(code));
     const uid = uidOf(socket);
-    const game = cleanGame(sent);
+    const plan = cleanPlan(asked);
+    const game = plan.any || plan.series ? room?.game : cleanGame(sent);
     if (!room?.members.includes(uid)) return roomGone(uid, code);
     if (room.type !== "friend" || room.phase !== "lobby") return;
     if (!uid || room.members[0] !== uid || !game) return;
     // A game with a smaller cast than the seated players would strand someone: refuse it.
-    const { max } = turnGames.roomConfigFor(game.id);
+    const { max } = castOf({ gameId: game.id, next: plan });
     if (room.members.length > max) {
       socket.emit("friendError", { message: `${game.name} is for ${max} players; ${room.members.length} are seated.` });
       return;
     }
     room.gameId = game.id;
     room.game = game;
+    room.next = plan;
     // The size follows the new game's bounds, never shrinking below who is already seated.
-    room.capacity = clampRoomSize(game.id, room.capacity, room.members.length);
+    room.capacity = fitRoom(room);
     const snap = lobbySnapshot(room);
     room.members.forEach((m) => toUid(m, "friendLobbyUpdate", snap));
     console.log(`Friend room ${room.code} game -> ${game.id}`);
@@ -1566,7 +1667,8 @@ io.on("connection", (socket) => {
     if (!room?.members.includes(uid)) return roomGone(uid, code);
     if (room.type !== "friend" || room.phase !== "lobby") return;
     if (!uid || room.members[0] !== uid) return;
-    room.capacity = clampRoomSize(room.gameId, size, room.members.length);
+    room.open = false;
+    room.capacity = clampRoomSize(room.next.any || room.next.series ? null : room.gameId, size, room.members.length);
     const snap = lobbySnapshot(room);
     room.members.forEach((m) => toUid(m, "friendLobbyUpdate", snap));
   });
@@ -1583,14 +1685,9 @@ io.on("connection", (socket) => {
       socket.emit("friendError", { message: "Wait a moment before starting another game." });
       return;
     }
-    const { min, max } = turnGames.roomConfigFor(room.gameId);
-    if (room.members.length < min) {
-      socket.emit("friendError", { message: `Need at least ${min} players to start.` });
-      return;
-    }
-    // Backstop: never start a game with more seated players than it supports.
-    if (room.members.length > max) {
-      socket.emit("friendError", { message: `${room.game.name} is for ${max} players; ${room.members.length} are seated.` });
+    const problem = planProblem(room);
+    if (problem) {
+      socket.emit("friendError", { message: problem });
       return;
     }
     if (!room.members.every((m) => socketIdOf(m))) {
@@ -1616,7 +1713,9 @@ io.on("connection", (socket) => {
   // for everyone at once (no handshake). Mid-round, the live round is simply dropped: nothing is
   // scored (friend rooms credit nothing anyway), and dealRound's new generation, cleared turn timer
   // and reset scores keep anything from it (a loading deal, a turn timer, a late score) out.
-  socket.on("restartRoom", ({ code, game: sent } = {}) => {
+  // `any` and `series`: a random game or a series next; `game` alone: that game, its level picked by the host while the
+  // players' cards show (LEVEL_PICK_MS); nothing: the same game again, on the level it had.
+  socket.on("restartRoom", ({ code, game: sent, ...asked } = {}) => {
     const room = rooms.get(Number(code));
     const uid = uidOf(socket);
     if (!room?.members.includes(uid)) return roomGone(uid, code);
@@ -1626,12 +1725,18 @@ io.on("connection", (socket) => {
       socket.emit("friendError", { message: "Wait a moment before starting another game." });
       return;
     }
-    const gameObj = sent ? cleanGame(sent) : room.game;
+    const plan = cleanPlan(asked);
+    const drawn = plan.any || Boolean(plan.series);
+    let gameObj = sent && !drawn ? cleanGame(sent) : room.game;
     if (!gameObj) {
       socket.emit("friendError", { message: "That game can't be played online." });
       return;
     }
-    const { min, max } = turnGames.roomConfigFor(gameObj.id);
+    const { min, max } = castOf({ gameId: gameObj.id, next: plan });
+    if (drawn && planProblem({ ...room, next: plan })) {
+      socket.emit("friendError", { message: planProblem({ ...room, next: plan }) });
+      return;
+    }
     if (room.members.length < min) {
       socket.emit("friendError", { message: `${gameObj.name} needs at least ${min} players; ${room.members.length} are seated.` });
       return;
@@ -1640,15 +1745,19 @@ io.on("connection", (socket) => {
       socket.emit("friendError", { message: `${gameObj.name} is for ${max} players; ${room.members.length} are seated.` });
       return;
     }
+    const midRound = room.phase !== "results";
+    const sameGame = !drawn && gameObj.id === room.gameId;
+    room.next = !drawn && !sent ? { ...NO_PLAN, level: levelOfRoom(room) } : plan;
+    room.game = gameObj;
+    gameObj = drawNext(room);
     // The size follows the new game's bounds (as changeFriendGame does), so the lobby this room
     // returns to never holds more seats than its game can start with.
-    room.capacity = clampRoomSize(gameObj.id, room.capacity, room.members.length);
-    const midRound = room.phase !== "results";
+    room.gameId = gameObj.id;
+    room.capacity = fitRoom(room);
     if (midRound) room.switchedAt = Date.now();
     const notice = !midRound ? null
-      : gameObj.id === room.gameId ? "The host restarted the game." : `The host switched to ${gameObj.name}.`;
-    room.level = randomLevel();
-    restartRound(room, gameObj, midRound ? "host, mid-round" : "host", { notice });
+      : sameGame ? "The host restarted the game." : plan.series ? "The host started a series." : `The host switched to ${gameObj.name}.`;
+    restartRound(room, gameObj, midRound ? "host, mid-round" : "host", { notice, pickBy: sent && !drawn && !plan.level && players.get(uid)?.caps ? uid : null });
   });
 
   // --- Turn-based game actions (tictactoe / imposter) ---
@@ -1773,6 +1882,7 @@ io.on("connection", (socket) => {
     if (!room?.members.includes(uid)) return roomGone(uid, code);
     if (room.pick?.by === uid && cleanLevel(level)) {
       room.level = level;
+      if (room.type === "friend") room.next = { ...room.next, level };
       room.members.forEach((m) => toUid(m, "levelChanged", { level }));
     } else {
       socket.emit("levelChanged", { level: levelOfRoom(room) }); // too late: this is what is dealt

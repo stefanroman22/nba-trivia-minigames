@@ -647,8 +647,10 @@ answers reveal — Rule 7.2) → `score` (`<ScorePanel>` with `onPlayAgain` and 
 puts its result at the top renders `ScoreLine` in `Status` and `ScoreActions` in the score slot.
 `EndSequence`, `ScorePanel` and `Spinner` are shell-owned; never restyle them.
 
-**The buttons are the same after every game, alone or online** (owner, 2026-12-30): two big ones, Play again and Change game
-(`.om-actions`), and under them a row of small ones (`.om-pills`): Share (online: See answers), Play series, Close game. Both rows
+**After an online game** (owner, 2026-12-30, later the same day): Play again alone, the rest behind More options (MP-22).
+
+**The buttons are the same after every solo game** (owner, 2026-12-30): two big ones, Play again and Change game
+(`.om-actions`), and under them a row of small ones (`.om-pills`): Share, Play series, Close game. Both rows
 fit on one line from 320 px up. `ScoreActions` draws them; what differs comes from `RunEndContext`, and a game passes nothing for it:
 - the random page: Random again instead of Play again;
 - a daily game (Wordle, LeContexto): Next game, which starts one game without a daily limit (`NEXT_GAME_ID` in

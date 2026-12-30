@@ -36,6 +36,7 @@ import { askLeaveRoom } from "../utils/roomLeave";
 import { isAccessTokenExpired } from "../utils/session";
 import { NOT_ONLINE } from "../utils/roomSizes";
 import { ENDED_TEXT, NO_CHALLENGES, ONLINE_PATH, liveChallenge, type Challenges, type ChallengeWhat, type SentChallenge, type SeriesWant, type WireChallenge } from "../utils/challenge";
+import type { RoomPlan } from "../utils/roomPlan";
 import type { ProposalDetails, SeriesLength, SeriesLevel, SeriesView } from "../utils/seriesView";
 import type { Difficulty, Game, GameData, PlayerInfo } from "../types/types";
 import type { AnswerReview } from "../types/review";
@@ -137,6 +138,8 @@ export interface FriendLobby {
   max: number;
   hostUid: string;
   members: LobbyMember[];
+  /** What it plays next; not sent by a relay from before rooms could play a random game or a series. */
+  next?: RoomPlan;
 }
 
 /** One row of the final scoreboard (any room size), best score first. */
@@ -209,6 +212,8 @@ interface LobbySnapshot {
   max: number;
   hostUid: string;
   members: LobbyMember[];
+  /** Not sent by a relay from before rooms could play a random game or a series. */
+  next?: RoomPlan;
 }
 
 type Action =
@@ -239,6 +244,7 @@ type Action =
   | { t: "OPP_LEFT"; message: string }
   | { t: "ROOM_LEFT"; message: string }
   | { t: "MATCH_STOPPED"; message: string }
+  | { t: "MEMBER_JOINED"; player: PlayerInfo; message: string }
   | { t: "MEMBER_LEFT"; id?: string | null; username?: string; message: string }
   | { t: "PROPOSAL"; proposal: Proposal }
   | { t: "PROPOSAL_PROGRESS"; username?: string }
@@ -364,7 +370,7 @@ function reducer(state: MpState, a: Action): MpState {
       return {
         ...initial, phase: "lobby", code: l.code, game: l.game,
         roomType: "friend", roomSize: l.members.length,
-        lobby: { code: l.code, game: l.game, capacity: l.capacity, min: l.min, max: l.max, hostUid: l.hostUid, members: l.members },
+        lobby: { code: l.code, game: l.game, capacity: l.capacity, min: l.min, max: l.max, hostUid: l.hostUid, members: l.members, next: l.next },
         // An error (a refused start, a game too big for the room) is about the lobby as it was.
         notice: state.stopped ? { kind: "info", text: state.stopped }
           : state.notice?.kind === "points" || state.notice?.kind === "error" ? null : state.notice,
@@ -376,6 +382,14 @@ function reducer(state: MpState, a: Action): MpState {
       // The host ended the match (or too few players remain): a FRIEND_LOBBY follows and shows this as its notice.
       // Shown here too, it would open under the match screen for the moment that is left of it (MP-18).
       return { ...state, stopped: a.message };
+    case "MEMBER_JOINED": {
+      // Someone came in while the result is up: they play from the next game on.
+      const opponents = [...state.opponents.filter((o) => playerKey(o) !== playerKey(a.player)), a.player];
+      return {
+        ...state, opponents, roomSize: opponents.length + 1, notice: { kind: "info", text: a.message },
+        oppStatus: { ...state.oppStatus, [playerKey(a.player)]: { online: true, done: false, progress: null } },
+      };
+    }
     case "MEMBER_LEFT": {
       // A guest left mid-round; the rest of us keep playing.
       const key = a.id || a.username;
@@ -553,17 +567,21 @@ interface MultiplayerContextValue {
   /** The game server knows levels, random games and series (one from before them does not). */
   canSeries: boolean;
   cancelFind: () => void;
-  createFriendRoom: (game: Game, size: number) => void;
+  /** The game server's private rooms can play a random game or a series, and take friends between two games. */
+  canRoom: boolean;
+  /** With a `plan` the room has a seat for everyone its game allows (no size to pick). */
+  createFriendRoom: (game: Game, size: number, plan?: RoomPlan) => void;
   joinFriendRoom: (code: string) => void;
-  changeFriendGame: (game: Game) => void;
+  /** Host (lobby): what the room plays; `plan` for a random game, a series or the game's level. */
+  changeFriendGame: (game: Game, plan?: RoomPlan) => void;
   /** Host (lobby): how many players the room is for. */
   setRoomSize: (size: number) => void;
   /** Host (lobby): start the match for everyone seated. */
   startRoom: () => void;
   /** Host (in a match): end it and return the room to its lobby. */
   stopMatch: () => void;
-  /** Host (mid-match or results): play again, or switch to `game`, for everyone at once. */
-  restartRoom: (game?: Game) => void;
+  /** Host (mid-match or results): play again, or switch to `game` or `plan`, for everyone at once. */
+  restartRoom: (game?: Game, plan?: RoomPlan) => void;
   resetFriendJoinError: () => void;
   /** review: the round's answer snapshot (the renderer's onGameEnd opts), kept client-side for See answers. */
   submitScore: (score: number, elapsedMs?: number, review?: AnswerReview) => void;
@@ -584,6 +602,15 @@ interface MultiplayerContextValue {
 
 /** What this version can show, told to the relay: it never sends a series to a page that can't. */
 const CAPS = ["series", "challenge"];
+/** Online games started from these pages are played on them, whatever the game (Stefan, 2026-12-30). */
+const PLAY_PAGES = ["/online", "/random-game"];
+/** Where a search, room or match that starts on `path` is played: that page; null for the page of whatever game it is
+ *  (started on a game's page, or a search for one certain game); from anywhere else, Play online. A random game or a
+ *  series asked for on a game's page moves to Play online too: it never lands on the page of the game it drew. */
+function playPage(path: string, searchesGame: boolean): string | null {
+  if (PLAY_PAGES.includes(path)) return path;
+  return searchesGame || games.some((g) => g.urlPath === path) ? null : "/online";
+}
 /** How close together a refused invite and the resumed room must be to belong together. */
 const INVITE_CLASH_MS = 4000;
 
@@ -926,6 +953,9 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
         dispatch({ t: "FRIEND_CANCELLED", message: d?.message || "The room was closed." }),
       matchStopped: (d: { message?: string } = {}) =>
         dispatch({ t: "MATCH_STOPPED", message: d?.message || "The match ended." }),
+      memberJoined: (d: { player?: PlayerInfo; message?: string } = {}) => {
+        if (d.player) dispatch({ t: "MEMBER_JOINED", player: photo(d.player), message: d.message || "A player joined the room." });
+      },
       memberLeft: (d: { id?: string | null; username?: string; message?: string } = {}) =>
         dispatch({ t: "MEMBER_LEFT", id: d?.id, username: d?.username, message: d?.message || "A player left the match." }),
       friendError: (d: { message: string }) =>
@@ -1143,13 +1173,13 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
     socket.timeout(6000).emit("friendsOnline", {}, (err: Error | null, d: { online: string[]; busy: string[] } | null) => resolve(err ? null : d));
   }), []);
 
-  const createFriendRoom = useCallback(async (game: Game, size: number) => {
+  const createFriendRoom = useCallback(async (game: Game, size: number, plan?: RoomPlan) => {
     const id = ++actionSeq.current;
     dispatch({ t: "FRIEND_CREATE" }); // instant "Creating…"
     const problem = (await readyOnline()) ?? (await identifyNow());
     if (actionSeq.current !== id) return; // left the friend flow meanwhile
     if (problem) return dispatch({ t: "FRIEND_ERROR", message: problem });
-    socket.emit("createFriendRoom", { game: serializeGame(game), size });
+    socket.emit("createFriendRoom", { game: serializeGame(game), size, ...(plan && { ...plan, open: true }) });
   }, [readyOnline, identifyNow]);
 
   const joinFriendRoom = useCallback(async (code: string) => {
@@ -1179,14 +1209,14 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
     return problem;
   }, [identifyGuest]);
 
-  const changeFriendGame = useCallback((game: Game) => {
-    socket.emit("changeFriendGame", { code: codeRef.current, game: serializeGame(game) });
+  const changeFriendGame = useCallback((game: Game, plan?: RoomPlan) => {
+    socket.emit("changeFriendGame", { code: codeRef.current, game: serializeGame(game), ...plan });
   }, []);
   const setRoomSize = useCallback((size: number) => socket.emit("setRoomSize", { code: codeRef.current, size }), []);
   const startRoom = useCallback(() => socket.emit("startRoomNow", { code: codeRef.current }), []);
   const stopMatch = useCallback(() => socket.emit("stopMatch", { code: codeRef.current }), []);
-  const restartRoom = useCallback((game?: Game) =>
-    socket.emit("restartRoom", { code: codeRef.current, game: game ? serializeGame(game) : undefined }), []);
+  const restartRoom = useCallback((game?: Game, plan?: RoomPlan) =>
+    socket.emit("restartRoom", { code: codeRef.current, game: game ? serializeGame(game) : undefined, ...plan }), []);
 
   const resetFriendJoinError = useCallback(() => dispatch({ t: "FRIEND_JOIN_RESET" }), []);
   const cancelFind = useCallback(() => { actionSeq.current++; socket.emit("cancelFind"); dispatch({ t: "RESET" }); }, []);
@@ -1232,32 +1262,37 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   //      a search or a match that is over simply leaves; a live room or match asks first, and only "Stay"
   //      returns to the game. ----
   const roomPageRef = useRef<{ room: string; path: string } | null>(null);
+  // The page this search, room or match is played on when that is not its game's own page (see playPage).
+  const stayRef = useRef<string | null>(null);
   const askingLeaveRef = useRef(false);
   // The game whose match is starting on another page: MatchVeil covers the way there.
   const [movingTo, setMovingTo] = useState<Game | null>(null);
   useEffect(() => {
-    if (mp.phase === "idle" || !mp.game?.urlPath) { roomPageRef.current = null; setMovingTo(null); return; }
+    if (mp.phase === "idle") { roomPageRef.current = null; stayRef.current = null; setMovingTo(null); return; }
+    if (roomPageRef.current === null) stayRef.current = playPage(pathname, mp.phase === "searching" && mp.game !== null);
+    if (!stayRef.current && (mp.random || mp.series || (mp.phase === "searching" && mp.any))) stayRef.current = "/online";
+    const target = stayRef.current ?? mp.game?.urlPath;
+    if (!target) return;
     if (askingLeaveRef.current) return; // the leave question is open: its answer decides
-    const target = mp.game.urlPath;
     const room = `${mp.code ?? ""}|${target}`;
     const prev = roomPageRef.current;
     roomPageRef.current = { room, path: pathname };
     if (pathname === target) { setMovingTo(null); return; }
-    // Same room, same game, and the player was on its page a moment ago: they left it themselves.
+    const go = () => navigate(target, stayRef.current || !mpRef.current.game ? undefined : { state: { id: mpRef.current.game.id } });
+    // Same room, same page, and the player was on it a moment ago: they left it themselves.
     const leftByPlayer = prev !== null && prev.room === room && prev.path === target;
     if (!leftByPlayer) {
       setMovingTo(mp.phase === "searching" || mp.phase === "lobby" ? null : mp.game);
-      navigate(target, { state: { id: mp.game.id } });
+      go();
       return;
     }
     askingLeaveRef.current = true;
     void askLeaveRoom(mpRef.current, selfRef.current).then((ok) => {
       askingLeaveRef.current = false;
       if (ok) { leaveMatch(); return; }
-      const now = mpRef.current;
-      if (now.phase !== "idle" && now.game?.urlPath) navigate(now.game.urlPath, { state: { id: now.game.id } });
+      if (mpRef.current.phase !== "idle") go();
     });
-  }, [mp.code, mp.phase, mp.game, pathname, navigate, leaveMatch]);
+  }, [mp.code, mp.phase, mp.game, mp.random, mp.series, mp.any, pathname, navigate, leaveMatch]);
 
   // ---- An invite link opened while seated elsewhere: the relay refuses it and hands the old room or match back
   //      (resumeMatch, in either order). Ask which of the two it is. ----
@@ -1274,12 +1309,13 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   }, [mp, leaveMatch, joinFriendRoom]);
 
   const canSeries = features.includes("series");
+  const canRoom = features.includes("rooms");
   const value = useMemo<MultiplayerContextValue>(() => ({
-    mp, self, movingTo, guest, setGuestName, guestNameProblem, guestRefused, findAnyMatch, findSeries, challenges, sendChallenge, cancelChallenge, answerChallenge, clearChallengeNote, friendsOnline, canSeries, proposeRandom, setLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame,
+    mp, self, movingTo, guest, setGuestName, guestNameProblem, guestRefused, findAnyMatch, findSeries, challenges, sendChallenge, cancelChallenge, answerChallenge, clearChallengeNote, friendsOnline, canSeries, canRoom, proposeRandom, setLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame,
     setRoomSize, startRoom, stopMatch, restartRoom,
     resetFriendJoinError, submitScore, sendTurnAction, proposeAgain, proposeSwitch,
     respondProposal, cancelProposal, leaveMatch, reportProgress, clearNotice,
-  }), [mp, self, movingTo, guest, setGuestName, guestNameProblem, guestRefused, findAnyMatch, findSeries, challenges, sendChallenge, cancelChallenge, answerChallenge, clearChallengeNote, friendsOnline, canSeries, proposeRandom, setLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame, setRoomSize, startRoom, stopMatch, restartRoom, resetFriendJoinError, submitScore, sendTurnAction, proposeAgain, proposeSwitch, respondProposal, cancelProposal, leaveMatch, reportProgress, clearNotice]);
+  }), [mp, self, movingTo, guest, setGuestName, guestNameProblem, guestRefused, findAnyMatch, findSeries, challenges, sendChallenge, cancelChallenge, answerChallenge, clearChallengeNote, friendsOnline, canSeries, canRoom, proposeRandom, setLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame, setRoomSize, startRoom, stopMatch, restartRoom, resetFriendJoinError, submitScore, sendTurnAction, proposeAgain, proposeSwitch, respondProposal, cancelProposal, leaveMatch, reportProgress, clearNotice]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -73,13 +73,13 @@ test("a series: every game out of 100, most points wins even with fewer games wo
   const s = series.createSeries({ games: 3, level: "easy" });
   series.record(s, [row("a", 50, "win"), row("b", 0, "loss")], 50);
   series.record(s, [row("b", 160, "win"), row("a", 150, "loss")], 200);
-  assert.equal(series.viewFor(s, "a", "b").at, 2);
-  assert.equal(series.viewFor(s, "a", "b").outcome, null);
+  assert.equal(series.viewFor(s, "a", ["b"]).at, 2);
+  assert.equal(series.viewFor(s, "a", ["b"]).outcome, null);
   series.record(s, [row("b", 210, "win"), row("a", 180, "loss")], 300);
-  const a = series.viewFor(s, "a", "b");
+  const a = series.viewFor(s, "a", ["b"]);
   assert.deepEqual([a.you, a.them, a.outcome, a.done], [{ points: 235, wins: 1 }, { points: 150, wins: 2 }, "win", true]);
   assert.deepEqual(a.games[0].result, { you: 100, them: 0, winner: "you" });
-  assert.equal(series.viewFor(s, "b", "a").outcome, "loss");
+  assert.equal(series.viewFor(s, "b", ["a"]).outcome, "loss");
 });
 
 test("a series: equal points go to games won, then to the faster player", () => {

@@ -136,7 +136,7 @@ Client to server: `identify` (`{ token, code? }` or `{ guest: { key, name }, cod
 `cancelProposal`, `leaveMatch`. Server to client pairs are
 feature-scoped, not a mechanical `<stem>Error`: `matchFound`/`matchError`, `roundData`/
 `roundDataError`, `friendRoomCreated`+`friendRoomJoined`/`friendError`+`friendJoinError`,
-`turnState`/`turnReject`; friend rooms also announce `matchStopped` and `memberLeft`; multi-step flows share a stem (`proposalPending|Received|Progress|
+`turnState`/`turnReject`; friend rooms also announce `matchStopped`, `memberLeft` and `memberJoined` (someone took a seat between two games); multi-step flows share a stem (`proposalPending|Received|Progress|
 Declined|Cancelled|Timeout`). Payload conventions (dominant): every room-scoped emit is
 `{ code, ... }` with `code` a **number** (client sends `codeRef.current`; server `rooms` Map is
 keyed by integer); any `Game` sent over the wire goes through `serializeGame()` in
@@ -536,10 +536,11 @@ the match is over (`src/constants/messages.ts`).
 
 ## Rule MP-19: Equal actions look equal (`.om-pill`), and every online control has a 44px tap area on touch
 
-- The after-play screens end in one `.om-pills` row of identical pills, no icon on any: See answers first,
-  then Play series (1v1), Back to lobby (friend host, results), then the way out (Close room / Leave room / Close game; the host
-  waiting for others: Change game, Stop match). `om-review`, `om-link` and `om-exit` stay as names of the
-  action, without a look of their own on a pill. "Match ended" keeps its `.om-btn` pair, See answers under it.
+- The after-play screens end in one `.om-pills` row of identical pills, no icon on any: on the results
+  they open under More options (MP-22): Change game, Play series, See answers, Back to lobby (friend host), then the way out (Close room / Leave room / Close game).
+  Waiting for others: See answers over the way out (the host: Change game, Stop match). Never all on one row (owner, 2026-12-30). `om-review`, `om-link` and `om-exit` stay as names of the
+  action, without a look of their own on a pill. "Match ended": Find new match, under it See answers and Close game.
+- Every `.om-btn` inside `.om`, the challenge notice and the leave question is a pill as wide as its words, 38px tall.
 - Player names (up to 20 letters, no spaces) go through `PlayerName` and wrap where their words meet, never an ellipsis;
   the cards of a `.om-matchup` share its grid rows, so they stay equally tall with their parts level.
 - While a round is on (intro, playing) the way out is the quiet underlined `.om-exit` link, never a pill.
@@ -581,9 +582,30 @@ the match is over (`src/constants/messages.ts`).
 - Signed-in pages hold a socket everywhere. Outside `seatWanted()` they identify with `watch: true`: they hear challenges
   (`pagesOf(uid)`) but never replace the active page. Accepting identifies in full first.
 - A hidden page that only listens disconnects after a minute. An open challenge is sent again to whoever comes back.
-- A match that starts on another page than its game's goes there behind one loading screen (`MatchVeil`, driven by `movingTo`):
+- A match, search or room stays on the page it was started from when that is `/online` or `/random-game` (`playPage`, `stayRef`
+  in `MultiplayerContext.tsx`; Stefan, 2026-12-30): the page takes the game's name, the address never changes. Started on a
+  game's page it follows the game to its page, but a random game or a series asked for there moves to `/online` and stays; from anywhere else (an accepted challenge) it is played on `/online`.
+- A match that has to change page goes there behind one loading screen (`MatchVeil`, driven by `movingTo`):
   at least 0.9 s, gone when the new page has faded in, and after 8 s whatever happens.
 - A game server without the `challenge` feature gets no listening pages, and says it is being updated when asked.
+
+## Rule MP-22: A room stays open between games, and its plan says what comes next
+
+- `room.next` is the plan (`{ any, series, level }`, cleaned by `cleanPlan`): a random game, a series of 3, 5 or 10, or the
+  room's game on a level (`null`: a random one). The host sets it with `createFriendRoom`, `changeFriendGame` and `restartRoom`;
+  `startRoomNow` draws from it. `lobbySnapshot` sends it, so every seat reads what is next.
+- One step at a time (Stefan, 2026-12-30). `/online` has rooms in a part of their own under the stage (`RoomEntry`): Create room
+  or Join room, and Join room gives way to the code alone. A new room plays a random game. Its host sees only Send link until a
+  friend is in, then what is played with Change, and Start; the choices open on Change and close on Done (`RoomLobby`).
+- After an online game there is one button, Play again (Random again), with the same game, level or series. Everything else
+  waits behind More options (`MoreOptions` in `OnlineMatch.tsx`): never show it open by itself. It opens in two rows at every width,
+  desktop too: Change game and Play series, then, quieter, See answers, Back to lobby and the way out.
+- A room made on `/online` is `open`: up to 4 seats, fitted to the game (`fitRoom`), no size to choose. Rooms made on a game's
+  page keep the size stepper.
+- Joining works in the lobby and in `results` when no series runs. Whoever comes in then waits in the lobby and meets the
+  others at the next game; mid-game the code still answers "That match has already started.".
+- A series seats 2 to 4 players and counts each player's score; three or more get one table (`viewFor(...).table`).
+- The page offers this only to a game server with the `rooms` feature (`canRoom`): deploy the site first, then the server.
 
 ---
 

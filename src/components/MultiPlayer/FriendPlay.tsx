@@ -3,21 +3,16 @@ import { AnimatePresence, motion } from "framer-motion";
 import { fadeIn } from "../../motion/variants";
 import CopyIcon from "../motion/CopyIcon";
 import { GAME_IN_PROGRESS } from "../../constants/messages";
-import copy from "copy-to-clipboard";
 import { useMultiplayer } from "../../context/MultiplayerContext";
 import { useModal } from "../../context/ModalContext";
 import { NOT_ONLINE, roomBounds } from "../../utils/roomSizes";
 import { visibleGames } from "../../utils/GameUtils";
 import { pickRandom } from "../../utils/randomGame";
-import { roomInviteUrl } from "../../utils/roomInvite";
-import { shareLink } from "../../utils/shareResult";
 import { Button } from "../ui";
 import SwapText from "../motion/SwapText";
 import CodeInput from "./CodeInput";
-import PlayerName from "./PlayerName";
-import { GuestSeatName } from "./GuestName";
-import { tagOf } from "./playerTag";
-import defaultAvatar from "../../assets/default.png";
+import RoomSeats from "./RoomSeats";
+import { useRoomShare } from "./useRoomShare";
 import type { Game } from "../../types/types";
 import "../../styles/FriendPlay.css";
 
@@ -51,14 +46,10 @@ export default function FriendPlay({ game, collapsed = false, onExpand, onBack, 
 
   const [mode, setMode] = useState<"menu" | "enter">(invite ? "enter" : "menu");
   const [code, setCode] = useState(invite ?? "");
-  const [copied, setCopied] = useState(false);
   // How many players the host wants, chosen before generating the code; follows the game's bounds.
   const bounds = roomBounds(game?.id);
   const [size, setSize] = useState(bounds.min);
   useEffect(() => { setSize((s) => Math.min(bounds.max, Math.max(bounds.min, s))); }, [bounds.min, bounds.max]);
-  const copyTimer = useRef<number | null>(null);
-  const [linkCopied, setLinkCopied] = useState(false);
-  const linkTimer = useRef<number | null>(null);
   const sizeLblId = useId();
   // Back from the code entry leaves with its screen: the menu's own Back takes over the focus it had.
   const refocusBack = useRef(false);
@@ -69,6 +60,7 @@ export default function FriendPlay({ game, collapsed = false, onExpand, onBack, 
   }, []);
 
   const lobby = mp.phase === "lobby" ? mp.lobby : null;
+  const { copied, copyCode: doCopy, linkCopied, sendLink: sendInvite } = useRoomShare(lobby?.code ?? null);
   const searching = mp.phase === "searching";
   const inMatch = mp.phase !== "idle" && mp.phase !== "lobby" && !searching;
   // Host is identified by player id (usernames may repeat).
@@ -79,31 +71,9 @@ export default function FriendPlay({ game, collapsed = false, onExpand, onBack, 
   // Leaving the flow (room closed, match started…) resets the card's local state.
   useEffect(() => {
     if (mp.phase !== "idle") { setMode("menu"); setCode(""); refocusBack.current = false; }
-    if (mp.phase !== "lobby") { setCopied(false); setLinkCopied(false); }
   }, [mp.phase]);
 
-  useEffect(() => () => { if (copyTimer.current) window.clearTimeout(copyTimer.current); if (linkTimer.current) window.clearTimeout(linkTimer.current); }, []);
   useEffect(() => { onModeChange?.(mode); }, [mode, onModeChange]);
-
-  const doCopy = () => {
-    if (!lobby) return;
-    copy(String(lobby.code));
-    setCopied(true);
-    if (copyTimer.current) window.clearTimeout(copyTimer.current);
-    copyTimer.current = window.setTimeout(() => setCopied(false), 1800);
-  };
-
-  // Copied, and on a phone the share sheet opens too. The link alone, so it can also be pasted in a browser.
-  const sendInvite = async () => {
-    if (!lobby) return;
-    const { copied: linkDone, closed } = shareLink(roomInviteUrl(lobby.game.urlPath, lobby.code));
-    if (!(await linkDone)) return;
-    if (linkTimer.current) window.clearTimeout(linkTimer.current);
-    setLinkCopied(true);
-    await closed; // still says so when the player is back from the share sheet
-    if (linkTimer.current) window.clearTimeout(linkTimer.current);
-    linkTimer.current = window.setTimeout(() => setLinkCopied(false), 1800);
-  };
 
   const create = () => {
     const first = game ?? pickRandom(visibleGames.filter((g) => !NOT_ONLINE.has(g.id) && size <= roomBounds(g.id).max));
@@ -209,43 +179,7 @@ export default function FriendPlay({ game, collapsed = false, onExpand, onBack, 
 
         {shareButton(empties === 0)}
 
-        <div className="fp-seats">
-          <AnimatePresence initial={false} mode="popLayout">
-          {lobby.members.map((m) => {
-            const isMe = m.id === self?.id;
-            return (
-              <motion.div key={m.id || m.username} className="fp-seat" layout variants={fadeIn} initial="hidden" animate="visible" exit="exit">
-                <img
-                  className="fp-seat-av"
-                  src={m.profile_photo || defaultAvatar.src}
-                  alt=""
-                  onError={(e) => { (e.currentTarget as HTMLImageElement).src = defaultAvatar.src; }}
-                />
-                <span className="fp-seat-col">
-                  {isMe && m.guest ? <GuestSeatName name={m.username} /> : (
-                    <span className="fp-seat-name" title={`${m.username} ${tagOf(m) ?? ""}`}>
-                      <PlayerName name={m.username} />{isMe ? " (you)" : ""}
-                    </span>
-                  )}
-                  <span className="fp-seat-sub">
-                    <span className="fp-seat-id tnum">{tagOf(m)}</span>
-                    {m.isHost && <span className="fp-host-chip">HOST</span>}
-                  </span>
-                </span>
-                <span className={`fp-dot${m.online ? "" : " is-off"}`} aria-label={m.online ? "Online" : "Reconnecting"} />
-              </motion.div>
-            );
-          })}
-          {Array.from({ length: empties }).map((_, i) => (
-            <motion.div key={`empty-${i}`} className="fp-seat is-empty" layout variants={fadeIn} initial="hidden" animate="visible" exit="exit">
-              <span className="fp-seat-hole" aria-hidden="true">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
-              </span>
-              <span className="fp-seat-wait">Waiting for a friend<span className="om-dots"><i /><i /><i /></span></span>
-            </motion.div>
-          ))}
-          </AnimatePresence>
-        </div>
+        <RoomSeats lobby={lobby} empties={empties} />
 
         {/* One meta block: labels on top, values under them (the game left, the size right), so a
             long game name truncates instead of pushing the stepper onto a line of its own. */}

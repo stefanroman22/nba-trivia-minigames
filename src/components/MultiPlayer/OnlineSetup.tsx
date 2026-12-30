@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useModal } from "../../context/ModalContext";
 import { useMultiplayer } from "../../context/MultiplayerContext";
@@ -6,10 +6,8 @@ import { useAuthStatus } from "../../hooks/useAuthStatus";
 import { fadeIn, swap } from "../../motion/variants";
 import { playableGames } from "../../utils/GameUtils";
 import { pickRandom } from "../../utils/randomGame";
-import { NOT_ONLINE } from "../../utils/roomSizes";
-import { SERIES_LENGTHS, SERIES_LEVELS, type SeriesLevel } from "../../utils/seriesView";
-import type { ChallengeWhat } from "../../utils/challenge";
-import type { Game } from "../../types/types";
+import { MAX_ROOM_SIZE, NOT_ONLINE } from "../../utils/roomSizes";
+import { planOf, whatOf, type Ask } from "../../utils/roomPlan";
 import { Button, CourtLoader, Stage } from "../ui";
 import AutoHeight from "../motion/AutoHeight";
 import SegmentedTabs from "../motion/SegmentedTabs";
@@ -18,121 +16,131 @@ import { preloadable } from "../../utils/preloadable";
 import ErrorBoundary from "../ErrorBoundary";
 import FriendChallengeList from "./FriendChallengeList";
 import { GuestNameField } from "./GuestName";
+import RoomEntry from "./RoomEntry";
+import RoomLobby from "./RoomLobby";
+import WhatPicker from "./WhatPicker";
+import { useRoomInvite } from "./useRoomInvite";
 import "../../styles/MiniGame.css";
 import "../../styles/Series.css";
+import "../../styles/Multiplayer.css";
 import "../../styles/FriendPlay.css";
 import "../../styles/Online.css";
 
 const OnlineMatch = preloadable(() => import("./OnlineMatch"));
 
 const WHO = [{ key: "anyone", label: "Random player" }, { key: "friend", label: "A friend" }] as const;
-const WHAT = [{ key: "random", label: "Random" }, { key: "game", label: "Pick a game" }, { key: "series", label: "Series" }] as const;
-const LENGTHS = SERIES_LENGTHS.map((n) => ({ key: String(n), label: `${n} games` }));
 const ONLINE_GAMES = playableGames.filter((g) => !NOT_ONLINE.has(g.id));
 type Who = (typeof WHO)[number]["key"];
-type What = (typeof WHAT)[number]["key"];
 
-/** Who you play and what, then Play or a friend's Challenge button. A search shows here too; a match moves to its game's page. */
+/** Play online, all of it on this page: who you play and what, a private room, the search and every match. */
 export default function OnlineSetup() {
-  const { mp, guest, guestNameProblem, guestRefused, findMatch, findAnyMatch, findSeries, createFriendRoom } = useMultiplayer();
+  const { mp, self, guest, guestNameProblem, guestRefused, findMatch, findAnyMatch, findSeries, createFriendRoom } = useMultiplayer();
   const { open } = useModal();
   const auth = useAuthStatus();
   const [who, setWho] = useState<Who>("anyone");
-  const [what, setWhat] = useState<What>("random");
-  const [game, setGame] = useState<Game>(ONLINE_GAMES[0]);
-  const [length, setLength] = useState("3");
-  const [level, setLevel] = useState<SeriesLevel>("easy");
-  const games = SERIES_LENGTHS.find((n) => String(n) === length) ?? 3;
-  const asked: ChallengeWhat = what === "series" ? { series: { games, level } } : what === "game" ? { game } : {};
+  const [ask, setAsk] = useState<Ask>({ what: "random", game: ONLINE_GAMES[0], games: 3, level: "easy" });
+  const { invite, dropInvite } = useRoomInvite();
+  const asked = whatOf(ask);
 
   const play = () => (asked.series ? findSeries(asked.series) : asked.game ? findMatch(asked.game) : findAnyMatch());
-  const sendRoom = () => {
-    const first = asked.game ?? pickRandom(ONLINE_GAMES);
-    if (first) createFriendRoom(first, 2);
+  const createRoom = () => {
+    // A random game until its host says otherwise in the room.
+    const first = pickRandom(ONLINE_GAMES);
+    if (first) void createFriendRoom(first, MAX_ROOM_SIZE, planOf({ ...ask, what: "random" }));
   };
   // A refused guest name is explained at the name itself.
-  const notice = mp.phase === "idle" && mp.notice && mp.notice.kind !== "points" && mp.notice.text !== guestNameProblem ? mp.notice.text : null;
-  const online = mp.phase !== "idle" && mp.phase !== "lobby";
+  const notice = mp.notice && mp.notice.kind !== "points" && mp.notice.text !== guestNameProblem ? mp.notice.text : null;
+  const lobby = mp.phase === "lobby" ? mp.lobby : null;
+  const online = mp.phase !== "idle" && !lobby;
+  // Once in, the link's code is used up: it must not come back filled in after the room has closed.
+  const inRoom = lobby !== null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- dropInvite only sets state
+  useEffect(() => { if (inRoom) dropInvite(); }, [inRoom]);
+  // While one is played, the page is that game's.
+  const game = online && mp.phase !== "searching" ? mp.game : null;
+  const title = game?.name ?? (!lobby ? "Play online" : lobby.hostUid === self?.id ? "Your room" : "Your friend's room");
+  const loggedOut = guest && guestRefused;
+  const challenging = who === "friend" && auth === "player";
 
-  const radio = { kind: "radio", itemClassName: "on-tab", thumbRadius: 999 } as const;
   return (
     <section className="stage-col">
-      <div className="stage-title"><h1 className="font-display on-title">Play online</h1></div>
-      <Stage phaseKey={online ? "online" : "setup"}>
+      <div className="stage-title">
+        <h1 className="font-display on-title"><SwapText>{title}</SwapText></h1>
+        <AnimatePresence initial={false}>
+          {game && (
+            <motion.button key="how" type="button" className="info-btn" aria-label="How to play" onClick={() => open("instructions", { game })} variants={fadeIn} initial="hidden" animate="visible" exit="exit">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg>
+            </motion.button>
+          )}
+        </AnimatePresence>
+      </div>
+      <Stage phaseKey={online ? "online" : lobby ? "lobby" : "setup"}>
         {online ? (
           <ErrorBoundary inline onRetry={OnlineMatch.preload}>
             <OnlineMatch fallback={<CourtLoader label="Loading the game..." scale={0.8} />} />
           </ErrorBoundary>
+        ) : lobby ? (
+          <div className="on-setup">
+            <RoomLobby lobby={lobby} />
+            <Problem text={notice} />
+          </div>
         ) : (
           <div className="on-setup" onPointerEnter={() => { OnlineMatch.preload().catch(() => undefined); }}>
             <div className="on-switches">
-              <SegmentedTabs {...radio} className="on-tabs on-tabs--main" options={WHO} value={who} onChange={setWho} aria-label="Opponent" />
-              <SegmentedTabs {...radio} className="on-tabs" options={WHAT} value={what} onChange={setWhat} aria-label="Game" />
+              {/* Only an account has friends here to challenge. */}
+              <AutoHeight>
+                <AnimatePresence initial={false}>
+                  {auth === "player" && (
+                    <motion.div key="who" className="on-who" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
+                      <SegmentedTabs kind="radio" itemClassName="on-tab" thumbRadius={999} className="on-tabs on-tabs--main" options={WHO} value={who} onChange={setWho} aria-label="Opponent" />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </AutoHeight>
+              <WhatPicker ask={ask} onChange={setAsk} />
             </div>
             <AutoHeight>
               <AnimatePresence mode="wait" initial={false}>
-                <motion.div key={what} variants={swap} initial="hidden" animate="visible" exit="exit">
-                  {what === "random" && <p className="on-note">Any game, on a random level.</p>}
-                  {/* The picker's Random game is the Random switch: the game stays unknown until the match is made. */}
-                  {what === "game" && (
-                    <button type="button" className="on-game" onClick={() => open("gamePicker", { currentId: undefined, onPick: setGame, onRandom: () => setWhat("random") })}>
-                      <span className="on-game-thumb" style={{ backgroundImage: game.backgroundImage }} aria-hidden="true" />
-                      <span className="on-game-name"><SwapText>{game.name}</SwapText></span>
-                      <span className="on-game-change">Change</span>
-                    </button>
-                  )}
-                  {what === "series" && (
-                    <div className="on-series">
-                      <SegmentedTabs {...radio} className="on-tabs on-tabs--sub" options={LENGTHS} value={length} onChange={setLength} aria-label="How many games" />
-                      <SegmentedTabs {...radio} className="on-tabs on-tabs--sub" options={SERIES_LEVELS} value={level} onChange={setLevel} aria-label="Level" />
-                    </div>
-                  )}
-                </motion.div>
-              </AnimatePresence>
-            </AutoHeight>
-            <AutoHeight>
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div key={auth === "unknown" ? "unknown" : `${who}-${auth}`} className="on-go" variants={swap} initial="hidden" animate="visible" exit="exit">
-                  {who === "anyone" ? (
-                    guest && guestRefused
-                      ? <Button size="lg" onClick={() => open("login")}>Log in to play online</Button>
-                      : (
-                        <>
-                          {guest && <GuestNameField locked={false} login />}
-                          <Button size="lg" onClick={play}>
-                            <SwapText reserveWidth={["Play 1v1", "Play series"]}>{what === "series" ? "Play series" : "Play 1v1"}</SwapText>
-                          </Button>
-                        </>
-                      )
-                  ) : auth === "unknown" ? null : (
-                    <>
-                      {auth === "player" ? <FriendChallengeList what={asked} /> : (
-                        <>
-                          <p className="on-note">With an account you can challenge the friends you add here.</p>
-                          <Button size="lg" onClick={() => open("login")}>Log in</Button>
-                        </>
-                      )}
-                      <div className="on-room">
-                        <p className="on-note">Friends not on the app yet? Create a room and send the link.</p>
-                        <Button size="sm" variant="secondary" disabled={mp.friendPending !== null} onClick={sendRoom}>
-                          <SwapText reserveWidth={["Create room", "Creating…"]}>{mp.friendPending ? "Creating…" : "Create room"}</SwapText>
+                <motion.div key={challenging ? "friend" : "anyone"} className="on-go" variants={swap} initial="hidden" animate="visible" exit="exit">
+                  {loggedOut ? <Button size="sm" onClick={() => open("login")}>Log in to play online</Button>
+                    : challenging ? <FriendChallengeList what={asked} /> : (
+                      <>
+                        {guest && <GuestNameField locked={mp.friendPending !== null} login />}
+                        <Button size="sm" onClick={play}>
+                          <SwapText reserveWidth={["Play 1v1", "Play series"]}>{ask.what === "series" ? "Play series" : "Play 1v1"}</SwapText>
                         </Button>
-                      </div>
-                    </>
-                  )}
+                      </>
+                    )}
                 </motion.div>
               </AnimatePresence>
-              <AnimatePresence initial={false}>
-                {notice && (
-                  <motion.p key="notice" className="on-note on-problem" role="status" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
-                    <SwapText>{notice}</SwapText>
-                  </motion.p>
-                )}
-              </AnimatePresence>
+              <Problem text={mp.phase === "idle" ? notice : null} />
             </AutoHeight>
           </div>
         )}
       </Stage>
+      {/* A second way to play, apart from the first; gone once either has started. */}
+      <AutoHeight>
+        <AnimatePresence initial={false}>
+          {!online && !lobby && !loggedOut && (
+            <motion.div key="rooms" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
+              <RoomEntry key={invite} invite={invite} onCreate={createRoom} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </AutoHeight>
     </section>
+  );
+}
+
+/** What just went wrong, or changed, under the choices. */
+function Problem({ text }: { text: string | null }) {
+  return (
+    <AnimatePresence initial={false}>
+      {text && (
+        <motion.p key="notice" className="on-note on-problem" role="status" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
+          <SwapText>{text}</SwapText>
+        </motion.p>
+      )}
+    </AnimatePresence>
   );
 }

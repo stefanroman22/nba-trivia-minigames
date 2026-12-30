@@ -140,7 +140,8 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
   const shownGame = games.find(g => g.id === gameId);
   const game = shownGame;
   // What the page says it is: the drawn game while one runs, else Random game itself.
-  const shown = game ?? (random ? RANDOM_CARD : undefined);
+  // An online game started here is played here too, whichever it is.
+  const shown = (random && mp.phase !== "lobby" && mp.game) || (game ?? (random ? RANDOM_CARD : undefined));
   const [loading, setLoading] = useState(dealFirst || startFirst);
   const [gameStarted, setGameStarted] = useState(dealFirst || startFirst);
   // The run was dealt by itself (dealOnMount) and nobody has picked an answer yet.
