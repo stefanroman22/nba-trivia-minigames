@@ -584,14 +584,14 @@ export function snapStart({ watch = 'auto', ignore = [] } = {}) {
   let frame = 0, raf = 0, stopped = false;
   const track = (el) => {
     if (tracks.has(el) || tracks.size >= 40 || isIgnored(el)) return;
-    let viewportPinned = false;
+    let viewportPinned = false, sticky = false;
     const scrollers = [];
     for (let p = el; p && p !== document.documentElement; p = p.parentElement) {
       const cs = getComputedStyle(p);
-      if (cs.position === 'fixed' || cs.position === 'sticky') { viewportPinned = true; break; }
+      if (cs.position === 'fixed' || cs.position === 'sticky') { viewportPinned = true; sticky = cs.position === 'sticky'; break; }
       if (p !== el && /(auto|scroll)/.test(cs.overflowX + cs.overflowY)) scrollers.push(p);
     }
-    tracks.set(el, { el, viewportPinned, scrollers, frames: [] });
+    tracks.set(el, { el, viewportPinned, sticky, scrollers, frames: [] });
   };
   const initial = watch === 'auto' ? autoWatch(ignore) : [];
   initial.forEach(track);
@@ -642,7 +642,7 @@ export function snapStart({ watch = 'auto', ignore = [] } = {}) {
       let anc4 = el;
       for (let i = 0; i < 4 && anc4.parentElement; i++) anc4 = anc4.parentElement;
       const animated = anims.some(({ t, layout }) => t === el || t.contains(el) || (layout && (el.contains(t) || anc4.contains(t))));
-      tr.frames.push({ f: frame, x, y, w: r.width, h: r.height, a: animated });
+      tr.frames.push({ f: frame, x, y, sx: window.scrollX, sy: window.scrollY, w: r.width, h: r.height, a: animated });
       if (tr.frames.length > 600) tr.frames.shift();
     }
     raf = requestAnimationFrame(sample);
@@ -676,6 +676,13 @@ export function snapStart({ watch = 'auto', ignore = [] } = {}) {
           if (b.f !== a.f + 1) continue;
           if ((!a.w && !a.h) || (!b.w && !b.h)) continue; // appear / disappear is not a snap
           const deltas = { y: b.y - a.y, x: b.x - a.x, height: b.h - a.h, width: b.w - a.w };
+          // A sticky box past the end of its column goes along with the page: a step the page scrolled itself is no jump of the box.
+          // One that jumps, moves on the screen and on the page.
+          if (tr.sticky) {
+            const least = (p, q) => (Math.abs(p) < Math.abs(q) ? p : q);
+            deltas.y = least(deltas.y, deltas.y + b.sy - a.sy);
+            deltas.x = least(deltas.x, deltas.x + b.sx - a.sx);
+          }
           const [dim, d] = Object.entries(deltas).sort((p, q) => Math.abs(q[1]) - Math.abs(p[1]))[0];
           if (Math.abs(d) <= 8 || a.a || b.a || styleSpread(b.f)) continue;
           if (!worst || Math.abs(d) > Math.abs(worst.d)) {

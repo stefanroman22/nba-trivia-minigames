@@ -7,7 +7,7 @@ import { test, expect, L } from '../../lib/fixtures.mjs';
 import { realUserAgent } from '../../lib/game-driver.mjs';
 import { gameById } from '../../lib/guest.mjs';
 import { adapterFor } from '../../games/index.mjs';
-import { both, checkResults, creditsEnabled, finishBoth, layoutBoth, openPair, recordTexts, releasePair, reviewRoundTrip, roomWithBoth, shotBoth, startMatch, startRoom } from '../../lib/mp.mjs';
+import { both, checkResults, creditsEnabled, finishBoth, layoutBoth, openMore, openPair, recordTexts, releasePair, reviewRoundTrip, roomWithBoth, shotBoth, startMatch, startRoom } from '../../lib/mp.mjs';
 import { TTT_SCORES, playBoth, playDuel } from '../../lib/mp-play.mjs';
 
 test.use({ userAgent: realUserAgent });
@@ -36,12 +36,21 @@ test('[MP-RESULT-01] a full 1v1 match: the host (all right) sees "You win!", the
   await checkResults(pair, { host: { outcome: 'win', score: h.expected }, joiner: { outcome: 'loss', score: j.expected }, timeTie: false });
   await layoutBoth(pair);
   await shotBoth(pair, 'results');
-  // 1v1 actions on both sides: Play again, Play series and Close game.
+  // 1v1 actions on both sides: only Play again in view; Change game, Play series and Close game behind More options (MP-19).
   await both(pair, async (p) => {
     await expect(L(p.page, 'multiplayer.playAgain')).toBeVisible();
+    await expect(L(p.page, 'multiplayer.moreOptions')).toHaveAttribute('aria-expanded', 'false');
+    await expect(L(p.page, 'multiplayer.moreRows')).toHaveCount(0);
+    const inView = await p.page.locator('.stage-inner .om-stage--results button').filter({ visible: true }).allInnerTexts();
+    expect(inView.map((t) => t.trim()), 'nothing else beside them').toEqual(['Play again', 'More options']);
+    await openMore(p);
+    await expect(L(p.page, 'multiplayer.moreRows')).toHaveCount(2);
+    await expect(L(p.page, 'multiplayer.resultsChangeGame')).toBeVisible();
     await expect(L(p.page, 'multiplayer.resultsSeries')).toBeVisible();
     await expect(L(p.page, 'multiplayer.exitGameLink')).toBeVisible();
   });
+  await layoutBoth(pair);
+  await shotBoth(pair, 'more-options');
 
   // The "+N pts" toast renders on the host's results (the relay credits a 1v1 match; a 0 awards nothing). The credit
   // itself (pointsAwarded values, /me/ points) is Logic Check's: LC-ROOMS-10 (spec §5 no-overlap).

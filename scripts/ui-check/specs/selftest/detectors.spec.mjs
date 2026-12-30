@@ -60,6 +60,23 @@ test('[ST-SNAP] snap fires on an instant 100→300px panel, quiet on CSS and rAF
   expect(rulesOf(raf)).not.toContain('snap');
 });
 
+test('[ST-SNAP-STICKY] a sticky panel past the end of its column goes along with a page scroll: no snap; one that jumps is still caught', async ({ page, audit }) => {
+  await open(audit, 'snap-sticky.html');
+  await page.evaluate(() => window.scrollTo(0, 550));
+  const top = () => page.evaluate(() => Math.round(document.querySelector('.panel').getBoundingClientRect().top));
+  const before = await top();
+  expect(before, 'pushed up by the end of its column').toBeLessThan(0);
+  const scrolled = await audit.motion(() => page.evaluate(() => window.scrollTo(0, 450)), { watch: ['.panel'] });
+  expect((await top()) - before, 'the panel did move on the screen').toBe(100);
+  expect(rulesOf(scrolled)).not.toContain('snap');
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const jumped = await audit.motion(() => page.evaluate(() => document.querySelector('.panel').classList.add('moved')), { watch: ['.panel'] });
+  expect(rulesOf(jumped)).toContain('snap');
+  const both = await audit.motion(() => page.evaluate(() => { document.querySelector('.panel').classList.remove('moved'); window.scrollTo(0, 30); }), { watch: ['.panel'] });
+  expect(rulesOf(both), 'also while the page scrolls').toContain('snap');
+});
+
 test('[ST-CLS] cls fires when a block is inserted above content without input', async ({ page, audit }) => {
   await audit.goto(fx('cls-bad.html') + '#manual', { waitFor: 'main' });
   const bad = await audit.motion(() => page.evaluate(() => window.scheduleShift()), { watch: [], settleMs: 900 });
