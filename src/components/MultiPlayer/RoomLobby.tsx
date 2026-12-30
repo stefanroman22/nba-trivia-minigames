@@ -59,7 +59,7 @@ export default function RoomLobby({ lobby }: { lobby: NonNullable<MpState["lobby
             )}
             {step === "choose" && (
               <>
-                <WhatPicker ask={chosen} onChange={choose} seated={seated} gameLevel={canRoom} gameOnly={!canRoom} />
+                <WhatPicker ask={chosen} onChange={choose} seated={seated} gameOnly={!canRoom} />
                 <Button size="sm" variant="secondary" onClick={() => setChoosing(false)}>Done</Button>
               </>
             )}

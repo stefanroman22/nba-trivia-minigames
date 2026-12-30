@@ -6,7 +6,7 @@ wins with them.
 
 ## What it does
 - A 1v1 search first takes a waiting player: the closest rank first, otherwise anyone, at once. If nobody is waiting,
-  Guest9917 takes the seat after one second (`STANDIN_WAIT_MS`), for accounts and guests, on any game and level. Two
+  Guest9917 takes the seat after one second (`STANDIN_WAIT_MS`; 0.3 s for someone who has just played, at most 15 matches a minute), for accounts and guests, on any game and level. Two
   people who search within that second meet each other.
 - It can sit in any number of matches at the same time and says yes to every request (rematch, another game, level, series).
 - It is never in a private room and never in standings, statistics or the database. No visitor can take its name and no

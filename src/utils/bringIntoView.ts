@@ -12,8 +12,6 @@ export interface Span { top: number; bottom: number }
 const MARGIN = 12;
 /** The same air when the game is taller than the band and every pixel shows more of it. */
 const TIGHT = 4;
-/** Room an open suggestion list wants on one side of its field. */
-const LIST_ROOM = 150;
 /** Gap between a field and its list. */
 export const LIST_GAP = 8;
 /** How long the layout must hold still before it is measured. */
@@ -169,48 +167,79 @@ export function showGameAfterKeyboard(frame: Element): () => void {
   };
 }
 
-/**
- * The focused answer field: visible, with room for its suggestion list on one side (and the message line under it).
- * Picks the side that needs the least scrolling; a band too small for either still shows the field.
- */
-export function bringFieldIntoView(field: Element) {
-  const band = visibleBand();
-  const f = field.getBoundingClientRect();
-  const line = 32;
-  const below = { top: f.top, bottom: f.bottom + LIST_GAP + LIST_ROOM };
-  const above = { top: f.top - LIST_GAP - LIST_ROOM, bottom: f.bottom + line };
-  const fits = (s: Span) => s.bottom - s.top <= band.bottom - band.top;
-  const page = document.documentElement;
-  const reachable = (d: number) => d >= -window.scrollY - 1 && d <= page.scrollHeight - page.clientHeight - window.scrollY + 1;
-  const deltas = [below, above].filter(fits).map((s) => deltaFor(s, band, "top"));
-  const best = deltas.filter(reachable).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
-  scrollByY(best ?? deltaFor({ top: f.top, bottom: f.bottom + line }, band, "top"));
+/** A message line this far under its field shares the space above the keyboard with it. One further down (Contexto's
+ *  buttons stand between) would cost the board that room: its own message brings it in. */
+const LINE_REACH = 60;
+
+/** Pixels to scroll so `span` (as it stands now) ends where the least scrolling would have put it from where the player
+ *  was: `moved` is how far the view has travelled since then, by the browser's own hand. */
+export const deltaSince = (span: Span, band: Span, moved: number): number =>
+  deltaFor({ top: span.top + moved, bottom: span.bottom + moved }, band, "top") - moved;
+
+/** Where the top of what the player sees stands in the page. */
+const viewTop = () => window.scrollY + (window.visualViewport?.offsetTop ?? 0);
+
+/** The answer field, with its message line, just above the keyboard and no higher; as it was at `from` (a viewTop) when
+ *  that shows it already. Its list opens over the board, or down where there is room (AutoCompleteInput's placeList). */
+function bringFieldIntoView(field: Element, from: number) {
+  const { top, bottom } = field.getBoundingClientRect();
+  const game = field.closest(".om-stage--play, .playing-wrap") ?? field.closest(".gf");
+  const line = (game && messageLine(game)?.getBoundingClientRect().bottom) ?? bottom;
+  const end = line > bottom && line - bottom <= LINE_REACH ? line : bottom;
+  scrollByY(deltaSince({ top, bottom: end }, visibleBand(), viewTop() - from));
 }
 
-/** A keyboard slides in over several resizes; the last one is this long ago. */
+/** A keyboard slides in over several resizes and the browser may scroll to the field after it; the last of it is this long ago. */
 const KEYBOARD_STILL_MS = 100;
+/** The browser's own scroll to the field comes within this. */
+const FOLLOW_MS = 1500;
 
 /**
- * The on-screen keyboard came up over a focused answer field: brings the field back in. Only a keyboard counts. The
- * browser's bars sliding, a zoom or a turned phone move nothing, so the page stays the player's. Returns an unsubscribe.
+ * The on-screen keyboard came up over a focused answer field: puts the field just above it, measured from where the page
+ * stood when the field was pressed, so what the browser scrolled too far by itself is taken back. Only a keyboard counts. The
+ * browser's bars sliding, a zoom or a turned phone move nothing, and the first scroll or key makes the page the
+ * player's. Returns an unsubscribe.
  */
 export function showFieldAboveKeyboard(field: Element): () => void {
   const vv = window.visualViewport;
   if (!vv) return () => {};
   let { width, height, scale } = vv;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let from: number | null = null;
+  let upAt = -Infinity;
+  const following = () => performance.now() - upAt < FOLLOW_MS;
   const settle = () => {
-    const keyboard = Math.abs(vv.width - width) <= 1 && vv.scale === scale && height - vv.height >= KEYBOARD_MIN;
+    timer = undefined;
+    const turned = Math.abs(vv.width - width) > 1 || vv.scale !== scale;
+    const shrunk = height - vv.height;
     ({ width, height, scale } = vv);
-    if (keyboard && document.activeElement === field) bringFieldIntoView(field);
+    if (turned || shrunk <= -KEYBOARD_MIN) drop();
+    else if (shrunk >= KEYBOARD_MIN) upAt = performance.now();
+    if (following() && document.activeElement === field) bringFieldIntoView(field, (from ??= viewTop()));
   };
-  const onResize = () => {
+  const wait = () => {
     clearTimeout(timer);
     timer = setTimeout(settle, KEYBOARD_STILL_MS);
   };
-  vv.addEventListener("resize", onResize);
+  const onScroll = () => { if (timer !== undefined || following()) wait(); };
+  const onPress = () => { from = viewTop(); };
+  const onFocus = () => { from ??= viewTop(); };
+  const drop = () => { from = null; upAt = -Infinity; };
+  vv.addEventListener("resize", wait);
+  vv.addEventListener("scroll", onScroll);
+  window.addEventListener("scroll", onScroll, { passive: true });
+  field.addEventListener("pointerdown", onPress);
+  field.addEventListener("focus", onFocus);
+  field.addEventListener("blur", drop);
+  for (const type of ["wheel", "touchmove", "keydown"] as const) window.addEventListener(type, drop, { capture: true, passive: true });
   return () => {
     clearTimeout(timer);
-    vv.removeEventListener("resize", onResize);
+    vv.removeEventListener("resize", wait);
+    vv.removeEventListener("scroll", onScroll);
+    window.removeEventListener("scroll", onScroll);
+    field.removeEventListener("pointerdown", onPress);
+    field.removeEventListener("focus", onFocus);
+    field.removeEventListener("blur", drop);
+    for (const type of ["wheel", "touchmove", "keydown"] as const) window.removeEventListener(type, drop, true);
   };
 }

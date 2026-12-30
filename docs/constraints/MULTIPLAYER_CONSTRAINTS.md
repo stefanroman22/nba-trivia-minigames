@@ -567,6 +567,14 @@ the match is over (`src/constants/messages.ts`).
 - Its score and time are drawn before the round, never from how the person is doing in it.
 - Series totals, winner and next game come from the relay (`viewFor`); the client shows them and counts nothing itself.
 - A new online game needs a line in `onlineGames.js` (`test/levels.test.js` fails otherwise) and in `SETTINGS.games`.
+- Players first, then the game (Stefan, 2026-12-30): a random game and the first game of a series start with the players' cards
+  alone; the game appears under them `REVEAL_MS` later and is dealt then (`surprise`, `startRound`), so `dealtAt` still counts
+  from the last 2.6 s. `introMs` in `matchFound` and `matchRestart` says how long the intro is. Until then `mp.gameHidden` is
+  true: no title, veil or label may name the game.
+- Between two games of a series: every player's name and points, and only the very next game. The list of games comes at the end.
+- In a series every score on a result or waiting screen is out of 100, like the standings (`counts` in a standings row,
+  `seriesMax` with the round). The end is titled "Series"; the way out of a running one is "Leave series" (rooms: Stop series).
+- A series on random levels has no level twice while another is left (`randomLevel(rand, used)`, the same on the site).
 - Tests and checks that need a lonely search to stay lonely start the relay with `STANDIN=off`.
 
 ---
@@ -581,6 +589,10 @@ the match is over (`src/constants/messages.ts`).
   to the same friend. Entering any room ends both players' open challenges, so none can appear during a match.
 - Signed-in pages hold a socket everywhere. Outside `seatWanted()` they identify with `watch: true`: they hear challenges
   (`pagesOf(uid)`) but never replace the active page. Accepting identifies in full first.
+- Closing a match ends it at once (Stefan, 2026-12-30). `leaveMatch` can be lost with a phone's connection, so every `identify`
+  names the match this page last closed (`left`): the relay ends that seat before it would resume it, and the page ignores a
+  `resumeMatch` for it. The next search is always a new match, and the bot takes it with another random game.
+- A challenge to a picked game carries its level.
 - A hidden page that only listens disconnects after a minute. An open challenge is sent again to whoever comes back.
 - A match, search or room stays on the page it was started from when that is `/online` or `/random-game` (`playPage`, `stayRef`
   in `MultiplayerContext.tsx`; Stefan, 2026-12-30): the page takes the game's name, the address never changes. Started on a

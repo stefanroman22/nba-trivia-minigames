@@ -75,15 +75,22 @@ const MATCH_TIMEOUT_MS = 30000;    // how long to wait in the matchmaking queue 
 // pressed the button in the same moment. STANDIN=off turns it off without a deploy.
 const STANDIN_ON = process.env.STANDIN !== "off";
 const STANDIN_WAIT_MS = Number(process.env.STANDIN_WAIT_MS) || 1000;
+// Someone who has just played gets the next match sooner (owner, 2026-12-30).
+const STANDIN_AGAIN_WAIT_MS = Math.min(STANDIN_WAIT_MS, 300);
 // Each seat costs a round's data: limits per player, per address and in all. Past one, the search waits as before.
 const STANDIN_WINDOW_MS = 60000;
-const STANDIN_MAX_PER_PLAYER = 8;
+const STANDIN_MAX_PER_PLAYER = 15;
 const STANDIN_MAX_PER_ADDRESS = 40;
 const STANDIN_MAX_LIVE = 1000;
 // Between two games of a series: the result of the game, then the standings with the next game (SeriesBoard.tsx).
 // Who asked for another game can set its level this long before it is dealt (games with levels only).
 const LEVEL_PICK_MS = Number(process.env.LEVEL_PICK_MS) || 5000;
 const SERIES_HOLD_MS = Number(process.env.SERIES_HOLD_MS) || 9000;
+// The players' cards show this long before a round starts (the site's intro). A random game, and the first game of a
+// series, start with the cards alone: the game appears REVEAL_MS later and is dealt then, so every round clock still
+// counts from the last INTRO_MS (owner, 2026-12-30).
+const INTRO_MS = 2600;
+const REVEAL_MS = Number(process.env.REVEAL_MS) || 2600;
 const GRACE_MS = Number(process.env.GRACE_MS) || 30000; // reconnect window before a dropped player forfeits
 const PROPOSAL_TIMEOUT_MS = 30000; // how long a play-again / switch request stays open
 
@@ -468,12 +475,26 @@ async function dealRound(room) {
     room.times = Object.fromEntries(room.members.map((m) => [m, null]));
     room.phase = "playing";
     room.roundAt = Date.now(); // the score time floor (MIN_FINISH_MS) counts from here
-    room.members.forEach((uid) => toUid(uid, "roundData", { gameData, game: room.game, level: levelOfRoom(room) }));
+    room.members.forEach((uid) => toUid(uid, "roundData", { gameData, game: room.game, level: levelOfRoom(room), seriesMax: seriesMaxOf(room) }));
   } catch (err) {
     if (room.dealGen !== gen) return; // a deal the room already abandoned has nothing to report
     console.error(`Round load failed for room ${room.code}:`, err.message);
     abandonDeal(room, "Couldn't load the game. Please try again.");
   }
+}
+
+/** The game is not known yet when the cards come up: a random one, or the first of a series. */
+const surprise = (room) => !room.pick && (room.series && !room.series.done
+  ? room.series.results.length === 0 && room.series.swappedAt === undefined : room.randomFor.length > 0);
+const introOf = (room) => INTRO_MS + (surprise(room) ? REVEAL_MS : 0);
+
+/** Start the round everyone was just told about: at once, or once its game has been shown. */
+function startRound(room) {
+  if (!surprise(room)) return dealRound(room);
+  clearRound(room);
+  room.dealGen = (room.dealGen || 0) + 1; // a deal still loading is for the round before this one
+  clearTimeout(room.revealTimer);
+  room.revealTimer = setTimeout(() => dealRound(room), REVEAL_MS);
 }
 
 /** A round that failed to load: tell everyone (roundDataError), then never leave the room on an intro
@@ -526,6 +547,7 @@ function standingsFor(room, viewerUid) {
     score: r.score,
     elapsedMs: r.elapsedMs,
     outcome: r.outcome,
+    ...(room.series && { counts: room.series.results.at(-1)?.points[r.uid] ?? 0 }), // out of 100, as the standings add it up
   }));
 }
 
@@ -598,6 +620,9 @@ function settleMatch(room) {
     });
   });
 }
+
+/** The most the round on screen pays in a series, so a page can show a score out of 100 before the result (null outside one). */
+const seriesMaxOf = (room) => (series.OUT_OF_100 && room.series && !room.series.done && room.gameData ? roundMax(room.gameId, room.gameData) : null);
 
 /** The series as `uid` may see it (null outside one). */
 function seriesView(room, uid) {
@@ -739,13 +764,15 @@ function restartRound(room, gameObj, why, { notice = null, pickBy = null } = {})
   // Who came in after the last round meets the others first.
   late.forEach((u) => toUid(u, "matchFound", friendMatchFor(room, u)));
   room.members.forEach((u, i) => !late.includes(u) && toUid(u, "matchRestart", {
-    game: gameObj, level: levelOfRoom(room), levelPick: pickView(room, u), random: room.randomFor.includes(u), series: seriesView(room, u), ...(notice && i > 0 ? { message: notice } : {}),
+    game: gameObj, level: levelOfRoom(room), levelPick: pickView(room, u), random: room.randomFor.includes(u), series: seriesView(room, u), introMs: introOf(room), ...(notice && i > 0 ? { message: notice } : {}),
   }));
-  if (!room.pick) dealRound(room);
+  if (!room.pick) startRound(room);
   console.log(`Room ${room.code} restart (${why} -> ${gameObj.id})`);
 }
 
+/** The round about to start is off, or starts now: nothing it waited for (a level, its game being shown) counts any more. */
 function closeLevelPick(room) {
+  clearTimeout(room.revealTimer);
   if (room.pick) clearTimeout(room.pick.timer);
   room.pick = null;
 }
@@ -874,6 +901,7 @@ function snapshotFor(room, uid) {
     levelPick: pickView(room, uid),
     random: room.randomFor.includes(uid),
     series: seriesView(room, uid),
+    seriesMax: seriesMaxOf(room),
     yourScore: room.scores[uid],
     opponentScore: room.scores[opps[0]],
     standings,
@@ -943,7 +971,7 @@ function createMatchRoom(entryA, entryB, { challenge = false } = {}) {
   room.randomFor = run ? [] : [entryA, entryB].filter((e) => !e.game).map((e) => e.uid);
   room.series = run;
   rooms.set(code, room);
-  people.forEach(dropChallenges);
+  people.forEach((u) => { dropChallenges(u); standin.noteGame(u, game.id); }); // noted now: closed before it is dealt, it is not the next one either
   [entryA.uid, entryB.uid].forEach((u) => {
     const p = players.get(u);
     if (p) p.roomCode = code;
@@ -958,19 +986,19 @@ function createMatchRoom(entryA, entryB, { challenge = false } = {}) {
     you: publicUser(players.get(host)?.user, host),
     opponent: publicUser(players.get(guest)?.user, host),
     opponents: [publicUser(players.get(guest)?.user, host)], game, level: levelOfRoom(room), random: room.randomFor.includes(host),
-    series: seriesView(room, host), challenge,
+    series: seriesView(room, host), challenge, introMs: introOf(room),
   });
   toUid(guest, "matchFound", {
     code, role: "guest", roomType: "match", roomSize: 2,
     you: publicUser(players.get(guest)?.user, guest),
     opponent: publicUser(players.get(host)?.user, guest),
     opponents: [publicUser(players.get(host)?.user, guest)], game, level: levelOfRoom(room), random: room.randomFor.includes(guest),
-    series: seriesView(room, guest), challenge,
+    series: seriesView(room, guest), challenge, introMs: introOf(room),
   });
   console.log(`Match ${code} (${game.id})`);
 
   // Pre-load the first round during the VS intro.
-  dealRound(room);
+  startRound(room);
   return true;
 }
 
@@ -984,7 +1012,7 @@ const isHere = (uid) => Boolean(io.sockets.adapter.rooms.get(pagesOf(uid))?.size
 const isBusy = (uid) => rooms.has(players.get(uid)?.roomCode);
 const challengesOf = (uid, side) => [...challenges.values()].filter((c) => c[side] === uid);
 const challengeView = (c) => ({
-  id: c.id, gameName: c.game?.name ?? null, games: c.series?.games ?? null, level: c.series?.level ?? null, inMs: Math.max(0, c.until - Date.now()),
+  id: c.id, gameName: c.game?.name ?? null, games: c.series?.games ?? null, level: c.series?.level ?? c.level ?? null, inMs: Math.max(0, c.until - Date.now()),
 });
 const receivedView = (c) => ({ ...challengeView(c), from: publicUser(c.fromUser) });
 const sentView = (c) => ({ ...challengeView(c), to: { id: c.to, username: c.toName } });
@@ -1208,7 +1236,7 @@ function startFriendMatch(room) {
   noteRound(room);
   room.members.forEach((uid) => toUid(uid, "matchFound", friendMatchFor(room, uid)));
   console.log(`Friend match ${room.code}: ${room.members.length} players (${room.gameId})`);
-  dealRound(room);
+  startRound(room);
 }
 
 /** Why this room can't play what its host asked for right now, or null. */
@@ -1272,7 +1300,9 @@ io.on("connection", (socket) => {
   // `caps`: what the site's version can show ("series"); a request it could not show is refused (propose).
   // `watch`: a page that only wants to hear about challenges. It never becomes the player's active page, so it takes
   // no match away from another tab; a later identify without it does.
-  socket.on("identify", ({ token, guest, code, caps, watch } = {}) => {
+  // `left`: the match this page last closed. Its own leaveMatch may never have arrived (a phone's dead connection):
+  // that match ends now instead of being resumed.
+  socket.on("identify", ({ token, guest, code, caps, watch, left } = {}) => {
     if (overLimit(identifyWindows, "all", IDENTIFY_WINDOW_MS, IDENTIFY_MAX_TRIES)) return;
     const seq = (socket._identifySeq || 0) + 1;
     socket._identifySeq = seq;
@@ -1286,6 +1316,7 @@ io.on("connection", (socket) => {
       }
       socket.token = asGuest ? null : token;
       listen(asGuest || !Array.isArray(caps) || !caps.includes("challenge") ? null : verdict.user.id);
+      endLeft(verdict.user.id, left);
       if (watch === true && !asGuest && uidOf(socket) !== verdict.user.id) return void clearTimeout(anonTimer);
       if (asGuest) socket.emit("identified", { id: verdict.user.id, username: verdict.user.username, ...(verdict.nameError ? { nameError: verdict.nameError } : {}) });
       onIdentified(verdict.user, code, Array.isArray(caps) && caps.includes("series") ? ["series"] : null);
@@ -1345,6 +1376,11 @@ io.on("connection", (socket) => {
     const note = seatNote(uid, n);
     if (note === "away") socket.emit("roomLeft", { message: AWAY_MESSAGE });
     else if (note !== "left") socket.emit("roomLeft", { message: GONE_MESSAGE });
+  }
+
+  function endLeft(uid, left) {
+    const room = left != null && players.get(uid)?.roomCode === left ? rooms.get(left) : null;
+    if (room?.members.includes(uid)) removeMember(room, uid, "a player left");
   }
 
   // Verified: key the player by the server's payload (minus the email, which
@@ -1456,11 +1492,12 @@ io.on("connection", (socket) => {
     const giveUp = () => {
       if (dropFromQueues(uid)) toUid(uid, "noOpponent", { game });
     };
+    const wait = standin.recentGames(uid).length ? STANDIN_AGAIN_WAIT_MS : STANDIN_WAIT_MS;
     socket._findTimeout = setTimeout(() => {
       if (!waiting.includes(me) || uidOf(socket) !== uid) return;
       if (seatStandin(me)) dropFromQueues(uid);
-      else socket._findTimeout = setTimeout(giveUp, MATCH_TIMEOUT_MS - STANDIN_WAIT_MS);
-    }, STANDIN_WAIT_MS);
+      else socket._findTimeout = setTimeout(giveUp, MATCH_TIMEOUT_MS - wait);
+    }, wait);
     console.log(`Queued for ${wanted ? `a series of ${wanted.games}` : game?.id ?? "any game"} (${waiting.length} waiting)`);
   });
 
@@ -1472,7 +1509,7 @@ io.on("connection", (socket) => {
 
   // --- Challenging a friend: a 1v1 (or a series) they are asked for on whatever page they are ---
   // Accepted, it is an ordinary 1v1 room: it pays points and goes on like one. Only friends, only signed in.
-  socket.on("challengeFriend", async ({ to, game: sent, any, series: run } = {}) => {
+  socket.on("challengeFriend", async ({ to, game: sent, any, level, series: run } = {}) => {
     const refuse = (message) => socket.emit("challengeError", { message });
     const uid = await verifiedUid();
     if (!uid || guests.isGuestUid(uid)) return refuse("Log in to challenge a friend.");
@@ -1496,7 +1533,7 @@ io.on("connection", (socket) => {
       return refuse("You've challenged this friend a few times already. Try again in a few minutes.");
     }
     const c = {
-      id: crypto.randomUUID(), from: uid, to, fromUser: players.get(uid).user, game, series: wanted, until: Date.now() + CHALLENGE_MS,
+      id: crypto.randomUUID(), from: uid, to, fromUser: players.get(uid).user, game, series: wanted, level: game && hasLevels(game.id) ? cleanLevel(level) : null, until: Date.now() + CHALLENGE_MS,
       toName: friend.username,
     };
     c.timer = setTimeout(() => closeChallenge(c, "expired"), CHALLENGE_MS);
@@ -1530,7 +1567,7 @@ io.on("connection", (socket) => {
     challengeWindows.delete(`${c.from}>${uid}`); // welcome: only the ones nobody took count
     const seat = (who) => {
       dropFromQueues(who);
-      return { uid: who, user: players.get(who).user, game: c.game, series: c.series };
+      return { uid: who, user: players.get(who).user, game: c.game, series: c.series, level: c.level };
     };
     createMatchRoom(seat(c.from), seat(uid), { challenge: true });
     broadcastQueueState();

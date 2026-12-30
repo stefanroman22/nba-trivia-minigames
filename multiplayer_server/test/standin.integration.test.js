@@ -50,7 +50,7 @@ async function startRelay(env = {}) {
     env: {
       ...process.env, PORT: String(port), API_BASE_URL: `http://127.0.0.1:${backendPort}`, CORS_ORIGINS: "http://localhost:5173",
       DATA_PUBLIC_BASE: "", QUESTIONS_PUBLIC_BASE: `http://127.0.0.1:${backendPort}`, MULTIPLAYER_SHARED_SECRET: "relay-key",
-      GRACE_MS: "600", MIN_FINISH_SCALE: "0", STANDIN: "on", STANDIN_WAIT_MS: "150", STANDIN_SPEED: "40", SERIES_HOLD_MS: "150", LEVEL_PICK_MS: "500", ...env,
+      GRACE_MS: "600", MIN_FINISH_SCALE: "0", REVEAL_MS: "60", STANDIN: "on", STANDIN_WAIT_MS: "150", STANDIN_SPEED: "40", SERIES_HOLD_MS: "150", LEVEL_PICK_MS: "500", ...env,
     },
     stdio: ["ignore", "pipe", "inherit"],
   });
@@ -93,7 +93,8 @@ async function player({ who, port = relay.port, caps = ["series"], address = `10
   await next(s, "connect");
   if (who) { s.emit("identify", { token: token(who), caps }); await wait(120); return s; }
   const known = next(s, "identified");
-  s.emit("identify", { guest: { key: (++made).toString(16).padStart(64, "b"), name: `Guest${1000 + made}` }, caps });
+  s.guest = { key: (++made).toString(16).padStart(64, "b"), name: `Guest${1000 + made}` };
+  s.emit("identify", { guest: s.guest, caps });
   s.me = await known;
   return s;
 }
@@ -141,6 +142,62 @@ test("nobody waiting: Guest9917 takes the seat at once, plays, and says yes to a
   a.emit("leaveMatch", { code: m.code });
   await wait(100);
   assert.equal(credits.length, 0, "a match between a guest and the stand-in was credited");
+});
+
+test("a random game and the first of a series show the players first; a chosen game does not", async () => {
+  for (const [ask, introMs] of [[{ any: true }, 2660], [{ series: { games: 3, level: "random" } }, 2660], [{ game: { id: "name-logo" } }, 2600]]) {
+    const a = await player();
+    const found = next(a, "matchFound");
+    a.emit("findMatch", ask);
+    const m = await found;
+    assert.equal(m.introMs, introMs, JSON.stringify(ask));
+    const at = Date.now();
+    await Promise.race([next(a, "roundData"), next(a, "turnState")]);
+    if (introMs > 2600) assert.ok(Date.now() - at >= 50, "dealt before the game was shown");
+    a.emit("leaveMatch", { code: m.code });
+  }
+});
+
+test("a closed match is over: the next search is a new match, also when its goodbye got lost", async () => {
+  const a = await player();
+  const found = next(a, "matchFound");
+  a.emit("findMatch", { any: true });
+  const first = await found;
+  a.emit("leaveMatch", { code: first.code });
+  const again = next(a, "matchFound", 1500);
+  a.emit("findMatch", { any: true });
+  const second = await again;
+  assert.notEqual(second.code, first.code);
+  assert.notEqual(second.game.id, first.game.id);
+  assert.notEqual(second.opponent.id, first.opponent.id);
+  // A new connection of the same guest, which never got to say that it left.
+  const b = io(`http://127.0.0.1:${relay.port}`, { transports: ["websocket"], reconnection: false, forceNew: true });
+  sockets.push(b);
+  await next(b, "connect");
+  let resumed = false;
+  b.on("resumeMatch", () => { resumed = true; });
+  const third = next(b, "matchFound");
+  b.emit("identify", { guest: a.guest, left: second.code });
+  b.emit("findMatch", { any: true });
+  assert.notEqual((await third).code, second.code);
+  assert.equal(resumed, false);
+});
+
+test("in a series a game's result and its most points say what it counts for, out of 100", async () => {
+  const a = await player();
+  const found = next(a, "matchFound");
+  a.emit("findMatch", { series: { games: 3, level: "easy" } });
+  const { code } = await found;
+  a.on("turnState", () => {});
+  const first = await Promise.race([next(a, "roundData"), next(a, "turnState")]);
+  if (!first.gameData) return void a.emit("leaveMatch", { code }); // Tic-Tac-Toe is played on turns: no waiting screen
+  assert.ok(first.seriesMax > 0);
+  const result = next(a, "matchResult");
+  a.emit("submitScore", { code, score: first.seriesMax / 2, elapsedMs: 9000 });
+  const r = await result;
+  assert.equal(r.standings.find((x) => x.score === r.yourScore && x.id === a.me.id).counts, 50);
+  assert.equal(r.series.games[0].result.you, 50);
+  a.emit("leaveMatch", { code });
 });
 
 test("the stand-in finishes by itself, and its seat is gone after the match", async () => {
@@ -211,10 +268,10 @@ test("switched off, or past its limit, the search just goes on", async () => {
   await assert.rejects(next(off, "matchFound", 500));
   off.emit("cancelFind");
   const a = await player();
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 16; i++) {
     const found = next(a, "matchFound", 500);
     a.emit("findMatch", { game: { id: "name-logo" } });
-    if (i === 8) { await assert.rejects(found); a.emit("cancelFind"); break; }
+    if (i === 15) { await assert.rejects(found); a.emit("cancelFind"); break; }
     a.emit("leaveMatch", { code: (await found).code });
   }
 });
@@ -418,7 +475,8 @@ for (const [opponent, games] of [["a person", 10], ["the stand-in", 5]]) {
 }
 
 test("a series: requests wait until it is over, a broken game is replaced", async () => {
-  const [a, b] = [await player({ port: offRelay.port }), await player({ port: offRelay.port })]; // its questions are not cached yet
+  const fresh = await startRelay({ STANDIN: "off" }); // no question of the broken game is cached here
+  const [a, b] = [await player({ port: fresh.port }), await player({ port: fresh.port })];
   const [{ code }] = await pair(a, b, { game: { id: "name-logo" } });
   await next(a, "roundData");
   brokenGame = "career-path";
@@ -435,6 +493,7 @@ test("a series: requests wait until it is over, a broken game is replaced", asyn
   for (let i = 0; i < 200 && !last?.done; i++) await wait(100);
   assert.ok(last.done && !last.games.some((g) => g.id === "career-path"), "the broken game stayed in the plan");
   brokenGame = null;
+  fresh.proc.kill();
 });
 
 // --- Private rooms: a game, a random one or a series, and friends who come in between two games ---

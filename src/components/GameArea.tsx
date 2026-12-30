@@ -71,6 +71,7 @@ const preloadOnline = () => { OnlineMatch.preload().catch(() => undefined); };
 const RAIL_STRIP_KEY = "sq:rail-strip-x";
 // The games of a solo series: not the daily puzzles, which can be played only once a day.
 const SERIES_POOL = playableGames.filter((g) => !isDailyLockGame(g.id));
+const drawLevel = (used: Difficulty[]) => randomLevel(Math.random, used);
 // Shortest time the loader stays up after Play (Rule 3.1), counted from the press while the data
 // loads: the idle fade-out plus the loader's fade-in take 500 ms (Stage), so it is fully on screen
 // for ~300 ms and never flashes.
@@ -140,8 +141,8 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
   const shownGame = games.find(g => g.id === gameId);
   const game = shownGame;
   // What the page says it is: the drawn game while one runs, else Random game itself.
-  // An online game started here is played here too, whichever it is.
-  const shown = (random && mp.phase !== "lobby" && mp.game) || (game ?? (random ? RANDOM_CARD : undefined));
+  // An online game started here is played here too, whichever it is, and stays unknown until its intro says it.
+  const shown = (random && mp.phase !== "lobby" && !mp.gameHidden && mp.game) || (game ?? (random ? RANDOM_CARD : undefined));
   const [loading, setLoading] = useState(dealFirst || startFirst);
   const [gameStarted, setGameStarted] = useState(dealFirst || startFirst);
   // The run was dealt by itself (dealOnMount) and nobody has picked an answer yet.
@@ -328,6 +329,8 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
   const online = mp.phase !== "idle" && !inLobby;
   // A search, room or match exists (or was resumed): the match screen is next, fetch it now.
   const mpActive = mp.phase !== "idle";
+  // The end of a series is about the series, not about the game it happened to end on.
+  const seriesOver = mp.phase === "results" && Boolean(mp.series?.done);
   // ...and so is the match's board (the room's game, which the host can switch): a reload into a live match
   // fetches both at once instead of the board only after the match screen mounts.
   const mpGameId = mp.game?.id;
@@ -485,7 +488,7 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
   // A solo series, on the random page: from any other page it opens there. Every game is drawn beforehand.
   const startSeries = ({ games: count, level }: SeriesAsk) => {
     if (startingRef.current) return;
-    setSeries(planSeries(SERIES_POOL, count, level, randomLevel));
+    setSeries(planSeries(SERIES_POOL, count, level, drawLevel));
     playSeriesGame();
   };
   const playSeriesGame = () => {
@@ -494,7 +497,7 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
   };
   // A series game that would not load is replaced once; if that fails too, the standings offer to try again.
   const swapSeriesGame = () => {
-    const swapped = seriesRef.current && swapNext(seriesRef.current, SERIES_POOL, randomLevel);
+    const swapped = seriesRef.current && swapNext(seriesRef.current, SERIES_POOL, drawLevel);
     if (!swapped) return false;
     setSeries(swapped);
     startingRef.current = 0;
@@ -1108,8 +1111,8 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
         <div className="stage-title">
           {embedded
             ? <h2 className="font-display stage-name">{game?.name}</h2>
-            : <h1 className="font-display" style={{ fontSize: "clamp(19px,2.6vw,26px)" }}>{random ? <SwapText>{shown?.name}</SwapText> : shown?.name}</h1>}
-          {!embedded && (
+            : <h1 className="font-display" style={{ fontSize: "clamp(19px,2.6vw,26px)" }}>{seriesOver ? <SwapText>Series</SwapText> : random ? <SwapText>{shown?.name}</SwapText> : shown?.name}</h1>}
+          {!embedded && !seriesOver && (
             <button className="info-btn" aria-label="How to play" onClick={() => shown && open("instructions", { game: shown, onPlay: stage === "idle" && !heldOnline && !dailyLocked && !dailyPending ? handleStart : undefined })}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg>
             </button>

@@ -42,7 +42,7 @@ export default function OnlineSetup() {
   const { invite, dropInvite } = useRoomInvite();
   const asked = whatOf(ask);
 
-  const play = () => (asked.series ? findSeries(asked.series) : asked.game ? findMatch(asked.game) : findAnyMatch());
+  const play = () => (asked.series ? findSeries(asked.series) : asked.game ? findMatch(asked.game, asked.level) : findAnyMatch());
   const createRoom = () => {
     // A random game until its host says otherwise in the room.
     const first = pickRandom(ONLINE_GAMES);
@@ -56,9 +56,11 @@ export default function OnlineSetup() {
   const inRoom = lobby !== null;
   // eslint-disable-next-line react-hooks/exhaustive-deps -- dropInvite only sets state
   useEffect(() => { if (inRoom) dropInvite(); }, [inRoom]);
-  // While one is played, the page is that game's.
-  const game = online && mp.phase !== "searching" ? mp.game : null;
-  const title = game?.name ?? (!lobby ? "Play online" : lobby.hostUid === self?.id ? "Your room" : "Your friend's room");
+  // While one is played, the page is that game's (once its intro has named it).
+  const game = online && mp.phase !== "searching" && !mp.gameHidden ? mp.game : null;
+  // The end of a series is about the series, not about the game it happened to end on.
+  const seriesOver = mp.phase === "results" && Boolean(mp.series?.done);
+  const title = seriesOver ? "Series" : game?.name ?? (!lobby ? "Play online" : lobby.hostUid === self?.id ? "Your room" : "Your friend's room");
   const loggedOut = guest && guestRefused;
   const challenging = who === "friend" && auth === "player";
 
@@ -67,7 +69,7 @@ export default function OnlineSetup() {
       <div className="stage-title">
         <h1 className="font-display on-title"><SwapText>{title}</SwapText></h1>
         <AnimatePresence initial={false}>
-          {game && (
+          {game && !seriesOver && (
             <motion.button key="how" type="button" className="info-btn" aria-label="How to play" onClick={() => open("instructions", { game })} variants={fadeIn} initial="hidden" animate="visible" exit="exit">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg>
             </motion.button>

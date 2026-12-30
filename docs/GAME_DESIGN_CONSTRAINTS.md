@@ -434,7 +434,7 @@ field and button fill the card as one block, because the mirrored column would c
 | Field | `AutocompleteInput`, 46 px high, 16 px text (iOS zooms the page into anything smaller), padding `0 14px`; no style props in a visible game |
 | Button | `Confirm`, `aria-label="Confirm guess"`; below a 460 px row a 46×46 icon with the same name (the label stays in the DOM) |
 | Placeholder | `PLACEHOLDER` (`src/constants/messages.ts`): `Name the player…` / `Name the team…` / `Name the winner…` / `Name an answer…` / `Pick a square…` |
-| Answer on screen | `locked` on the field (dimmed, no typing, no submit, focus kept) and `disabled` on the button; never `disabled` on the field, never unmount the row |
+| Answer on screen | `locked` on the field (dimmed, no typing, no submit; the focus stays, on touch it goes with the keyboard) and `disabled` on the button; never `disabled` on the field, never unmount the row |
 
 The suggestion list is the component's. It opens down when there is room between the field and the bottom of what the
 player sees (the keyboard left out), else up, never taller than that room (5 rows at most, 2 at least). It is the one thing
@@ -464,7 +464,9 @@ shared parts scroll the page for every game, all through `src/utils/bringIntoVie
 | the game mounts | the whole game (`.playing-wrap`; online `.om-stage--play`, with the timer and opponents: if only those don't fit, from the game's top); too tall: the answer row and its message line at the band's bottom; no row: its top | `GameFrame` |
 | a message shows | the message line | `SubmitGuessPopup` |
 | the result shows, or its rank-up line arrives (Rule 7.5) | the whole game if it fits, else the score panel with its buttons | `EndSequence`, `RankUpLine` |
-| the field gets focus on touch, the keyboard opens | the field, with room for its list | `AutocompleteInput` |
+| the keyboard opens under a focused field | the field and the message line under it, just above the keyboard and no higher; what the browser scrolled too far is taken back; nothing when it shows already. The list opens over the board, or down where there is room | `AutocompleteInput` |
+| typing, the list, a picked name, Confirm or Enter with another guess to come | nothing: the field keeps the focus, so the keyboard and the page stay. A message line further down (Contexto, Tic-Tac-Toe online) comes in with its first message | `AutocompleteInput`, `GameFrame.InputRow` |
+| the answer shows (`locked`), or the board has to be used first (`boardFirst`: pick a square) | the field lets the keyboard go; then the next row | `AutocompleteInput` |
 | the keyboard closes (an answer was sent) | the whole game again, or its result, as in the rows above | `GameFrame` |
 
 It scrolls the least that shows the thing, not at all when it is visible, smoothly (at once under reduced motion), and

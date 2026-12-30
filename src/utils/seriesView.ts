@@ -39,6 +39,9 @@ export const levelName = (level: SeriesLevel): string => LEVEL_NAMES[level];
 export const SERIES_LEVELS = (["easy", "medium", "hard", "random"] as const).map((key) => ({ key, label: LEVEL_NAMES[key] }));
 export const playedIn = (s: SeriesView): number => s.games.filter((g) => g.result).length;
 
+/** What a game's score counts for in a series (multiplayer_server/src/series.js countsFor). */
+export const outOf100 = (score: number, max: number): number => Math.min(100, Math.round((100 * score) / Math.max(1, max)));
+
 export type ProposalKind = "again" | "switch" | "random" | "series";
 export interface ProposalDetails { type: ProposalKind; gameName?: string; level?: SeriesLevel; games?: number }
 

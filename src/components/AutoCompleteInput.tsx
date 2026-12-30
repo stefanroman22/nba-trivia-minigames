@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type CSS
 import { AnimatePresence, motion } from "framer-motion";
 import { useReducedMotionSafe } from "../hooks/useReducedMotionSafe";
 import { durations, easing } from "../motion/tokens";
-import { LIST_GAP, bringFieldIntoView, showFieldAboveKeyboard, visibleBand } from "../utils/bringIntoView";
+import { LIST_GAP, showFieldAboveKeyboard, visibleBand } from "../utils/bringIntoView";
 
 interface AutocompleteInputProps {
   placeholder?: string;
@@ -13,6 +13,9 @@ interface AutocompleteInputProps {
   /** The answer is on screen: the field dims, takes no typing and no submit, and its list closes, but it keeps
       focus, so a desktop player types straight on in the next round. Use this, never `disabled`. */
   locked?: boolean;
+  /** The next answer needs the board first (no square picked): on touch the field lets the keyboard go when this turns
+      true. Without it the field keeps the focus after an answer, ready for the next guess. */
+  boardFirst?: boolean;
   /** Hidden games only: the visible games all share one look (ui.css .ac-*). */
   customStyleInput?: CSSProperties;
   customStyleSuggestion?: CSSProperties;
@@ -57,6 +60,7 @@ export default function AutocompleteInput({
   suggestions,
   onSubmit,
   locked = false,
+  boardFirst = false,
   customStyleInput,
   customStyleSuggestion,
   maxResults,
@@ -140,7 +144,11 @@ export default function AutocompleteInput({
     };
   }, [open, localSuggestions]);
 
-  // The keyboard opening shrinks what the player sees after the focus: bring the field back in.
+  // The answer is in and shows on the board: the phone's keyboard makes room for it (GameFrame brings the game back).
+  const letGo = locked || boardFirst;
+  useEffect(() => { if (letGo && isCoarse()) inputRef.current?.blur(); }, [letGo]);
+
+  // The keyboard opening shrinks what the player sees after the focus: keep the field just above it.
   useEffect(() => (inputRef.current ? showFieldAboveKeyboard(inputRef.current) : undefined), []);
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -188,7 +196,6 @@ export default function AutocompleteInput({
         placeholder={placeholder}
         value={value}
         onChange={handleChange}
-        onFocus={(e) => { if (isCoarse()) bringFieldIntoView(e.currentTarget); }}
         readOnly={locked}
         aria-disabled={locked || undefined}
         style={customStyleInput}

@@ -34,6 +34,14 @@
 .on-setup .btn-secondary, .on-room .btn-secondary { background: var(--surface2); }
 .on-go > .btn-primary { height: 38px; padding: 0 22px; font-size: 14px; }
 .on-go { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+/* The name line belongs to the button under it: 14px between the two to look at. The 44px areas in it reach up more than
+   down, so they meet the switches' above and the button's below without overlapping. */
+.on-go > .gn { margin: 2px 0 -6px; }
+@media (pointer: coarse) {
+  .on-go .gn-login::after { inset: -15.5px -4px -10.5px; }
+  .on-go .gn-edit::after { inset: -12.5px -10px -7.5px; }
+  .on-go .gn-save::after { inset: -9.5px -8px -4.5px; }
+}
 /* The column is as wide as its content: the name being typed needs a width of its own. */
 .on-go > .gn:has(.gn-seat) { width: 100%; max-width: 300px; }
 

@@ -1,4 +1,4 @@
-import { Children, useEffect, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import { Children, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import AnimatedNumber from "../motion/AnimatedNumber";
 import { useReducedMotionSafe } from "../../hooks/useReducedMotionSafe";
@@ -183,9 +183,8 @@ function InputRow({ children }: { children: ReactNode }) {
   const [field, ...actions] = Children.toArray(children);
   const rowRef = useRef<HTMLDivElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
-  // A mouse press on Confirm leaves the focus in the field, so a desktop player types straight on. On touch the
-  // field lets go as usual and the keyboard makes room for the answer.
-  const keepFocus = (e: MouseEvent) => { if (!window.matchMedia("(pointer: coarse)").matches) e.preventDefault(); };
+  // A press on Confirm leaves the focus in the field (onMouseDown below), so the next guess is typed straight on and a
+  // phone's keyboard and page stay put. When the answer shows, AutocompleteInput lets go (`locked`, `boardFirst`).
   useLayoutEffect(() => {
     const row = rowRef.current;
     const box = actionsRef.current;
@@ -200,7 +199,7 @@ function InputRow({ children }: { children: ReactNode }) {
   return (
     <div className="gf-inputrow" ref={rowRef}>
       {field}
-      {actions.length > 0 && <div className="gf-inputrow-actions" ref={actionsRef} onMouseDown={keepFocus}>{actions}</div>}
+      {actions.length > 0 && <div className="gf-inputrow-actions" ref={actionsRef} onMouseDown={(e) => e.preventDefault()}>{actions}</div>}
     </div>
   );
 }

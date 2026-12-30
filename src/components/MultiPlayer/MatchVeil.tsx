@@ -16,14 +16,17 @@ const GIVE_UP_MS = 8000;
 
 /** The loading screen between the page you were on and the game's page, when a match starts somewhere else. */
 export default function MatchVeil() {
-  const { movingTo } = useMultiplayer();
+  const { mp, movingTo } = useMultiplayer();
+  // A game that is still a surprise is not named on the way to it either.
+  const hidden = useRef(false);
+  hidden.current = mp.gameHidden;
   const [shown, setShown] = useState<string | null>(null);
   const since = useRef(0);
 
   useEffect(() => {
     if (movingTo) {
       since.current = Date.now();
-      setShown(movingTo.name);
+      setShown(hidden.current ? "your match" : movingTo.name);
       const id = window.setTimeout(() => setShown(null), GIVE_UP_MS);
       return () => window.clearTimeout(id);
     }

@@ -39,11 +39,12 @@ function randomGame({ avoid = [], newcomer = false, from: pool = ONLINE_GAMES } 
   return from[Math.floor(rand() * from.length)];
 }
 
-/** A level by those odds. */
-function randomLevel(rand = Math.random) {
-  const r = rand();
-  if (r < LEVEL_ODDS.easy) return "easy";
-  return r < LEVEL_ODDS.easy + LEVEL_ODDS.medium ? "medium" : "hard";
+/** A level by those odds, one that is not in `used` while there is one. */
+function randomLevel(rand = Math.random, used = []) {
+  const left = LEVELS.filter((l) => !used.includes(l));
+  const from = left.length ? left : LEVELS;
+  let r = rand() * (from.length === LEVELS.length ? 1 : from.reduce((n, l) => n + LEVEL_ODDS[l], 0));
+  return from.find((l) => (r -= LEVEL_ODDS[l]) < 0) ?? from[from.length - 1];
 }
 
 /** The highest score this round could give. A Series Winner round pays each series by its own level. */

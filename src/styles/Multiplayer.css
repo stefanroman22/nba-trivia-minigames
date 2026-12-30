@@ -38,6 +38,11 @@
 .om-stage--play { justify-content: flex-start; gap: 10px; min-height: auto; }
 .om-stage--play .om-exit { margin-top: calc(0px - var(--om-exit-up)); }
 
+/* The players first, then their game under them: it grows downwards only, so the cards stay where they are. */
+.om-stage--reveal { justify-content: flex-start; min-height: auto; }
+.om-reveal { width: 100%; }
+.om-reveal-game { padding-top: 16px; }
+
 /* Searching screen: pull the loader animation closer to the caption/Cancel button below it. */
 .om-stage--compact { gap: 8px; }
 

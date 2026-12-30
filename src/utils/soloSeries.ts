@@ -14,12 +14,13 @@ export interface SoloSeries<G> {
 }
 
 interface Planned { id: string; difficulties?: unknown }
-type DrawLevel = () => Difficulty;
+/** Draws a level, given those the series has already. */
+type DrawLevel = (used: Difficulty[]) => Difficulty;
 
 const draw = <T>(from: readonly T[], rand: () => number): T => from[Math.floor(rand() * from.length)];
 
-const planned = <G extends Planned>(game: G, level: SeriesLevel, drawLevel: DrawLevel): SoloSeriesGame<G> =>
-  ({ game, level: game.difficulties ? (level === "random" ? drawLevel() : level) : undefined });
+const planned = <G extends Planned>(game: G, level: SeriesLevel, drawLevel: DrawLevel, others: SoloSeriesGame<G>[]): SoloSeriesGame<G> =>
+  ({ game, level: game.difficulties ? (level === "random" ? drawLevel(others.flatMap((p) => p.level ?? [])) : level) : undefined });
 
 /** Every game once before any comes back, and never the same one twice in a row. */
 export function planSeries<G extends Planned>(pool: readonly G[], games: number, level: SeriesLevel, drawLevel: DrawLevel, rand = Math.random): SoloSeries<G> {
@@ -30,7 +31,7 @@ export function planSeries<G extends Planned>(pool: readonly G[], games: number,
     const last = plan[plan.length - 1]?.game.id;
     const game = draw(left.filter((g) => g.id !== last), rand);
     left = left.filter((g) => g !== game);
-    plan.push(planned(game, level, drawLevel));
+    plan.push(planned(game, level, drawLevel, plan));
   }
   return { level, plan, results: [] };
 }
@@ -41,7 +42,7 @@ export function swapNext<G extends Planned>(s: SoloSeries<G>, pool: readonly G[]
   const free = pool.filter((g) => !s.plan.some((p) => p.game.id === g.id));
   const from = free.length ? free : pool.filter((g) => g.id !== s.plan[at].game.id);
   if (s.swappedAt === at || !from.length) return null;
-  return { ...s, swappedAt: at, plan: s.plan.map((p, i) => (i === at ? planned(draw(from, rand), s.level, drawLevel) : p)) };
+  return { ...s, swappedAt: at, plan: s.plan.map((p, i) => (i === at ? planned(draw(from, rand), s.level, drawLevel, s.plan.filter((_, k) => k !== at)) : p)) };
 }
 
 /** `max`: the most that game could pay. */

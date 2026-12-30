@@ -1,74 +1,72 @@
-import type { ReactNode } from "react";
 import "../../styles/Series.css";
 import AnimatedNumber from "../motion/AnimatedNumber";
 import CountdownBar from "./CountdownBar";
 import PlayerName from "./PlayerName";
-import type { LiveSeries } from "../../context/MultiplayerContext";
+import { useMultiplayer, type LiveSeries } from "../../context/MultiplayerContext";
 import LevelTag from "../LevelTag";
-import type { SeriesTotals } from "../../utils/seriesView";
+import type { SeriesRow } from "../../utils/seriesView";
+import type { Difficulty } from "../../types/types";
 
-/** The standings of a series: both totals, every game with its level and result, and the game that comes next. */
-export default function SeriesBoard({ series, opponent }: { series: LiveSeries; opponent: string }) {
-  const next = series.done ? null : series.games[series.at];
-  const ahead = Math.sign(series.you.points - series.them.points);
+/** The game about to be played: under the players' cards, and under the standings with the time left until it starts. */
+export function NextGame({ label, name, level, until = null }: { label: string; name: string; level: Difficulty | null; until?: number | null }) {
   return (
-    <div className="sb">
-      {series.table ? (
-        <ol className="sb-table" aria-label="Standings">
-          {series.table.map((r, i) => (
-            <li key={r.id ?? r.username ?? i} className={`sb-row${i === 0 ? " is-lead" : ""}`}>
-              <span className="sb-n tnum">{i + 1}</span>
-              <span className="sb-name">{r.you ? "You" : <PlayerName name={r.username ?? "Player"} />}</span>
-              <span className="sb-wins">{r.wins} won</span>
-              <span className="sb-pts tnum font-display"><AnimatedNumber value={r.points} /></span>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <div className="sb-totals">
-          <Total name="You" totals={series.you} lead={ahead > 0} />
-          <Total name={<PlayerName name={opponent} />} totals={series.them} lead={ahead < 0} />
-        </div>
-      )}
-      <ol className="sb-games" aria-label="Games of this series">
-        {series.games.map((g, i) => (
-          <li key={i} className={`sb-game${g.result ? "" : i === series.at ? " is-next" : " is-later"}`}>
-            <span className="sb-n tnum">{i + 1}</span>
-            <span className="sb-name">{g.name}</span>
-            <LevelTag level={g.level} />
-            <span className="sb-res tnum">
-              {g.result && series.table ? (
-                <b className={g.result.winner === "you" ? "is-win" : undefined}>
-                  {g.result.winner === "you" ? "You" : g.result.winner === "tie" ? "Draw" : <PlayerName name={g.result.winnerName ?? "Player"} />}
-                </b>
-              ) : g.result && (
-                <>
-                  <b className={g.result.winner === "you" ? "is-win" : undefined}>{g.result.you}</b>
-                  {" : "}
-                  <b className={g.result.winner === "them" ? "is-win" : undefined}>{g.result.them}</b>
-                </>
-              )}
-            </span>
-          </li>
-        ))}
-      </ol>
-      {next && (
-        <div className="sb-next" role="status">
-          <span className="sb-next-lbl">Next game</span>
-          <span className="sb-next-name font-display">{next.name}</span>
-          {series.nextAt !== null && <CountdownBar until={series.nextAt} />}
-        </div>
-      )}
+    <div className="sb-next" role="status">
+      <span className="sb-next-lbl">{label}</span>
+      <span className="sb-next-game">
+        <span className="sb-next-name font-display">{name}</span>
+        <LevelTag level={level} />
+      </span>
+      {until !== null && <CountdownBar until={until} />}
     </div>
   );
 }
 
-function Total({ name, totals, lead }: { name: ReactNode; totals: SeriesTotals; lead: boolean }) {
+/** The standings of a series: every player's points, best first, and the game that comes next. The games after that stay
+ *  unknown (Stefan, 2026-12-30); at the end the list shows them all with their results. */
+export default function SeriesBoard({ series, opponent }: { series: LiveSeries; opponent: string }) {
+  const { self } = useMultiplayer();
+  const next = series.done ? null : series.games[series.at];
+  const pair: SeriesRow[] = [{ ...series.you, you: true }, { ...series.them, username: opponent, you: false }];
+  const rows = series.table ?? pair.sort((a, b) => b.points - a.points);
+  const ahead = rows.length > 1 && rows[0].points > rows[1].points;
   return (
-    <div className={`sb-total${lead ? " is-lead" : ""}`}>
-      <span className="sb-who">{name}</span>
-      <span className="sb-pts tnum font-display"><AnimatedNumber value={totals.points} /></span>
-      <span className="sb-wins">{totals.wins} {totals.wins === 1 ? "game" : "games"} won</span>
+    <div className="sb">
+      <ol className="sb-table" aria-label="Standings">
+        {rows.map((r, i) => (
+          <li key={r.you ? "you" : r.id ?? r.username ?? i} className={`sb-row${i === 0 && ahead ? " is-lead" : ""}`}>
+            <span className="sb-name">
+              <span><PlayerName name={(r.you && self?.username) || r.username || "Player"} /></span>
+              {r.you && <span className="om-st-you">YOU</span>}
+            </span>
+            <span className="sb-pts tnum font-display"><AnimatedNumber value={r.points} /></span>
+          </li>
+        ))}
+      </ol>
+      {series.done && (
+        <ol className="sb-games" aria-label="Games of this series">
+          {series.games.map((g, i) => (
+            <li key={i} className="sb-game">
+              <span className="sb-n tnum">{i + 1}</span>
+              <span className="sb-name">{g.name}</span>
+              <LevelTag level={g.level} />
+              <span className="sb-res tnum">
+                {g.result && series.table ? (
+                  <b className={g.result.winner === "you" ? "is-win" : undefined}>
+                    {g.result.winner === "you" ? "You" : g.result.winner === "tie" ? "Draw" : <PlayerName name={g.result.winnerName ?? "Player"} />}
+                  </b>
+                ) : g.result && (
+                  <>
+                    <b className={g.result.winner === "you" ? "is-win" : undefined}>{g.result.you}</b>
+                    {" : "}
+                    <b className={g.result.winner === "them" ? "is-win" : undefined}>{g.result.them}</b>
+                  </>
+                )}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {next && <NextGame label="Next game" name={next.name} level={next.level} until={series.nextAt} />}
     </div>
   );
 }
