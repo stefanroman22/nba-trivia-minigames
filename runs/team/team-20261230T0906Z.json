@@ -1,0 +1,19 @@
+{
+  "id": "team-20261230T0906Z",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2026-12-30T09:06:18.000Z",
+  "finishedAt": "2026-12-30T09:06:32.000Z",
+  "status": "skipped",
+  "summary": "Skipped: the pipeline is paused (owner, 2026-12-25); nothing was picked up.",
+  "counts": {
+    "shipped": 0,
+    "held": 0,
+    "failed": 0,
+    "leftTodo": null
+  },
+  "items": [],
+  "needsOwner": 21,
+  "url": null,
+  "notes": []
+}
