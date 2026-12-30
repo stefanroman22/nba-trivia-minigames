@@ -35,7 +35,10 @@ export default function HomeGame({ gameId }: { gameId: string }) {
       cancelIdle = whenIdle(() => void load());
     }, { rootMargin: NEAR });
     io.observe(el);
-    return () => { io.disconnect(); cancelIdle(); };
+    // The floating Play online button makes way for a run that is on the screen (PlayOnlineButton.css).
+    const seen = new IntersectionObserver(([e]) => { el.toggleAttribute("data-on-screen", e.isIntersecting); });
+    seen.observe(el);
+    return () => { io.disconnect(); seen.disconnect(); cancelIdle(); };
   }, []);
 
   return (

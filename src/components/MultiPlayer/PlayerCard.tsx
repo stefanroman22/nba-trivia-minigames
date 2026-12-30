@@ -12,7 +12,7 @@ interface PlayerCardProps {
   side: string;
   /** What identifies the player (playerTag.ts): "#K7F3QD", or "Guest". */
   tag?: string | null;
-  /** What you can do with this player, under the name (FriendButton). */
+  /** What you can do with this player, under their lines (FriendButton). */
   action?: React.ReactNode;
   /** Small context line under the side label, e.g. "All-Star · 740 pts". */
   sub?: string | null;
@@ -37,7 +37,7 @@ export default function PlayerCard({
 }: PlayerCardProps) {
   const card = (
     <motion.div
-      className={`om-pc${action ? " has-act" : ""}${result ? ` is-${result}` : ""}`}
+      className={`om-pc${result ? ` is-${result}` : ""}`}
       initial={{ opacity: 0, y: 16, scale: 0.95 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.4, delay, ease: [0.22, 1, 0.36, 1] }}
@@ -56,7 +56,6 @@ export default function PlayerCard({
       </div>
 
       <span className="om-pc-name" title={tag ? `${name} ${tag}` : name}><PlayerName name={name || "Player"} /></span>
-      {action && <div className="om-pc-act">{action}</div>}
       {tag && <span className="om-pc-tag tnum">{tag}</span>}
       <span className="om-pc-side">{side}</span>
       {sub && <span className="om-pc-sub">{sub}</span>}
@@ -71,6 +70,7 @@ export default function PlayerCard({
       {score != null && (
         <span className="om-pc-score tnum"><AnimatedNumber value={Number(score)} /></span>
       )}
+      {action && <div className="om-pc-act">{action}</div>}
     </motion.div>
   );
   if (time == null) return card;
