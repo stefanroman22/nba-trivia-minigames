@@ -29,7 +29,7 @@ node --test "scripts/release-select/*.test.mjs"
 2. **Everything**, when a changed file has no clear mapping, was removed or renamed, or is one of `SHARED`: dependencies, settings,
    migrations, workflows, shared backend code, the checkers' own files.
 3. **Only the always-run set** for documentation, agent and pipeline files (`NO_CHECKS`).
-4. **A group** (`GROUPS`) for shared code with a known reach: `site` (every UI check), `look` (shared styles and layout: every
+4. **A group** (`GROUPS`) for shared code with a known reach: `admin` (the panel: only whether it works and who may open it), `site` (every UI check), `look` (shared styles and layout: every
    screen, online play only as pictures), `online` (the relay: every room and online check).
 5. Otherwise the services the files reach. In `src/` the imports are followed up to the pages and games that use the file.
    A backend file maps by its URLs (`API`). The checks come from the `services` column of the two `CHECKS.md` files, plus those
