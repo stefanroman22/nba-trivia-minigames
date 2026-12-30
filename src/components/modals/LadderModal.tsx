@@ -7,7 +7,7 @@ import { Button, Chip, CourtLoader } from "../ui";
 import SwapText from "../motion/SwapText";
 import { reducedFade, staggerContainer, staggerItem, swap } from "../../motion/variants";
 import { visibleGames } from "../../utils/GameUtils";
-import { RANK_COLORS, RANK_TAGLINES, rankLabel } from "../../utils/ranks";
+import { RANK_COLORS, rankLabel } from "../../utils/ranks";
 import {
   nextRankCopy, requirementCopy, standingCopy, streakBonusCopy, freezeCopy, toTopCopy,
   type LadderData, type LadderRow, type LadderRules,
@@ -65,7 +65,7 @@ function Ladder({ data, onClose, onSignUp }: { data: LadderData; onClose: () => 
     <div className="ld">
       {/* You / guest hero */}
       <section className={`ld-hero${you ? "" : " ld-hero-guest"}`} style={{ "--rank-color": (you && RANK_COLORS[you.rank]) || "var(--brand)" } as CSSProperties}>
-        <span className="ld-badge" aria-hidden="true">★</span>
+        {you && <span className="ld-badge" aria-hidden="true">★</span>}
         {you ? (
           <div className="ld-hero-text">
             <span className="ld-eyebrow">Your rank</span>
@@ -101,7 +101,6 @@ function Ladder({ data, onClose, onSignUp }: { data: LadderData; onClose: () => 
                       {myIndex >= 0 && i === myIndex && <Chip variant="brand">you</Chip>}
                       {myIndex >= 0 && i === myIndex + 1 && <Chip>next</Chip>}
                     </span>
-                    <span className="ld-row-tag">{RANK_TAGLINES[row.name]}</span>
                     <span className="ld-row-req tnum">{requirementCopy(row)}</span>
                     <span className="ld-bar" aria-hidden="true"><span className="ld-bar-fill" style={{ "--w": Math.min(100, Math.max(row.share_pct, row.players > 0 ? 1.5 : 0)) / 100 } as CSSProperties} /></span>
                   </span>

@@ -6,7 +6,7 @@ import {
   percentileHeadline, aheadCopy, sameRankCopy, toTopCopy, nextRankCopy, gateCopy, streakBonusCopy, freezeCopy,
   requirementCopy, standingCopy, ladderCacheFresh,
 } from "../src/utils/ladder.ts";
-import { RANK_TAGLINES, RANK_ORDER, percentileShareText } from "../src/utils/ranks.ts";
+import { percentileShareText } from "../src/utils/ranks.ts";
 
 const you = { rank: "Starter", division: null, position: 287, percentile: 23.1, ahead_of_pct: 76.9, same_rank_pct: 18, next_rank: "All-Star", points_to_next: 1240, days_to_next: 2, to_top: { "1": 39800, "10": 3000, "25": 0 } };
 const rules = { first_game_bonus: 100, streak_milestones: { "10": 500, "25": 1500, "100": 10000 }, max_freezes: 1, freeze_every_days: 7, guest_carryover_max: 1000 };
@@ -68,8 +68,7 @@ test("gate and rules copy", () => {
   assert.equal(freezeCopy(rules), "Missed a day? A freeze saves your streak. You earn one every 7 days of streak and can hold 1");
 });
 
-test("every rank has a tagline and the share line names the percentile", () => {
-  for (const r of RANK_ORDER) assert.ok(RANK_TAGLINES[r]?.length > 0, r);
+test("the share line names the percentile", () => {
   const t = percentileShareText(23.1, "Starter");
   assert.match(t, /top 23\.1%/);
   assert.match(t, /Starter/);

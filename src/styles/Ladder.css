@@ -30,7 +30,6 @@
 .ld-row-main { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .ld-row-name { font-weight: 700; font-size: 13.5px; display: flex; align-items: center; gap: 6px; }
 .ld-row-req { font-size: 11.5px; color: var(--text); }
-.ld-row-tag { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Track = one step off the surface, rounded and clipping. The fill is a full-width square bar scaled
    to the share (--w, 0..1) from the left: a transform, never a width animation. */
 .ld-bar { display: block; height: 6px; border-radius: 3px; background: var(--surface3); overflow: hidden; }
