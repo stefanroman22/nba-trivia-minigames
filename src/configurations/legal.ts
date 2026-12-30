@@ -1,5 +1,5 @@
 /** The day the current version of the legal pages was published, as ISO. */
-const UPDATED_ISO = "2026-12-29";
+const UPDATED_ISO = "2026-12-30";
 
 /** A significant change that is announced but does not apply yet (Terms section 12, Privacy section 15). */
 type ChangeNotice = {
@@ -38,8 +38,8 @@ export const LEGAL = {
    * promote the backend + relay no earlier than `effective`, or record an owner waiver. `npm run check:legal` fails
    * if these dates disagree. See docs/legal/OPEN_ITEMS.md and the promote-to-prod runbook. */
   /** Must equal TERMS_VERSION in backend/users/consent.py (checked by `npm run check:legal`). */
-  version: "2026-12-29.1",
-  updated: "29 December 2026",
+  version: "2026-12-30.1",
+  updated: "30 December 2026",
   /** The same date as ISO, for the sitemap. */
   updatedIso: UPDATED_ISO,
   /** The significant change being announced, or null when there is none. While set, the home page shows a notice

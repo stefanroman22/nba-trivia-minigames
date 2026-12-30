@@ -156,6 +156,20 @@ test.describe('logged out', () => {
       // The real sign-up. Timing is taken in the page: capture-phase click -> avatar chip painted.
       await test.step('sign up', async () => {
         await L(page, 'account.signupEmail').fill(email);
+        // Watched from inside the page, from before the click: on a phone the message is up for less time than Playwright
+        // takes between two looks (as in AC-BLOCK-03).
+        await page.evaluate(() => {
+          window.__welcomed = new Promise((resolve) => {
+            const give = performance.now() + 15_000;
+            const look = () => {
+              const el = document.querySelector('.modal-panel .auth-success-title');
+              if (el && el.getClientRects().length > 0) resolve(el.textContent);
+              else if (performance.now() > give) resolve(null);
+              else requestAnimationFrame(look);
+            };
+            look();
+          });
+        });
         const frames = await recordFrames(page, '.modal-panel', async () => {
           await routeLatency(
             audit, 'signup submit -> avatar chip',
@@ -163,7 +177,7 @@ test.describe('logged out', () => {
             `[...document.querySelectorAll('nav.nav3 button.nav3-user')].some((b) => b.getClientRects().length > 0)`,
             1500,
           );
-          await expect(L(page, 'account.successTitle')).toBeVisible({ timeout: 10_000 });
+          expect(await page.evaluate(() => window.__welcomed), 'the welcome message showed').toContain(name);
           await audit.shot('welcome');
           await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0, { timeout: 10_000 });
         }, { tail: 600 });

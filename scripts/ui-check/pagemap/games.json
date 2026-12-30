@@ -43,7 +43,7 @@
   "wayaPhoto": { "css": ".playing-wrap .waya-photo" },
   "wayaReveal": { "css": ".playing-wrap .waya-reveal" },
   "cxSubmit": { "css": ".playing-wrap .gf-inputrow button[aria-label='Confirm guess']" },
-  "cxGiveUp": { "css": ".playing-wrap .cx-giveup" },
+  "cxGiveUp": { "css": ".playing-wrap .cx-giveup:not(.cx-hint)" },
   "tttCells": { "css": ".playing-wrap .ttt-cell" },
   "tttConfirm": { "css": ".playing-wrap .gf-inputrow button[aria-label='Confirm guess']" },
   "tttClock": { "css": ".playing-wrap .ttt-clock" },
