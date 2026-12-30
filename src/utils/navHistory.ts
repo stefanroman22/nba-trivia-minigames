@@ -8,6 +8,8 @@
  *   itself, so a reload or a return from another site has it: no web storage is used.
  * - While a window is open there is exactly one extra entry on top of its page, flagged OVERLAY and
  *   sharing the page's key. Next never sees moves between the two.
+ * - A page with something live on it (an online room or match) keeps that same extra entry while it lasts, so
+ *   Back stays on the page and asks first (guardPage).
  *
  * It must load before the App Router's effects run (it is imported by the root providers): Next then
  * wraps, and keeps calling, the push/replaceState installed here.
@@ -32,6 +34,8 @@ const STRAY_MS = 5000;
 
 type EntryState = Record<string, unknown> | null;
 type Overlay = { close: () => void };
+/** Asks whether the player really leaves; runs `leave` once they do, and nothing when they stay. */
+export type AskLeave = (leave: () => void) => void;
 /** Where an entry was left: the page's y, and the scrollTop of its data-keep-scroll lists by name. */
 type Position = { y: number; lists: Record<string, number> };
 /** Where Back, Forward or a reload lands. `at` undefined: visited, but its position is not known. */
@@ -57,6 +61,8 @@ export function createNavHistory(win: Window) {
   let arrival: Arrival | null = positions.has(key) ? { path: location.pathname, at: positions.get(key) } : null;
 
   const overlays: Overlay[] = [];
+  let guard: { path: string; ask: AskLeave } | null = null;
+  const guarded = () => (guard?.path === location.pathname ? guard.ask : null);
   const traverseListeners = new Set<() => void>();
   let waiters: (() => void)[] = [];
   let backTimer = 0; // set while our own history.back() is on its way
@@ -155,16 +161,17 @@ export function createNavHistory(win: Window) {
     nativeReplace(data ? { ...data, [KEY]: key, ...(onOverlay ? { [OVERLAY]: true } : null) } : data, unused, url);
   };
 
-  /** Makes the entry on top match what is open: one extra entry while any window is, none otherwise. */
+  /** Makes the entry on top match what is open: one extra entry while any window is or the page is guarded, none otherwise. */
   const reconcile = () => {
     win.clearTimeout(tick);
     tick = 0;
     if (backTimer) return; // its popstate comes back here
-    if (overlays.length > 0 && !onOverlay) {
+    const wanted = overlays.length > 0 || guarded() !== null;
+    if (wanted && !onOverlay) {
       takeOverRestore();
       nativePush({ ...read(), [KEY]: key, [OVERLAY]: true }, "");
       onOverlay = true;
-    } else if (overlays.length === 0 && onOverlay && !stuck) {
+    } else if (!wanted && onOverlay && !stuck) {
       takeOverRestore();
       backTimer = win.setTimeout(giveUpBack, BACK_TIMEOUT_MS);
       stepOff = win.setTimeout(() => history.back(), STEP_OFF_MS);
@@ -211,8 +218,12 @@ export function createNavHistory(win: Window) {
       e.stopImmediatePropagation();
       const userBack = !backTimer && !stray && onOverlay && !landedOverlay;
       onOverlay = landedOverlay;
-      if (userBack) overlays.pop()?.close();
-      settle(); // puts the entry back while another window is open; steps off a stale one (Forward)
+      if (userBack) {
+        const top = overlays.pop();
+        if (top) top.close();
+        else guarded()?.(() => whenSettled(() => history.back()));
+      }
+      settle(); // puts the entry back while another window is open or the page is guarded; steps off a stale one (Forward)
       return;
     }
 
@@ -271,6 +282,15 @@ export function createNavHistory(win: Window) {
     schedule();
   };
 
+  const whenSettled = (fn: () => void) => {
+    if (!onOverlay && !backTimer) { fn(); return; }
+    win.setTimeout(() => {
+      reconcile();
+      if (backTimer) waiters.push(fn);
+      else fn();
+    }, 0);
+  };
+
   win.addEventListener("popstate", onPopState, true);
   win.addEventListener("scroll", (e) => {
     const list = (e.target as Partial<HTMLElement> | null)?.dataset; // undefined for the page itself
@@ -314,14 +334,22 @@ export function createNavHistory(win: Window) {
       };
     },
     /** Runs `fn` once a window that is just closing has given its history entry back (at once if none is). */
-    whenSettled: (fn: () => void) => {
-      if (!onOverlay && !backTimer) { fn(); return; }
-      win.setTimeout(() => {
-        reconcile();
-        if (backTimer) waiters.push(fn);
-        else fn();
-      }, 0);
+    whenSettled,
+    /** While this lasts, leaving the page at `path` asks first: Back here, a link in navigate(). Call the returned
+     *  function when it is over, and before going where the player chose to. */
+    guardPage: (path: string, ask: AskLeave) => {
+      const mine = { path, ask };
+      guard = mine;
+      stuck = false;
+      schedule();
+      return () => {
+        if (guard !== mine) return;
+        guard = null;
+        schedule();
+      };
     },
+    /** The question to ask before leaving the page on screen, if it has one. */
+    guarded,
     /** Opens a #section of the page on screen as its own entry. Called on `history` as it is now: Next has
      *  wrapped it since, and syncs its router from the call. */
     openHash: (to: string) => {

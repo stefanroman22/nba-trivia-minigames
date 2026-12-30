@@ -161,7 +161,7 @@ socket.emit("proposeSwitch", { code: codeRef.current, game: serializeGame(game) 
 results | ended`) drives every screen (`GameArea.tsx`'s `online`/`inLobby`, `OnlineMatch.tsx`'s
 stage switch, `FriendPlay.tsx`'s `inMatch`/`lobby`, `MultiplayerPanel.tsx`). It changes only in
 `reducer()`, dispatched from socket handlers and the provider's own callbacks. Components may keep
-UI-only state (`FriendPlay`'s `mode`/`size`, `MultiplayerPanel`'s `friendMode`/`collapsed`; game switching is the `gamePicker` modal,
+UI-only state (`FriendPlay`'s `mode`, `MultiplayerPanel`'s `friendMode`; game switching is the `gamePicker` modal,
 not a `picking` state) but no parallel "am I in a match".
 
 ```tsx
@@ -184,7 +184,10 @@ the room; either way the host never changes mid-room. Every control that leaves 
 through `useRoomGuard().confirmLeave` (`src/utils/roomLeave.ts`): the nav logo, Games link,
 page links (`goPage`: Profile, Admin, the profile menu), the other games in the rail and Play with a friend alike. The
 question says what ends (match, series, room). A search, "Match ended" and the result of a single 1v1 end nothing, so they
-just leave. Logging in or out and an invite link opened while seated elsewhere ask too. A solo game never asks (Stefan,
+just leave. **Nothing moves before the answer** (Stefan, 2026-12-30): the player stays on the screen, sees the question, and only
+after Leave has it faded out does the page change. `navHistory.guardPage` (set in `MultiplayerContext`) covers what doesn't go through
+`useRoomGuard`: Back, every `navigate()` link and a plain `<a>`. The question that comes after the move is only the fallback for what
+a browser doesn't let us stop (a jump several pages back). Logging in or out and an invite link opened while seated elsewhere ask too. A solo game never asks (Stefan,
 2026-12-29): starting a search or a room, or going anywhere else, saves its points (`GameArea.settleRun`).
 
 A guest leaving (or dropping past the grace) is removed by `removeMember()`; the host never
@@ -478,16 +481,13 @@ else in online play belongs to `src/components/MultiPlayer/useInView.ts`.
   otherwise the page is left alone. An error stays until it is dismissed, so it is brought
   into view even past that line, once, as it appears; left open, it doesn't pull the next screens down.
 - **Card** (`useCardInView`, called once by `MultiplayerPanel.tsx`; from 1200px up, where it is sticky beside the
-  stage, it acts only when the card's top is hidden under the nav, and shows it from its top): when the lobby or
-  the code entry opens, or the room is expanded again, the whole card is shown with up to 10px of room; a
-  card that doesn't fit gets its top under the nav. When it grows (a seat added) its actions stay in view
-  if they were in view before. When the room is collapsed ("Hide") the page glides up, so the slim card ends
-  just above the bottom of the screen with the game over it, never past the stage's title.
+  stage, it acts only when the card's top is hidden under the nav, and shows it from its top): when the code entry opens, the whole card is shown with up to 10px of room; a
+  card that doesn't fit gets its top under the nav.
 - **Message in the card** (same hook, `.mp-hint`; below 1200px only: from there up a message never moves the
   page by itself, the sticky card stays on screen): text that appears there while it is out of view brings the
   card's end into view, but only when it answers the player: a search that just ended ("No opponent found" or an
   error, after Play 1v1 had moved the page up to the stage), a blocked press in the card, or anything while the
-  open lobby or the code entry shows. A notice during a solo run, with the room collapsed, or "+N pts" leaves the
+  code entry shows. A notice during a solo run or "+N pts" leaves the
   page alone, as does a message that is already visible.
 - **One at a time:** a new steer ends the one that is running, so two never pull against each other.
 - **Measured from layout** (the `offsetTop` chain, plus what an `AutoHeight` box still has to glide), never
@@ -592,9 +592,9 @@ the match is over (`src/constants/messages.ts`).
   `resumeMatch` for it. The next search is always a new match, and the bot takes it with another random game.
 - A challenge to a picked game carries its level.
 - A hidden page that only listens disconnects after a minute. An open challenge is sent again to whoever comes back.
-- A match, search or room stays on the page it was started from when that is `/online` or `/random-game` (`playPage`, `stayRef`
-  in `MultiplayerContext.tsx`; Stefan, 2026-12-30): the page takes the game's name, the address never changes. Started on a
-  game's page it follows the game to its page, but a random game or a series asked for there moves to `/online` and stays; from anywhere else (an accepted challenge) it is played on `/online`.
+- Every search, match and room is on `/online` (Stefan, 2026-12-30). A game's page has "Play online", which opens
+  `/online?game=<id>&level=<level>` with that game filled in; Generate code and Enter code go there with the room. The home page's
+  Play 1v1 opens it on Guess the Series Winner, Easy, already searching. Afterwards the choices show what was played (`askPlayed`).
 - A match that has to change page goes there behind one loading screen (`MatchVeil`, driven by `movingTo`):
   at least 0.9 s, gone when the new page has faded in, and after 8 s whatever happens.
 - A game server without the `challenge` feature gets no listening pages, and says it is being updated when asked.
@@ -610,8 +610,7 @@ the match is over (`src/constants/messages.ts`).
 - After an online game there is one button, Play again (Random again), with the same game, level or series. Everything else
   waits behind More options (`MoreOptions` in `OnlineMatch.tsx`): never show it open by itself. It opens in two rows at every width,
   desktop too: Change game and Play series, then, quieter, See answers, Back to lobby and the way out.
-- A room made on `/online` is `open`: up to 4 seats, fitted to the game (`fitRoom`), no size to choose. Rooms made on a game's
-  page keep the size stepper.
+- A room is `open`: up to 4 seats, fitted to the game (`fitRoom`), no size to choose.
 - Joining works in the lobby and in `results` when no series runs. Whoever comes in then waits in the lobby and meets the
   others at the next game; mid-game the code still answers "That match has already started.".
 - A series seats 2 to 4 players and counts each player's score; three or more get one table (`viewFor(...).table`).

@@ -16,7 +16,7 @@
  * Mirrors the event contract in multiplayer_server/src/index.js.
  */
 import {
-  createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState,
+  createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState,
   type ReactNode,
 } from "react";
 import { useDispatch, useSelector } from "react-redux";
@@ -33,10 +33,11 @@ import { BAN_CODE, reportBan } from "../utils/ban";
 import { GUEST_NAME_RULES, guestDisplayName, isGuestName, readGuest, setGuestName as keepGuestName, storeGuest } from "../utils/guestIdentity";
 import { addGuestPoints } from "../utils/guestPoints";
 import { VS_INTRO_MS, rebaseTurnClock, withPhoto } from "../utils/onlineWire";
-import { askLeaveRoom } from "../utils/roomLeave";
+import { askLeaveRoom, leaveCopy } from "../utils/roomLeave";
+import { navHistory } from "../utils/navHistory";
 import { isAccessTokenExpired } from "../utils/session";
 import { MAX_ROOM_SIZE, NOT_ONLINE } from "../utils/roomSizes";
-import { ONLINE_GAMES } from "../utils/onlineAsk";
+import { ONLINE_GAMES, onlinePath } from "../utils/onlineAsk";
 import { pickRandom } from "../utils/randomGame";
 import { ENDED_TEXT, NO_CHALLENGES, ONLINE_PATH, liveChallenge, type Challenges, type ChallengeWhat, type SentChallenge, type SeriesWant, type WireChallenge } from "../utils/challenge";
 import type { RoomPlan } from "../utils/roomPlan";
@@ -1274,7 +1275,10 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
     dispatch({ t: "PROPOSAL_WITHDRAWN" });
   }, []);
   const reportProgress = useCallback((round: number, total: number) => socket.emit("reportProgress", { code: codeRef.current, round, total }), []);
+  // Set while leaving the page asks first (below); the page is free the moment the room is left.
+  const unguardRef = useRef<(() => void) | null>(null);
   const leaveMatch = useCallback(() => {
+    unguardRef.current?.();
     actionSeq.current++;
     closedRef.current = codeRef.current;
     socket.emit("leaveMatch", { code: codeRef.current });
@@ -1283,9 +1287,9 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   const clearNotice = useCallback(() => dispatch({ t: "CLEAR_NOTICE" }), []);
 
   // ---- Every search, room and match is on Play online (Stefan, 2026-12-30): one that starts or comes back on another
-  //      page moves the player there. A page the player left on their own (browser Back, a footer link: controls that
-  //      don't go through useRoomGuard) is not undone: a search or a match that is over simply leaves; a live room or
-  //      match asks first, and only "Stay" returns to it. ----
+  //      page moves the player there. A page the player left on their own is not undone: a search or a match that is over
+  //      simply leaves. A live room or match has asked by then (below); where that was not possible (the browser jumped
+  //      several pages back, or skipped ours) it asks here, and only "Stay" returns to it. ----
   const roomPageRef = useRef<{ code: number | null; path: string } | null>(null);
   const askingLeaveRef = useRef(false);
   // The game whose match is starting on another page: MatchVeil covers the way there.
@@ -1299,7 +1303,8 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
     // Same room, and the player was with it a moment ago: they left the page themselves.
     if (prev?.code !== mp.code || prev.path !== ONLINE_PATH) {
       setMovingTo(mp.phase === "searching" || mp.phase === "lobby" ? null : mp.game);
-      navigate(ONLINE_PATH);
+      const level = mp.phase === "searching" ? searchLevel.current : mp.level;
+      navigate(mp.game && !mp.random && !mp.series && mp.phase !== "lobby" ? onlinePath(mp.game, level ?? undefined) : ONLINE_PATH);
       return;
     }
     askingLeaveRef.current = true;
@@ -1308,7 +1313,38 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
       if (ok) { leaveMatch(); return; }
       if (mpRef.current.phase !== "idle") navigate(ONLINE_PATH);
     });
-  }, [mp.code, mp.phase, mp.game, pathname, navigate, leaveMatch]);
+  }, [mp.code, mp.phase, mp.game, mp.level, mp.random, mp.series, pathname, navigate, leaveMatch]);
+
+  // ---- While leaving would end a room or match, the page stays put until the player has answered (Stefan, 2026-12-30):
+  //      Back (navHistory), every link that goes through navigate(), and a plain <a> that would load another page. ----
+  const askLeaving = useCallback((leave: () => void) => {
+    if (askingLeaveRef.current) return;
+    askingLeaveRef.current = true;
+    void askLeaveRoom(mpRef.current, selfRef.current).then((ok) => {
+      askingLeaveRef.current = false;
+      if (!ok) return;
+      leaveMatch();
+      leave();
+    });
+  }, [leaveMatch]);
+  const guarded = pathname === ONLINE_PATH && leaveCopy(mp, self) !== null;
+  // Before paint, and before navHistory looks at a page that has just opened.
+  useLayoutEffect(() => {
+    if (!guarded) return;
+    const unguard = navHistory.guardPage(ONLINE_PATH, askLeaving);
+    unguardRef.current = unguard;
+    // On the window: React's own handlers have run, and an in-app link has prevented the click by then.
+    const onClick = (e: MouseEvent) => {
+      const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
+      if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !/^https?:$/.test(a.protocol)) return;
+      if (a.hasAttribute("download") || (a.target && a.target !== "_self")) return;
+      if (a.origin === window.location.origin && a.pathname === window.location.pathname) return;
+      e.preventDefault();
+      askLeaving(() => navHistory.whenSettled(() => window.location.assign(a.href)));
+    };
+    window.addEventListener("click", onClick);
+    return () => { unguard(); window.removeEventListener("click", onClick); };
+  }, [guarded, askLeaving]);
 
   // ---- An invite link opened while seated elsewhere: the relay refuses it and hands the old room or match back
   //      (resumeMatch, in either order). Ask which of the two it is. ----

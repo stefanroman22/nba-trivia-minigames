@@ -718,6 +718,8 @@ What a player gets:
   registers: `useBackToClose(open, close)` in a component (`ModalHost`, the drawer), or the `fire` helper
   in `src/utils/Alerts.tsx` for a SweetAlert. A question closed by Back answers "Stay". Menus and dropdowns are
   not windows; `BanNotice` cannot be closed and does not register.
+- **Back on a live online room or match asks first** and stays on the page: `guardPage` keeps the same extra entry while it lasts
+  (MP-6). Leave then really goes back; Stay puts the entry back.
 
 ```tsx
 ❌ WRONG — a window Back does not know: Back changes the page behind it

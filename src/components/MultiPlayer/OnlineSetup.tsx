@@ -4,7 +4,9 @@ import { useModal } from "../../context/ModalContext";
 import { useMultiplayer } from "../../context/MultiplayerContext";
 import { useAuthStatus } from "../../hooks/useAuthStatus";
 import { fadeIn, swap } from "../../motion/variants";
-import { askFrom, askPath } from "../../utils/onlineAsk";
+import { askFrom, askPath, askPlayed } from "../../utils/onlineAsk";
+import { ONLINE_PATH } from "../../utils/challenge";
+import { navHistory } from "../../utils/navHistory";
 import { whatOf, type Ask } from "../../utils/roomPlan";
 import { preloadGameRenderer } from "../../Game Renderers/RenderGame";
 import { Button, CourtLoader, Stage } from "../ui";
@@ -49,6 +51,20 @@ export default function OnlineSetup({ address = null }: { address?: Parameters<t
     setLastOpened(opened);
     if (opened !== askPath(ask)) setAsk(askFrom(address));
   }
+  // A search, room or match, also one from another page: afterwards the choices are what was played.
+  const active = mp.phase !== "idle";
+  const played = hydrated && active ? askPlayed(mp, ask) : ask;
+  if (played !== ask) setAsk(played);
+  // Its address follows once the page has settled: a player who is leaving is gone by then.
+  const stale = !active && askPath(ask) !== opened;
+  useEffect(() => {
+    if (!stale) return;
+    let off = false;
+    const id = window.setTimeout(() => navHistory.whenSettled(() => {
+      if (!off && window.location.pathname === ONLINE_PATH) window.history.replaceState(null, "", askPath(ask));
+    }), 500);
+    return () => { off = true; window.clearTimeout(id); };
+  }, [stale, ask]);
   const { invite, dropInvite } = useRoomInvite();
   const asked = whatOf(ask);
 
@@ -56,7 +72,8 @@ export default function OnlineSetup({ address = null }: { address?: Parameters<t
   // The address follows the choice, so a refresh keeps the game picked here, not the one the page was opened with.
   const choose = (next: Ask) => {
     setAsk(next);
-    window.history.replaceState(null, "", askPath(next));
+    // Once the game picker has given its history entry back: written on that one, it would be an extra Back.
+    navHistory.whenSettled(() => window.history.replaceState(null, "", askPath(next)));
   };
   // A refused guest name is explained at the name itself.
   const notice = mp.notice && mp.notice.kind !== "points" && mp.notice.text !== guestNameProblem ? mp.notice.text : null;
@@ -67,7 +84,6 @@ export default function OnlineSetup({ address = null }: { address?: Parameters<t
   // eslint-disable-next-line react-hooks/exhaustive-deps -- dropInvite only sets state
   useEffect(() => { if (inRoom) dropInvite(); }, [inRoom]);
   // The match screen and the board of the room's game, before the match needs them.
-  const active = mp.phase !== "idle";
   const nextGameId = mp.game?.id;
   useEffect(() => {
     if (!active) return;
