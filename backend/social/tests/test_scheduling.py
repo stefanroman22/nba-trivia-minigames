@@ -6,7 +6,7 @@ from django.core.cache import cache
 from django.test import override_settings
 from django.utils import timezone
 
-from social import buffer, scheduling
+from social import buffer, reading, scheduling
 from social.models import SocialMetric, SocialPost, SocialVariant
 from social.tests.test_api import BASE, Base
 
@@ -20,6 +20,7 @@ class FakeBuffer:
     def __init__(self):
         self.asked, self.asset, self.create, self.delete = [], "ready", {"post": {"id": "b1"}}, {"id": "b1"}
         self.post = {"id": "b1", "status": "scheduled"}
+        self.rows = None  # what the list of posts holds; None: only self.post
 
     def __call__(self, url, json=None, headers=None, timeout=None):
         self.asked.append((url, json))
@@ -34,6 +35,10 @@ class FakeBuffer:
             data = {"channels": [
                 {"id": f"c-{s}", "name": "swishquest", "service": s, "isDisconnected": s == "instagram", "isLocked": False}
                 for s in ("tiktok", "youtube", "instagram", "pinterest")]}
+        elif "posts(" in query:
+            rows = ([self.post] if self.post else []) if self.rows is None else self.rows
+            data = {"posts": {"edges": [{"node": {"channelId": "c-tiktok", **r}} for r in rows],
+                              "pageInfo": {"hasNextPage": False, "endCursor": None}}}
         elif "assets(" in query:
             data = {"assets": {"edges": [{"node": {"id": "a1", "status": self.asset}}]}}
         elif "createPost" in query:
@@ -58,7 +63,7 @@ class FakeBuffer:
 
 
 @override_settings(BUFFER_API_KEY="secret")
-class SchedulingTests(Base):
+class BufferBase(Base):
     def setUp(self):
         super().setUp()
         cache.clear()
@@ -84,9 +89,12 @@ class SchedulingTests(Base):
 
     def scheduled(self, **values):
         vid = self.planned()
-        SocialVariant.objects.filter(pk=vid).update(status="scheduled", external_id="b1", **values)
+        SocialVariant.objects.filter(pk=vid).update(**{"status": "scheduled", "external_id": "b1", **values})
         return vid
 
+
+@override_settings(BUFFER_API_KEY="secret")
+class SchedulingTests(BufferBase):
     def test_only_admins(self):
         vid = self.planned()
         self.api.force_authenticate(self.player)
@@ -187,22 +195,22 @@ class SchedulingTests(Base):
         self.assertEqual((m.views, m.likes, m.shares, m.source), (120, 9, 2, "buffer"))
         self.assertEqual(self.get(vid).status, "posted")
         self.assertFalse(self.api.post(BASE + "sync/").data["changed"])  # not twice within ten minutes
-        self.assertEqual(self.buffer.count("post(input"), 1)
+        self.assertEqual(self.buffer.count("posts("), 1)
 
     def test_sync_shows_failed_moved_and_removed_posts(self):
         vid = self.scheduled()
         due = (timezone.now() + datetime.timedelta(days=3)).replace(microsecond=0)
         self.buffer.post = {"id": "b1", "status": "scheduled", "dueAt": due.isoformat()}
-        scheduling.sync()
+        reading.sync()
         self.assertEqual(self.get(vid).planned_at, due)
         cache.clear()
         self.buffer.post = {"id": "b1", "status": "error", "error": {"message": "Video too long"}}
-        scheduling.sync()
+        reading.sync()
         self.assertEqual((self.get(vid).status, self.get(vid).error), ("failed", "Video too long"))
         cache.clear()
-        gone = self.scheduled()
+        gone = self.scheduled(external_id="b2")
         self.buffer.post = None
-        scheduling.sync()
+        reading.sync()
         self.assertEqual((self.get(gone).status, self.get(gone).error), ("failed", "It was removed in Buffer."))
 
     def test_a_refused_key_is_explained(self):
@@ -210,3 +218,131 @@ class SchedulingTests(Base):
             data = self.api.get(BASE + "posts/").data
         self.assertIn("Vercel", data["service_error"])
         self.assertEqual(data["connected"], [])
+
+
+CAPTION = "Swish Quest is live! Challenge a friend online! Play now at swishquest.com"
+
+
+@override_settings(BUFFER_API_KEY="secret")
+class PostsFromBufferTests(BufferBase):
+    """Posts made in Buffer itself. Buffer is only read: nothing is created or deleted there."""
+
+    def row(self, service="tiktok", status="scheduled", **more):
+        due = (timezone.now() + datetime.timedelta(hours=3)).replace(microsecond=0)
+        return {"id": f"x-{service}", "channelId": f"c-{service}", "status": status, "text": CAPTION + " #NBA #hoops",
+                "dueAt": None if status == "draft" else due.isoformat(),
+                "assets": [{"id": "f1", "mimeType": "video/mp4", "source": "https://files.test/b", "thumbnail": "https://files.test/b/t"}],
+                **more}
+
+    def launch(self, status="scheduled"):
+        return [self.row(status=status),
+                self.row("instagram", status, text=CAPTION + " (link in bio)\n\n#NBA"),
+                self.row("youtube", status, text=reading.SITE_LINE + "\n\n#NBA", metadata={"title": CAPTION})]
+
+    def sync(self, *rows):
+        cache.clear()
+        self.buffer.rows = list(rows)
+        return reading.sync()
+
+    def of(self, platform):
+        return SocialVariant.objects.get(platform=platform)
+
+    def test_one_file_is_one_post_with_every_platform(self):
+        self.assertTrue(self.sync(*self.launch()))
+        post = self.api.get(BASE + "posts/").data["posts"]
+        self.assertEqual(len(post), 1)
+        self.assertEqual((post[0]["title"], post[0]["kind"], post[0]["has_media"], post[0]["media_url"], post[0]["poster_url"]),
+                         ("Swish Quest is live", "video", True, "https://files.test/b", "https://files.test/b/t"))
+        got = {v["platform"]: v for v in post[0]["variants"]}
+        self.assertEqual((got["tiktok"]["status"], got["tiktok"]["text"], got["tiktok"]["hashtags"]), ("scheduled", CAPTION, ["#NBA", "#hoops"]))
+        self.assertEqual((got["shorts"]["text"], got["shorts"]["hashtags"]), (CAPTION, ["#NBA"]))
+        self.assertIsNotNone(got["instagram"]["planned_at"])
+        # By hand: the same text, not planned yet. LinkedIn and Reddit are off.
+        self.assertEqual((got["x"]["status"], got["x"]["text"], got["x"]["hashtags"]), ("draft", CAPTION, ["#NBA"]))
+        self.assertEqual((got["facebook"]["text"], got["facebook"]["hashtags"]), (CAPTION, []))
+        self.assertEqual((got["linkedin"]["status"], got["reddit"]["status"]), ("skipped", "skipped"))
+        self.assertFalse(self.sync(*self.launch_again(post)))
+        self.assertEqual(SocialPost.objects.count(), 1)
+        self.assertEqual(sum(self.buffer.count(w) for w in ("createPost", "deletePost")), 0)
+
+    def launch_again(self, post):
+        due = {v["platform"]: v["planned_at"] for v in post[0]["variants"]}
+        return [{**r, "dueAt": due[buffer.SERVICES[r["channelId"][2:]]]} for r in self.launch()]
+
+    def test_a_draft_in_buffer_is_shown_and_only_changed_there(self):
+        self.sync(self.row(status="draft"))
+        v = self.of("tiktok")
+        self.assertEqual((v.status, v.planned_at, v.external_id), ("draft", None, "x-tiktok"))
+        when = (timezone.now() + datetime.timedelta(days=1)).isoformat()
+        for body in ({"text": "New"}, {"status": "planned", "planned_at": when}, {"status": "posted"}, {"status": "skipped"}):
+            self.assertEqual(self.patch(v.id, body).status_code, 400)
+        self.assertEqual(self.press(v.id).status_code, 400)
+        self.assertEqual(self.api.delete(f"{BASE}posts/{v.post_id}/").status_code, 400)
+        self.sync(self.row(text="Changed in Buffer #NBA"))
+        v = self.of("tiktok")
+        self.assertEqual((v.status, v.text, v.hashtags), ("scheduled", "Changed in Buffer", ["#NBA"]))
+
+    def test_a_draft_deleted_in_buffer_can_be_used_here(self):
+        self.sync(self.row(status="draft"))
+        self.buffer.post = None
+        self.assertTrue(self.sync())
+        v = self.of("tiktok")
+        self.assertEqual((v.status, v.external_id, v.text), ("draft", "", CAPTION))
+
+    def test_online_with_only_the_numbers_the_platform_gives(self):
+        sent = (timezone.now() - datetime.timedelta(hours=2)).isoformat()
+        self.sync(self.row(status="sent", sentAt=sent, externalLink="https://tiktok.com/1", metricsUpdatedAt=timezone.now().isoformat(),
+                           metrics=[{"type": "views", "value": 90}, {"type": "reactions", "value": 4}, {"type": "comments", "value": 0},
+                                    {"type": "shares", "value": 1}, {"type": "reach", "value": 0}, {"type": "averageTimeWatched", "value": 11.24}]))
+        v = self.of("tiktok")
+        self.assertEqual((v.status, v.url), ("posted", "https://tiktok.com/1"))
+        got = next(x for x in self.api.get(BASE + "posts/").data["posts"][0]["variants"] if x["platform"] == "tiktok")["metrics"]
+        self.assertEqual((got["views"], got["comments"], got["saves"], got["reach"], got["watch_s"]), (90, 0, None, None, 11.2))
+        row = self.api.get(BASE + "stats/").data["rows"][0]
+        self.assertEqual((row["views"], row["saves"], row["in_buffer"]), (90, None, True))
+        self.assertEqual(self.patch(v.id, {"status": "draft"}).status_code, 400)
+        self.assertEqual(self.api.put(f"{BASE}variants/{v.id}/metrics/", {"views": 5}, format="json").status_code, 400)
+
+    def test_zeros_from_before_it_was_online_are_not_numbers(self):
+        early = (timezone.now() - datetime.timedelta(days=1)).isoformat()
+        self.sync(self.row(status="sent", sentAt=timezone.now().isoformat(), metricsUpdatedAt=early, metrics=[{"type": "views", "value": 0}]))
+        self.assertEqual((self.of("tiktok").status, SocialMetric.objects.count()), ("posted", 0))
+
+    def test_a_failed_post_that_is_planned_again_or_deleted_does_not_come_back(self):
+        failed = self.row(status="error", text=CAPTION + " #NBA #NBATrivia #hoops", error={"message": "Too long"})
+        self.sync(failed)
+        v = self.of("tiktok")
+        self.assertEqual((v.status, v.error), ("failed", "Too long"))
+        res = self.patch(v.id, {"status": "planned", "planned_at": (timezone.now() + datetime.timedelta(days=1)).isoformat()})
+        self.assertEqual(res.status_code, 200, res.data)
+        self.sync(failed)
+        self.assertEqual((self.of("tiktok").status, SocialPost.objects.count()), ("planned", 1))
+        self.assertEqual(self.api.delete(f"{BASE}posts/{v.post_id}/").status_code, 204)
+        self.sync(failed)
+        self.assertEqual(self.api.get(BASE + "posts/").data["posts"], [])
+        self.assertEqual(self.patch(v.id, {"text": "x"}).status_code, 400)
+
+    def test_a_post_we_sent_without_an_answer_is_recognised(self):
+        vid = self.planned()
+        self.buffer.create = requests.ReadTimeout()
+        self.press(vid)
+        self.sync(self.row(dueAt=self.get(vid).planned_at.replace(microsecond=0).isoformat()))
+        self.assertEqual((self.get(vid).status, self.get(vid).external_id, SocialPost.objects.count()), ("scheduled", "x-tiktok", 1))
+
+    def test_the_file_of_buffer_can_be_scheduled_again(self):
+        self.sync(self.row(text=CAPTION + " #NBA #NBATrivia #hoops"))
+        v = self.of("tiktok")
+        self.assertEqual(self.press(v.id, "take-back").status_code, 200)
+        res = self.press(v.id)
+        self.assertEqual(res.status_code, 200, res.data)
+        upload = next(j for u, j in self.buffer.asked if u == buffer.UPLOADS)
+        self.assertEqual((upload["url"], upload["metadata"]["filename"]), ("https://files.test/b", "video.mp4"))
+
+    def test_the_same_video_twice_on_one_platform_is_two_posts(self):
+        self.sync(self.row(), self.row(id="x-2"))
+        self.assertEqual(SocialPost.objects.count(), 2)
+
+    def test_a_text_and_an_unknown_account(self):
+        self.sync(self.row(assets=[], text="Only words"), self.row("pinterest"))
+        post = SocialPost.objects.get()
+        self.assertEqual((post.kind, post.title, post.source_url), ("text", "Only words", ""))
