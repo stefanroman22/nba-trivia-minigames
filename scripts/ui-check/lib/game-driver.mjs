@@ -9,7 +9,7 @@
 //   element in a frame), its copy and colour (Rule 6.0) and banned loss copy (6.3); feedback shot on turn 1 →
 //   end: over, end shot, layout, in place vs full-screen GameResult (7.3), score above Play again / Close game
 //   (7.0), final score, no popup over the end controls in any frame of the end's first 2.5 s (6.4, recorder armed
-//   at Play), every component centred once settled (4.7 / 4.8), no score-line label on a loss (7.1 / 6.3), no
+//   at Play), every component centred once settled (4.7 / 4.8), no words beside the points (7.1), no
 //   banned copy (6.3), adapter.endReveal, stage height constant while playing (6.2),
 //   POST …/log-session/ 2xx with the score (solo) → Play again → playing shell → Close game → idle with a
 //   cross-fade (scenario `wrong` closes from the end screen instead, so both end buttons are exercised).
@@ -252,21 +252,20 @@ export async function checkEndOverlay(audit) {
 }
 
 /**
- * Who won: the adapter's own `won(scenario, turns)`, else `perfect`, or `partial` that ended on a right answer (the
- * lives games spend their misses first, then finish the board). Every other scenario is a loss.
+ * Rule 7.1: the solo end score line is the points alone, win or loss (`loss-label`): no `.scorepanel-label` and no
+ * other text beside the points. A friend's round (`.scorepanel-duel`) names its two scores and is left out.
+ * → the words found or null.
  */
-export const isWin = (adapter, scenario, turns) => (adapter.won
-  ? !!adapter.won(scenario, turns)
-  : scenario === 'perfect' || (scenario === 'partial' && turns.length > 0 && !!turns[turns.length - 1].correct));
-
-/** Rule 7.1 / 6.3: a loss carries no label on the end score line (`loss-label`). → the label text or null. */
-export async function checkLossLabel(audit, adapter, scenario, turns) {
+export async function checkLossLabel(audit, scenario) {
   const label = await audit.page.evaluate(() => {
-    const el = document.querySelector('.stage-inner .scorepanel-label');
-    return el ? el.textContent.replace(/\s+/g, ' ').trim() : null;
+    const text = (el) => el.textContent.replace(/\s+/g, ' ').trim();
+    const solo = (sel) => [...document.querySelectorAll(`.stage-inner ${sel}`)].filter((el) => !el.closest('.scorepanel-duel'));
+    const beside = solo('.scorepanel-line').flatMap((line) => [...line.childNodes])
+      .filter((n) => !(n.nodeType === 1 && n.matches('.scorepanel-pts')));
+    return [...solo('.scorepanel-label'), ...beside].map(text).find(Boolean) || null;
   });
-  if (label !== null && !isWin(adapter, scenario, turns)) {
-    audit.violation('loss-label', { selector: '.scorepanel-label', measured: `"${label}" on the end score line after a loss (scenario ${scenario})`, expected: 'a loss shows the points alone, no label (Rule 7.1 / 6.3); a label only on a win' });
+  if (label !== null) {
+    audit.violation('loss-label', { selector: '.scorepanel-line', measured: `"${label}" on the end score line (scenario ${scenario})`, expected: 'the points alone, no words beside them, win or loss (Rule 7.1)' });
   }
   return label;
 }
@@ -583,8 +582,8 @@ export async function checkEnd(audit, adapter, ctx, { turns, over, sessionLog, l
   if (!overlay || overlay.endAt === null) await page.waitForTimeout(1000);
   // Rule 4.7 / 4.8: in place, every component of the settled end state is centred (the score line by its ink).
   if (geo.inPlace) await checkEndCentre(audit, adapter);
-  // Rule 7.1 / 6.3: a label on the score line only on a win.
-  await checkLossLabel(audit, adapter, ctx.scenario, turns);
+  // Rule 7.1: the score line is the points alone, win or loss.
+  await checkLossLabel(audit, ctx.scenario);
   // Rule 6.3: the end state never announces the loss.
   const text = await stageText(page);
   const banned = BANNED_LOSS.exec(text);

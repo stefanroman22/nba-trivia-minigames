@@ -16,7 +16,7 @@ import { nbaCoaches } from "../constants/nbaCoaches";
 import { nbaSeasons } from "../utils/seasons";
 import { FAN_FAVORITES_MAX, fanFavoritesScore } from "../utils/gameScoring";
 import { twoLineEm } from "../utils/nameFit";
-import { FEEDBACK, PLACEHOLDER, WIN_LABEL } from "../constants/messages";
+import { FEEDBACK, PLACEHOLDER } from "../constants/messages";
 import { boardShareText } from "../utils/shareResult";
 import { useShareButton } from "../hooks/useShareButton";
 import type { FanFavoritesQuestion, OnGameEnd, OnScore } from "../types/types";
@@ -62,7 +62,7 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose, onScore }: Fa
   const popTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // End-state: the board stays in view; the bottom slot fades submission → loader
   // → score (win and loss both play this in-place sequence — see EndSequence).
-  const [endState, setEndState] = useState<{ score: number; win: boolean } | null>(null);
+  const [endState, setEndState] = useState<{ score: number } | null>(null);
   const [bottomPhase, setBottomPhase] = useState<EndSequencePhase>("input");
   // Full ~5k NBA player names, loaded on demand for player-category boards.
   const [playerPool, setPlayerPool] = useState<string[]>([]);
@@ -223,7 +223,7 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose, onScore }: Fa
         later(() => {
           pendingEndRef.current = null;
           end();
-          setEndState({ score: FAN_FAVORITES_MAX, win: true });
+          setEndState({ score: FAN_FAVORITES_MAX });
           setBottomPhase("score");
         }, 700);
       }
@@ -262,7 +262,7 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose, onScore }: Fa
       later(() => {
         pendingEndRef.current = null;
         end();
-        setEndState({ score: finalScore, win: false });
+        setEndState({ score: finalScore });
         setBottomPhase("score");
       }, 260 + toReveal.length * 260 + 380);
     } else {
@@ -358,8 +358,6 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose, onScore }: Fa
           <ScorePanel
             score={endState?.score ?? 0}
             outOf={FAN_FAVORITES_MAX}
-            label={WIN_LABEL.board}
-            won={endState?.win}
             onPlayAgain={onPlayAgain}
             onClose={onClose}
             onShare={onShare}

@@ -16,7 +16,7 @@ import { useNames } from "../hooks/useNames";
 import { buildNameLookup } from "../utils/questions";
 import { matchAnswer, normalizeAnswer } from "../utils/answerMatch";
 import { CAREER_PATH_MAX, careerPathScore } from "../utils/gameScoring";
-import { FEEDBACK, PLACEHOLDER, WIN_LABEL } from "../constants/messages";
+import { FEEDBACK, PLACEHOLDER } from "../constants/messages";
 import { guessShareText } from "../utils/shareResult";
 import { useShareButton } from "../hooks/useShareButton";
 import type { PlayerIndexEntry, PlayerTeamStint, OnGameEnd, CareerPathQuestion } from "../types/types";
@@ -336,8 +336,6 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
               <ScoreLine
                 score={endState?.score ?? 0}
                 outOf={CAREER_PATH_MAX}
-                label={WIN_LABEL.answer}
-                won={endState?.won}
               />
               <RankUpLine />
             </motion.div>

@@ -86,7 +86,7 @@ function ConnectionsGame({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplaye
   const [popup, setPopup] = useState({ show: false, text: "", color: "" });
   // End in place: the board stays (the reveal is the payoff); the action row fades controls → loader → score.
   const [bottomPhase, setBottomPhase] = useState<EndSequencePhase>("input");
-  const [endState, setEndState] = useState<{ score: number; win: boolean } | null>(null);
+  const [endState, setEndState] = useState<{ score: number } | null>(null);
 
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const guessLogRef = useRef<GuessEntry[]>([]);
@@ -164,10 +164,9 @@ function ConnectionsGame({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplaye
       ? { game: "connections", groups: board.groups.map((g, i) => ({ ...g, solved: solvedIdx.includes(i) })) }
       : undefined;
     const finalScore = POINTS_PER_GROUP * solvedIdx.length;
-    const win = !!board && solvedIdx.length === board.groups.length;
     later(() => {
       onGameEnd?.(finalScore, { inPlace: true, review });
-      setEndState({ score: finalScore, win });
+      setEndState({ score: finalScore });
       setBottomPhase("score");
     }, 300);
   };
@@ -351,8 +350,6 @@ function ConnectionsGame({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplaye
             <ScorePanel
               score={endState?.score ?? 0}
               outOf={POINTS_PER_GROUP * 4}
-              label={endState?.win ? "Board cleared!" : undefined}
-              won={endState?.win}
               onPlayAgain={onPlayAgain}
               onClose={onClose}
             />

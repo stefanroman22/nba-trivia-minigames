@@ -22,7 +22,7 @@ import SubmitGuessPopup from "../components/SubmitGuessPopUp";
 import { Button, GameFrame, Spinner } from "../components/ui";
 import PlayerPhoto from "../components/ui/PlayerPhoto";
 import { BACKEND_ORIGIN } from "../configurations/backend";
-import { FEEDBACK, PLACEHOLDER, WIN_LABEL } from "../constants/messages";
+import { FEEDBACK, PLACEHOLDER } from "../constants/messages";
 import { useNames } from "../hooks/useNames";
 import { apiFetch } from "../utils/Api";
 import { normalizeAnswer } from "../utils/answerMatch";
@@ -500,8 +500,6 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
             <ScorePanel
               score={endState?.score ?? 0}
               outOf={CONTEXTO_MAX}
-              label={endState?.won ? WIN_LABEL.answer : undefined}
-              won={endState?.won}
               onClose={onClose}
               onShare={onShare}
               shareLabel={shareLabel}
