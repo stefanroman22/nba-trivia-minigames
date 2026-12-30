@@ -69,7 +69,7 @@ export default function Modal({ title, onClose, wide = false, takeover = false, 
         }
         exit={
           !takeover
-            ? { opacity: 0, y: 10, scale: 0.97 }
+            ? { opacity: 0, y: 10, scale: 0.97, transition: { duration: durations.base, ease: easing.out } }
             : reduce
               ? { opacity: 0, transition: { duration: durations.fast, ease: easing.out } }
               : sheet

@@ -242,6 +242,15 @@
 .scorepanel-actions > .om-actions, .om-result-actions > .om-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; max-width: 300px; }
 .scorepanel-actions > .om-actions > .om-btn, .om-result-actions > .om-actions > .om-btn { padding: 0 6px; white-space: nowrap; }
 .scorepanel-actions > .om-actions > .om-btn:only-child { justify-self: center; width: 145px; }
+/* A phone held sideways has the width for one line of solo end buttons, not the height for two: score, board and buttons
+   share the screen. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .scorepanel-actions { flex-flow: row wrap; justify-content: center; gap: 8px; }
+  .scorepanel-actions > .scorepanel-note { flex: 0 0 100%; }
+  .scorepanel-actions > .om-actions { width: 226px; gap: 8px; }
+  .scorepanel-actions > .om-pills { column-gap: 6px; }
+  .scorepanel-actions > .om-pills > .om-pill { padding: 0 9px; }
+}
 .om-btn {
   height: 42px;
   padding: 0 20px;
