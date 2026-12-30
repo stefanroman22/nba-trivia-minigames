@@ -35,7 +35,7 @@ def words(variant):
     """(text, title) as Buffer gets them. A Short's text is its title; its hashtags go in the description."""
     text, tags = variant.text.strip(), " ".join(variant.hashtags)
     if variant.platform == "shorts":
-        return "\n\n".join(filter(None, ["Play free at https://swishquest.com", tags])), text
+        return "\n\n".join(filter(None, ["Play now at https://swishquest.com\nFree and no account needed", tags])), text
     # The same as composeText in socialCore.ts, which the panel's preview shows.
     gap = " " if "\n" not in text else "\n" if variant.platform == "x" else "\n\n"
     return (text + gap + tags if text and tags else text or tags), ""

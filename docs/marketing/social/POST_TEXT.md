@@ -7,20 +7,20 @@ on LinkedIn (2026-12-29). Every number below is a correlation: it shows what goe
 | | TikTok | Instagram | YouTube Shorts (title) | LinkedIn |
 |---|---|---|---|---|
 | Aim for (characters, no hashtags) | up to 40 | 50 to 100 | 21 to 40 | 300 to 600 with a video or image, 600 to 900 for text alone |
-| Never over | 100 | 125 | 60 | 900 |
+| Never over | 150 | 150 | 100 (YouTube's limit) | 900 |
 | Shape | one line, a statement | one or two lines | one line | 3 to 5 short blocks with an empty line between |
 | First line | the whole message | the whole message | the whole message | up to 40 characters, starts a true story |
 | Hashtags | 3 to 5 | 3 to 5 | 0 to 2 | 0 to 3 |
-| Address | in the video; in the text only if it fits | "Link in bio", never a bare address | in the video | plain address near the end |
+| Address | in the video; in the text only if it fits | "Link in bio" is clickable, an address is not | in the video | plain address near the end |
 | Voice | a fan | a fan | a fan | Stefan, "I" |
 
-Write a new text for each platform. Never paste one everywhere.
+Write a new text for each platform, unless the owner wants one text everywhere, as for the launch video (2026-12-30).
 
 The other three, added 2026-12-29. Facebook and X rest on old engagement figures, Reddit on nothing measured:
 | | Facebook | X | Reddit |
 |---|---|---|---|
 | Aim for (characters, no hashtags) | up to 80 | 71 to 100 | title of 20 to 80, text up to 300 |
-| Never over | 125 | 280, hashtags included (the app's limit) | text 600, title 300 (the app's limit) |
+| Never over | 150 | 280, hashtags included (the app's limit) | text 600, title 300 (the app's limit) |
 | Hashtags | 0 to 2 | 0 to 2 | none |
 | Address | plain address in the text | leave it out, it is on the profile | in the text, and say the site is yours |
 | Voice | a fan | a fan | Stefan, "I", asking for criticism |
