@@ -266,18 +266,21 @@ test.describe('pair A', () => {
       played.push(game.id);
       await playDrawn(pair, game, `game${n}-`);
       // The game's own result gives way to the standings by itself.
-      const [h, j] = await both(pair, async (p) => {
+      // They stay up for a few seconds only: both screens are read at the same moment, once the totals have counted up.
+      const [h, j] = await Promise.all([host, joiner].map(async (p) => {
         await expect(p.page.locator('.om-stage--results .sb')).toBeVisible({ timeout: 30_000 });
-        await p.page.waitForTimeout(700); // the totals count up
-        await p.audit.shot(`standings-${n}`);
-        const [you, them] = (await p.page.locator('.sb-total .sb-pts').allInnerTexts()).map(Number);
-        return { you, them, done: await p.page.locator('.sb-game .sb-res b').count() / 2 };
-      });
+        await p.page.waitForTimeout(900);
+        return p.page.evaluate(() => {
+          const [you, them] = [...document.querySelectorAll('.sb-total .sb-pts')].map((e) => Number(e.innerText));
+          return { you, them, done: document.querySelectorAll('.sb-game .sb-res b').length / 2, next: document.querySelector('.sb-next-name')?.innerText ?? null };
+        });
+      }));
+      await Promise.all([host, joiner].map((p) => p.audit.shot(`standings-${n}`)));
       expect(h.done, 'every game played so far has its result').toBe(n);
       expect([j.them, j.you], 'both screens show the same totals').toEqual([h.you, h.them]);
       expect(h.you, 'the host\'s points were added').toBeGreaterThan(points.host);
       Object.assign(points, { host: h.you, joiner: h.them });
-      if (n < 3) await both(pair, (p) => expect(p.page.locator('.sb-next-name')).toBeVisible());
+      for (const side of [h, j]) expect(Boolean(side.next), 'the next game is named, except after the last').toBe(n < 3);
     }
     expect(points.host).toBeGreaterThan(points.joiner);
     await expect(L(host.page, 'multiplayer.headline')).toHaveText('You win the series!');
