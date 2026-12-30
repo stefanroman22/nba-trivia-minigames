@@ -37,8 +37,9 @@ The comparison only sees new parts the code lists. A feature inside an existing 
 - Where: UI in `scripts/ui-check/specs/<suite>/`, API and game server in `scripts/logic-check/specs/`, plain logic as `scripts/test-*.mjs`
   with an npm script `test:*`, `multiplayer_server/test/` or `backend/**/tests/`. Smallest one that proves the feature works for a player.
 - What it proves: the action and its result (points counted, text saved after a reload), not only that the page opens.
+- The admin panel (`/admin`): only whether it works, on one size. No layout, look or motion checks (owner, 2026-12-30).
 - A row in that checker's `CHECKS.md` with its services; `node scripts/ui-check/catalog.mjs` finds a missing one.
-- Run it, on a phone and a computer size, and see it fail once with the feature broken in your checkout (then put it back).
+- Run it, on a phone and a computer size (admin: computer only), and see it fail once with the feature broken in your checkout (then put it back).
 - `npm run test:check-coverage` and `npm run test:check-parallel` pass (every check in exactly one lane).
 
 ## 4. Never
@@ -57,7 +58,7 @@ The owner does not read code and gave this standing approval (2026-12-30): "No h
 into `dev` that passes ALL of these, and nothing else:
 
 1. Set `reviewed` in the map to the `origin/dev` commit you read and today's date. Commit on `checks-sync/<date>`, with `origin/dev` merged in.
-2. Every new or changed check ran and passed, on a phone and a computer size. A check that cannot run here (a blocked host) stays out.
+2. Every new or changed check ran and passed, on the sizes it is for. A check that cannot run here (a blocked host) stays out.
 3. `node scripts/check-coverage/guard.mjs` says "May be merged". It refuses app code, easier or removed checks, and exceptions written instead of a check.
 4. A second reader: one fresh `code-reviewer` agent with only the diff and the question "does each check prove what its title says, and does
    anything here make a check easier?". A real finding is fixed, then 2 to 4 again.

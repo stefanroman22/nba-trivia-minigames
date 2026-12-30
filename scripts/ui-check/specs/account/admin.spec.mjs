@@ -18,9 +18,8 @@ const TABS = [
 /** The panel counts every question and every rating on opening: a second or two on the checker's own small server, and only the owner waits for it. */
 const ADMIN_LOAD = [...LOCAL_LOAD, /^slow GET \S+\/api\/admin\//];
 
-/** Where the panel is used: one computer, one phone. Its layout is measured on the computer; on the phone only that it works. */
-const SIZES = ['desktop-1366', 'phone-390'];
-const layout = async (audit, vp) => { if (vp.id.startsWith('desktop')) await audit.layout(); };
+/** Only whether it works, on one size: the owner is its only user (owner, 2026-12-30: "just functionalities"). */
+const SIZE = 'desktop-1366';
 
 async function openAsAdmin(page, audit, vp, what) {
   const name = await useFreshAccount(page, `admin|${what}|${vp.id}`);
@@ -34,7 +33,7 @@ const openTab = async (page, name) => {
 };
 
 test('[AC-ADMIN-01] an admin opens every tab of the panel: each loads its content without an error', async ({ page, audit, vp, request }) => {
-  test.skip(!SIZES.includes(vp.id), 'one computer and one phone');
+  test.skip(vp.id !== SIZE, 'one size: only whether it works');
   test.setTimeout(180_000);
   const name = await openAsAdmin(page, audit, vp, 'tabs');
   try {
@@ -49,7 +48,6 @@ test('[AC-ADMIN-01] an admin opens every tab of the panel: each loads its conten
         await expect(page.locator('.admin-loading')).toHaveCount(0, { timeout: 20_000 });
         await expect(page.locator('.admin-error')).toHaveCount(0);
         await page.waitForTimeout(500);
-        await layout(audit, vp);
         await audit.shot(tab.toLowerCase());
       });
     }
@@ -60,7 +58,7 @@ test('[AC-ADMIN-01] an admin opens every tab of the panel: each loads its conten
 });
 
 test('[AC-ADMIN-02] Social: a new post, its text saved and still there after a reload, on the calendar, deleted', async ({ page, audit, vp, request }) => {
-  test.skip(!SIZES.includes(vp.id), 'one computer and one phone');
+  test.skip(vp.id !== SIZE, 'one size: only whether it works');
   test.setTimeout(180_000);
   const name = await openAsAdmin(page, audit, vp, 'social');
   const title = `Check ${name}`, text = 'Can you name all three? #nba';
@@ -71,7 +69,6 @@ test('[AC-ADMIN-02] Social: a new post, its text saved and still there after a r
     await openTab(page, 'Social');
     await page.getByRole('button', { name: 'New post', exact: true }).click();
     await page.getByLabel('Name', { exact: true }).fill(title);
-    await layout(audit, vp);
     await audit.shot('new');
     await page.getByRole('button', { name: 'Add post', exact: true }).click();
     const box = page.locator('.so-pane textarea').first();
@@ -79,7 +76,6 @@ test('[AC-ADMIN-02] Social: a new post, its text saved and still there after a r
     await box.fill(text);
     await page.getByRole('button', { name: /^Save/ }).first().click();
     await expect.poll(async () => (await mine())[0]?.variants.map((v) => v.text), { message: 'the text reaches the server', timeout: 10_000 }).toContain(text);
-    await layout(audit, vp);
     await audit.shot('editor');
 
     await audit.goto('/admin', { waitFor: '.admin-tabs' });
@@ -90,7 +86,6 @@ test('[AC-ADMIN-02] Social: a new post, its text saved and still there after a r
       await page.getByRole('tab', { name: view, exact: true }).click();
       await page.waitForTimeout(600);
       await expect(page.locator('.admin-error')).toHaveCount(0);
-      await layout(audit, vp);
       await audit.shot(view.toLowerCase());
     }
     await openPost();

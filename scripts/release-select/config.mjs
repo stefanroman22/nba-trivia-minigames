@@ -50,10 +50,16 @@ export const GROUPS = {
     files: ['src/views/Trivia/MiniGame.tsx', 'src/components/GameArea.tsx', 'src/utils/Api.tsx', 'src/store/**', 'src/utils/session.ts', 'src/components/LogInSignUp.tsx', 'src/socket.ts', 'src/utils/onlineWire.ts', 'src/app/providers.tsx'],
     checks: ['G-*', 'AC-*', 'GM-*', 'MP-*'],
   },
-  // how every screen looks: styles every page loads, pictures, and the frame around it (header, footer; the admin page). Of online play only its look:
+  // the admin panel: only the owner sees it, so only whether it works and who may open it (owner, 2026-12-30: "no need for
+  // extensive UI check, just functionalities")
+  admin: {
+    files: ['src/components/admin/**', 'src/views/Admin.tsx', 'src/app/admin/**', 'src/styles/Admin*.css'],
+    checks: ['AC-ADMIN-*', 'AC-PERM-01', 'G-PERM-01'],
+  },
+  // how every screen looks: styles every page loads, pictures, and the frame around it (header, footer). Of online play only its look:
   // rooms, matchmaking and results do not depend on it. (One game's own stylesheet in src/styles is not here.)
   look: {
-    files: ['src/index.css', 'src/App.css', 'src/styles/GlobalStyles.css', 'src/styles/theme.css', 'src/styles/ui.css', 'src/styles/MiniGame.css', 'src/app/layout.tsx', 'src/components/Navigation.tsx', 'src/components/admin/**', 'src/assets/**'],
+    files: ['src/index.css', 'src/App.css', 'src/styles/GlobalStyles.css', 'src/styles/theme.css', 'src/styles/ui.css', 'src/styles/MiniGame.css', 'src/app/layout.tsx', 'src/components/Navigation.tsx', 'src/assets/**'],
     checks: ['G-*', 'AC-*', 'GM-*', 'MP-LOOK-*'],
   },
   // the game server: rooms, matchmaking and every online game, nothing a player does alone. Anything beside these folders
