@@ -3,14 +3,15 @@
 // (docs/constraints/MULTIPLAYER_CONSTRAINTS.md MP-4, MP-18, MP-19, MP-21, MP-22). MP-ROOM-07, MP-RES-02 and MP-RESULT-03 run on
 // every pair, the rest on pair A.
 // The stand-in opponent is off in this stack (check-core/lib/stack.mjs), so two real players always meet each other.
+import { readFileSync } from 'node:fs';
 import { test, expect, L } from '../../lib/fixtures.mjs';
-import { apiCall, clearFriendship, tokenFor } from '../../lib/account.mjs';
+import { apiCall, clearFriendship, isFriend, tokenFor } from '../../lib/account.mjs';
 import { realUserAgent } from '../../lib/game-driver.mjs';
 import { gameById } from '../../lib/guest.mjs';
 import { adapterFor } from '../../games/index.mjs';
 import {
   answerLeave, both, checkResults, createRoom, finishBoth, joinRoom, layoutBoth, leaveBy, lobbyCode, mpState, noticeMovesNothing, onlineWith, openMore, openPair,
-  pickGame, readIntro, readResults, readStateLog, releasePair, shotBoth, startMatch, startStateLog, stateTrail, waitNotice, waitState,
+  pickGame, planGame, readIntro, readResults, readStateLog, releasePair, shotBoth, startMatch, startRoom, startStateLog, stateTrail, waitNotice, waitState,
 } from '../../lib/mp.mjs';
 import { TTT_SCORES, lossScenario, playBoth, playDuel } from '../../lib/mp-play.mjs';
 
@@ -22,6 +23,10 @@ const SW = gameById('series-winner');
 const pairAOnly = () => test.skip(({ mpPair }) => mpPair !== 'pairA', 'the same rules on every size: pair A only');
 const text = async (loc) => ((await loc.first().innerText({ timeout: 5000 })) || '').replace(/\s+/g, ' ').trim();
 const title = (p) => p.page.locator('.stage-title h1');
+/** A message that leaves by itself stays 3.2 s: measured until after it has gone. */
+const UNTIL_GONE = { tail: 4500 };
+/** The games with Easy, Medium and Hard, from the game server's own list. */
+const WITH_LEVELS = [...readFileSync(new URL('../../../../multiplayer_server/src/onlineGames.js', import.meta.url), 'utf8').matchAll(/id: "([a-z-]+)"[^}]*levels: true/g)].map((m) => m[1]);
 const pick = (p, name) => L(p.page, 'multiplayer.onlineSwitch').filter({ hasText: name }).click();
 const playing = (p) => p.page.locator('.stage-inner .om-stage--play > .gf').innerText();
 const nameOf = (pair, p) => (p === pair.host ? pair.joiner : pair.host).username;
@@ -246,7 +251,7 @@ test.describe('pair A', () => {
     await send.click();
     await L(joiner.page, 'multiplayer.accept').click({ timeout: 10_000 });
 
-    const played = [], points = { host: 0, joiner: 0 };
+    const played = [], results = [], points = { host: 0, joiner: 0 };
     for (let n = 1; n <= 3; n++) {
       const game = await sameGameHere(pair);
       await both(pair, async (p) => {
@@ -270,13 +275,14 @@ test.describe('pair A', () => {
       const shown = [rh, rj].map((r) => r?.cards.map((c) => Number(c.score)));
       if (!duel) expect(shown, 'each score out of 100, the same on both screens').toEqual([[counts(want.host.score), counts(want.joiner.score)], [counts(want.joiner.score), counts(want.host.score)]]);
       else expect(shown[0][0], 'a drawn duel counts the same for both').toBe(shown[0][1]);
+      results.push(shown[0]);
       const [h, j] = await atOnce(async (p) => {
         await expect(p.page.locator('.om-stage--results .sb')).toBeVisible({ timeout: 30_000 });
         await p.page.waitForTimeout(900);
         return p.page.evaluate(() => {
           const rows = [...document.querySelectorAll('.sb-table .sb-row')].map((r) => ({ you: !!r.querySelector('.om-st-you'), points: Number(r.querySelector('.sb-pts').innerText) }));
           const t = (sel) => document.querySelector(`.om-stage--results ${sel}`)?.innerText ?? null;
-          return { rows: rows.length, you: rows.find((r) => r.you)?.points, them: rows.find((r) => !r.you)?.points, best: rows[0]?.points, eyebrow: t('.om-eyebrow'), next: t('.sb-next-name'), games: document.querySelectorAll('.sb-games .sb-game').length, title: document.querySelector('.stage-title h1').innerText };
+          return { rows: rows.length, you: rows.find((r) => r.you)?.points, them: rows.find((r) => !r.you)?.points, best: rows[0]?.points, eyebrow: t('.om-eyebrow'), next: t('.sb-next-name'), games: [...document.querySelectorAll('.sb-games .sb-game')].map((g) => [g.querySelector('.sb-name').innerText, ...[...g.querySelectorAll('.sb-res b')].map((b) => Number(b.innerText))]), title: document.querySelector('.stage-title h1').innerText };
         });
       });
       await atOnce((p) => p.audit.shot(`standings-${n}`));
@@ -289,7 +295,8 @@ test.describe('pair A', () => {
         const last = n === 3, left = 3 - n;
         expect(side.eyebrow && side.eyebrow.toLowerCase(), 'how much is left').toBe(last ? null : `standings, ${left} ${left === 1 ? 'game' : 'games'} left`);
         expect(Boolean(side.next), 'the next game is named, except after the last').toBe(!last);
-        expect(side.games, 'the games themselves are listed only at the end').toBe(last ? 3 : 0);
+        const mine = side === h ? results : results.map(([a, b]) => [b, a]);
+        expect(side.games, 'the games are listed only at the end, each with its name and both scores').toEqual(last ? results.map((_, i) => [gameById(played[i]).name, ...mine[i]]) : []);
         if (last) expect(side.title).toBe('Series');
       }
       if (n < 3) await both(pair, (p) => p.audit.layout({ scope: 'section.stage-col' }));
@@ -324,7 +331,7 @@ test.describe('pair A', () => {
     await both(pair, async (p) => {
       const intro = await readIntro(p.page);
       expect([intro?.eyebrow, intro?.label, intro?.game], p.label).toEqual(['Series, 3 games', 'Game 1 of 3', game.name]);
-      expect([null, 'Easy'], `${p.label}: on the level that was asked for, or a game without levels`).toContain(intro.level);
+      expect(intro.level, `${p.label}: on the level that was asked for (${game.name})`).toBe(WITH_LEVELS.includes(game.id) ? 'Easy' : null);
     });
 
     const before = await playing(host);
@@ -344,7 +351,7 @@ test.describe('pair A', () => {
   });
 });
 
-test('[MP-RES-02] Play 1v1 on the home page opens Play online, already searching; Back leaves a search without a question; during a match Back, a link in the menu and one at the foot of the page ask first: Stay keeps the match, Leave ends it for both and goes there', async ({ mp }) => {
+test('[MP-RES-02] Play 1v1 on the home page opens Play online, already searching; Back leaves a search without a question; during a match Back, the site\'s name in the header and a link at the foot of the page ask first: Stay keeps the match, Leave ends it for both and goes there', async ({ mp }) => {
   test.setTimeout(300_000);
   const pair = await openPair(mp, ONLINE);
   const { host, joiner } = pair;
@@ -378,6 +385,7 @@ test('[MP-RES-02] Play 1v1 on the home page opens Play online, already searching
     expect(new URL(host.page.url()).pathname, `${how}: the page has not moved`).toBe(ONLINE);
     expect(await mpState(host.page), how).toBe('playing');
     expect(await playing(host), `${how}: the same question is still there`).toBe(round);
+    await host.page.waitForTimeout(700); // a new way out is asked about once the last question has faded
   };
 
   // Back: asked twice, so the answer Stay does not use the question up.
@@ -389,7 +397,6 @@ test('[MP-RES-02] Play 1v1 on the home page opens Play online, already searching
     await expect(host.page.locator('.swal2-popup .swal2-html-container')).toHaveText('It ends for both of you, and you get no points for it.');
     await answerLeave(host, 'Leave the match?', 'stay');
     await stays(how);
-    await host.page.waitForTimeout(700); // the page's own entry goes back on top once the question has faded
   }
   // The site's name in the header (the app's own navigation), then a plain link at the foot of the page.
   await host.page.locator('header a[href="/"], nav a[href="/"]').first().click();
@@ -425,6 +432,15 @@ test('[MP-RES-02] Play 1v1 on the home page opens Play online, already searching
   await host.page.evaluate(() => history.back());
   await answerLeave(host, 'Close your room?', 'stay');
   expect(await lobbyCode(host), 'the same room').toBe(code);
+  await planGame(pair, SW);
+  await startRoom(pair);
+  await host.page.waitForTimeout(700);
+  await host.page.evaluate(() => history.back());
+  await answerLeave(host, 'End the match?', 'stay');
+  expect([await mpState(host.page), await mpState(joiner.page)], 'the room\'s match goes on').toEqual(['playing', 'playing']);
+  await L(host.page, 'multiplayer.stopMatch').click();
+  await both(pair, (p) => waitState(p, 'lobby', 10_000));
+  await joiner.page.waitForTimeout(700);
   await joiner.page.evaluate(() => history.back());
   await answerLeave(joiner, 'Leave the room?', 'leave');
   await on(joiner, '/');
@@ -462,7 +478,7 @@ test('[MP-RESULT-03] a friend request to who you played: one press sends it and 
       await button(host).click();
       expect(await waitNotice(host, /request/)).toBe(`Friend request sent to ${joiner.username}`);
       await host.audit.shot('sent');
-    });
+    }, UNTIL_GONE);
     expect(sent.role, 'read out without interrupting').toBe('status');
     await expect(button(host)).toHaveAttribute('aria-label', `Friend request sent to ${joiner.username}`);
     await expect(button(host)).toHaveAttribute('aria-disabled', 'true');
@@ -472,10 +488,11 @@ test('[MP-RESULT-03] a friend request to who you played: one press sends it and 
     const accepted = await noticeMovesNothing(joiner, parts, async () => {
       await button(joiner).click();
       expect(await waitNotice(joiner, /friends now/)).toBe(`You and ${host.username} are friends now`);
-    });
+    }, UNTIL_GONE);
     expect(accepted.text).toBe(`You and ${host.username} are friends now`);
     await expect(button(joiner)).toHaveAttribute('aria-label', `You and ${host.username} are friends`);
     expect((await overview(two)).incoming_requests.filter((r) => r.id === one.user.id), 'nothing is waiting any more').toHaveLength(0);
+    expect(await isFriend(request, one.access, two.user.id), 'they are friends').toBe(true);
     await layoutBoth(pair);
     await shotBoth(pair, 'friends');
     await finishBoth(pair);

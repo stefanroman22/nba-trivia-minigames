@@ -724,7 +724,7 @@ export async function waitNotice(p, re, { timeout = 8000 } = {}) {
 
 /**
  * MP-18: a passing message lies over the page at the top of the screen and moves nothing on it. `fn` makes the message
- * appear; on every frame until it has gone (or `tail` ms after `fn` for one that stays) the boxes of `parts` and the scroll
+ * appear; on every frame from then until `tail` ms after `fn` (4500 sees an info message leave) the boxes of `parts` and the scroll
  * position are compared with those before it. → { text, role, max } of the message; records `notice-moves` / `notice-place`.
  */
 export async function noticeMovesNothing(p, parts, fn, { tail = 1500 } = {}) {
@@ -738,13 +738,13 @@ export async function noticeMovesNothing(p, parts, fn, { tail = 1500 } = {}) {
         rec.text = n.textContent.replace(/\s+/g, ' ').trim() || rec.text;
         rec.role = n.getAttribute('role');
         const b = n.getBoundingClientRect();
-        rec.place = { top: Math.round(b.top), left: Math.round(b.left), right: Math.round(b.right), bottom: Math.round(b.bottom), fixed: getComputedStyle(n.closest('.nt')).position };
-        box().forEach((now, i) => {
-          const was = rec.first[i];
-          const d = !was || !now ? (was === now ? 0 : Infinity) : Math.max(...now.map((v, k) => Math.abs(v - was[k])));
-          if (d > 1 && !rec.moved.some((m) => m.i === i)) rec.moved.push({ i, was, now });
-        });
+        if (!rec.place || b.top >= rec.place.top) rec.place = { top: Math.round(b.top), left: Math.round(b.left), right: Math.round(b.right), bottom: Math.round(b.bottom), fixed: getComputedStyle(n.closest('.nt')).position };
       }
+      if (rec.frames) box().forEach((now, i) => {
+        const was = rec.first[i];
+        const d = !was || !now ? (was === now ? 0 : Infinity) : Math.max(...now.map((v, k) => Math.abs(v - was[k])));
+        if (d > 1 && !rec.moved.some((m) => m.i === i)) rec.moved.push({ i, was, now });
+      });
       if (!rec.stop) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -755,7 +755,7 @@ export async function noticeMovesNothing(p, parts, fn, { tail = 1500 } = {}) {
   const bad = (rule, measured, expected) => p.audit.violation(rule, { selector: NOTICE, measured, expected });
   if (!r.frames) bad('notice-place', 'no message was on the screen', 'a message at the top of the screen');
   for (const i of r.missing) bad('not-measured', `${parts[i]} was not on the page`, 'the parts around the message are measured');
-  for (const m of r.moved) bad('notice-moves', `${parts[m.i] ?? 'the scroll position'} went from ${JSON.stringify(m.was)} to ${JSON.stringify(m.now)} while "${r.text}" was up`, 'a message moves nothing on the page (MP-18)');
+  for (const m of r.moved) bad('notice-moves', `${parts[m.i] ?? 'the scroll position'} went from ${JSON.stringify(m.was)} to ${JSON.stringify(m.now)} from "${r.text}" on`, 'a message moves nothing on the page (MP-18)');
   if (r.place && (r.place.fixed !== 'fixed' || r.place.top < 0 || r.place.bottom > r.h / 3 || r.place.left < 0 || r.place.right > r.w)) bad('notice-place', JSON.stringify(r.place), 'whole on the screen, over the page, in its top third (MP-18)');
   return { text: r.text, role: r.role };
 }

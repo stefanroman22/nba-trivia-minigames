@@ -216,12 +216,12 @@ test('[AC-ONLINE-01] @perf Play online on a game\'s page opens Play online with 
   await expectSignedIn(page);
   await expect(L(page, 'account.mpPlayOnline')).toBeVisible();
   await expect(L(page, 'account.mpFriendButton')).toBeVisible();
-  await expect(L(page, 'guest.mpLoginBtn')).toHaveCount(0);
   await audit.layout({ scope: 'aside.game-aside' });
   await audit.shot('idle');
   await L(page, 'account.mpPlayOnline').click();
   await expect(page).toHaveURL(new RegExp(`/online\\?game=${game.id}`), { timeout: 10_000 });
   await expect(L(page, 'multiplayer.onlineGameName')).toHaveText(game.name);
+  await expect(L(page, 'guest.mpLoginBtn'), 'signed in: no log-in link').toHaveCount(0);
   const play = L(page, 'multiplayer.onlinePlay');
   await expect(play).toBeVisible();
   await page.waitForTimeout(600);

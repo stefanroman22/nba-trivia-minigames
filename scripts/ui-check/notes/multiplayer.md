@@ -79,7 +79,7 @@ the match card are gone.
 - Every passing message is one overlay at the top (`NOTICE` = `.nt .nt-message`, points = `TOAST`): info and warn leave after
   3.2 s, an error stays until its X. `noticeMovesNothing` measures that the page under it stands still.
 - Leaving a live match or room asks first (`answerLeave`, `leaveBy`): Back, links, Close game, Leave series, Leave room.
-  Close room and Leave room in the lobby and Cancel while searching do not. A second Back within about half a second after
+  Close room and Leave room in the lobby and Cancel while searching do not. A second try within about half a second after
   Stay is ignored (the page's own history entry is not back yet): it stays on the page, so it is no finding.
 - `history.back()` in a test is not a finger on the Back button: Chrome may skip an entry the player never touched the page
   of. Not provable here.
