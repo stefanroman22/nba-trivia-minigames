@@ -6,7 +6,9 @@ import { GAME_IN_PROGRESS } from "../../constants/messages";
 import copy from "copy-to-clipboard";
 import { useMultiplayer } from "../../context/MultiplayerContext";
 import { useModal } from "../../context/ModalContext";
-import { roomBounds } from "../../utils/roomSizes";
+import { NOT_ONLINE, roomBounds } from "../../utils/roomSizes";
+import { visibleGames } from "../../utils/GameUtils";
+import { pickRandom } from "../../utils/randomGame";
 import { roomInviteUrl } from "../../utils/roomInvite";
 import { shareLink } from "../../utils/shareResult";
 import { Button } from "../ui";
@@ -33,7 +35,8 @@ const swap = {
  * size and starts the match from the lobby; the match then takes over the stage.
  */
 export default function FriendPlay({ game, collapsed = false, onExpand, onBack, onModeChange, invite = null }: {
-  game: Game; onBack?: () => void;
+  /** The room's first game; none (the random page) = a random one that fits the size. */
+  game?: Game; onBack?: () => void;
   /** The open room shows as its slim overview (the card's head has the Hide button); `onExpand` opens it again. */
   collapsed?: boolean; onExpand?: () => void;
   /** Told when the card switches between its menu and the code entry (the card's (i) follows it). */
@@ -50,7 +53,7 @@ export default function FriendPlay({ game, collapsed = false, onExpand, onBack, 
   const [code, setCode] = useState(invite ?? "");
   const [copied, setCopied] = useState(false);
   // How many players the host wants, chosen before generating the code; follows the game's bounds.
-  const bounds = roomBounds(game.id);
+  const bounds = roomBounds(game?.id);
   const [size, setSize] = useState(bounds.min);
   useEffect(() => { setSize((s) => Math.min(bounds.max, Math.max(bounds.min, s))); }, [bounds.min, bounds.max]);
   const copyTimer = useRef<number | null>(null);
@@ -100,6 +103,11 @@ export default function FriendPlay({ game, collapsed = false, onExpand, onBack, 
     await closed; // still says so when the player is back from the share sheet
     if (linkTimer.current) window.clearTimeout(linkTimer.current);
     linkTimer.current = window.setTimeout(() => setLinkCopied(false), 1800);
+  };
+
+  const create = () => {
+    const first = game ?? pickRandom(visibleGames.filter((g) => !NOT_ONLINE.has(g.id) && size <= roomBounds(g.id).max));
+    if (first) createFriendRoom(first, size);
   };
 
   const submitCode = (v?: string) => {
@@ -311,7 +319,7 @@ export default function FriendPlay({ game, collapsed = false, onExpand, onBack, 
       <>
         <SizeStepper value={size} min={bounds.min} max={bounds.max} onChange={setSize} disabled={searching || creating} />
         <div className="fp-actions fp-actions--row">
-          <Button size="sm" disabled={searching || creating} onClick={() => createFriendRoom(game, size)}>
+          <Button size="sm" disabled={searching || creating} onClick={create}>
             <SwapText>{creating ? "Creating…" : "Generate code"}</SwapText>
           </Button>
           <Button variant="secondary" size="sm" disabled={searching || creating} onClick={() => setMode("enter")}>

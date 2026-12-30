@@ -37,6 +37,9 @@ interface PlayOffSeriesProps {
   onClose?: () => void;
   /** The board was dealt before anyone asked for it (home page): called on its first pick, whose time isn't logged. */
   onFirstPick?: () => void;
+  /** A kept round (home page): the answers already given, which stay locked, and every answer from there on. */
+  picks?: string[];
+  onPicks?: (picks: string[]) => void;
   /** A friend's shared round: how many of these series the friend got right. */
   friendHits?: number;
   /** Online: the level of the match (LevelTag). */
@@ -51,14 +54,16 @@ function PlayOffSeries({
   onPlayAgain,
   onClose,
   onFirstPick,
+  picks = [],
+  onPicks,
   friendHits,
   levelTag,
   onScore,
 }: PlayOffSeriesProps) {
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [currentIndex, setCurrentIndex] = useState(picks.length);
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null);
   const [showWinner, setShowWinner] = useState(false);
-  const [score, setScore] = useState(0);
+  const [score, setScore] = useState(() => seriesList.reduce((sum, s, i) => sum + (picks[i] === s.winner ? pointsOf(s) : 0), 0));
   useReportScore(score, onScore);
   // Solo only: every round as played, set once the last reveal is over. The recap then takes the board's place
   // (an online match moves on to its own screen).
@@ -70,7 +75,7 @@ function PlayOffSeries({
   const reduce = useReducedMotion();
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Each round's pick, for the answer review handed back with the score.
-  const picksRef = useRef<(string | null)[]>([]);
+  const picksRef = useRef<string[]>([...picks]);
   // Every answer, sent to the guess log on game end / unmount; the clock restarts each round.
   const [guessLog] = useState(() => createGuessLogger("series-winner"));
   const roundStartRef = useRef(Date.now());
@@ -116,6 +121,7 @@ function PlayOffSeries({
     setSelectedTeam(picked);
     setShowWinner(true);
     picksRef.current[currentIndex] = picked;
+    onPicks?.([...picksRef.current]);
 
     const isCorrect = picked === currentSeries.winner;
     const points = pointsOf(currentSeries);

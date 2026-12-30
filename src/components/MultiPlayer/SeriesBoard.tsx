@@ -4,12 +4,8 @@ import AnimatedNumber from "../motion/AnimatedNumber";
 import CountdownBar from "./CountdownBar";
 import PlayerName from "./PlayerName";
 import type { LiveSeries } from "../../context/MultiplayerContext";
-import { levelName, type SeriesTotals } from "../../utils/seriesView";
-import type { Difficulty } from "../../types/types";
-
-export function LevelTag({ level }: { level: Difficulty | null }) {
-  return level && <span className={`sb-level is-${level}`}>{levelName(level)}</span>;
-}
+import LevelTag from "../LevelTag";
+import type { SeriesTotals } from "../../utils/seriesView";
 
 /** The standings of a series: both totals, every game with its level and result, and the game that comes next. */
 export default function SeriesBoard({ series, opponent }: { series: LiveSeries; opponent: string }) {

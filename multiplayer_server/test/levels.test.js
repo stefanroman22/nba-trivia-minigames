@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { SERIES_POINTS, seriesDifficulty } = require("../src/seriesDifficulty");
-const { ONLINE_GAMES, randomGame, randomLevel, roundMax } = require("../src/onlineGames");
+const { ONLINE_GAMES, randomGame, randomLevel, LEVEL_ODDS, roundMax } = require("../src/onlineGames");
 const series = require("../src/series");
 const standin = require("../src/standin");
 const guests = require("../src/guests");
@@ -40,11 +40,14 @@ test("a random game avoids what was just played and starts newcomers on a game t
   assert.equal(seen.size, ONLINE_GAMES.length);
 });
 
-test("random levels: five easy, four medium, one hard of ten; medium instead of hard when asked", () => {
-  const count = (opts) => Array.from({ length: 1000 }, (_, i) => randomLevel(opts, () => (i + 0.5) / 1000))
-    .reduce((n, l) => ({ ...n, [l]: (n[l] ?? 0) + 1 }), {});
-  assert.deepEqual(count(), { easy: 500, medium: 400, hard: 100 });
-  assert.deepEqual(count({ noHard: true }), { easy: 500, medium: 500 });
+test("random levels: six easy, three medium, one hard of ten, on the relay and on the site", async () => {
+  const site = await import(path.join(root, "src/utils/randomLevel.ts"));
+  assert.deepEqual(LEVEL_ODDS, site.LEVEL_ODDS);
+  for (const draw of [randomLevel, site.randomLevel]) {
+    const n = { easy: 0, medium: 0, hard: 0 };
+    for (let i = 0; i < 1000; i++) n[draw(() => (i + 0.5) / 1000)] += 1;
+    assert.deepEqual(n, { easy: 600, medium: 300, hard: 100 });
+  }
 });
 
 test("one level only: Series Winner rows and Tic-Tac-Toe questions", () => {

@@ -18,15 +18,15 @@ const CHIP = '.stage-inner .om-stage .om-playbar .om-chip';
 const NOTICE = '.stage-inner .om .om-notice';
 const text = (loc) => loc.first().textContent({ timeout: 3000 }).then((t) => (t || '').replace(/\s+/g, ' ').trim(), () => null);
 
-test('[MP-RES-01] the host leaves a 1v1 mid-game → the joiner sees "Match ended" / "Your opponent left the match." with Find new match / Exit game; a reload mid-match resumes within the grace window; a friend-room host\'s Stop match takes both back to the lobby', async ({ mp }) => {
+test('[MP-RES-01] the host leaves a 1v1 mid-game → the joiner sees "Match ended" / "Your opponent left the match." with Find new match / Close game; a reload mid-match resumes within the grace window; a friend-room host\'s Stop match takes both back to the lobby', async ({ mp }) => {
   test.setTimeout(360_000);
   const pair = await openPair(mp, SW.path);
   const { host, joiner } = pair;
 
-  // 1. 1v1, the host exits mid-game (the only leave control a 1v1 player has: "Exit game").
+  // 1. 1v1, the host exits mid-game (the only leave control a 1v1 player has: "Close game").
   await startMatch(pair);
   await shotBoth(pair, 'playing');
-  await motionBoth(pair, 'host Exit game mid-match', async () => {
+  await motionBoth(pair, 'host Close game mid-match', async () => {
     await L(host.page, 'multiplayer.exitGameLink').click();
     await waitState(host, 'idle');
     await waitState(joiner, 'ended', 10_000);
@@ -38,7 +38,7 @@ test('[MP-RES-01] the host leaves a 1v1 mid-game → the joiner sees "Match ende
   await expect(L(joiner.page, 'multiplayer.endedExit')).toBeVisible();
   await layoutBoth(pair);
   await shotBoth(pair, 'opponent-left');
-  // Exit game from "Match ended" → the idle card.
+  // Close game from "Match ended" → the idle card.
   await L(joiner.page, 'multiplayer.endedExit').click();
   await waitState(joiner, 'idle');
 
@@ -77,7 +77,7 @@ test('[MP-RES-01] the host leaves a 1v1 mid-game → the joiner sees "Match ende
     expect(await text(L(p.page, 'multiplayer.stageTitleChip'))).toBe('ONLINE 1V1');
   });
   // The in-play notice sits under the stage in the flow (OnlineMatch NoticeSlot, MP-18) and leaves after 3.2 s: scan
-  // the resting screen, once it has gone. A notice that never leaves, or an Exit game that stays covered, fails here.
+  // the resting screen, once it has gone. A notice that never leaves, or an Close game that stays covered, fails here.
   await expect(host.page.locator(NOTICE), 'the "reconnected." notice leaves by itself').toHaveCount(0, { timeout: 6000 });
   await expect(L(host.page, 'multiplayer.exitGameLink')).toBeVisible();
   await L(host.page, 'multiplayer.exitGameLink').click({ trial: true, timeout: 3000 });

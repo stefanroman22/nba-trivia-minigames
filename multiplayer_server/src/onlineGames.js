@@ -21,8 +21,9 @@ const ONLINE_GAMES = [
   { id: "contexto", name: "LeContexto", max: 350, solve: true },
 ];
 const LEVELS = ["easy", "medium", "hard"];
-// The level of a random game that has levels: of ten, five easy, four medium, one hard (owner, 2026-12-28).
-const LEVEL_ODDS = { easy: 0.5, medium: 0.4, hard: 0.1 };
+// A level nobody picked: of ten, six easy, three medium, one hard (owner, 2026-12-29). The site draws by the same odds
+// (src/utils/randomLevel.ts; test/levels.test.js fails when the two differ).
+const LEVEL_ODDS = { easy: 0.6, medium: 0.3, hard: 0.1 };
 
 const byId = new Map(ONLINE_GAMES.map((g) => [g.id, g]));
 const gameOf = (id) => byId.get(id) ?? null;
@@ -37,11 +38,11 @@ function randomGame({ avoid = [], newcomer = false } = {}, rand = Math.random) {
   return from[Math.floor(rand() * from.length)];
 }
 
-/** A level by those odds. `noHard`: medium takes the place of hard. */
-function randomLevel({ noHard = false } = {}, rand = Math.random) {
+/** A level by those odds. */
+function randomLevel(rand = Math.random) {
   const r = rand();
   if (r < LEVEL_ODDS.easy) return "easy";
-  return noHard || r < LEVEL_ODDS.easy + LEVEL_ODDS.medium ? "medium" : "hard";
+  return r < LEVEL_ODDS.easy + LEVEL_ODDS.medium ? "medium" : "hard";
 }
 
 /** The highest score this round could give. A Series Winner round pays each series by its own level. */

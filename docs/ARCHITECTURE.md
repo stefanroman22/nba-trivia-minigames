@@ -54,7 +54,7 @@ does, where it lives, where it's hosted, and how safe it is.
 
 ### What it does
 - Shows the landing page (with one game playable right under the hero), all games (`/all-games`), the leaderboard
-  (`/leaderboard`), and the login/signup popups.
+  (`/leaderboard`), the Online page (`/online`: 1v1, series, challenge a friend) and the login/signup popups.
 - Renders each minigame and tracks your score during play.
 - Talks to the backend for anything account-related (login, your points, the leaderboard).
 - Keeps a live connection to the multiplayer server while you are signed in (a guest's opens when they press an online button), used
@@ -252,7 +252,7 @@ Rules: `docs/constraints/AUTH_CONSTRAINTS.md` AUTH-8.
 ### Nobody waiting, any game, and a series
 - One pool of searches: a player asks for one game or for any game, meets the closest rank first and otherwise anyone.
   When nobody is waiting, the bot **Guest9917** sits down after a second (`docs/product/online-standin.md`).
-- "Any game" draws a random one; where it has levels, half are Easy, most others Medium (`onlineGames.js`).
+- "Any game" draws a random one; where it has levels, 6 of 10 are Easy, 3 Medium, 1 Hard (`onlineGames.js`).
 - After a 1v1 either player can propose: again, another game, a random game, or a **series** of 3, 5 or 10
   games. The relay holds the series (`series.js`): who won each game, both totals, and the next game, which it starts by
   itself. Leaving ends it. For a game with levels, whoever asked can

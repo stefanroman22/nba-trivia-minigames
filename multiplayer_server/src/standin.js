@@ -82,7 +82,6 @@ setInterval(() => { for (const uid of [...form.keys()]) if (!formOf(uid)) form.d
 
 const isNewcomer = (uid) => !formOf(uid)?.played;
 const recentGames = (uid) => formOf(uid)?.recent ?? [];
-const justLost = (uid) => Boolean(formOf(uid)?.losses);
 
 function winShareFor(uid) {
   const f = formOf(uid);
@@ -222,5 +221,5 @@ function on(room, uid, event, payload, relay) {
 }
 
 module.exports = {
-  SETTINGS, newPlayer, on, clearTimers, drawRound, drawTurn, winShareFor, noteGame, noteResult, isNewcomer, recentGames, justLost,
+  SETTINGS, newPlayer, on, clearTimers, drawRound, drawTurn, winShareFor, noteGame, noteResult, isNewcomer, recentGames,
 };

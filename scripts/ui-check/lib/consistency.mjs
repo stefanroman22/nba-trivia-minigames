@@ -86,7 +86,7 @@ export function partsInPage(state) {
     const place = wrap && first('.scorepanel-line', wrap);
     put('kind of end screen', place ? 'in place, the board stays' : 'a screen of its own');
     const root = document.querySelector('.stage-inner') || document;
-    const btns = [...(first('.scorepanel-actions', root) || root).querySelectorAll('button.btn, a.btn')].filter(shown);
+    const btns = [...(first('.scorepanel-actions', root) || root).querySelectorAll('.om-btn, .om-pill, button.btn, a.btn')].filter(shown);
     if (btns.length) {
       put('buttons', btns.map(words).join(' · '));
       put('button height', Math.max(...btns.map(h)));

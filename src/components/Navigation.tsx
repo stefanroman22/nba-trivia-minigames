@@ -1,3 +1,4 @@
+import { ONLINE_PATH } from "../utils/challenge";
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
@@ -221,17 +222,18 @@ function Navigation({ type = "full" }: NavigationProps) {
     requestLogOut();
   };
 
-  // A real link (crawlable, a modified click opens a tab) that asks the room question like the other pages.
-  const leaderboardLink = {
-    href: "/leaderboard",
-    "aria-current": pathname === "/leaderboard" ? ("page" as const) : undefined,
-    onClick: (e: MouseEvent<HTMLElement>) => { if (isModifiedClick(e)) return; e.preventDefault(); void goPage("/leaderboard"); },
-  };
+  // Real links (crawlable, a modified click opens a tab) that ask the room question like the other pages.
+  const pageLink = (path: string) => ({
+    href: path,
+    "aria-current": pathname === path ? ("page" as const) : undefined,
+    onClick: (e: MouseEvent<HTMLElement>) => { if (isModifiedClick(e)) return; e.preventDefault(); void goPage(path); },
+  });
 
   const navLinks = (
     <>
       <button type="button" onClick={() => go("games-grid")} className="nav-link">Games</button>
-      <a {...leaderboardLink} className="nav-link">Leaderboard</a>
+      <a {...pageLink(ONLINE_PATH)} className="nav-link">Online</a>
+      <a {...pageLink("/leaderboard")} className="nav-link">Leaderboard</a>
       <button type="button" onClick={() => openModal("ladder")} className="nav-link">Ranks</button>
       <button type="button" onClick={() => openModal("feedback")} className="nav-link">Feedback</button>
       {user?.is_admin && (
@@ -303,7 +305,8 @@ function Navigation({ type = "full" }: NavigationProps) {
               </div>
               <motion.div className="drawer-body" variants={staggerContainer}>
                 <motion.button type="button" variants={LINK_IN} onClick={() => go("games-grid")} className="drawer-link">Games</motion.button>
-                <motion.a variants={LINK_IN} {...leaderboardLink} className="drawer-link">Leaderboard</motion.a>
+                <motion.a variants={LINK_IN} {...pageLink(ONLINE_PATH)} className="drawer-link">Online</motion.a>
+                <motion.a variants={LINK_IN} {...pageLink("/leaderboard")} className="drawer-link">Leaderboard</motion.a>
                 <motion.button type="button" variants={LINK_IN} onClick={() => openModal("ladder")} className="drawer-link">Ranks</motion.button>
                 <motion.button type="button" variants={LINK_IN} onClick={() => openModal("feedback")} className="drawer-link">Feedback</motion.button>
                 {user && <motion.button type="button" variants={LINK_IN} onClick={() => goPage("/profile")} className="drawer-link">Profile settings</motion.button>}

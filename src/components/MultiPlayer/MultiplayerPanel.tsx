@@ -31,9 +31,11 @@ const swap = {
  * there's nothing left to choose once you're actually in one.
  */
 export default function MultiplayerPanel({
-  game, soloInProgress,
+  game, random = false, soloInProgress,
 }: {
   game?: Game;
+  /** The random page: Play 1v1 is in a random game, and a private room starts with one. */
+  random?: boolean;
   /** A solo run is being played: started, and not yet over (result screen or ended in place). */
   soloInProgress: boolean;
 }) {
@@ -89,7 +91,7 @@ export default function MultiplayerPanel({
   const cardRef = useRef<HTMLDivElement | null>(null);
   const cardView = inLobby ? (collapsed ? "slim" : "lobby") : friendMode && friendEntering && !online ? "enter" : null;
   // Starting a 1v1, what holds it back and what it answers: shared with the home page (MatchPitch).
-  const match = useQuickMatch(game, soloInProgress);
+  const match = useQuickMatch(random ? "any" : game, soloInProgress);
   const { busy, matchOver, hint, searchNotice } = match;
   const { confirmLeave } = useRoomGuard();
   // A refused guest name is explained at the name (GuestNameField).
@@ -134,7 +136,7 @@ export default function MultiplayerPanel({
       <AnimatePresence mode="wait" onExitComplete={() => setFriendShown(showFriend)}>
         {showFriend ? (
           <motion.div key="friend" {...swap} className="mp-friend">
-            {game && (
+            {(game || random) && (
               <FriendPlay
                 game={game}
                 invite={invite}
@@ -162,7 +164,7 @@ export default function MultiplayerPanel({
               </div>
               {/* The 1v1 in any game. Its real button is still to be designed (Stefan, 2026-12-28). */}
               <AnimatePresence initial={false}>
-                {!busy && (
+                {!busy && !random && (
                   <motion.button key="any" type="button" className="mp-any" onClick={() => findAnyMatch()} variants={fadeIn} initial="hidden" animate="visible" exit="exit">
                     Or play a random game 1v1
                   </motion.button>

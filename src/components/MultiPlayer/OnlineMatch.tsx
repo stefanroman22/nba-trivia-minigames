@@ -14,7 +14,8 @@ import PlayerCard from "./PlayerCard";
 import { tagOf } from "./playerTag";
 import PlayerName from "./PlayerName";
 import RankUpLine from "../RankUpLine";
-import SeriesBoard, { LevelTag } from "./SeriesBoard";
+import SeriesBoard from "./SeriesBoard";
+import LevelTag from "../LevelTag";
 import CountdownBar from "./CountdownBar";
 import SegmentedTabs from "../motion/SegmentedTabs";
 import { DIFFICULTY_LEVELS } from "../../hooks/useDifficulty";
@@ -133,7 +134,7 @@ export default function OnlineMatch() {
     onPick: (g: Game) => (isFriend ? restartRoom(g) : proposeSwitch(g)),
     onRandom: more ? proposeRandom : undefined,
   });
-  const pickSeries = () => open("matchOptions", { title: "Play a series", onPick: proposeSeries });
+  const pickSeries = () => open("matchOptions", { title: "Play series", onPick: proposeSeries });
   // Friend rooms: the host can switch everyone to another game mid-round (no handshake) or stop the
   // match (everyone back to the lobby); a guest leaves the room. One line of quiet links while the round
   // is on (intro, playing); once you're done the same actions are pills.
@@ -144,7 +145,7 @@ export default function OnlineMatch() {
         <button className="om-exit" onClick={stopMatch}>Stop match</button>
       </div>
     )
-    : <button className="om-exit" onClick={leaveMatch}>{isFriend ? "Leave room" : "Exit game"}</button>;
+    : <button className="om-exit" onClick={leaveMatch}>{isFriend ? "Leave room" : "Close game"}</button>;
 
   // The after-play screens (waiting, results, ended) end in one row of equal pills (MP-19). See answers comes
   // first: the round's answers, once YOU have finished it (the store holds a review only from your own submit
@@ -154,16 +155,19 @@ export default function OnlineMatch() {
   ) : null;
   const leavePill = (
     <button type="button" className="om-pill om-exit" onClick={leaveMatch}>
-      {isHost ? "Close room" : isFriend ? "Leave room" : "Exit game"}
+      {isHost ? "Close room" : isFriend ? "Leave room" : "Close game"}
     </button>
   );
 
+  // After a random game the first button is the next random one (owner, 2026-12-29).
+  const randomAgain = more && mp.random && !series;
   const resultActions = (
     <ResultActions
       mp={mp}
       isFriend={isFriend}
       isHost={isHost}
-      onAgain={isFriend ? () => restartRoom() : series ? () => proposeSeries(series.games.length as SeriesLength, series.level) : proposeAgain}
+      againLabel={randomAgain ? "Random again" : "Play again"}
+      onAgain={randomAgain ? proposeRandom : isFriend ? () => restartRoom() : series ? () => proposeSeries(series.games.length as SeriesLength, series.level) : proposeAgain}
       onPickGame={pickGame}
       onRespond={respondProposal}
       onCancel={cancelProposal}
@@ -172,7 +176,7 @@ export default function OnlineMatch() {
   // Two ways to go on are buttons, a series sits between See answers and the way out.
   const seriesPill = more && !mp.proposal && (
     <button type="button" className="om-pill" onClick={pickSeries}>
-      Play a series
+      Play series
     </button>
   );
 
@@ -337,7 +341,7 @@ export default function OnlineMatch() {
           {mp.game && mp.roomType !== "friend" && (
             <button className="om-btn om-btn--primary" onClick={() => (wasAny.current ? findAnyMatch() : findMatch(mp.game as Game, mp.level ?? undefined))}>Find new match</button>
           )}
-          <button className="om-btn om-btn--ghost" onClick={leaveMatch}>Exit game</button>
+          <button className="om-btn om-btn--ghost" onClick={leaveMatch}>Close game</button>
         </div>
         {reviewPill && <div className="om-pills">{reviewPill}</div>}
       </motion.div>
@@ -361,19 +365,18 @@ export default function OnlineMatch() {
 
 /* ---------------- Sub-components ---------------- */
 
-const LEVELS_AND_MIX = [{ key: "mix", label: "Mixed" }, ...DIFFICULTY_LEVELS] as const;
 
 /** The seconds before a round in which its level can still change: the choice (for whoever asked for the game)
  *  over a line that runs out. The round starts by itself on what is chosen then. */
-function LevelChoice({ pick, level, onPick, opponent }: { pick: LevelPick; level: Difficulty | null; onPick: (level: Difficulty | null) => void; opponent: string }) {
+function LevelChoice({ pick, level, onPick, opponent }: { pick: LevelPick; level: Difficulty | null; onPick: (level: Difficulty) => void; opponent: string }) {
   return (
     <div className="om-level">
       <span className="om-introline">{pick.mine ? "Pick the level" : `${opponent} picks the level`}</span>
       {pick.mine && (
-        <SegmentedTabs<Difficulty | "mix">
+        <SegmentedTabs<Difficulty>
           kind="radio" className="idle-diff" itemClassName="idle-diff-item" thumbRadius={8}
-          options={pick.mix ? LEVELS_AND_MIX : DIFFICULTY_LEVELS} value={level ?? "mix"}
-          onChange={(key) => onPick(key === "mix" ? null : key)} aria-label="Level"
+          options={DIFFICULTY_LEVELS} value={level ?? "easy"}
+          onChange={onPick} aria-label="Level"
         />
       )}
       <CountdownBar until={pick.until} />
@@ -517,11 +520,12 @@ function ResultHeadline({ outcome, series = false }: { outcome: "win" | "loss" |
 }
 
 function ResultActions({
-  mp, isFriend, isHost, onAgain, onPickGame, onRespond, onCancel,
+  mp, isFriend, isHost, againLabel, onAgain, onPickGame, onRespond, onCancel,
 }: {
   mp: ReturnType<typeof useMultiplayer>["mp"];
   isFriend: boolean;
   isHost: boolean;
+  againLabel: string;
   onAgain: () => void;
   onPickGame: () => void;
   onRespond: (accept: boolean) => void;
@@ -562,7 +566,7 @@ function ResultActions({
     content = (
       <div className="om-result-actions">
         <div className="om-actions">
-          <button className="om-btn om-btn--primary" onClick={onAgain}>Play again</button>
+          <button className="om-btn om-btn--primary" onClick={onAgain}>{againLabel}</button>
           <button className="om-btn om-btn--secondary" onClick={onPickGame}>Change game</button>
         </div>
       </div>

@@ -537,7 +537,7 @@ the match is over (`src/constants/messages.ts`).
 ## Rule MP-19: Equal actions look equal (`.om-pill`), and every online control has a 44px tap area on touch
 
 - The after-play screens end in one `.om-pills` row of identical pills, no icon on any: See answers first,
-  then Play a series (1v1), Back to lobby (friend host, results), then the way out (Close room / Leave room / Exit game; the host
+  then Play series (1v1), Back to lobby (friend host, results), then the way out (Close room / Leave room / Close game; the host
   waiting for others: Change game, Stop match). `om-review`, `om-link` and `om-exit` stay as names of the
   action, without a look of their own on a pill. "Match ended" keeps its `.om-btn` pair, See answers under it.
 - Player names (up to 20 letters, no spaces) go through `PlayerName` and wrap where their words meet, never an ellipsis;
@@ -567,6 +567,23 @@ the match is over (`src/constants/messages.ts`).
 - Series totals, winner and next game come from the relay (`viewFor`); the client shows them and counts nothing itself.
 - A new online game needs a line in `onlineGames.js` (`test/levels.test.js` fails otherwise) and in `SETTINGS.games`.
 - Tests and checks that need a lonely search to stay lonely start the relay with `STANDIN=off`.
+
+---
+
+## Rule MP-21: A challenge is an invitation to an ordinary 1v1, and a page that listens never takes the seat
+
+- `/online` (`OnlineSetup.tsx`) starts every kind of online play: a random game, a picked one or a series, against anyone or a
+  friend. A series search (`findMatch` with `series`) only meets another one as long, else the bot.
+- `challengeFriend` asks a friend who is on the site; accepted, `createMatchRoom` seats both in a "match" room, so points (each
+  player's own score, 60 paid rounds an hour), play again and series work as after any 1v1. Private rooms still pay nothing.
+- Only friends (asked from Django at each challenge), one open challenge per sender, 60 s, 20 per 10 minutes and 4 nobody took
+  to the same friend. Entering any room ends both players' open challenges, so none can appear during a match.
+- Signed-in pages hold a socket everywhere. Outside `seatWanted()` they identify with `watch: true`: they hear challenges
+  (`pagesOf(uid)`) but never replace the active page. Accepting identifies in full first.
+- A hidden page that only listens disconnects after a minute. An open challenge is sent again to whoever comes back.
+- A match that starts on another page than its game's goes there behind one loading screen (`MatchVeil`, driven by `movingTo`):
+  at least 0.9 s, gone when the new page has faded in, and after 8 s whatever happens.
+- A game server without the `challenge` feature gets no listening pages, and says it is being updated when asked.
 
 ---
 

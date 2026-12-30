@@ -36,7 +36,7 @@ test('[MP-RESULT-01] a full 1v1 match: the host (all right) sees "You win!", the
   await checkResults(pair, { host: { outcome: 'win', score: h.expected }, joiner: { outcome: 'loss', score: j.expected }, timeTie: false });
   await layoutBoth(pair);
   await shotBoth(pair, 'results');
-  // 1v1 actions on both sides: Play again, Play a series and Exit game.
+  // 1v1 actions on both sides: Play again, Play series and Close game.
   await both(pair, async (p) => {
     await expect(L(p.page, 'multiplayer.playAgain')).toBeVisible();
     await expect(L(p.page, 'multiplayer.resultsSeries')).toBeVisible();

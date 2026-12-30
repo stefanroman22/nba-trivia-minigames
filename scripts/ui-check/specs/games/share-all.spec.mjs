@@ -1,4 +1,4 @@
-// Games suite: the spoiler-free "Share result" of every visible non-daily game (src/utils/shareResult.ts family
+// Games suite: the spoiler-free "Share" of every visible non-daily game (src/utils/shareResult.ts family
 // builders, src/hooks/useShareButton.ts), one test per game: `[GM-SHARE-ALL-<game>]` for series-winner, name-logo,
 // guess-mvps, starting-five, fan-favorites, tictactoe, who-are-ya, career-path and who-would-win. They all end in
 // place, with the button in the ScorePanel / ScoreActions row. All 7 viewports.
@@ -6,10 +6,10 @@
 // none of that applies here: the game is opened on its plain route and played once.
 //
 // Each test plays the game through its adapter's `partial` plan (a mix of right and wrong),
-// and at the end checks the Share result button: visible (`share-missing`); in the ScorePanel row with Play
-// again and Close game; under the score line; inside the stage and the viewport (`share-layout`,
-// `score-not-above`); reading `Share result` (`share-label`). Pressing it swaps the label to
-// `Copied!` and back while Play again, Close game, Share result and the score line keep their boxes within 0.5px (`share-moved`). The copied text is the D5 family format for the catalogue name (`share-text`: the
+// and at the end checks the Share button: visible (`share-missing`); on one row with Close game, under Play
+// again; under the score line; inside the stage and the viewport (`share-layout`,
+// `score-not-above`); reading `Share` (`share-label`). Pressing it swaps the label to
+// `Copied!` and back while Play again, Close game, Share and the score line keep their boxes within 0.5px (`share-moved`). The copied text is the D5 family format for the catalogue name (`share-text`: the
 // `Swish Quest · <name> <score>` header, one bar of the right length / a 3x3 grid for Tic-Tac-Toe, a blank line, the
 // exact link `https://swishquest.com/<id>?s=<id>`), and with the header's name and the link removed it holds no
 // letter at all (`share-spoiler`: no team, player, season, answer or question text can be in it).
@@ -27,7 +27,7 @@ import { GAMES_LOCAL_LOAD, newCtx, planFor, playTurns, realUserAgent, startGame,
 test.use({ userAgent: realUserAgent });
 
 const ORIGIN = 'https://swishquest.com';
-const SHARE = 'Share result';
+const SHARE = 'Share';
 const COPIED = 'Copied!';
 const IDS = ['series-winner', 'name-logo', 'guess-mvps', 'starting-five', 'fan-favorites', 'tictactoe', 'who-are-ya', 'career-path', 'who-would-win'];
 
@@ -129,9 +129,9 @@ async function shareAllCheck({ page, audit, cap, fiber, vp }, id, name) {
   await page.waitForTimeout(700); // the end entrance (EndSequence / Stage cross-fade) settles
 
   // 2. The button: with Play again and Close game, under the score line, inside the stage.
-  const share = page.locator(".stage-inner button:not(.exit-link):has-text('Share result')").first();
+  const share = page.locator(".stage-inner button:not(.exit-link):has-text('Share')").first();
   if (!(await share.isVisible().catch(() => false))) {
-    audit.violation('share-missing', { selector: '.scorepanel-actions', measured: `no Share result button at the end of ${name}`, expected: 'Share result left of Play again (ScorePanel row)' });
+    audit.violation('share-missing', { selector: '.scorepanel-actions', measured: `no Share button at the end of ${name}`, expected: 'Share under Play again (Rule 7.3)' });
     await audit.shot('end');
     await audit.done();
     return;
@@ -149,7 +149,7 @@ async function shareAllCheck({ page, audit, cap, fiber, vp }, id, name) {
     const inner = document.querySelector('.stage-inner');
     const label = (b) => (b.innerText || '').replace(/\s+/g, ' ').trim();
     const btns = inner ? [...inner.querySelectorAll('button:not(.exit-link)')].filter(vis) : [];
-    const shareBtn = btns.find((b) => /Share result/.test(b.textContent || ''));
+    const shareBtn = btns.find((b) => /^Share/.test((b.textContent || '').trim()));
     const score = [...document.querySelectorAll('.playing-wrap .scorepanel-line')].find(vis) || null;
     return {
       share: box(shareBtn), label: shareBtn ? label(shareBtn) : null,
@@ -161,26 +161,22 @@ async function shareAllCheck({ page, audit, cap, fiber, vp }, id, name) {
   const g0 = await geo();
   await audit.shot('end');
   if (!g0.close || !g0.again) {
-    audit.violation('end-buttons', { selector: '.stage-inner', measured: `missing ${[!g0.again && 'Play again', !g0.close && 'Close game'].filter(Boolean).join(' + ')} beside Share result`, expected: 'Share result, Play again and Close game at the end' });
+    audit.violation('end-buttons', { selector: '.stage-inner', measured: `missing ${[!g0.again && 'Play again', !g0.close && 'Close game'].filter(Boolean).join(' + ')} beside Share`, expected: 'Share, Play again and Close game at the end' });
   } else {
-    for (const [nm, b] of [['Play again', g0.again], ['Close game', g0.close]]) {
-      if (Math.abs(g0.share.top - b.top) > 1) audit.violation('share-layout', { selector: '.scorepanel-actions', measured: `Share result top ${g0.share.top}px, ${nm} top ${b.top}px`, expected: 'Share result, Play again and Close game on one row' });
-    }
-    // "Make button play again centred not left" (owner, 2026-12-25).
-    if (!(g0.share.right <= g0.again.left + 0.5 && g0.again.right <= g0.close.left + 0.5)) audit.violation('share-layout', { selector: '.scorepanel-actions', measured: `Share result ${g0.share.left}–${g0.share.right}, Play again ${g0.again.left}–${g0.again.right}, Close game ${g0.close.left}–${g0.close.right}`, expected: 'Play again between Share result and Close game' });
-    const off = g0.stage ? Math.abs((g0.again.left + g0.again.right) / 2 - (g0.stage.left + g0.stage.right) / 2) : 0;
-    if (off > 1) audit.violation('share-layout', { selector: '.scorepanel-actions', measured: `Play again ${off.toFixed(1)}px off the centre line of the game`, expected: 'Play again on the centre line (within 1px)' });
+    // Two rows (owner, 2026-12-30): Play again (and Change game) over Share, Play series and Close game.
+    if (Math.abs(g0.share.top - g0.close.top) > 1) audit.violation('share-layout', { selector: '.scorepanel-actions', measured: `Share top ${g0.share.top}px, Close game top ${g0.close.top}px`, expected: 'Share and Close game on one row' });
+    if (g0.again.bottom > g0.share.top + 0.5) audit.violation('share-layout', { selector: '.scorepanel-actions', measured: `Play again bottom ${g0.again.bottom}px, Share top ${g0.share.top}px`, expected: 'Play again above Share' });
   }
   const top = Math.min(...[g0.share, g0.again, g0.close].filter(Boolean).map((b) => b.top));
   if (!g0.score) audit.violation('end-score', { selector: '.scorepanel-line', measured: 'no visible score line', expected: 'score line above the end buttons (Rule 7.0)' });
   else if (g0.score.bottom > top + 0.5) audit.violation('score-not-above', { selector: '.scorepanel-line', measured: `score bottom ${g0.score.bottom}px > buttons top ${top}px`, expected: 'score line above the end buttons (Rule 7.0)' });
-  for (const [nm, b] of [['Share result', g0.share], ['Play again', g0.again], ['Close game', g0.close]]) {
+  for (const [nm, b] of [['Share', g0.share], ['Play again', g0.again], ['Close game', g0.close]]) {
     if (!b || !g0.stage) continue;
     if (b.left < g0.stage.left - 0.5 || b.right > g0.stage.right + 0.5 || b.left - g0.sx < 0 || b.right - g0.sx > g0.vw + 0.5) {
       audit.violation('share-layout', { selector: '.scorepanel-actions', measured: `${nm} spans ${b.left}–${b.right}px, stage ${g0.stage.left}–${g0.stage.right}px, viewport ${g0.vw}px`, expected: 'every end button inside the stage and the viewport, not clipped' });
     }
   }
-  if (g0.label !== SHARE) audit.violation('share-label', { selector: 'Share result button', measured: `reads "${g0.label}"`, expected: `"${SHARE}"` });
+  if (g0.label !== SHARE) audit.violation('share-label', { selector: 'Share button', measured: `reads "${g0.label}"`, expected: `"${SHARE}"` });
 
   // 3. Press it: Copied! and back, nothing at the end moves.
   const same = (a, b) => (!a && !b) || (!!a && !!b && ['top', 'bottom', 'left', 'right'].every((k) => Math.abs(a[k] - b[k]) <= 0.5));
@@ -191,13 +187,13 @@ async function shareAllCheck({ page, audit, cap, fiber, vp }, id, name) {
   await park();
   const g1 = await geo();
   if (copiedSeen) await audit.shot('copied');
-  if (copiedSeen && g1.label !== COPIED) audit.violation('share-label', { selector: 'Share result button', measured: `the box was read while the label reads "${g1.label}"`, expected: `"${COPIED}" when the Copied! box is measured` });
+  if (copiedSeen && g1.label !== COPIED) audit.violation('share-label', { selector: 'Share button', measured: `the box was read while the label reads "${g1.label}"`, expected: `"${COPIED}" when the Copied! box is measured` });
   const backSeen = await labelIs(SHARE);
   await page.waitForTimeout(400);
   await park();
   const g2 = await geo();
-  if (!copiedSeen) audit.violation('share-label', { selector: 'Share result button', measured: `after the press the label reads "${g1.label}"${desktop ? ' (navigator.share present)' : ''}`, expected: `"${COPIED}" (the copy path)` });
-  else if (!backSeen) audit.violation('share-label', { selector: 'Share result button', measured: `still "${g2.label}" 5 s after the copy`, expected: `back to "${SHARE}"` });
+  if (!copiedSeen) audit.violation('share-label', { selector: 'Share button', measured: `after the press the label reads "${g1.label}"${desktop ? ' (navigator.share present)' : ''}`, expected: `"${COPIED}" (the copy path)` });
+  else if (!backSeen) audit.violation('share-label', { selector: 'Share button', measured: `still "${g2.label}" 5 s after the copy`, expected: `back to "${SHARE}"` });
   for (const [when, g] of [['while it reads Copied!', g1], ['after it swaps back', g2]]) {
     for (const k of ['share', 'again', 'close', 'score']) {
       if (!same(g0[k], g[k])) audit.violation('share-moved', { selector: '.scorepanel', measured: `${k} ${JSON.stringify(g0[k])} → ${JSON.stringify(g[k])} ${when}`, expected: 'the Share label swap moves nothing at the end' });
@@ -248,7 +244,7 @@ for (const id of IDS) {
   test.describe(() => {
     test.skip(!g || !adapterFor(id), `${id} is not a visible game with an adapter`);
     // @catalog-family GM-SHARE-ALL-<game>
-    test(`[GM-SHARE-ALL-${id}] ${name}: Share result copies the spoiler-free score and squares`, async ({ page, audit, cap, fiber, vp }) => {
+    test(`[GM-SHARE-ALL-${id}] ${name}: Share copies the spoiler-free score and squares`, async ({ page, audit, cap, fiber, vp }) => {
       await shareAllCheck({ page, audit, cap, fiber, vp }, id, name);
     });
   });
@@ -275,7 +271,7 @@ test('[GM-SHARE-FRIEND-series-winner] A shared Series Winner result opens the sa
   await audit.goto(adapter.path, { waitFor: '.stage-col .idle' });
   const senderRight = await play('partial');
   const senderRounds = await rounds(page);
-  await page.locator(".stage-inner button:has-text('Share result')").first().click();
+  await page.locator(".stage-inner button:has-text('Share')").first().click();
   const link = await page.waitForFunction(() => window.__uicShareClip?.split('\n').pop()).then((h) => h.jsonValue());
 
   // The friend's browser: nothing of the sender's is left (the same page, so the suite's capture keeps working).
