@@ -10,7 +10,7 @@ import { adapterFor } from '../../games/index.mjs';
 import { readStack } from '../../lib/stack.mjs';
 import {
   CUT_NETWORK, MP_LOCAL_LOAD, both, checkResults, checkWaiting, createRoom, creditsEnabled, finishBoth, joinRoom, layoutBoth, lobbyCode, mpState,
-  networkSwitch, openExtra, openPair, readStateLog, recordClasses, recordTexts, releasePair, resumedChip, roomWithBoth, shotBoth, shownName, sleep,
+  networkSwitch, openExtra, openMore, openPair, readStateLog, recordClasses, recordTexts, releasePair, resumedChip, roomWithBoth, shotBoth, shownName, sleep,
   startMatch, startRoom, startStateLog, stateTrail, waitNotice, waitState,
 } from '../../lib/mp.mjs';
 import { onlineCtx, playBoth, playOnline, waitDone } from '../../lib/mp-play.mjs';
@@ -136,6 +136,7 @@ test('[MP-NET-01] a 1v1 player\'s connection drops for a few seconds mid-round w
       expect(framesIn(p, 'pointsAwarded'), `${p.label}: credited once`).toBe(1);
       expect(after[i] - before[i], `${p.label}: /me/ rose by the toast amount`).toBe(seen[0]);
     }
+    await openMore(host);
     await L(host.page, 'multiplayer.exitGameLink').click();
     await waitState(joiner, 'ended', 10_000);
     await L(joiner.page, 'multiplayer.endedExit').click();
@@ -254,6 +255,7 @@ test('[MP-ROOM-04] three players: a full room, a room that already started and a
   await shotBoth(pair, 'results');
 
   // Closed: the host closes the room, and the code is dead.
+  await openMore(host);
   await L(host.page, 'multiplayer.closeRoomLink').click();
   await waitState(joiner, 'ended', 10_000);
   expect(await text(L(joiner.page, 'multiplayer.endedMsg'))).toBe('The host closed the room.');
