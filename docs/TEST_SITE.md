@@ -44,9 +44,10 @@ Why not a copy of the live data: it is personal data. `seed_test_site` makes up 
    `multiplayer_server/api/index.js` hands Vercel the server; on Railway nothing changes.
 6. Project `nba-minigames`, Preview, branch `dev`:
    `VITE_SOCKET_URL=https://relay-test-git-dev-stefanromanpers-5412s-projects.vercel.app`.
-7. Google sign-in: an OAuth client of its own, "Swish Quest test site", in the same Google project, with the JavaScript
-   origin `https://dev.swishquest.com`; the live client is not touched. `CLIENT_ID` and `CLIENT_SECRET` in `backend-test`
-   and the same id as `VITE_GOOGLE_CLIENT_ID` in `nba-minigames`, all Preview, branch `dev`.
+7. Google sign-in: the live OAuth client, which lists `https://dev.swishquest.com` as a JavaScript origin, with a secret of
+   its own (owner, 2026-12-29): `CLIENT_ID` and `CLIENT_SECRET` in `backend-test`, Preview, branch `dev`. So the client keeps
+   two secrets on purpose, and Google warns about that: never delete the older one, the live site uses it.
+   `VITE_GOOGLE_CLIENT_ID` stays unset; it is there for a site that gets a client of its own.
 8. Admin: `TEST_ADMIN_EMAIL` in `backend-test` (Preview, branch `dev`; never written in this public repository). Every
    deploy makes that address the only admin of the test site, without a password: it signs in with Google. Take the
    setting out and redeploy, and nobody is admin. The live site ignores it.
