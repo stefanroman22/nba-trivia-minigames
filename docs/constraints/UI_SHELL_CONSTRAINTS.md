@@ -983,8 +983,11 @@ A view (the first screen of a page, a card, a window) has at most one filled ora
 outlined or text. Same action, same look and same words everywhere.
 One orange (owner, 2026-12-27): every main button is `--brand` with `#201005` text, on pages and in windows. `--brand-deep` is for
 selected tabs, not for buttons.
+Buttons of different weight never share one row (owner, 2026-12-30, "very bad UI"): the main ones stand together, big, and the small ones
+get their own row under them, at every size, a phone held sideways included. Too little height? The content above gets lower or the page scrolls.
 
-**Check:** squint at the view: is exactly one thing filled orange? (A selected tab is not a button.)
+**Check:** squint at the view: is exactly one thing filled orange? (A selected tab is not a button.) Are main and small buttons on
+separate rows, also at 844×390?
 
 ## Rule UI-43: The first phone screen shows what to do
 

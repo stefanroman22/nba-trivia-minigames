@@ -215,9 +215,10 @@
 }
 /* A sideways phone: cards as low as their content allows, so result, cards and answer row (or buttons) share the screen. */
 @media (max-height: 480px) {
-  .cp-stage .cp-card { aspect-ratio: auto; height: 144px; min-height: 0; }
-  .cp-stage .cp-face { gap: 3px; padding-block: 7px; }
-  .cp-stage .cp-card-logo { width: 38px; height: 38px; }
+  .cp-stage .cp-rail { padding: 2px 0 6px; }
+  .cp-stage .cp-card { aspect-ratio: auto; height: 138px; min-height: 0; }
+  .cp-stage .cp-face { gap: 3px; padding-block: 3px; }
+  .cp-stage .cp-card-logo { width: 36px; height: 36px; }
 }
 
 /* Unplayable-round state, inside GameFrame.Board (same as Who Are Ya's .waya-state) */
