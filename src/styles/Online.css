@@ -29,11 +29,10 @@
 .on-problem { padding-top: 14px; color: var(--text); }
 .on-series { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 /* Every button here is a small pill as wide as its words, like the row after a 1v1 (.om-pill); the way on is the orange
-   one, a little bigger. 44px to touch. */
+   one, a little bigger. 44px to touch: .btn-sm::after (ui.css). */
 .on-setup .btn, .on-room .btn { position: relative; height: 32px; padding: 0 14px; border-radius: 999px; font-size: 13px; }
 .on-setup .btn-secondary, .on-room .btn-secondary { background: var(--surface2); }
 .on-go > .btn-primary { height: 38px; padding: 0 22px; font-size: 14px; }
-@media (pointer: coarse) { .on-setup .btn::after, .on-room .btn::after { content: ""; position: absolute; inset: -7px 0; } }
 .on-go { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 /* The column is as wide as its content: the name being typed needs a width of its own. */
 .on-go > .gn:has(.gn-seat) { width: 100%; max-width: 300px; }
@@ -77,13 +76,14 @@
 .on-link::after { content: ""; position: absolute; inset: -12px -10px; }
 @media (hover: hover) { .on-link:hover { text-decoration: underline; } }
 .on-link:active { text-decoration: underline; }
-.on-foot { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.on-foot { display: flex; flex-direction: column; align-items: center; gap: 18px; padding-top: 4px; }
 .on-foot .om-room { margin: 0; }
 .on-code-copy {
   position: relative; display: inline-flex; align-items: center; gap: 7px; padding: 0; border: 0; background: none;
   color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; transition: color 0.2s ease;
 }
-.on-code-copy::after { content: ""; position: absolute; inset: -8px -10px; }
+/* 44px to touch: up to the button above it, and into the room above the way out. */
+.on-code-copy::after { content: ""; position: absolute; inset: -10px -10px -14px; }
 .on-code-copy strong { font-size: 15px; letter-spacing: 1px; color: var(--text); }
 .on-code-copy svg { width: 14px; height: 14px; }
 @media (hover: hover) { .on-code-copy:hover { color: var(--brand); } }
