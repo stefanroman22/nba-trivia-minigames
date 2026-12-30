@@ -3,7 +3,13 @@
 /* overflow-anchor: the page keeps the "Show top 10" button in place itself while the list folds. */
 .lb-page { max-width: 760px; padding-top: 26px; overflow-anchor: none; }
 .lb-head { display: flex; flex-direction: column; gap: 16px; margin-bottom: 16px; }
+.lb-page .lb-head { flex-flow: row wrap; align-items: center; justify-content: space-between; }
+.lb-page .lb-scope { flex: 1 0 100%; }
+/* Log in / Play 1v1, on the title's row. */
+.lb-cta { display: flex; flex: none; min-width: 96px; height: 44px; }
+.lb-cta .btn { flex: 1; height: 100%; }
 .lb-title { font-size: clamp(28px, 6vw, 40px); line-height: 1.1; }
+@media (max-width: 359px) { .lb-page .lb-title { font-size: 24px; } } /* the button stays beside it */
 .lb-subtitle { margin-top: 4px; font-size: 14px; color: var(--muted); }
 
 /* Global / This week / Friends: full width on a phone, beside the title from 641px up. */
@@ -35,6 +41,12 @@
 @media (min-width: 641px) {
   .lb-head { flex-direction: row; align-items: center; justify-content: space-between; gap: 24px; }
   .lb-scope { flex: none; width: 360px; }
+}
+@media (min-width: 760px) {
+  .lb-page .lb-head { flex-wrap: nowrap; }
+  .lb-page .lb-head > :first-child { margin-right: auto; }
+  .lb-page .lb-scope { flex: 0 1 360px; min-width: 0; }
+  .lb-cta { order: 1; }
 }
 
 .lb-board {

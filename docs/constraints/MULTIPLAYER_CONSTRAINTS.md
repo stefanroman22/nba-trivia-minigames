@@ -570,6 +570,21 @@ the match is over (`src/constants/messages.ts`).
 
 ---
 
+## Rule MP-21: A challenge is an invitation to an ordinary 1v1, and a page that listens never takes the seat
+
+- `/online` (`OnlineSetup.tsx`) starts every kind of online play: a random game, a picked one or a series, against anyone or a
+  friend. A series search (`findMatch` with `series`) only meets another one as long, else the bot.
+- `challengeFriend` asks a friend who is on the site; accepted, `createMatchRoom` seats both in a "match" room, so points (each
+  player's own score, 60 paid rounds an hour), play again and series work as after any 1v1. Private rooms still pay nothing.
+- Only friends (asked from Django at each challenge), one open challenge per sender, 60 s, 20 per 10 minutes and 4 nobody took
+  to the same friend. Entering any room ends both players' open challenges, so none can appear during a match.
+- Signed-in pages hold a socket everywhere. Outside `seatWanted()` they identify with `watch: true`: they hear challenges
+  (`pagesOf(uid)`) but never replace the active page. Accepting identifies in full first.
+- A hidden page that only listens disconnects after a minute. An open challenge is sent again to whoever comes back.
+- A game server without the `challenge` feature gets no listening pages, and says it is being updated when asked.
+
+---
+
 ## Acceptance checks
 
 Run from the repo root (`nba-minigames/`) unless noted. "Observed" values were captured against

@@ -86,7 +86,7 @@ export default function PrivacyPage() {
       <LegalHeading id="public">3. What other people can see</LegalHeading>
       <LegalList>
         <li><strong>Everyone</strong> who opens the site can see leaderboard rows: display name, player ID, rank, points and photo (if you added one). This applies to every account, whatever its age.</li>
-        <li><strong>Other players</strong> can find you by name or player ID, see your photo, and send a friend request; online opponents see your name, ID, rank, points and photo during a match. If you play online as a guest, they see the name you chose, marked as a guest, with a standard picture.</li>
+        <li><strong>Other players</strong> can find you by name or player ID, see your photo, and send a friend request; online opponents see your name, ID, rank, points and photo during a match. Your friends also see when you are on the site or in a match, so they can challenge you; this is not stored. If you play online as a guest, they see the name you chose, marked as a guest, with a standard picture.</li>
         <li><strong>Nobody else</strong> sees your email, your game history, your time on the site, your country, your answers or your feedback. Only the operator, and anyone the operator authorises to run the service, can read those.</li>
         <li><strong>Advertisers</strong> never see your account. Ads (not live yet): when we switch ads on, Google and, if you allow it, its ad partners will see your browser as described in sections 5 and 11, not who you are on {LEGAL.service}.</li>
       </LegalList>

@@ -9,6 +9,7 @@ const ROUTES = [
   { path: '/', ready: '#games-grid .gtile', shell: true },
   { path: '/all-games', ready: 'main .gtile', shell: true },
   { path: '/random-game', ready: '.stage-col .idle', shell: true },
+  { path: '/online', ready: '.on-setup .btn-lg', shell: true },
   { path: '/leaderboard', ready: '.lb-page [data-player-id], .lb-page .lb-empty', shell: true },
   { path: '/privacy', ready: 'main article h1' },
   { path: '/terms', ready: 'main article h1' },

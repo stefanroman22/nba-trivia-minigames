@@ -54,6 +54,7 @@ const identity = require("./identity");
 const guests = require("./guests");
 const standin = require("./standin");
 const series = require("./series");
+const friends = require("./friends");
 const { gameOf, hasLevels, cleanLevel, randomGame, randomLevel, roundMax } = require("./onlineGames");
 
 // Which browser origins may use this server. Production must name them explicitly and
@@ -89,6 +90,13 @@ const PROPOSAL_TIMEOUT_MS = 30000; // how long a play-again / switch request sta
 // Turn-based games run their own server-authoritative state machine (see
 // turnGames.js) instead of the "everyone plays a round, submit a score" flow.
 const TURN_GAMES = new Set(["tictactoe", "imposter"]);
+
+// A challenge to a friend (challengeFriend): how long it stays open, and how many a player may send, in all and to
+// the same friend, so nobody can keep popping up on someone's screen.
+const CHALLENGE_MS = Number(process.env.CHALLENGE_MS) || 60000;
+const CHALLENGE_WINDOW_MS = 10 * 60000;
+const CHALLENGE_MAX = 20;
+const CHALLENGE_MAX_PER_FRIEND = 4;
 
 const LOBBY_TTL_MS = 15 * 60000;   // unfilled lobbies self-destruct after this long
 // Reconnect window for a player who drops while in a lobby. Minutes, not seconds: a phone host who
@@ -178,7 +186,10 @@ const io = new Server(server, {
 const players = new Map();
 // roomCode -> Room (see makeRoom)
 const rooms = new Map();
-// Everyone looking for a 1v1, longest first: [{ uid, user, game, since }], game null = any game will do.
+// Open challenges between friends: id -> { id, from, to, game, series, until, timer } (game null = a random one).
+const challenges = new Map();
+// Everyone looking for a 1v1, longest first: [{ uid, user, game, series, since }], game null = any game will do, unless
+// they came for a series ({ games, level }).
 const waiting = [];
 // uid -> when a grace timeout removed them from their room (their player record is gone by then), so
 // the next identify can tell the client it left instead of leaving it on a dead screen.
@@ -835,8 +846,10 @@ function dropFromQueues(uid) {
 const pointsOf = (user) => Number(user?.points) || 0;
 /** Position on the rank ladder (an unknown rank counts as the bottom). */
 const levelOf = (user) => Math.max(0, RANK_LADDER.indexOf(user?.rank));
-/** Two searches can be paired: the same game, or one of them takes any game. */
-const canPlay = (a, b) => !a.game || !b.game || a.game.id === b.game.id;
+/** Two searches can be paired: the same game, or one of them takes any game; or a series of the same length. */
+const canPlay = (a, b) => (a.series || b.series
+  ? a.series?.games === b.series?.games // a series only against someone who asked for one as long
+  : !a.game || !b.game || a.game.id === b.game.id);
 
 /** The opponent for `me` (a waiting entry): among the online players who can play the same game, one within
  *  RANK_REACH levels (closest points), else whoever is closest in rank, longest waiting first. Never "keep
@@ -859,9 +872,11 @@ function gameFor(...uids) {
   return cleanGame(randomGame({ avoid, newcomer: uids.some(standin.isNewcomer) }));
 }
 
-/** Seat two queue entries in a fresh 1v1 room and deal the first round. */
-function createMatchRoom(entryA, entryB) {
-  const asked = entryA.game ?? entryB.game;
+/** Seat two queue entries in a fresh 1v1 room and deal the first round. `challenge`: one asked the other for it. */
+function createMatchRoom(entryA, entryB, { challenge = false } = {}) {
+  const wanted = entryA.series ?? entryB.series;
+  const run = wanted ? series.createSeries(wanted) : null;
+  const asked = run ? cleanGame(gameOf(run.plan[0].id)) : entryA.game ?? entryB.game;
   const people = [entryA.uid, entryB.uid].filter((u) => !players.get(u)?.standin);
   const game = asked ?? gameFor(...people);
   const code = allocateRoomCode();
@@ -871,9 +886,11 @@ function createMatchRoom(entryA, entryB) {
   }
   const room = makeRoom(code, game.id, game, [entryA.uid, entryB.uid]);
   // A level one of them came with (the home page's Play 1v1 is always easy), else a random one.
-  room.level = entryA.level ?? entryB.level ?? randomLevel();
-  room.randomFor = [entryA, entryB].filter((e) => !e.game).map((e) => e.uid);
+  room.level = run?.plan[0].level ?? entryA.level ?? entryB.level ?? randomLevel();
+  room.randomFor = run ? [] : [entryA, entryB].filter((e) => !e.game).map((e) => e.uid);
+  room.series = run;
   rooms.set(code, room);
+  people.forEach(dropChallenges);
   [entryA.uid, entryB.uid].forEach((u) => {
     const p = players.get(u);
     if (p) p.roomCode = code;
@@ -888,12 +905,14 @@ function createMatchRoom(entryA, entryB) {
     you: publicUser(players.get(host)?.user, host),
     opponent: publicUser(players.get(guest)?.user, host),
     opponents: [publicUser(players.get(guest)?.user, host)], game, level: levelOfRoom(room), random: room.randomFor.includes(host),
+    series: seriesView(room, host), challenge,
   });
   toUid(guest, "matchFound", {
     code, role: "guest", roomType: "match", roomSize: 2,
     you: publicUser(players.get(guest)?.user, guest),
     opponent: publicUser(players.get(host)?.user, guest),
     opponents: [publicUser(players.get(host)?.user, guest)], game, level: levelOfRoom(room), random: room.randomFor.includes(guest),
+    series: seriesView(room, guest), challenge,
   });
   console.log(`Match ${code} (${game.id})`);
 
@@ -901,6 +920,37 @@ function createMatchRoom(entryA, entryB) {
   dealRound(room);
   return true;
 }
+
+// =========================
+//  Challenges between friends
+// =========================
+// Every page of a signed-in player listens in this room, also one that only watches (identify's `watch`).
+const pagesOf = (uid) => `pages:${uid}`;
+const toPages = (uid, event, payload) => io.to(pagesOf(uid)).emit(event, payload);
+const isHere = (uid) => Boolean(io.sockets.adapter.rooms.get(pagesOf(uid))?.size);
+const isBusy = (uid) => rooms.has(players.get(uid)?.roomCode);
+const challengesOf = (uid, side) => [...challenges.values()].filter((c) => c[side] === uid);
+const challengeView = (c) => ({
+  id: c.id, gameName: c.game?.name ?? null, games: c.series?.games ?? null, level: c.series?.level ?? null, inMs: Math.max(0, c.until - Date.now()),
+});
+const receivedView = (c) => ({ ...challengeView(c), from: publicUser(c.fromUser) });
+const sentView = (c) => ({ ...challengeView(c), to: { id: c.to, username: c.toName } });
+
+/** Over: it leaves the friend's pages, and `reason` (declined | expired | busy) tells the sender why; null = no word. */
+function closeChallenge(c, reason) {
+  clearTimeout(c.timer);
+  challenges.delete(c.id);
+  toPages(c.to, "challengeClosed", { id: c.id });
+  toUid(c.from, "challengeEnded", { id: c.id, reason, name: c.toName });
+}
+
+/** `uid` sits down in a room: what they asked for, or were asked for, no longer stands. */
+function dropChallenges(uid) {
+  challengesOf(uid, "from").forEach((c) => closeChallenge(c, null));
+  challengesOf(uid, "to").forEach((c) => closeChallenge(c, "busy"));
+}
+
+const challengeWindows = new Map(); // uid, or "uid>friend" -> challenges sent lately
 
 /** Tell everyone still waiting where they stand in the line for their game. */
 function broadcastQueueState() {
@@ -937,9 +987,15 @@ function seatStandin(entry) {
   if (overLimit(standinWindows, `address:${players.get(entry.uid)?.address}`, STANDIN_WINDOW_MS, STANDIN_MAX_PER_ADDRESS)) return false;
   const { uid, player } = standin.newPlayer();
   players.set(uid, player);
-  if (createMatchRoom(entry, { uid, user: player.user, game: entry.game })) return true;
+  if (createMatchRoom(entry, { uid, user: player.user, game: entry.game, series: entry.series })) return true;
   players.delete(uid);
   return false;
+}
+
+/** A series as a player asked for it, or null. */
+function cleanSeries(v) {
+  const level = v?.level === "random" ? "random" : cleanLevel(v?.level);
+  return level && series.LENGTHS.includes(v.games) ? { games: v.games, level } : null;
 }
 
 /** Fixed-window rate limit: true once `tries` exceeds `max` within `windowMs` for this key. */
@@ -963,6 +1019,7 @@ const nameWindows = new Map(); // address -> guest name checks (guests.checkName
 setInterval(() => {
   const now = Date.now();
   for (const [key, w] of standinWindows) if (now - w.start > STANDIN_WINDOW_MS) standinWindows.delete(key);
+  for (const [key, w] of challengeWindows) if (now - w.start > CHALLENGE_WINDOW_MS) challengeWindows.delete(key);
   for (const [uid, w] of joinWindows) if (now - w.start > JOIN_WINDOW_MS) joinWindows.delete(uid);
   for (const [address, w] of nameWindows) if (now - w.start > GUEST_NAME_WINDOW_MS) nameWindows.delete(address);
   for (const [uid, at] of awayRemoved) if (now - at > AWAY_NOTICE_MS) awayRemoved.delete(uid);
@@ -1087,7 +1144,7 @@ io.on("connection", (socket) => {
   //    flushes what it buffered while offline (a final score, a turn) BEFORE our identify, and
   //    the server would drop them as anonymous. A socket that never identifies: the hold times out.
   // What this server can do beyond the first version, for a site that may be newer or older than it is.
-  socket.emit("relayInfo", { features: ["anyGame", "level", "series"] });
+  socket.emit("relayInfo", { features: ["anyGame", "level", "series", "challenge"] });
   const eventWindows = new Map();
   let held = [];
   let identSettled = false;
@@ -1123,7 +1180,9 @@ io.on("connection", (socket) => {
   const identifyWindows = new Map();
   const address = guests.addressOf(socket);
   // `caps`: what the site's version can show ("series"); a request it could not show is refused (propose).
-  socket.on("identify", ({ token, guest, code, caps } = {}) => {
+  // `watch`: a page that only wants to hear about challenges. It never becomes the player's active page, so it takes
+  // no match away from another tab; a later identify without it does.
+  socket.on("identify", ({ token, guest, code, caps, watch } = {}) => {
     if (overLimit(identifyWindows, "all", IDENTIFY_WINDOW_MS, IDENTIFY_MAX_TRIES)) return;
     const seq = (socket._identifySeq || 0) + 1;
     socket._identifySeq = seq;
@@ -1136,11 +1195,25 @@ io.on("connection", (socket) => {
         return;
       }
       socket.token = asGuest ? null : token;
+      listen(asGuest || !Array.isArray(caps) || !caps.includes("challenge") ? null : verdict.user.id);
+      if (watch === true && !asGuest && uidOf(socket) !== verdict.user.id) return void clearTimeout(anonTimer);
       if (asGuest) socket.emit("identified", { id: verdict.user.id, username: verdict.user.username, ...(verdict.nameError ? { nameError: verdict.nameError } : {}) });
       onIdentified(verdict.user, code, Array.isArray(caps) && caps.includes("series") ? ["series"] : null);
     }).catch((err) => console.error("identify failed:", err.message))
       .finally(settleFirstIdentify);
   });
+
+  // This page hears about `uid`'s challenges (null: about nobody's), starting with those already open.
+  function listen(uid) {
+    if (socket.listensTo === uid) return;
+    if (socket.listensTo) socket.leave(pagesOf(socket.listensTo));
+    socket.listensTo = uid;
+    if (!uid) return;
+    socket.join(pagesOf(uid));
+    challengesOf(uid, "to").forEach((c) => socket.emit("challengeReceived", receivedView(c)));
+    // Back after a reload: the challenge they sent is still open. Not on a second tab beside the one that sent it.
+    if (!socketIdOf(uid)) challengesOf(uid, "from").forEach((c) => socket.emit("challengeSent", sentView(c)));
+  }
 
   // Gated actions: wait for any in-flight identify, then re-check the token
   // (cached ~60 s in identity.js), so a ban takes effect before the next match.
@@ -1254,17 +1327,19 @@ io.on("connection", (socket) => {
   // --- Matchmaking ---
   // Paired on arrival: a player within RANK_REACH levels if one is waiting, else anyone waiting
   // (pickOpponent). `any: true` instead of a game: whatever game the other one wants, or a random one.
+  // `series` ({ games, level }): a series, against someone looking for one as long.
   // `level` with a game: the match is on it, also for an opponent who asked for none.
   // Nobody there: Guest9917 sits down after STANDIN_WAIT_MS (seatStandin), or, when it may not, the search
   // waits up to MATCH_TIMEOUT_MS.
-  socket.on("findMatch", async ({ game: sent, any, level } = {}) => {
+  socket.on("findMatch", async ({ game: sent, any, level, series: run } = {}) => {
     const uid = await verifiedUid();
     if (!uid) {
       socket.emit("matchError", { message: "You need to be signed in to play online." });
       return;
     }
-    const game = any === true ? null : cleanGame(sent);
-    if (!game && any !== true) {
+    const wanted = cleanSeries(run);
+    const game = any === true || wanted ? null : cleanGame(sent);
+    if (!game && !wanted && any !== true) {
       socket.emit("matchError", { message: "That game can't be played online." });
       return;
     }
@@ -1277,7 +1352,7 @@ io.on("connection", (socket) => {
     // A previous search's timer must not fire against this fresh queue entry.
     if (socket._findTimeout) clearTimeout(socket._findTimeout);
 
-    const me = { uid, user: players.get(uid)?.user, game, level: game && cleanLevel(level), since: Date.now() };
+    const me = { uid, user: players.get(uid)?.user, game, series: wanted, level: game && cleanLevel(level), since: Date.now() };
     const other = pickOpponent(me);
     if (other && createMatchRoom(other, me)) {
       dropFromQueues(other.uid);
@@ -1295,13 +1370,88 @@ io.on("connection", (socket) => {
       if (seatStandin(me)) dropFromQueues(uid);
       else socket._findTimeout = setTimeout(giveUp, MATCH_TIMEOUT_MS - STANDIN_WAIT_MS);
     }, STANDIN_WAIT_MS);
-    console.log(`Queued for ${game?.id ?? "any game"} (${waiting.length} waiting)`);
+    console.log(`Queued for ${wanted ? `a series of ${wanted.games}` : game?.id ?? "any game"} (${waiting.length} waiting)`);
   });
 
   socket.on("cancelFind", () => {
     const uid = uidOf(socket);
     if (uid) dropFromQueues(uid);
     if (socket._findTimeout) clearTimeout(socket._findTimeout);
+  });
+
+  // --- Challenging a friend: a 1v1 (or a series) they are asked for on whatever page they are ---
+  // Accepted, it is an ordinary 1v1 room: it pays points and goes on like one. Only friends, only signed in.
+  socket.on("challengeFriend", async ({ to, game: sent, any, series: run } = {}) => {
+    const refuse = (message) => socket.emit("challengeError", { message });
+    const uid = await verifiedUid();
+    if (!uid || guests.isGuestUid(uid)) return refuse("Log in to challenge a friend.");
+    const wanted = cleanSeries(run);
+    const game = any === true || wanted ? null : cleanGame(sent);
+    if (!game && !wanted && any !== true) return refuse("That game can't be played online.");
+    if (typeof to !== "string" || !to || to.length > 20 || to === uid) return refuse("You can only challenge your friends.");
+    if (isBusy(uid)) return refuse("You're already in a match.");
+    if (challengesOf(uid, "from").length) return refuse("You already have a challenge open.");
+    if (overLimit(challengeWindows, uid, CHALLENGE_WINDOW_MS, CHALLENGE_MAX)) return refuse("That's a lot of challenges. Try again in a few minutes.");
+    const friend = await friends.findFriend(socket.token, to);
+    if (friend === null) return refuse("Can't check your friend list right now. Please try again.");
+    if (!friend) return refuse("You can only challenge your friends.");
+    // Everything below is decided at once: the answer from Django took a moment.
+    if (socket.disconnected || uidOf(socket) !== uid) return;
+    if (isBusy(uid) || challengesOf(uid, "from").length) return refuse("You already have a challenge open.");
+    if (challengesOf(to, "from").some((c) => c.to === uid)) return refuse("They already challenged you. Answer it at the top of the page.");
+    if (!isHere(to)) return refuse("Your friend isn't online right now. Send a room link instead.");
+    if (isBusy(to)) return refuse("Your friend is in a match right now.");
+    if (overLimit(challengeWindows, `${uid}>${to}`, CHALLENGE_WINDOW_MS, CHALLENGE_MAX_PER_FRIEND)) {
+      return refuse("You've challenged this friend a few times already. Try again in a few minutes.");
+    }
+    const c = {
+      id: crypto.randomUUID(), from: uid, to, fromUser: players.get(uid).user, game, series: wanted, until: Date.now() + CHALLENGE_MS,
+      toName: friend.username,
+    };
+    c.timer = setTimeout(() => closeChallenge(c, "expired"), CHALLENGE_MS);
+    challenges.set(c.id, c);
+    toPages(to, "challengeReceived", receivedView(c));
+    socket.emit("challengeSent", sentView(c));
+  });
+
+  // The sender takes it back.
+  socket.on("cancelChallenge", ({ id } = {}) => {
+    const c = challenges.get(id);
+    if (c && c.from === uidOf(socket)) closeChallenge(c, null);
+  });
+
+  // Any page of the friend may decline. Accepting needs the page that will play: the client identifies in full first.
+  socket.on("answerChallenge", async ({ id, accept } = {}) => {
+    const open = challenges.get(id);
+    if (accept !== true) {
+      if (open && open.to === socket.listensTo) closeChallenge(open, "declined");
+      return;
+    }
+    const uid = await verifiedUid();
+    const c = challenges.get(id);
+    if (!uid || !c || c.to !== uid) return void socket.emit("challengeError", { message: "That challenge is no longer open." });
+    if (isBusy(uid)) return void socket.emit("challengeError", { message: "You're already in a match." });
+    if (!socketIdOf(c.from) || isBusy(c.from)) {
+      closeChallenge(c, null);
+      return void socket.emit("challengeError", { message: `${c.fromUser.username} is no longer here.` });
+    }
+    closeChallenge(c, null);
+    challengeWindows.delete(`${c.from}>${uid}`); // welcome: only the ones nobody took count
+    const seat = (who) => {
+      dropFromQueues(who);
+      return { uid: who, user: players.get(who).user, game: c.game, series: c.series };
+    };
+    createMatchRoom(seat(c.from), seat(uid), { challenge: true });
+    broadcastQueueState();
+  });
+
+  // Which of my friends can be challenged now: { online: [ids], busy: [ids] }.
+  socket.on("friendsOnline", async (_ask, reply) => {
+    if (typeof reply !== "function") return;
+    const uid = await verifiedUid();
+    const ids = uid && !guests.isGuestUid(uid) ? await friends.friendIds(uid, socket.token) : null;
+    const here = (ids ?? []).filter(isHere);
+    reply(ids && { online: here, busy: here.filter(isBusy) });
   });
 
   // --- Friend rooms (private share-code lobbies for 2-4 players; the host starts the game) ---
@@ -1329,6 +1479,7 @@ io.on("connection", (socket) => {
     }
     const room = makeRoom(code, game.id, game, [uid], "friend", size);
     rooms.set(code, room);
+    dropChallenges(uid);
     const p = players.get(uid);
     if (p) p.roomCode = code;
     socket.join(code);
@@ -1369,6 +1520,7 @@ io.on("connection", (socket) => {
     }
     dropFromQueues(uid);
     if (socket._findTimeout) clearTimeout(socket._findTimeout);
+    dropChallenges(uid);
     room.members.push(uid);
     room.scores[uid] = null;
     room.times[uid] = null;

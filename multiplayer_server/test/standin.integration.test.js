@@ -120,7 +120,7 @@ function autoplay(s, code, score) {
 
 test("nobody waiting: Guest9917 takes the seat at once, plays, and says yes to another game", async () => {
   const a = await player();
-  assert.deepEqual((await a.info).features, ["anyGame", "level", "series"]);
+  assert.deepEqual((await a.info).features, ["anyGame", "level", "series", "challenge"]);
   const at = Date.now();
   const found = next(a, "matchFound");
   a.emit("findMatch", { game: { id: "name-logo" } });

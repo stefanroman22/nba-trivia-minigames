@@ -41,6 +41,11 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
       await page.keyboard.press('Escape');
       await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
     });
+    await test.step('Online opens its page and marks the link', async () => {
+      await L(page, 'common.navOnline').click();
+      await expect(page).toHaveURL(/\/online$/);
+      await expect(L(page, 'common.navOnline')).toHaveAttribute('aria-current', 'page');
+    });
     await test.step('Leaderboard opens its page and marks the link', async () => {
       await L(page, 'common.navLeaderboard').click();
       await expect(page).toHaveURL(/\/leaderboard$/);

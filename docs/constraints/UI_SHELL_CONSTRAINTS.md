@@ -304,7 +304,8 @@ is live (rendered by `ModalHost` for `login`) and imports `FontAwesomeIcon` (`fa
 
 ## Rule UI-12: Fixed/sticky chrome uses the existing z-index scale — don't pick an arbitrary number
 
-Observed shell scale, low to high: `.nav3` (`Navigation.css`) `40` < `.modal-backdrop` (`Modal.css`) `60` < `.drawer-backdrop` and `.drawer-panel` (`Navigation.css`) `70`. A new
+Observed shell scale, low to high: `.nav3` (`Navigation.css`) `40` < `.modal-backdrop` (`Modal.css`) `60` < `.drawer-backdrop` and `.drawer-panel` (`Navigation.css`) `70` < `.ch-host` (`Challenge.css`) `90`: a friend's challenge can be answered for a
+minute, so it shows over everything, also an open window. Nothing else goes there. A new
 page-level fixed/sticky element slots into this scale, and is built as UI-26 says. Local stacking inside a card (`.gtile-*` 0–2,
 `.seg-label` 1, `.feedback-slot` 5 in `MiniGame.css`, `.games-search svg` 1) is a separate concern.
 Existing outliers, not to be copied: `EnvBadge.tsx` `9999` (dev-only badge), the confetti layer in

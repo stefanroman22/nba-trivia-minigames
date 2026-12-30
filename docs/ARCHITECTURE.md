@@ -54,7 +54,7 @@ does, where it lives, where it's hosted, and how safe it is.
 
 ### What it does
 - Shows the landing page (with one game playable right under the hero), all games (`/all-games`), the leaderboard
-  (`/leaderboard`), and the login/signup popups.
+  (`/leaderboard`), the Online page (`/online`: 1v1, series, challenge a friend) and the login/signup popups.
 - Renders each minigame and tracks your score during play.
 - Talks to the backend for anything account-related (login, your points, the leaderboard).
 - Keeps a live connection to the multiplayer server while you are signed in (a guest's opens when they press an online button), used
