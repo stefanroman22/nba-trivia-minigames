@@ -1163,12 +1163,13 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
     socket.emit("joinFriendRoom", { code });
   }, [readyOnline, identifyNow]);
 
-  // Idle: only kept, the relay checks it when the player goes online. In a lobby it is asked for at once, and a
+  // Idle: only kept (also over a reload), the relay checks it when the player goes online. In a lobby it is asked for at once, and a
   // refused name leaves the old one in place.
   const setGuestName = useCallback(async (name: string): Promise<string | null> => {
     const before = readGuest().name;
     const show = () => { const g = readGuest(); setGuest({ name: g.name, fallback: g.fallback }); };
     keepGuestName(name);
+    storeGuest();
     setGuestNameProblem(null);
     show();
     // In a room that is between games the others see it at once, so the game server is asked now.
