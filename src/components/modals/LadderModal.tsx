@@ -141,6 +141,7 @@ function Ladder({ data, onClose, onSignUp }: { data: LadderData; onClose: () => 
                 <li>{freezeCopy(rules as LadderRules)}</li>
               </>
             )}
+            <li>Private rooms pay no points.</li>
             {!you && isNum(rules.guest_carryover_max) && <li>Sign up and keep up to <span className="tnum">{rules.guest_carryover_max.toLocaleString("en-US")}</span> guest points</li>}
           </ul>
         </section>

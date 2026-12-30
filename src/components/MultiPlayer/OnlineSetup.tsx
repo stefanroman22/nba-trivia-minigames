@@ -112,9 +112,9 @@ export default function OnlineSetup() {
                         </>
                       )}
                       <div className="on-room">
-                        <p className="on-note">Friend offline? Send a room link. Rooms pay no points.</p>
+                        <p className="on-note">Friends not on the app yet? Create a room and send the link.</p>
                         <Button size="sm" variant="secondary" disabled={mp.friendPending !== null} onClick={sendRoom}>
-                          <SwapText reserveWidth={["Open a room", "Opening…"]}>{mp.friendPending ? "Opening…" : "Open a room"}</SwapText>
+                          <SwapText reserveWidth={["Create room", "Creating…"]}>{mp.friendPending ? "Creating…" : "Create room"}</SwapText>
                         </Button>
                       </div>
                     </>
