@@ -20,6 +20,13 @@ class SocialPost(models.Model):
     media_key = models.CharField(max_length=200, blank=True)
     poster_key = models.CharField(max_length=200, blank=True)
     duration_s = models.FloatField(null=True, blank=True)
+    # A post made in the posting service itself: which file it is there (posts with the same file are one post here)
+    # and its public addresses there, so it plays without a copy in our own store.
+    service_key = models.CharField(max_length=200, blank=True, db_index=True)
+    source_url = models.CharField(max_length=500, blank=True)
+    source_poster = models.CharField(max_length=500, blank=True)
+    # Deleted in the panel while the posting service still lists it: kept out of sight, so it is not read in again.
+    hidden = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -47,17 +54,26 @@ class SocialVariant(models.Model):
     # The posting service's id for this post, and its last error.
     external_id = models.CharField(max_length=100, blank=True)
     error = models.CharField(max_length=300, blank=True)
+    # Ids this platform had before it was planned again. They must not come back as new posts.
+    past_ids = models.JSONField(default=list, blank=True)
     # The file at the posting service while it is not part of a post yet, and the media_key it was made from.
     asset_id = models.CharField(max_length=100, blank=True)
     asset_key = models.CharField(max_length=200, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["post", "platform"], name="social_one_variant_per_platform")]
+        constraints = [models.UniqueConstraint(fields=["post", "platform"], name="social_one_variant_per_platform"),
+                       models.UniqueConstraint(fields=["external_id"], condition=~models.Q(external_id=""),
+                                               name="social_one_variant_per_service_post")]
         indexes = [models.Index(fields=["planned_at"])]
 
     def __str__(self):
         return f"{self.post_id}:{self.platform}"
+
+    def forget_service(self):
+        """From here on this platform has nothing to do with what the posting service has. Does not save."""
+        if self.external_id:
+            self.past_ids, self.external_id = [*self.past_ids, self.external_id], ""
 
 
 class SocialMetric(models.Model):
@@ -73,6 +89,10 @@ class SocialMetric(models.Model):
     shares = models.PositiveIntegerField(default=0)
     saves = models.PositiveIntegerField(default=0)
     source = models.CharField(max_length=12, default="manual")
+    # The counts above that the platform does not give. They are 0 here and must be shown as unknown.
+    missing = models.JSONField(default=list, blank=True)
+    # {"reach": people, "watch_s": average seconds watched}, where the platform gives them.
+    extra = models.JSONField(default=dict, blank=True)
     updated_at = models.DateTimeField(default=timezone.now)
 
     class Meta:

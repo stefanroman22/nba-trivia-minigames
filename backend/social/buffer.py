@@ -156,11 +156,34 @@ def delete(post_id):
         raise BufferError(f"Buffer refused: {str(answer.get('message') or 'no reason given')[:200]}")
 
 
+FIELDS = """id status text channelId dueAt sentAt externalLink error { message } metrics { type value } metricsUpdatedAt
+  assets { id mimeType source thumbnail ... on VideoAsset { video { durationMs } } } metadata { ... on YoutubePostMetadata { title } }"""
+PAGE, PAGES = 50, 4
+
+
+def listing(org, channel_ids):
+    """Every post Buffer has for these accounts, also the ones made in Buffer itself. One request per 50 posts."""
+    found, after = [], None
+    for _ in range(PAGES):
+        page = _graphql(
+            "query($first: Int, $after: String, $input: PostsInput!) { posts(first: $first, after: $after, input: $input) "
+            "{ edges { node { " + FIELDS + " } } pageInfo { hasNextPage endCursor } } }",
+            {"first": PAGE, "after": after, "input": {"organizationId": org, "sort": [{"field": "createdAt", "direction": "desc"}], "filter": {
+                "channelIds": channel_ids, "status": ["draft", "needs_approval", "scheduled", "sending", "sent", "error"]}}},
+            partial=True).get("posts")
+        if not page:
+            raise BufferError("Buffer did not give its list of posts.")
+        found += [e["node"] for e in page["edges"] if e and e.get("node")]
+        after = page["pageInfo"]["endCursor"]
+        if not page["pageInfo"]["hasNextPage"] or not after:
+            break
+    return found
+
+
 def fetch(post_id):
-    """What became of a post: status, dueAt, sentAt, externalLink, error and metrics."""
+    """What became of one post: the same fields as in listing()."""
     post = _graphql(
-        "query($id: PostId!) { post(input: {id: $id}) { id status dueAt sentAt externalLink error { message } "
-        "metrics { type value } metricsUpdatedAt } }", {"id": post_id}, partial=True).get("post")
+        "query($id: PostId!) { post(input: {id: $id}) { " + FIELDS + " } }", {"id": post_id}, partial=True).get("post")
     if not post:
         raise NotFound("Buffer does not have this post.")
     return post
