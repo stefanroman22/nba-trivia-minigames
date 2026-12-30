@@ -7,6 +7,7 @@
 //   logic       Logic Check ids (`*` within an id)
 //   ui          UI check: { suites, vp, only, perf }. perf 'skip' | 'only': the timing tests (@perf, one worker) are lanes of
 //               their own, because anything beside them distorts them. Online play: vp = pairs, always one worker.
+//   small       no browser: the app's own small tests, and whether the checks still match the app (small.mjs). Runs every time.
 //   minutes     what the tests took on 2026-12-25 divided by the workers, without install and build (about 3 minutes)
 // To add a check: nothing, its family's lane picks it up. A new family or a new size: give it a lane, the test names it.
 export const LANES = [
@@ -33,6 +34,8 @@ export const LANES = [
 
   { id: 'speed-account', title: 'Speed: log in and profile', minutes: 10, ui: { suites: 'account', vp: 'all', only: ['AC-*'], perf: 'only' } },
   { id: 'speed-games', title: 'Speed: pages and games', minutes: 11, ui: { suites: 'guest,games', vp: 'all', only: ['G-*', 'GM-*'], perf: 'only' } },
+
+  { id: 'small', title: 'Small tests, and whether the checks match the app', minutes: 6, small: true },
 ];
 
 /** Runs before the lanes: can the site, the game data, sign-in and the relay be reached at all? If not, no lane starts. */

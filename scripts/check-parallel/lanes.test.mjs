@@ -60,7 +60,7 @@ test('report: a lane that is missing, or tested another commit, is not finished'
 
 test('a small selection keeps only its lanes', () => {
   const only = narrowed(LANES, (p) => (p.includes('AC-*') ? ['AC-LOGIN-01'] : []));
-  assert.deepEqual(only.map((l) => l.id), ['account', 'speed-account']);
+  assert.deepEqual(only.map((l) => l.id), ['account', 'speed-account', 'small']); // the small tests run every time
   assert.equal(ui.filter((x) => inLane(only[0], 'ui', x)).length, 0); // AC-LOGIN-01 is a timing test: that lane then has nothing to do, and says so
 });
 
