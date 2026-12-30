@@ -238,9 +238,9 @@
 
 /* ---- Actions / buttons ---- */
 .om-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
-/* After a game, solo or online: two equal buttons on one line, down to the 258px inside the card at 320px. */
-.scorepanel-actions > .om-actions, .om-result-actions > .om-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; max-width: 300px; }
-.scorepanel-actions > .om-actions > .om-btn, .om-result-actions > .om-actions > .om-btn { padding: 0 6px; white-space: nowrap; }
+/* After a solo game: two equal buttons on one line, down to the 258px inside the card at 320px. */
+.scorepanel-actions > .om-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; max-width: 300px; }
+.scorepanel-actions > .om-actions > .om-btn { padding: 0 6px; white-space: nowrap; }
 .scorepanel-actions > .om-actions > .om-btn:only-child { justify-self: center; width: 145px; }
 /* A phone held sideways: the same two rows, main buttons over small ones, only closer together (Stefan, 2026-12-30:
    never all of them on one line). The height comes from the board above. */
@@ -259,6 +259,9 @@
   border: 1px solid transparent;
   transition: transform 0.15s ease, filter 0.2s ease, background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
+/* Online every button is a pill as wide as its words; the main ones stand over the small ones (.om-pill). */
+.om .om-btn { position: relative; height: 38px; padding: 0 22px; border-radius: 999px; }
+.om .om-btn::after { content: ""; position: absolute; inset: -4px 0; }
 .om-btn:active { transform: scale(0.97); }
 .om-btn--primary { background: var(--brand); color: #201005; box-shadow: 0 10px 24px -10px var(--brand); }
 @media (hover: hover) { .om-btn--primary:hover { filter: brightness(1.06); } }
@@ -572,3 +575,22 @@
   .scorepanel-actions .om-btn::after { inset: -3px -1px; }
   .scorepanel-actions .om-pill::after { inset: -5px -1px -7px; }
 }
+
+/* ---- After a game: the way on is one button, the rest opens under it ---- */
+.om-more { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.om-more-btn { gap: 5px; }
+.om-more-btn svg { transition: transform 0.3s ease; }
+.om-more-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+/* Two rows at every width: what to play next, and under it, quieter, the rest. */
+.om-more-in { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; }
+.om-more-in .om-room { margin: 0; }
+.om-pills.is-quiet > .om-pill { background: transparent; color: var(--muted); }
+@media (hover: hover) { .om-pills.is-quiet > .om-pill:hover { background: var(--brand-soft); color: var(--text); } }
+
+/* ---- A room on Play online, between games: its code and the link for one more friend ---- */
+.om-room { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+.om-room strong { color: var(--text); letter-spacing: 1px; }
+.om-room-link { position: relative; padding: 0; border: 0; background: none; color: var(--brand); font: inherit; font-weight: 600; cursor: pointer; }
+.om-room-link::after { content: ""; position: absolute; inset: -12px -8px; }
+@media (hover: hover) { .om-room-link:hover { text-decoration: underline; } }
+.om-room-link:active { text-decoration: underline; }

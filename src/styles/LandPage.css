@@ -492,6 +492,9 @@ html[data-player] .guest-panel { visibility: hidden; }
 .swal2-custom-button--ghost { background: transparent !important; color: var(--muted) !important; border: 1px solid var(--line2) !important; box-shadow: none !important; margin-right: 10px; }
 @media (hover: hover) { .swal2-custom-button--ghost:hover { color: var(--text) !important; border-color: var(--line) !important; } }
 .swal2-custom-button--ghost:active { color: var(--text) !important; border-color: var(--line) !important; }
+/* Asked during an online game: the pills of the online screens (.om-btn), with a 44px tap area. */
+.is-online .swal2-custom-button { position: relative; height: 38px; padding: 0 22px !important; border-radius: 999px !important; font-size: 14px !important; }
+.is-online .swal2-custom-button::after { content: ""; position: absolute; inset: -4px 0; }
 
 /* ===== Loader spinner (used by profile/logout) ===== */
 .loader {

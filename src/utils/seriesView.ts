@@ -11,15 +11,20 @@ export interface SeriesGame {
   name: string;
   /** Null for a game without levels. */
   level: Difficulty | null;
-  result: { you: number; them: number; winner: "you" | "them" | "tie" } | null;
+  result: { you: number; them: number; winner: "you" | "them" | "tie"; winnerName?: string } | null;
 }
+/** One player's row in a series of three or more, best first. */
+export interface SeriesRow extends SeriesTotals { id?: string | null; username?: string; you: boolean }
 export interface SeriesView {
   level: SeriesLevel;
   /** The game being played, or the next one while the standings are up. */
   at: number;
   done: boolean;
   you: SeriesTotals;
+  /** The opponent, or the best of them. */
   them: SeriesTotals;
+  /** Everyone, when more than two play. */
+  table?: SeriesRow[];
   outcome: "win" | "loss" | "tie" | null;
   /** Time until the next game starts; null while one is played and at the end. */
   nextInMs: number | null;

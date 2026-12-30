@@ -24,7 +24,6 @@ export default function MatchPitch({ game, titleId, soloInProgress }: { game?: G
       <div className="pitch-head">
         <p className="pitch-eyebrow">Live 1v1{auth !== "player" && <span className="pitch-guests">, no account needed</span>}</p>
         <h2 id={titleId} className="font-display pitch-title">Go head to head</h2>
-        <p className="pitch-lead">You both guess the winners of the same playoff series: the higher score wins, and speed breaks a tie.</p>
       </div>
 
       <div>

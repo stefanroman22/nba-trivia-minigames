@@ -417,7 +417,7 @@ export default function ProfileSettings() {
 
   return (
     <div className="app-shell">
-      <Navigation type="back" />
+      <Navigation />
       <main className="page ps-page">{body()}</main>
     </div>
   );

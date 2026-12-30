@@ -32,8 +32,12 @@ DEFAULT_MAX_POINTS = 300
 
 FIRST_GAME_BONUS = 100
 # Every game point counts in full (owner decision 2026-10-20: no daily soft cap). Streak milestones are the
-# reward for coming back: paid once, automatically, on the day the streak reaches the milestone.
-STREAK_MILESTONES = {10: 500, 25: 1_500, 50: 4_000, 100: 10_000, 200: 25_000, 500: 75_000, 1_000: 200_000}
+# reward for coming back: paid automatically, on the day the streak reaches the milestone. Close together at the
+# start, where most streaks end, and growing up to a year (owner, 2026-12-30).
+STREAK_MILESTONES = {
+    3: 100, 5: 150, 10: 300, 15: 500, 30: 1_000, 45: 1_500, 60: 2_000, 90: 3_000, 100: 4_000, 120: 5_000,
+    200: 10_000, 300: 15_000, 365: 25_000,
+}
 # A held freeze covers one missed day; refilled whenever the streak reaches a multiple of FREEZE_EVERY_DAYS.
 MAX_FREEZES = 1
 FREEZE_EVERY_DAYS = 7
@@ -86,6 +90,12 @@ def streak_alive(user, today):
         return False
     gap = (today - last).days
     return 0 <= gap <= 1 or (gap == 2 and user.streak_freezes > 0)
+
+
+def next_milestone(days):
+    """The next streak bonus after `days` in a row, {"days", "bonus"}, or None past the last one."""
+    upcoming = next((d for d in STREAK_MILESTONES if d > days), None)
+    return {"days": upcoming, "bonus": STREAK_MILESTONES[upcoming]} if upcoming else None
 
 
 def _touch_activity(user, today):
@@ -217,5 +227,8 @@ def award(user, game, mode, score, duration_ms, play_day=None, difficulty=""):
         "rank": user.rank,
         "rank_up": {"from": rank_before, "to": user.rank} if _promoted(rank_before, user.rank) else None,
         "progress": ranks.progress(user.points, user.active_days),
-        "streak": {"days": user.streak_days, "best": user.streak_best, "freezes": user.streak_freezes},
+        "streak": {
+            "days": user.streak_days, "best": user.streak_best, "freezes": user.streak_freezes,
+            "next": next_milestone(user.streak_days),
+        },
     }

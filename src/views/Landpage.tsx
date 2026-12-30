@@ -83,7 +83,7 @@ const Landpage = ({ notice, renderedDay }: { notice?: ReactNode; renderedDay: st
     <div className="app-shell">
       {/* Only in the server's HTML: a script rendered in the browser never runs. */}
       {heroAuth === "unknown" && <script dangerouslySetInnerHTML={{ __html: oldDayScript(renderedDay) + PLAYER_SCRIPT }} />}
-      <Navigation type="full" />
+      <Navigation />
 
       <main className="page">
         {notice}

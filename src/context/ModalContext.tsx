@@ -43,6 +43,8 @@ export interface MatchOptionsPayload {
   title: string;
   /** A series to play alone: it starts at once, nobody is asked. */
   solo?: boolean;
+  /** A private room's host: it starts for everyone at once. */
+  room?: boolean;
   onPick: (games: SeriesLength, level: SeriesLevel) => void;
 }
 

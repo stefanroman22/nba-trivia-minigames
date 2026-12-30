@@ -31,19 +31,6 @@ export function rankUpText(rank: string, division?: number | null): string {
   return `Rank up! You are now ${RANK_ARTICLE[rank] ?? "a "}${rankLabel(rank, division)}`;
 }
 
-/** One line per rank for the ladder rows (marketing copy; keep each under 40 characters). */
-export const RANK_TAGLINES: Record<string, string> = {
-  "Rookie": "Everyone starts here",
-  "Role Player": "First points on the board",
-  "Sixth Man": "Off the bench, into the rotation",
-  "Starter": "You're in the lineup",
-  "All-Star": "Top of the regulars",
-  "All-NBA": "Elite company",
-  "MVP": "Best in the building",
-  "Hall of Famer": "Legend status",
-  "GOAT": "The greatest of all time",
-};
-
 /** The ladder's share line. */
 export function percentileShareText(percentile: number, rank: string): string {
   const top = `${Math.min(99.9, Math.max(0.1, percentile)).toFixed(1)}%`;

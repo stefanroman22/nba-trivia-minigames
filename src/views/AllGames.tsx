@@ -6,7 +6,7 @@ import GamesGrid from "../components/GamesGrid";
 export default function AllGames() {
   return (
     <div className="app-shell">
-      <Navigation type="back" />
+      <Navigation />
       <main className="page">
         <GamesGrid title="All games" page />
       </main>

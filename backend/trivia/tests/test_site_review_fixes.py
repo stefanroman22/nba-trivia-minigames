@@ -267,7 +267,7 @@ class DailyPlayCreditsItsClaimedDayTests(TestCase):
     def test_a_held_freeze_covers_the_gap_to_the_claimed_day(self):
         self._set_activity(DAY - datetime.timedelta(days=2), streak=3, freezes=1)
         crossing = self._finish(_paris(self.tomorrow, 0, 1), day=DAY)
-        self.assertEqual(crossing["streak"], {"days": 4, "best": 4, "freezes": 0})
+        self.assertEqual(crossing["streak"], {"days": 4, "best": 4, "freezes": 0, "next": awarding.next_milestone(4)})
         self.assertEqual(self._account(), (DAY, 4, 4))
 
     def test_a_crossing_play_never_moves_the_streak_backwards(self):

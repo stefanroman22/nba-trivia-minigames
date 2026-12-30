@@ -7,9 +7,9 @@ import { Button, Chip, CourtLoader } from "../ui";
 import SwapText from "../motion/SwapText";
 import { reducedFade, staggerContainer, staggerItem, swap } from "../../motion/variants";
 import { visibleGames } from "../../utils/GameUtils";
-import { RANK_COLORS, RANK_TAGLINES, rankLabel } from "../../utils/ranks";
+import { RANK_COLORS, rankLabel } from "../../utils/ranks";
 import {
-  nextRankCopy, requirementCopy, standingCopy, streakBonusCopy, freezeCopy, toTopCopy,
+  nextRankCopy, requirementCopy, standingCopy, streakBonuses, freezeCopy, toTopCopy,
   type LadderData, type LadderRow, type LadderRules,
 } from "../../utils/ladder";
 
@@ -64,8 +64,8 @@ function Ladder({ data, onClose, onSignUp }: { data: LadderData; onClose: () => 
   return (
     <div className="ld">
       {/* You / guest hero */}
-      <section className={`ld-hero${you ? " ld-hero-you" : ""}`} style={{ "--rank-color": (you && RANK_COLORS[you.rank]) || "var(--brand)" } as CSSProperties}>
-        <span className="ld-badge" aria-hidden="true">★</span>
+      <section className={`ld-hero${you ? "" : " ld-hero-guest"}`} style={{ "--rank-color": (you && RANK_COLORS[you.rank]) || "var(--brand)" } as CSSProperties}>
+        {you && <span className="ld-badge" aria-hidden="true">★</span>}
         {you ? (
           <div className="ld-hero-text">
             <span className="ld-eyebrow">Your rank</span>
@@ -75,18 +75,13 @@ function Ladder({ data, onClose, onSignUp }: { data: LadderData; onClose: () => 
           </div>
         ) : (
           <div className="ld-hero-text">
-            <span className="ld-eyebrow">Playing as guest</span>
-            <h3 className="font-display ld-headline">Claim your rank</h3>
+            <h3 className="font-display ld-headline">Save your points</h3>
             <p className="ld-sub">
               Sign up to see where you stand against other players.
             </p>
           </div>
         )}
-        {!you && (
-          <div className="ld-hero-actions">
-            <Button size="sm" onClick={onSignUp}>Log in / Sign up</Button>
-          </div>
-        )}
+        {!you && <Button size="sm" onClick={onSignUp}>Log in / Sign up</Button>}
       </section>
 
       <div className="ld-cols">
@@ -106,7 +101,6 @@ function Ladder({ data, onClose, onSignUp }: { data: LadderData; onClose: () => 
                       {myIndex >= 0 && i === myIndex && <Chip variant="brand">you</Chip>}
                       {myIndex >= 0 && i === myIndex + 1 && <Chip>next</Chip>}
                     </span>
-                    <span className="ld-row-tag">{RANK_TAGLINES[row.name]}</span>
                     <span className="ld-row-req tnum">{requirementCopy(row)}</span>
                     <span className="ld-bar" aria-hidden="true"><span className="ld-bar-fill" style={{ "--w": Math.min(100, Math.max(row.share_pct, row.players > 0 ? 1.5 : 0)) / 100 } as CSSProperties} /></span>
                   </span>
@@ -143,10 +137,17 @@ function Ladder({ data, onClose, onSignUp }: { data: LadderData; onClose: () => 
             {rules.streak_milestones && isNum(rules.max_freezes) && isNum(rules.freeze_every_days) && (
               <>
                 <li>Play at least one scoring game a day to keep your streak going.</li>
-                <li><strong>Streak bonus, added automatically:</strong> <span className="tnum">{streakBonusCopy(rules as LadderRules)}</span></li>
+                <li>
+                  <strong>Streak bonus, added automatically:</strong>
+                  <ul className="ld-streaks tnum">
+                    {streakBonuses(rules as LadderRules).map((b) => <li key={b.days}><span>{b.days}</span><strong>{b.bonus}</strong></li>)}
+                  </ul>
+                </li>
                 <li>{freezeCopy(rules as LadderRules)}</li>
               </>
             )}
+            <li>Private rooms pay no points.</li>
+            {!you && isNum(rules.signup_bonus) && <li><strong className="tnum">+{rules.signup_bonus}</strong> for signing up</li>}
             {!you && isNum(rules.guest_carryover_max) && <li>Sign up and keep up to <span className="tnum">{rules.guest_carryover_max.toLocaleString("en-US")}</span> guest points</li>}
           </ul>
         </section>

@@ -40,7 +40,7 @@ function MiniGame({ children }: { children?: ReactNode }) {
 
   return (
     <div className="app-shell">
-      <Navigation type="back" />
+      <Navigation />
 
       <main className="page game-page">
         <GameArea gameId={gameId} onPickGame={(g) => navigate(g.urlPath, { state: { id: g.id } })}>{children}</GameArea>

@@ -1,6 +1,6 @@
 // multiplayer_server/src/series.js
 //
-// A series: 3, 5 or 10 games in a row between the same two players. Rules only, no sockets: index.js deals the
+// A series: 3, 5 or 10 games in a row between the same players (two, or everyone in a private room). Rules only, no sockets: index.js deals the
 // rounds, records each result here and sends every player their own view.
 
 const { ONLINE_GAMES, hasLevels, randomLevel } = require("./onlineGames");
@@ -10,17 +10,18 @@ const LENGTHS = [3, 5, 10];
 // games' own points instead, where one Starting Five outweighs six logo rounds.
 const OUT_OF_100 = true;
 
-/** `level` is easy, medium, hard or "random" (each game its own). Returns null for a length we don't play. */
-function createSeries({ games, level }, rand = Math.random) {
+/** `level` is easy, medium, hard or "random" (each game its own). `from`: the games it can hold. Returns null for a
+ *  length we don't play. */
+function createSeries({ games, level, from = ONLINE_GAMES }, rand = Math.random) {
   if (!LENGTHS.includes(games)) return null;
-  const pool = [...ONLINE_GAMES];
+  const pool = [...from];
   const plan = [];
   while (plan.length < games) {
-    if (pool.length === 0) pool.push(...ONLINE_GAMES);
+    if (pool.length === 0) pool.push(...from);
     const g = pool.splice(Math.floor(rand() * pool.length), 1)[0];
     plan.push(planned(g, level, rand));
   }
-  return { level, plan, at: 0, results: [], done: false };
+  return { level, plan, from, at: 0, results: [], done: false };
 }
 
 function planned(game, level, rand) {
@@ -32,8 +33,8 @@ function planned(game, level, rand) {
 function swapCurrent(series, rand = Math.random) {
   if (series.swappedAt === series.at) return false;
   const used = new Set(series.plan.map((g) => g.id));
-  const free = ONLINE_GAMES.filter((g) => !used.has(g.id));
-  const from = free.length ? free : ONLINE_GAMES.filter((g) => g.id !== series.plan[series.at].id);
+  const free = series.from.filter((g) => !used.has(g.id));
+  const from = free.length ? free : series.from.filter((g) => g.id !== series.plan[series.at].id);
   series.plan[series.at] = planned(from[Math.floor(rand() * from.length)], series.level, rand);
   series.swappedAt = series.at;
   return true;
@@ -56,30 +57,44 @@ const totalsOf = (series, uid) => ({
   wins: series.results.filter((r) => r.winner === uid).length,
 });
 
-/** "win" | "loss" | "tie" for `uid`: most points, then most games won, then the least time. */
-function outcomeFor(series, uid, other) {
-  const [me, them] = [totalsOf(series, uid), totalsOf(series, other)];
-  const gap = me.points - them.points || me.wins - them.wins || sum(series, "times", other) - sum(series, "times", uid);
+/** Above 0 when `a` stands higher than `b`: most points, then most games won, then the least time. */
+function compare(series, a, b) {
+  const [me, them] = [totalsOf(series, a), totalsOf(series, b)];
+  return me.points - them.points || me.wins - them.wins || sum(series, "times", b) - sum(series, "times", a);
+}
+
+/** "win" | "loss" | "tie" for `uid` against the best of `others`. */
+function outcomeFor(series, uid, ...others) {
+  const gap = Math.min(...others.map((o) => compare(series, uid, o)));
   return gap > 0 ? "win" : gap < 0 ? "loss" : "tie";
 }
 
-/** What `uid` sees. `at` is the game being played, or the next one while the standings are up. */
-function viewFor(series, uid, other, nextInMs = null) {
+/** What `uid` sees against `others` (uids). `them` is the best of the others; with more than one, `table` has everyone,
+ *  best first, and each result says who won it (`show(uid)`: how a player is named to this one). `at` is the game being
+ *  played, or the next one while the standings are up. */
+function viewFor(series, uid, others, nextInMs = null, show = (id) => ({ id })) {
+  const best = [...others].sort((a, b) => compare(series, b, a))[0];
+  const group = others.length > 1;
   return {
     level: series.level,
     at: Math.min(series.results.length, series.plan.length - 1),
     done: series.done,
     you: totalsOf(series, uid),
-    them: totalsOf(series, other),
-    outcome: series.done ? outcomeFor(series, uid, other) : null,
+    them: totalsOf(series, best),
+    outcome: series.done ? outcomeFor(series, uid, ...others) : null,
     nextInMs,
+    ...(group && {
+      table: [uid, ...others].sort((a, b) => compare(series, b, a))
+        .map((id) => ({ ...show(id), you: id === uid, ...totalsOf(series, id) })),
+    }),
     games: series.plan.map((g, i) => {
       const r = series.results[i];
       return {
         ...g,
         result: !r ? null : {
-          you: r.points[uid] ?? 0, them: r.points[other] ?? 0,
+          you: r.points[uid] ?? 0, them: Math.max(...others.map((o) => r.points[o] ?? 0)),
           winner: r.winner === null ? "tie" : r.winner === uid ? "you" : "them",
+          ...(group && r.winner !== null && r.winner !== uid && { winnerName: show(r.winner).username }),
         },
       };
     }),

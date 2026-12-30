@@ -15,16 +15,11 @@ import { useSelector } from "react-redux";
 import logo from "../assets/basketballLogo.webp";
 import defaultAvatar from "../assets/default.png";
 import type { RootState } from "../store";
-import { scrollToSection } from "../utils/ScrolllToSection";
 import { useModal, type ModalKind, type ModalPayload } from "../context/ModalContext";
 import { useRoomGuard } from "../hooks/useRoomGuard";
 import Button from "./ui/Button";
 import { useLogout } from "../hooks/useLogout";
 import "../styles/Navigation.css";
-
-interface NavigationProps {
-  type?: "full" | "back";
-}
 
 const initials = (name?: string) =>
   (name || "You").trim().split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase() || "YS";
@@ -152,7 +147,7 @@ function Brand({ onHome }: { onHome: () => void }) {
 // The phone menu's links fade in one after the other while the panel slides in; they leave with the panel, not before it.
 const LINK_IN = { hidden: fadeIn.hidden, visible: fadeIn.visible };
 
-function Navigation({ type = "full" }: NavigationProps) {
+function Navigation() {
   const navigate = useNavigate();
   const { user } = useSelector((state: RootState) => state.user);
   // The chip fades in on a fresh login only (never on a cold load of an existing session).
@@ -184,19 +179,6 @@ function Navigation({ type = "full" }: NavigationProps) {
     navigate("/");
   };
 
-  // Scroll to a home section; from a game page, route home with the section
-  // as a hash: the page opens there (utils/navHistory, honoring .games-section's
-  // scroll-margin-top) instead of racing a fixed delay against the route load.
-  const go = async (section: string) => {
-    setDrawer(false);
-    if (type === "full") {
-      scrollToSection(section);
-    } else {
-      if (!(await confirmLeave())) return;
-      navigate(`/#${section}`);
-    }
-  };
-
   // Open an overlay (also closes the mobile drawer if it's open).
   const openModal = (kind: ModalKind, payload?: ModalPayload) => {
     setDrawer(false);
@@ -210,7 +192,7 @@ function Navigation({ type = "full" }: NavigationProps) {
   };
 
   // Route to a page (closes the mobile drawer if it's open).
-  // Asks the same leave question as the logo and the Games link while in a room or match.
+  // Asks the same leave question as the logo while in a room or match.
   const goPage = async (path: string) => {
     setDrawer(false);
     if (!(await confirmLeave())) return;
@@ -231,8 +213,8 @@ function Navigation({ type = "full" }: NavigationProps) {
 
   const navLinks = (
     <>
-      <button type="button" onClick={() => go("games-grid")} className="nav-link">Games</button>
-      <a {...pageLink(ONLINE_PATH)} className="nav-link">Online</a>
+      <a {...pageLink("/all-games")} className="nav-link">Games</a>
+      <a {...pageLink(ONLINE_PATH)} className="nav-link">Play online</a>
       <a {...pageLink("/leaderboard")} className="nav-link">Leaderboard</a>
       <button type="button" onClick={() => openModal("ladder")} className="nav-link">Ranks</button>
       <button type="button" onClick={() => openModal("feedback")} className="nav-link">Feedback</button>
@@ -304,8 +286,8 @@ function Navigation({ type = "full" }: NavigationProps) {
                 </button>
               </div>
               <motion.div className="drawer-body" variants={staggerContainer}>
-                <motion.button type="button" variants={LINK_IN} onClick={() => go("games-grid")} className="drawer-link">Games</motion.button>
-                <motion.a variants={LINK_IN} {...pageLink(ONLINE_PATH)} className="drawer-link">Online</motion.a>
+                <motion.a variants={LINK_IN} {...pageLink("/all-games")} className="drawer-link">Games</motion.a>
+                <motion.a variants={LINK_IN} {...pageLink(ONLINE_PATH)} className="drawer-link">Play online</motion.a>
                 <motion.a variants={LINK_IN} {...pageLink("/leaderboard")} className="drawer-link">Leaderboard</motion.a>
                 <motion.button type="button" variants={LINK_IN} onClick={() => openModal("ladder")} className="drawer-link">Ranks</motion.button>
                 <motion.button type="button" variants={LINK_IN} onClick={() => openModal("feedback")} className="drawer-link">Feedback</motion.button>

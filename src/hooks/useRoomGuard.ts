@@ -23,7 +23,7 @@ export function useRoomGuard() {
   const confirmLogin = useCallback(async (): Promise<boolean> => {
     if (!leaveCopy(mp, self)) return true;
     const what = mp.phase === "lobby" || (mp.phase === "results" && mp.roomType === "friend") ? "room" : mp.series && !mp.series.done ? "series" : "match";
-    return showConfirm(`Logging in takes you out of this ${what}.`, "Log in now?", "Log in");
+    return showConfirm(`Logging in takes you out of this ${what}.`, "Log in now?", "Log in", "Stay", true, true);
   }, [mp, self]);
 
   return { confirmLeave, confirmLogin };

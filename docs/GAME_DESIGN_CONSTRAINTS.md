@@ -647,8 +647,10 @@ answers reveal — Rule 7.2) → `score` (`<ScorePanel>` with `onPlayAgain` and 
 puts its result at the top renders `ScoreLine` in `Status` and `ScoreActions` in the score slot.
 `EndSequence`, `ScorePanel` and `Spinner` are shell-owned; never restyle them.
 
-**The buttons are the same after every game, alone or online** (owner, 2026-12-30): two big ones, Play again and Change game
-(`.om-actions`), and under them a row of small ones (`.om-pills`): Share (online: See answers), Play series, Close game. Both rows
+**After an online game** (owner, 2026-12-30, later the same day): Play again alone, the rest behind More options (MP-22).
+
+**The buttons are the same after every solo game** (owner, 2026-12-30): two big ones, Play again and Change game
+(`.om-actions`), and under them a row of small ones (`.om-pills`): Share, Play series, Close game. Both rows
 fit on one line from 320 px up. They stay two rows at every size, a phone held sideways included: never all five on one line, which
 puts main and small buttons at one level (owner, 2026-12-30). Too little height? The board above gets lower. `ScoreActions` draws them; what differs comes from `RunEndContext`, and a game passes nothing for it:
 - the random page: Random again instead of Play again;
@@ -690,7 +692,8 @@ beside them and never reordered by wrapping.
 now a Sixth Man". It reads `pendingRankUp` from the store and sits directly under the points: in `ScorePanel`, in a game that
 shows its `ScoreLine` at the top (Career Path), and under the headline of an online result. The award answers after the result
 is on screen, so the line glides open and fades in then, and the buttons stay in view (Rule 4.9). It stays for that result and is
-cleared by the next run or match. It is news, not a button, and never a window (UI_SHELL_CONSTRAINTS UI-38).
+cleared by the next run or match. A streak bonus the game paid ("🔥 5 days in a row: +150 pts") is a second line in the same
+slot, under the same rules. It is news, not a button, and never a window (UI_SHELL_CONSTRAINTS UI-38).
 
 **Why:** a window over the result hides the points and the answers the player just earned.
 **Check:** `GM-<game>-share` (`rank-up-line`): the line shows and no window is open.

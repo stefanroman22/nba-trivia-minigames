@@ -4,6 +4,9 @@
 // adds to it when a guest finishes a game.
 const KEY = "sq:guest-points";
 
+/** What every new account starts with, on top of the guest points (backend users/views.py SIGNUP_BONUS). */
+export const SIGNUP_BONUS = 100;
+
 export function readGuestPoints(): number {
   try {
     return Math.max(0, Math.floor(Number(sessionStorage.getItem(KEY)) || 0));
@@ -21,7 +24,7 @@ export function addGuestPoints(points: number): void {
   }
 }
 
-/** After signup: the total was credited to the new account (users.views.apply_guest_points), so drop it here. */
+/** After signup: the total was credited to the new account (users.views.apply_signup_points), so drop it here. */
 export function clearGuestPoints(): void {
   try {
     sessionStorage.removeItem(KEY);
