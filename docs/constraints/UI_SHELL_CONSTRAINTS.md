@@ -756,7 +756,9 @@ Never call `Swal.fire` outside `Alerts.tsx`, `history.pushState` / `history.back
   readable: a blur fades out near its own edge, so a bar's blur sits on a `::before` taller than the bar and clipped back
   to it (`.nav3::before` in `Navigation.css`). Dimming layers (`.modal-backdrop`, the swal container) need no fallback.
   An endless animation on the page (the hero glow) pauses while a window is open: every frame of it re-blurs the screen.
-- **No floating buttons.** Feedback lives in the page: "Feedback" in the nav or menu and the "Share feedback" band on
+- **One floating button: Play online** (owner, 2026-12-31), `PlayOnlineButton.tsx`, bottom right on home, all games, leaderboard and
+  profile. It fades out while the home game is played and while a text field has focus, and the footer leaves room for it at the end of
+  the page. No other one. Feedback lives in the page: "Feedback" in the nav or menu and the "Share feedback" band on
   home. Both open the same form. The footer has no Feedback button (owner, 2026-12-28).
 - **The footer is lower than the screen minus the 64px bar** (504px at 320x568). A taller one pushes the sticky bar out
   at the end of the page, because the bar's container ends where the footer starts. Compact layout: `SiteFooter.css`.
@@ -851,7 +853,7 @@ pressed to almost nothing, a word is never split over two lines, a button's labe
 A sticky or fixed part (rail, bar, button) leaves room for what scrolls past it, at every scroll position, down to the
 last card. The top bar's background is opaque, or blurred in the production build too: check the built CSS, not the source.
 
-A small floating button counts too: give it a place of its own in the page (UI-26).
+A small floating button counts too: give it a place of its own in the page. The Play online button is the one exception (UI-26).
 
 **Check:** `look.mjs` scrolls in steps of 80 px (steps of 80% of a screen missed it) and prints no `sticky-cover` and no
 `see-through-bar`.

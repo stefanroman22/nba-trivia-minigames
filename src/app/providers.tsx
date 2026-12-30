@@ -14,6 +14,7 @@ import { ModalProvider } from "../context/ModalContext";
 import { MultiplayerProvider } from "../context/MultiplayerContext";
 import { PageTransitionProvider } from "../context/PageTransitionContext";
 import ModalHost from "../components/ModalHost";
+import PlayOnlineButton from "../components/PlayOnlineButton";
 import Notifications from "../components/Notifications";
 import MatchVeil from "../components/MultiPlayer/MatchVeil";
 import BanNotice from "../components/BanNotice";
@@ -140,6 +141,7 @@ export default function Providers({ children }: { children: ReactNode }) {
             <ModalProvider>
               <AppEffects />
               {children}
+              <PlayOnlineButton />
               {/* Blocking ban screen; sits under ModalHost so Appeal's feedback modal opens above it. */}
               <BanNotice />
               <ModalHost />

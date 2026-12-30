@@ -1002,7 +1002,7 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, defa
   // .game-layout is the grid from 820px up (.game-grid is display: contents there), so the How to play
   // row (children) sits in the stage's own column.
   return (
-    <div className="game-layout" data-dealing={(untouched && stage !== "idle") || undefined}>
+    <div className="game-layout" data-dealing={(untouched && stage !== "idle") || undefined} data-playing={soloInProgress || undefined}>
     <div className="game-grid">
       {!embedded && (
       <>
