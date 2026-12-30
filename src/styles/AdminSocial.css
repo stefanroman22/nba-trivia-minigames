@@ -119,7 +119,7 @@
 .so-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .so-label { font-size: 13px; font-weight: 600; color: var(--text); }
 .so-label-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.so-label-row .so-quiet { min-height: 20px; }
+.so-label-row .so-quiet { min-height: 24px; margin: -2px 0; }
 .so-file { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .so-file-name { flex: 1 1 160px; }
 
@@ -211,6 +211,14 @@ textarea.so-text { min-height: 96px; field-sizing: content; }
 }
 @media (hover: hover) { .so-chip:hover { color: var(--text); background: var(--surface2); } }
 .so-chip.is-on { color: var(--brand); border-color: var(--brand); background: var(--brand-soft); }
+
+/* Too narrow for three in a row: the time goes under the day instead of one moment standing alone. */
+@container so-main (max-width: 620px) {
+  .so-when > :last-child { width: 100%; }
+  .so-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .so-chip { padding: 0 4px; line-height: 1.3; white-space: normal; }
+}
+@container so-main (max-width: 300px) { .so-chip { font-size: 12px; } }
 
 /* Not to be changed while the post is handed to Buffer. */
 .so-fields, .so-when { transition: opacity 0.2s ease; }
@@ -327,7 +335,7 @@ textarea.so-text { min-height: 96px; field-sizing: content; }
 .so-cell-title { padding: 0; border: none; background: none; color: var(--text); font: inherit; font-weight: 700; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .so-cell-date { color: var(--muted); white-space: nowrap; }
 .so-cell-none { color: var(--muted); text-align: right; }
-.so-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.so-link { display: inline-block; padding: 3px 0; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 @media (hover: hover) { .so-link:hover, .so-cell-title:hover { color: var(--brand2); } }
 
 /* ---- Tablet and phone ---- */
@@ -383,7 +391,7 @@ textarea.so-text { min-height: 96px; field-sizing: content; }
   .so-view, .so-back, .so-quiet, .so-step, .so-pick { min-height: 44px; }
   .so-back, .so-quiet, .so-step { min-width: 44px; }
   .so-quiet { justify-content: flex-start; }
-  .so-label-row .so-quiet { margin: -12px 0; justify-content: flex-end; }
+  .so-label-row .so-quiet { min-height: 44px; margin: -18px 0 -6px; justify-content: flex-end; }
   .so-undo { min-height: 44px; }
   .so-cell-title, .so-link { display: inline-flex; align-items: center; min-height: 44px; }
   .so-form .btn-sm, .so-bar .btn-sm, .so-nothing .btn-sm { height: 44px; }

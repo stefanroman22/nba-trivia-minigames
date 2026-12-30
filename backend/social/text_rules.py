@@ -10,10 +10,10 @@ PLATFORMS = ("tiktok", "instagram", "shorts", "facebook", "x", "linkedin", "redd
 
 # aim (from, to), never over, hashtags (from, to). Characters, without hashtags.
 RULES = {
-    "tiktok": ((1, 40), 100, (3, 5)),
-    "instagram": ((50, 100), 125, (3, 5)),
-    "shorts": ((21, 40), 60, (0, 2)),
-    "facebook": ((1, 80), 125, (0, 2)),
+    "tiktok": ((1, 40), 150, (3, 5)),
+    "instagram": ((50, 100), 150, (3, 5)),
+    "shorts": ((21, 40), 100, (0, 2)),
+    "facebook": ((1, 80), 150, (0, 2)),
     "x": ((71, 100), 280, (0, 2)),
     "linkedin": ((300, 600), 900, (0, 3)),
     "reddit": ((0, 300), 600, (0, 0)),
@@ -35,6 +35,7 @@ TITLE_AIM, TITLE_LIMIT = (20, 80), 300
 BANNED = [
     "excited to announce", "thrilled to", "hey guys", "let's dive", "dive in", "game changer", "game-changer", "did you know",
     "comment yes", "tag a friend", "elevate", "unleash", "seamless", "official nba", "real opponent", "real players",
+    "play alone", "alone or", "play solo", "single player", "single-player",
 ]
 EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF]")
 NUMBERS = r"\d[\d,.]*|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen"
@@ -79,8 +80,8 @@ def check(platform, post):
         errors.append("emoji")
     if "\u2014" in both or "\u2013" in both:
         errors.append("long dash")
-    if platform == "instagram" and "swishquest.com" in low:
-        errors.append('an address is not clickable here, write "Link in bio"')
+    if both and "swishquest.com" not in low:
+        notes.append("no swishquest.com in the text")
     count = COUNT.search(both)
     if count:
         notes.append(f'"{count.group()}": fine as an NBA fact, never our own number of games or players')
