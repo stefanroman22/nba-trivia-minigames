@@ -261,6 +261,9 @@ Dated owner rulings. A ticket that contradicts one is sent back.
   (owner, 2026-12-25, confirmed the new look)
 - [medium] The main button is centred: "make button play again centred not left"; Share result left of it, Close game right.
   (owner, 2026-12-25, confirmed the new look; `GM-SHARE-ALL` checks it)
+- [high] Buttons show their rank: main ones big in one row, small ones in a row under them, never all on one row, sideways phones
+  included ("the button all on same row is bad so keep that in mind for guidelines"; he wants "hierarchy" and efficient
+  compartments). UI-42, GAME_DESIGN 7.3. (owner, 2026-12-30, rejected five end buttons on one line)
 - [high] "Simple, professional, minimalist and smooth" is the standard he states himself (2026-09-06).
 - [high] Everything centred on one line. Equal spacing. A fixed frame that never jumps.
 - [high] One accent colour; neutral for secondary actions (Skip is not orange).
