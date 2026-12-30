@@ -41,6 +41,8 @@ test('[MP-RESULT-01] a full 1v1 match: the host (all right) sees "You win!", the
     await expect(L(p.page, 'multiplayer.playAgain')).toBeVisible();
     await expect(L(p.page, 'multiplayer.moreOptions')).toHaveAttribute('aria-expanded', 'false');
     await expect(L(p.page, 'multiplayer.moreRows')).toHaveCount(0);
+    const inView = await p.page.locator('.stage-inner .om-stage--results button').filter({ visible: true }).allInnerTexts();
+    expect(inView.map((t) => t.trim()), 'nothing else beside them').toEqual(['Play again', 'More options']);
     await openMore(p);
     await expect(L(p.page, 'multiplayer.moreRows')).toHaveCount(2);
     await expect(L(p.page, 'multiplayer.resultsChangeGame')).toBeVisible();

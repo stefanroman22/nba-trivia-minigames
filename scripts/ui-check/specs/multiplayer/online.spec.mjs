@@ -30,7 +30,8 @@ async function pickGame(p, game) {
   await expect(L(p.page, 'guest.modalBackdrop')).toHaveCount(0, { timeout: 5000 });
   await expect(p.page.locator('.stage-inner .on-game-name')).toHaveText(game.name);
 }
-const dealt = (p) => p.cap.frames('roundData', { dir: 'in' }).pop()?.game?.id ?? p.cap.frames('matchFound', { dir: 'in' }).pop()?.game?.id;
+/** The game of the newest match or restart (a Tic-Tac-Toe duel gets no roundData). */
+const dealt = (p) => ['matchFound', 'matchRestart'].flatMap((name) => p.cap.events().filter((e) => e.dir === 'in' && e.event === name)).sort((a, b) => a.at - b.at).pop()?.args[0]?.game?.id;
 
 /** Both are on the same game, on Play online, which carries that game's name. → the game */
 async function sameGameHere(pair) {
@@ -87,6 +88,7 @@ test('[MP-ROOM-07] a private room on Play online: create, join with the code, th
   await expect(L(joiner.page, 'multiplayer.roomCode')).toBeVisible();
   await expect(L(joiner.page, 'multiplayer.roomCreate')).toHaveCount(0);
   await joiner.page.locator('.on-room button', { hasText: 'Back' }).click();
+  await expect(L(joiner.page, 'multiplayer.roomCreate')).toBeVisible();
   await L(joiner.page, 'multiplayer.roomJoin').click();
   await shotBoth(pair, 'invite');
   await layout(pair);
@@ -110,10 +112,13 @@ test('[MP-ROOM-07] a private room on Play online: create, join with the code, th
   await shotBoth(pair, 'choose');
   await L(host.page, 'multiplayer.roomDone').click();
   await both(pair, (p) => expect(L(p.page, 'multiplayer.roomPlan')).toHaveText(logo.name, { timeout: 8000 }));
+  await layout(pair);
 
   await L(host.page, 'multiplayer.roomStart').click();
   expect((await sameGameHere(pair)).id).toBe(logo.id);
   await checkResults(pair, await playDrawn(pair, logo));
+
+  await layout(pair);
 
   // After the game: the host has the next one, and behind More options the other ways on and out; the friend waits.
   await expect(L(host.page, 'multiplayer.playAgain')).toBeVisible();
@@ -130,8 +135,11 @@ test('[MP-ROOM-07] a private room on Play online: create, join with the code, th
   await L(host.page, 'multiplayer.backToLobby').click();
   await both(pair, (p) => waitState(p, 'lobby', 10_000));
   expect(await lobbyCodeOf(host), 'the same room').toBe(code);
+  await layout(pair);
   await L(host.page, 'multiplayer.roomChange').click();
   await pick(host, 'Series');
+  await expect(host.page.locator('.on-lobby .on-series')).toBeVisible();
+  await layout(pair);
   await L(host.page, 'multiplayer.roomDone').click();
   await both(pair, (p) => expect(L(p.page, 'multiplayer.roomPlan')).toHaveText(/^Series of 3/, { timeout: 8000 }));
 
@@ -139,7 +147,10 @@ test('[MP-ROOM-07] a private room on Play online: create, join with the code, th
   await L(host.page, 'multiplayer.closeRoom').click();
   await both(pair, (p) => waitState(p, 'idle', 10_000));
   await expect(joiner.page.locator('.on-problem')).toHaveText('The host closed the room.');
-  await both(pair, (p) => expect(L(p.page, 'multiplayer.roomCreate')).toBeVisible());
+  await both(pair, async (p) => {
+    await expect(L(p.page, 'multiplayer.roomCreate')).toBeVisible();
+    await expect(L(p.page, 'multiplayer.roomJoin')).toBeVisible();
+  });
   await expect(L(joiner.page, 'multiplayer.roomCode')).toHaveCount(0);
   await layout(pair);
   await shotBoth(pair, 'closed');
@@ -205,6 +216,9 @@ test.describe('pair A', () => {
       };
       await send();
       await joiner.page.waitForTimeout(500);
+      await expect(theirs).toBeInViewport({ ratio: 1 });
+      const box = await theirs.boundingBox();
+      expect(box.y + box.height / 2, 'in the upper half of the screen').toBeLessThan(joiner.vp.height / 2);
       await both(pair, (p) => p.audit.layout({ scope: '.ch-host' }));
       await shotBoth(pair, 'challenge');
       await theirs.getByRole('button', { name: 'Decline' }).click();
@@ -268,7 +282,7 @@ test.describe('pair A', () => {
     expect(points.host).toBeGreaterThan(points.joiner);
     await expect(L(host.page, 'multiplayer.headline')).toHaveText('You win the series!');
     await expect(L(joiner.page, 'multiplayer.headline')).toHaveText('You lost the series');
-    await expect(L(host.page, 'multiplayer.playAgain')).toBeVisible();
+    await both(pair, (p) => expect(L(p.page, 'multiplayer.playAgain')).toBeVisible());
     await both(pair, openMore);
     await layout(pair);
     await shotBoth(pair, 'series-over');
