@@ -97,12 +97,13 @@ def you_block(user, dist):
 def rules():
     """The daily rules the UI explains, read from the code so the copy can't drift."""
     from trivia import awarding
-    from users.views import GUEST_CARRYOVER_MAX
+    from users.views import GUEST_CARRYOVER_MAX, SIGNUP_BONUS
 
     return {
         "first_game_bonus": awarding.FIRST_GAME_BONUS,
         "streak_milestones": {str(k): v for k, v in awarding.STREAK_MILESTONES.items()},
         "max_freezes": awarding.MAX_FREEZES,
         "freeze_every_days": awarding.FREEZE_EVERY_DAYS,
+        "signup_bonus": SIGNUP_BONUS,
         "guest_carryover_max": GUEST_CARRYOVER_MAX,
     }

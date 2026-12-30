@@ -2,8 +2,10 @@
 //   npm run test:ladder      (node --experimental-strip-types; Node >= 22.6)
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { SIGNUP_BONUS } from "../src/utils/guestPoints.ts";
 import {
-  percentileHeadline, aheadCopy, sameRankCopy, toTopCopy, nextRankCopy, gateCopy, streakBonusCopy, freezeCopy,
+  percentileHeadline, aheadCopy, sameRankCopy, toTopCopy, nextRankCopy, gateCopy, streakBonuses, freezeCopy,
   requirementCopy, standingCopy, ladderCacheFresh,
 } from "../src/utils/ladder.ts";
 import { percentileShareText } from "../src/utils/ranks.ts";
@@ -64,7 +66,8 @@ test("gate and rules copy", () => {
   assert.equal(standingCopy(you, 1240), "#287 of 1,240 players · ahead of 77%");
   assert.equal(standingCopy({ ...you, position: 1, ahead_of_pct: 100 }, 1), "#1 of 1 player · ahead of 99%");
   assert.equal(standingCopy(you, 0), "#287 · ahead of 77%");
-  assert.equal(streakBonusCopy(rules), "10 days +500 · 25 days +1,500 · 100 days +10,000");
+  assert.deepEqual(streakBonuses(rules), [{ days: "10 days", bonus: "+500" }, { days: "25 days", bonus: "+1,500" }, { days: "100 days", bonus: "+10,000" }]);
+  assert.equal(streakBonuses({ ...rules, streak_milestones: { "365": 25000 } })[0].days, "1 year");
   assert.equal(freezeCopy(rules), "Missed a day? A freeze saves your streak. You earn one every 7 days of streak and can hold 1");
 });
 
@@ -73,4 +76,9 @@ test("the share line names the percentile", () => {
   assert.match(t, /top 23\.1%/);
   assert.match(t, /Starter/);
   assert.match(t, /swishquest\.com/);
+});
+
+test("the site and the backend name the same sign-up bonus", () => {
+  const views = readFileSync(new URL("../backend/users/views.py", import.meta.url), "utf8");
+  assert.equal(Number(/^SIGNUP_BONUS = (\d+)$/m.exec(views)?.[1]), SIGNUP_BONUS);
 });

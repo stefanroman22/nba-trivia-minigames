@@ -995,7 +995,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
       pointsAwarded: (d: AwardReceipt) => {
         if (!d || typeof d.awarded !== "number" || d.awarded <= 0) return;
         // The rank-up line belongs to this match's results: once those are left, only the totals count.
-        reduxDispatch(applyAward(mpRef.current.phase === "results" ? d : { ...d, rank_up: null }));
+        reduxDispatch(applyAward(mpRef.current.phase === "results" ? d : { ...d, rank_up: null, streak_bonus: 0 }));
         dispatch({ t: "NOTICE", notice: { kind: "points", text: `+${d.awarded} pts added to your profile` } });
       },
       // The match paid this account nothing, and why (its opponent was a guest on the same network).

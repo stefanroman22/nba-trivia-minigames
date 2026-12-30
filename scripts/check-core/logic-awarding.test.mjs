@@ -17,16 +17,16 @@ test('awardRules parses the caps, the first-game bonus and the streak milestones
   assert.equal(rules.firstBonus, 100);
   assert.equal(rules.perGame['name-logo'], 50);
   assert.equal(rules.max, 300);
-  assert.equal(rules.milestones[10], 500);
+  assert.equal(rules.milestones[10], 300);
   assert.equal(awardRules('nothing here'), null);
 });
 
 test('the day\'s first scoring game: exactly the first-game bonus and the new streak length\'s milestone', () => {
-  assert.deepEqual(receiptProblems(r(37, 100, 0), me(3, 2), me(4, 3), rules), []);
-  assert.deepEqual(receiptProblems(r(37, 100, 500), me(9, 9), me(10, 10), rules), []);
-  assert.deepEqual(parts(receiptProblems(r(37, 0, 0), me(3, 2), me(4, 3), rules)), ['first_game_bonus']); // bonus never paid
+  assert.deepEqual(receiptProblems(r(37, 100, 0), me(3, 3), me(4, 4), rules), []);
+  assert.deepEqual(receiptProblems(r(37, 100, 300), me(9, 9), me(10, 10), rules), []);
+  assert.deepEqual(parts(receiptProblems(r(37, 0, 0), me(3, 3), me(4, 4), rules)), ['first_game_bonus']); // bonus never paid
   assert.deepEqual(parts(receiptProblems(r(37, 100, 0), me(9, 9), me(10, 10), rules)), ['streak_bonus']); // milestone missed
-  assert.deepEqual(parts(receiptProblems(r(37, 100, 500), me(3, 2), me(4, 3), rules)), ['streak_bonus']); // milestone off day
+  assert.deepEqual(parts(receiptProblems(r(37, 100, 300), me(3, 3), me(4, 4), rules)), ['streak_bonus']); // milestone off day
 });
 
 test('a later scoring game the same day pays no bonus; nothing scored pays nothing and counts no day', () => {
@@ -38,6 +38,6 @@ test('a later scoring game the same day pays no bonus; nothing scored pays nothi
 });
 
 test('a receipt that does not add up, or a day counted twice, is named', () => {
-  assert.deepEqual(parts(receiptProblems(r(37, 100, 0, 237), me(3, 2), me(4, 3), rules)), ['awarded']);
-  assert.deepEqual(parts(receiptProblems(r(37, 100, 0), me(3, 2), me(5, 4), rules)), ['active_days']);
+  assert.deepEqual(parts(receiptProblems(r(37, 100, 0, 237), me(3, 3), me(4, 4), rules)), ['awarded']);
+  assert.deepEqual(parts(receiptProblems(r(37, 100, 0), me(3, 3), me(5, 4), rules)), ['active_days']);
 });

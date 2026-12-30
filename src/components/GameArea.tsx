@@ -674,7 +674,7 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
         // The server has already credited the account; the receipt carries its totals, the new rank
         // and progress, so applying it late (even after Play again) can't drift from the backend.
         // Its rank-up line belongs to this run's result only.
-        dispatch(applyAward(current ? data as AwardReceipt : { ...(data as AwardReceipt), rank_up: null }));
+        dispatch(applyAward(current ? data as AwardReceipt : { ...(data as AwardReceipt), rank_up: null, streak_bonus: 0 }));
       }
     } catch (err) {
       console.error("Network error:", err);

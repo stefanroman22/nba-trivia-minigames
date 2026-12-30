@@ -53,3 +53,12 @@ test("the division on the pending rank-up comes from the progress", () => {
   });
   assert.deepEqual(rankUp, { from: "Starter", to: "All-Star", division: 3 });
 });
+
+test("a streak bonus is reported once with its days, and the next one lands on the user", () => {
+  const { user: u, streakBonus } = applyReceipt(user(), {
+    awarded: 280, points: 330, rank: "Role Player", streak_bonus: 100, streak: { days: 3, best: 3, freezes: 1, next: { days: 5, bonus: 150 } },
+  });
+  assert.deepEqual(streakBonus, { days: 3, bonus: 100 });
+  assert.deepEqual(u.streak_next, { days: 5, bonus: 150 });
+  assert.equal(applyReceipt(user(), { awarded: 90, rank: "Rookie", streak_bonus: 0, streak: { days: 4, best: 4, freezes: 1 } }).streakBonus, null);
+});
