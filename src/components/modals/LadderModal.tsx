@@ -64,7 +64,7 @@ function Ladder({ data, onClose, onSignUp }: { data: LadderData; onClose: () => 
   return (
     <div className="ld">
       {/* You / guest hero */}
-      <section className={`ld-hero${you ? " ld-hero-you" : ""}`} style={{ "--rank-color": (you && RANK_COLORS[you.rank]) || "var(--brand)" } as CSSProperties}>
+      <section className={`ld-hero${you ? "" : " ld-hero-guest"}`} style={{ "--rank-color": (you && RANK_COLORS[you.rank]) || "var(--brand)" } as CSSProperties}>
         <span className="ld-badge" aria-hidden="true">★</span>
         {you ? (
           <div className="ld-hero-text">
@@ -75,18 +75,13 @@ function Ladder({ data, onClose, onSignUp }: { data: LadderData; onClose: () => 
           </div>
         ) : (
           <div className="ld-hero-text">
-            <span className="ld-eyebrow">Playing as guest</span>
-            <h3 className="font-display ld-headline">Claim your rank</h3>
+            <h3 className="font-display ld-headline">Save your points</h3>
             <p className="ld-sub">
               Sign up to see where you stand against other players.
             </p>
           </div>
         )}
-        {!you && (
-          <div className="ld-hero-actions">
-            <Button size="sm" onClick={onSignUp}>Log in / Sign up</Button>
-          </div>
-        )}
+        {!you && <Button size="sm" onClick={onSignUp}>Log in / Sign up</Button>}
       </section>
 
       <div className="ld-cols">
