@@ -7,7 +7,7 @@ The release checks are code. They do not know by themselves that a page was adde
 |---|---|---|
 | **The comparison** (`scripts/check-coverage/run.mjs`) | every release, in the lane "Small tests, and whether the checks match the app" | reads what the app has now and stops the release when a part has no check and no written gap |
 | **The small tests** (`scripts/check-parallel/small.mjs`) | the same lane | every `scripts/test-*.mjs`, the game server's tests and Django's. Found by looking: a new one joins by itself |
-| **The skill `checks-sync`** (Claude) | at night, or on request | reads what changed on `dev`, writes and removes checks, opens a pull request. Never merges |
+| **The skill `checks-sync`** (Claude) | at night, or on request | reads what changed on `dev`, writes and removes checks, and merges that into `dev` by itself when the guard agrees |
 
 No AI changes a check during a release: a release that writes its own exam passes it.
 
@@ -42,9 +42,19 @@ more; the night job reads the changes for those. And it proves that a check exis
 
 **`stopRelease`** is the one setting: `true` stops the release, `false` turns all of it into a warning in the summary. The small tests always count.
 
+## Without approval
+
+The owner cannot judge test code, so nobody asks him (his decision, 2026-12-30). `scripts/check-coverage/guard.mjs` decides instead. It refuses an
+update that touches anything but checks, removes a check of something the app still has, makes one easier (fewer assertions, a skip), writes
+an exception instead of a check, or changes `stopRelease`. Next to it: the checks ran and passed, a second reader looked, and CI is green.
+
+It counts assertions, it does not understand them: a check rewritten with as many but weaker assertions gets past it. That is the second
+reader's job, and the risk that is left. A merge into `dev` never releases anything.
+
 ## By hand
 
 ```
 npm run check:coverage -- --base origin/main
 node scripts/check-parallel/run.mjs lane small
+node scripts/check-coverage/guard.mjs
 ```

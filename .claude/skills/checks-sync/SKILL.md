@@ -1,6 +1,6 @@
 ---
 name: checks-sync
-description: Bring the release checks in step with the app - write checks for what is new on dev, take out checks of what was removed, update scripts/check-coverage/map.json - and propose it as one pull request into dev, never merged. Use for the nightly run, when a release stopped because something new has no check (SRC-COVERAGE), or when Stefan asks "are the checks up to date?".
+description: Bring the release checks in step with the app - write checks for what is new on dev, take out checks of what was removed, update scripts/check-coverage/map.json - and merge it into dev without the owner once the guard, a second reader and CI agree. Use for the nightly run, when a release stopped because something new has no check (SRC-COVERAGE), or when Stefan asks "are the checks up to date?".
 ---
 
 # Checks in step with the app
@@ -43,14 +43,30 @@ The comparison only sees new parts the code lists. A feature inside an existing 
 
 ## 4. Never
 
-- Never change the app (`src/`, `backend/` and `multiplayer_server/src/` outside tests). A check that fails on `dev` may be a real bug: say so in the pull request.
+- Never change the app (`src/`, `backend/` and `multiplayer_server/src/` outside tests).
 - Never loosen, skip or remove a check because it fails. Remove only when the feature is gone from the code, and say why.
-- Never write a `gap` to get past a check you could write. A gap says what is not checked and what it waits for.
-- Never touch `stopRelease`, start `dev-ci.yml`, or merge.
+- Never write a `gap` instead of a check you could write. A gap says what is not checked and what it waits for.
+- Never touch `stopRelease`, the lanes, the detectors or the guard, and never start `dev-ci.yml`.
 - The repository is public: no keys, no addresses of people.
 
-## 5. Hand over
+**A new check that fails on `dev`** is read twice: wrong check → fix it; the app does something wrong → leave that check out of the update and report the bug (step 6).
 
-Set `reviewed` in the map to the `origin/dev` commit you read and today's date. One branch `checks-sync/<date>`, one pull request into
-`dev`. Its text, in plain words for someone who does not read code: which features got a check, which checks went and why, what is still
-not checked, what failed and may be a bug. Merging waits for Stefan.
+## 5. Merge it yourself
+
+The owner does not read code and gave this standing approval (2026-12-30): "No human approval needed". It covers an update of the checks
+into `dev` that passes ALL of these, and nothing else:
+
+1. Set `reviewed` in the map to the `origin/dev` commit you read and today's date. Commit on `checks-sync/<date>`, with `origin/dev` merged in.
+2. Every new or changed check ran and passed, on a phone and a computer size. A check that cannot run here (a blocked host) stays out.
+3. `node scripts/check-coverage/guard.mjs` says "May be merged". It refuses app code, easier or removed checks, and exceptions written instead of a check.
+4. A second reader: one fresh `code-reviewer` agent with only the diff and the question "does each check prove what its title says, and does
+   anything here make a check easier?". A real finding is fixed, then 2 to 4 again.
+5. Push, open the pull request into `dev`, CI is green on its head.
+6. No release is running: no `dev-ci.yml` run started by hand that is queued or in progress. One is → wait for it, then `origin/dev` again.
+
+Then merge it. **Guard or reader still says no after two tries: do not merge and do not argue with it.** Take that part out, merge the rest, and report the part.
+
+## 6. What the owner hears
+
+Nothing on a normal night. An inbox item (`node scripts/notify.mjs needs-you <file>`, docs/team/BOARD.md) only for: a bug in the app a new
+check found (what a player sees, in plain words), or a part that stayed without a check for a second night. Never a question about code.

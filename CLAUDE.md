@@ -126,6 +126,10 @@ this: they still need the owner's promote.
 `game-points` skill. The texts are computed from it, `npm run points:sync` rewrites the other copies (a hook runs it after every
 edit there), and `npm run check:game-points` (part of lint, so CI too) fails when one place still disagrees.
 
+**Exception — updates of the checks (owner, 2026-12-30).** The `checks-sync` skill merges its own pull request into `dev` without asking:
+only checks, their catalogue and `scripts/check-coverage/map.json`, and only when `scripts/check-coverage/guard.mjs`, a second
+reader and CI agree. Never the app, never `main`.
+
 **Exception — checker findings (owner, 2026-10-15).** Checker findings (ui-check, later
 logic-check) are the standing exception: `ui-fix` and pipeline cards with `Target = main` ship to
 `main` via the hotfix flow (branch from main, into main — `ui-fix` by a merged PR, the pipeline by

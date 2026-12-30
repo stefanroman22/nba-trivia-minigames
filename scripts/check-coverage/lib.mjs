@@ -29,7 +29,7 @@ export const eventsOf = (relayTexts) => some('game server events', relayTexts.fl
 export const adminTabsOf = (src) => some('admin tabs', all(/["'`]([\w-]+)["'`]/g, /const ADMIN_TABS = \[([^\]]*)\]/.exec(src)?.[1] ?? '')).map((t) => `admin:${t}`);
 export const gamesOf = (games) => some('games', games.map((g) => `game:${g.id}`));
 
-const matches = (pattern, id) => new RegExp(`^${grepFor(pattern)}$`).test(`[${id}]`);
+export const matches = (pattern, id) => new RegExp(`^${grepFor(pattern)}$`).test(`[${id}]`);
 /** Ids of a CHECKS.md: the backticked first cell of each row. Self-tests and stand-in rows are not checks of the app. */
 export const checkIds = (md) => uniq(all(/^\|\s*`([^`]+)`\s*\|/gm, md)).filter((id) => /^(G|AC|GM|MP|LC)-/.test(id) && !/^LC-(ST|UPG)-|-adapter$/.test(id));
 
