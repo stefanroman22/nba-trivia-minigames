@@ -6,7 +6,7 @@ import { realUserAgent } from '../../lib/game-driver.mjs';
 import { gameById } from '../../lib/guest.mjs';
 import { adapterFor } from '../../games/index.mjs';
 import {
-  STAGE_BOX, both, checkResults, finishBoth, layoutBoth, motionBoth, openPair, releasePair, shotBoth, shownName, startMatch, waitNotice, waitState,
+  STAGE_BOX, both, checkResults, finishBoth, layoutBoth, motionBoth, openMore, openPair, releasePair, shotBoth, shownName, startMatch, waitNotice, waitState,
 } from '../../lib/mp.mjs';
 import { playBoth } from '../../lib/mp-play.mjs';
 
@@ -124,6 +124,7 @@ test('[MP-PROP-02] change-game proposal from the results: the picker (1v1 notes 
   const target = gameById('name-logo');
   await toResults(pair);
 
+  await openMore(host);
   await L(host.page, 'multiplayer.resultsChangeGame').click({ timeout: 10_000 });
   await expect(L(host.page, 'multiplayer.pickerGrid')).toBeVisible();
   await host.page.waitForTimeout(400);
