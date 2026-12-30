@@ -242,14 +242,11 @@
 .scorepanel-actions > .om-actions, .om-result-actions > .om-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; max-width: 300px; }
 .scorepanel-actions > .om-actions > .om-btn, .om-result-actions > .om-actions > .om-btn { padding: 0 6px; white-space: nowrap; }
 .scorepanel-actions > .om-actions > .om-btn:only-child { justify-self: center; width: 145px; }
-/* A phone held sideways has the width for one line of solo end buttons, not the height for two: score, board and buttons
-   share the screen. */
-@media (max-height: 480px) and (min-width: 560px) {
-  .scorepanel-actions { flex-flow: row wrap; justify-content: center; gap: 8px; }
-  .scorepanel-actions > .scorepanel-note { flex: 0 0 100%; }
-  .scorepanel-actions > .om-actions { width: 226px; gap: 8px; }
-  .scorepanel-actions > .om-pills { column-gap: 6px; }
-  .scorepanel-actions > .om-pills > .om-pill { padding: 0 9px; }
+/* A phone held sideways: the same two rows, main buttons over small ones, only closer together (Stefan, 2026-12-30:
+   never all of them on one line). The height comes from the board above. */
+@media (max-height: 480px) {
+  .scorepanel-actions { gap: 8px; }
+  .scorepanel-actions > .om-actions > .om-btn { height: 38px; }
 }
 .om-btn {
   height: 42px;
@@ -569,4 +566,9 @@
   .om-btn::after { inset: -2px -1px; }        /* 42 -> 44 */
   .om-pill::after { inset: -7px -1px; }       /* 32 -> 44: 6px above and below, half the 12px row gap */
   .om-notice-x::after { inset: -15.5px; }     /* 13 -> 44 */
+}
+/* Sideways the two rows of a solo end stand 8px apart: 38 and 32 -> 44, meeting in that gap. */
+@media (pointer: coarse) and (max-height: 480px) {
+  .scorepanel-actions .om-btn::after { inset: -3px -1px; }
+  .scorepanel-actions .om-pill::after { inset: -5px -1px -7px; }
 }
