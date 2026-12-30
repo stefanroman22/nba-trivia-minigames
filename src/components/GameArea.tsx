@@ -1117,7 +1117,7 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
             {embedded ? (
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div key={mpActive ? "room" : "all"} className="stage-side" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
-                  {mpActive ? roomChip : <Button size="sm" variant="secondary" href="/all-games">See all games</Button>}
+                  {mpActive && roomChip}
                 </motion.div>
               </AnimatePresence>
             ) : roomChip}
