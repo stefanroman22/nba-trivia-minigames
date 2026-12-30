@@ -526,6 +526,8 @@ export type OnlineSelf = PlayerInfo & { id: string; username: string };
 interface MultiplayerContextValue {
   mp: MpState;
   self: OnlineSelf | null;
+  /** The match's game while its page is still being opened from another one (MatchVeil), else null. */
+  movingTo: Game | null;
   /** The name a visitor without an account types ("" = they play under `fallback`); null when signed in. */
   guest: { name: string; fallback: string } | null;
   /** Keep a typed name; in a lobby or on a result everyone in the room sees it at once. Resolves to why it was refused, or null. */
@@ -1230,17 +1232,20 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   //      returns to the game. ----
   const roomPageRef = useRef<{ room: string; path: string } | null>(null);
   const askingLeaveRef = useRef(false);
+  // The game whose match is starting on another page: MatchVeil covers the way there.
+  const [movingTo, setMovingTo] = useState<Game | null>(null);
   useEffect(() => {
-    if (mp.phase === "idle" || !mp.game?.urlPath) { roomPageRef.current = null; return; }
+    if (mp.phase === "idle" || !mp.game?.urlPath) { roomPageRef.current = null; setMovingTo(null); return; }
     if (askingLeaveRef.current) return; // the leave question is open: its answer decides
     const target = mp.game.urlPath;
     const room = `${mp.code ?? ""}|${target}`;
     const prev = roomPageRef.current;
     roomPageRef.current = { room, path: pathname };
-    if (pathname === target) return;
+    if (pathname === target) { setMovingTo(null); return; }
     // Same room, same game, and the player was on its page a moment ago: they left it themselves.
     const leftByPlayer = prev !== null && prev.room === room && prev.path === target;
     if (!leftByPlayer) {
+      setMovingTo(mp.phase === "searching" || mp.phase === "lobby" ? null : mp.game);
       navigate(target, { state: { id: mp.game.id } });
       return;
     }
@@ -1269,11 +1274,11 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
 
   const canSeries = features.includes("series");
   const value = useMemo<MultiplayerContextValue>(() => ({
-    mp, self, guest, setGuestName, guestNameProblem, guestRefused, findAnyMatch, findSeries, challenges, sendChallenge, cancelChallenge, answerChallenge, clearChallengeNote, friendsOnline, canSeries, proposeRandom, setLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame,
+    mp, self, movingTo, guest, setGuestName, guestNameProblem, guestRefused, findAnyMatch, findSeries, challenges, sendChallenge, cancelChallenge, answerChallenge, clearChallengeNote, friendsOnline, canSeries, proposeRandom, setLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame,
     setRoomSize, startRoom, stopMatch, restartRoom,
     resetFriendJoinError, submitScore, sendTurnAction, proposeAgain, proposeSwitch,
     respondProposal, cancelProposal, leaveMatch, reportProgress, clearNotice,
-  }), [mp, self, guest, setGuestName, guestNameProblem, guestRefused, findAnyMatch, findSeries, challenges, sendChallenge, cancelChallenge, answerChallenge, clearChallengeNote, friendsOnline, canSeries, proposeRandom, setLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame, setRoomSize, startRoom, stopMatch, restartRoom, resetFriendJoinError, submitScore, sendTurnAction, proposeAgain, proposeSwitch, respondProposal, cancelProposal, leaveMatch, reportProgress, clearNotice]);
+  }), [mp, self, movingTo, guest, setGuestName, guestNameProblem, guestRefused, findAnyMatch, findSeries, challenges, sendChallenge, cancelChallenge, answerChallenge, clearChallengeNote, friendsOnline, canSeries, proposeRandom, setLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame, setRoomSize, startRoom, stopMatch, restartRoom, resetFriendJoinError, submitScore, sendTurnAction, proposeAgain, proposeSwitch, respondProposal, cancelProposal, leaveMatch, reportProgress, clearNotice]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

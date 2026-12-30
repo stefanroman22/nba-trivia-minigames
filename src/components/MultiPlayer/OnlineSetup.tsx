@@ -54,7 +54,7 @@ export default function OnlineSetup() {
   const notice = mp.phase === "idle" && mp.notice && mp.notice.kind !== "points" && mp.notice.text !== guestNameProblem ? mp.notice.text : null;
   const online = mp.phase !== "idle" && mp.phase !== "lobby";
 
-  const tabs = { kind: "radio", className: "idle-diff", itemClassName: "idle-diff-item", thumbRadius: 8 } as const;
+  const radio = { kind: "radio", itemClassName: "on-tab", thumbRadius: 999 } as const;
   return (
     <section className="stage-col">
       <div className="stage-title"><h1 className="font-display on-title">Play online</h1></div>
@@ -65,13 +65,9 @@ export default function OnlineSetup() {
           </ErrorBoundary>
         ) : (
           <div className="on-setup" onPointerEnter={() => { OnlineMatch.preload().catch(() => undefined); }}>
-            <div className="mo-field">
-              <span className="mo-lbl">Opponent</span>
-              <SegmentedTabs {...tabs} options={WHO} value={who} onChange={setWho} aria-label="Opponent" />
-            </div>
-            <div className="mo-field">
-              <span className="mo-lbl">Game</span>
-              <SegmentedTabs {...tabs} options={WHAT} value={what} onChange={setWhat} aria-label="Game" />
+            <div className="on-switches">
+              <SegmentedTabs {...radio} className="on-tabs on-tabs--main" options={WHO} value={who} onChange={setWho} aria-label="Opponent" />
+              <SegmentedTabs {...radio} className="on-tabs" options={WHAT} value={what} onChange={setWhat} aria-label="Game" />
             </div>
             <AutoHeight>
               <AnimatePresence mode="wait" initial={false}>
@@ -86,8 +82,8 @@ export default function OnlineSetup() {
                   )}
                   {what === "series" && (
                     <div className="on-series">
-                      <SegmentedTabs {...tabs} options={LENGTHS} value={length} onChange={setLength} aria-label="How many games" />
-                      <SegmentedTabs {...tabs} options={SERIES_LEVELS} value={level} onChange={setLevel} aria-label="Level" />
+                      <SegmentedTabs {...radio} className="on-tabs on-tabs--sub" options={LENGTHS} value={length} onChange={setLength} aria-label="How many games" />
+                      <SegmentedTabs {...radio} className="on-tabs on-tabs--sub" options={SERIES_LEVELS} value={level} onChange={setLevel} aria-label="Level" />
                     </div>
                   )}
                 </motion.div>
@@ -116,7 +112,7 @@ export default function OnlineSetup() {
                         </>
                       )}
                       <div className="on-room">
-                        <p className="on-note">Friend not online? Open a private room and send the link. Rooms pay no points and have no series.</p>
+                        <p className="on-note">Friend offline? Send a room link. Rooms pay no points.</p>
                         <Button size="sm" variant="secondary" disabled={mp.friendPending !== null} onClick={sendRoom}>
                           <SwapText reserveWidth={["Open a room", "Opening…"]}>{mp.friendPending ? "Opening…" : "Open a room"}</SwapText>
                         </Button>

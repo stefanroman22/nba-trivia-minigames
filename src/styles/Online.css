@@ -1,13 +1,30 @@
 /* ===== The Online page: who you play and what, in a game's stage ===== */
 .on-page .stage-col { width: 100%; max-width: 640px; margin-inline: auto; }
 .on-title { font-size: clamp(19px, 2.6vw, 26px); }
-.on-setup { display: flex; flex-direction: column; gap: 18px; width: min(440px, 100%); }
-.on-setup .idle-diff { width: 100%; }
-.on-setup .idle-diff-item { padding-inline: 4px; }
+.on-setup { display: flex; flex-direction: column; gap: 16px; width: min(400px, 100%); }
+/* Three weights of switch, all as wide as their words and centered: who you play (filled), which game (outlined
+   pick), and a series' settings (words only). */
+.on-switches { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.on-tabs { --seg-thumb-bg: var(--surface3); display: flex; justify-content: center; max-width: 100%; }
+.on-tab {
+  height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--muted);
+  font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: color 0.3s ease;
+}
+.on-tab.is-active { color: var(--text); }
+@media (hover: hover) { .on-tab:hover:not(.is-active) { color: var(--text); } }
+.on-tab:active { color: var(--text); }
+.on-tabs--main { --seg-thumb-bg: var(--brand-deep); padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface2); }
+.on-tabs--main .on-tab { height: 36px; padding: 0 18px; font-size: 14px; }
+.on-tabs--main .on-tab.is-active { color: #fff; }
+.on-tabs--sub { --seg-thumb-bg: transparent; }
+.on-tabs--sub .on-tab { padding: 0 12px; }
+.on-tabs--sub .on-tab.is-active { color: var(--brand); }
+/* Small to look at, 44px to touch. */
+@media (pointer: coarse) { .on-tab::after { content: ""; position: absolute; inset: -5px 0; } }
 .on-note { margin: 0; font-size: 14px; line-height: 1.5; text-align: center; color: var(--muted); text-wrap: balance; }
 .on-problem { padding-top: 14px; color: var(--text); }
-.on-series { display: flex; flex-direction: column; gap: 10px; }
-.on-go { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.on-series { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.on-go { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 
 .on-game {
   display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 14px 8px 8px;
@@ -16,14 +33,25 @@
 }
 @media (hover: hover) { .on-game:hover { border-color: var(--brand); } }
 .on-game:active { border-color: var(--brand); }
-.on-game-thumb { flex: none; width: 72px; aspect-ratio: 16 / 10; border-radius: 8px; background-size: cover; background-position: center; }
+.on-game-thumb { flex: none; width: 58px; aspect-ratio: 16 / 10; border-radius: 8px; background-size: cover; background-position: center; }
 .on-game-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; line-height: 1.25; }
 .on-game-change { flex: none; font-size: 13px; font-weight: 600; color: var(--brand); }
 
-.on-friends { display: flex; flex-direction: column; gap: 6px; width: 100%; max-height: 320px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
-.on-friend { display: flex; flex: none; align-items: center; gap: 11px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface2); }
+.on-pick { display: flex; flex-direction: column; gap: 8px; }
+.on-search { position: relative; color: var(--muted); }
+.on-search svg { position: absolute; z-index: 1; top: 50%; left: 13px; transform: translateY(-50%); pointer-events: none; }
+.on-search .field { height: 44px; }
+.on-friends { --on-row: 52px; position: relative; display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+/* Three rows and the top of the fourth, which says there is more. */
+.on-friends.is-many { height: calc(var(--on-row) * 3.45); overflow-y: auto; scrollbar-width: thin; }
+.on-friend { display: flex; flex: none; align-items: center; gap: 10px; height: var(--on-row); padding-right: 4px; border-bottom: 1px solid var(--line); }
+.on-friend:last-child { border-bottom-color: transparent; }
+.on-friend .btn-sm { height: 34px; }
+.on-nobody { padding-top: 18px; }
 .on-friend-who { display: flex; flex: 1; flex-direction: column; min-width: 0; line-height: 1.3; }
-.on-friend-name { font-size: 14px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.on-friend-name { font-size: 14px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .on-friend-state { font-size: 12px; font-weight: 600; color: var(--muted); }
 .on-friend-state.is-on { color: var(--good); }
-.on-room { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; padding-top: 16px; border-top: 1px solid var(--line); }
+.on-room { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding-top: 14px; border-top: 1px solid var(--line); }
+.on-room .on-note { font-size: 13px; text-align: left; }
+.on-room .btn { flex: none; }

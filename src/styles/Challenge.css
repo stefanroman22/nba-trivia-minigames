@@ -15,4 +15,6 @@
 .ch-card .btn-sm { min-height: 44px; }
 .ch-card .sb-bar { position: absolute; left: 0; bottom: 0; width: 100%; margin: 0; border-radius: 0; }
 .ch-close { display: grid; flex: none; place-items: center; width: 44px; height: 44px; margin: -10px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+/* The loading screen on the way to a match (MatchVeil): over the page, its windows and menu, under a notice. */
+.mv { position: fixed; z-index: 85; inset: 0; display: grid; place-items: center; padding: 24px; background: var(--bg); text-align: center; }
 @media (max-height: 480px) { .ch-host { top: 8px; } }

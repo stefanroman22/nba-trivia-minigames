@@ -581,6 +581,8 @@ the match is over (`src/constants/messages.ts`).
 - Signed-in pages hold a socket everywhere. Outside `seatWanted()` they identify with `watch: true`: they hear challenges
   (`pagesOf(uid)`) but never replace the active page. Accepting identifies in full first.
 - A hidden page that only listens disconnects after a minute. An open challenge is sent again to whoever comes back.
+- A match that starts on another page than its game's goes there behind one loading screen (`MatchVeil`, driven by `movingTo`):
+  at least 0.9 s, gone when the new page has faded in, and after 8 s whatever happens.
 - A game server without the `challenge` feature gets no listening pages, and says it is being updated when asked.
 
 ---
