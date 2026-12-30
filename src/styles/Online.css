@@ -2,28 +2,31 @@
 .on-page .stage-col { width: 100%; max-width: 640px; margin-inline: auto; }
 .on-title { font-size: clamp(19px, 2.6vw, 26px); }
 .on-setup { display: flex; flex-direction: column; gap: 16px; width: min(400px, 100%); }
-/* Three weights of switch, all as wide as their words and centered: who you play (filled), which game (outlined
-   pick), and a series' settings (words only). */
-.on-switches { display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.on-tabs { --seg-thumb-bg: var(--surface3); display: flex; justify-content: center; max-width: 100%; }
+/* Every choice is a boxed switch with a sliding pill, as wide as its words and centered. Three weights: who you play
+   (orange), which game (light pill), and a series' settings (the same, smaller). */
+.on-switches { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.on-tabs {
+  --seg-thumb-bg: rgba(255, 255, 255, 0.15); display: flex; justify-content: center; max-width: 100%; padding: 3px;
+  border: 1px solid var(--line2); border-radius: 999px; background: var(--surface2);
+}
 .on-tab {
-  height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--muted);
+  height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--muted);
   font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: color 0.3s ease;
 }
 .on-tab.is-active { color: var(--text); }
 @media (hover: hover) { .on-tab:hover:not(.is-active) { color: var(--text); } }
 .on-tab:active { color: var(--text); }
-.on-tabs--main { --seg-thumb-bg: var(--brand-deep); padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface2); }
-.on-tabs--main .on-tab { height: 36px; padding: 0 18px; font-size: 14px; }
+.on-tabs--main { --seg-thumb-bg: var(--brand-deep); }
+.on-tabs--main .on-tab { height: 36px; padding: 0 20px; font-size: 14px; }
 .on-tabs--main .on-tab.is-active { color: #fff; }
-.on-tabs--sub { --seg-thumb-bg: transparent; }
-.on-tabs--sub .on-tab { padding: 0 12px; }
-.on-tabs--sub .on-tab.is-active { color: var(--brand); }
+.on-tabs--sub { background: none; }
+.on-tabs--sub .on-tab { height: 28px; padding: 0 12px; font-size: 12.5px; }
 /* Small to look at, 44px to touch. */
-@media (pointer: coarse) { .on-tab::after { content: ""; position: absolute; inset: -5px 0; } }
+@media (pointer: coarse) { .on-tab::after { content: ""; position: absolute; inset: -6px 0; }
+  .on-tabs--sub .on-tab::after { inset: -8px 0; } }
 .on-note { margin: 0; font-size: 14px; line-height: 1.5; text-align: center; color: var(--muted); text-wrap: balance; }
 .on-problem { padding-top: 14px; color: var(--text); }
-.on-series { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.on-series { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .on-go { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 
 .on-game {
