@@ -7,8 +7,8 @@ import SwapText from "../motion/SwapText";
 import { useReducedMotionSafe } from "../../hooks/useReducedMotionSafe";
 import { fadeIn, reducedFade } from "../../motion/variants";
 import { Dialog, MarkIcon, PlatformIcon } from "./SocialBits";
-import { MARK_LABEL, PLATFORM_LABEL, markOf, type Mark, type Platform, type SocialPost } from "./socialApi";
-import { addMonths, fmtDay, fmtMonth, monthGrid, toWall } from "./socialCore";
+import { MARK_LABEL, PLATFORM_LABEL, type Mark, type Platform, type SocialPost } from "./socialApi";
+import { addMonths, fmtDay, fmtMonth, markOf, monthGrid, toWall } from "./socialCore";
 
 type Item = { key: number; postId: number; platform: Platform; title: string; mark: Mark; at: number; day: string; time: string };
 type Open = (postId: number, platform: Platform) => void;

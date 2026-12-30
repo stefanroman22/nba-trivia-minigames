@@ -181,6 +181,7 @@
 
 /* Sideways phones: the secret card stands beside the list, so both are on screen with the answer row. */
 @media (max-height: 480px) and (min-width: 560px) {
+  .gf:has(.cx-list.is-short) { --cx-next: 0px; } /* the end buttons share one line here (Multiplayer.css) */
   .gf-board:has(.cx-list) { flex-direction: row; align-items: stretch; }
   .gf-board > .cx-reveal { display: flex; flex-direction: column; justify-content: center; gap: 2px; flex: 0 0 34%; width: auto; padding-block: 2px; text-align: center; }
   .gf-board > .cx-list { flex: 1 1 0; width: auto; min-width: 0; height: 126px; }

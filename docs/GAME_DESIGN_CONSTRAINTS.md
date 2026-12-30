@@ -651,7 +651,8 @@ puts its result at the top renders `ScoreLine` in `Status` and `ScoreActions` in
 
 **The buttons are the same after every solo game** (owner, 2026-12-30): two big ones, Play again and Change game
 (`.om-actions`), and under them a row of small ones (`.om-pills`): Share, Play series, Close game. Both rows
-fit on one line from 320 px up. `ScoreActions` draws them; what differs comes from `RunEndContext`, and a game passes nothing for it:
+fit on one line from 320 px up. They stay two rows at every size, a phone held sideways included: never all five on one line, which
+puts main and small buttons at one level (owner, 2026-12-30). Too little height? The board above gets lower. `ScoreActions` draws them; what differs comes from `RunEndContext`, and a game passes nothing for it:
 - the random page: Random again instead of Play again;
 - a daily game (Wordle, LeContexto): Next game, which starts one game without a daily limit (`NEXT_GAME_ID` in
   `src/utils/nextGame.ts`) on its own page. Never another round of the same daily. The second row stays inside the height the frame

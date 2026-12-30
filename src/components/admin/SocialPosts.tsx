@@ -5,11 +5,11 @@ import SegmentedTabs from "../motion/SegmentedTabs";
 import SwapText from "../motion/SwapText";
 import { hasUnsaved, type SocialDraft } from "../../hooks/useSocialDrafts";
 import type { UploadState } from "./SocialTab";
-import { ErrorLine, PlatformMark, Reveal } from "./SocialBits";
+import { ErrorLine, MarkIcon, Reveal } from "./SocialBits";
 import {
-  ACCEPT, KIND_LABEL, PLATFORM_LABEL, createPost, fileProblem, markOf, messageOf, type SocialKind, type SocialPost,
+  ACCEPT, KIND_LABEL, PLATFORM_LABEL, createPost, fileProblem, messageOf, type Account, type SocialKind, type SocialPost,
 } from "./socialApi";
-import { fmtMoment } from "./socialCore";
+import { stateLines } from "./socialCore";
 
 export function BackButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
@@ -31,26 +31,9 @@ export function KindLine({ post }: { post: SocialPost }) {
 /* ------------------------------------------------------------------ */
 /*  The list                                                           */
 /* ------------------------------------------------------------------ */
-/** The states in words: what is late first, then the next moment, then what is online. */
-function summary(post: SocialPost, now: number): { attention: string; rest: string } {
-  const marks = post.variants.map((v) => markOf(v, now));
-  const count = (m: string) => marks.filter((x) => x === m).length;
-  const next = post.variants.filter((v, i) => (marks[i] === "planned" || marks[i] === "scheduled") && v.planned_at)
-    .map((v) => v.planned_at as string).sort((a, b) => Date.parse(a) - Date.parse(b))[0];
-  const join = (parts: (string | false | undefined)[]) => parts.filter(Boolean).join(". ");
-  const attention = join([
-    count("late") > 0 && `${count("late")} not posted yet`,
-    count("failed") > 0 && `${count("failed")} failed`,
-  ]);
-  const rest = join([
-    next && `Next: ${fmtMoment(next, now)}`,
-    count("posted") > 0 && `${count("posted")} posted`,
-  ]);
-  return { attention, rest: rest || (attention ? "" : "Not planned") };
-}
-
-export function PostList({ posts, now, drafts, uploads, onOpen, onNew }: {
+export function PostList({ posts, connected, now, drafts, uploads, onOpen, onNew }: {
   posts: SocialPost[];
+  connected: Account[];
   now: number;
   drafts: Record<number, SocialDraft>;
   uploads: Record<number, UploadState>;
@@ -68,7 +51,6 @@ export function PostList({ posts, now, drafts, uploads, onOpen, onNew }: {
       ) : (
         <ul className="so-list">
           {posts.map((p) => {
-            const s = summary(p, now);
             const picture = p.poster_url ?? (p.kind === "image" ? p.media_url : null);
             const up = uploads[p.id];
             const missing = p.kind !== "text" && !p.has_media;
@@ -81,17 +63,16 @@ export function PostList({ posts, now, drafts, uploads, onOpen, onNew }: {
                   <span className="so-card-text">
                     <span className="so-card-name">{p.title}</span>
                     <span className="so-card-meta"><KindLine post={p} /></span>
-                    {s.attention && <span className="so-card-late">{s.attention}</span>}
-                    {s.rest && <span className="so-card-sum">{s.rest}</span>}
+                    {stateLines(p, connected, now).map((l) => (
+                      <span key={l.text} className={`so-card-line is-${l.mark}`}>
+                        <MarkIcon mark={l.mark} size={15} />
+                        <span>{l.text}{l.platforms.length > 0 && `: ${l.platforms.map((x) => PLATFORM_LABEL[x]).join(", ")}`}</span>
+                      </span>
+                    ))}
                     {(up?.busy || missing) && (
                       <span className="so-card-flag">{up?.busy ? up.label : p.kind === "video" ? "The video is missing" : "The image is missing"}</span>
                     )}
                     {p.variants.some((v) => hasUnsaved(v, drafts[v.id])) && <span className="so-card-flag">Text not saved</span>}
-                  </span>
-                  <span className="so-marks">
-                    {p.variants.map((v) => (
-                      <PlatformMark key={v.id} platform={v.platform} name={PLATFORM_LABEL[v.platform]} mark={markOf(v, now)} />
-                    ))}
                   </span>
                 </button>
               </li>
@@ -201,7 +182,7 @@ export function NewPostForm({ storageReady, onBack, onCreated }: {
         <h2 className="font-display so-title">New post</h2>
         <div className="so-field">
           <label className="so-label" htmlFor={`${id}-name`}>Name</label>
-          <Field ref={nameRef} id={`${id}-name`} name="title" maxLength={120} autoComplete="off" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <Field ref={nameRef} id={`${id}-name`} name="title" maxLength={120} autoComplete="off" value={title} onChange={(e) => { setTitle(e.target.value); setError(null); }} />
           <span className="so-help">Only you see this name.</span>
         </div>
         <div className="so-field">

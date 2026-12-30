@@ -22,6 +22,7 @@
 @media (hover: hover) { .admin-tab:hover { color: var(--text); border-color: var(--line2); background: var(--surface2); } }
 .admin-tab:active { color: var(--text); border-color: var(--line2); background: var(--surface2); }
 .admin-tab.is-active { border-color: var(--brand); color: var(--brand); background: var(--brand-soft); }
+@media (pointer: coarse) { .admin-tab { min-height: 44px; } }
 
 /* Toolbar */
 .admin-toolbar {

@@ -114,7 +114,7 @@ export function bringGameIntoView(frame: Element): () => void {
 }
 
 /**
- * A game ended in place: the whole game when it fits, else the score panel (result and buttons) with as much of the
+ * A game ended in place: the whole game when it fits, else its frame, else the score panel (result and buttons) with as much of the
  * board above it as the band takes.
  */
 export function bringEndIntoView(panel: Element): () => void {
@@ -123,6 +123,9 @@ export function bringEndIntoView(panel: Element): () => void {
     const box = panel.getBoundingClientRect();
     const game = panel.closest(".playing-wrap, .om-stage--play, .om-stage--results")?.getBoundingClientRect() ?? box;
     if (game.height <= band.bottom - band.top) return bringIntoView(game);
+    // Only "Report a problem" under it makes it too tall (a rank up on a phone held sideways): the frame alone, score to buttons.
+    const frame = panel.closest(".playing-wrap .gf")?.getBoundingClientRect();
+    if (frame && frame.height <= band.bottom - band.top) return bringIntoView(frame);
     const shown = box.top >= band.top && box.bottom <= band.bottom;
     // Shown with room to spare under the game while the board is cut above: scrolled too far, come back up.
     if (shown && (game.top >= band.top || game.bottom >= band.bottom - MARGIN)) return;

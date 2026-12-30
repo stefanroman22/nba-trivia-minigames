@@ -51,7 +51,9 @@
   .ld-hero:not(.ld-hero-guest) { grid-template-columns: 64px 1fr; }
   .ld-badge { width: 64px; height: 64px; font-size: 30px; }
   .ld-games { grid-template-columns: 1fr 1fr; }
-  .ld-chips { flex-flow: row wrap; }
+  /* Inline, so the lines balance: five chips never leave one alone on the last line. */
+  .ld-chips { display: block; margin: -3px; text-wrap: balance; }
+  .ld-chips > * { margin: 3px; vertical-align: top; }
 }
 @container ladder (min-width: 640px) {
   .ld-cols { grid-template-columns: 1.2fr 1fr; gap: 24px; }

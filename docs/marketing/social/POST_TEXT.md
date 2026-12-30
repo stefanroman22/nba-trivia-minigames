@@ -7,22 +7,22 @@ on LinkedIn (2026-12-29). Every number below is a correlation: it shows what goe
 | | TikTok | Instagram | YouTube Shorts (title) | LinkedIn |
 |---|---|---|---|---|
 | Aim for (characters, no hashtags) | up to 40 | 50 to 100 | 21 to 40 | 300 to 600 with a video or image, 600 to 900 for text alone |
-| Never over | 100 | 125 | 60 | 900 |
+| Never over | 150 | 150 | 100 (YouTube's limit) | 900 |
 | Shape | one line, a statement | one or two lines | one line | 3 to 5 short blocks with an empty line between |
 | First line | the whole message | the whole message | the whole message | up to 40 characters, starts a true story |
 | Hashtags | 3 to 5 | 3 to 5 | 0 to 2 | 0 to 3 |
-| Address | in the video; in the text only if it fits | "Link in bio", never a bare address | in the video | plain address near the end |
+| Address | in the text | in the text, plus "link in bio" because an address is not clickable | at the end of the title | plain address near the end |
 | Voice | a fan | a fan | a fan | Stefan, "I" |
 
-Write a new text for each platform. Never paste one everywhere.
+Write a new text for each platform, unless the owner wants one text everywhere, as for the launch video (2026-12-30).
 
 The other three, added 2026-12-29. Facebook and X rest on old engagement figures, Reddit on nothing measured:
 | | Facebook | X | Reddit |
 |---|---|---|---|
 | Aim for (characters, no hashtags) | up to 80 | 71 to 100 | title of 20 to 80, text up to 300 |
-| Never over | 125 | 280, hashtags included (the app's limit) | text 600, title 300 (the app's limit) |
+| Never over | 150 | 280, hashtags included (the app's limit) | text 600, title 300 (the app's limit) |
 | Hashtags | 0 to 2 | 0 to 2 | none |
-| Address | plain address in the text | leave it out, it is on the profile | in the text, and say the site is yours |
+| Address | plain address in the text | in the text | in the text, and say the site is yours |
 | Voice | a fan | a fan | Stefan, "I", asking for criticism |
 
 Reddit is posted by hand, one community at a time, after reading its rules on self-promotion: r/Basketball forbids links to your own site.
@@ -53,7 +53,11 @@ Reddit is posted by hand, one community at a time, after reading its rules on se
 4. At most one request: play, answer, or tell me. Not two.
 5. Cut every word that can go. Then read it aloud once.
 
-Never: "Thrilled to", "tag a friend", "elevate", "unleash", "seamless", "Excited to announce", "Hey guys", "Let's dive in", "game changer", "Did you know", "Not just X, but Y", "comment YES", rows of emoji, long dashes,
+What every text about the site says (owner, 2026-12-30): challenge a friend, play online, and that there are several games,
+with swishquest.com in the text on every platform.
+Never that you can play alone, and never how many games there are.
+
+Never: "Thrilled to", "tag a friend", "elevate", "unleash", "seamless", "Excited to announce", "Hey guys", "Let's dive in", "game changer", "Did you know", "Not just X, but Y", "comment YES", "play alone", rows of emoji, long dashes,
 the number of games, player counts, a real opponent promised, or anything that sounds as if the NBA is behind it.
 
 ## Check
