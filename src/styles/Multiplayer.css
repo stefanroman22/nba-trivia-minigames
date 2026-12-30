@@ -582,8 +582,8 @@
 .om-more-btn svg { transition: transform 0.3s ease; }
 .om-more-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
 /* Two rows at every width: what to play next, and under it, quieter, the rest. */
-.om-more-in { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; }
-.om-more-in .om-room { margin: 0; }
+.om-more-in { display: flex; flex-direction: column; gap: 12px; padding: 12px 0 6px; } /* 6px: the last row's touch area stays inside */
+.om-more-in .om-room { margin: 6px 0; }
 .om-pills.is-quiet > .om-pill { background: transparent; color: var(--muted); }
 @media (hover: hover) { .om-pills.is-quiet > .om-pill:hover { background: var(--brand-soft); color: var(--text); } }
 

@@ -262,7 +262,7 @@
 .gn-login { position: relative; flex: none; padding: 0; border: 0; background: none; color: var(--brand); font: inherit; font-weight: 600; cursor: pointer; }
 .gn-login:active { text-decoration: underline; }
 /* The pencil, and the name being changed: in the line above and in the guest's own seat in the lobby. */
-.gn-edit { position: relative; display: inline-flex; vertical-align: -8px; margin-block: -6px; padding: 6px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.gn-edit { position: relative; display: inline-flex; vertical-align: -2px; margin-block: -6px; padding: 6px; border: 0; background: none; color: var(--muted); cursor: pointer; }
 .gn-edit:active { color: var(--brand); }
 .fp-seat-col:has(.gn-seat) { flex: 1; }
 .gn-seat { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
