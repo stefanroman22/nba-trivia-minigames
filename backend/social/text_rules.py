@@ -80,8 +80,8 @@ def check(platform, post):
         errors.append("emoji")
     if "\u2014" in both or "\u2013" in both:
         errors.append("long dash")
-    if platform == "instagram" and "swishquest.com" in low:
-        notes.append('an address is not clickable here, "Link in bio" is')
+    if both and "swishquest.com" not in low:
+        notes.append("no swishquest.com in the text")
     count = COUNT.search(both)
     if count:
         notes.append(f'"{count.group()}": fine as an NBA fact, never our own number of games or players')
