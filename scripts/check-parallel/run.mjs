@@ -149,6 +149,8 @@ async function lane(argv) {
   const summary = `${l.title}: ${f.passed} passed, ${f.failing.length} failed, ${f.flaky.length} flaky${f.infra ? ` · ${f.infra}` : ''} · ${f.minutes} min`;
   say(summary);
   for (const t of f.failing) say(`FAILED ${t.id} at ${t.project} (${t.rules.join(', ') || 'see the log'})`);
+  // on GitHub also as a note on the job: readable where the artifacts are not
+  if (process.env.GITHUB_ACTIONS) for (const [id, ts] of Map.groupBy(f.failing, (t) => t.id)) console.log(`::error title=${id}::${[...new Set(ts.map((t) => t.project))].join(' ')} ${[...new Set(ts.flatMap((t) => t.rules))].join(' ').replace(/[%\r\n]/g, ' ')}`);
   return f.failing.length || f.infra ? 1 : 0;
 }
 
