@@ -11,7 +11,7 @@ import { BACKEND_URL, GOOGLE_CLIENT_ID } from "../configurations/backend";
 import { isInAppBrowser } from "../utils/inAppBrowser";
 import PasswordRules from "./PasswordRules";
 import { passwordRules } from "../utils/passwordRules";
-import { readGuestPoints, clearGuestPoints } from "../utils/guestPoints";
+import { readGuestPoints, clearGuestPoints, SIGNUP_BONUS } from "../utils/guestPoints";
 import { faEye, faEyeSlash } from '@fortawesome/free-solid-svg-icons';
 import { faGoogle } from '@fortawesome/free-brands-svg-icons';
 import { GoogleOAuthProvider, useGoogleLogin } from '@react-oauth/google';
@@ -773,6 +773,9 @@ function SuccessPane({ welcome, reduce, onUp, onSkip }: SuccessPaneProps) {
       <motion.p role="status" aria-live="polite" className="font-display auth-success-title" variants={reduce ? reducedFade : fadeInUp}>
         {welcome.isNew ? "Welcome" : "Welcome back"}, {welcome.name}
       </motion.p>
+      {welcome.isNew && (
+        <motion.p className="auth-success-bonus tnum" variants={reduce ? reducedFade : fadeInUp}>+{SIGNUP_BONUS} points for signing up</motion.p>
+      )}
     </motion.div>
   );
 }

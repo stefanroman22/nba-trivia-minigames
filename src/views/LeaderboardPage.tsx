@@ -6,7 +6,7 @@ import Leaderboard from "../components/Leaderboard";
 export default function LeaderboardPage() {
   return (
     <div className="app-shell">
-      <Navigation type="back" />
+      <Navigation />
       <main className="page lb-page">
         <Leaderboard />
       </main>

@@ -15,6 +15,10 @@ Pre-flight:
   before triggering step 1, and keep the output for the report.
 - **What will run.** `git fetch origin main dev && node scripts/check-parallel/run.mjs plan --scope needed --live origin/main` on a
   checkout of `dev` prints it. No check runs on a push to `dev`, so nothing is known to pass before step 1.
+- **Bring the checks up to date first, every release** (owner, 2026-12-30: automatically, before the checks run). On that checkout:
+  `node scripts/check-coverage/run.mjs changed` and `node scripts/check-coverage/run.mjs --base origin/main`. Exit 3 and nothing "not covered": go on.
+  Otherwise run the `checks-sync` skill now; it merges into `dev` by itself. Then step 1, on the new `dev`. Only checks changed, so
+  the owner's OK on what he saw still stands. A part it could not cover: tell him in one line what is not checked, and go on if the comparison lets it.
 - **Legal version dates.** If the promotion carries a new terms/privacy version (`TERMS_VERSION` in
   `backend/users/consent.py` differs from production's), on the day the production frontend is promoted reset
   the dates in `src/configurations/legal.ts`: `updated` and `UPDATED_ISO` to that day and `version` (the same value as
@@ -30,6 +34,7 @@ Pre-flight:
    itself; do not ask again. Red → `main` is not touched and the run's summary names each check. Then (owner, 2026-12-27):
    - **a check failed** → find the cause and fix it on `dev`; this release ask covers that push. Promote again: only the
      failed checks and what the fix can touch run. Never loosen or remove a check to get past it.
+   - **`SRC-COVERAGE` failed** → something new has no check: the `checks-sync` skill, not a gap written to get past it.
    - **the fix changes anything he can see** (layout, text, colour, motion; compare before and after with
      `node scripts/ui-check/look.mjs --at /<route>`; doubt = visible) → do NOT promote. Send him the before and after pictures and
      wait for his OK. Invisible fix → promote again without asking, and report it.

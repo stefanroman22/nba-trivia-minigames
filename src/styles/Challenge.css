@@ -11,8 +11,8 @@
 .ch-row { display: flex; align-items: center; gap: 12px; }
 .ch-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; margin: 0; font-size: 13px; line-height: 1.35; color: var(--muted); }
 .ch-text strong { font-size: 15px; color: var(--text); overflow-wrap: anywhere; }
-.ch-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.ch-card .btn-sm { min-height: 44px; }
+.ch-actions { display: flex; justify-content: center; gap: 10px; }
+.ch-card .btn-sm { flex: none; padding: 0 22px; border-radius: 999px; }
 .ch-card .sb-bar { position: absolute; left: 0; bottom: 0; width: 100%; margin: 0; border-radius: 0; }
 .ch-close { display: grid; flex: none; place-items: center; width: 44px; height: 44px; margin: -10px; border: 0; background: none; color: var(--muted); cursor: pointer; }
 /* The loading screen on the way to a match (MatchVeil): over the page, its windows and menu, under a notice. */

@@ -30,9 +30,10 @@ const gameOf = (id) => byId.get(id) ?? null;
 const hasLevels = (id) => Boolean(byId.get(id)?.levels);
 const cleanLevel = (v) => (LEVELS.includes(v) ? v : null);
 
-/** A random online game. `avoid`: ids not to draw while anything else is left; `newcomer`: someone's first match. */
-function randomGame({ avoid = [], newcomer = false } = {}, rand = Math.random) {
-  const start = newcomer ? ONLINE_GAMES.filter((g) => !g.solve) : ONLINE_GAMES;
+/** A random online game. `avoid`: ids not to draw while anything else is left; `newcomer`: someone's first match;
+ *  `from`: the games to draw from, when not all of them fit. */
+function randomGame({ avoid = [], newcomer = false, from: pool = ONLINE_GAMES } = {}, rand = Math.random) {
+  const start = newcomer ? pool.filter((g) => !g.solve) : pool;
   const fresh = start.filter((g) => !avoid.includes(g.id));
   const from = fresh.length ? fresh : start;
   return from[Math.floor(rand() * from.length)];

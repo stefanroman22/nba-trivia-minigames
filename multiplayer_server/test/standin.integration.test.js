@@ -120,7 +120,7 @@ function autoplay(s, code, score) {
 
 test("nobody waiting: Guest9917 takes the seat at once, plays, and says yes to another game", async () => {
   const a = await player();
-  assert.deepEqual((await a.info).features, ["anyGame", "level", "series", "challenge"]);
+  assert.deepEqual((await a.info).features, ["anyGame", "level", "series", "challenge", "rooms"]);
   const at = Date.now();
   const found = next(a, "matchFound");
   a.emit("findMatch", { game: { id: "name-logo" } });
@@ -435,4 +435,142 @@ test("a series: requests wait until it is over, a broken game is replaced", asyn
   for (let i = 0; i < 200 && !last?.done; i++) await wait(100);
   assert.ok(last.done && !last.games.some((g) => g.id === "career-path"), "the broken game stayed in the plan");
   brokenGame = null;
+});
+
+// --- Private rooms: a game, a random one or a series, and friends who come in between two games ---
+async function openRoom(host, ask) {
+  const made = next(host, "friendRoomCreated");
+  host.emit("createFriendRoom", { game: { id: "name-logo" }, size: 4, open: true, ...ask });
+  return made;
+}
+async function enter(s, code) {
+  const joined = next(s, "friendRoomJoined");
+  s.emit("joinFriendRoom", { code });
+  return joined;
+}
+const finish = async (players, code) => {
+  const results = players.map((p) => next(p, "matchResult"));
+  await Promise.all(players.map((p) => next(p, "roundData")));
+  players.forEach((p, i) => p.emit("submitScore", { code, score: 50 - 10 * i, elapsedMs: 5000 }));
+  return Promise.all(results);
+};
+const trio = () => Promise.all([player(), player(), player()]);
+
+test("a room between two games takes a friend, who meets the others in the next one", async () => {
+  const [a, b, c] = await trio();
+  const { code, open, capacity } = await openRoom(a);
+  assert.deepEqual([open, capacity], [true, 4]);
+  await enter(b, code);
+  const found = next(a, "matchFound");
+  a.emit("startRoomNow", { code });
+  assert.equal((await found).random, false);
+  // Not while they play.
+  const no = next(c, "friendJoinError");
+  c.emit("joinFriendRoom", { code });
+  assert.match((await no).message, /already started/);
+  await finish([a, b], code);
+
+  const told = [next(a, "memberJoined"), next(b, "memberJoined")];
+  const lobby = await enter(c, code);
+  assert.equal(lobby.members.length, 3);
+  assert.equal((await Promise.all(told))[0].player.username, c.me.username);
+
+  await wait(3000); // RESTART_MIN_MS
+  const seen = [next(a, "matchRestart"), next(b, "matchRestart"), next(c, "matchFound")];
+  a.emit("restartRoom", { code, any: true });
+  const [ra, , fc] = await Promise.all(seen);
+  assert.equal(ra.random, true);
+  assert.notEqual(ra.game.id, "tictactoe", "a game for two was drawn for three");
+  assert.notEqual(ra.game.id, "name-logo", "the game just played was drawn again");
+  assert.deepEqual([fc.game.id, fc.opponents.length, fc.role], [ra.game.id, 2, "guest"]);
+  a.emit("leaveMatch", { code });
+});
+
+test("a player who came in after the game and reloads is back in the lobby, not in its result", async () => {
+  const [a, b, c] = await trio();
+  const { code } = await openRoom(a);
+  await enter(b, code);
+  a.emit("startRoomNow", { code });
+  await finish([a, b], code);
+  await enter(c, code);
+  const key = "c".repeat(64);
+  const left = next(a, "memberLeft");
+  c.emit("leaveMatch", { code });
+  await left;
+  const d = await player();
+  const known = next(d, "identified");
+  d.emit("identify", { guest: { key, name: "Guest7777" } });
+  await known;
+  await enter(d, code);
+  d.disconnect();
+  const back = await player();
+  const resumed = next(back, "resumeMatch");
+  back.emit("identify", { guest: { key, name: "Guest7777" }, code });
+  const snap = await resumed;
+  assert.deepEqual([snap.phase, snap.lobby.members.length, snap.standings], ["lobby", 3, null]);
+  // The host sees both, and only the two who played in the result.
+  a.emit("stopMatch", { code });
+  assert.equal((await next(back, "friendLobbyUpdate")).members.length, 3);
+  a.emit("leaveMatch", { code });
+});
+
+test("a series for three: every game seats them all, one table for everyone, nobody comes in halfway", async () => {
+  const [a, b, c, d] = await Promise.all([player(), player(), player(), player()]);
+  const { code } = await openRoom(a);
+  await enter(b, code);
+  await enter(c, code);
+  await wait(100);
+  const told = next(b, "friendLobbyUpdate");
+  a.emit("changeFriendGame", { code, series: { games: 3, level: "hard" } });
+  assert.deepEqual((await told).next, { any: false, series: { games: 3, level: "hard" }, level: null });
+  [a, b, c].forEach((p, i) => p.on("roundData", () => p.emit("submitScore", { code, score: 50 - 10 * i, elapsedMs: 5000 })));
+  const found = next(c, "matchFound");
+  a.emit("startRoomNow", { code });
+  const { series } = await found;
+  assert.equal(series.games.length, 3);
+  assert.ok(series.games.every((g) => g.id !== "tictactoe" && (!g.level || g.level === "hard")));
+  const first = (await next(c, "matchResult")).series;
+  assert.deepEqual(first.table.map((r) => r.you), [false, false, true]);
+  assert.equal(first.games[0].result.winnerName, a.me.username);
+  const no = next(d, "friendJoinError");
+  d.emit("joinFriendRoom", { code });
+  assert.match((await no).message, /already started/);
+  await next(c, "matchResult");
+  const last = (await next(c, "matchResult")).series;
+  assert.deepEqual([last.done, last.outcome, last.table[0].wins], [true, "loss", 3]);
+  await enter(d, code); // over: there is room again
+  a.emit("leaveMatch", { code });
+});
+
+test("the host ends a series halfway, and picks the level of the next game", async () => {
+  const [a, b] = await Promise.all([player(), player()]);
+  const { code } = await openRoom(a, { series: { games: 3, level: "easy" } });
+  await enter(b, code);
+  const found = next(b, "matchFound");
+  a.emit("startRoomNow", { code });
+  assert.equal((await found).series.games.length, 3);
+  await next(b, "roundData").catch(() => null); // Tic-Tac-Toe deals a board instead
+  await wait(3000);
+  const again = [next(a, "matchRestart"), next(b, "matchRestart")];
+  a.emit("restartRoom", { code, game: { id: "series-winner" } });
+  const [mine, theirs] = await Promise.all(again);
+  assert.deepEqual([mine.series, mine.levelPick.mine, theirs.levelPick.mine], [null, true, false]);
+  const dealt = next(b, "roundData");
+  a.emit("setLevel", { code, level: "hard" });
+  assert.equal((await dealt).level, "hard");
+  // Back in the lobby the level is kept, and the series is gone.
+  const lobby = next(b, "friendLobbyUpdate");
+  a.emit("stopMatch", { code });
+  assert.deepEqual((await lobby).next, { any: false, series: null, level: "hard" });
+  a.emit("leaveMatch", { code });
+});
+
+test("a room is not sent a series or a random game while someone's page can't show it", async () => {
+  const [a, old] = await Promise.all([player(), player({ caps: null })]);
+  const { code } = await openRoom(a, { any: true });
+  await enter(old, code);
+  const no = next(a, "friendError");
+  a.emit("startRoomNow", { code });
+  assert.match((await no).message, /out of date/);
+  a.emit("leaveMatch", { code });
 });

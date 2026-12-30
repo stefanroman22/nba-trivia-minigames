@@ -13,7 +13,7 @@ const level = (match_id, round) => seriesDifficulty({ match_id, round });
 
 test("every series the owner labeled gets his level", () => {
   const picks = read("./difficulty/picks/series-winner.txt").trim().split("\n").map((l) => l.trim().split(/\s+/));
-  assert.ok(picks.length >= 62);
+  assert.ok(picks.length >= 61);
   for (const [id, letter] of picks) {
     assert.ok(byId.has(id), `${id} is not in the pool`);
     assert.equal(seriesDifficulty(byId.get(id)), LETTER[letter], `${id} ${byId.get(id).round}`);

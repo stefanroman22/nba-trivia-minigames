@@ -4,7 +4,8 @@
 .on-setup { display: flex; flex-direction: column; gap: 16px; width: min(400px, 100%); }
 /* Every choice is a boxed switch with a sliding pill, as wide as its words and centered. Three weights: who you play
    (orange), which game (light pill), and a series' settings (the same, smaller). */
-.on-switches { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.on-switches { display: flex; flex-direction: column; align-items: center; }
+.on-who { padding-bottom: 10px; }
 .on-tabs {
   --seg-thumb-bg: rgba(255, 255, 255, 0.15); display: flex; justify-content: center; max-width: 100%; padding: 3px;
   border: 1px solid var(--line2); border-radius: 999px; background: var(--surface2);
@@ -27,7 +28,15 @@
 .on-note { margin: 0; font-size: 14px; line-height: 1.5; text-align: center; color: var(--muted); text-wrap: balance; }
 .on-problem { padding-top: 14px; color: var(--text); }
 .on-series { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+/* Every button here is a small pill as wide as its words, like the row after a 1v1 (.om-pill); the way on is the orange
+   one, a little bigger. 44px to touch. */
+.on-setup .btn, .on-room .btn { position: relative; height: 32px; padding: 0 14px; border-radius: 999px; font-size: 13px; }
+.on-setup .btn-secondary, .on-room .btn-secondary { background: var(--surface2); }
+.on-go > .btn-primary { height: 38px; padding: 0 22px; font-size: 14px; }
+@media (pointer: coarse) { .on-setup .btn::after, .on-room .btn::after { content: ""; position: absolute; inset: -7px 0; } }
 .on-go { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+/* The column is as wide as its content: the name being typed needs a width of its own. */
+.on-go > .gn:has(.gn-seat) { width: 100%; max-width: 300px; }
 
 .on-game {
   display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 14px 8px 8px;
@@ -49,12 +58,34 @@
 .on-friends.is-many { height: calc(var(--on-row) * 3.45); overflow-y: auto; scrollbar-width: thin; }
 .on-friend { display: flex; flex: none; align-items: center; gap: 10px; height: var(--on-row); padding-right: 4px; border-bottom: 1px solid var(--line); }
 .on-friend:last-child { border-bottom-color: transparent; }
-.on-friend .btn-sm { height: 34px; }
 .on-nobody { padding-top: 18px; }
 .on-friend-who { display: flex; flex: 1; flex-direction: column; min-width: 0; line-height: 1.3; }
 .on-friend-name { font-size: 14px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .on-friend-state { font-size: 12px; font-weight: 600; color: var(--muted); }
 .on-friend-state.is-on { color: var(--good); }
-.on-room { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding-top: 14px; border-top: 1px solid var(--line); }
-.on-room .on-note { font-size: 13px; text-align: left; }
-.on-room .btn { flex: none; }
+.on-what { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; }
+/* Rooms: a part of their own under the stage, quieter than it. */
+.on-room { display: flex; flex-direction: column; align-items: center; padding: 18px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.on-room-in { display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(400px, 100%); margin-inline: auto; }
+.on-room-title { margin: 0; font-size: 15px; font-weight: 700; text-align: center; color: var(--text); }
+.on-room-ways { display: flex; justify-content: center; gap: 10px; width: 100%; }
+.on-room .fp-codein { width: 100%; }
+.on-room .fp-codein .fp-tile { width: 44px; flex: 0 1 44px; }
+/* The room itself: its link first, the code for who has to type it; with a friend in, what is played. */
+.on-plan { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 10px; margin: 0; font-size: 16px; text-align: center; color: var(--text); }
+.on-link { position: relative; padding: 0; border: 0; background: none; color: var(--brand); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.on-link::after { content: ""; position: absolute; inset: -12px -10px; }
+@media (hover: hover) { .on-link:hover { text-decoration: underline; } }
+.on-link:active { text-decoration: underline; }
+.on-foot { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.on-foot .om-room { margin: 0; }
+.on-code-copy {
+  position: relative; display: inline-flex; align-items: center; gap: 7px; padding: 0; border: 0; background: none;
+  color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; transition: color 0.2s ease;
+}
+.on-code-copy::after { content: ""; position: absolute; inset: -8px -10px; }
+.on-code-copy strong { font-size: 15px; letter-spacing: 1px; color: var(--text); }
+.on-code-copy svg { width: 14px; height: 14px; }
+@media (hover: hover) { .on-code-copy:hover { color: var(--brand); } }
+.on-code-copy:active { color: var(--brand); }
+.on-code-copy.is-copied { color: var(--good); }

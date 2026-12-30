@@ -1,5 +1,4 @@
 "use client";
-import { ONLINE_PATH } from "../utils/challenge";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { useSelector } from "react-redux";
 import { AnimatePresence, cancelFrame, frame, motion, useInView } from "framer-motion";
@@ -318,13 +317,6 @@ export default function Leaderboard({ home = false }: { home?: boolean }) {
           <Title className="font-display lb-title">Leaderboard</Title>
           <p className="lb-subtitle"><SwapText>{SUBTITLE[scope]}</SwapText></p>
         </div>
-        {/* Its place is kept until it is known who is looking. The home page has both buttons of its own. */}
-        {!home && (
-          <div className="lb-cta">
-            {auth === "guest" && <Button size="sm" onClick={() => openModal("login")}>Log in</Button>}
-            {auth === "player" && <Button size="sm" href={ONLINE_PATH}>Play 1v1</Button>}
-          </div>
-        )}
         <SegmentedTabs className="lb-scope" itemClassName="lb-scope-btn" thumbRadius={10} aria-label="Leaderboard" options={LEADERBOARD_SCOPES} value={scope} onChange={changeScope} />
       </header>
 

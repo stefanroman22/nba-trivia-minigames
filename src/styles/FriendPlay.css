@@ -267,18 +267,19 @@
 .fp-seat-col:has(.gn-seat) { flex: 1; }
 .gn-seat { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .gn-seat-input {
-  flex: 1; min-width: 0; width: 0; height: 28px; padding: 0 8px;
+  flex: 1; min-width: 0; width: 0; height: 30px; padding: 0 8px;
   border: 1px solid var(--line2); border-radius: 8px;
   background: var(--surface); color: var(--text);
   font: inherit; font-size: 13px; font-weight: 700;
 }
 .gn-seat-input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
-.gn-save { position: relative; flex: none; padding: 0; border: 0; background: none; color: var(--brand); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.gn-save { position: relative; flex: none; height: 30px; padding: 0 12px; border: 1px solid var(--brand); border-radius: 10px; background: var(--brand); color: #101010; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease; }
+.gn-save:disabled { border-color: var(--line2); background: transparent; color: var(--muted); cursor: default; }
 .gn-seat-err { flex-basis: 100%; text-align: left; }
+.gn-rule { font-size: 12px; }
 @media (hover: hover) {
   .gn-login:hover { text-decoration: underline; }
   .gn-edit:hover { color: var(--brand); }
-  .gn-save:hover { text-decoration: underline; }
 }
 @media (pointer: coarse) {
   .gn-seat-input { font-size: 16px; }  /* below 16px iOS zooms in on focus */

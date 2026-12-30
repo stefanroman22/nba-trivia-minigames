@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from trivia.models import GameSession
 from users.tests import GOOGLE_ID
+from users.views import GUEST_CARRYOVER_MAX, SIGNUP_BONUS
 
 User = get_user_model()
 SIGNUP = {"username": "Newbie", "email": "new@example.com", "password": "Str0ng!Passw0rd",
@@ -52,6 +53,7 @@ class PayloadTests(TestCase):
         with patch("trivia.awarding.cet_today", return_value=day), patch("trivia.wordle_daily.cet_today", return_value=day):
             me = c.get("/api/me/", HTTP_AUTHORIZATION=f"Bearer {tokens['access']}").json()["user"]
         self.assertEqual(me["streak_days"], 5)
+        self.assertEqual(me["streak_next"]["days"], 10)
 
 
 class GuestCarryOverTests(TestCase):
@@ -65,16 +67,16 @@ class GuestCarryOverTests(TestCase):
     def test_guest_points_are_credited_and_capped(self):
         res = self._signup(guest_points=340)
         self.assertEqual(res.status_code, 201)
-        self.assertEqual(res.json()["user"]["points"], 340)
+        self.assertEqual(res.json()["user"]["points"], 340 + SIGNUP_BONUS)
         self.assertEqual(res.json()["user"]["rank"], "Role Player")
 
     def test_guest_points_cap_at_1000(self):
         res = self._signup(guest_points=999_999)
-        self.assertEqual(res.json()["user"]["points"], 1000)
+        self.assertEqual(res.json()["user"]["points"], GUEST_CARRYOVER_MAX + SIGNUP_BONUS)
 
     def test_junk_guest_points_are_ignored(self):
-        self.assertEqual(self._signup(guest_points="lots").json()["user"]["points"], 0)
-        self.assertEqual(self._signup(email="x@example.com", guest_points=-50).json()["user"]["points"], 0)
+        self.assertEqual(self._signup(guest_points="lots").json()["user"]["points"], SIGNUP_BONUS)
+        self.assertEqual(self._signup(email="x@example.com", guest_points=-50).json()["user"]["points"], SIGNUP_BONUS)
 
     def test_an_overflowing_number_is_ignored(self):
         # JSON 1e999 parses to float("inf"); int() of it raises OverflowError, not ValueError.
@@ -82,7 +84,7 @@ class GuestCarryOverTests(TestCase):
                '"accepted_terms": true, "age_confirmed": true, "guest_points": 1e999}'
         res = Client().post("/api/signup/", body, content_type="application/json")
         self.assertEqual(res.status_code, 201, res.content)
-        self.assertEqual(res.json()["user"]["points"], 0)
+        self.assertEqual(res.json()["user"]["points"], SIGNUP_BONUS)
 
     def test_a_new_google_account_gets_the_guest_points(self):
         identity = {"sub": GOOGLE_ID["sub"], "email": GOOGLE_ID["email"], "name": ""}
@@ -94,7 +96,7 @@ class GuestCarryOverTests(TestCase):
             )
         self.assertEqual(res.status_code, 200, res.content)
         self.assertTrue(res.json()["new_account"])
-        self.assertEqual(res.json()["user"]["points"], 250)
+        self.assertEqual(res.json()["user"]["points"], 250 + SIGNUP_BONUS)
         self.assertEqual(User.objects.get(email=GOOGLE_ID["email"]).rank, "Role Player")
 
     def test_an_existing_google_account_ignores_guest_points(self):

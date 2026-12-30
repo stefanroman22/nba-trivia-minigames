@@ -140,7 +140,8 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
   const shownGame = games.find(g => g.id === gameId);
   const game = shownGame;
   // What the page says it is: the drawn game while one runs, else Random game itself.
-  const shown = game ?? (random ? RANDOM_CARD : undefined);
+  // An online game started here is played here too, whichever it is.
+  const shown = (random && mp.phase !== "lobby" && mp.game) || (game ?? (random ? RANDOM_CARD : undefined));
   const [loading, setLoading] = useState(dealFirst || startFirst);
   const [gameStarted, setGameStarted] = useState(dealFirst || startFirst);
   // The run was dealt by itself (dealOnMount) and nobody has picked an answer yet.
@@ -673,7 +674,7 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
         // The server has already credited the account; the receipt carries its totals, the new rank
         // and progress, so applying it late (even after Play again) can't drift from the backend.
         // Its rank-up line belongs to this run's result only.
-        dispatch(applyAward(current ? data as AwardReceipt : { ...(data as AwardReceipt), rank_up: null }));
+        dispatch(applyAward(current ? data as AwardReceipt : { ...(data as AwardReceipt), rank_up: null, streak_bonus: 0 }));
       }
     } catch (err) {
       console.error("Network error:", err);

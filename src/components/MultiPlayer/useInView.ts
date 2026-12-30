@@ -33,7 +33,7 @@ const scrolls = (e: Event) => e.type === "wheel" || e.type === "touchmove";
 
 const isDesktop = () => window.matchMedia(DESKTOP_QUERY).matches;
 
-/** Layout position on the page (offsetTop chain, as scrollToSection does): a box that is still sliding or
+/** Layout position on the page (offsetTop chain, as sectionTop does): a box that is still sliding or
  *  scaling in reports where it will end up. */
 function layoutTop(el: HTMLElement): number {
   let top = 0;

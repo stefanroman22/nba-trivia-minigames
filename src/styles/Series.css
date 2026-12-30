@@ -63,3 +63,13 @@
   .sb-total { padding: 6px; }
   .sb-game { min-height: 22px; font-size: 12px; }
 }
+
+/* A private room of three or four: one row a player, best first, instead of two totals. */
+.sb-table { list-style: none; margin: 0; padding: 0; text-align: left; }
+.sb-row { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 10px; font-size: 13.5px; font-weight: 700; color: var(--text); }
+.sb-row + .sb-row { margin-top: 6px; }
+.sb-row .sb-pts { min-width: 52px; font-size: 20px; text-align: right; }
+.sb-row.is-lead { border-color: var(--brand); }
+.sb-row.is-lead .sb-pts { color: var(--brand); }
+.sb-row .sb-wins { font-weight: 500; }
+.sb-res b { overflow-wrap: anywhere; }

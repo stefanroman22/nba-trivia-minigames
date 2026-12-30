@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { usePathname } from "next/navigation";
 import "../../styles/Multiplayer.css";
 import { playerKey, useMultiplayer, type LevelPick } from "../../context/MultiplayerContext";
 import { useModal } from "../../context/ModalContext";
@@ -19,9 +20,11 @@ import LevelTag from "../LevelTag";
 import CountdownBar from "./CountdownBar";
 import SegmentedTabs from "../motion/SegmentedTabs";
 import { DIFFICULTY_LEVELS } from "../../hooks/useDifficulty";
-import { SERIES_RESULT_MS, playedIn, proposalText, sentText, type SeriesLength } from "../../utils/seriesView";
+import { SERIES_RESULT_MS, playedIn, proposalText, sentText, type SeriesLength, type SeriesLevel } from "../../utils/seriesView";
 import AnimatedNumber from "../motion/AnimatedNumber";
 import { useStageInView } from "./useInView";
+import RoomInvite from "./RoomInvite";
+import { ONLINE_PATH } from "../../utils/challenge";
 import defaultAvatar from "../../assets/default.png";
 import type { Difficulty, Game, GameData, PlayerInfo } from "../../types/types";
 
@@ -65,8 +68,9 @@ function fmtElapsed(ms: number): string {
 
 /** The full online-match experience, driven entirely by the multiplayer store. */
 export default function OnlineMatch() {
-  const { mp, submitScore, sendTurnAction, proposeAgain, respondProposal, cancelProposal, leaveMatch, findMatch, findAnyMatch, clearNotice, stopMatch, restartRoom, proposeSwitch, proposeRandom, proposeSeries, setLevel, canSeries, self } = useMultiplayer();
+  const { mp, submitScore, sendTurnAction, proposeAgain, respondProposal, cancelProposal, leaveMatch, findMatch, findAnyMatch, clearNotice, stopMatch, restartRoom, proposeSwitch, proposeRandom, proposeSeries, setLevel, canSeries, canRoom, self } = useMultiplayer();
   const { open } = useModal();
+  const pathname = usePathname();
 
   // Wall-clock start of the current round, re-armed on every transition INTO
   // "playing" (a matchRestart re-enters playing, so rematches re-arm too).
@@ -126,15 +130,18 @@ export default function OnlineMatch() {
 
   const isFriend = mp.roomType === "friend";
   const isHost = isFriend && mp.role === "host";
-  // After a 1v1 the two can go on in more ways than a rematch; a private room is its host's to run.
-  const more = !isFriend && canSeries;
+  // A game can be followed by a random one or a series; in a private room its host says which, and nobody is asked.
+  const more = isFriend ? isHost && canRoom : canSeries;
+  const nextRandom = isFriend ? () => restartRoom(undefined, { any: true }) : proposeRandom;
+  const nextSeries = (count: SeriesLength, level: SeriesLevel) => (isFriend ? restartRoom(undefined, { series: { games: count, level } }) : proposeSeries(count, level));
+  const seriesOn = Boolean(series && !series.done);
   const pickGame = () => open("gamePicker", {
     currentId: mp.game?.id,
     seated: mp.roomSize,
     onPick: (g: Game) => (isFriend ? restartRoom(g) : proposeSwitch(g)),
-    onRandom: more ? proposeRandom : undefined,
+    onRandom: more ? nextRandom : undefined,
   });
-  const pickSeries = () => open("matchOptions", { title: "Play series", onPick: proposeSeries });
+  const pickSeries = () => open("matchOptions", { title: "Play series", room: isFriend, onPick: nextSeries });
   // Friend rooms: the host can switch everyone to another game mid-round (no handshake) or stop the
   // match (everyone back to the lobby); a guest leaves the room. One line of quiet links while the round
   // is on (intro, playing); once you're done the same actions are pills.
@@ -142,7 +149,7 @@ export default function OnlineMatch() {
     ? (
       <div className="om-exitrow">
         <button className="om-exit" onClick={pickGame}>Change game</button>
-        <button className="om-exit" onClick={stopMatch}>Stop match</button>
+        <button className="om-exit" onClick={stopMatch}>{seriesOn ? "Stop series" : "Stop match"}</button>
       </div>
     )
     : <button className="om-exit" onClick={leaveMatch}>{isFriend ? "Leave room" : "Close game"}</button>;
@@ -167,13 +174,17 @@ export default function OnlineMatch() {
       isFriend={isFriend}
       isHost={isHost}
       againLabel={randomAgain ? "Random again" : "Play again"}
-      onAgain={randomAgain ? proposeRandom : isFriend ? () => restartRoom() : series ? () => proposeSeries(series.games.length as SeriesLength, series.level) : proposeAgain}
-      onPickGame={pickGame}
+      onAgain={randomAgain ? nextRandom : isFriend && !series ? () => restartRoom() : series ? () => nextSeries(series.games.length as SeriesLength, series.level) : proposeAgain}
       onRespond={respondProposal}
       onCancel={cancelProposal}
     />
   );
-  // Two ways to go on are buttons, a series sits between See answers and the way out.
+  // The other ways to go on, for whoever may choose. Between two games of a room on Play online there is also a seat
+  // for one more friend.
+  const changePill = (!isFriend || isHost) && !mp.proposal && (
+    <button type="button" className="om-pill" onClick={pickGame}>Change game</button>
+  );
+  const roomInvite = isFriend && canRoom && pathname === ONLINE_PATH && <RoomInvite code={mp.code} seated={mp.roomSize} />;
   const seriesPill = more && !mp.proposal && (
     <button type="button" className="om-pill" onClick={pickSeries}>
       Play series
@@ -196,10 +207,10 @@ export default function OnlineMatch() {
   } else if (mp.phase === "intro") {
     body = (
       <motion.div key="intro" {...swap} className="om-stage">
-        <span className="om-eyebrow">{mp.roomType === "friend" ? "Private match" : series ? `Series, game ${series.at + 1} of ${series.games.length}` : "Match found"}</span>
-        {mp.roomType === "match" && <p className="om-gameline">{mp.game?.name}{!mp.levelPick?.mine && <LevelTag level={mp.level} />}</p>}
+        <span className="om-eyebrow">{series ? `Series, game ${series.at + 1} of ${series.games.length}` : isFriend ? "Private match" : "Match found"}</span>
+        <p className="om-gameline">{mp.game?.name}{!mp.levelPick?.mine && <LevelTag level={mp.level} />}</p>
         {/* Above the cards, so it is on screen for all of its few seconds on a phone held sideways too. */}
-        {mp.levelPick && <LevelChoice pick={mp.levelPick} level={mp.level} onPick={setLevel} opponent={mp.opponents[0]?.username || "Your opponent"} />}
+        {mp.levelPick && <LevelChoice pick={mp.levelPick} level={mp.level} onPick={setLevel} opponent={isFriend ? "The host" : mp.opponents[0]?.username || "Your opponent"} />}
         <Matchup mp={mp} />
         {/* A round that failed to load: the line swaps to the error and the phase's own exit control
             fades in under it (the box glides to fit), so nobody is stuck on the VS card. */}
@@ -265,12 +276,12 @@ export default function OnlineMatch() {
           <span className="om-yourscore-num tnum font-display">{mp.yourScore ?? 0}</span>
         </div>
         <CourtLoader label={waitingLabel} scale={0.7} gap={2} />
-        <div className="om-pills">
-          {reviewPill}
+        {reviewPill && <div className="om-pills">{reviewPill}</div>}
+        <div className="om-pills is-quiet">
           {isHost ? (
             <>
               <button type="button" className="om-pill om-exit" onClick={pickGame}>Change game</button>
-              <button type="button" className="om-pill om-exit" onClick={stopMatch}>Stop match</button>
+              <button type="button" className="om-pill om-exit" onClick={stopMatch}>{seriesOn ? "Stop series" : "Stop match"}</button>
             </>
           ) : leavePill}
         </div>
@@ -287,11 +298,15 @@ export default function OnlineMatch() {
         )}
         <SeriesBoard series={series} opponent={mp.opponents[0]?.username || "Opponent"} />
         {series.done && resultActions}
-        <div className="om-pills">
-          {series.done && reviewPill}
-          {series.done && seriesPill}
-          {leavePill}
-        </div>
+        <MoreOptions>
+          {series.done && (changePill || seriesPill) && <div className="om-pills">{changePill}{seriesPill}</div>}
+          <div className="om-pills is-quiet">
+            {series.done && reviewPill}
+            {isHost && <button type="button" className="om-pill om-link" onClick={stopMatch}>{series.done ? "Back to lobby" : "Stop series"}</button>}
+            {leavePill}
+          </div>
+          {series.done && roomInvite}
+        </MoreOptions>
       </motion.div>
     );
   } else if (mp.phase === "results") {
@@ -321,12 +336,15 @@ export default function OnlineMatch() {
           <Matchup mp={mp} showScores />
         )}
         {!series && resultActions}
-        <div className="om-pills">
-          {reviewPill}
-          {!series && seriesPill}
-          {isHost && <button type="button" className="om-pill om-link" onClick={stopMatch}>Back to lobby</button>}
-          {leavePill}
-        </div>
+        <MoreOptions>
+          {!series && (changePill || seriesPill) && <div className="om-pills">{changePill}{seriesPill}</div>}
+          <div className="om-pills is-quiet">
+            {reviewPill}
+            {isHost && <button type="button" className="om-pill om-link" onClick={stopMatch}>Back to lobby</button>}
+            {leavePill}
+          </div>
+          {!series && roomInvite}
+        </MoreOptions>
       </motion.div>
     );
   } else if (mp.phase === "ended") {
@@ -337,13 +355,15 @@ export default function OnlineMatch() {
         </div>
         <h3 className="font-display om-ended-title">Match ended</h3>
         <p className="om-ended-msg">{mp.ended?.message || "Your opponent left the match."}</p>
-        <div className="om-actions">
-          {mp.game && mp.roomType !== "friend" && (
+        {mp.game && mp.roomType !== "friend" && (
+          <div className="om-result-actions">
             <button className="om-btn om-btn--primary" onClick={() => (wasAny.current ? findAnyMatch() : findMatch(mp.game as Game, mp.level ?? undefined))}>Find new match</button>
-          )}
-          <button className="om-btn om-btn--ghost" onClick={leaveMatch}>Close game</button>
+          </div>
+        )}
+        <div className="om-pills is-quiet">
+          {reviewPill}
+          <button type="button" className="om-pill" onClick={leaveMatch}>Close game</button>
         </div>
-        {reviewPill && <div className="om-pills">{reviewPill}</div>}
       </motion.div>
     );
   }
@@ -365,6 +385,24 @@ export default function OnlineMatch() {
 
 /* ---------------- Sub-components ---------------- */
 
+
+/** After a game one button goes on with the same setup; everything else waits behind this one (owner, 2026-12-30). */
+function MoreOptions({ children }: { children: React.ReactNode }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="om-more">
+      <button type="button" className="om-pill om-more-btn" aria-expanded={shown} onClick={() => setShown(!shown)}>
+        More options
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+      <AutoHeight style={{ width: "100%" }}>
+        <AnimatePresence initial={false}>
+          {shown && <motion.div key="more" className="om-more-in" variants={fadeIn} initial="hidden" animate="visible" exit="exit">{children}</motion.div>}
+        </AnimatePresence>
+      </AutoHeight>
+    </div>
+  );
+}
 
 /** The seconds before a round in which its level can still change: the choice (for whoever asked for the game)
  *  over a line that runs out. The round starts by itself on what is chosen then. */
@@ -520,14 +558,13 @@ function ResultHeadline({ outcome, series = false }: { outcome: "win" | "loss" |
 }
 
 function ResultActions({
-  mp, isFriend, isHost, againLabel, onAgain, onPickGame, onRespond, onCancel,
+  mp, isFriend, isHost, againLabel, onAgain, onRespond, onCancel,
 }: {
   mp: ReturnType<typeof useMultiplayer>["mp"];
   isFriend: boolean;
   isHost: boolean;
   againLabel: string;
   onAgain: () => void;
-  onPickGame: () => void;
   onRespond: (accept: boolean) => void;
   onCancel: () => void;
 }) {
@@ -561,13 +598,12 @@ function ResultActions({
       <p className="om-prompt-text">Waiting for the host<span className="om-dots"><i /><i /><i /></span></p>
     );
   } else {
-    // The host (friend room) or either player (1v1): rematch or a different game.
+    // The host (friend room) or either player (1v1): the same again.
     key = "default";
     content = (
       <div className="om-result-actions">
         <div className="om-actions">
           <button className="om-btn om-btn--primary" onClick={onAgain}>{againLabel}</button>
-          <button className="om-btn om-btn--secondary" onClick={onPickGame}>Change game</button>
         </div>
       </div>
     );

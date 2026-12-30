@@ -64,6 +64,13 @@ test('a profile change', () => {
 
 const runs = (r, id) => ids(r).some((p) => matches(p, id));
 
+test('the admin panel: only whether it works and who may open it, no look at any screen', () => {
+  const s = run([{ status: 'M', path: 'src/components/admin/SocialTab.tsx' }, { status: 'M', path: 'src/styles/AdminSocial.css' }, { status: 'M', path: 'src/views/Admin.tsx' }]);
+  assert.equal(s.mode, 'small');
+  assert.ok(['AC-ADMIN-01', 'AC-ADMIN-02', 'AC-PERM-01'].every((id) => s.ui.some((p) => p === id || p === 'AC-ADMIN-*')));
+  assert.ok(!s.ui.some((id) => /^(MP-|AC-LOOK|G-LAYOUT-02)/.test(id)), s.ui.join(' '));
+});
+
 test('the game server: every online check, and nothing a player does alone', () => {
   for (const f of ['multiplayer_server/src/turnGames.js', 'multiplayer_server/src/index.js', 'multiplayer_server/src/identity.js']) {
     const r = isSmall(run(M(f)));

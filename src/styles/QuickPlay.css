@@ -30,7 +30,6 @@
 .pitch-title { font-size: clamp(27px, 7.2vw, 40px); line-height: 1.05; text-wrap: balance; }
 /* A stored session, before React is there (Landpage's PLAYER_SCRIPT). */
 html[data-player] .pitch-guests { display: none; }
-.pitch-lead { max-width: 46ch; font-size: clamp(14px, 1.5vw, 17px); line-height: 1.5; color: color-mix(in srgb, var(--text) 78%, transparent); text-wrap: pretty; }
 
 .pitch-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 @container pitch (max-width: 419px) {

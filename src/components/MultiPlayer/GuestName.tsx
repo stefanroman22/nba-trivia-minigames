@@ -28,6 +28,12 @@ function NameForm({ name, refused = null, onDone }: { name: string; refused?: st
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => { inputRef.current?.select(); }, []);
 
+  // Save lights up once there is another name to save (an empty one only undoes a refused name); one that breaks the
+  // rules says so while it is typed.
+  const typed = draft.trim();
+  const broken = typed !== "" && !isGuestName(typed);
+  const changed = typed !== name && !broken && (typed !== "" || refused !== null);
+
   const save = async (byKey: boolean) => {
     if (saving) return;
     const next = draft.trim();
@@ -54,20 +60,26 @@ function NameForm({ name, refused = null, onDone }: { name: string; refused?: st
         name="guest-name"
         aria-label="Your name"
         value={draft}
+        placeholder={name}
         maxLength={NAME_MAX}
         readOnly={saving}
         autoComplete="off"
         autoCapitalize="off"
         spellCheck={false}
         enterKeyHint="done"
-        aria-invalid={problem !== null}
+        aria-invalid={problem !== null || broken}
         onChange={(e) => { setDraft(e.target.value); setProblem(null); }}
-        onKeyDown={(e) => { if (e.key === "Escape" && !refused) onDone(true); }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && !refused) onDone(true);
+          // Enter closes an unchanged name too; a form whose only button is disabled doesn't submit by itself.
+          if (e.key === "Enter") { e.preventDefault(); void save(true); }
+        }}
       />
-      <button type="submit" className="gn-save" disabled={saving}>
+      <button type="submit" className="gn-save" disabled={saving || !changed}>
         <SwapText reserveWidth={["Save", "Saving"]}>{saving ? "Saving" : "Save"}</SwapText>
       </button>
-      {problem && <span className="fp-err gn-seat-err" role="alert">{problem}</span>}
+      {problem ? <span className="fp-err gn-seat-err" role="alert">{problem}</span>
+        : broken && <span className="gn-seat-err gn-rule" role="status">{GUEST_NAME_RULES}</span>}
     </form>
   );
 }

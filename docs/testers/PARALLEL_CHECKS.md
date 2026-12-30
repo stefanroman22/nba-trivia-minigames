@@ -23,9 +23,10 @@ The one place to change it is `scripts/check-parallel/lanes.mjs`.
 | Pages | 2 | phones; tablets and computers |
 | Games | 6 | phone, computer, tablet, other phones, wide screens, smallest and in-between sizes |
 | Online play | 5 | pairs of players; pair A in two |
+| Small tests | 1 | no browser: the app's own small tests, and whether the checks still match the app (`CHECK_COVERAGE.md`). Runs every time |
 | Speed | 2 | the timing tests, alone on their machine with one worker, because anything beside them distorts them |
 
-A free account may use 20 machines at a time, so there is room for one more lane.
+A free account may use 20 machines at a time, and one is left for whatever else runs, so there is no room for another lane: join two before adding one.
 
 ## When
 
@@ -40,7 +41,7 @@ Never on a push to `dev` (owner, 2026-12-27).
 
 **After a fix.** The summary leaves a verdict (artifact `release-gate-verdict`, 14 days). The next run on that branch uses it when
 the live version is still the same, the commit is an ancestor and every part had finished: only the checks that failed, what
-the commits since can touch, and the always-run set run again. Otherwise it starts over.
+the commits since can touch, the small tests and the always-run set run again. Otherwise it starts over.
 
 It files no ticket. The Sunday run (`checks-weekly.yml`) is separate and complete.
 

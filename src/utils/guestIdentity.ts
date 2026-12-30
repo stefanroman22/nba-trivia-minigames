@@ -1,7 +1,7 @@
 // Who a visitor without an account is when they play online: a random key and a name, kept in this browser.
 // The key is the proof that a seat in a room is theirs (the relay derives the guest's player id from it,
 // multiplayer_server/src/guests.js) and is sent to the game server only. Nothing is written until the visitor
-// first goes online. No imports: scripts/test-guest-identity.mjs loads it in node.
+// saves a name or first goes online. No imports: scripts/test-guest-identity.mjs loads it in node.
 const STORE_KEY = "sq:guest";
 
 export interface GuestIdentity {
@@ -50,7 +50,7 @@ export function setGuestName(name: string): void {
   current = { ...readGuest(), name: name.trim() };
 }
 
-/** Going online: keep the guest in this browser, so a reload or a second tab is the same player. */
+/** A name was saved, or the visitor goes online: keep the guest in this browser, so a reload or a second tab is the same player. */
 export function storeGuest(): void {
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify(readGuest()));

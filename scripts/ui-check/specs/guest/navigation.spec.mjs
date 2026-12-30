@@ -3,13 +3,7 @@ import { test, expect, L } from '../../lib/fixtures.mjs';
 import { drawerMode, chipsMode, openDrawer, playableGames, gameById, railTarget, explainDisabled, recordFrames, slideLeftSummary, valleys, searchLatency, apiBase, LOCAL_LOAD } from '../../lib/guest.mjs';
 import { visibleGames } from '../../lib/games-catalog.mjs';
 
-/** Wait until #games-grid has been scrolled into the upper part of the viewport (the scroll is smooth). */
-async function expectGamesInView(page) {
-  await expect.poll(() => page.evaluate(() => {
-    const r = document.getElementById('games-grid').getBoundingClientRect();
-    return r.top < window.innerHeight * 0.6 && r.bottom > 0;
-  }), { timeout: 5000, message: '#games-grid scrolled into view' }).toBe(true);
-}
+const ALL_GAMES = /\/all-games$/;
 
 const modalTitle = (page) => L(page, 'guest.modalTitle');
 const pageScrollTop = (page) => page.evaluate(() => window.scrollY);
@@ -23,10 +17,6 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
     await expect(L(page, 'common.navGames')).toBeVisible();
     await expect(L(page, 'common.navAdmin')).toHaveCount(0);
 
-    await test.step('Games scrolls to the grid', async () => {
-      await L(page, 'common.navGames').click();
-      await expectGamesInView(page);
-    });
     await test.step('Feedback opens the feedback modal', async () => {
       await L(page, 'common.navFeedback').click();
       await expect(modalTitle(page)).toHaveText('Feedback');
@@ -41,7 +31,13 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
       await page.keyboard.press('Escape');
       await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
     });
-    await test.step('Online opens its page and marks the link', async () => {
+    await test.step('Games opens All games and marks the link', async () => {
+      await L(page, 'common.navGames').click();
+      await expect(page).toHaveURL(ALL_GAMES);
+      await expect(L(page, 'guest.allGamesTiles').first()).toBeVisible();
+      await expect(L(page, 'common.navGames')).toHaveAttribute('aria-current', 'page');
+    });
+    await test.step('Play online opens its page and marks the link', async () => {
       await L(page, 'common.navOnline').click();
       await expect(page).toHaveURL(/\/online$/);
       await expect(L(page, 'common.navOnline')).toHaveAttribute('aria-current', 'page');
@@ -52,12 +48,11 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
       await expect(L(page, 'guest.leaderboardPage')).toBeVisible();
       await expect(L(page, 'common.navLeaderboard')).toHaveAttribute('aria-current', 'page');
     });
-    await test.step('from a game page, Games routes home to the grid; the brand goes home', async () => {
+    await test.step('from a game page, Games opens All games; the brand goes home', async () => {
       await audit.goto(first.path, { waitFor: '.stage-col .idle' });
       await L(page, 'common.navGames').click();
-      await expect(page).toHaveURL(/\/#games-grid$/);
-      await expect(L(page, 'guest.gamesSection')).toBeVisible();
-      await expectGamesInView(page);
+      await expect(page).toHaveURL(ALL_GAMES);
+      await expect(L(page, 'guest.allGamesTiles').first()).toBeVisible();
       await audit.goto('/privacy', { waitFor: 'main article h1' });
       await L(page, 'common.navBrand').click();
       await expect(page).toHaveURL(/\/$/);
@@ -103,12 +98,6 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
       await L(page, 'common.drawerBackdrop').click({ position: { x: vp.width - 40, y: 300 } });
       await expect(L(page, 'common.drawer')).toHaveCount(0);
     });
-    await test.step('drawer Games scrolls to the grid and closes the drawer', async () => {
-      await openDrawer(page);
-      await L(page, 'common.drawerGames').click();
-      await expect(L(page, 'common.drawer')).toHaveCount(0);
-      await expectGamesInView(page);
-    });
     await test.step('drawer Feedback opens the modal and closes the drawer', async () => {
       await openDrawer(page);
       await L(page, 'common.drawerFeedback').click();
@@ -133,13 +122,13 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
       await expect(page).toHaveURL(/\/leaderboard$/);
       await expect(L(page, 'guest.leaderboardPage')).toBeVisible();
     });
-    await test.step('from a game page, drawer Games routes home and the drawer closes', async () => {
+    await test.step('from a game page, drawer Games opens All games and the drawer closes', async () => {
       await audit.goto(first.path, { waitFor: '.stage-col .idle' });
       await openDrawer(page);
       await L(page, 'common.drawerGames').click();
       await expect(L(page, 'common.drawer')).toHaveCount(0);
-      await expect(page).toHaveURL(/\/#games-grid$/);
-      await expectGamesInView(page);
+      await expect(page).toHaveURL(ALL_GAMES);
+      await expect(L(page, 'guest.allGamesTiles').first()).toBeVisible();
     });
     await test.step('the brand in the drawer goes home and closes it', async () => {
       await audit.goto('/privacy', { waitFor: 'main article h1' });
