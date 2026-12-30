@@ -13,16 +13,18 @@ import { useBackToClose } from "../../hooks/useBackToClose";
 import { useNow } from "../../hooks/useNow";
 import { useReducedMotionSafe } from "../../hooks/useReducedMotionSafe";
 import { hasUnsaved, useSocialDrafts } from "../../hooks/useSocialDrafts";
+import { useSocialSends } from "../../hooks/useSocialSends";
 import { reducedFade, swap } from "../../motion/variants";
 import SocialCalendar from "./SocialCalendar";
 import SocialEditor from "./SocialEditor";
 import { NewPostForm, PostList } from "./SocialPosts";
+import SocialPublish, { type PublishAsk } from "./SocialPublish";
 import SocialTodo from "./SocialTodo";
 import SocialStatsView, { type StatsFilters } from "./SocialStats";
 import {
-  PLATFORM_LABEL, fetchSocial, keepMedia, messageOf, syncSocial, uploadMedia, type Platform, type SocialData, type SocialPost,
+  PLATFORM_LABEL, fetchSocial, followVariant, keepMedia, messageOf, readSends, syncSocial, uploadMedia, type Platform, type SocialData, type SocialPost,
 } from "./socialApi";
-import { needsOf, toWall } from "./socialCore";
+import { andList, isBeingPosted, needsOf, toWall } from "./socialCore";
 import "../../styles/AdminSocial.css";
 
 const VIEWS = [
@@ -39,13 +41,15 @@ export type UploadState = { busy: boolean; label: string; error: string | null; 
 function howItPosts(data: SocialData): string {
   const names = data.connected.filter((c) => c.ok).map((c) => PLATFORM_LABEL[c.platform]);
   if (names.length === 0) return data.service_error ? "" : "You plan here and post by hand: nothing goes online by itself. ";
-  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  return `Buffer posts for ${list}. ${names.length < data.platforms.length ? "The rest you post by hand. " : ""}`;
+  return `Buffer posts for ${andList(names)}. ${names.length < data.platforms.length ? "The rest you post by hand. " : ""}`;
 }
 
 export default function SocialTab() {
   const reduce = useReducedMotionSafe();
-  const now = useNow();
+  const minute = useNow();
+  /** The last answer from the server: what it just did is never in the future of this screen. */
+  const [heard, setHeard] = useState(0);
+  const now = Math.max(minute, heard);
   const { drafts, change, settle } = useSocialDrafts();
   const [data, setData] = useState<SocialData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -54,6 +58,7 @@ export default function SocialTab() {
   const [view, setView] = useState<View>("posts");
   const [open, setOpen] = useState<{ id: number; platform: Platform } | null>(null);
   const [adding, setAdding] = useState(false);
+  const [publish, setPublish] = useState<PublishAsk | null>(null);
   const [uploads, setUploads] = useState<Record<number, UploadState>>({});
   const [month, setMonth] = useState(() => toWall(Date.now()).day.slice(0, 7));
   const [filters, setFilters] = useState<StatsFilters>({ period: "30d", platform: "", metric: "views" });
@@ -108,6 +113,27 @@ export default function SocialTab() {
     });
   }, []);
 
+  // What became of the platforms that were sent, also from a window that is closed by now.
+  useEffect(() => readSends((post, variantId) => {
+    edits.current += 1;
+    setHeard(Date.now());
+    setData((d) => d && {
+      ...d,
+      posts: d.posts.map((p) => (p.id === post.id
+        ? { ...p, variants: p.variants.map((v) => (v.id === variantId ? post.variants.find((x) => x.id === variantId) ?? v : v)) }
+        : p)),
+    });
+  }), []);
+  // A post whose time came is followed until it is online, once per visit.
+  const followed = useRef(new Set<number>());
+  useEffect(() => {
+    data?.posts.forEach((p) => p.variants.forEach((v) => {
+      if (!v.in_buffer || !isBeingPosted(v, now) || followed.current.has(v.id)) return;
+      followed.current.add(v.id);
+      void followVariant(p.id, v.id);
+    }));
+  }, [data, now]);
+
   const upload = useCallback(async (post: SocialPost, file: File) => {
     const set = (s: Partial<UploadState>) =>
       setUploads((u) => ({ ...u, [post.id]: { busy: true, label: "", error: null, note: null, ...s } }));
@@ -123,12 +149,14 @@ export default function SocialTab() {
 
   const unsaved = !!data?.posts.some((p) => p.variants.some((v) => hasUnsaved(v, drafts[v.id])));
   const busyUpload = Object.values(uploads).some((u) => u.busy);
+  const sends = useSocialSends();
+  const sending = Object.values(sends).some((s) => s.step === "sending" || s.step === "preparing");
   useEffect(() => {
-    if (!unsaved && !busyUpload) return;
+    if (!unsaved && !busyUpload && !sending) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [unsaved, busyUpload]);
+  }, [unsaved, busyUpload, sending]);
 
   // Opening starts at the top of the tab; closing returns to where the list or calendar was.
   const topRef = useRef<HTMLDivElement>(null);
@@ -199,6 +227,7 @@ export default function SocialTab() {
           close();
         }}
         onBack={close}
+        onPublish={(only, atOnce) => setPublish({ postId: shown.id, only, atOnce })}
         backLabel={view === "calendar" ? "Back to the calendar" : view === "stats" ? "Back to statistics" : "All posts"}
         upload={uploads[shown.id]}
         onFile={(file) => void upload(shown, file)}
@@ -221,7 +250,7 @@ export default function SocialTab() {
     content = (
       <div className="so-stack">
         {data.posts.length > 0 && (
-          <SocialTodo posts={data.posts} connected={data.connected} now={now} drafts={drafts} onSettled={settle} onPost={putPost} onOpen={openPost} />
+          <SocialTodo posts={data.posts} connected={data.connected} now={now} drafts={drafts} onSettled={settle} onPost={putPost} onOpen={openPost} onPublish={(postId) => setPublish({ postId })} />
         )}
         <PostList
           posts={data.posts}
@@ -271,6 +300,7 @@ export default function SocialTab() {
           {content}
         </motion.div>
       </AnimatePresence>
+      <SocialPublish ask={publish} data={data} now={now} drafts={drafts} uploads={uploads} onSettled={settle} onPost={putPost} onClose={() => setPublish(null)} />
     </div>
   );
 }

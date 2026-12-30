@@ -6,10 +6,11 @@ import AutoHeight from "../motion/AutoHeight";
 import SwapText from "../motion/SwapText";
 import { useReducedMotionSafe } from "../../hooks/useReducedMotionSafe";
 import { hasUnsaved, wordsOf, wordsPatch, type SocialDraft } from "../../hooks/useSocialDrafts";
+import { useSocialSends } from "../../hooks/useSocialSends";
 import { fadeIn, reducedFade } from "../../motion/variants";
 import { ErrorLine, OpenBuffer, PlatformIcon } from "./SocialBits";
 import { PLATFORM_LABEL, messageOf, updateVariant, type Account, type Platform, type SocialPost, type Variant } from "./socialApi";
-import { composeText, fmtBoth, needsOf, parseTags, type Need } from "./socialCore";
+import { composeText, fmtBoth, isBeingPosted, needsOf, parseTags, resultOf, type Need } from "./socialCore";
 
 /** More rows than this start folded, so the list of posts stays near. */
 const FOLD = 4;
@@ -18,10 +19,11 @@ const FOLD = 4;
 function wordsFor({ kind, variant, at, online }: Need, now: number): { what: string; why: string } {
   const name = PLATFORM_LABEL[variant.platform];
   const when = at ? fmtBoth(at, now) : "";
-  const others = online.length ? `Online on ${online.map((p) => PLATFORM_LABEL[p]).join(", ")}.` : `The others go online ${when}.`;
+  const others = online.length ? `Online on ${online.map((p) => PLATFORM_LABEL[p]).join(", ")}.`
+    : at && Date.parse(at) <= now + 60_000 ? "The others are being posted." : `The others go online ${when}.`;
   switch (kind) {
     case "failed": return { what: `Failed on ${name}`, why: variant.error || "Open it to try again." };
-    case "reconnect": return { what: `Connect ${name} again`, why: `Buffer lost this account. The post is due ${when}.` };
+    case "reconnect": return { what: `Connect ${name} again`, why: `Buffer lost this account. ${isBeingPosted(variant, now) ? "The post was due" : "The post is due"} ${when}.` };
     case "late": return { what: `Post on ${name}`, why: `Planned for ${when}.` };
     case "buffer": return { what: `Schedule on ${name}`, why: "Draft in Buffer, not scheduled yet." };
     case "unplanned": return { what: `Schedule on ${name}`, why: others };
@@ -30,8 +32,10 @@ function wordsFor({ kind, variant, at, online }: Need, now: number): { what: str
   }
 }
 
-function Row({ need, done, now, draft, onDone, onSettled, onPost, onOpen }: {
+function Row({ need, lost, done, now, draft, onDone, onSettled, onPost, onOpen, onPublish }: {
   need: Need;
+  /** Buffer can't post to this account now. */
+  lost: boolean;
   /** Marked as posted here a moment ago. */
   done: boolean;
   now: number;
@@ -40,6 +44,7 @@ function Row({ need, done, now, draft, onDone, onSettled, onPost, onOpen }: {
   onSettled: (id: number, sent: SocialDraft) => void;
   onPost: (p: SocialPost) => void;
   onOpen: () => void;
+  onPublish: () => void;
 }) {
   const reduce = useReducedMotionSafe();
   const { kind, post, variant: v } = need;
@@ -47,6 +52,8 @@ function Row({ need, done, now, draft, onDone, onSettled, onPost, onOpen }: {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { what, why } = wordsFor(need, now);
+  const sent = useSocialSends()[v.id];
+  const { running, text: sendingText } = resultOf(v, sent, post.kind, now);
   // Text that was typed and not saved counts, as in the opened post.
   const words = wordsOf(v, draft);
 
@@ -79,8 +86,10 @@ function Row({ need, done, now, draft, onDone, onSettled, onPost, onOpen }: {
 
   let actions;
   if (done) actions = <button type="button" className="so-quiet" onClick={onOpen}>Add the link</button>;
-  else if (kind === "buffer" || kind === "reconnect") actions = <OpenBuffer className="so-quiet is-strong" />;
-  else if (kind === "failed" || kind === "unplanned") actions = <button type="button" className="so-quiet is-strong" onClick={onOpen}>Open post</button>;
+  else if (running) actions = <span className="so-need-busy" role="status"><SwapText>{sendingText}</SwapText></span>;
+  else if (kind === "reconnect" || (kind === "buffer" && lost)) actions = <OpenBuffer className="so-quiet is-strong" />;
+  else if (kind === "buffer" || kind === "unplanned") actions = <button type="button" className="so-quiet is-strong" onClick={onPublish}>Post or schedule</button>;
+  else if (kind === "failed") actions = <button type="button" className="so-quiet is-strong" onClick={onOpen}>Open post</button>;
   else {
     actions = (
       <>
@@ -106,16 +115,16 @@ function Row({ need, done, now, draft, onDone, onSettled, onPost, onOpen }: {
       </button>
       <p className="so-help so-need-why" role="status"><SwapText swapKey={done ? "done" : kind}>{done ? "Marked as posted now." : why}</SwapText></p>
       <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={done ? "done" : kind} className="so-need-acts" variants={reduce ? reducedFade : fadeIn} initial="hidden" animate="visible" exit="exit">
+        <motion.div key={done ? "done" : running ? "running" : kind} className="so-need-acts" variants={reduce ? reducedFade : fadeIn} initial="hidden" animate="visible" exit="exit">
           {actions}
         </motion.div>
       </AnimatePresence>
-      <ErrorLine text={error} />
+      <ErrorLine text={error ?? (sent?.step === "refused" && kind !== "failed" ? sent.error : null)} />
     </div>
   );
 }
 
-export default function SocialTodo({ posts, connected, now, drafts, onSettled, onPost, onOpen }: {
+export default function SocialTodo({ posts, connected, now, drafts, onSettled, onPost, onOpen, onPublish }: {
   posts: SocialPost[];
   connected: Account[];
   now: number;
@@ -123,6 +132,7 @@ export default function SocialTodo({ posts, connected, now, drafts, onSettled, o
   onSettled: (id: number, sent: SocialDraft) => void;
   onPost: (p: SocialPost) => void;
   onOpen: (postId: number, platform: Platform) => void;
+  onPublish: (postId: number) => void;
 }) {
   const reduce = useReducedMotionSafe();
   const [all, setAll] = useState(false);
@@ -153,6 +163,7 @@ export default function SocialTodo({ posts, connected, now, drafts, onSettled, o
                     <motion.li key={n.variant.id} variants={reduce ? reducedFade : fadeIn} initial="hidden" animate="visible" exit="exit">
                       <Row
                         need={n}
+                        lost={!connected.some((c) => c.platform === n.variant.platform && c.ok)}
                         done={done.has(n.variant.id)}
                         now={now}
                         draft={drafts[n.variant.id]}
@@ -160,6 +171,7 @@ export default function SocialTodo({ posts, connected, now, drafts, onSettled, o
                         onSettled={onSettled}
                         onPost={onPost}
                         onOpen={() => onOpen(n.post.id, n.variant.platform)}
+                        onPublish={() => onPublish(n.post.id)}
                       />
                     </motion.li>
                   ))}

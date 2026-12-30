@@ -6,6 +6,7 @@ from social import api
 urlpatterns = [
     path("posts/", api.posts, name="admin-social-posts"),
     path("posts/<int:pk>/", api.post_detail, name="admin-social-post"),
+    path("posts/<int:pk>/check/", api.post_check, name="admin-social-check"),
     path("posts/<int:pk>/upload/", api.post_upload, name="admin-social-upload"),
     path("local-upload/<path:key>", api.local_upload, name="admin-social-local-upload"),
     path("variants/<int:pk>/", api.variant_detail, name="admin-social-variant"),
