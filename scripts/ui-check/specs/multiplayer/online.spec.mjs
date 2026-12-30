@@ -20,7 +20,13 @@ const SW = gameById('series-winner');
 const pairAOnly = () => test.skip(({ mpPair }) => mpPair !== 'pairA', 'the same rules on every size: pair A only');
 const text = async (loc) => ((await loc.first().innerText({ timeout: 5000 })) || '').replace(/\s+/g, ' ').trim();
 const title = (p) => p.page.locator('.stage-title h1');
-const layout = (pair) => both(pair, (p) => p.audit.layout({ scope: 'section.stage-col' }));
+/** Measured with the pointer parked: a click leaves it where the button was, over whatever slides in there. A button under it is
+ *  lifted 2 px (Button.tsx whileHover), which no finger does, and its touch area then covers part of the one above it. */
+const layout = (pair) => both(pair, async (p) => {
+  await p.page.mouse.move(0, 0);
+  await p.page.waitForTimeout(300);
+  await p.audit.layout({ scope: 'section.stage-col' });
+});
 const pick = (p, name) => L(p.page, 'multiplayer.onlineSwitch').filter({ hasText: name }).click();
 async function pickGame(p, game) {
   await pick(p, 'Pick a game');
