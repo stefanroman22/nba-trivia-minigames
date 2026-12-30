@@ -238,6 +238,10 @@
 
 /* ---- Actions / buttons ---- */
 .om-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+/* After a game, solo or online: two equal buttons on one line, down to the 258px inside the card at 320px. */
+.scorepanel-actions > .om-actions, .om-result-actions > .om-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; max-width: 300px; }
+.scorepanel-actions > .om-actions > .om-btn, .om-result-actions > .om-actions > .om-btn { padding: 0 6px; white-space: nowrap; }
+.scorepanel-actions > .om-actions > .om-btn:only-child { justify-self: center; width: 145px; }
 .om-btn {
   height: 42px;
   padding: 0 20px;
@@ -469,7 +473,7 @@
 .om-pc-col { min-width: 0; display: grid; grid-template: subgrid / minmax(0, 1fr); justify-items: center; }
 .om-pc-col > .om-pc { grid-row: 1 / 8; width: 100%; }
 .om-pc-time { grid-row: 8; margin-top: 8px; font-size: 15px; font-weight: 800; color: var(--text); letter-spacing: 0.3px; }
-.om-result-actions { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.om-result-actions { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
 
 /* A phone held sideways has 326px under the nav: the headline, every player and what comes next share the screen.
    Each card is a row (photo, name over #id and side, score over time), four standings stand two by two, and a

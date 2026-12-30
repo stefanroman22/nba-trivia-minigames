@@ -13,12 +13,11 @@
 // precomputed ranking. Names are resolved against the shared names list
 // (useNames / buildNameLookup). Spec:
 // docs/superpowers/specs/2026-09-10-questions-store-design.md §10.3.
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import AutocompleteInput from "../components/AutoCompleteInput";
 import EndSequence, { type EndSequencePhase } from "../components/EndSequence";
-import ScorePanel, { type NextGame } from "../components/ScorePanel";
-import { RandomEndContext } from "../context/RandomEndContext";
+import ScorePanel from "../components/ScorePanel";
 import SubmitGuessPopup from "../components/SubmitGuessPopUp";
 import { Button, GameFrame, Spinner } from "../components/ui";
 import PlayerPhoto from "../components/ui/PlayerPhoto";
@@ -44,10 +43,8 @@ export interface ContextoProps {
   /** Closes the game and returns to idle — the in-place ScorePanel's "Close game".
    *  No "Play again": solo Contexto is once per day. */
   onClose?: () => void;
-  /** Solo daily run: the one other game the end panel offers. */
-  next?: NextGame;
   /** Solo daily run: the Paris day the server claimed (MiniGame via renderGame; never passed online, so it
-   *  alone gates them all). It turns on the hint, the end panel's Share result and streak line, and the board is
+   *  alone gates them all). It turns on the hint, the end panel's Share and streak line, and the board is
    *  saved under it after every guess (utils/dailyResume.ts). */
   day?: string;
   /** Solo daily run resumed after a reload: the guessed player ids (as strings; a hinted one is "hint:<id>"), in order. */
@@ -83,7 +80,7 @@ interface GuessEntry {
   elapsed_ms: number;
 }
 
-export default function Contexto({ gameInfo, onGameEnd, onClose, next, day, resumeGuesses, multiplayer }: ContextoProps) {
+export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGuesses, multiplayer }: ContextoProps) {
   // The round IS the question, however it arrived (fetched solo, dealt online).
   const question = gameInfo[0] as ContextoQuestion | undefined;
 
@@ -92,7 +89,6 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, next, day, resu
   const [guessedIds, setGuessedIds] = useState<Set<number>>(new Set());
   // The hinted ones among `guessedIds` (which holds every player on the board, in the order they came).
   const [hintIds, setHintIds] = useState<ReadonlySet<number>>(new Set());
-  const random = useContext(RandomEndContext);
   const [guess, setGuess] = useState("");
   const [won, setWon] = useState(false);
   const [gaveUp, setGaveUp] = useState(false);
@@ -100,7 +96,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, next, day, resu
   const [popup, setPopup] = useState({ Text: "", Color: "" });
   const [bottomPhase, setBottomPhase] = useState<EndSequencePhase>("input");
   const [endState, setEndState] = useState<{ score: number; won: boolean; rows: GuessRow[] } | null>(null);
-  const [shareLabel, setShareLabel] = useState("Share result");
+  const [shareLabel, setShareLabel] = useState("Share");
   const shareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const startRef = useRef(Date.now());
@@ -215,7 +211,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, next, day, resu
     setShowPopup(false);
     setBottomPhase("input");
     setEndState(null);
-    setShareLabel("Share result");
+    setShareLabel("Share");
     endedRef.current = false;
     startRef.current = Date.now();
     guessLogRef.current = [];
@@ -283,7 +279,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, next, day, resu
           if (outcome !== "copied") return;
           setShareLabel("Copied!");
           if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
-          shareTimerRef.current = setTimeout(() => setShareLabel("Share result"), 1800);
+          shareTimerRef.current = setTimeout(() => setShareLabel("Share"), 1800);
         });
       }
     : undefined;
@@ -413,7 +409,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, next, day, resu
         <span className="cx-row-rank tnum">#1</span>
       </div>
 
-      <div className={`cx-list${revealed && random ? " is-random" : revealed && next ? " is-short" : ""}`} ref={listRef}>
+      <div className={`cx-list${revealed && !multiplayer ? " is-short" : ""}`} ref={listRef}>
         {/* One presence for both states, so the empty prompt fades out as the first row enters.
             popLayout pops the exiting prompt out of flow (over the positioned .cx-list), so the first
             row mounts in its final place; rows have no exit, so popLayout doesn't change them.
@@ -507,7 +503,6 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, next, day, resu
               label={endState?.won ? WIN_LABEL.answer : undefined}
               won={endState?.won}
               onClose={onClose}
-              next={next}
               onShare={onShare}
               shareLabel={shareLabel}
               streak={!!day}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { useNavigate } from "../hooks/useNavigate";
 import { useReducedMotionSafe } from "../hooks/useReducedMotionSafe";
 import { reducedFade, fadeIn } from "../motion/variants";
 import { preloadable, whenIdle } from "../utils/preloadable";
@@ -20,6 +21,7 @@ export default function HomeGame({ gameId, onSoloChange }: { gameId: string; onS
   // The game area is on the page: from here on it holds its own height.
   const [shown, setShown] = useState(false);
   const variants = useReducedMotionSafe() ? reducedFade : fadeIn;
+  const navigate = useNavigate();
   const bodyRef = useRef<HTMLDivElement>(null);
 
   const load = () => GameArea.preload().then(() => setState("ready"), () => setState("failed"));
@@ -47,7 +49,7 @@ export default function HomeGame({ gameId, onSoloChange }: { gameId: string; onS
               <Button variant="secondary" onClick={() => { setState("waiting"); void load(); }}>Try again</Button>
             </>
           )}
-          {state === "ready" && <GameArea gameId={gameId} embedded dealOnMount defaultDifficulty="easy" onSoloChange={onSoloChange} />}
+          {state === "ready" && <GameArea gameId={gameId} embedded onPickGame={(g) => navigate(g.urlPath, { state: { id: g.id } })} dealOnMount defaultDifficulty="easy" onSoloChange={onSoloChange} />}
         </motion.div>
       </AnimatePresence>
     </div>

@@ -134,7 +134,7 @@ export default function OnlineMatch() {
     onPick: (g: Game) => (isFriend ? restartRoom(g) : proposeSwitch(g)),
     onRandom: more ? proposeRandom : undefined,
   });
-  const pickSeries = () => open("matchOptions", { title: "Play a series", onPick: proposeSeries });
+  const pickSeries = () => open("matchOptions", { title: "Play series", onPick: proposeSeries });
   // Friend rooms: the host can switch everyone to another game mid-round (no handshake) or stop the
   // match (everyone back to the lobby); a guest leaves the room. One line of quiet links while the round
   // is on (intro, playing); once you're done the same actions are pills.
@@ -145,7 +145,7 @@ export default function OnlineMatch() {
         <button className="om-exit" onClick={stopMatch}>Stop match</button>
       </div>
     )
-    : <button className="om-exit" onClick={leaveMatch}>{isFriend ? "Leave room" : "Exit game"}</button>;
+    : <button className="om-exit" onClick={leaveMatch}>{isFriend ? "Leave room" : "Close game"}</button>;
 
   // The after-play screens (waiting, results, ended) end in one row of equal pills (MP-19). See answers comes
   // first: the round's answers, once YOU have finished it (the store holds a review only from your own submit
@@ -155,7 +155,7 @@ export default function OnlineMatch() {
   ) : null;
   const leavePill = (
     <button type="button" className="om-pill om-exit" onClick={leaveMatch}>
-      {isHost ? "Close room" : isFriend ? "Leave room" : "Exit game"}
+      {isHost ? "Close room" : isFriend ? "Leave room" : "Close game"}
     </button>
   );
 
@@ -176,7 +176,7 @@ export default function OnlineMatch() {
   // Two ways to go on are buttons, a series sits between See answers and the way out.
   const seriesPill = more && !mp.proposal && (
     <button type="button" className="om-pill" onClick={pickSeries}>
-      Play a series
+      Play series
     </button>
   );
 
@@ -341,7 +341,7 @@ export default function OnlineMatch() {
           {mp.game && mp.roomType !== "friend" && (
             <button className="om-btn om-btn--primary" onClick={() => (wasAny.current ? findAnyMatch() : findMatch(mp.game as Game, mp.level ?? undefined))}>Find new match</button>
           )}
-          <button className="om-btn om-btn--ghost" onClick={leaveMatch}>Exit game</button>
+          <button className="om-btn om-btn--ghost" onClick={leaveMatch}>Close game</button>
         </div>
         {reviewPill && <div className="om-pills">{reviewPill}</div>}
       </motion.div>

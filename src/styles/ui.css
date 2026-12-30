@@ -317,42 +317,9 @@
 .scorepanel-duel > div + div { border-left: 1px solid var(--line2); }
 .scorepanel-duel > div + div .scorepanel-pts { color: var(--text); }
 .scorepanel-note { font-size: 13px; line-height: 18px; color: var(--muted); text-align: center; }
-.scorepanel-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 100%; }
-@media (pointer: coarse) { .scorepanel-actions > .btn { height: 44px; } }
-/* Share result · Play again · Close game (owner, 2026-12-25): two equal side columns keep Play again on the centre line
-   however wide its neighbours are. Two buttons (the daily games) stay a centred pair. */
-.scorepanel-actions:has(> :nth-child(3)) { display: grid; grid-template-columns: 1fr auto 1fr; width: 100%; }
-@media (min-width: 460px) {
-  .scorepanel-actions > :first-child { justify-self: end; }
-  .scorepanel-actions > :nth-child(3) { justify-self: start; }
-}
-/* On a phone the buttons fill the card's width in one line (258px at 320, there with 12px type); a label is never cut. */
-@media (max-width: 459px) {
-  .scorepanel-actions { gap: 6px; width: 100%; }
-  .scorepanel-actions:has(> :nth-child(3)) { grid-template-columns: repeat(3, 1fr); }
-  .scorepanel-actions > .btn { flex: 1 1 auto; padding-inline: 3px; }
-}
-@media (max-width: 345px) {
-  .scorepanel-actions > .btn { font-size: 12px; }
-}
-/* From the random page: two equal columns, Random again and Change game over the rest. */
-.scorepanel-actions.scorepanel-actions.is-random { display: grid; grid-template-columns: 1fr 1fr; width: 100%; max-width: 320px; gap: 6px; }
-.scorepanel-actions.scorepanel-actions.is-random > .btn { justify-self: stretch; }
-.scorepanel:has(.is-random) { gap: 6px; }
-.scorepanel:has(.is-random) > .rankup-slot { margin-top: -6px; }
-.scorepanel:has(.is-random) > .dstreak-end { margin-top: -4px; }
-/* A daily game's "Next: <game>" (ScorePanel.tsx) stands where Play again does. The name needs the width: the row may use
-   the frame's, and on a phone the button takes a row of its own, above the other two. */
-.scorepanel:has(.has-next) { max-width: 480px; }
-.scorepanel-actions.has-next > .btn { padding-inline: 10px; }
-@media (max-width: 519px) {
-  .scorepanel:has(.has-next) { gap: 6px; }
-  .scorepanel:has(.has-next) > .rankup-slot { margin-top: -6px; }
-  .scorepanel:has(.has-next) > .dstreak-end { margin-top: -4px; }
-  .scorepanel-actions.has-next:has(> :nth-child(3)) { grid-template-columns: 1fr 1fr; }
-  .scorepanel-actions.has-next > .btn { justify-self: stretch; }
-  .has-next > .scorepanel-next { grid-column: 1 / -1; order: -1; }
-}
+/* The end of a run: the buttons of a 1v1's results (.om-actions, .om-pills in Multiplayer.css). */
+.scorepanel-actions { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+.scorepanel-actions > .scorepanel-note { margin-top: -4px; }
 .endseq-score { width: 100%; display: flex; flex-direction: column; align-items: center; }
 /* "4 days in a row" (DailyStreakLine.tsx): one fixed-height line, also while it waits for its count.
    In the panel it sits 4px under the score (8 of the 12px gap taken back), which keeps Contexto's end

@@ -489,7 +489,7 @@ lookups by id/path where the game is already known (`MiniGame.tsx` resolving the
 
 **Random game (owner, 2026-12-29)** is a card in every one of these lists: just before Coming soon on the grids, first in the
 rail, the strip and the pickers. On the grids, the rail and the strip it opens its own page, `/random-game`: Play there draws a
-game and a level and plays it in place, and the end offers Random again and Change game first (`RandomEndContext`). It draws with
+game and a level and plays it in place, and the end offers Random again and Change game first (`RunEndContext`). It draws with
 equal chance among the games that can be played there, never the last one drawn or a daily already played today. It is no game, so it is not in `games`: `RANDOM_CARD` in `src/utils/randomGame.ts`.
 
 ```tsx

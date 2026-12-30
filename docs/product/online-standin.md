@@ -56,6 +56,8 @@ Only Series Winner and Tic-Tac-Toe have levels, so this concerns 2 of the 10 onl
 - Not measured: whether the win shares above hold on every level. The simulation used mixed boards.
 
 ## A series
+This is the 1v1 series. A player alone has one too (GAME_DESIGN_CONSTRAINTS Rule 7.3).
+
 3, 5 or 10 games against the same opponent, chosen after any 1v1; the other player has to accept. Every game counts for up
 to 100 points, because games pay between 50 and 350 and one LeContexto would otherwise outweigh everything else
 (`OUT_OF_100` in `series.js`; false adds up the raw points). Most points wins, then games won, then the faster total time.

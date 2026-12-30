@@ -28,5 +28,5 @@ if (typeof document !== "undefined") {
 export function focusResult(row: HTMLElement | null) {
   if (!row || !held) return;
   if (held.isConnected && !held.closest('[aria-hidden="true"]')) return;
-  (row.querySelector<HTMLElement>(".btn-primary") ?? row.querySelector("button"))?.focus({ preventScroll: true });
+  (row.querySelector<HTMLElement>(".btn-primary, .om-btn--primary") ?? row.querySelector("button"))?.focus({ preventScroll: true });
 }

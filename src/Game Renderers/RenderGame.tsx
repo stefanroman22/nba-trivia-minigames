@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import type { NextGame } from "../components/ScorePanel";
 import { preloadable } from "../utils/preloadable";
 import NoPageFound from "../views/NoPageFound";
 import { getContrastColor } from "../constants/nbaTeamColors";
@@ -94,8 +93,6 @@ interface RenderGameArgs {
   onPlayAgain?: () => void;
   /** Closes the game and returns to idle — the in-place end panels' "Close game". */
   onClose?: () => void;
-  /** Solo daily games only: the one other game their end panel offers. */
-  next?: NextGame;
   /** A board that dealt itself (GameArea's dealOnMount): called on its first pick. */
   onFirstPick?: () => void;
   /** Turn-engine games only (tictactoe/imposter/connections, contract #6):
@@ -125,7 +122,6 @@ export const renderGame = ({
   onScore,
   onPlayAgain,
   onClose,
-  next,
   onFirstPick,
   turn,
   onTurnAction,
@@ -202,7 +198,6 @@ export const renderGame = ({
           gameInfo={gameData as string[]}
           onGameEnd={onGameEnd}
           onClose={onClose}
-          next={next}
           multiplayer={multiplayer}
           day={day}
           resumeGuesses={dailyGuesses}
@@ -315,7 +310,6 @@ export const renderGame = ({
           gameInfo={gameData as ContextoQuestion[]}
           onGameEnd={onGameEnd}
           onClose={onClose}
-          next={next}
           day={day}
           resumeGuesses={dailyGuesses}
           multiplayer={multiplayer}

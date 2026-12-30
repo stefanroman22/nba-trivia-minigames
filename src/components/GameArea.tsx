@@ -9,6 +9,7 @@ import { useModal } from '../context/ModalContext';
 import { useMultiplayer } from '../context/MultiplayerContext';
 import { useRoomGuard } from '../hooks/useRoomGuard';
 import GameResult from './GameResult';
+import SoloSeriesBoard from './SoloSeriesBoard';
 // OnlineMatch's stylesheet stays here, in its old place in the import order: the CSS cascade is unchanged
 // and FriendPlay's lobby uses its .om-dots before any match has loaded the chunk below.
 import '../styles/Multiplayer.css';
@@ -28,7 +29,7 @@ import { flushSeenToServer, markPeekedSeen, syncSeenFromServer } from '../utils/
 import { BACKEND_ORIGIN } from '../configurations/backend';
 import SwapText from './motion/SwapText';
 import LevelTag from './LevelTag';
-import { levelName } from '../utils/seriesView';
+import { levelName, type SeriesLength } from '../utils/seriesView';
 import AutoHeight, { AutoSize } from './motion/AutoHeight';
 import DifficultySwitch from './DifficultySwitch';
 import DailyStreakLine from './DailyStreakLine';
@@ -40,12 +41,14 @@ import { levelPoints, SERIES_ROUNDS } from '../utils/gameScoring';
 import { readFriendRound, type FriendRound } from '../utils/friendRound';
 import { DAILY_COPY, confirmLeaveDailyRun, dailyQid, fetchDailyStatus, formatDailyCountdown, isDailyLockGame, resumeDailyPlay, setDailyRunInProgress, type DailyLockGame, type DailyStatus } from '../utils/wordleDaily';
 import { beforeDailyReset, findDailyBoard, loadDailyBoard, saveDailyBoard, type DailyBoard } from '../utils/dailyResume';
-import { NEXT_GAME_ID, clearStart, requestStart, startRequested } from '../utils/nextGame';
+import { NEXT_GAME_ID, clearStart, requestSeries, requestStart, seriesRequested, startRequested, type SeriesAsk } from '../utils/nextGame';
+import { keepBest, planSeries, recordGame, seriesDone, seriesTotal, swapNext, type SoloSeries } from '../utils/soloSeries';
+import { randomLevel } from '../utils/randomLevel';
 import { dailyRecheckDelay } from '../utils/dailyCountdown';
 import ErrorBoundary from './ErrorBoundary';
 import { Stage, CourtLoader, Button, Chip } from './ui';
 import { FeedbackSlotContext } from '../context/FeedbackSlotContext';
-import { RandomEndContext } from '../context/RandomEndContext';
+import { RunEndContext, type RunEnd } from '../context/RunEndContext';
 import { FOCUSABLE } from '../hooks/useFocusTrap';
 import { fadeIn, reducedFade, swap } from "../motion/variants";
 import { useReducedMotionSafe } from "../hooks/useReducedMotionSafe";
@@ -65,6 +68,8 @@ const preloadOnline = () => { OnlineMatch.preload().catch(() => undefined); };
 // several games with 100-230px of dead space above the Exit button.
 
 const RAIL_STRIP_KEY = "sq:rail-strip-x";
+// The games of a solo series: not the daily puzzles, which can be played only once a day.
+const SERIES_POOL = playableGames.filter((g) => !isDailyLockGame(g.id));
 // Shortest time the loader stays up after Play (Rule 3.1), counted from the press while the data
 // loads: the idle fade-out plus the loader's fade-in take 500 ms (Stage), so it is fully on screen
 // for ~300 ms and never flashes.
@@ -110,8 +115,16 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
   const [draw, setDraw] = useState<RandomDraw | null>(null);
   const gameId = random ? draw?.game.id : pageId;
   const dealFirst = dealOnMount && !isDailyLockGame(gameId);
-  // Opened by a daily game's Next button (utils/nextGame.ts): Play is pressed already.
-  const [startFirst] = useState(() => !embedded && startRequested(gameId));
+  // Opened by a daily game's Next, or by Random game or Play series after a game (utils/nextGame.ts): Play is pressed already.
+  const [firstSeries] = useState(() => (random ? seriesRequested() : null));
+  const [startFirst] = useState(() => firstSeries !== null || (!embedded && startRequested(pageId)));
+  // The series being played on the random page; the ref is what a run that is still loading reads.
+  const [series, setSeriesState] = useState<SoloSeries<Game> | null>(null);
+  const seriesRef = useRef<SoloSeries<Game> | null>(null);
+  const setSeries = (s: SoloSeries<Game> | null) => { seriesRef.current = s; setSeriesState(s); };
+  // Its standings are on the stage; and the best total on this device before it, for its end.
+  const [standingsUp, setStandingsUp] = useState(false);
+  const [seriesBest, setSeriesBest] = useState<number | null>(null);
   // Opacity-only idle swap under reduced motion; null (pre-hydration) counts as not reduced (UI-20).
   const swapVariants = useReducedMotionSafe() ? reducedFade : swap;
   const { count: streakCount, pending: streakPending } = useDailyStreak();
@@ -339,6 +352,7 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
     dispatch(clearRankUp());
     setScore(0);
     setShowResult(false);
+    setStandingsUp(false);
     setEndedInPlace(false);
     setReview(undefined);
     awardedRef.current = false;
@@ -395,9 +409,11 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
       // The player switched games (or left) meanwhile: this run is gone, so is its answer.
       if (runIdRef.current !== runId || !mountedRef.current) return;
       if (!result) {
+        if (swapSeriesGame()) return;
         if (!dealt) game.handleError({ title: "Couldn't load the game", message: "Check your connection and try again." });
         setGameStarted(false);
         setDraw(null);
+        if (seriesRef.current) setStandingsUp(true);
       } else if (result.success) {
         setGameData(result.data ?? []);
         runDayRef.current = result.day;
@@ -413,10 +429,12 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
         startRandom();
         return;
       } else {
+        if (swapSeriesGame()) return;
         if (result.gone) dropFriendRound(); // the next Play is a normal game
         if (!dealt) game.handleError(result.error ?? { title: "Something went wrong", message: "Please try again." });
         setGameStarted(false);
         setDraw(null);
+        if (seriesRef.current) setStandingsUp(true);
       }
       setLoading(false);
     } finally {
@@ -432,19 +450,39 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
     const next = drawRandom(playableGames.filter((g) =>
       g.id !== lastDrawRef.current && !dailyCards.card(g.id).locked && !drawnDailiesRef.current.has(g.id)));
     if (!next) return;
+    setSeries(null);
     lastDrawRef.current = next.game.id;
     if (isDailyLockGame(next.game.id)) drawnDailiesRef.current.add(next.game.id);
     void startRun(false, next);
   };
+  // A solo series, on the random page: from any other page it opens there. Every game is drawn beforehand.
+  const startSeries = ({ games: count, level }: SeriesAsk) => {
+    if (startingRef.current) return;
+    setSeries(planSeries(SERIES_POOL, count, level, randomLevel));
+    playSeriesGame();
+  };
+  const playSeriesGame = () => {
+    const s = seriesRef.current;
+    if (s) void startRun(false, s.plan[s.results.length]);
+  };
+  // A series game that would not load is replaced once; if that fails too, the standings offer to try again.
+  const swapSeriesGame = () => {
+    const swapped = seriesRef.current && swapNext(seriesRef.current, SERIES_POOL, randomLevel);
+    if (!swapped) return false;
+    setSeries(swapped);
+    startingRef.current = 0;
+    playSeriesGame();
+    return true;
+  };
+  const showStandings = () => {
+    setStandingsUp(true);
+    setGameStarted(false);
+    setDraw(null);
+    setGameData([]);
+    glideToIdle();
+  };
   const handleStart = () => (random ? startRandom() : void startRun(false));
 
-  // The dealt run, or the one Next asked for, once the saved level is read (it decides what is dealt).
-  useEffect(() => {
-    clearStart();
-    if ((dealFirst || startFirst) && (difficultyReady || !game?.difficulties)) void startRun(!startFirst);
-    // Once per mount: the run itself changes nothing this depends on.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dealFirst, startFirst, difficultyReady]);
   // Its first pick makes it a run like any other: its questions count as shown and its time starts now.
   const touchRun = () => {
     if (game) markPeekedSeen(game.id);
@@ -468,6 +506,8 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
 
   const handleRestart = async () => {
     dispatch(clearRankUp());
+    setSeries(null);
+    setStandingsUp(false);
     setGameStarted(false);
     setDraw(null);
     setGameData([]);
@@ -480,6 +520,8 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
 
   // The stage back on its idle card, whatever was on it.
   const closeRun = () => {
+    setSeries(null);
+    setStandingsUp(false);
     setGameData([]);
     setGameStarted(false);
     setDraw(null);
@@ -501,6 +543,8 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
   const [shownPage, setShownPage] = useState(pageId);
   if (shownPage !== pageId) {
     setShownPage(pageId);
+    setSeriesState(null);
+    setStandingsUp(false);
     setDraw(null);
     setLoading(false);
     setGameStarted(false);
@@ -515,11 +559,25 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
   }
   useEffect(() => {
     dispatch(clearRankUp()); // the previous game's result is left
+    seriesRef.current = null;
     awardedRef.current = false;
     runScoreRef.current = 0;
     runIdRef.current += 1;
     startingRef.current = 0;
   }, [pageId, dispatch]);
+
+  // The dealt run, or the one another page asked for (Next game, a random game, a series), once the saved level is
+  // read (it decides what is dealt). After the reset above, which would drop a run started before it.
+  const startReady = random || difficultyReady || !game?.difficulties;
+  useEffect(() => {
+    clearStart();
+    if (!startReady || !(dealFirst || startFirst)) return;
+    if (firstSeries) startSeries(firstSeries);
+    else if (random) startRandom();
+    else void startRun(!startFirst);
+    // Once per mount: the run itself changes nothing this depends on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dealFirst, startFirst, startReady]);
 
   // Log a finished single-player game exactly once (guarded by awardedRef).
   // The session log is also what awards the points: the server records the
@@ -631,10 +689,10 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
   useEffect(() => { onSoloChange?.(soloInProgress); }, [onSoloChange, soloInProgress]);
   // Picking another game while in a room or match asks first (useRoomGuard), then goes;
   // searching and the "Match ended" screen just leave, and so does a solo run (settleRun). The current game's own item does nothing.
-  // `start`: the game starts by itself on its page (a swap in place, on the home page, shows its idle card).
+  // `start`: the game starts by itself on its page.
   const goToGame = (g: Pick<Game, "id" | "urlPath">, start = false) => {
     if (g.id === pageId) return;
-    const pick = () => { if (start && !embedded) requestStart(g.id); onPickGame?.(g); };
+    const pick = () => { if (start) requestStart(g.id); onPickGame?.(g); };
     if (mp.phase !== "idle") { void confirmLeave().then((ok) => { if (ok) pick(); }); return; }
     pick();
   };
@@ -643,8 +701,9 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
   const playNext = () => { if (nextGame) goToGame(nextGame, true); };
 
   // ---- Derive the single-player stage phase ----
-  let stage: "idle" | "loading" | "playing" | "result";
-  if (showResult) stage = "result";
+  let stage: "idle" | "loading" | "playing" | "result" | "standings";
+  if (standingsUp && series) stage = "standings";
+  else if (showResult) stage = "result";
   else if (loading) stage = "loading";
   else if (gameStarted && gameData.length > 0) stage = "playing";
   else stage = "idle";
@@ -737,10 +796,23 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
   const openReport = () => { if (game) open("reportQuestion", { game: game.id, rounds: reportRounds }); };
 
   const pays = levelPoints(game, difficulty);
-  const randomEnd = random ? {
-    onAgain: startRandom,
-    onChangeGame: () => open("gamePicker", { solo: true, onPick: (g: Game) => goToGame(g), onRandom: startRandom }),
-  } : null;
+  // What the end of a run offers (ScoreActions). Inside a series only its next step.
+  const playSeries = (ask: SeriesAsk) => {
+    if (random) return startSeries(ask);
+    requestSeries(ask);
+    goToGame(RANDOM_CARD);
+  };
+  const seriesOn = series !== null && !(standingsUp && seriesDone(series));
+  const runEnd: RunEnd = seriesOn ? {
+    again: seriesDone(series) ? { label: "See results", onPlay: showStandings } : { label: "Next game", onPlay: playSeriesGame },
+    series: `Series: ${seriesTotal(series)}/${series.results.length * 100} after ${series.results.length} of ${series.plan.length} games`,
+  } : {
+    again: series ? { label: "Play again", onPlay: () => startSeries({ games: series.plan.length as SeriesLength, level: series.level }) }
+      : random ? { label: "Random again", onPlay: startRandom }
+        : nextGame && { label: "Next game", onPlay: playNext },
+    onChangeGame: () => open("gamePicker", { solo: true, currentId: random ? undefined : pageId, onPick: (g: Game) => goToGame(g), onRandom: () => (random ? startRandom() : goToGame(RANDOM_CARD, true)) }),
+    onSeries: () => open("matchOptions", { title: "Play series", solo: true, onPick: (count, level) => playSeries({ games: count, level }) }),
+  };
   const renderStage = () => {
     switch (stage) {
       case "idle":
@@ -837,7 +909,7 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
       case "playing":
         return (
           <div className="playing-wrap" ref={focusFirstIn} data-untouched={untouched || undefined}>
-            <RandomEndContext.Provider value={randomEnd}>
+            <RunEndContext.Provider value={runEnd}>
             <FeedbackSlotContext.Provider value={feedbackSlot}>
               <ErrorBoundary inline>
               {renderGame({
@@ -863,6 +935,12 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
                   }
                   setScore(finalScore);
                   setReview(opts?.review);
+                  // Its first end only, like the award.
+                  if (series && !awardedRef.current) {
+                    const played = recordGame(series, finalScore, runPays.max);
+                    setSeries(played);
+                    if (seriesDone(played)) setSeriesBest(keepBest(played));
+                  }
                   // Fire-and-forget: the reveal doesn't wait for the award.
                   void awardPoints(finalScore);
                   // The questions dealt this game, one batched request to the account.
@@ -872,7 +950,6 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
                 },
                 onPlayAgain: handleStart,
                 onClose: handleRestart,
-                next: nextGame && { name: nextGame.name, onPlay: playNext },
                 onFirstPick: untouched ? touchRun : undefined,
                 // Solo daily run only: the Paris day the server claimed for it (the share text carries it, the
                 // board is saved under it) and the saved guesses it resumes from.
@@ -884,7 +961,7 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
               })}
               </ErrorBoundary>
             </FeedbackSlotContext.Provider>
-            </RandomEndContext.Provider>
+            </RunEndContext.Provider>
             {/* Shell-owned feedback slot: game popups portal here so "Correct! +10"
                 shows in one consistent spot in the gap above the leave link for every game.
                 Hidden once an in-place game ends: the ScorePanel buttons take this spot (Rule 6.4). */}
@@ -900,9 +977,13 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
             </button>
           </div>
         );
+      case "standings":
+        return series && (
+          <RunEndContext.Provider value={runEnd}><SoloSeriesBoard series={series} best={seriesBest} onClose={handleRestart} /></RunEndContext.Provider>
+        );
       case "result":
         // Wordle and Contexto are once per day: Play again would only hit the daily lock, so their result offers Close game alone.
-        return <RandomEndContext.Provider value={randomEnd}><GameResult score={score} maxPoints={runPays.max} onPlayAgain={isDailyLockGame(gameId) && !random ? undefined : handleStart} onClose={handleRestart} onReport={reportable ? openReport : undefined} /></RandomEndContext.Provider>;
+        return <RunEndContext.Provider value={runEnd}><GameResult score={score} maxPoints={runPays.max} onPlayAgain={isDailyLockGame(gameId) && !random ? undefined : handleStart} onClose={handleRestart} onReport={reportable ? openReport : undefined} /></RunEndContext.Provider>;
     }
   };
 
@@ -911,7 +992,7 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
   const roomChip = (
     <Chip variant="brand" dot>
       <SwapText>
-        {online ? (mp.roomType === "friend" ? "PRIVATE MATCH" : "ONLINE 1V1") : inLobby ? "PRIVATE ROOM" : shown?.tag}
+        {online ? (mp.roomType === "friend" ? "PRIVATE MATCH" : "ONLINE 1V1") : inLobby ? "PRIVATE ROOM" : series && stage !== "standings" ? `GAME ${Math.min(series.plan.length, series.results.length + (endedInPlace || showResult ? 0 : 1))} OF ${series.plan.length}` : shown?.tag}
       </SwapText>
     </Chip>
   );

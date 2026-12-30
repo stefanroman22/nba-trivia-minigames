@@ -41,6 +41,8 @@ export interface GamePickerPayload {
 /** After a 1v1: the length and level of a series. */
 export interface MatchOptionsPayload {
   title: string;
+  /** A series to play alone: it starts at once, nobody is asked. */
+  solo?: boolean;
   onPick: (games: SeriesLength, level: SeriesLevel) => void;
 }
 
