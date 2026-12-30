@@ -201,7 +201,7 @@ export function NewPostForm({ storageReady, onBack, onCreated }: {
         <h2 className="font-display so-title">New post</h2>
         <div className="so-field">
           <label className="so-label" htmlFor={`${id}-name`}>Name</label>
-          <Field ref={nameRef} id={`${id}-name`} name="title" maxLength={120} autoComplete="off" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <Field ref={nameRef} id={`${id}-name`} name="title" maxLength={120} autoComplete="off" value={title} onChange={(e) => { setTitle(e.target.value); setError(null); }} />
           <span className="so-help">Only you see this name.</span>
         </div>
         <div className="so-field">
