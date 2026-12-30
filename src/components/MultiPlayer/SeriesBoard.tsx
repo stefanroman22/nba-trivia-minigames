@@ -7,16 +7,14 @@ import LevelTag from "../LevelTag";
 import type { SeriesRow } from "../../utils/seriesView";
 import type { Difficulty } from "../../types/types";
 
-/** The game about to be played: under the players' cards, and under the standings with the time left until it starts. */
-export function NextGame({ label, name, level, until = null }: { label: string; name: string; level: Difficulty | null; until?: number | null }) {
+/** The game about to be played: under the players' cards, and under the standings the time left until it starts. */
+export function NextGame({ label, name, level, until = null }: { label?: string; name: string; level: Difficulty | null; until?: number | null }) {
   return (
     <div className="sb-next" role="status">
-      <span className="sb-next-lbl">{label}</span>
-      <span className="sb-next-game">
-        <span className="sb-next-name font-display">{name}</span>
-        <LevelTag level={level} />
-      </span>
-      {until !== null && <CountdownBar until={until} />}
+      {label && <span className="sb-next-lbl">{label}</span>}
+      <LevelTag level={level} />
+      <span className="sb-next-name font-display">{name}</span>
+      {until !== null && <CountdownBar key={until} until={until} />}
     </div>
   );
 }

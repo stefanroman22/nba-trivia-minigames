@@ -47,7 +47,7 @@ test.before(async () => {
   server = spawn(process.execPath, [path.join(__dirname, "..", "src", "index.js")], {
     env: {
       ...process.env, PORT: String(port), API_BASE_URL: `http://127.0.0.1:${backend.address().port}`, CORS_ORIGINS: "http://localhost:5173",
-      DATA_PUBLIC_BASE: "", QUESTIONS_PUBLIC_BASE: "", MULTIPLAYER_SHARED_SECRET: "k", STANDIN: "off", MIN_FINISH_SCALE: "0", REVEAL_MS: "60", CHALLENGE_MS: "900", GRACE_MS: "300",
+      DATA_PUBLIC_BASE: "", QUESTIONS_PUBLIC_BASE: "", MULTIPLAYER_SHARED_SECRET: "k", STANDIN: "off", MIN_FINISH_SCALE: "0", CHALLENGE_MS: "900", GRACE_MS: "300",
     },
     stdio: ["ignore", "pipe", "inherit"],
   });

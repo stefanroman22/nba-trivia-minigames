@@ -38,10 +38,12 @@
 .om-stage--play { justify-content: flex-start; gap: 10px; min-height: auto; }
 .om-stage--play .om-exit { margin-top: calc(0px - var(--om-exit-up)); }
 
-/* The players first, then their game under them: it grows downwards only, so the cards stay where they are. */
-.om-stage--reveal { justify-content: flex-start; min-height: auto; }
-.om-reveal { width: 100%; }
-.om-reveal-game { padding-top: 16px; }
+/* The players, then their game under them: it grows downwards only, so the cards stay where they are. */
+.om-stage--intro { justify-content: flex-start; min-height: auto; }
+.om-intro { width: 100%; }
+.om-intro-game { padding-top: 16px; }
+.om-intro-line { padding-top: 10px; }
+.om-intro-line + div { padding-top: 10px; }
 
 /* Searching screen: pull the loader animation closer to the caption/Cancel button below it. */
 .om-stage--compact { gap: 8px; }
@@ -55,7 +57,7 @@
 }
 
 /* ---- Matchup (VS) ----
-   One grid for all cards: each card's rows (avatar, name, #id, side, points line, state, score, and the time under
+   One grid for all cards: each card's rows (avatar, name, friend request, #id, side, points line, state, score, and the time under
    it) are the matchup's rows, so a name on two lines keeps the other card just as tall and its parts level. */
 .om-matchup {
   display: grid;
@@ -64,7 +66,7 @@
   column-gap: clamp(12px, 4vw, 24px);
   width: 100%;
 }
-.om-matchup > * { grid-row: span 8; }
+.om-matchup > * { grid-row: span 9; }
 .om-vs {
   align-self: center;
   font-size: clamp(15px, 4vw, 19px);
@@ -80,6 +82,8 @@
 @media (max-width: 559px) {
   .om-matchup.is-quad { grid-template-columns: repeat(2, minmax(0, 172px)); }
   .om-matchup.is-quad > :nth-child(n + 3) { margin-top: 8px; }
+  /* Two rows of cards fill a small phone: the request waits for the results list. */
+  .om-matchup.is-quad .om-friendslot { display: none; }
 }
 
 /* ---- Final scoreboard (3-player rooms) ---- */
@@ -152,7 +156,7 @@
   position: relative;
   min-width: 0;
   display: grid;
-  grid-row: span 8;
+  grid-row: span 9;
   grid-template: subgrid / minmax(0, 1fr);
   justify-items: center;
   align-items: start;
@@ -165,7 +169,7 @@
 .om-pc.is-win { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand), 0 10px 30px -12px var(--brand); }
 .om-pc.is-tie { border-color: var(--line2); }
 /* No row gap: a row that is empty on both cards takes no room. */
-.om-pc > :not(.om-pc-avatar) { margin-top: 4px; }
+.om-pc > :not(.om-pc-avatar, .om-pc-act) { margin-top: 4px; }
 .om-pc-avatar {
   grid-row: 1;
   position: relative;
@@ -192,8 +196,10 @@
   color: #fff;
   box-shadow: 0 4px 10px -3px var(--brand);
 }
+/* A card without a request of its own shares that row's height around its name. */
 .om-pc-name {
-  grid-row: 2;
+  grid-row: 2 / span 2;
+  align-self: center;
   font-weight: 700;
   font-size: 14px;
   line-height: 1.25;
@@ -201,12 +207,14 @@
   max-width: 100%;
   overflow-wrap: anywhere;
 }
-.om-pc-tag { grid-row: 3; font-size: 10px; font-weight: 600; color: var(--muted); letter-spacing: 0.4px; }
-.om-pc-side { grid-row: 4; font-size: 11px; color: var(--muted); }
-.om-pc-sub { grid-row: 5; font-size: 10.5px; color: var(--muted); text-wrap: balance; }
-.om-pc > .om-pc-score { grid-row: 7; font-size: 24px; font-weight: 800; color: var(--brand); margin-top: 8px; }
+.om-pc.has-act > .om-pc-name { grid-row: 2; align-self: start; }
+.om-pc-act { grid-row: 3; width: 100%; }
+.om-pc-tag { grid-row: 4; font-size: 10px; font-weight: 600; color: var(--muted); letter-spacing: 0.4px; }
+.om-pc-side { grid-row: 5; font-size: 11px; color: var(--muted); }
+.om-pc-sub { grid-row: 6; font-size: 10.5px; color: var(--muted); text-wrap: balance; }
+.om-pc > .om-pc-score { grid-row: 8; font-size: 24px; font-weight: 800; color: var(--brand); margin-top: 8px; }
 .om-pc > .om-pc-status {
-  grid-row: 6;
+  grid-row: 7;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -222,6 +230,51 @@
 .om-pc-status.is-playing { color: var(--brand); background: var(--brand-soft); }
 .om-pc-status.is-finished { color: var(--good); }
 .om-pc-status.is-offline { color: var(--bad); }
+
+/* ---- "Send friend request" at another player's name (FriendButton.tsx). On a card it says as much as fits on one
+   line there: the whole text, "Add friend", or the icon alone (always so in the standings of a big room). ---- */
+.om-friendslot { width: 100%; container-type: inline-size; }
+.om-friendslot > div { display: flex; justify-content: center; }
+.om-friend {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  margin-top: 6px;
+  padding: 0 9px;
+  border: 1px solid var(--line2);
+  border-radius: 999px;
+  background: var(--surface3);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.3s ease, background-color 0.3s ease, color 0.3s ease, opacity 0.3s ease;
+}
+.om-friend.is-wait { opacity: 0; visibility: hidden; }
+.om-friend[aria-disabled="true"] { cursor: default; }
+.om-friend.is-done { background: transparent; color: var(--muted); }
+.om-friend:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+@media (hover: hover) { .om-friend[aria-disabled="false"]:hover { border-color: var(--brand); background: var(--brand-soft); } }
+.om-friend[aria-disabled="false"]:active { border-color: var(--brand); background: var(--brand-soft); }
+.om-friend svg, .om-friend .is-short { display: none; }
+@container (max-width: 135px) {
+  .om-friend .is-full { display: none; }
+  .om-friend .is-short { display: inline; }
+}
+@container (max-width: 90px) { .om-friend { padding: 0 7px; } }
+@container (max-width: 84px) {
+  .om-friend { width: 26px; height: 26px; padding: 0; }
+  .om-friend svg { display: block; }
+  .om-friend .om-friend-lbl > span { display: none; }
+}
+.om-friend.is-icon { width: 26px; height: 26px; margin: 0; padding: 0; }
+.om-friend.is-icon svg { display: block; }
+.om-friend.is-icon .om-friend-lbl > span { display: none; }
 
 .om-introline { font-size: 13px; color: var(--muted); }
 .om-queue-note { font-size: 12px; color: var(--muted); max-width: 300px; line-height: 1.45; }
@@ -485,37 +538,50 @@
   .om-points-tail { display: none; }
 }
 .om-pc-col { min-width: 0; display: grid; grid-template: subgrid / minmax(0, 1fr); justify-items: center; }
-.om-pc-col > .om-pc { grid-row: 1 / 8; width: 100%; }
-.om-pc-time { grid-row: 8; margin-top: 8px; font-size: 15px; font-weight: 800; color: var(--text); letter-spacing: 0.3px; }
+.om-pc-col > .om-pc { grid-row: 1 / 9; width: 100%; }
+.om-pc-time { grid-row: 9; margin-top: 8px; font-size: 15px; font-weight: 800; color: var(--text); letter-spacing: 0.3px; }
 .om-result-actions { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
 
-/* A phone held sideways has 326px under the nav: the headline, every player and what comes next share the screen.
-   Each card is a row (photo, name over #id and side, score over time), four standings stand two by two, and a
+/* A phone held sideways has 326px under the nav: the headline or the game, every player and what comes next share
+   the screen. Each card of two is a row (photo, name over #id and side, score over time), four standings stand two by two, and a
    request puts its buttons beside its text. */
 @media (min-width: 560px) and (max-height: 480px) {
   .om-stage--results { gap: 8px; }
   .om-stage--results > .rankup-slot { margin-top: -8px; }
   .om-stage--results .om-headline { font-size: 24px; line-height: 1.2; }
-  .om-stage--results .om-matchup { grid-template-columns: minmax(0, 260px) auto minmax(0, 260px); column-gap: 12px; }
-  .om-stage--results .om-pc {
-    grid-template: subgrid / 44px auto minmax(0, 1fr) auto;
+  .om-matchup.is-duo { grid-template-columns: minmax(0, 260px) auto minmax(0, 260px); column-gap: 12px; }
+  .om-matchup.is-duo .om-pc {
+    grid-template: subgrid / 44px auto minmax(0, 1fr) auto auto;
     justify-items: start;
     column-gap: 6px;
     padding: 9px 12px;
     text-align: left;
   }
-  .om-stage--results .om-pc > :not(.om-pc-avatar) { margin-top: 0; }
-  .om-stage--results .om-pc-avatar { grid-area: 1 / 1 / 4 / 2; align-self: center; width: 40px; height: 40px; margin: 0; }
-  .om-stage--results .om-pc-avatar img { box-shadow: none; }
-  .om-stage--results .om-pc-crown { top: -6px; right: -6px; width: 19px; height: 19px; }
-  .om-stage--results .om-pc-crown svg { width: 11px; height: 11px; }
-  .om-stage--results .om-pc-name { grid-area: 1 / 2 / 2 / 4; }
-  .om-stage--results .om-pc-tag { grid-area: 2 / 2; }
-  .om-stage--results .om-pc-side { grid-area: 2 / 3; font-size: 10px; }
-  .om-stage--results .om-pc-side:nth-child(3) { grid-column: 2 / 4; } /* no #id before it */
-  .om-stage--results .om-pc > .om-pc-score { grid-area: 1 / 4; justify-self: end; font-size: 20px; line-height: 1; }
-  .om-stage--results .om-pc-col > .om-pc { grid-column: 1; } /* the time shares its cell */
-  .om-stage--results .om-pc-time { position: relative; grid-area: 2 / 1; justify-self: end; margin: 0 13px 0 0; font-size: 12px; line-height: 1.2; }
+  .om-matchup.is-duo .om-pc > * { margin-top: 0; }
+  .om-matchup.is-duo .om-pc-avatar { grid-area: 1 / 1 / 4 / 2; align-self: center; width: 40px; height: 40px; margin: 0; }
+  .om-matchup.is-duo .om-pc-avatar img { box-shadow: none; }
+  .om-matchup.is-duo .om-pc-crown { top: -6px; right: -6px; width: 19px; height: 19px; }
+  .om-matchup.is-duo .om-pc-crown svg { width: 11px; height: 11px; }
+  .om-matchup.is-duo .om-pc-name { grid-area: 1 / 2 / 2 / 4; }
+  .om-matchup.is-duo .om-pc-tag { grid-area: 2 / 2; }
+  .om-matchup.is-duo .om-pc-side { grid-area: 2 / 3; font-size: 10px; }
+  .om-matchup.is-duo .om-pc > :not(.om-pc-tag) + .om-pc-side { grid-column: 2 / 4; } /* no #id before it */
+  /* The request is its icon here: a line for it would push what comes next off the screen. */
+  .om-matchup.is-duo .om-pc-act { grid-area: 1 / 4 / 3 / 5; align-self: center; width: auto; }
+  .om-matchup.is-duo .om-friendslot { container-type: normal; }
+  .om-matchup.is-duo .om-friend { width: 26px; height: 26px; margin: 0; padding: 0; }
+  .om-matchup.is-duo .om-friend svg { display: block; }
+  .om-matchup.is-duo .om-friend .om-friend-lbl > span { display: none; }
+  .om-matchup.is-duo .om-pc > .om-pc-score { grid-area: 1 / 5; justify-self: end; font-size: 20px; line-height: 1; }
+  .om-matchup.is-duo .om-pc-col > .om-pc { grid-column: 1; } /* the time shares its cell */
+  .om-matchup.is-duo .om-pc-time { position: relative; grid-area: 2 / 1; justify-self: end; margin: 0 13px 0 0; font-size: 12px; line-height: 1.2; }
+  /* Before a round: the points line under them, and the game and its bar still on the screen. */
+  .om-stage--intro { gap: 10px; }
+  .om-intro-game { padding-top: 10px; }
+  .om-matchup.is-duo .om-pc-sub { grid-area: 3 / 2 / 4 / 6; }
+  .om-matchup.is-duo .om-pc > .om-pc-status { grid-area: 4 / 2 / 5 / 6; }
+  .om-stage--intro .is-trio .om-pc { padding-block: 8px; }
+  .om-stage--intro .is-trio .om-pc-avatar { width: 40px; height: 40px; }
 
   .om-standings { gap: 6px; }
   .om-strow { padding-block: 5px; }
@@ -573,6 +639,8 @@
   .om-btn::after, .om-pill::after, .om-notice-x::after { content: ""; position: absolute; }
   .om-btn::after { inset: -2px -1px; }        /* 42 -> 44 */
   .om-pill::after { inset: -7px -1px; }       /* 32 -> 44: 6px above and below, half the 12px row gap */
+  .om-friend::after { content: ""; position: absolute; inset: -10px 0; } /* 24 -> 44, and at least as wide */
+  .om-friend.is-icon::after { inset: -9px; }
   .om-notice-x::after { inset: -15.5px; }     /* 13 -> 44 */
 }
 /* Sideways the two rows of a solo end stand 8px apart: 38 and 32 -> 44, meeting in that gap. */

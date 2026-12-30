@@ -24,9 +24,6 @@ const SAMPLE_MS = 80;
 const NOTICE_WAIT_MS = 600;
 /** A smooth scroll that hasn't moved the page after this long isn't running (any more). */
 const SCROLL_START_MS = 160;
-/** A press on the size stepper is answered by the relay within this. */
-const STEPPER_FOLLOW_MS = 1500;
-
 const TEXT_FIELD = "input, textarea, select, [contenteditable]";
 /** Input that scrolls the page by itself, as opposed to a press or a key. */
 const scrolls = (e: Event) => e.type === "wheel" || e.type === "touchmove";
@@ -126,14 +123,6 @@ function hintTarget(card: HTMLElement, glide: Element | null, from: number): num
   return cardTarget(card, glide, above && !beside ? layoutTop(card) - NAV_H - ROOM : from, true);
 }
 
-/** For a room that was just collapsed: up, so the slim card ends just above the bottom of the screen and the game
- *  shows over it, but never past the stage's title. */
-function slimTarget(card: HTMLElement, glide: Element | null, from: number): number {
-  const grid = card.closest(".game-grid");
-  const bottom = layoutTop(card) + stageGlideLeft(grid) + card.offsetHeight + glideLeft(glide);
-  return Math.min(from, Math.max(bottom + ROOM - viewHeight(), titleAtTop(grid)));
-}
-
 /** Ends the steer that is running: two at once would pull against each other, so the latest one wins. */
 let endActive: (() => void) | null = null;
 
@@ -143,7 +132,7 @@ let endActive: (() => void) | null = null;
  * the start (ms). `onEnd` gets that event, or nothing when the screen settled or another steer took over.
  * Returns the cleanup.
  */
-function steer(target: (from: number, age: number) => number, onEnd?: (by?: Event) => void): () => void {
+function steer(target: (from: number, age: number) => number, onEnd?: () => void): () => void {
   // Every scroll names its behavior: "auto" would follow the page's scroll-behavior, which stays unset (UI-25).
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   endActive?.();
@@ -188,7 +177,7 @@ function steer(target: (from: number, age: number) => number, onEnd?: (by?: Even
     stop();
     // A press or a key halts the glide under it; a wheel or a drag takes the page over by itself.
     if (goal !== null && !scrolls(e)) window.scrollTo({ top: window.scrollY, behavior: "instant" });
-    onEnd?.(e);
+    onEnd?.();
   };
   const inputs = ["wheel", "touchstart", "touchmove", "pointerdown", "keydown"];
   const stop = () => {
@@ -235,30 +224,24 @@ export function useStageInView(
   }, [omRef, stage, board, notice, urgent]);
 }
 
-interface CardSteer { target: (from: number) => number; onEnd?: (by?: Event) => void }
+type CardSteer = (from: number) => number;
 
 /** Steers to `target` for the Multiplayer card, with the message at its end in view while there is a `hint` to show. */
 function steerCard(
   running: RefObject<CardSteer | null>, hint: RefObject<string | null>, card: HTMLElement, glide: Element, next: CardSteer,
 ) {
-  const stop = steer((from) => (hint.current ? hintTarget(card, glide, next.target(from)) : next.target(from)), (by) => {
-    running.current = null;
-    next.onEnd?.(by);
-  });
+  const stop = steer((from) => (hint.current ? hintTarget(card, glide, next(from)) : next(from)), () => { running.current = null; });
   running.current = next;
   return stop;
 }
 
 /**
- * Brings the card into view when `view` opens (null = nothing to show); on desktop, where it is sticky beside the
+ * Brings the card into view when the code entry opens in it (`entering`); on desktop, where it is sticky beside the
  * stage, only when its top is under the nav. Below the desktop layout, where it sits under the game, it then keeps
- * its actions in view when it grows (a seat added) if they were in view before.
- * "slim", the collapsed room, brings the game above it back into view instead. `hint` is the message at the card's
- * end, when it answers the player (null = none, or one that should leave the page alone): it is brought into view.
+ * its actions in view when it grows (an error under the code) if they were in view before. `hint` is the message at
+ * the card's end, when it answers the player (null = none, or one that should leave the page alone): it is brought into view.
  */
-export function useCardInView(
-  cardRef: RefObject<HTMLElement | null>, view: "lobby" | "enter" | "slim" | null, hint: string | null,
-) {
+export function useCardInView(cardRef: RefObject<HTMLElement | null>, entering: boolean, hint: string | null) {
   const running = useRef<CardSteer | null>(null);
   const stopSteer = useRef<(() => void) | null>(null);
   const hintRef = useRef(hint);
@@ -268,19 +251,10 @@ export function useCardInView(
     const card = cardRef.current;
     const glide = card?.querySelector(".mp-glide");
     const content = glide?.firstElementChild;
-    if (!view || !card || !glide || !(content instanceof HTMLElement)) return;
+    if (!entering || !card || !glide || !(content instanceof HTMLElement)) return;
 
-    let followUntil = 0;
     const start = (keepEnd: boolean) => {
-      if (isDesktop() && view === "slim") return;
-      stopSteer.current = steerCard(running, hintRef, card, glide, {
-        target: (from) => (view === "slim" ? slimTarget(card, glide, from) : cardTarget(card, glide, from, keepEnd)),
-        onEnd: (by) => {
-          // Pressing + again while the card is still gliding after the first press: the next seat is followed too.
-          const onStepper = !!by && !scrolls(by) && by.target instanceof Element && !!by.target.closest(".fp-size");
-          followUntil = onStepper ? performance.now() + STEPPER_FOLLOW_MS : 0;
-        },
-      });
+      stopSteer.current = steerCard(running, hintRef, card, glide, (from) => cardTarget(card, glide, from, keepEnd));
     };
     start(false);
 
@@ -296,11 +270,11 @@ export function useCardInView(
       action = [...content.querySelectorAll<HTMLElement>(".fp-body .btn")].pop();
       height = content.offsetHeight;
       actionsEnd = action ? layoutTop(action) + action.offsetHeight - top : 0;
-      if (!running.current && grew && (wereShown || performance.now() < followUntil)) start(true);
+      if (!running.current && grew && wereShown) start(true);
     });
     ro.observe(content);
     return () => { ro.disconnect(); stopSteer.current?.(); stopSteer.current = null; running.current = null; };
-  }, [cardRef, view]);
+  }, [cardRef, entering]);
 
   // After the effect above: a view that opens together with its message is one steer, not two.
   useEffect(() => {
@@ -308,7 +282,7 @@ export function useCardInView(
     const glide = card?.querySelector(".mp-glide");
     // Not on desktop: the sticky card stays on screen there, and a view that opens brings its message along (above).
     if (!hint || !card || !glide || isDesktop()) return;
-    stopSteer.current = steerCard(running, hintRef, card, glide, running.current ?? { target: (from) => from });
+    stopSteer.current = steerCard(running, hintRef, card, glide, running.current ?? ((from) => from));
   }, [cardRef, hint]);
 
   useEffect(() => () => { stopSteer.current?.(); stopSteer.current = null; running.current = null; }, []);

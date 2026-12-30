@@ -271,7 +271,7 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction, 
             <span><strong>Vote</strong> out who you think is bluffing. Caught Imposters get one guess to steal it back.</span>
           </li>
         </ol>
-        <p className="imp-explain-cta">Open “Play Online → Private room” to start a game.</p>
+        <p className="imp-explain-cta">Open Play online and create a room to start a game.</p>
       </div>
         </GameFrame.Board>
         <GameFrame.Action>{null}</GameFrame.Action>

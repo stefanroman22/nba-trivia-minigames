@@ -1,8 +1,7 @@
 // The one place the relay's wire shapes are adapted for the screens, once, as they arrive.
 // src/context/MultiplayerContext.tsx is its only caller. No imports: scripts/test-online-wire.mjs loads it in node.
 
-/** How long the players' cards show before a round when the relay does not say (`introMs`). A longer intro shows them
- *  alone first; the game's name follows for this last part of it. */
+/** How long the players' cards show before a round. */
 export const VS_INTRO_MS = 2600;
 
 export interface WirePlayer { id?: string | null; profile_photo?: string | null; photo_version?: number }

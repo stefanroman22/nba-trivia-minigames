@@ -69,7 +69,7 @@ test.before(async () => {
       ...process.env, PORT: String(serverPort), API_BASE_URL: `http://127.0.0.1:${backendPort}`,
       CORS_ORIGINS: "http://localhost:5173", DATA_PUBLIC_BASE: "", QUESTIONS_PUBLIC_BASE: `http://127.0.0.1:${backendPort}`,
       MULTIPLAYER_SHARED_SECRET: "relay-key", LOBBY_GRACE_MS: "300", GRACE_MS: "300",
-      STANDIN: "off", MIN_FINISH_SCALE: "0", REVEAL_MS: "60", ALLOW_HIDDEN_GAMES: "imposter",
+      STANDIN: "off", MIN_FINISH_SCALE: "0", ALLOW_HIDDEN_GAMES: "imposter",
     },
     stdio: ["ignore", "pipe", "inherit"],
   });

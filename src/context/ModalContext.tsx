@@ -50,7 +50,7 @@ export interface MatchOptionsPayload {
 
 /** Where the Multiplayer card's (i) was pressed: the info modal explains that screen. */
 export type MultiplayerInfoContext =
-  | "choice" | "friendMenu" | "friendEnter" | "hostLobby" | "guestLobby" | "match" | "hostMatch" | "guestMatch";
+  | "choice" | "friendMenu" | "friendEnter";
 
 export interface MultiplayerInfoPayload {
   context: MultiplayerInfoContext;

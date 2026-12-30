@@ -567,10 +567,8 @@ the match is over (`src/constants/messages.ts`).
 - Its score and time are drawn before the round, never from how the person is doing in it.
 - Series totals, winner and next game come from the relay (`viewFor`); the client shows them and counts nothing itself.
 - A new online game needs a line in `onlineGames.js` (`test/levels.test.js` fails otherwise) and in `SETTINGS.games`.
-- Players first, then the game (Stefan, 2026-12-30): a random game and the first game of a series start with the players' cards
-  alone; the game appears under them `REVEAL_MS` later and is dealt then (`surprise`, `startRound`), so `dealtAt` still counts
-  from the last 2.6 s. `introMs` in `matchFound` and `matchRestart` says how long the intro is. Until then `mp.gameHidden` is
-  true: no title, veil or label may name the game.
+- Every intro is one layout (Stefan, 2026-12-30): the players' cards, then the game with its level above the name, then the bar
+  that runs out until the round starts. The game is named from the first moment, a random one too.
 - Between two games of a series: every player's name and points, and only the very next game. The list of games comes at the end.
 - In a series every score on a result or waiting screen is out of 100, like the standings (`counts` in a standings row,
   `seriesMax` with the round). The end is titled "Series"; the way out of a running one is "Leave series" (rooms: Stop series).

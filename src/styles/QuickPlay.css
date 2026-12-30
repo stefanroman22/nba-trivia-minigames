@@ -65,7 +65,6 @@ html[data-player] .pitch-guests { display: none; }
 .home-game .stage-dots { display: none; }
 .home-game .stage-inner { --stage-pad: var(--qp-pad); padding-top: 18px; }
 .stage-name { font-size: clamp(15px, 4.2vw, 19px); line-height: 1.15; text-wrap: balance; }
-.stage-side { display: flex; align-items: center; height: 38px; white-space: nowrap; }
 
 /* The space a game takes, reserved before it is there, so nothing below it ever moves: first by the card (.is-waiting,
    no chunk yet), then by the loader of the game that deals itself (data-dealing). --qp-board is the game's own height,

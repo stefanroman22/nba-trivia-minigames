@@ -86,11 +86,6 @@ const STANDIN_MAX_LIVE = 1000;
 // Who asked for another game can set its level this long before it is dealt (games with levels only).
 const LEVEL_PICK_MS = Number(process.env.LEVEL_PICK_MS) || 5000;
 const SERIES_HOLD_MS = Number(process.env.SERIES_HOLD_MS) || 9000;
-// The players' cards show this long before a round starts (the site's intro). A random game, and the first game of a
-// series, start with the cards alone: the game appears REVEAL_MS later and is dealt then, so every round clock still
-// counts from the last INTRO_MS (owner, 2026-12-30).
-const INTRO_MS = 2600;
-const REVEAL_MS = Number(process.env.REVEAL_MS) || 2600;
 const GRACE_MS = Number(process.env.GRACE_MS) || 30000; // reconnect window before a dropped player forfeits
 const PROPOSAL_TIMEOUT_MS = 30000; // how long a play-again / switch request stays open
 
@@ -483,20 +478,6 @@ async function dealRound(room) {
   }
 }
 
-/** The game is not known yet when the cards come up: a random one, or the first of a series. */
-const surprise = (room) => !room.pick && (room.series && !room.series.done
-  ? room.series.results.length === 0 && room.series.swappedAt === undefined : room.randomFor.length > 0);
-const introOf = (room) => INTRO_MS + (surprise(room) ? REVEAL_MS : 0);
-
-/** Start the round everyone was just told about: at once, or once its game has been shown. */
-function startRound(room) {
-  if (!surprise(room)) return dealRound(room);
-  clearRound(room);
-  room.dealGen = (room.dealGen || 0) + 1; // a deal still loading is for the round before this one
-  clearTimeout(room.revealTimer);
-  room.revealTimer = setTimeout(() => dealRound(room), REVEAL_MS);
-}
-
 /** A round that failed to load: tell everyone (roundDataError), then never leave the room on an intro
  *  with no round, which a resume would restore forever. A friend room goes back to its lobby (the host
  *  can start again); a 1v1 match ends (nothing was played, so nothing is credited) and the players
@@ -764,15 +745,13 @@ function restartRound(room, gameObj, why, { notice = null, pickBy = null } = {})
   // Who came in after the last round meets the others first.
   late.forEach((u) => toUid(u, "matchFound", friendMatchFor(room, u)));
   room.members.forEach((u, i) => !late.includes(u) && toUid(u, "matchRestart", {
-    game: gameObj, level: levelOfRoom(room), levelPick: pickView(room, u), random: room.randomFor.includes(u), series: seriesView(room, u), introMs: introOf(room), ...(notice && i > 0 ? { message: notice } : {}),
+    game: gameObj, level: levelOfRoom(room), levelPick: pickView(room, u), random: room.randomFor.includes(u), series: seriesView(room, u), ...(notice && i > 0 ? { message: notice } : {}),
   }));
-  if (!room.pick) startRound(room);
+  if (!room.pick) dealRound(room);
   console.log(`Room ${room.code} restart (${why} -> ${gameObj.id})`);
 }
 
-/** The round about to start is off, or starts now: nothing it waited for (a level, its game being shown) counts any more. */
 function closeLevelPick(room) {
-  clearTimeout(room.revealTimer);
   if (room.pick) clearTimeout(room.pick.timer);
   room.pick = null;
 }
@@ -986,19 +965,19 @@ function createMatchRoom(entryA, entryB, { challenge = false } = {}) {
     you: publicUser(players.get(host)?.user, host),
     opponent: publicUser(players.get(guest)?.user, host),
     opponents: [publicUser(players.get(guest)?.user, host)], game, level: levelOfRoom(room), random: room.randomFor.includes(host),
-    series: seriesView(room, host), challenge, introMs: introOf(room),
+    series: seriesView(room, host), challenge,
   });
   toUid(guest, "matchFound", {
     code, role: "guest", roomType: "match", roomSize: 2,
     you: publicUser(players.get(guest)?.user, guest),
     opponent: publicUser(players.get(host)?.user, guest),
     opponents: [publicUser(players.get(host)?.user, guest)], game, level: levelOfRoom(room), random: room.randomFor.includes(guest),
-    series: seriesView(room, guest), challenge, introMs: introOf(room),
+    series: seriesView(room, guest), challenge,
   });
   console.log(`Match ${code} (${game.id})`);
 
   // Pre-load the first round during the VS intro.
-  startRound(room);
+  dealRound(room);
   return true;
 }
 
@@ -1236,7 +1215,7 @@ function startFriendMatch(room) {
   noteRound(room);
   room.members.forEach((uid) => toUid(uid, "matchFound", friendMatchFor(room, uid)));
   console.log(`Friend match ${room.code}: ${room.members.length} players (${room.gameId})`);
-  startRound(room);
+  dealRound(room);
 }
 
 /** Why this room can't play what its host asked for right now, or null. */

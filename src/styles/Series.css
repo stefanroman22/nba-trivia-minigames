@@ -33,13 +33,11 @@
 
 .sb-next { display: grid; justify-items: center; gap: 2px; }
 .sb-next-lbl { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
-.sb-next-game { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; }
+.sb-next .sb-level { margin: 2px 0; }
 .sb-next-name { font-size: 18px; color: var(--text); }
 .sb-bar { width: 160px; height: 3px; margin-top: 6px; border-radius: 2px; background: var(--line2); overflow: hidden; }
 .sb-bar i { display: block; height: 100%; background: var(--brand); transform-origin: left; animation: sbRunOut linear forwards; }
 @keyframes sbRunOut { to { transform: scaleX(0); } }
-
-.om-gameline { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; font-size: 14px; font-weight: 700; color: var(--text); }
 
 /* The level of the round about to start, on the VS screen */
 .om-level { display: flex; width: 100%; flex-direction: column; align-items: center; gap: 6px; }

@@ -82,7 +82,7 @@ test.before(async () => {
       MULTIPLAYER_SHARED_SECRET: "relay-key", LOBBY_GRACE_MS: "300", GRACE_MS: "300",
       // These tests submit scores at machine speed and play hidden Imposter; the production
       // defaults (score time floors, hidden games refused) are tested in defaults/hardening.
-      STANDIN: "off", MIN_FINISH_SCALE: "0", REVEAL_MS: "60", ALLOW_HIDDEN_GAMES: "imposter",
+      STANDIN: "off", MIN_FINISH_SCALE: "0", ALLOW_HIDDEN_GAMES: "imposter",
     },
     stdio: ["ignore", "pipe", "inherit"],
   });

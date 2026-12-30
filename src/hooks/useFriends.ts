@@ -48,10 +48,16 @@ export function friendPhotoUrl(id: string, version: number): string | null {
   return version > 0 ? `${BACKEND_URL}/users/${encodeURIComponent(id)}/photo/?v=${version}` : null;
 }
 
-async function postAction(path: string, body: Record<string, unknown>): Promise<void> {
+async function postAction(path: string, body: Record<string, unknown>): Promise<{ status?: string }> {
   const res = await apiFetch(`${BACKEND_URL}/${path}/`, { method: "POST", body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.error) throw new Error(data.error || "Something went wrong.");
+  return data;
+}
+
+/** "accepted" when they had already asked us: that request is answered instead of a second one sent. */
+export async function requestFriend(publicId: string): Promise<"sent" | "accepted"> {
+  return (await postAction("send-friend-request", { public_id: publicId })).status === "accepted" ? "accepted" : "sent";
 }
 
 /** Live user search for the "Find" tab — not part of the shared state below,
@@ -60,6 +66,15 @@ export async function searchUsers(q: string): Promise<FriendSearchResult[]> {
   const res = await apiFetch(`${BACKEND_URL}/search-users/?q=${encodeURIComponent(q)}`);
   const data = await res.json().catch(() => ({}));
   return Array.isArray(data.results) ? data.results : [];
+}
+
+/** What one player is to the caller, or null when they can't be found (a block, either way). Throws when the backend
+ * doesn't answer, unlike searchUsers. */
+export async function relationshipWith(publicId: string): Promise<SearchRelationship | null> {
+  const res = await apiFetch(`${BACKEND_URL}/search-users/?q=${encodeURIComponent(publicId)}`);
+  if (!res.ok) throw new Error("Something went wrong.");
+  const data: { results?: FriendSearchResult[] } = await res.json();
+  return data.results?.find((r) => r.id === publicId)?.relationship ?? null;
 }
 
 /** One page of the caller's own friends, optionally filtered by name/ID —
@@ -121,7 +136,7 @@ export function useFriends() {
   }, [refresh]);
 
   const sendRequest = useCallback(async (publicId: string) => {
-    await postAction("send-friend-request", { public_id: publicId });
+    await requestFriend(publicId);
     await refresh();
   }, [refresh]);
 

@@ -4,10 +4,9 @@ import { useModal } from "../../context/ModalContext";
 import { useMultiplayer } from "../../context/MultiplayerContext";
 import { useAuthStatus } from "../../hooks/useAuthStatus";
 import { fadeIn, swap } from "../../motion/variants";
-import { playableGames } from "../../utils/GameUtils";
-import { pickRandom } from "../../utils/randomGame";
-import { MAX_ROOM_SIZE, NOT_ONLINE } from "../../utils/roomSizes";
-import { planOf, whatOf, type Ask } from "../../utils/roomPlan";
+import { askFrom, askPath } from "../../utils/onlineAsk";
+import { whatOf, type Ask } from "../../utils/roomPlan";
+import { preloadGameRenderer } from "../../Game Renderers/RenderGame";
 import { Button, CourtLoader, Stage } from "../ui";
 import AutoHeight from "../motion/AutoHeight";
 import SegmentedTabs from "../motion/SegmentedTabs";
@@ -29,35 +28,54 @@ import "../../styles/Online.css";
 const OnlineMatch = preloadable(() => import("./OnlineMatch"));
 
 const WHO = [{ key: "anyone", label: "Random player" }, { key: "friend", label: "A friend" }] as const;
-const ONLINE_GAMES = playableGames.filter((g) => !NOT_ONLINE.has(g.id));
 type Who = (typeof WHO)[number]["key"];
 
-/** Play online, all of it on this page: who you play and what, a private room, the search and every match. */
-export default function OnlineSetup() {
-  const { mp, self, guest, guestNameProblem, guestRefused, findMatch, findAnyMatch, findSeries, createFriendRoom } = useMultiplayer();
+/** Play online, all of it on this page: who you play and what, a private room, the search and every match.
+ *  `address`: its query, with the game (and level) of the page this was opened from. */
+export default function OnlineSetup({ address = null }: { address?: Parameters<typeof askFrom>[0] }) {
+  const { mp, self, guest: visitor, guestNameProblem, guestRefused, findMatch, findAnyMatch, findSeries, createFriendRoom } = useMultiplayer();
   const { open } = useModal();
   const auth = useAuthStatus();
+  // This part hydrates after the app around it, which may know by then who is here and which room they are in: the
+  // first render is still the page's HTML.
+  const hydrated = auth !== "unknown";
+  const guest = hydrated ? visitor : null;
   const [who, setWho] = useState<Who>("anyone");
-  const [ask, setAsk] = useState<Ask>({ what: "random", game: ONLINE_GAMES[0], games: 3, level: "easy" });
+  const [ask, setAsk] = useState<Ask>(() => askFrom(address));
+  // Play online in the menu, pressed here, is a fresh start: an address that changed without a choice brings its own.
+  const opened = askPath(askFrom(address));
+  const [lastOpened, setLastOpened] = useState(opened);
+  if (opened !== lastOpened) {
+    setLastOpened(opened);
+    if (opened !== askPath(ask)) setAsk(askFrom(address));
+  }
   const { invite, dropInvite } = useRoomInvite();
   const asked = whatOf(ask);
 
   const play = () => (asked.series ? findSeries(asked.series) : asked.game ? findMatch(asked.game, asked.level) : findAnyMatch());
-  const createRoom = () => {
-    // A random game until its host says otherwise in the room.
-    const first = pickRandom(ONLINE_GAMES);
-    if (first) void createFriendRoom(first, MAX_ROOM_SIZE, planOf({ ...ask, what: "random" }));
+  // The address follows the choice, so a refresh keeps the game picked here, not the one the page was opened with.
+  const choose = (next: Ask) => {
+    setAsk(next);
+    window.history.replaceState(null, "", askPath(next));
   };
   // A refused guest name is explained at the name itself.
   const notice = mp.notice && mp.notice.kind !== "points" && mp.notice.text !== guestNameProblem ? mp.notice.text : null;
-  const lobby = mp.phase === "lobby" ? mp.lobby : null;
-  const online = mp.phase !== "idle" && !lobby;
+  const lobby = hydrated && mp.phase === "lobby" ? mp.lobby : null;
+  const online = hydrated && mp.phase !== "idle" && !lobby;
   // Once in, the link's code is used up: it must not come back filled in after the room has closed.
   const inRoom = lobby !== null;
   // eslint-disable-next-line react-hooks/exhaustive-deps -- dropInvite only sets state
   useEffect(() => { if (inRoom) dropInvite(); }, [inRoom]);
-  // While one is played, the page is that game's (once its intro has named it).
-  const game = online && mp.phase !== "searching" && !mp.gameHidden ? mp.game : null;
+  // The match screen and the board of the room's game, before the match needs them.
+  const active = mp.phase !== "idle";
+  const nextGameId = mp.game?.id;
+  useEffect(() => {
+    if (!active) return;
+    OnlineMatch.preload().catch(() => undefined);
+    void preloadGameRenderer(nextGameId);
+  }, [active, nextGameId]);
+  // While one is played, the page is that game's.
+  const game = online && mp.phase !== "searching" ? mp.game : null;
   // The end of a series is about the series, not about the game it happened to end on.
   const seriesOver = mp.phase === "results" && Boolean(mp.series?.done);
   const title = seriesOver ? "Series" : game?.name ?? (!lobby ? "Play online" : lobby.hostUid === self?.id ? "Your room" : "Your friend's room");
@@ -99,7 +117,7 @@ export default function OnlineSetup() {
                   )}
                 </AnimatePresence>
               </AutoHeight>
-              <WhatPicker ask={ask} onChange={setAsk} />
+              <WhatPicker ask={ask} onChange={choose} />
             </div>
             <AutoHeight>
               <AnimatePresence mode="wait" initial={false}>
@@ -125,7 +143,7 @@ export default function OnlineSetup() {
         <AnimatePresence initial={false}>
           {!online && !lobby && !loggedOut && (
             <motion.div key="rooms" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
-              <RoomEntry key={invite} invite={invite} onCreate={createRoom} />
+              <RoomEntry key={invite} invite={invite} onCreate={() => createFriendRoom()} />
             </motion.div>
           )}
         </AnimatePresence>

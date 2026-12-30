@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { usePathname } from "next/navigation";
 import "../../styles/Multiplayer.css";
 import { playerKey, useMultiplayer, type LevelPick } from "../../context/MultiplayerContext";
 import { useModal } from "../../context/ModalContext";
@@ -13,6 +12,7 @@ import SwapText from "../motion/SwapText";
 import AutoHeight from "../motion/AutoHeight";
 import PlayerCard from "./PlayerCard";
 import { tagOf } from "./playerTag";
+import FriendButton from "./FriendButton";
 import PlayerName from "./PlayerName";
 import RankUpLine from "../RankUpLine";
 import SeriesBoard, { NextGame } from "./SeriesBoard";
@@ -20,12 +20,10 @@ import LevelTag from "../LevelTag";
 import CountdownBar from "./CountdownBar";
 import SegmentedTabs from "../motion/SegmentedTabs";
 import { DIFFICULTY_LEVELS } from "../../hooks/useDifficulty";
-import { SERIES_RESULT_MS, outOf100, playedIn, proposalText, sentText, type SeriesLength, type SeriesLevel } from "../../utils/seriesView";
+import { SERIES_RESULT_MS, outOf100, playedIn, proposalText, sentText, standingsText, type SeriesLength, type SeriesLevel } from "../../utils/seriesView";
 import AnimatedNumber from "../motion/AnimatedNumber";
-import { VS_INTRO_MS } from "../../utils/onlineWire";
 import { useStageInView } from "./useInView";
 import RoomInvite from "./RoomInvite";
-import { ONLINE_PATH } from "../../utils/challenge";
 import defaultAvatar from "../../assets/default.png";
 import type { Difficulty, Game, GameData, PlayerInfo } from "../../types/types";
 
@@ -71,7 +69,6 @@ function fmtElapsed(ms: number): string {
 export default function OnlineMatch() {
   const { mp, submitScore, sendTurnAction, proposeAgain, respondProposal, cancelProposal, leaveMatch, findMatch, findAnyMatch, clearNotice, stopMatch, restartRoom, proposeSwitch, proposeRandom, proposeSeries, setLevel, canSeries, canRoom, self } = useMultiplayer();
   const { open } = useModal();
-  const pathname = usePathname();
 
   // Wall-clock start of the current round, re-armed on every transition INTO
   // "playing" (a matchRestart re-enters playing, so rematches re-arm too).
@@ -89,8 +86,7 @@ export default function OnlineMatch() {
     }
   }, [mp.phase]);
 
-  // Each new screen of the match is brought into view (MP-17): the lobby had the page scrolled down to the
-  // Multiplayer card. A restarted round passes through "intro", so it counts as new too.
+  // Each new screen of the match is brought into view (MP-17). A restarted round passes through "intro", so it counts as new too.
   const omRef = useRef<HTMLDivElement>(null);
   // Who searched for any game does so again from "Find new match".
   const wasAny = useRef(false);
@@ -185,7 +181,7 @@ export default function OnlineMatch() {
   const changePill = (!isFriend || isHost) && !mp.proposal && (
     <button type="button" className="om-pill" onClick={pickGame}>Change game</button>
   );
-  const roomInvite = isFriend && canRoom && pathname === ONLINE_PATH && <RoomInvite code={mp.code} seated={mp.roomSize} />;
+  const roomInvite = isFriend && canRoom && <RoomInvite code={mp.code} seated={mp.roomSize} />;
   const seriesPill = more && !mp.proposal && (
     <button type="button" className="om-pill" onClick={pickSeries}>
       Play series
@@ -206,47 +202,43 @@ export default function OnlineMatch() {
       </motion.div>
     );
   } else if (mp.phase === "intro") {
-    // A random game, or the first of a series: the players first, then what they play (gameHidden).
-    const late = mp.introMs > VS_INTRO_MS;
-    const ready = mp.gameData || mp.turnState || mp.levelPick || (late && !mp.introElapsed);
+    const loading = mp.introElapsed && !mp.gameData && !mp.turnState;
     body = (
-      <motion.div key="intro" {...swap} className={`om-stage${late ? " om-stage--reveal" : ""}`}>
+      <motion.div key="intro" {...swap} className="om-stage om-stage--intro">
         <span className="om-eyebrow">
-          {series ? (late ? `Series, ${series.games.length} games` : `Series, game ${series.at + 1} of ${series.games.length}`) : isFriend ? "Private match" : "Match found"}
+          {series ? `Series, ${series.games.length} games` : isFriend ? "Private match" : "Match found"}
         </span>
-        {!late && <p className="om-gameline">{mp.game?.name}{!mp.levelPick?.mine && <LevelTag level={mp.level} />}</p>}
         {/* Above the cards, so it is on screen for all of its few seconds on a phone held sideways too. */}
         {mp.levelPick && <LevelChoice pick={mp.levelPick} level={mp.level} onPick={setLevel} opponent={isFriend ? "The host" : mp.opponents[0]?.username || "Your opponent"} />}
-        {late ? (
-          <div className="om-reveal">
-            <Matchup mp={mp} />
-            <AutoHeight>
-              <AnimatePresence initial={false}>
-                {!mp.gameHidden && mp.game && (
-                  <motion.div key="game" className="om-reveal-game" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
-                    <NextGame label={series ? `Game ${series.at + 1} of ${series.games.length}` : "You will play"} name={mp.game.name} level={mp.level} />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </AutoHeight>
-          </div>
-        ) : <Matchup mp={mp} />}
-        {/* A round that failed to load: the line swaps to the error and the phase's own exit control
-            fades in under it (the box glides to fit), so nobody is stuck on the VS card. */}
-        <AutoHeight style={{ width: "100%" }}>
-          <p className="om-introline">
-            <SwapText swapKey={mp.error ? "error" : ready ? "ready" : "loading"}>
-              {mp.error ? mp.error : ready ? "Get ready..." : "Loading the game..."}
-            </SwapText>
-          </p>
-          <AnimatePresence initial={false}>
-            {mp.error && (
-              <motion.div key="intro-exit" variants={swapVariants} initial="hidden" animate="visible" exit="exit">
-                {ExitLink}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </AutoHeight>
+        <div className="om-intro">
+          <Matchup mp={mp} />
+          {mp.game && (
+            <div className="om-intro-game">
+              <NextGame
+                label={series ? `Game ${series.at + 1} of ${series.games.length}` : undefined}
+                name={mp.game.name}
+                level={mp.levelPick?.mine ? null : mp.level}
+                until={mp.levelPick ? null : mp.introUntil}
+              />
+            </div>
+          )}
+          {/* Only once the bar has run out without a round, or when it failed to load: then the line and the phase's
+              own exit control come in under the rest, so nobody is stuck on the VS card and nothing above moves. */}
+          <AutoHeight>
+            <AnimatePresence initial={false}>
+              {(mp.error || loading) && (
+                <motion.div key="line" className="om-intro-line" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
+                  <p className="om-introline"><SwapText swapKey={mp.error ? "error" : "loading"}>{mp.error ?? "Loading the game..."}</SwapText></p>
+                </motion.div>
+              )}
+              {mp.error && (
+                <motion.div key="intro-exit" variants={swapVariants} initial="hidden" animate="visible" exit="exit">
+                  {ExitLink}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </AutoHeight>
+        </div>
       </motion.div>
     );
   } else if (mp.phase === "playing") {
@@ -311,7 +303,7 @@ export default function OnlineMatch() {
       <motion.div key="series" {...swap} className="om-stage om-stage--results">
         {series.done
           ? <ResultHeadline outcome={series.outcome} series />
-          : <span className="om-eyebrow">{`Standings, ${playedIn(series)} of ${series.games.length} games played`}</span>}
+          : <span className="om-eyebrow">{standingsText(series.games.length - playedIn(series))}</span>}
         {series.done && series.outcome !== "tie" && series.you.points === series.them.points && (
           <p className="om-time-note">{series.you.wins === series.them.wins ? "Same points, faster time wins" : "Same points, more games won"}</p>
         )}
@@ -395,8 +387,7 @@ export default function OnlineMatch() {
           <AnimatePresence mode="wait">{body}</AnimatePresence>
         </div>
       </AutoHeight>
-      {/* Back to the room or the idle screen, the Multiplayer card shows it: opening here too would push that card
-          down while this screen fades out. */}
+      {/* Back to the room or the choices, those show it: opening here too would grow this screen while it fades out. */}
       <NoticeSlot notice={screen ? notice : null} onClose={clearNotice} />
     </div>
   );
@@ -468,6 +459,7 @@ function Matchup({ mp, showScores = false }: { mp: Mp; showScores?: boolean }) {
             name={o.username}
             tag={tagOf(o)}
             photo={o.profile_photo}
+            action={<FriendButton player={o} />}
             state={chipStateOf(mp, o) === "offline" ? "offline" : undefined}
             delay={0.08 * (i + 1)}
           />
@@ -479,7 +471,7 @@ function Matchup({ mp, showScores = false }: { mp: Mp; showScores?: boolean }) {
   // In a series the result shows what the game counts for, the same numbers as the standings.
   const counted = mp.series ? mp.series.games.filter((g) => g.result).at(-1)?.result : null;
   return (
-    <div className="om-matchup">
+    <div className="om-matchup is-duo">
       <PlayerCard
         side="You"
         name={self?.username || "You"}
@@ -498,6 +490,7 @@ function Matchup({ mp, showScores = false }: { mp: Mp; showScores?: boolean }) {
         tag={tagOf(opp0)}
         sub={showScores ? null : skillLine(opp0)}
         photo={opp0?.profile_photo}
+        action={<FriendButton player={opp0} />}
         score={showScores ? counted?.them ?? mp.opponentScore : null}
         state={!showScores && chipStateOf(mp, opp0) === "offline" ? "offline" : undefined}
         result={showScores ? (oppWin ? "win" : tie ? "tie" : null) : null}
@@ -543,6 +536,7 @@ function Standings({ mp }: { mp: Mp }) {
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M5 16l-2-9 5.5 4L12 5l3.5 6L21 7l-2 9H5zm0 2h14v2H5v-2z" /></svg>
               </span>
             )}
+            {!isYou && <FriendButton player={row} iconOnly />}
             <span className="om-st-end">
               {row.elapsedMs != null && <span className="om-st-time tnum">{fmtElapsed(row.elapsedMs)}</span>}
               <span className="om-st-score tnum"><AnimatedNumber value={row.counts ?? row.score} /></span>
