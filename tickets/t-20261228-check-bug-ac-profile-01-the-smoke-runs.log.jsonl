@@ -1,1 +1,2 @@
 {"at":"2026-12-29T11:42:53.529Z","by":"pipeline","kind":"comment","text":"seen again in run 20261229-1109 · also: spec \"Account checks from dev expect dev's nav labels and inline username error while the app under test is main\" (AC-LOGIN-01, AC-PROFILE-01)"}
+{"at":"2026-12-30T11:24:24.588Z","by":"pipeline","kind":"comment","text":"seen again in run 20261230-1053 (daily smoke: AC-LOGIN-01)"}
