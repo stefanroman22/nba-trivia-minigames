@@ -5,6 +5,7 @@ export interface LadderRow { name: string; points: number; days: number; players
 export interface LadderRules {
   first_game_bonus: number;
   streak_milestones: Record<string, number>; max_freezes: number; freeze_every_days: number; guest_carryover_max: number;
+  signup_bonus?: number;
 }
 export interface LadderYou {
   rank: string; division: number | null; position: number; percentile: number; ahead_of_pct: number;
@@ -67,10 +68,10 @@ export function standingCopy(you: LadderYou, totalPlayers: number): string {
   const place = you.position <= totalPlayers ? `#${n(you.position)} of ${n(totalPlayers)} ${totalPlayers === 1 ? "player" : "players"}` : `#${n(you.position)}`;
   return `${place} · ahead of ${pct0(Math.min(99, Math.round(you.ahead_of_pct)))}`;
 }
-/** The milestones as they are paid: "10 days +500 · 25 days +1,500 · …" (added to your points automatically). */
-export function streakBonusCopy(r: LadderRules): string {
+/** The streak bonuses in order: { days: "3 days", bonus: "+100" }, … (added to your points automatically). */
+export function streakBonuses(r: LadderRules): { days: string; bonus: string }[] {
   const days = Object.keys(r.streak_milestones).map(Number).sort((a, b) => a - b);
-  return days.map((d) => `${n(d)} days +${n(r.streak_milestones[String(d)])}`).join(" · ");
+  return days.map((d) => ({ days: d === 365 ? "1 year" : `${n(d)} days`, bonus: `+${n(r.streak_milestones[String(d)])}` }));
 }
 export function freezeCopy(r: LadderRules): string {
   const every = r.freeze_every_days;

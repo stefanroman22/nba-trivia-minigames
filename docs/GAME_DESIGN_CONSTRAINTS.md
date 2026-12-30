@@ -689,7 +689,8 @@ beside them and never reordered by wrapping.
 now a Sixth Man". It reads `pendingRankUp` from the store and sits directly under the points: in `ScorePanel`, in a game that
 shows its `ScoreLine` at the top (Career Path), and under the headline of an online result. The award answers after the result
 is on screen, so the line glides open and fades in then, and the buttons stay in view (Rule 4.9). It stays for that result and is
-cleared by the next run or match. It is news, not a button, and never a window (UI_SHELL_CONSTRAINTS UI-38).
+cleared by the next run or match. A streak bonus the game paid ("🔥 5 days in a row: +150 pts") is a second line in the same
+slot, under the same rules. It is news, not a button, and never a window (UI_SHELL_CONSTRAINTS UI-38).
 
 **Why:** a window over the result hides the points and the answers the player just earned.
 **Check:** `GM-<game>-share` (`rank-up-line`): the line shows and no window is open.

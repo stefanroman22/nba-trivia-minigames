@@ -72,6 +72,8 @@ def profile_photo_url(request, user):
 
 def user_payload(request, user):
     """The user object shape the frontend expects."""
+    # A streak nobody can extend any more reads 0; the stored number waits for the next scoring game.
+    streak_days = user.streak_days if awarding.streak_alive(user, awarding.cet_today()) else 0
     return {
         "id": user.public_id,
         "username": user.username,
@@ -81,8 +83,8 @@ def user_payload(request, user):
         # Progression (users.ranks / trivia.awarding). The frontend displays these; it never computes them.
         "founding_member": user.founding_member,
         "active_days": user.active_days,
-        # A streak nobody can extend any more reads 0; the stored number waits for the next scoring game.
-        "streak_days": user.streak_days if awarding.streak_alive(user, awarding.cet_today()) else 0,
+        "streak_days": streak_days,
+        "streak_next": awarding.next_milestone(streak_days),
         "streak_best": user.streak_best,
         "streak_freezes": user.streak_freezes,
         "rank_progress": ranks.progress(user.points, user.active_days),
@@ -124,20 +126,20 @@ USERNAME_TRIES = 10
 # client-reported, so it is capped: a new account can start as a Sixth Man at most, never on the ladder's
 # day-gated ranks. No session row, no streak, no active day.
 GUEST_CARRYOVER_MAX = 1000
+# Every new account starts with this, on top of its guest points (owner, 2026-12-30). The site's copy of the
+# number is SIGNUP_BONUS in src/utils/guestPoints.ts (scripts/test-ladder.mjs compares them).
+SIGNUP_BONUS = 100
 
 
-def apply_guest_points(user, data):
+def apply_signup_points(user, data):
+    """The sign-up bonus plus the guest points of this browser, once, when the account is created."""
     try:
         pts = int(data.get("guest_points") or 0)
     except (TypeError, ValueError, OverflowError):  # OverflowError: JSON 1e999 is float("inf")
         pts = 0
-    pts = min(max(pts, 0), GUEST_CARRYOVER_MAX)
-    if pts <= 0:
-        return 0
-    user.points += pts
+    user.points += SIGNUP_BONUS + min(max(pts, 0), GUEST_CARRYOVER_MAX)
     user.update_rank()
     user.save(update_fields=["points", "rank"])
-    return pts
 
 
 def _username_taken(name):
@@ -247,7 +249,7 @@ def _user_for_google_identity(identity, data=None):
     # Continuing with Google is the agreement: the text under the buttons says so (users.consent).
     stamp_consent(user, GOOGLE_SIGNUP_SOURCE)
     user.save(update_fields=CONSENT_FIELDS)
-    apply_guest_points(user, data or {})
+    apply_signup_points(user, data or {})
     leaderboard.record_score(user)
     return user, True
 
@@ -363,7 +365,7 @@ def signup_view(request):
             user = User.objects.create_user(username=username, email=email, password=password)
             stamp_consent(user, EMAIL_SIGNUP_SOURCE)
             user.save(update_fields=CONSENT_FIELDS)
-            apply_guest_points(user, request.data)
+            apply_signup_points(user, request.data)
         except IntegrityError:
             # Race with a concurrent signup on the same email.
             return Response({"error": EMAIL_IN_USE}, status=status.HTTP_409_CONFLICT)

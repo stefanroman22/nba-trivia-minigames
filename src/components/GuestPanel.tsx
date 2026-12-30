@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useModal } from "../context/ModalContext";
-import { readGuestPoints } from "../utils/guestPoints";
+import { readGuestPoints, SIGNUP_BONUS } from "../utils/guestPoints";
 import Chevron from "./ui/Chevron";
 
-const PERKS = ["Keep the points you score", "Rank progress & a streak on every device", "Add friends and compare points"];
+const PERKS = [`${SIGNUP_BONUS} bonus points to start with`, "Rank progress & a streak on every device", "Add friends and compare points"];
 
 /** Logged-out teaser on the home page, prompting sign-in. */
 export default function GuestPanel() {

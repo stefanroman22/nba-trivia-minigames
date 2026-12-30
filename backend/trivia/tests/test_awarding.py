@@ -50,10 +50,15 @@ class CapTests(SimpleTestCase):
 
 
 class StreakMilestoneTests(SimpleTestCase):
-    def test_milestones_are_10_25_50_100_200_500_1000_and_grow(self):
-        self.assertEqual(list(awarding.STREAK_MILESTONES), [10, 25, 50, 100, 200, 500, 1_000])
+    def test_milestones_run_from_3_days_to_a_year_and_grow(self):
+        self.assertEqual(list(awarding.STREAK_MILESTONES), [3, 5, 10, 15, 30, 45, 60, 90, 100, 120, 200, 300, 365])
         bonuses = list(awarding.STREAK_MILESTONES.values())
-        self.assertEqual(bonuses, sorted(bonuses))
+        self.assertEqual(bonuses, sorted(set(bonuses)))
+
+    def test_next_milestone(self):
+        self.assertEqual(awarding.next_milestone(0), {"days": 3, "bonus": awarding.STREAK_MILESTONES[3]})
+        self.assertEqual(awarding.next_milestone(3), {"days": 5, "bonus": awarding.STREAK_MILESTONES[5]})
+        self.assertIsNone(awarding.next_milestone(365))
 
 
 class DayTests(SimpleTestCase):
@@ -141,15 +146,16 @@ class AwardTests(TestCase):
         self.assertEqual(r["streak"]["freezes"], 1)
         self.assertEqual(r["awarded"], 80 + 100)
 
-    def test_day_ten_pays_the_first_milestone_automatically(self, today):
-        for i in range(9):
+    def test_day_three_pays_the_first_milestone_automatically(self, today):
+        for i in range(2):
             today.return_value = DAY + datetime.timedelta(days=i)
             self.receipt(80)
-        today.return_value = DAY + datetime.timedelta(days=9)
+        today.return_value = DAY + datetime.timedelta(days=2)
         r = self.receipt(80)
-        self.assertEqual(r["streak"]["days"], 10)
-        self.assertEqual(r["streak_bonus"], awarding.STREAK_MILESTONES[10])
-        self.assertEqual(r["awarded"], 80 + 100 + awarding.STREAK_MILESTONES[10])
+        self.assertEqual(r["streak"]["days"], 3)
+        self.assertEqual(r["streak"]["next"]["days"], 5)
+        self.assertEqual(r["streak_bonus"], awarding.STREAK_MILESTONES[3])
+        self.assertEqual(r["awarded"], 80 + 100 + awarding.STREAK_MILESTONES[3])
         # Paid once: a second game the same day adds nothing more.
         self.assertEqual(self.receipt(80)["streak_bonus"], 0)
 

@@ -8,7 +8,7 @@ from django.test import Client, TestCase, override_settings
 
 from trivia import awarding
 from users import ladder, ranks
-from users.views import GUEST_CARRYOVER_MAX
+from users.views import GUEST_CARRYOVER_MAX, SIGNUP_BONUS
 
 User = get_user_model()
 
@@ -148,6 +148,7 @@ class LadderEndpointTests(TestCase):
         self.assertEqual(body["rules"]["freeze_every_days"], awarding.FREEZE_EVERY_DAYS)
         self.assertEqual(body["rules"]["streak_milestones"], {str(k): v for k, v in awarding.STREAK_MILESTONES.items()})
         self.assertEqual(body["rules"]["max_freezes"], awarding.MAX_FREEZES)
+        self.assertEqual(body["rules"]["signup_bonus"], SIGNUP_BONUS)
         self.assertEqual(body["rules"]["guest_carryover_max"], GUEST_CARRYOVER_MAX)
 
     def test_signed_in_gets_you(self):

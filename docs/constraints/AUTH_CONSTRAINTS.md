@@ -172,7 +172,7 @@ matches, the relay only; see AUTH-7). Both clamp the score with `awarding.clamp_
 `GAME_MAX_POINTS`, online Wordle `MATCH_MAX_POINTS`) and `log_session` records the `GameSession` in the same
 step; it is throttled by `ScoreSubmitRateThrottle` (`score-submit`, 60/hour). The award credits every game point
 in full (no daily cap since 2026-10-20), plus the +100 first-scoring-game bonus and the streak milestones (days
-10/25/50/100/200/500/1000, `STREAK_MILESTONES`); solo Wordle and solo LeContexto (`ONE_SCORING_PLAY_A_DAY`, one puzzle a day) credit only the
+3/5/10/15/30/45/60/90/100/120/200/300/365, `STREAK_MILESTONES`); solo Wordle and solo LeContexto (`ONE_SCORING_PLAY_A_DAY`, one puzzle a day) credit only the
 day's first scoring solo play (a repeat is logged with its score but awards 0 and touches no streak or active day).
 Online match rounds are credited at most `MATCH_CREDITS_PER_HOUR` (60) times per account per rolling hour, counted
 inside `award()`'s transaction; a round past that is recorded with its score and `awarded: 0`. The response is the receipt `{awarded, points, rank, rank_up, progress, streak,
@@ -181,7 +181,7 @@ rejects any `points` field with HTTP 400 (username via JSON, photo via multipart
 `CustomUser.update_rank()` uses `users.ranks.rank_for(points, active_days)`: both the point and the
 active-day gate of a rank must be met (table in `docs/superpowers/specs/2026-10-16-progression-design.md`).
 The frontend never holds rank labels or thresholds and only displays what the backend returned.
-`users.views.apply_guest_points` is the one other write, capped at 1,000, at signup only.
+`users.views.apply_signup_points` is the one other write, at signup only: `SIGNUP_BONUS` (100) plus the guest points, capped at 1,000.
 `userSlice.tsx`'s `updateRank` action is defined but never dispatched (pre-existing dead code; leave it).
 Known ceiling: clamp x throttle caps gain at 60 x the per-game maximum per hour per account, for solo and for
 online rounds separately; server-side re-scoring is not implemented.

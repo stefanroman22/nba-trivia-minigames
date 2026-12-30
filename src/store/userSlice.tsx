@@ -1,7 +1,7 @@
 // src/store/userSlice.ts
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type { BanInfo } from "../utils/ban";
-import { applyReceipt, type AwardReceipt, type PendingRankUp, type RankProgress } from "./award";
+import { applyReceipt, type AwardReceipt, type PendingRankUp, type PendingStreakBonus, type RankProgress, type StreakNext } from "./award";
 
 export type { AwardReceipt, PendingRankUp, RankProgress } from "./award";
 
@@ -20,6 +20,7 @@ export type User = {
   streak_days?: number;
   streak_best?: number;
   streak_freezes?: number;
+  streak_next?: StreakNext | null;
   active_days?: number;
   founding_member?: boolean;
 };
@@ -34,6 +35,8 @@ type UserState = {
   banned: BanInfo | null;
   /** The rank-up of the result on screen (RankUpLine shows it); cleared when a new run or match starts or the result is left. */
   pendingRankUp: PendingRankUp | null;
+  /** The streak bonus of the result on screen, shown and cleared with the rank-up. */
+  pendingStreakBonus: PendingStreakBonus | null;
 };
 
 const initialState: UserState = {
@@ -42,6 +45,7 @@ const initialState: UserState = {
   authChecked: false,
   banned: null,
   pendingRankUp: null,
+  pendingStreakBonus: null,
 };
 
 const userSlice = createSlice({
@@ -60,6 +64,7 @@ const userSlice = createSlice({
       state.authChecked = true;
       state.banned = null;
       state.pendingRankUp = null;
+      state.pendingStreakBonus = null;
     },
     /** The account is banned: drop the signed-in user and show the ban screen. Tokens and the
      *  cached user are cleared by the handler in app/providers.tsx before this runs. */
@@ -69,6 +74,7 @@ const userSlice = createSlice({
       state.authChecked = true;
       state.banned = action.payload;
       state.pendingRankUp = null;
+      state.pendingStreakBonus = null;
     },
     /** Optimistic restore from the cached /me/ payload (utils/session.ts) while the real
      *  check runs. Leaves `authChecked` false: only the server's answer settles it, and a
@@ -91,12 +97,14 @@ const userSlice = createSlice({
     /** Apply a credited play's receipt (store/award.ts): totals, rank, progress, streak, pending rank-up. */
     applyAward: (state, action: PayloadAction<AwardReceipt>) => {
       if (!state.user) return;
-      const { user, rankUp } = applyReceipt(state.user, action.payload);
+      const { user, rankUp, streakBonus } = applyReceipt(state.user, action.payload);
       state.user = user;
       if (rankUp) state.pendingRankUp = rankUp;
+      if (streakBonus) state.pendingStreakBonus = streakBonus;
     },
     clearRankUp: (state) => {
       state.pendingRankUp = null;
+      state.pendingStreakBonus = null;
     },
     updateUsername: (state, action: PayloadAction<string>) => {
       if (state.user) {

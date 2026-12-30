@@ -173,6 +173,7 @@ function UserProfile() {
                     {user.streak_freezes ? ` · ${user.streak_freezes} freeze` : ""}
                   </Chip>
                 )}
+                {user?.streak_next && <Chip className="tnum">{user.streak_next.days} days: +{user.streak_next.bonus.toLocaleString("en-US")} pts</Chip>}
                 {user?.founding_member && <Chip variant="brand">Founding Member</Chip>}
               </div>
             )}
