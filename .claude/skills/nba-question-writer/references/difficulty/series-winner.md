@@ -6,7 +6,7 @@ dealt, and shown per series in the admin panel (Games, Guess the Series Winner, 
 a level means, change that file and this one together, from Stefan's examples, and add his picks to
 `scripts/difficulty/picks/series-winner.txt` (`npm run test:series-difficulty` holds the rule to all of them).
 
-Source: 62 series Stefan labeled on `/label/series` (dev only) on 2026-12-23, without written reasons. The
+Source: 61 series (62 until one left the pool, 2026-12-28) Stefan labeled on `/label/series` (dev only) on 2026-12-23, without written reasons. The
 signals below are read from his picks, not quoted from him.
 
 **Points follow the level** (owner, 2026-12-23; the numbers are in `../games/series-winner.md`). Online rounds mix levels, and

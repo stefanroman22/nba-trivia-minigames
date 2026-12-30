@@ -71,6 +71,8 @@ export const NO_CHECKS = [
   'scripts/notify.test.mjs', 'scripts/lib/board-*', 'scripts/marketing/**', 'scripts/seo/**',
   // the release's own steps (a lane that changed is not here: scripts/check-parallel), and lint
   'scripts/release-gate/**', 'scripts/test-site/**', 'scripts/check-*.mjs',
+  // run at every release whatever changed (scripts/check-parallel/small.mjs)
+  'scripts/check-coverage/**', 'scripts/test-*.mjs',
   // server code no request reaches
   'backend/**/management/**', 'backend/**/tests/**', 'backend/**/test_*.py', 'backend/users/tests.py', 'backend/scripts/**',
 ];

@@ -20,6 +20,7 @@ import path from 'node:path';
 import { ROOT, uicHome } from '../check-core/lib/home.mjs';
 import { PORT_SETS, formatPorts, parsePorts } from '../check-core/lib/ports.mjs';
 import { FIRST, LANES, RETRY_CAP } from './lanes.mjs';
+import { runSmall } from './small.mjs';
 import { assess, combine, inLane, listTests, markdown, matches, matrixOf, narrowed, playersFor, usable, verdict } from './lib.mjs';
 
 const say = (m) => console.log(`check-parallel: ${m}`);
@@ -58,13 +59,14 @@ async function plan(argv) {
     if (last?.sha === head) s = { mode: 'small', ...ALWAYS, reasons: [{ text: 'no change since then' }] };
     else s = selectSince(last?.sha || live || 'origin/main');
     if (s.mode === 'small') {
-      if (last) s = { ...s, ui: [...s.ui, ...last.failing.map((f) => f.id).filter((id) => !id.startsWith('LC-'))], logic: [...s.logic, ...last.failing.map((f) => f.id).filter((id) => id.startsWith('LC-'))] };
+      const failed = (last?.failing || []).map((f) => f.id).filter((id) => !id.startsWith('SRC-')); // the small tests (SRC-) run every time
+      s = { ...s, ui: [...s.ui, ...failed.filter((id) => !id.startsWith('LC-'))], logic: [...s.logic, ...failed.filter((id) => id.startsWith('LC-'))] };
       const { narrow, universeOf } = await import('../release-select/lib/select.mjs');
-      const all = [...new Set([...universeOf(), ...(last?.failing || []).map((f) => f.id)])];
+      const all = [...new Set([...universeOf(), ...failed])];
       const tests = { ui: listTests('ui'), logic: listTests('logic') };
       // An id is not run at every size: a lane left without a test is no machine.
-      lanes = narrowed(LANES, (patterns) => narrow(patterns, s, all)).filter((l) => ['ui', 'logic'].some((k) => tests[k].some((t) => inLane(l, k, t))));
-      if (!lanes.length) throw new Error('the selection left no test to run');
+      lanes = narrowed(LANES, (patterns) => narrow(patterns, s, all)).filter((l) => l.small || ['ui', 'logic'].some((k) => tests[k].some((t) => inLane(l, k, t))));
+      if (lanes.every((l) => l.small)) throw new Error('the selection left no test to run');
       scope = last ? `The rest passed on ${last.sha.slice(0, 7)}. Again: ${last.failing.length ? `what failed there (${last.failing.map((f) => f.id).join(', ')}), and ` : ''}what was changed since can touch (${s.reasons[0].text}).` : `Only what the changes since the live version can touch: ${s.reasons[0].text}.`;
     } else scope = `Every check: ${s.reasons[0].text}.`;
   }
@@ -117,6 +119,7 @@ async function lane(argv) {
     return f;
   };
   try {
+    if (l.small) Object.assign(total, await runSmall(repo, 'origin/main'));
     for (const kind of ['logic', 'ui'].filter((k) => l[k])) {
       const expected = listTests(kind, env).filter((t) => inLane(l, kind, t));
       if (!expected.length) { say(`${kind}: nothing in this lane for these changes`); continue; }

@@ -15,6 +15,8 @@ Pre-flight:
   before triggering step 1, and keep the output for the report.
 - **What will run.** `git fetch origin main dev && node scripts/check-parallel/run.mjs plan --scope needed --live origin/main` on a
   checkout of `dev` prints it. No check runs on a push to `dev`, so nothing is known to pass before step 1.
+- **Do the checks match the app?** `node scripts/check-coverage/run.mjs --base origin/main` on that checkout (seconds). "Not covered": the
+  release would stop on it, so run the `checks-sync` skill first; its pull request into `dev` waits for the owner's OK.
 - **Legal version dates.** If the promotion carries a new terms/privacy version (`TERMS_VERSION` in
   `backend/users/consent.py` differs from production's), on the day the production frontend is promoted reset
   the dates in `src/configurations/legal.ts`: `updated` and `UPDATED_ISO` to that day and `version` (the same value as
@@ -30,6 +32,7 @@ Pre-flight:
    itself; do not ask again. Red → `main` is not touched and the run's summary names each check. Then (owner, 2026-12-27):
    - **a check failed** → find the cause and fix it on `dev`; this release ask covers that push. Promote again: only the
      failed checks and what the fix can touch run. Never loosen or remove a check to get past it.
+   - **`SRC-COVERAGE` failed** → something new has no check: the `checks-sync` skill, not a gap written to get past it.
    - **the fix changes anything he can see** (layout, text, colour, motion; compare before and after with
      `node scripts/ui-check/look.mjs --at /<route>`; doubt = visible) → do NOT promote. Send him the before and after pictures and
      wait for his OK. Invisible fix → promote again without asking, and report it.

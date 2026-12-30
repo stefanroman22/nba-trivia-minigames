@@ -80,7 +80,8 @@ No release reaches players unless the checks its changes can touch passed on exa
 on a push to `dev` (owner, 2026-12-27). The gate answers with the commit status `release-gate/functional`.
 
 **What runs.** The checks side by side (`PARALLEL_CHECKS.md`), chosen by `RELEASE_SELECTION.md`, on a production build with its own
-database and relay; and the test players on the test site (below). Always: the pages open, log in, one game. Online play only
+database and relay; and the test players on the test site (below). Always: the small tests, whether the
+checks still match the app (`CHECK_COVERAGE.md`), the pages open, log in, one game. Online play only
 when something online changed. After a fix: what failed and what the fix can touch.
 
 **When.**
