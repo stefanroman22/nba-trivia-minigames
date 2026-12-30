@@ -25,7 +25,7 @@ def main(path):
         errors, notes = check(platform, post)
         text = post.get("text", "").strip()
         if text and text in seen:
-            errors.append(f"same text as {seen[text]}")
+            notes.append(f"same text as {seen[text]}, fine only when the owner asked for one text")
         seen[text] = platform
         failed = failed or bool(errors)
         print(f"{platform}: {'FAIL' if errors else 'ok'} ({len(text)} characters)")

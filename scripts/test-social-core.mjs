@@ -38,4 +38,49 @@ assert.equal(c.composeText("tiktok", "One line. ", ["#a", "#b"]), "One line. #a 
 assert.equal(c.composeText("instagram", "One\ntwo", ["#a"]), "One\ntwo\n\n#a");
 assert.equal(c.composeText("x", "One\ntwo", ["#a"]), "One\ntwo\n#a");
 assert.deepEqual(["12,345", "12.345", "1 234 567", "", "7", "1.2K", "1.2", "-4"].map(c.parseCount), [12345, 12345, 1234567, 0, 7, null, null, null]);
+
+// Both clocks: the day is repeated only when it is another day there.
+assert.equal(c.fmtBoth("2026-12-30T16:00:00-05:00", now), "Wed 30 Dec, 16:00 (22:00 in Amsterdam)");
+assert.equal(c.fmtBoth("2026-12-30T19:00:00-05:00", now), "Wed 30 Dec, 19:00 (Thu 31 Dec, 01:00 in Amsterdam)");
+
+// What waits for the owner, and what a card says.
+const LATER = "2026-12-30T21:00:00Z";
+const EARLIER = "2026-12-29T21:00:00Z";
+const accounts = [{ platform: "tiktok", name: "sq", ok: true }, { platform: "instagram", name: "sq", ok: true }];
+let nextId = 1;
+const post = (states, kind = "video") => ({
+  id: nextId++, title: "Launch", kind,
+  variants: Object.entries(states).map(([platform, v]) => ({ id: nextId++, platform, text: "Text", planned_at: null, in_buffer: false, error: "", ...v })),
+});
+const needs = (p, connected = accounts) => c.needsOf([p].flat(), connected, now).map((n) => `${n.variant.platform} ${n.kind}`);
+const card = (p) => c.stateLines(p, accounts, now).map((l) => (l.platforms.length ? `${l.text}: ${l.platforms.join(", ")}` : l.text));
+const scheduled = { status: "scheduled", planned_at: LATER, in_buffer: true };
+const posted = { status: "posted", in_buffer: true };
+const draft = { status: "draft" };
+const skipped = { status: "skipped", text: "" };
+
+const inBuffer = post({ tiktok: { ...draft, in_buffer: true }, facebook: draft, linkedin: skipped });
+assert.deepEqual(needs(inBuffer), ["tiktok buffer"]); // Facebook waits until the others have a time
+assert.deepEqual(card(inBuffer), ["Draft in Buffer: tiktok", "You post: facebook"]);
+
+const coming = post({ tiktok: scheduled, instagram: scheduled, facebook: draft, x: { ...draft, text: " " }, linkedin: skipped });
+assert.deepEqual(needs(coming), ["facebook soon"]);
+assert.equal(c.needsOf([coming], accounts, now)[0].at, LATER);
+assert.deepEqual(card(coming), ["Scheduled Wed 30 Dec, 16:00 (22:00 in Amsterdam): tiktok, instagram", "You post: facebook", "Not planned: x"]);
+// Buffer lost the account: that comes first.
+assert.deepEqual(needs(coming, [accounts[0], { ...accounts[1], ok: false }]), ["instagram reconnect", "facebook soon"]);
+
+const online = post({ tiktok: posted, instagram: { status: "failed", planned_at: EARLIER, in_buffer: true }, facebook: draft, x: { status: "posted" } });
+assert.deepEqual(needs(online), ["instagram failed", "facebook now"]);
+assert.deepEqual(c.needsOf([online], accounts, now)[1].online, ["tiktok", "x"]);
+assert.deepEqual(card(online), ["Failed: instagram", "Posted: tiktok, x", "You post: facebook"]);
+
+// A platform Buffer can post to is scheduled, not posted by hand; a text can't go to Instagram at all.
+assert.deepEqual(needs(post({ tiktok: posted, instagram: draft })), ["instagram unplanned"]);
+assert.deepEqual(needs(post({ facebook: { status: "planned", planned_at: EARLIER }, x: { status: "planned", planned_at: LATER } }, "text")), ["facebook late"]);
+// Nothing planned anywhere asks nothing, and neither does a post that is done.
+assert.deepEqual(needs([post({ tiktok: draft, facebook: draft }), post({ tiktok: posted, facebook: { status: "posted" }, linkedin: skipped })]), []);
+assert.deepEqual(card(post({ tiktok: { ...draft, text: "" }, facebook: { ...draft, text: "" } })), ["Not planned"]);
+// The most pressing first, over all posts.
+assert.deepEqual(needs([coming, inBuffer, online]), ["instagram failed", "facebook now", "tiktok buffer", "facebook soon"]);
 console.log("social core ok");

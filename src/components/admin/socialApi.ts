@@ -10,6 +10,8 @@ export type SocialKind = "video" | "image" | "text";
 export type SocialStatus = "draft" | "planned" | "scheduled" | "posted" | "failed" | "skipped";
 export type Metric = "views" | "likes" | "comments" | "shares" | "saves";
 export type Numbers = Record<Metric, number>;
+/** Null: the platform does not give this count. Never shown as 0. */
+export type Counts = Record<Metric, number | null>;
 
 export const METRICS: Metric[] = ["views", "likes", "comments", "shares", "saves"];
 export const METRIC_LABEL: Record<Metric, string> = {
@@ -18,6 +20,8 @@ export const METRIC_LABEL: Record<Metric, string> = {
 export const PLATFORM_LABEL: Record<Platform, string> = {
   tiktok: "TikTok", instagram: "Instagram", shorts: "YouTube Shorts", facebook: "Facebook", x: "X", linkedin: "LinkedIn", reddit: "Reddit",
 };
+/** Where a draft or an account in Buffer is changed. */
+export const BUFFER_URL = "https://publish.buffer.com";
 export const KIND_LABEL: Record<SocialKind, string> = { video: "Video", image: "Image", text: "Text" };
 
 export type Variant = {
@@ -33,7 +37,10 @@ export type Variant = {
   error: string;
   errors: string[];
   notes: string[];
-  metrics: ({ day: string } & Numbers) | null;
+  /** Buffer has this post: it posts it or posted it, or holds a draft that only Buffer can change. */
+  in_buffer: boolean;
+  /** `watch_s`: the average time watched, in seconds. */
+  metrics: ({ day: string; reach?: number | null; watch_s?: number | null } & Counts) | null;
 };
 
 export type SocialPost = {
@@ -74,7 +81,7 @@ export type SocialData = {
 };
 
 export type StatsPeriod = "7d" | "30d" | "90d" | "all";
-export type StatsRow = Numbers & {
+export type StatsRow = Counts & {
   post_id: number;
   variant_id: number;
   title: string;
@@ -82,6 +89,7 @@ export type StatsRow = Numbers & {
   posted_at: string;
   url: string;
   measured: boolean;
+  in_buffer: boolean;
 };
 export type SocialStats = {
   posts: number;
@@ -92,12 +100,11 @@ export type SocialStats = {
   updated_at: string | null;
 };
 
-/** What the panel shows for a platform: a planned post whose time has passed is "late". */
-export type Mark = SocialStatus | "late";
-export const markOf = (v: Variant, now: number): Mark =>
-  v.status === "planned" && v.planned_at && Date.parse(v.planned_at) <= now ? "late" : v.status;
+/** A status as the panel shows it (markOf in socialCore.ts). */
+export type Mark = SocialStatus | "late" | "buffer";
 export const MARK_LABEL: Record<Mark, string> = {
   draft: "Not planned", planned: "Planned", scheduled: "Scheduled", posted: "Posted", failed: "Failed", skipped: "Skipped", late: "Not posted yet",
+  buffer: "Draft in Buffer",
 };
 
 const BASE = `${BACKEND_URL}/admin/social`;

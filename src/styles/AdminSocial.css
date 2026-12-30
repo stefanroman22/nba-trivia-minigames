@@ -72,7 +72,7 @@
   .so-quiet.is-strong:hover:not(:disabled) { color: var(--brand2); }
 }
 .so-back:focus-visible, .so-quiet:focus-visible, .so-card:focus-visible, .so-chip:focus-visible, .so-item:focus-visible,
-.so-more:focus-visible, .so-step:focus-visible, .so-cell-title:focus-visible, .so-pick:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 8px; }
+.so-need-open:focus-visible, .so-more:focus-visible, .so-step:focus-visible, .so-cell-title:focus-visible, .so-pick:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 8px; }
 
 .so-pick { position: relative; cursor: pointer; }
 .so-pick.is-off { opacity: 0.5; cursor: default; }
@@ -84,14 +84,14 @@
 .so-mark.is-planned, .so-mark.is-scheduled { color: var(--brand2); }
 .so-mark.is-posted { color: var(--good); }
 .so-mark.is-failed { color: var(--bad); }
-.so-mark.is-late { color: var(--brand); }
+.so-mark.is-late, .so-mark.is-buffer { color: var(--brand); }
 .so-mark.is-late .so-mark-disc { fill: var(--brand-soft); }
 
 /* ---- The list ---- */
 .so-list { display: flex; flex-direction: column; gap: 10px; }
 .so-card {
   display: grid;
-  grid-template-columns: 54px minmax(0, 1fr) auto;
+  grid-template-columns: 54px minmax(0, 1fr);
   align-items: center;
   gap: 16px;
   width: 100%;
@@ -108,18 +108,36 @@
 .so-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .so-card-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 13px; line-height: 1.4; }
 .so-card-name { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
-.so-card-meta, .so-card-sum { color: var(--muted); }
-.so-card-late, .so-card-flag { color: var(--brand2); font-weight: 600; }
-.so-marks { display: flex; gap: 14px; }
-.so-pm { display: flex; flex-direction: column; align-items: center; gap: 5px; color: var(--text); }
-.so-pm.is-draft, .so-pm.is-skipped { color: var(--muted); }
+.so-card-meta { color: var(--muted); }
+.so-card-line { display: flex; gap: 6px; overflow-wrap: anywhere; }
+.so-card-line .so-mark { margin-top: 1.5px; }
+.so-card-line.is-draft, .so-card-line.is-skipped { color: var(--muted); }
+.so-card-line.is-late, .so-card-line.is-failed, .so-card-flag { font-weight: 600; }
+.so-card-flag { color: var(--brand2); }
+
+/* ---- Needs you ---- */
+.so-todo { padding: 14px 16px 4px; container: so-todo / inline-size; }
+.so-todo-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 6px; }
+.so-need { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.so-need > svg { color: var(--muted); }
+.so-need-open { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; width: 100%; padding: 0; border: none; background: none; color: var(--text); font: inherit; font-size: 14px; line-height: 1.4; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.so-need-what { font-weight: 700; }
+.so-need-name { color: var(--muted); font-size: 13px; text-decoration: underline; text-underline-offset: 2px; transition: color 0.2s ease; }
+@media (hover: hover) { .so-need-open:hover .so-need-name { color: var(--brand2); } }
+.so-need-why { grid-column: 2; }
+.so-need-acts { grid-column: 3; grid-row: 1 / span 2; display: flex; justify-content: flex-end; gap: 4px 20px; flex-wrap: wrap; }
+.so-need > div:last-child { grid-column: 2 / -1; }
+/* The smallest phones: the three actions fit on one line only when they start under the icon. */
+@container so-todo (max-width: 270px) { .so-need .so-need-acts { grid-column: 1 / -1; gap: 4px 16px; } }
+a.so-quiet { text-decoration: none; }
+.so-todo-all { width: 100%; border-top: 1px solid var(--line); }
 
 /* ---- New post ---- */
 .so-form { display: flex; flex-direction: column; gap: 18px; max-width: 560px; padding: 20px; }
 .so-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .so-label { font-size: 13px; font-weight: 600; color: var(--text); }
 .so-label-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.so-label-row .so-quiet { min-height: 20px; }
+.so-label-row .so-quiet { min-height: 24px; margin: -2px 0; }
 .so-file { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .so-file-name { flex: 1 1 160px; }
 
@@ -173,6 +191,10 @@
   .so-write { grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); gap: 24px; }
   .so-write.is-read { grid-template-columns: minmax(0, 420px); }
 }
+.so-figures { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 12px 16px; max-width: 760px; }
+.so-figures > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.so-figures dt { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.so-figures dd { font-size: 17px; font-weight: 700; line-height: 1.3; }
 .so-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 /* Grows with its text where the browser can; elsewhere `rows` sets the height. */
 textarea.so-text { min-height: 96px; field-sizing: content; }
@@ -211,6 +233,14 @@ textarea.so-text { min-height: 96px; field-sizing: content; }
 }
 @media (hover: hover) { .so-chip:hover { color: var(--text); background: var(--surface2); } }
 .so-chip.is-on { color: var(--brand); border-color: var(--brand); background: var(--brand-soft); }
+
+/* Too narrow for three in a row: the time goes under the day instead of one moment standing alone. */
+@container so-main (max-width: 620px) {
+  .so-when > :last-child { width: 100%; }
+  .so-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .so-chip { padding: 0 4px; line-height: 1.3; white-space: normal; }
+}
+@container so-main (max-width: 300px) { .so-chip { font-size: 12px; } }
 
 /* Not to be changed while the post is handed to Buffer. */
 .so-fields, .so-when { transition: opacity 0.2s ease; }
@@ -327,7 +357,7 @@ textarea.so-text { min-height: 96px; field-sizing: content; }
 .so-cell-title { padding: 0; border: none; background: none; color: var(--text); font: inherit; font-weight: 700; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .so-cell-date { color: var(--muted); white-space: nowrap; }
 .so-cell-none { color: var(--muted); text-align: right; }
-.so-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.so-link { display: inline-block; padding: 3px 0; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 @media (hover: hover) { .so-link:hover, .so-cell-title:hover { color: var(--brand2); } }
 
 /* ---- Tablet and phone ---- */
@@ -349,6 +379,7 @@ textarea.so-text { min-height: 96px; field-sizing: content; }
   .so-table .so-cell-none { grid-column: 1 / 4; text-align: left; }
   .so-table .so-cell-act { grid-column: 1 / -1; }
   .so-table .so-cell-none + .so-cell-act { grid-column: 4 / -1; }
+  .so-table .so-cell-act:empty { display: none; }
 }
 @media (max-width: 640px) {
   .so-top .so-views, .so-periods { flex: 1 1 100%; }
@@ -356,7 +387,7 @@ textarea.so-text { min-height: 96px; field-sizing: content; }
   .so-filters > .field { flex: 1 1 150px; }
 
   .so-card { grid-template-columns: 54px minmax(0, 1fr); gap: 12px 14px; padding: 12px; }
-  .so-marks { grid-column: 1 / -1; justify-content: space-between; gap: 4px; padding: 0 4px; }
+  .so-need-acts { grid-column: 2 / -1; grid-row: auto; justify-content: flex-start; }
 
   .so-form { padding: 16px; }
   .so-post { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 16px 12px; }
@@ -383,8 +414,8 @@ textarea.so-text { min-height: 96px; field-sizing: content; }
   .so-view, .so-back, .so-quiet, .so-step, .so-pick { min-height: 44px; }
   .so-back, .so-quiet, .so-step { min-width: 44px; }
   .so-quiet { justify-content: flex-start; }
-  .so-label-row .so-quiet { margin: -12px 0; justify-content: flex-end; }
-  .so-undo { min-height: 44px; }
+  .so-label-row .so-quiet { min-height: 44px; margin: -18px 0 -6px; justify-content: flex-end; }
+  .so-undo, .so-need-open { min-height: 44px; }
   .so-cell-title, .so-link { display: inline-flex; align-items: center; min-height: 44px; }
   .so-form .btn-sm, .so-bar .btn-sm, .so-nothing .btn-sm { height: 44px; }
   .so-media .so-pick { justify-content: center; }

@@ -7,7 +7,7 @@ import AutoHeight from "../motion/AutoHeight";
 import { useBackToClose } from "../../hooks/useBackToClose";
 import { useReducedMotionSafe } from "../../hooks/useReducedMotionSafe";
 import { errorIn, fadeIn, reducedFade } from "../../motion/variants";
-import { MARK_LABEL, type Mark, type Platform } from "./socialApi";
+import { BUFFER_URL, type Mark, type Platform } from "./socialApi";
 
 const PLATFORM_SHAPE: Record<Platform, ReactNode> = {
   tiktok: <path d="M13.5 3v11.7a3.8 3.8 0 1 1-3.8-3.8M13.5 3c.3 3 2.3 4.9 5.2 5.1" />,
@@ -56,6 +56,7 @@ const MARK_SHAPE: Record<Mark, ReactNode> = {
   failed: <path d="M8.5 8.5l7 7M15.5 8.5l-7 7" />,
   skipped: <path d="M7.5 12h9" />,
   late: <path d="M12 6.5v6.2M12 17v.01" />,
+  buffer: <path d="M9.5 8v8M14.5 8v8" />,
 };
 
 /** A state as a sign in a circle, so it never rests on colour alone. Decorative: the word stands beside it. */
@@ -68,15 +69,8 @@ export function MarkIcon({ mark, size = 16 }: { mark: Mark; size?: number }) {
   );
 }
 
-/** Platform + state, for the cards. The name is for screen readers; the card also says the states in words. */
-export function PlatformMark({ platform, name, mark }: { platform: Platform; name: string; mark: Mark }) {
-  return (
-    <span className={`so-pm is-${mark}`}>
-      <PlatformIcon platform={platform} size={17} />
-      <MarkIcon mark={mark} size={14} />
-      <span className="sr-only">{`${name}: ${MARK_LABEL[mark]}.`}</span>
-    </span>
-  );
+export function OpenBuffer({ className }: { className: string }) {
+  return <a className={className} href={BUFFER_URL} target="_blank" rel="noopener noreferrer">Open Buffer</a>;
 }
 
 /** A failure, right where the press was (UI-40). */

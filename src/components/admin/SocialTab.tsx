@@ -17,11 +17,12 @@ import { reducedFade, swap } from "../../motion/variants";
 import SocialCalendar from "./SocialCalendar";
 import SocialEditor from "./SocialEditor";
 import { NewPostForm, PostList } from "./SocialPosts";
+import SocialTodo from "./SocialTodo";
 import SocialStatsView, { type StatsFilters } from "./SocialStats";
 import {
   PLATFORM_LABEL, fetchSocial, keepMedia, messageOf, syncSocial, uploadMedia, type Platform, type SocialData, type SocialPost,
 } from "./socialApi";
-import { toWall } from "./socialCore";
+import { needsOf, toWall } from "./socialCore";
 import "../../styles/AdminSocial.css";
 
 const VIEWS = [
@@ -170,9 +171,9 @@ export default function SocialTab() {
 
   const shown = open ? data.posts.find((p) => p.id === open.id) : undefined;
   const firstPlatform = (p: SocialPost): Platform =>
-    (p.variants.find((v) => v.status === "planned") ?? p.variants.find((v) => v.status === "draft") ?? p.variants[0]).platform;
+    (needsOf([p], data.connected, now)[0]?.variant ?? p.variants.find((v) => v.status === "planned") ?? p.variants.find((v) => v.status === "draft") ?? p.variants[0]).platform;
   const problems = [
-    data.storage_ready ? data.media_error : "The video storage is not set up yet, so videos can't be added or played.",
+    data.storage_ready ? data.media_error : "The video storage is not set up yet, so new videos can't be added here.",
     data.service_error,
   ].filter(Boolean);
   const problem = problems.length > 0 && `${problems.join(" ")} Texts and the calendar still work.`;
@@ -218,18 +219,24 @@ export default function SocialTab() {
     );
   } else if (view === "posts") {
     content = (
-      <PostList
-        posts={data.posts}
-        now={now}
-        drafts={drafts}
-        uploads={uploads}
-        onOpen={(p) => openPost(p.id, firstPlatform(p))}
-        onNew={() => {
-          cameFrom.current = window.scrollY;
-          scrollNext.current = "top";
-          setAdding(true);
-        }}
-      />
+      <div className="so-stack">
+        {data.posts.length > 0 && (
+          <SocialTodo posts={data.posts} connected={data.connected} now={now} drafts={drafts} onSettled={settle} onPost={putPost} onOpen={openPost} />
+        )}
+        <PostList
+          posts={data.posts}
+          connected={data.connected}
+          now={now}
+          drafts={drafts}
+          uploads={uploads}
+          onOpen={(p) => openPost(p.id, firstPlatform(p))}
+          onNew={() => {
+            cameFrom.current = window.scrollY;
+            scrollNext.current = "top";
+            setAdding(true);
+          }}
+        />
+      </div>
     );
   } else if (view === "calendar") {
     content = <SocialCalendar posts={data.posts} now={now} month={month} onMonth={setMonth} onOpen={openPost} onGoToPosts={() => setView("posts")} />;

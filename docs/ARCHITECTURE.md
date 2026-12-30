@@ -158,8 +158,10 @@ platform, and statistics computed from daily running totals. The browser uploads
 Supabase bucket with a signed address, and plays it from one that expires. A post goes online in one
 of two ways. "Planned" means that the owner posts it by hand. "Scheduled" means that Buffer has it and posts it at its
 time (`backend/social/buffer.py` talks to Buffer, `scheduling.py` decides), only for accounts connected in Buffer.
-`sync/`, called when the tab opens, reads back what went online and its numbers. Buffer's free plan allows 3,000 requests
-a month, so the numbers are read at most once in 20 hours.
+`sync/`, called when the tab opens, reads Buffer's list of posts (`social/reading.py`, at most once in 10 minutes, one
+request per 50 posts; the free plan allows 3,000 a month): what went online, its numbers, and posts made in Buffer
+itself. Those become posts here too, grouped by their file, which plays from Buffer's own public address. A count a
+platform does not give is stored as missing and shown as a dash, never as 0.
 
 ### Player identity (built for millions of accounts)
 - Every account gets a **permanent 6-character public ID** (e.g. `#K7F3QD`) generated from
