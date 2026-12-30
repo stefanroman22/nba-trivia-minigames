@@ -41,6 +41,9 @@ function mpStateInPage() {
     return 'online';
   }
   const aside = document.querySelector('aside.game-aside');
+  // Play online has no card at the side: its choices and its room are on the stage.
+  if (!aside && document.querySelector('.stage-inner .on-lobby')) return 'lobby';
+  if (!aside && document.querySelector('.stage-inner .on-setup')) return 'idle';
   if (!aside) return 'unknown';
   if (aside.querySelector('.fp-code-row, .fp-mini')) return 'lobby';
   if (aside.querySelector('.mp-friend')) return 'friend-menu';
@@ -253,6 +256,15 @@ async function clickIf(page, key) {
   return true;
 }
 
+/** After an online game only the next one is in view: the other ways on and the ways out open behind More options (MP-19). */
+export async function openMore(p) {
+  const btn = L(p.page, 'multiplayer.moreOptions');
+  await btn.waitFor({ timeout: 10_000 });
+  if ((await btn.getAttribute('aria-expanded')) !== 'true') await btn.click({ timeout: 10_000 });
+  await expect(L(p.page, 'multiplayer.moreRows').last()).toBeVisible({ timeout: 5000 });
+  await p.page.waitForTimeout(400); // the part glides open
+}
+
 /** One step out of whatever room / search / match the player is in, through the app's own controls. */
 async function leaveStep(p, s) {
   const page = p.page;
@@ -264,6 +276,7 @@ async function leaveStep(p, s) {
     case 'waiting':
       return (await clickIf(page, 'multiplayer.stopMatch')) || (await clickIf(page, 'multiplayer.exitGameLink')) || clickIf(page, 'multiplayer.leaveRoomLink');
     case 'results':
+      await openMore(p).catch(() => {});
       return (await clickIf(page, 'multiplayer.closeRoomLink')) || (await clickIf(page, 'multiplayer.exitGameLink')) || clickIf(page, 'multiplayer.leaveRoomLink');
     case 'lobby':
       if (await visible(L(page, 'multiplayer.mini'))) { await clickIf(page, 'multiplayer.expand'); await page.waitForTimeout(500); }
@@ -573,7 +586,7 @@ export async function checkResults(pair, want) {
     const p = pair[role], r = read[role], w = want[role], other = role === 'host' ? 'joiner' : 'host';
     const o = read[other];
     const bad = (measured, expected, selector = '.om-stage--results') => p.audit.violation('results', { selector, measured, expected });
-    if (!r.side) bad('no Multiplayer card, or an empty one', 'the card says where the match stands', 'aside.game-aside');
+    if (!r.side && new URL(p.page.url()).pathname !== '/online') bad('no Multiplayer card, or an empty one', 'the card says where the match stands', 'aside.game-aside');
     if (STILL_RUNNING.test(r.side)) bad(`the side card says "${r.side.slice(0, 80)}" on the results`, 'nothing about a match that is still running', 'aside.game-aside');
     if (r.headline !== HEADLINE[w.outcome]) bad(`headline "${r.headline}"`, `"${HEADLINE[w.outcome]}" (${w.outcome})`);
     if (!new RegExp(`\\bis-${w.outcome}\\b`).test(r.headlineClass || '')) bad(`headline class "${r.headlineClass}"`, `is-${w.outcome}`);
@@ -608,6 +621,7 @@ export async function checkResults(pair, want) {
 /** See answers → the answer review modal (score line) → closed with its X; the modal leaves with an exit animation. */
 export async function reviewRoundTrip(p, wantScore, { longest = null } = {}) {
   const page = p.page;
+  if ((await mpState(page)) === 'results') await openMore(p);
   const btn = L(page, 'multiplayer.reviewBtn');
   if (!(await btn.isVisible({ timeout: 3000 }).catch(() => false))) {
     p.audit.violation('review', { selector: '.om-review', measured: 'no See answers button after the round', expected: 'See answers once the player has finished (MP-16)' });
