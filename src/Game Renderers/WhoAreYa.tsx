@@ -9,7 +9,7 @@ import PlayerPhoto from "../components/ui/PlayerPhoto";
 import SwapText from "../components/motion/SwapText";
 import AutoHeight from "../components/motion/AutoHeight";
 import { BACKEND_ORIGIN } from "../configurations/backend";
-import { FEEDBACK, PLACEHOLDER, WIN_LABEL } from "../constants/messages";
+import { FEEDBACK, PLACEHOLDER } from "../constants/messages";
 import { fadeIn } from "../motion/variants";
 import { apiFetch } from "../utils/Api";
 import { useNames } from "../hooks/useNames";
@@ -411,8 +411,6 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplayer }: Wh
             <ScorePanel
               score={endState?.score ?? 0}
               outOf={WHO_ARE_YA_MAX}
-              label={endState?.won ? WIN_LABEL.answer : undefined}
-              won={endState?.won}
               onPlayAgain={onPlayAgain}
               onClose={onClose}
               onShare={onShare}

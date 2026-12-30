@@ -43,7 +43,7 @@ without a rendered screenshot. History and rationale for these rules live in `do
 | 6.3 | Running out of lives MUST NOT be announced anywhere | review (`grep` the banned strings) |
 | 6.4 | Feedback MUST NOT outlive play: the shell hides `.feedback-slot` when a game ends in place | ui-check `feedback-over-end` (`GM-<game>-<scenario>`) |
 | 7.0 | The score line MUST sit above Play again / Close game | review |
-| 7.1 | The result MUST NOT restate a count the board already shows; `label` is a `WIN_LABEL` and renders only on a win | `ScoreLine` (renders `label` only when `won`) + games suite `loss-label` |
+| 7.1 | The score line MUST be the points alone (`160/200 pts`), win or loss: no words beside them, no count the board already shows | `ScoreLine` (has no label prop) + games suite `loss-label` |
 | 7.2 | A reveal MUST NOT re-animate what the player already earned | review |
 | 7.3 | Every visible game MUST end in place (`{ inPlace: true }`, `EndSequence`, `ScorePanel`); a rounds game's final board is `<RoundRecap>` | `scripts/check-game-results.mjs` (`npm run lint`) |
 | 7.5 | A rank up MUST be the one `RankUpLine` under the points, never a window | ui-check `rank-up-line` |
@@ -601,9 +601,9 @@ new ResizeObserver(() => seen.add(gf.getBoundingClientRect().height.toFixed(2)))
 ```
 
 ### RULE 6.3 — Lives running out is never announced, anywhere. **HARD RULE.**
-No surface announces the loss: not `SubmitGuessPopup`, not the `ScorePanel`/`ScoreLine` label, not a
+No surface announces the loss: not `SubmitGuessPopup`, not the score line, not a
 status banner. Banned strings: "Out of guesses", "Out of lives", "Out of hearts", "Game over",
-"Run over". A loss ends with the plain points line (no label) and the reveal. On the life-ending guess,
+"Run over". A loss ends with the plain points line (Rule 7.1) and the reveal. On the life-ending guess,
 either reuse the ordinary wrong-guess copy (Rule 6.0) or skip the popup. A warning before the last
 life is spent (Pack 5's `Missed.`) is ordinary feedback and is allowed.
 
@@ -698,16 +698,14 @@ slot, under the same rules. It is news, not a button, and never a window (UI_SHE
 **Why:** a window over the result hides the points and the answers the player just earned.
 **Check:** `GM-<game>-share` (`rank-up-line`): the line shows and no window is open.
 
-### RULE 7.1 — The answers carry the result; don't restate it as a count
-The result line shows final points only. Colour each revealed answer (`var(--good)` got,
-`var(--bad)` missed) and omit any "Found 3/5" tally. `ScorePanel`'s `label` is a `WIN_LABEL`
-(`src/constants/messages.ts`): `Got it!` in a game with one answer, `Board cleared!` in a game with a board to fill, none in a
-rounds game — never for a loss (Rule 6.3) and never for a
-count. `ScoreLine`/`ScorePanel` enforces it: `label` renders only when `won` is true, and the games
-suite flags `loss-label`. With nothing to say, pass no `label` at all (Rule 4.2a).
+### RULE 7.1 — The score line is the points alone; the answers carry the result
+The score line shows the final points and nothing else (`160/200 pts`), in every game, win or loss (owner, 2026-12-30): never
+words beside them ("Got it!", "Board cleared!"). `ScoreLine`/`ScorePanel` take no label. Colour each revealed answer (`var(--good)` got,
+`var(--bad)` missed) and omit any "Found 3/5" tally. Only a friend's shared round names its two scores,
+`You` and `Friend`, above each line. In-game feedback ("Correct! +20", Rule 6.0) is not the score line and stays.
 
-**Why:** the board already shows the count; repeating it competes with the reveal.
-**Check:** `loss-label` and `end-colour` in ui-check; read the `ScorePanel`/`ScoreLine` props and the result copy for digits or loss words.
+**Why:** the board already shows the result; repeating it competes with the reveal.
+**Check:** `loss-label` and `end-colour` in ui-check; read the result copy for words or a count beside the points.
 
 ### RULE 7.2 — Never animate a reveal the player has already earned
 The end-of-game stagger applies only to answers the player never got; solved items are already face
@@ -729,8 +727,8 @@ up and cost zero reveal time. Step 260 ms with a ~300 ms lead-in.
 `GameFrame` (`Lives` for hearts), `Stage`, `Button`, `Chip`, `ProgressBar`, `AutoCompleteInput` (pass `maxResults` for
 large pools), `EndSequence`, `ScorePanel` / `ScoreLine` / `ScoreActions`, `RankUpLine`, `RoundRecap`, `Spinner`,
 `SubmitGuessPopup`, `CourtLoader` (full-stage loading only), `TeamCrest`, `SessionTimer`,
-`AnimatedNumber`, `SwapText`, `motion/*`. Alias-aware answer matching: `src/utils/answerMatch.ts`. Messages,
-win labels and placeholders: `src/constants/messages.ts`. Numbers print with `toLocaleString("en-US")`.
+`AnimatedNumber`, `SwapText`, `motion/*`. Alias-aware answer matching: `src/utils/answerMatch.ts`. Messages
+and placeholders: `src/constants/messages.ts`. Numbers print with `toLocaleString("en-US")`.
 
 **Why:** a copy drifts from the shell the first time the original changes.
 **Check:** search `docs/team/CODE_MAP.md` and `src/` before writing a component (reuse-first).
@@ -890,7 +888,6 @@ Deliberate and reviewed — do not "fix" these. A game may break a rule only wit
 | Bingo | keeps `Dabbed!` | 6.0 | scoring is terminal-only; there is no per-dab constant | ≤ 2026-10 |
 | Who Would Win | no per-matchup popup; points (more with the crowd than against, 0 for Skip) show in the Score slot and the split bar | 6.1 | there is no right answer to flash; the crowd split is the feedback | 2026-10 |
 | Who Would Win | taller than a short phone; the page scrolls, the board never scrolls inside | 1.1 | two cards with their split cannot be squeezed further (Rule 1.2) | 2026-12-25 |
-| Who Would Win | `ScorePanel` has no label | 7.1 | the recap rows already carry the outcome | 2026-10 |
 | TicTacToe | up to 480 px wide the board reaches 10 or 11 px into the card's side padding (`.gf .ttt-grid`) | 0, 4.5 | the left column and three squares need the width to keep every word whole (Rule 11.6) | 2026-12-25 |
 | TicTacToe | solo pays per cell by level, and a cleared board one cell extra (`TTT_POINTS`, `tttScore`); online pays the relay's fixed win / draw / loss (`TTT_ONLINE`) | 9.1 | a round total for a cleared board; owner-set per level | 2026-12-23 |
 | Contexto | `pointsPerCorrect` is the cost per guess past the tenth, not a per-answer reward; solving never pays less than the floor | 9.1 | one open-ended solve; owner-set scale (`contextoScore` in `src/utils/gameScoring.ts`) | 2026-10-20 |
