@@ -33,7 +33,7 @@ export function judge({ changed, parts, exists, before, now, problems = [] }) {
   const no = [], has = new Set(parts);
   for (const f of changed) if (!mayTouch(f)) no.push(`${f} is not a check`);
   for (const p of problems) no.push(p.text);
-  const was = JSON.parse(before(MAP)), is = JSON.parse(now(MAP));
+  const was = JSON.parse(before(MAP) ?? '{"features":[]}'), is = JSON.parse(now(MAP));
   if (is.stopRelease !== was.stopRelease) no.push('stopRelease was changed');
   const lost = (f) => [...(f.parts || []).filter((p) => !has.has(p)), ...(f.files || []).filter((p) => !exists(p))].length > 0;
   /** Did the app itself lose something this check or test stood for? The only reason to take one out or make it smaller. */
