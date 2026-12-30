@@ -216,10 +216,9 @@ scripts/ui-check/run.mjs --stop` resets them. The log-session assertion stays on
   until `.scorepanel-actions` (or a full-screen result's Close game) exists, then checks every frame for 2.5 s and
   is read back once in `checkEnd` (`checkEndOverlay`). Effective opacity multiplies up the ancestor chain, so the
   shell's `.feedback-slot.is-ended` fade-out counts as gone once it drops to 0.05.
-- **`loss-label` (Rule 7.1 / 6.3)**: a win is `perfect`, or `partial` that ended on a right answer (the lives games
-  spend their misses first, then finish the board, so their `partial` is a win with its label), unless the adapter
-  defines `won(scenario, turns)`. `wrong`, `giveup`, `timeout` and `daily-lock` are losses: a `.scorepanel-label`
-  there (Contexto's old "Gave up", Heatmap's "Board done") is the violation.
+- **`loss-label` (Rule 7.1)**: since 2026-12-30 (owner) any words on the solo end score line are the violation, win or
+  loss ("Got it!", "Board cleared!"); the id is older than that rule. A friend's round (`.scorepanel-duel`) keeps its
+  "You" / "Friend" labels and is not read.
 - The negative control (an adapter wrapper with wrong points, `endsInPlace: true` and a 40 px padding injected on
   turn 3) produced `feedback-copy`, `end-score`, `not-in-place`, `points-not-logged`, `stage-resized` (Δ40 on turn 3)
   and `snap` on all three core viewports — the rules fire. It was a temporary spec, not committed.

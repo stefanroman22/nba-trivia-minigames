@@ -16,7 +16,7 @@ import { createGuessLogger } from "../utils/guessLog";
 import { boardShareText } from "../utils/shareResult";
 import { useShareButton } from "../hooks/useShareButton";
 import { useReducedMotionSafe } from "../hooks/useReducedMotionSafe";
-import { FEEDBACK, PLACEHOLDER, WIN_LABEL } from "../constants/messages";
+import { FEEDBACK, PLACEHOLDER } from "../constants/messages";
 import { fadeInUp, reducedFade } from "../motion/variants";
 import SwapText from "../components/motion/SwapText";
 import type { StartingFiveGame, StartingFivePlayer, OnGameEnd, OnScore } from "../types/types";
@@ -74,7 +74,7 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
   const [lostReveal, setLostReveal] = useState<Record<string, string>>({});
   // End-state: the lineup stays on screen while the bottom slot swaps
   // submission → loader → score (Rule 7.3 — see EndSequence).
-  const [endState, setEndState] = useState<{ score: number; won: boolean } | null>(null);
+  const [endState, setEndState] = useState<{ score: number } | null>(null);
   const [bottomPhase, setBottomPhase] = useState<EndSequencePhase>("input");
   const [showPointsAnimation, setShowPointsAnimation] = useState(false);
   const [score, setScore] = useState(0);
@@ -219,7 +219,7 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
         later(() => {
           pendingEndRef.current = null;
           end();
-          setEndState({ score: maxPoints, won: true });
+          setEndState({ score: maxPoints });
           setBottomPhase("score");
         }, 1500);
       }
@@ -259,7 +259,7 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
         later(() => {
           pendingEndRef.current = null;
           end();
-          setEndState({ score: finalScore, won: false });
+          setEndState({ score: finalScore });
           setBottomPhase("score");
         }, finishedAt);
       } else {
@@ -381,8 +381,6 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
             <ScorePanel
               score={endState?.score ?? 0}
               outOf={maxPoints}
-              label={WIN_LABEL.board}
-              won={endState?.won}
               onPlayAgain={onPlayAgain}
               onClose={onClose}
               onShare={onShare}

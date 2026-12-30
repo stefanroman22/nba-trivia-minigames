@@ -94,7 +94,7 @@ export default function FriendsPanel() {
   const withBusy = async (key: string, action: () => Promise<void>) => {
     if (busy.has(key)) return;
     setBusy((s) => new Set(s).add(key));
-    setActionError(null);
+    showActionError(null);
     try {
       await action();
     } catch (e) {

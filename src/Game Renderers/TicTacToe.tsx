@@ -20,7 +20,7 @@ import { popIn } from "../motion/variants";
 import { TTT_CELLS, tttScore } from "../utils/gameScoring";
 import { boardShareText } from "../utils/shareResult";
 import { widestPart } from "../utils/nameFit";
-import { FEEDBACK, PLACEHOLDER, WIN_LABEL } from "../constants/messages";
+import { FEEDBACK, PLACEHOLDER } from "../constants/messages";
 import { useShareButton } from "../hooks/useShareButton";
 import "../styles/TicTacToe.css";
 
@@ -660,8 +660,6 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
             <ScorePanel
               score={endState?.score ?? 0}
               outOf={soloMax}
-              label={endState?.score === soloMax ? WIN_LABEL.board : undefined}
-              won={endState?.score === soloMax}
               onPlayAgain={onPlayAgain}
               onClose={onClose}
               onShare={onShare}

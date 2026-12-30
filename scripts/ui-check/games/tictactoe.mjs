@@ -107,7 +107,7 @@ export default {
     },
   },
   scenarios: {
-    perfect: true, // nine valid players, one per cell, "Board cleared!" on the score line
+    perfect: true, // nine valid players, one per cell
     wrong: 'a wrong name costs nothing and nothing else can lose: the game ends only on a full board or the clock, so misses are driven inside `timeout` (a miss of each kind) and `partial`',
     partial: true, // two misses ("Not a fit here", "Player not found"), then the whole board
     timeout: true, // two cells solved, one miss of each kind, then the clock runs out (page.clock) with two cells

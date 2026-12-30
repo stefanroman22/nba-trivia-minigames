@@ -28,14 +28,6 @@ export const FEEDBACK = {
   notFound: "Player not found",
 } as const;
 
-/** The score line's lead-in on a win (Rule 7.1); a loss has none. */
-export const WIN_LABEL = {
-  /** Games with one answer. */
-  answer: "Got it!",
-  /** Games with a board to fill. */
-  board: "Board cleared!",
-} as const;
-
 /** The answer field's placeholders (Rule 4.8). */
 export const PLACEHOLDER = {
   player: "Name the player…",

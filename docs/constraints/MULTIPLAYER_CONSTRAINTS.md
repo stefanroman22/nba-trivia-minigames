@@ -723,7 +723,7 @@ while the page is gliding: it stops and stays where you put it.
 
 **15. No notices inside the match, one pill style (MP-18, MP-19).**
 ```bash
-grep -rn "om-notice\|om-points\|mp-hint" src
+grep -rnE "om-notice|om-points|[^i]mp-hint" src
 ```
 Expected: no output. In the browser, decline a rematch: the notice comes from the top of the screen, and the headline
 and buttons do not move. On the results every `.om-pills > button` has the same height, font size and colour.

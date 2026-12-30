@@ -227,7 +227,6 @@ export default function HeatmapGame({ gameInfo, onGameEnd, onPlayAgain, onClose 
   if (loadState === "empty") return <p className="hm-msg">No player data available.</p>;
 
   const capped = Math.min(PROFILE_CAP, raw);
-  const cleared = board.hexes.length > 0 && Object.keys(claimed).length === board.hexes.length;
   const hintCrits = hintFor != null ? neighborCriteria(hintFor) : [];
 
   return (
@@ -302,8 +301,6 @@ export default function HeatmapGame({ gameInfo, onGameEnd, onPlayAgain, onClose 
           <>
             <ScorePanel
               score={capped}
-              label={cleared ? "Board cleared!" : undefined}
-              won={cleared}
               onPlayAgain={onPlayAgain}
               onClose={onClose}
             />

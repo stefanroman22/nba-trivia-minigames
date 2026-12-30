@@ -9,13 +9,8 @@ import SwapText from "./motion/SwapText";
 export interface ScoreLineProps {
   /** Final score (the big number). */
   score: number;
-  /** Optional win state lead-in, e.g. `WIN_LABEL` ("Got it!", "Board cleared!") — shown only on a win (`won`), so a loss can never carry one (Rule 6.3),
-   *  and never a count of correct items (the board already shows them; GAME_DESIGN_CONSTRAINTS Rule 7.1). */
-  label?: string;
   /** Optional "/N" cap shown after the score. */
   outOf?: number;
-  /** Tint the label green (a win / perfect finish). */
-  won?: boolean;
 }
 
 export interface ScoreActionsProps {
@@ -32,15 +27,10 @@ const SHARE_LABEL = "Share";
 /** Every label the Share button shows; SwapText reserves the widest. */
 const SHARE_STATES: readonly string[] = [SHARE_LABEL, "Copied!"];
 
-/** The score line alone: optional label + the points, counted up via AnimatedNumber. */
-export function ScoreLine({ score, label, outOf, won }: ScoreLineProps) {
+/** The score line: the points alone, counted up via AnimatedNumber; never words beside them (Rule 7.1). */
+export function ScoreLine({ score, outOf }: ScoreLineProps) {
   return (
     <div className="scorepanel-line">
-      {label && won && (
-        <span className="scorepanel-label" style={{ color: "var(--good)" }}>
-          {label}
-        </span>
-      )}
       <span className="scorepanel-pts tnum">
         <span className="scorepanel-num" data-final={score.toLocaleString("en-US")}>
           <span className="scorepanel-num-live"><AnimatedNumber value={score} /></span>
@@ -99,10 +89,10 @@ function friendVerdict(score: number, friendScore: number): string {
  * a game that puts its result at the top of the frame renders the two halves in
  * different slots (Career Path), with `RankUpLine` under the score.
  */
-export default function ScorePanel({ score, label, outOf, won, onPlayAgain, onClose, onShare, shareLabel, streak, friendScore }: ScorePanelProps) {
+export default function ScorePanel({ score, outOf, onPlayAgain, onClose, onShare, shareLabel, streak, friendScore }: ScorePanelProps) {
   return (
     <div className="scorepanel">
-      {friendScore == null ? <ScoreLine score={score} label={label} outOf={outOf} won={won} /> : (
+      {friendScore == null ? <ScoreLine score={score} outOf={outOf} /> : (
         <>
           <p className="scorepanel-verdict">{friendVerdict(score, friendScore)}</p>
           <div className="scorepanel-duel">

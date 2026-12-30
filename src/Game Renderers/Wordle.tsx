@@ -8,7 +8,7 @@ import SwapText from '../components/motion/SwapText';
 import { GameFrame } from '../components/ui';
 import { createGuessLogger } from '../utils/guessLog';
 import { gradeGuess, shareResult, wordleShareText } from '../utils/shareResult';
-import { FEEDBACK, WIN_LABEL } from '../constants/messages';
+import { FEEDBACK } from '../constants/messages';
 import type { OnGameEnd } from '../types/types';
 import { WORDLE_MAX_GUESSES as MAX_GUESSES, wordlePoints } from '../utils/gameScoring';
 import { clearDailyBoard, updateDailyGuesses } from '../utils/dailyResume';
@@ -383,8 +383,6 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
             <ScorePanel
               score={endState?.score ?? 0}
               outOf={wordlePoints(0, !!multiplayer)}
-              label={endState?.won ? WIN_LABEL.answer : undefined}
-              won={endState?.won}
               onClose={onClose}
               onShare={onShare}
               shareLabel={shareLabel}
