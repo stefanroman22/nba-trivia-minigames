@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useModal } from "../../context/ModalContext";
-import { swap } from "../../motion/variants";
+import { fadeIn, swap } from "../../motion/variants";
 import { SERIES_LENGTHS, SERIES_LEVELS } from "../../utils/seriesView";
 import type { Ask } from "../../utils/roomPlan";
 import type { Game } from "../../types/types";
@@ -13,14 +13,12 @@ const LENGTHS = SERIES_LENGTHS.map((n) => ({ key: String(n), label: `${n} games`
 const radio = { kind: "radio", itemClassName: "on-tab", thumbRadius: 999 } as const;
 
 /** What is played online: a random game, a chosen one or a series, each with its own settings. */
-export default function WhatPicker({ ask, onChange, seated = 0, gameLevel = false, gameOnly = false }: {
+export default function WhatPicker({ ask, onChange, seated = 0, gameOnly = false }: {
   ask: Ask;
   onChange: (ask: Ask) => void;
   /** Players in the room: a game for fewer can't be picked. */
   seated?: number;
-  /** A game with levels asks for its level too (a room's host). */
-  gameLevel?: boolean;
-  /** The game server only knows one game at a time. */
+  /** The game server only knows one game at a time, and no level for it. */
   gameOnly?: boolean;
 }) {
   const { open } = useModal();
@@ -48,7 +46,12 @@ export default function WhatPicker({ ask, onChange, seated = 0, gameLevel = fals
                   <span className="on-game-name"><SwapText>{game.name}</SwapText></span>
                   <span className="on-game-change">Change</span>
                 </button>
-                {gameLevel && game.difficulties && levels}
+                {/* Fades while the box around it glides, when the game changes to one with or without levels. */}
+                <AnimatePresence initial={false}>
+                  {!gameOnly && game.difficulties && (
+                    <motion.div key="level" className="on-level" variants={fadeIn} initial="hidden" animate="visible" exit="exit">{levels}</motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             )}
             {what === "series" && (

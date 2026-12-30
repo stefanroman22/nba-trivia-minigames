@@ -283,6 +283,7 @@ export default function HeatmapGame({ gameInfo, onGameEnd, onPlayAgain, onClose 
                 setValue={setGuess}
                 suggestions={playerNames}
                 onSubmit={handleGuessSubmit}
+                boardFirst={activeId == null}
                 customStyleInput={{ width: "100%", height: "44px", padding: "0 12px", fontSize: "0.85rem" }}
                 customStyleSuggestion={{ fontSize: "0.8rem", maxHeight: "150px", minWidth: "100%" }}
               />

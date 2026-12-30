@@ -16,7 +16,7 @@ const NEAR = "300px 0px";
 
 /** A game on the home page: the game pages' own area in one card, dealt on Easy and ready for the first press. Its code
  *  and its questions are fetched only when it is near; until then the card holds its height (QuickPlay.css). */
-export default function HomeGame({ gameId, onSoloChange }: { gameId: string; onSoloChange?: (inProgress: boolean) => void }) {
+export default function HomeGame({ gameId }: { gameId: string }) {
   const [state, setState] = useState<"waiting" | "ready" | "failed">("waiting");
   // The game area is on the page: from here on it holds its own height.
   const [shown, setShown] = useState(false);
@@ -49,7 +49,7 @@ export default function HomeGame({ gameId, onSoloChange }: { gameId: string; onS
               <Button variant="secondary" onClick={() => { setState("waiting"); void load(); }}>Try again</Button>
             </>
           )}
-          {state === "ready" && <GameArea gameId={gameId} embedded onPickGame={(g) => navigate(g.urlPath, { state: { id: g.id } })} dealOnMount defaultDifficulty="easy" onSoloChange={onSoloChange} />}
+          {state === "ready" && <GameArea gameId={gameId} embedded onPickGame={(g) => navigate(g.urlPath, { state: { id: g.id } })} dealOnMount defaultDifficulty="easy" />}
         </motion.div>
       </AnimatePresence>
     </div>

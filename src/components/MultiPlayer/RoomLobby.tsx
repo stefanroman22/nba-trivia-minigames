@@ -52,14 +52,14 @@ export default function RoomLobby({ lobby }: { lobby: NonNullable<MpState["lobby
                   <SwapText reserveWidth={["Send link", "Link copied"]}>{linkCopied ? "Link copied" : "Send link"}</SwapText>
                 </Button>
                 <button type="button" className={`on-code-copy${copied ? " is-copied" : ""}`} aria-label={copied ? "Code copied" : `Copy the room code ${lobby.code}`} onClick={copyCode}>
-                  or code <strong className="tnum">{lobby.code}</strong>
+                  <strong className="tnum">{lobby.code}</strong>
                   <CopyIcon copied={copied} className="fp-copy-icon" />
                 </button>
               </>
             )}
             {step === "choose" && (
               <>
-                <WhatPicker ask={chosen} onChange={choose} seated={seated} gameLevel={canRoom} gameOnly={!canRoom} />
+                <WhatPicker ask={chosen} onChange={choose} seated={seated} gameOnly={!canRoom} />
                 <Button size="sm" variant="secondary" onClick={() => setChoosing(false)}>Done</Button>
               </>
             )}

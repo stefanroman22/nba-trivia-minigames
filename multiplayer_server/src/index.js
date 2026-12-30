@@ -75,9 +75,11 @@ const MATCH_TIMEOUT_MS = 30000;    // how long to wait in the matchmaking queue 
 // pressed the button in the same moment. STANDIN=off turns it off without a deploy.
 const STANDIN_ON = process.env.STANDIN !== "off";
 const STANDIN_WAIT_MS = Number(process.env.STANDIN_WAIT_MS) || 1000;
+// Someone who has just played gets the next match sooner (owner, 2026-12-30).
+const STANDIN_AGAIN_WAIT_MS = Math.min(STANDIN_WAIT_MS, 300);
 // Each seat costs a round's data: limits per player, per address and in all. Past one, the search waits as before.
 const STANDIN_WINDOW_MS = 60000;
-const STANDIN_MAX_PER_PLAYER = 8;
+const STANDIN_MAX_PER_PLAYER = 15;
 const STANDIN_MAX_PER_ADDRESS = 40;
 const STANDIN_MAX_LIVE = 1000;
 // Between two games of a series: the result of the game, then the standings with the next game (SeriesBoard.tsx).
@@ -468,7 +470,7 @@ async function dealRound(room) {
     room.times = Object.fromEntries(room.members.map((m) => [m, null]));
     room.phase = "playing";
     room.roundAt = Date.now(); // the score time floor (MIN_FINISH_MS) counts from here
-    room.members.forEach((uid) => toUid(uid, "roundData", { gameData, game: room.game, level: levelOfRoom(room) }));
+    room.members.forEach((uid) => toUid(uid, "roundData", { gameData, game: room.game, level: levelOfRoom(room), seriesMax: seriesMaxOf(room) }));
   } catch (err) {
     if (room.dealGen !== gen) return; // a deal the room already abandoned has nothing to report
     console.error(`Round load failed for room ${room.code}:`, err.message);
@@ -526,6 +528,7 @@ function standingsFor(room, viewerUid) {
     score: r.score,
     elapsedMs: r.elapsedMs,
     outcome: r.outcome,
+    ...(room.series && { counts: room.series.results.at(-1)?.points[r.uid] ?? 0 }), // out of 100, as the standings add it up
   }));
 }
 
@@ -598,6 +601,9 @@ function settleMatch(room) {
     });
   });
 }
+
+/** The most the round on screen pays in a series, so a page can show a score out of 100 before the result (null outside one). */
+const seriesMaxOf = (room) => (series.OUT_OF_100 && room.series && !room.series.done && room.gameData ? roundMax(room.gameId, room.gameData) : null);
 
 /** The series as `uid` may see it (null outside one). */
 function seriesView(room, uid) {
@@ -874,6 +880,7 @@ function snapshotFor(room, uid) {
     levelPick: pickView(room, uid),
     random: room.randomFor.includes(uid),
     series: seriesView(room, uid),
+    seriesMax: seriesMaxOf(room),
     yourScore: room.scores[uid],
     opponentScore: room.scores[opps[0]],
     standings,
@@ -943,7 +950,7 @@ function createMatchRoom(entryA, entryB, { challenge = false } = {}) {
   room.randomFor = run ? [] : [entryA, entryB].filter((e) => !e.game).map((e) => e.uid);
   room.series = run;
   rooms.set(code, room);
-  people.forEach(dropChallenges);
+  people.forEach((u) => { dropChallenges(u); standin.noteGame(u, game.id); }); // noted now: closed before it is dealt, it is not the next one either
   [entryA.uid, entryB.uid].forEach((u) => {
     const p = players.get(u);
     if (p) p.roomCode = code;
@@ -984,7 +991,7 @@ const isHere = (uid) => Boolean(io.sockets.adapter.rooms.get(pagesOf(uid))?.size
 const isBusy = (uid) => rooms.has(players.get(uid)?.roomCode);
 const challengesOf = (uid, side) => [...challenges.values()].filter((c) => c[side] === uid);
 const challengeView = (c) => ({
-  id: c.id, gameName: c.game?.name ?? null, games: c.series?.games ?? null, level: c.series?.level ?? null, inMs: Math.max(0, c.until - Date.now()),
+  id: c.id, gameName: c.game?.name ?? null, games: c.series?.games ?? null, level: c.series?.level ?? c.level ?? null, inMs: Math.max(0, c.until - Date.now()),
 });
 const receivedView = (c) => ({ ...challengeView(c), from: publicUser(c.fromUser) });
 const sentView = (c) => ({ ...challengeView(c), to: { id: c.to, username: c.toName } });
@@ -1272,7 +1279,9 @@ io.on("connection", (socket) => {
   // `caps`: what the site's version can show ("series"); a request it could not show is refused (propose).
   // `watch`: a page that only wants to hear about challenges. It never becomes the player's active page, so it takes
   // no match away from another tab; a later identify without it does.
-  socket.on("identify", ({ token, guest, code, caps, watch } = {}) => {
+  // `left`: the match this page last closed. Its own leaveMatch may never have arrived (a phone's dead connection):
+  // that match ends now instead of being resumed.
+  socket.on("identify", ({ token, guest, code, caps, watch, left } = {}) => {
     if (overLimit(identifyWindows, "all", IDENTIFY_WINDOW_MS, IDENTIFY_MAX_TRIES)) return;
     const seq = (socket._identifySeq || 0) + 1;
     socket._identifySeq = seq;
@@ -1286,6 +1295,7 @@ io.on("connection", (socket) => {
       }
       socket.token = asGuest ? null : token;
       listen(asGuest || !Array.isArray(caps) || !caps.includes("challenge") ? null : verdict.user.id);
+      endLeft(verdict.user.id, left);
       if (watch === true && !asGuest && uidOf(socket) !== verdict.user.id) return void clearTimeout(anonTimer);
       if (asGuest) socket.emit("identified", { id: verdict.user.id, username: verdict.user.username, ...(verdict.nameError ? { nameError: verdict.nameError } : {}) });
       onIdentified(verdict.user, code, Array.isArray(caps) && caps.includes("series") ? ["series"] : null);
@@ -1345,6 +1355,11 @@ io.on("connection", (socket) => {
     const note = seatNote(uid, n);
     if (note === "away") socket.emit("roomLeft", { message: AWAY_MESSAGE });
     else if (note !== "left") socket.emit("roomLeft", { message: GONE_MESSAGE });
+  }
+
+  function endLeft(uid, left) {
+    const room = left != null && players.get(uid)?.roomCode === left ? rooms.get(left) : null;
+    if (room?.members.includes(uid)) removeMember(room, uid, "a player left");
   }
 
   // Verified: key the player by the server's payload (minus the email, which
@@ -1456,11 +1471,12 @@ io.on("connection", (socket) => {
     const giveUp = () => {
       if (dropFromQueues(uid)) toUid(uid, "noOpponent", { game });
     };
+    const wait = standin.recentGames(uid).length ? STANDIN_AGAIN_WAIT_MS : STANDIN_WAIT_MS;
     socket._findTimeout = setTimeout(() => {
       if (!waiting.includes(me) || uidOf(socket) !== uid) return;
       if (seatStandin(me)) dropFromQueues(uid);
-      else socket._findTimeout = setTimeout(giveUp, MATCH_TIMEOUT_MS - STANDIN_WAIT_MS);
-    }, STANDIN_WAIT_MS);
+      else socket._findTimeout = setTimeout(giveUp, MATCH_TIMEOUT_MS - wait);
+    }, wait);
     console.log(`Queued for ${wanted ? `a series of ${wanted.games}` : game?.id ?? "any game"} (${waiting.length} waiting)`);
   });
 
@@ -1472,7 +1488,7 @@ io.on("connection", (socket) => {
 
   // --- Challenging a friend: a 1v1 (or a series) they are asked for on whatever page they are ---
   // Accepted, it is an ordinary 1v1 room: it pays points and goes on like one. Only friends, only signed in.
-  socket.on("challengeFriend", async ({ to, game: sent, any, series: run } = {}) => {
+  socket.on("challengeFriend", async ({ to, game: sent, any, level, series: run } = {}) => {
     const refuse = (message) => socket.emit("challengeError", { message });
     const uid = await verifiedUid();
     if (!uid || guests.isGuestUid(uid)) return refuse("Log in to challenge a friend.");
@@ -1496,7 +1512,7 @@ io.on("connection", (socket) => {
       return refuse("You've challenged this friend a few times already. Try again in a few minutes.");
     }
     const c = {
-      id: crypto.randomUUID(), from: uid, to, fromUser: players.get(uid).user, game, series: wanted, until: Date.now() + CHALLENGE_MS,
+      id: crypto.randomUUID(), from: uid, to, fromUser: players.get(uid).user, game, series: wanted, level: game && hasLevels(game.id) ? cleanLevel(level) : null, until: Date.now() + CHALLENGE_MS,
       toName: friend.username,
     };
     c.timer = setTimeout(() => closeChallenge(c, "expired"), CHALLENGE_MS);
@@ -1530,7 +1546,7 @@ io.on("connection", (socket) => {
     challengeWindows.delete(`${c.from}>${uid}`); // welcome: only the ones nobody took count
     const seat = (who) => {
       dropFromQueues(who);
-      return { uid: who, user: players.get(who).user, game: c.game, series: c.series };
+      return { uid: who, user: players.get(who).user, game: c.game, series: c.series, level: c.level };
     };
     createMatchRoom(seat(c.from), seat(uid), { challenge: true });
     broadcastQueueState();

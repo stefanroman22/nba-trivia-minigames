@@ -4,10 +4,11 @@ import { useModal } from "../../context/ModalContext";
 import { useMultiplayer } from "../../context/MultiplayerContext";
 import { useAuthStatus } from "../../hooks/useAuthStatus";
 import { fadeIn, swap } from "../../motion/variants";
-import { playableGames } from "../../utils/GameUtils";
-import { pickRandom } from "../../utils/randomGame";
-import { MAX_ROOM_SIZE, NOT_ONLINE } from "../../utils/roomSizes";
-import { planOf, whatOf, type Ask } from "../../utils/roomPlan";
+import { askFrom, askPath, askPlayed } from "../../utils/onlineAsk";
+import { ONLINE_PATH } from "../../utils/challenge";
+import { navHistory } from "../../utils/navHistory";
+import { whatOf, type Ask } from "../../utils/roomPlan";
+import { preloadGameRenderer } from "../../Game Renderers/RenderGame";
 import { Button, CourtLoader, Stage } from "../ui";
 import AutoHeight from "../motion/AutoHeight";
 import SegmentedTabs from "../motion/SegmentedTabs";
@@ -29,36 +30,69 @@ import "../../styles/Online.css";
 const OnlineMatch = preloadable(() => import("./OnlineMatch"));
 
 const WHO = [{ key: "anyone", label: "Random player" }, { key: "friend", label: "A friend" }] as const;
-const ONLINE_GAMES = playableGames.filter((g) => !NOT_ONLINE.has(g.id));
 type Who = (typeof WHO)[number]["key"];
 
-/** Play online, all of it on this page: who you play and what, a private room, the search and every match. */
-export default function OnlineSetup() {
-  const { mp, self, guest, guestNameProblem, guestRefused, findMatch, findAnyMatch, findSeries, createFriendRoom } = useMultiplayer();
+/** Play online, all of it on this page: who you play and what, a private room, the search and every match.
+ *  `address`: its query, with the game (and level) of the page this was opened from. */
+export default function OnlineSetup({ address = null }: { address?: Parameters<typeof askFrom>[0] }) {
+  const { mp, self, guest: visitor, guestRefused, findMatch, findAnyMatch, findSeries, createFriendRoom } = useMultiplayer();
   const { open } = useModal();
   const auth = useAuthStatus();
+  // This part hydrates after the app around it, which may know by then who is here and which room they are in: the
+  // first render is still the page's HTML.
+  const hydrated = auth !== "unknown";
+  const guest = hydrated ? visitor : null;
   const [who, setWho] = useState<Who>("anyone");
-  const [ask, setAsk] = useState<Ask>({ what: "random", game: ONLINE_GAMES[0], games: 3, level: "easy" });
+  const [ask, setAsk] = useState<Ask>(() => askFrom(address));
+  // Play online in the menu, pressed here, is a fresh start: an address that changed without a choice brings its own.
+  const opened = askPath(askFrom(address));
+  const [lastOpened, setLastOpened] = useState(opened);
+  if (opened !== lastOpened) {
+    setLastOpened(opened);
+    if (opened !== askPath(ask)) setAsk(askFrom(address));
+  }
+  // A search, room or match, also one from another page: afterwards the choices are what was played.
+  const active = mp.phase !== "idle";
+  const played = hydrated && active ? askPlayed(mp, ask) : ask;
+  if (played !== ask) setAsk(played);
+  // Its address follows once the page has settled: a player who is leaving is gone by then.
+  const stale = !active && askPath(ask) !== opened;
+  useEffect(() => {
+    if (!stale) return;
+    let off = false;
+    const id = window.setTimeout(() => navHistory.whenSettled(() => {
+      if (!off && window.location.pathname === ONLINE_PATH) window.history.replaceState(null, "", askPath(ask));
+    }), 500);
+    return () => { off = true; window.clearTimeout(id); };
+  }, [stale, ask]);
   const { invite, dropInvite } = useRoomInvite();
   const asked = whatOf(ask);
 
-  const play = () => (asked.series ? findSeries(asked.series) : asked.game ? findMatch(asked.game) : findAnyMatch());
-  const createRoom = () => {
-    // A random game until its host says otherwise in the room.
-    const first = pickRandom(ONLINE_GAMES);
-    if (first) void createFriendRoom(first, MAX_ROOM_SIZE, planOf({ ...ask, what: "random" }));
+  const play = () => (asked.series ? findSeries(asked.series) : asked.game ? findMatch(asked.game, asked.level) : findAnyMatch());
+  // The address follows the choice, so a refresh keeps the game picked here, not the one the page was opened with.
+  const choose = (next: Ask) => {
+    setAsk(next);
+    // Once the game picker has given its history entry back: written on that one, it would be an extra Back.
+    navHistory.whenSettled(() => window.history.replaceState(null, "", askPath(next)));
   };
-  // A refused guest name is explained at the name itself.
-  const notice = mp.notice && mp.notice.kind !== "points" && mp.notice.text !== guestNameProblem ? mp.notice.text : null;
-  const lobby = mp.phase === "lobby" ? mp.lobby : null;
-  const online = mp.phase !== "idle" && !lobby;
+  const lobby = hydrated && mp.phase === "lobby" ? mp.lobby : null;
+  const online = hydrated && mp.phase !== "idle" && !lobby;
   // Once in, the link's code is used up: it must not come back filled in after the room has closed.
   const inRoom = lobby !== null;
   // eslint-disable-next-line react-hooks/exhaustive-deps -- dropInvite only sets state
   useEffect(() => { if (inRoom) dropInvite(); }, [inRoom]);
+  // The match screen and the board of the room's game, before the match needs them.
+  const nextGameId = mp.game?.id;
+  useEffect(() => {
+    if (!active) return;
+    OnlineMatch.preload().catch(() => undefined);
+    void preloadGameRenderer(nextGameId);
+  }, [active, nextGameId]);
   // While one is played, the page is that game's.
   const game = online && mp.phase !== "searching" ? mp.game : null;
-  const title = game?.name ?? (!lobby ? "Play online" : lobby.hostUid === self?.id ? "Your room" : "Your friend's room");
+  // The end of a series is about the series, not about the game it happened to end on.
+  const seriesOver = mp.phase === "results" && Boolean(mp.series?.done);
+  const title = seriesOver ? "Series" : game?.name ?? (!lobby ? "Play online" : lobby.hostUid === self?.id ? "Your room" : "Your friend's room");
   const loggedOut = guest && guestRefused;
   const challenging = who === "friend" && auth === "player";
 
@@ -67,7 +101,7 @@ export default function OnlineSetup() {
       <div className="stage-title">
         <h1 className="font-display on-title"><SwapText>{title}</SwapText></h1>
         <AnimatePresence initial={false}>
-          {game && (
+          {game && !seriesOver && (
             <motion.button key="how" type="button" className="info-btn" aria-label="How to play" onClick={() => open("instructions", { game })} variants={fadeIn} initial="hidden" animate="visible" exit="exit">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg>
             </motion.button>
@@ -82,7 +116,6 @@ export default function OnlineSetup() {
         ) : lobby ? (
           <div className="on-setup">
             <RoomLobby lobby={lobby} />
-            <Problem text={notice} />
           </div>
         ) : (
           <div className="on-setup" onPointerEnter={() => { OnlineMatch.preload().catch(() => undefined); }}>
@@ -97,7 +130,7 @@ export default function OnlineSetup() {
                   )}
                 </AnimatePresence>
               </AutoHeight>
-              <WhatPicker ask={ask} onChange={setAsk} />
+              <WhatPicker ask={ask} onChange={choose} />
             </div>
             <AutoHeight>
               <AnimatePresence mode="wait" initial={false}>
@@ -113,7 +146,6 @@ export default function OnlineSetup() {
                     )}
                 </motion.div>
               </AnimatePresence>
-              <Problem text={mp.phase === "idle" ? notice : null} />
             </AutoHeight>
           </div>
         )}
@@ -123,24 +155,11 @@ export default function OnlineSetup() {
         <AnimatePresence initial={false}>
           {!online && !lobby && !loggedOut && (
             <motion.div key="rooms" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
-              <RoomEntry key={invite} invite={invite} onCreate={createRoom} />
+              <RoomEntry key={invite} invite={invite} onCreate={() => createFriendRoom()} />
             </motion.div>
           )}
         </AnimatePresence>
       </AutoHeight>
     </section>
-  );
-}
-
-/** What just went wrong, or changed, under the choices. */
-function Problem({ text }: { text: string | null }) {
-  return (
-    <AnimatePresence initial={false}>
-      {text && (
-        <motion.p key="notice" className="on-note on-problem" role="status" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
-          <SwapText>{text}</SwapText>
-        </motion.p>
-      )}
-    </AnimatePresence>
   );
 }

@@ -40,7 +40,6 @@ html[data-player] .pitch-guests { display: none; }
   .pitch-actions { gap: 8px; }
   .pitch-actions .btn { padding-inline: 6px; font-size: 14px; }
 }
-.pitch-message { padding-top: 12px; font-size: 14px; line-height: 1.5; }
 
 @media (min-width: 900px) {
   .quick-play { grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); align-items: center; gap: clamp(24px, 4vw, 64px); padding: clamp(20px, 2.4vw, 32px); padding-left: clamp(24px, 4vw, 56px); background: var(--bg); }
@@ -65,7 +64,6 @@ html[data-player] .pitch-guests { display: none; }
 .home-game .stage-dots { display: none; }
 .home-game .stage-inner { --stage-pad: var(--qp-pad); padding-top: 18px; }
 .stage-name { font-size: clamp(15px, 4.2vw, 19px); line-height: 1.15; text-wrap: balance; }
-.stage-side { display: flex; align-items: center; height: 38px; white-space: nowrap; }
 
 /* The space a game takes, reserved before it is there, so nothing below it ever moves: first by the card (.is-waiting,
    no chunk yet), then by the loader of the game that deals itself (data-dealing). --qp-board is the game's own height,

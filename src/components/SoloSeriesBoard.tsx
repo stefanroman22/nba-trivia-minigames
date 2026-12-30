@@ -1,5 +1,6 @@
 import "../styles/Series.css";
 import { seriesDone, seriesTotal, type SoloSeries } from "../utils/soloSeries";
+import { standingsText } from "../utils/seriesView";
 import type { Game } from "../types/types";
 import AnimatedNumber from "./motion/AnimatedNumber";
 import LevelTag from "./LevelTag";
@@ -13,7 +14,7 @@ export default function SoloSeriesBoard({ series, best, onClose }: { series: Sol
     <div className="om-stage om-stage--results">
       {done
         ? <h2 className="font-display om-headline is-win">Series finished</h2>
-        : <span className="om-eyebrow">{`${series.results.length} of ${series.plan.length} games played`}</span>}
+        : <span className="om-eyebrow">{standingsText(series.plan.length - series.results.length)}</span>}
       <div className="sb is-solo">
         <div className="sb-total is-lead">
           <span className="sb-pts tnum font-display"><AnimatedNumber value={total} /></span>

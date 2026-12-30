@@ -7,11 +7,9 @@ import { games, playableGames, visibleGames, railBackground } from '../utils/Gam
 import { RANDOM_CARD, drawRandom, type RandomDraw } from '../utils/randomGame';
 import { useModal } from '../context/ModalContext';
 import { useMultiplayer } from '../context/MultiplayerContext';
-import { useRoomGuard } from '../hooks/useRoomGuard';
 import GameResult from './GameResult';
 import SoloSeriesBoard from './SoloSeriesBoard';
-// OnlineMatch's stylesheet stays here, in its old place in the import order: the CSS cascade is unchanged
-// and FriendPlay's lobby uses its .om-dots before any match has loaded the chunk below.
+// The end of a run and a series' standings use the online results' buttons and stage.
 import '../styles/Multiplayer.css';
 import MultiplayerPanel from './MultiPlayer/MultiplayerPanel';
 import { renderGame, preloadGameRenderer } from '../Game Renderers/RenderGame';
@@ -35,7 +33,6 @@ import DifficultySwitch from './DifficultySwitch';
 import DailyStreakLine from './DailyStreakLine';
 import { useDailyStreak } from '../hooks/useDailyStreak';
 import { useDailyCardState } from '../hooks/useDailyCardState';
-import { useHoldHeightAfterRoom } from '../hooks/useHoldHeightAfterRoom';
 import { useDifficulty } from '../hooks/useDifficulty';
 import { levelPoints, SERIES_ROUNDS } from '../utils/gameScoring';
 import { readFriendRound, type FriendRound } from '../utils/friendRound';
@@ -53,14 +50,9 @@ import { RunEndContext, type RunEnd } from '../context/RunEndContext';
 import { FOCUSABLE } from '../hooks/useFocusTrap';
 import { fadeIn, reducedFade, swap } from "../motion/variants";
 import { useReducedMotionSafe } from "../hooks/useReducedMotionSafe";
-import { preloadable, whenIdle } from "../utils/preloadable";
+import { whenIdle } from "../utils/preloadable";
 import { bringIntoView } from "../utils/bringIntoView";
 import "../styles/MiniGame.css";
-
-// The online match screen is needed only once a search, room or match starts: its own chunk, fetched when
-// the page goes idle, when the player reaches for the Multiplayer card, or as soon as a match exists.
-const OnlineMatch = preloadable(() => import("./MultiPlayer/OnlineMatch"));
-const preloadOnline = () => { OnlineMatch.preload().catch(() => undefined); };
 
 // NOTE: there is deliberately no hand-maintained list of content-stage game ids here any more.
 // Whether a game hugs its content or fills the stage is declared by the game
@@ -71,6 +63,7 @@ const preloadOnline = () => { OnlineMatch.preload().catch(() => undefined); };
 const RAIL_STRIP_KEY = "sq:rail-strip-x";
 // The games of a solo series: not the daily puzzles, which can be played only once a day.
 const SERIES_POOL = playableGames.filter((g) => !isDailyLockGame(g.id));
+const drawLevel = (used: Difficulty[]) => randomLevel(Math.random, used);
 // Shortest time the loader stays up after Play (Rule 3.1), counted from the press while the data
 // loads: the idle fade-out plus the loader's fade-in take 500 ms (Stage), so it is fully on screen
 // for ~300 ms and never flashes.
@@ -99,8 +92,6 @@ interface GameAreaProps {
   /** The area is one section of a page (home): one game with no list of others and no Multiplayer card, and closing the
    *  game never scrolls the page to its top. */
   embedded?: boolean;
-  /** A solo run was started, or is over. */
-  onSoloChange?: (inProgress: boolean) => void;
   /** The level for someone who never picked one for this game (Medium when left out). */
   defaultDifficulty?: Difficulty;
   /** Deal the first run on mount, with no press, no scroll and no focus. Until its first pick the run counts as
@@ -111,7 +102,7 @@ interface GameAreaProps {
 
 /** One game to play: the chip strip (phone), the rail (desktop), the stage and the Multiplayer card. The game pages
  *  (MiniGame) and the home page (QuickPlay) both render this one. */
-function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSoloChange, defaultDifficulty, dealOnMount = false }: GameAreaProps) {
+function GameArea({ gameId: pageId, onPickGame, children, embedded = false, defaultDifficulty, dealOnMount = false }: GameAreaProps) {
   const random = pageId === RANDOM_CARD.id;
   // The random page's current run; null on its idle card, where no game is known yet.
   const [draw, setDraw] = useState<RandomDraw | null>(null);
@@ -135,13 +126,11 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
   const dispatch = useDispatch<AppDispatch>();
   const { open } = useModal();
   const { mp } = useMultiplayer();
-  const { confirmLeave } = useRoomGuard();
   const dailyCards = useDailyCardState();
   const shownGame = games.find(g => g.id === gameId);
   const game = shownGame;
   // What the page says it is: the drawn game while one runs, else Random game itself.
-  // An online game started here is played here too, whichever it is.
-  const shown = (random && mp.phase !== "lobby" && mp.game) || (game ?? (random ? RANDOM_CARD : undefined));
+  const shown = game ?? (random ? RANDOM_CARD : undefined);
   const [loading, setLoading] = useState(dealFirst || startFirst);
   const [gameStarted, setGameStarted] = useState(dealFirst || startFirst);
   // The run was dealt by itself (dealOnMount) and nobody has picked an answer yet.
@@ -314,31 +303,11 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
     return () => { mountedRef.current = false; };
   }, []);
 
-  // Code-split screens, fetched once the page is idle (after first paint): this game's board, so Play
-  // never waits on it, and the online match screen.
-  useEffect(() => whenIdle(() => {
-    void preloadGameRenderer(gameId);
-    // On the home page it comes with the search itself: most visitors there never play online.
-    if (!embedded) preloadOnline();
-  }), [gameId, embedded]);
+  // This game's board is its own chunk, fetched once the page is idle (after first paint), so Play never waits on it.
+  useEffect(() => whenIdle(() => { void preloadGameRenderer(gameId); }), [gameId]);
 
-  // An online match takes over the whole stage area. A friend-room lobby does
-  // NOT — the stage stays idle (with Play disabled) while the room card waits.
-  const inLobby = mp.phase === "lobby";
-  const online = mp.phase !== "idle" && !inLobby;
-  // A search, room or match exists (or was resumed): the match screen is next, fetch it now.
+  // A search, room or match exists: it is on Play online, where the player is taken (MultiplayerContext).
   const mpActive = mp.phase !== "idle";
-  // ...and so is the match's board (the room's game, which the host can switch): a reload into a live match
-  // fetches both at once instead of the board only after the match screen mounts.
-  const mpGameId = mp.game?.id;
-  useEffect(() => {
-    if (!mpActive) return;
-    preloadOnline();
-    void preloadGameRenderer(mpGameId);
-  }, [mpActive, mpGameId]);
-  // The stacked page keeps its height after a room/match ends (the footer would jump up otherwise).
-  const gridRef = useRef<HTMLDivElement | null>(null);
-  useHoldHeightAfterRoom(gridRef, inLobby || online);
 
   // The run whose Play is still loading (0 = none): a second press of Play (a double click, or a press on
   // the idle screen while it fades out) is ignored instead of starting a second run, which for a daily
@@ -485,7 +454,7 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
   // A solo series, on the random page: from any other page it opens there. Every game is drawn beforehand.
   const startSeries = ({ games: count, level }: SeriesAsk) => {
     if (startingRef.current) return;
-    setSeries(planSeries(SERIES_POOL, count, level, randomLevel));
+    setSeries(planSeries(SERIES_POOL, count, level, drawLevel));
     playSeriesGame();
   };
   const playSeriesGame = () => {
@@ -494,7 +463,7 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
   };
   // A series game that would not load is replaced once; if that fails too, the standings offer to try again.
   const swapSeriesGame = () => {
-    const swapped = seriesRef.current && swapNext(seriesRef.current, SERIES_POOL, randomLevel);
+    const swapped = seriesRef.current && swapNext(seriesRef.current, SERIES_POOL, drawLevel);
     if (!swapped) return false;
     setSeries(swapped);
     startingRef.current = 0;
@@ -696,11 +665,8 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
     return true;
   };
 
-  // A player in an online match or a friend room is held there: the other games look locked but stay pressable, and
-  // a press asks before leaving. A solo run holds nobody.
   // A run that ended in place is over too (its ScorePanel shows), though the board stays on screen.
   const soloInProgress = gameStarted && !showResult && !endedInPlace && !untouched;
-  const heldOnline = online || inLobby;
   // The latest render's functions, for the listeners and the unmount below.
   const leaveRef = useRef({ settleRun, closeRun });
   useLayoutEffect(() => { leaveRef.current = { settleRun, closeRun }; });
@@ -729,15 +695,12 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
     leaveRef.current.settleRun();
     leaveRef.current.closeRun();
   }, [mpActive, soloInProgress]);
-  useEffect(() => { onSoloChange?.(soloInProgress); }, [onSoloChange, soloInProgress]);
-  // Picking another game while in a room or match asks first (useRoomGuard), then goes;
-  // searching and the "Match ended" screen just leave, and so does a solo run (settleRun). The current game's own item does nothing.
+  // Picking another game leaves a solo run (settleRun). The current game's own item does nothing.
   // `start`: the game starts by itself on its page.
   const goToGame = (g: Pick<Game, "id" | "urlPath">, start = false) => {
     if (g.id === pageId) return;
-    const pick = () => { if (start) requestStart(g.id); onPickGame?.(g); };
-    if (mp.phase !== "idle") { void confirmLeave().then((ok) => { if (ok) pick(); }); return; }
-    pick();
+    if (start) requestStart(g.id);
+    onPickGame?.(g);
   };
   // A daily game cannot be played again today: its end and its locked idle card offer one other game instead.
   const nextGame = isDailyLockGame(gameId) && !random ? visibleGames.find((g) => g.id === NEXT_GAME_ID) : undefined;
@@ -879,11 +842,11 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
             </div>
             <div className="idle-go">
             {/* The shell's difficulty switch (Rule 2.1): only a game that declares difficulties gets it
-                (omitted otherwise, Rule 4.2a). A friend room, a locked daily game, or one whose lock
+                (omitted otherwise, Rule 4.2a). A locked daily game, or one whose lock
                 check is still pending has no Play to pick for, so it fades out there and the stage's
                 AutoHeight glides the gap away. */}
             <AnimatePresence initial={false}>
-              {game?.difficulties && !inLobby && !dailyLocked && !dailyPending && (
+              {game?.difficulties && !dailyLocked && !dailyPending && (
                 <motion.div key="difficulty" className="idle-diff-wrap" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
                   {friendRound ? (
                     <p className="idle-friend">
@@ -907,17 +870,13 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
             <div className="idle-action">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
-                  key={inLobby ? "lobby" : dailyPending ? "pending" : dailyLocked && dailyStatus ? "locked" : "play"}
+                  key={dailyPending ? "pending" : dailyLocked && dailyStatus ? "locked" : "play"}
                   variants={swapVariants}
                   initial="hidden"
                   animate="visible"
                   exit="exit"
                 >
-                  {inLobby ? (
-                    <p className="idle-room-note">
-                      You're in a private room.
-                    </p>
-                  ) : dailyPending ? null : dailyLocked && dailyStatus && isDailyLockGame(gameId) ? (
+                  {dailyPending ? null : dailyLocked && dailyStatus && isDailyLockGame(gameId) ? (
                     <>
                       <p className="idle-room-note">
                         Next {DAILY_COPY[gameId].puzzle} available in {formatDailyCountdown(dailyStatus.nextResetAt)}.
@@ -1032,31 +991,29 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
     }
   };
 
-  // One chip whose label swaps (SwapText): three conditional <Chip>s reused one element and
-  // changed its text instantly (UI_SHELL_CONSTRAINTS "State labels swap, never snap").
-  const roomChip = (
+  const stageChip = (
     <Chip variant="brand" dot>
       <SwapText>
-        {online ? (mp.roomType === "friend" ? "PRIVATE MATCH" : "ONLINE 1V1") : inLobby ? "PRIVATE ROOM" : series && stage !== "standings" ? `GAME ${Math.min(series.plan.length, series.results.length + (endedInPlace || showResult ? 0 : 1))} OF ${series.plan.length}` : shown?.tag}
+        {series && stage !== "standings" ? `GAME ${Math.min(series.plan.length, series.results.length + (endedInPlace || showResult ? 0 : 1))} OF ${series.plan.length}` : shown?.tag}
       </SwapText>
     </Chip>
   );
 
   // .game-layout is the grid from 820px up (.game-grid is display: contents there), so the How to play
-  // row (children) sits in the stage's own column. is-room: a private room is open (MiniGame.css)
+  // row (children) sits in the stage's own column.
   return (
     <div className="game-layout" data-dealing={(untouched && stage !== "idle") || undefined}>
-    <div ref={gridRef} className={`game-grid${inLobby ? " is-room" : ""}`}>
+    <div className="game-grid">
       {!embedded && (
       <>
       {/* Mobile game strip */}
       <div className="rail-strip" ref={railStripRef} onScroll={saveRailStrip}>
-        <button aria-current={random ? "true" : undefined} className={`rail-chip is-random${random ? " is-active" : ""}${heldOnline ? " is-locked" : ""}`} onClick={() => goToGame(RANDOM_CARD)}>{RANDOM_CARD.name}</button>
+        <button aria-current={random ? "true" : undefined} className={`rail-chip is-random${random ? " is-active" : ""}`} onClick={() => goToGame(RANDOM_CARD)}>{RANDOM_CARD.name}</button>
         {visibleGames.map((g) => (
           <button
             key={g.id}
             aria-current={g.id === pageId ? "true" : undefined}
-            className={`rail-chip${g.id === pageId ? " is-active" : ""}${heldOnline && g.id !== pageId ? " is-locked" : ""}`}
+            className={`rail-chip${g.id === pageId ? " is-active" : ""}`}
             disabled={g.id === "coming-soon" || dailyCards.card(g.id).locked}
             onClick={() => goToGame(g)}
           >
@@ -1070,7 +1027,7 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
       <aside className="rail" aria-label="All games">
         <div className="rail-head"><span>ALL GAMES</span><span>{playableGames.length}</span></div>
         {/* Above the scrolling list, so it is there however far down the current game is. */}
-        <button aria-current={random ? "true" : undefined} className={`rail-item is-random${random ? " is-active" : ""}${heldOnline ? " is-locked" : ""}`} onClick={() => goToGame(RANDOM_CARD)}>
+        <button aria-current={random ? "true" : undefined} className={`rail-item is-random${random ? " is-active" : ""}`} onClick={() => goToGame(RANDOM_CARD)}>
           <span className="rail-thumb" style={{ backgroundImage: RANDOM_CARD.railImage }} />
           <span className="rail-meta">
             <span className="rail-name">{RANDOM_CARD.name}</span>
@@ -1084,7 +1041,7 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
               disabled={g.id === "coming-soon" || dailyCards.card(g.id).locked}
               onClick={() => goToGame(g)}
               aria-current={g.id === pageId ? "true" : undefined}
-              className={`rail-item${g.id === pageId ? " is-active" : ""}${dailyCards.card(g.id).locked ? " is-played" : ""}${heldOnline && g.id !== pageId ? " is-locked" : ""}`}
+              className={`rail-item${g.id === pageId ? " is-active" : ""}${dailyCards.card(g.id).locked ? " is-played" : ""}`}
             >
               <span className="rail-thumb" style={{ backgroundImage: railBackground(g) }} />
               <span className="rail-meta">
@@ -1110,37 +1067,20 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
             ? <h2 className="font-display stage-name">{game?.name}</h2>
             : <h1 className="font-display" style={{ fontSize: "clamp(19px,2.6vw,26px)" }}>{random ? <SwapText>{shown?.name}</SwapText> : shown?.name}</h1>}
           {!embedded && (
-            <button className="info-btn" aria-label="How to play" onClick={() => shown && open("instructions", { game: shown, onPlay: stage === "idle" && !heldOnline && !dailyLocked && !dailyPending ? handleStart : undefined })}>
+            <button className="info-btn" aria-label="How to play" onClick={() => shown && open("instructions", { game: shown, onPlay: stage === "idle" && !dailyLocked && !dailyPending ? handleStart : undefined })}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg>
             </button>
           )}
-          <AutoSize axis="width" style={{ marginLeft: "auto" }}>
-            {embedded ? (
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div key={mpActive ? "room" : "all"} className="stage-side" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
-                  {mpActive && roomChip}
-                </motion.div>
-              </AnimatePresence>
-            ) : roomChip}
-          </AutoSize>
+          {!embedded && <AutoSize axis="width" style={{ marginLeft: "auto" }}>{stageChip}</AutoSize>}
         </div>
 
-        <Stage phaseKey={online ? "online" : stage}>
-          {online ? (
-            // A match screen whose chunk failed to load shows the stage's notice, not the full-page error;
-            // Try again fetches the chunk first.
-            <ErrorBoundary inline onRetry={OnlineMatch.preload}>
-              <OnlineMatch fallback={<CourtLoader label="Loading the game..." scale={0.8} />} />
-            </ErrorBoundary>
-          ) : renderStage()}
-        </Stage>
+        <Stage phaseKey={stage}>{renderStage()}</Stage>
       </section>
 
       {/* Aside: one merged Multiplayer card, same on mobile and desktop. */}
-      {/* Reaching for the card (hover, press, keyboard focus) fetches the match screen if idle hasn't yet. */}
       {!embedded && (
-        <aside className="game-aside" aria-label="Multiplayer" onPointerEnter={preloadOnline} onPointerDown={preloadOnline} onFocus={preloadOnline}>
-          <MultiplayerPanel game={random ? undefined : game} random={random} soloInProgress={soloInProgress} />
+        <aside className="game-aside" aria-label="Multiplayer">
+          <MultiplayerPanel game={random ? undefined : game} level={!random && game?.difficulties ? difficulty : undefined} />
         </aside>
       )}
     </div>

@@ -79,7 +79,7 @@ export function PageTransitionProvider({ children }: { children: ReactNode }) {
   // Same call shape as react-router's navigate(). The `state` option is
   // accepted for source compatibility but ignored: every game page resolves
   // its game from the URL path.
-  const navigate = useCallback<NavigateFn>((to) => {
+  const goTo = useCallback((to: string) => {
     window.clearTimeout(exitTimer.current);
     const url = new URL(to, window.location.href);
     // An open window's history entry becomes the new page, so Back never lands on it.
@@ -106,6 +106,14 @@ export function PageTransitionProvider({ children }: { children: ReactNode }) {
       go();
     }), EXIT_MS);
   }, [router]);
+
+  // A live online room or match is on this page: the question comes first, and nothing moves before its answer.
+  const navigate = useCallback<NavigateFn>((to) => {
+    const ask = navHistory.guarded();
+    if (!ask) goTo(to);
+    else if (new URL(to, window.location.href).pathname !== pathRef.current) ask(() => goTo(to));
+    else glideTo(() => 0); // the page the room is on: already there
+  }, [goTo]);
 
   const value = useMemo(() => ({ leaving, hasNavigated, navigate }), [leaving, hasNavigated, navigate]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

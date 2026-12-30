@@ -27,6 +27,13 @@ export const slideInLeft: Variants = {
   exit: { x: "-100%", transition: { duration: durations.slow, ease: easing.inOut } },
 };
 
+// A message sliding down over the page from the top edge of the screen, and back up out of it (Notifications).
+export const slideDown: Variants = {
+  hidden: { opacity: 0, y: "-120%" },
+  visible: { opacity: 1, y: 0, transition: { duration: durations.slow, ease: easing.out } },
+  exit: { opacity: 0, y: "-120%", transition: { duration: durations.base, ease: easing.in } },
+};
+
 // The dimmed layer behind slideInLeft, on the same duration and curve, so both arrive and leave as one.
 export const backdropFade: Variants = {
   hidden: { opacity: 0 },

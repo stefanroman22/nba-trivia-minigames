@@ -16,7 +16,8 @@ export type What = "random" | "game" | "series";
 export interface Ask { what: What; game: Game; games: SeriesLength; level: SeriesLevel }
 
 export const whatOf = ({ what, game, games, level }: Ask): ChallengeWhat =>
-  what === "series" ? { series: { games, level } } : what === "game" ? { game } : {};
+  what === "series" ? { series: { games, level } }
+    : what === "game" ? { game, level: game.difficulties && level !== "random" ? level : undefined } : {};
 
 export const planOf = ({ what, games, level }: Ask): RoomPlan => ({
   any: what === "random",

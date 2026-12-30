@@ -1,21 +1,17 @@
-import { AnimatePresence, motion } from "framer-motion";
 import { useModal } from "../../context/ModalContext";
 import { useMultiplayer } from "../../context/MultiplayerContext";
 import { Button } from "../ui";
-import AutoHeight from "../motion/AutoHeight";
-import SwapText from "../motion/SwapText";
-import { fadeIn } from "../../motion/variants";
 import Play1v1Button from "./Play1v1Button";
 import { useQuickMatch } from "./useQuickMatch";
 import { useAuthStatus } from "../../hooks/useAuthStatus";
 import type { Game } from "../../types/types";
 
-/** The home page's way into a live match: Play 1v1 opens the game's own page, which looks for an opponent at once.
+/** The home page's way into a live match: Play 1v1 looks for an opponent at once, on Play online.
  *  Always on easy: it is most visitors' first match. */
-export default function MatchPitch({ game, titleId, soloInProgress }: { game?: Game; titleId: string; soloInProgress: boolean }) {
+export default function MatchPitch({ game, titleId }: { game?: Game; titleId: string }) {
   const { guest, guestRefused } = useMultiplayer();
   const { open } = useModal();
-  const match = useQuickMatch(game, soloInProgress, "easy");
+  const match = useQuickMatch(game, "easy");
   const auth = useAuthStatus();
   const refused = guest !== null && guestRefused;
 
@@ -26,23 +22,11 @@ export default function MatchPitch({ game, titleId, soloInProgress }: { game?: G
         <h2 id={titleId} className="font-display pitch-title">Go head to head</h2>
       </div>
 
-      <div>
-        <div className="pitch-actions">
-          {refused
-            ? <Button size="lg" onClick={() => open("login")}>Log in to play online</Button>
-            : <Play1v1Button match={match} size="lg" />}
-          <Button size="lg" variant="secondary" href="/all-games">See all games</Button>
-        </div>
-        {/* The answer to a press here: why it can't start now. */}
-        <AutoHeight>
-          <AnimatePresence initial={false}>
-            {match.message && (
-              <motion.p key="message" className="pitch-message" role="status" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
-                <SwapText>{match.message}</SwapText>
-              </motion.p>
-            )}
-          </AnimatePresence>
-        </AutoHeight>
+      <div className="pitch-actions">
+        {refused
+          ? <Button size="lg" onClick={() => open("login")}>Log in to play online</Button>
+          : <Play1v1Button match={match} size="lg" />}
+        <Button size="lg" variant="secondary" href="/all-games">See all games</Button>
       </div>
     </div>
   );

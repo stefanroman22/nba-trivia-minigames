@@ -1,0 +1,26 @@
+/* ===== Messages at the top of the screen (Notifications): what just happened, and friends' challenges =====
+   Over the header, windows (60), menus (80) and the loading screen of a match (85), under SweetAlert's questions.
+   Only the cards take taps. */
+.nt {
+  position: fixed; z-index: 90; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; gap: 8px; width: min(420px, calc(100vw - 24px)); pointer-events: none;
+}
+.nt-place { width: 100%; }
+.nt-card {
+  position: relative; pointer-events: auto;
+  border: 1px solid var(--brand); border-radius: 14px; background: var(--surface3); box-shadow: var(--shadow); color: var(--text);
+}
+/* One width, so a text that replaces another never resizes the card sideways. The X's room is kept on both sides for
+   every kind: the text stays centred and never shifts when the X comes or goes. */
+.nt-message {
+  padding: 11px 40px; font-size: 13.5px; font-weight: 600; line-height: 1.4; text-align: center;
+  transition: border-color 0.3s ease, background-color 0.3s ease;
+}
+.nt-message.is-warn { border-color: var(--bad); }
+.nt-message.is-error { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 16%, var(--surface3)); }
+.nt-text { overflow-wrap: anywhere; }
+/* 44px to tap, in the card's top right corner. */
+.nt-x { position: absolute; top: -1px; right: 0; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+@media (hover: hover) { .nt-x:hover { color: var(--text); } }
+.nt-x:active { color: var(--text); }
+.nt-message.is-points { width: fit-content; margin-inline: auto; padding: 8px 18px; border-radius: 999px; font-weight: 700; white-space: nowrap; }

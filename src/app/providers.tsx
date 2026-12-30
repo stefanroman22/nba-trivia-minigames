@@ -14,7 +14,7 @@ import { ModalProvider } from "../context/ModalContext";
 import { MultiplayerProvider } from "../context/MultiplayerContext";
 import { PageTransitionProvider } from "../context/PageTransitionContext";
 import ModalHost from "../components/ModalHost";
-import ChallengeNotice from "../components/MultiPlayer/ChallengeNotice";
+import Notifications from "../components/Notifications";
 import MatchVeil from "../components/MultiPlayer/MatchVeil";
 import BanNotice from "../components/BanNotice";
 import EnvBadge from "../components/EnvBadge";
@@ -144,7 +144,7 @@ export default function Providers({ children }: { children: ReactNode }) {
               <BanNotice />
               <ModalHost />
               <MatchVeil />
-              <ChallengeNotice />
+              <Notifications />
               <EnvBadge />
             </ModalProvider>
           </MultiplayerProvider>

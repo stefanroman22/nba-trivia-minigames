@@ -50,6 +50,21 @@ test("random levels: six easy, three medium, one hard of ten, on the relay and o
   }
 });
 
+test("a series on random levels has no level twice while another is left", async () => {
+  const site = await import(path.join(root, "src/utils/randomLevel.ts"));
+  for (let i = 0; i < 1000; i++) {
+    const r = () => (i + 0.5) / 1000;
+    assert.equal(randomLevel(r, ["easy"]), site.randomLevel(r, ["easy"]));
+    assert.notEqual(randomLevel(r, ["easy"]), "easy");
+    assert.equal(randomLevel(r, ["easy", "hard"]), "medium");
+  }
+  const withLevels = ONLINE_GAMES.filter((g) => g.levels);
+  for (let i = 0; i < 200; i++) {
+    const run = series.createSeries({ games: 3, level: "random", from: withLevels });
+    assert.equal(new Set(run.plan.map((g) => g.level)).size, 3);
+  }
+});
+
 test("one level only: Series Winner rows and Tic-Tac-Toe questions", () => {
   assert.ok(gameData.seriesOnLevel(SERIES, "hard").every((r) => seriesDifficulty(r) === "hard"));
   const index = { items: [["a", "easy"], ["b", "hard"]], files: {} };

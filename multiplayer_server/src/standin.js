@@ -68,7 +68,7 @@ function formOf(uid) {
 }
 function noteGame(uid, gameId) {
   const f = formOf(uid) ?? { played: 0, wins: 0, losses: 0, recent: [] };
-  form.set(uid, { ...f, at: Date.now(), recent: [gameId, ...f.recent].slice(0, 2) });
+  form.set(uid, { ...f, at: Date.now(), recent: f.recent[0] === gameId ? f.recent : [gameId, ...f.recent].slice(0, 2) });
 }
 function noteResult(uid, outcome) {
   const f = formOf(uid) ?? { played: 0, wins: 0, losses: 0, recent: [] };

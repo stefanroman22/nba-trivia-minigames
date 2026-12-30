@@ -541,6 +541,7 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
               onSubmit={handleMpSubmit}
               maxResults={8}
               locked={terminal}
+              boardFirst={selectedCell == null}
             />
             <Button
               size="md"
@@ -643,6 +644,7 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
                 onSubmit={handleSoloSubmit}
                 maxResults={8}
                 locked={finished}
+                boardFirst={selectedCell == null}
               />
               <Button
                 size="md"
