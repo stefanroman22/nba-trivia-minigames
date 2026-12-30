@@ -583,7 +583,7 @@ function Admin() {
 
   return (
     <div className="app-shell">
-      <Navigation type="back" />
+      <Navigation />
       <main className="page admin-page">
         <header className="admin-head">
           <h1 className="font-display admin-title">Admin</h1>

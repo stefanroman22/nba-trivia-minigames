@@ -45,7 +45,7 @@ global CSS, providers and the `#root` container; each top-level page (`src/views
 
 ✅ RIGHT — every page renders its own shell (Landpage.tsx)
 <div className="app-shell">
-  <Navigation type="full" />
+  <Navigation />
   <main className="page">
     {/* page content */}
   </main>
@@ -79,35 +79,25 @@ export default function NewGamePage() { return <NewGameScreen />; }
 Adding a game is a `Game` entry in `src/utils/GameUtils.tsx` — the touchpoints are in
 `GAME_DESIGN_CONSTRAINTS.md` → "Adding a game"; never a new file under `src/views/` or `src/app/`.
 
-## Rule UI-3: `Navigation`'s `type` prop decides scroll-in-place vs navigate-then-scroll
+## Rule UI-3: A place in the menu is its own page, never a section of the home page
 
-`src/components/Navigation.tsx` takes `type?: "full" | "back"`. On `"full"` (the landing page) a nav
-link scrolls the current page; on `"back"` (game pages, legal pages, `Admin.tsx`) the same click navigates
-to `/#<section>`, and the page opens with that section under the header. Both measure with `sectionTop`
-(`src/utils/ScrolllToSection.tsx`): it sums `offsetTop` up the `offsetParent` chain minus the target's
-`scrollMarginTop` (76px: the 64px header + 12), never `scrollIntoView()`, whose rect-based target lands
-short while `src/app/template.tsx`'s enter transform (`scale: 0.98`) runs.
+`src/components/Navigation.tsx` is the same on every page: Games opens `/all-games`, Play online `/online`, Leaderboard
+`/leaderboard` (Stefan, 2026-12-30). Each is a real link through `pageLink(path)`: it marks the current page, asks the leave
+question in a room or match, and a modified click opens a tab. Ranks and Feedback open windows.
 
 ```tsx
-❌ WRONG — game page using type="full", so "Games" tries to scroll a section that
-   doesn't exist on /series-winner
-<Navigation type="full" />
+❌ WRONG — a menu item that scrolls the home page
+<button onClick={() => glideTo(() => sectionTop("games-grid"))} className="nav-link">Games</button>
 
-✅ RIGHT — Navigation.tsx's own go() helper, wired by the `type` prop
-const go = (section: string) => {
-  setDrawer(false);
-  if (type === "full") {
-    scrollToSection(section);
-  } else {
-    navigate(`/#${section}`);
-  }
-};
+✅ RIGHT — Navigation.tsx
+<a {...pageLink("/all-games")} className="nav-link">Games</a>
 ```
 
-A page never scrolls itself to `location.hash` in a mount effect: `PageTransitionContext` places every
-page (UI-25). Any new top-level page must pick `type` explicitly. In-page jumps ("Browse all games") call
-`scrollToSection(id)`. Online play has its own layout-based scroll, for boxes that are still swapping and
-gliding: MULTIPLAYER_CONSTRAINTS MP-17.
+A page never scrolls itself to `location.hash` in a mount effect: `PageTransitionContext` places every page (UI-25), with
+`sectionTop` (`src/utils/ScrolllToSection.tsx`): it sums `offsetTop` up the `offsetParent` chain minus the target's
+`scrollMarginTop` (76px: the 64px header + 12), never `scrollIntoView()`, whose rect-based target lands short while
+`src/app/template.tsx`'s enter transform (`scale: 0.98`) runs. Online play has its own layout-based scroll, for boxes that
+are still swapping and gliding: MULTIPLAYER_CONSTRAINTS MP-17.
 
 ## Rule UI-4: One CSS file per page/feature, imported by its owner; the shared layers are imported once, in `layout.tsx`
 
@@ -722,7 +712,7 @@ What a player gets:
   short), until the player's first input. A list that scrolls inside the page and must come back too carries
   `data-keep-scroll="<name>"` (the home games grid on phones); a new visit starts it at its top.
 - **No global smooth scroll.** `html { scroll-behavior: smooth }` animates the browser's own restore and
-  breaks it. A glide is explicit: `scrollToSection(id)` / `glideTo(y)`, instant under reduced motion.
+  breaks it. A glide is explicit: `glideTo(y)`, instant under reduced motion.
 - **Back closes an open window first** and stays on the page. While any window is open there is exactly
   one extra history entry; closing by hand gives it back, so no dead Back step is left. Every new window
   registers: `useBackToClose(open, close)` in a component (`ModalHost`, the drawer), or the `fire` helper

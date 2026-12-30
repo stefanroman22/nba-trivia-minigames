@@ -6,7 +6,7 @@ import OnlineSetup from "../components/MultiPlayer/OnlineSetup";
 export default function PlayOnline() {
   return (
     <div className="app-shell">
-      <Navigation type="back" />
+      <Navigation />
       <main className="page game-page on-page">
         <OnlineSetup />
       </main>
