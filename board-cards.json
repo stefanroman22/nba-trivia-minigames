@@ -530,8 +530,16 @@
     "key": "07b6e2e74eec",
     "card": "t-20261229-check-bug-mp-result-01-results-spec",
     "status": "To Do",
-    "decision": "create",
-    "run": "20261229-1109",
-    "at": "2026-12-29T11:42:52.637Z"
+    "decision": "skip:open",
+    "run": "20261230-1053",
+    "at": "2026-12-30T11:28:15.751Z"
+  },
+  "check-bug|env|dev-checks-vs-main-app": {
+    "key": "3e3a43c6bf24",
+    "card": "t-20261226-check-bug-gm-starting-five-perfect-gm",
+    "status": "To Do",
+    "decision": "skip:open",
+    "run": "20261230-1053",
+    "at": "2026-12-30T11:28:15.751Z"
   }
 }
