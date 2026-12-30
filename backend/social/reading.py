@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
@@ -18,6 +19,7 @@ from social.text_rules import PLATFORMS
 
 TZ = ZoneInfo("America/New_York")
 SYNC_SECONDS = 10 * 60
+LOOK_SECONDS = 4
 LOOK_FIRST = "Buffer did not answer, so it may have the post. Look in Buffer before you schedule it again."
 SITE_LINE = "Play now for free at https://swishquest.com"
 TAGS_AT_END = re.compile(r"(?:^|\s)(#\w+(?:\s+#\w+)*)\s*$")
@@ -94,7 +96,29 @@ def _measure(variant, row):
     return True
 
 
-def _apply(variant, row):
+def differs(variant, row):
+    """Are the words or the file in Buffer others than the panel shows?"""
+    same = _split(variant.platform, row) == (variant.text, variant.hashtags)
+    if not same and variant.platform != "shorts":  # hashtags at the end of the text itself
+        same = (row.get("text") or "").strip() == words(variant)[0]
+    return not same or _other_file(variant.post, row)
+
+
+def _file(row):
+    """(what names it, its address, its picture, kind, seconds) of the first file of a post in Buffer."""
+    file = next(iter(row.get("assets") or []), None) or {}
+    source, length = _https(file.get("source")), (file.get("video") or {}).get("durationMs")
+    kind = SocialPost.TEXT if not file else SocialPost.IMAGE if (file.get("mimeType") or "").startswith("image/") else SocialPost.VIDEO
+    return {"service_key": (file.get("id") or source)[:200], "source_url": source, "source_poster": _https(file.get("thumbnail")),
+            "kind": kind, "duration_s": length / 1000 if length else None}
+
+
+def _other_file(post, row):
+    """Only for a post that shows Buffer's own file: another one was put there."""
+    return bool(post.service_key and not post.media_key) and _file(row)["service_key"] not in ("", post.service_key)
+
+
+def apply(variant, row):
     """Copies the state, the words and the numbers of one post from Buffer. True when something changed."""
     now, state, new = timezone.now(), row["status"], {}
     due = parse_datetime(row.get("dueAt") or "")
@@ -114,15 +138,18 @@ def _apply(variant, row):
         new = {"status": S.DRAFT, "planned_at": None, "error": ""}
     if state != "error" and variant.status != S.POSTED:
         text, tags = _split(variant.platform, row)
-        same = text == variant.text if variant.platform == "shorts" else (row.get("text") or "").strip() == words(variant)[0]
-        if not same or (variant.platform == "shorts" and tags != variant.hashtags):  # written or changed in Buffer itself
+        if differs(variant, row):  # written or changed in Buffer itself
             new |= {"text": text, "hashtags": tags}
+            if _other_file(variant.post, row):
+                SocialPost.objects.filter(pk=variant.post_id).update(**_file(row))
+                variant.post.refresh_from_db()
+                new["updated_at"] = now
     elif state == "sent" and not variant.url and (row.get("externalLink") or "").startswith("https://"):
         new["url"] = row["externalLink"][:500]  # the link can come later than the post
     new = {f: v for f, v in new.items() if getattr(variant, f) != v}
     if new:
         # Only while it is still this post: it can be taken back in the meantime.
-        if not S.objects.filter(pk=variant.pk, external_id=row["id"]).update(updated_at=now, **new):
+        if not S.objects.filter(pk=variant.pk, external_id=row["id"]).update(**{"updated_at": now, **new}):
             return False
         for field, value in new.items():
             setattr(variant, field, value)
@@ -132,7 +159,7 @@ def _apply(variant, row):
 def read_one(variant):
     """Asks Buffer about one post. True when something changed."""
     try:
-        return _apply(variant, buffer.fetch(variant.external_id))
+        return apply(variant, buffer.fetch(variant.external_id))
     except buffer.NotFound:
         gone = S.objects.filter(pk=variant.pk, external_id=variant.external_id)
         if variant.status == S.DRAFT:  # the draft was deleted in Buffer: the words stay here
@@ -145,13 +172,17 @@ def read_one(variant):
 #  Posts made in Buffer itself
 # ---------------------------------------------------------------------------
 def _ours(platform, row):
-    """A post this panel sent without hearing the answer. It is that post, not a new one."""
+    """A post this panel sent without hearing the answer. It is that post, not a new one. Known by its time, or by
+    its words when it went out at once."""
     due = parse_datetime(row.get("dueAt") or "")
-    if due is None:
-        return None
-    due = due.replace(microsecond=0)
-    lost = S.objects.filter(platform=platform, external_id="", planned_at__gte=due, planned_at__lt=due + datetime.timedelta(seconds=1))
-    return lost.filter(status=S.SCHEDULED).first() or lost.filter(status=S.FAILED, error=LOOK_FIRST).first()
+    lost = S.objects.filter(Q(status=S.SCHEDULED) | Q(status=S.FAILED, error=LOOK_FIRST), platform=platform, external_id="")
+    for variant in lost.select_related("post").order_by("-updated_at"):
+        text, title = words(variant)
+        same_words = text == (row.get("text") or "").strip() and title == (((row.get("metadata") or {}).get("title") or "").strip())
+        on_time = due and variant.planned_at and variant.planned_at.replace(microsecond=0) == due.replace(microsecond=0)
+        if on_time or same_words:
+            return variant
+    return None
 
 
 def _https(url):
@@ -165,16 +196,12 @@ def _take_in(platform, row):
         S.objects.filter(pk=lost.pk, external_id="").update(external_id=row["id"], error="")
         lost.external_id = row["id"]
         return lost, None
-    file = next(iter(row.get("assets") or []), None) or {}
-    source = _https(file.get("source"))
-    key = (file.get("id") or source)[:200]
+    file = _file(row)
+    key = file["service_key"]
     spot = S.objects.filter(post__service_key=key, post__hidden=False, platform=platform, external_id="").order_by("post_id").first() if key else None
     post, (text, tags) = None, _split(platform, row)
     if spot is None:
-        mime, length = file.get("mimeType") or "", (file.get("video") or {}).get("durationMs")
-        post = SocialPost.objects.create(
-            title=_name(row, text), service_key=key, duration_s=length / 1000 if length else None, source_url=source, source_poster=_https(file.get("thumbnail")),
-            kind=SocialPost.TEXT if not file else SocialPost.IMAGE if mime.startswith("image/") else SocialPost.VIDEO)
+        post = SocialPost.objects.create(title=_name(row, text), **file)
         S.objects.bulk_create([S(post=post, platform=p) for p in PLATFORMS])
         spot = post.variants.get(platform=platform)
     elif spot.status != S.POSTED:
@@ -198,9 +225,16 @@ def _fill_by_hand(post):
     post.variants.filter(platform__in=("linkedin", "reddit"), text="", external_id="").update(status=S.SKIPPED)
 
 
-def sync():
+def look_at_due(post):
+    """What became of the parts of one post whose time has come: right after "Post now" the panel asks this."""
+    for variant in S.objects.filter(post=post, status=S.SCHEDULED, planned_at__lte=timezone.now()).exclude(external_id="").select_related("post"):
+        if cache.add(f"social:buffer:look:{variant.pk}", 1, LOOK_SECONDS):
+            read_one(variant)
+
+
+def sync(force=False):
     """Reads what Buffer has. True when something changed here."""
-    if not buffer.ready() or not cache.add("social:buffer:sync", 1, SYNC_SECONDS):
+    if not buffer.ready() or not (cache.add("social:buffer:sync", 1, SYNC_SECONDS) or force):
         return False
     orgs, platform_of = {}, {}
     for platform, channel in buffer.channels().items():
@@ -222,7 +256,7 @@ def sync():
                 continue
             new_posts += [post] if post else []
             changed = True
-        changed = _apply(variant, row) or changed
+        changed = apply(variant, row) or changed
     for post in new_posts:
         _fill_by_hand(post)
     # Not in the list any more: removed in Buffer.

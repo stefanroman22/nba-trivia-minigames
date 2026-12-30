@@ -72,7 +72,7 @@
   .so-quiet.is-strong:hover:not(:disabled) { color: var(--brand2); }
 }
 .so-back:focus-visible, .so-quiet:focus-visible, .so-card:focus-visible, .so-chip:focus-visible, .so-item:focus-visible,
-.so-need-open:focus-visible, .so-more:focus-visible, .so-step:focus-visible, .so-cell-title:focus-visible, .so-pick:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 8px; }
+.so-pub-pick:focus-within, .so-need-open:focus-visible, .so-more:focus-visible, .so-step:focus-visible, .so-cell-title:focus-visible, .so-pick:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 8px; }
 
 .so-pick { position: relative; cursor: pointer; }
 .so-pick.is-off { opacity: 0.5; cursor: default; }
@@ -81,7 +81,7 @@
 /* ---- States: a sign in a circle ---- */
 .so-mark { flex: none; color: var(--muted); }
 .so-mark.is-draft, .so-mark.is-skipped { opacity: 0.75; }
-.so-mark.is-planned, .so-mark.is-scheduled { color: var(--brand2); }
+.so-mark.is-planned, .so-mark.is-scheduled, .so-mark.is-posting { color: var(--brand2); }
 .so-mark.is-posted { color: var(--good); }
 .so-mark.is-failed { color: var(--bad); }
 .so-mark.is-late, .so-mark.is-buffer { color: var(--brand); }
@@ -130,6 +130,7 @@
 /* The smallest phones: the three actions fit on one line only when they start under the icon. */
 @container so-todo (max-width: 270px) { .so-need .so-need-acts { grid-column: 1 / -1; gap: 4px 16px; } }
 a.so-quiet { text-decoration: none; }
+.so-need-busy { min-height: 32px; display: inline-flex; align-items: center; color: var(--muted); font-size: 13px; }
 .so-todo-all { width: 100%; border-top: 1px solid var(--line); }
 
 /* ---- New post ---- */
@@ -155,6 +156,7 @@ a.so-quiet { text-decoration: none; }
 .so-name { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
 .so-rename { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
 .so-rename .field { flex: 1 1 220px; width: auto; }
+.so-publish-open { align-self: flex-start; }
 
 .so-plat-btn { flex: 1 1 0; min-width: 0; height: 44px; padding: 0; }
 .so-plat-btn .seg-label { display: flex; justify-content: center; }
@@ -261,6 +263,38 @@ textarea.so-text { min-height: 96px; field-sizing: content; }
 .so-dialog-actions { display: flex; gap: 10px; }
 .so-numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .so-dialog-list { display: flex; flex-direction: column; margin: -6px 0; }
+
+/* ---- Post or schedule ---- */
+.so-publish { container: so-main / inline-size; }
+.so-publish ul { margin: 0; padding: 0; list-style: none; }
+.so-publish [tabindex="-1"]:focus { outline: none; }
+.so-publish .so-help { font-size: 13px; line-height: 1.45; }
+.so-publish .so-pub-post { color: var(--muted); font-size: 13px; }
+.so-publish .so-pub-head { font-size: 16px; font-weight: 700; line-height: 1.4; }
+.so-publish .so-pub-warn { color: var(--brand2); font-weight: 600; }
+.so-pub-rows > li + li { border-top: 1px solid var(--line); }
+.so-pub-pick, .so-pub-words, .so-pub-result { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.so-pub-pick { min-height: 52px; cursor: pointer; }
+.so-pub-pick input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--brand); cursor: inherit; }
+.so-pub-pick.is-off { cursor: default; }
+.so-pub-pick.is-off input, .so-pub-pick.is-off > svg, .so-pub-pick.is-off .so-pub-name { opacity: 0.5; }
+.so-pub-pick > svg, .so-pub-words > svg, .so-pub-result > svg { flex: none; color: var(--muted); }
+.so-pub-words { align-items: flex-start; }
+.so-pub-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.so-pub-name { font-size: 14px; font-weight: 700; line-height: 1.4; }
+.so-pub-exact { font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.so-pub-result .so-quiet { justify-content: flex-end; }
+.so-pub-state.is-bad { color: var(--bad); }
+.so-pub-swap { display: inline-flex !important; align-items: flex-start; gap: 6px; }
+.so-pub-swap .so-mark { margin-top: 1.5px; }
+.so-pub-modes .so-view { flex: 1 1 0; }
+.so-publish .so-when { margin: 0; padding-top: 16px; border: none; }
+/* The button stays in view under a long list; the text scrolls behind it. */
+.so-pub-foot { position: sticky; bottom: -20px; z-index: 1; display: flex; flex-direction: column; margin: -4px -20px -20px; padding: 4px 20px 20px; background: var(--surface); }
+.so-pub-foot .so-error { padding: 0 0 10px; }
+.so-pub-foot .so-pub-keep { padding-bottom: 10px; }
+.so-pub-foot .btn { height: auto; min-height: 46px; padding-block: 8px; line-height: 1.3; white-space: normal; }
+.so-pub-back { align-self: center; justify-content: center; min-height: 44px; margin-bottom: -12px; padding: 0 16px; }
 
 /* ---- Calendar ---- */
 .so-nothing { display: flex; flex-direction: column; align-items: center; gap: 14px; }

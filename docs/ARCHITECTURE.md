@@ -158,6 +158,8 @@ platform, and statistics computed from daily running totals. The browser uploads
 Supabase bucket with a signed address, and plays it from one that expires. A post goes online in one
 of two ways. "Planned" means that the owner posts it by hand. "Scheduled" means that Buffer has it and posts it at its
 time (`backend/social/buffer.py` talks to Buffer, `scheduling.py` decides), only for accounts connected in Buffer.
+The panel hands it over per platform or for several at once, at a time or right away, also a draft made in Buffer. Each
+platform is its own request that goes on when its window is closed (`sendVariant` in `socialApi.ts`).
 `sync/`, called when the tab opens, reads Buffer's list of posts (`social/reading.py`, at most once in 10 minutes, one
 request per 50 posts; the free plan allows 3,000 a month): what went online, its numbers, and posts made in Buffer
 itself. Those become posts here too, grouped by their file, which plays from Buffer's own public address. A count a

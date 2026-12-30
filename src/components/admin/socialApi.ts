@@ -4,6 +4,7 @@
  */
 import { apiFetch, getAccessToken } from "../../utils/Api";
 import { BACKEND_URL } from "../../configurations/backend";
+import { isBeingPosted, isWritable, sameWords, type Wording } from "./socialCore";
 
 export type Platform = "tiktok" | "instagram" | "shorts" | "facebook" | "x" | "linkedin" | "reddit";
 export type SocialKind = "video" | "image" | "text";
@@ -101,13 +102,15 @@ export type SocialStats = {
 };
 
 /** A status as the panel shows it (markOf in socialCore.ts). */
-export type Mark = SocialStatus | "late" | "buffer";
+export type Mark = SocialStatus | "late" | "buffer" | "posting";
 export const MARK_LABEL: Record<Mark, string> = {
   draft: "Not planned", planned: "Planned", scheduled: "Scheduled", posted: "Posted", failed: "Failed", skipped: "Skipped", late: "Not posted yet",
-  buffer: "Draft in Buffer",
+  buffer: "Draft in Buffer", posting: "Being posted",
 };
 
 const BASE = `${BACKEND_URL}/admin/social`;
+/** The server said no and why. Any other failure leaves open whether it was done. */
+class Refusal extends Error {}
 const NO_CONNECTION = "No connection. Check your internet and try again.";
 
 async function call<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -121,7 +124,10 @@ async function call<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || data.detail || "The server did not answer as expected. Try again.");
+  if (!res.ok) {
+    const text = data.error || data.detail || "The server did not answer as expected. Try again.";
+    throw res.status === 400 ? new Refusal(text) : new Error(text);
+  }
   return data as T;
 }
 
@@ -147,20 +153,125 @@ export type VariantPatch = {
 };
 export const updateVariant = (id: number, body: VariantPatch) => post(`variants/${id}/`, send("PATCH", body));
 
-/* Buffer, the service that puts a post online at its time. */
-type Handed = { post: SocialPost; preparing: boolean };
-const handing = new Map<number, Promise<Handed>>();
-/** The call that is handing this post to Buffer right now, if any: it goes on when its screen is closed. */
-export const handingOver = (id: number) => handing.get(id);
-/** Hands a planned post to Buffer. `preparing`: Buffer still reads the file and nothing is scheduled, so ask again.
- *  One call at a time per post: a second one gets the answer of the first. */
-export function scheduleVariant(id: number): Promise<Handed> {
+/* ------------------------------------------------------------------ */
+/*  Handing a post to Buffer, the service that puts it online          */
+/* ------------------------------------------------------------------ */
+/** How far one platform is. sending and preparing: Buffer does not have it yet. posting: Buffer is putting it online.
+ *  slow: still doing that after two minutes, and no longer asked. refused: it was not sent, `error` says why. */
+export type Send = { step: "sending" | "preparing" | "posting" | "slow" | "done" | "refused"; error: string | null };
+export type SendOrder = {
+  /** When it goes online. Null: at once. */
+  at: string | null;
+  /** The words that were on screen when it was pressed: exactly these go out, or nothing does. */
+  wording: Wording;
+  onSaved?: () => void;
+  /** Buffer has it. */
+  onTaken?: () => void;
+};
+
+const ASK_MS = 5000;
+const PREPARE_LONGEST_MS = 3 * 60_000;
+const POSTING_LONGEST_MS = 2 * 60_000;
+const wait = () => new Promise((resolve) => window.setTimeout(resolve, ASK_MS));
+
+/* These live outside React: what was sent goes on when its window, the post or the tab is closed. */
+let sends: Record<number, Send> = {};
+const watchers = new Set<() => void>();
+const readers = new Set<(post: SocialPost, variantId: number) => void>();
+const handing = new Map<number, Promise<Send>>();
+
+export const sendsNow = () => sends;
+export function watchSends(onChange: () => void) {
+  watchers.add(onChange);
+  return () => { watchers.delete(onChange); };
+}
+/** Hears what became of each platform. Only that one of `post` is news: several run at once, and an older answer
+ *  must not undo what another one just reported. */
+export function readSends(reader: (post: SocialPost, variantId: number) => void) {
+  readers.add(reader);
+  return () => { readers.delete(reader); };
+}
+function setSend(id: number, step: Send["step"], error: string | null = null): Send {
+  sends = { ...sends, [id]: { step, error } };
+  watchers.forEach((w) => w());
+  return sends[id];
+}
+/** Forgets a refusal that was read, before something else is tried. */
+export function forgetSend(id: number) {
+  if (handing.has(id) || !sends[id]) return;
+  sends = { ...sends };
+  delete sends[id];
+  watchers.forEach((w) => w());
+}
+
+function report(p: SocialPost | undefined, id: number): Variant | undefined {
+  const v = p?.variants.find((x) => x.id === id);
+  if (p && v) readers.forEach((r) => r(p, id));
+  return v;
+}
+
+/** One call at a time per platform: a second press, or the window opened again, gets the answer of the first. */
+function once(id: number, start: () => Promise<Send>): Promise<Send> {
   const running = handing.get(id);
   if (running) return running;
-  const started = call<Handed>(`variants/${id}/schedule/`, send("POST", {})).finally(() => handing.delete(id));
+  const started = start().finally(() => handing.delete(id));
   handing.set(id, started);
   return started;
 }
+
+/** Asks until Buffer put it online. `lost`: why we are not sure that Buffer took it, if so. */
+async function follow(postId: number, id: number, lost: string | null): Promise<Send> {
+  setSend(id, "posting");
+  for (const stopAt = Date.now() + POSTING_LONGEST_MS; Date.now() < stopAt;) {
+    await wait();
+    const v = report(await post(`posts/${postId}/check/`, send("POST", {})).catch(() => undefined), id);
+    if (!v || isBeingPosted(v, Date.now())) continue;
+    if (v.status !== "draft" && v.status !== "planned") return setSend(id, "done");
+    return setSend(id, "refused", lost ?? "Buffer did not post this. Look at it again.");
+  }
+  return setSend(id, "slow");
+}
+
+async function handOver(p: SocialPost, variant: Variant, { at, wording, onSaved, onTaken }: SendOrder): Promise<Send> {
+  const id = variant.id;
+  const look = async () => report((await fetchSocial()).posts.find((x) => x.id === p.id), id);
+  setSend(id, "sending");
+  try {
+    if (isWritable(variant)) {
+      report(await updateVariant(id, wording), id);
+      onSaved?.();
+    } else {
+      const fresh = await look();
+      if (!fresh || !sameWords(fresh, wording)) throw new Refusal("This text was changed in the meantime. Look at it again.");
+    }
+    for (const stopAt = Date.now() + PREPARE_LONGEST_MS; ;) {
+      const answer = await call<{ post: SocialPost; preparing: boolean }>(`variants/${id}/schedule/`, send("POST", at ? { planned_at: at } : { now: true }));
+      report(answer.post, id);
+      if (!answer.preparing) break;
+      if (Date.now() + ASK_MS > stopAt) throw new Refusal(`Buffer is still reading the ${p.kind}, so this was not sent. Wait a minute and try again.`);
+      setSend(id, "preparing");
+      await wait();
+    }
+    onTaken?.();
+    return at ? setSend(id, "done") : await follow(p.id, id, null);
+  } catch (e) {
+    // It can have gone through all the same: the answer got lost, or it was sent from another window.
+    const v = await look().catch(() => undefined);
+    if (v?.status === "posted") return setSend(id, "done");
+    if (!at && v && isBeingPosted(v, Date.now())) return follow(p.id, id, messageOf(e));
+    if (at && !(e instanceof Refusal) && v?.status === "scheduled" && v.planned_at && Math.abs(Date.parse(v.planned_at) - Date.parse(at)) < 1000) {
+      onTaken?.();
+      return setSend(id, "done");
+    }
+    return setSend(id, "refused", messageOf(e));
+  }
+}
+
+/** Hands one platform's post to Buffer and follows it until it is scheduled or online. Never rejects. */
+export const sendVariant = (p: SocialPost, v: Variant, order: SendOrder) => once(v.id, () => handOver(p, v, order));
+/** Its time came while nobody followed it. */
+export const followVariant = (postId: number, id: number) => once(id, () => follow(postId, id, null));
+
 export const takeBackVariant = (id: number) => post(`variants/${id}/take-back/`, send("POST", {}));
 /** Reads from Buffer what went online and how it does. True when something changed. */
 export const syncSocial = () => call<{ changed: boolean }>("sync/", send("POST", {})).then((d) => d.changed);
