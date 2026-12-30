@@ -286,6 +286,7 @@ Fixtures are in `fixtures/detectors/` and the spec is `specs/selftest/detectors.
 | `ST-OVERFLOW` | - | `overflow-x` fires on a 600px box in a 360px viewport and names the box. It stays quiet on `overflow-good.html` (box capped at 100%, wide track inside its own scroller) and on `good.html`, where all layout rules stay quiet. |
 | `ST-OFFSCREEN` | - | `offscreen` fires on a control past the right edge. A control inside a horizontal scroller (carousel) and a closed, hidden drawer stay quiet. |
 | `ST-SNAP` | - | `snap` fires on a panel that jumps 100→300px in one frame, with explicit and `auto` watch. It stays quiet for the same toggle animated with a CSS transition (including the box pushed down below it) and for a framer-motion-style rAF animation that writes inline styles. |
+| `ST-SNAP-STICKY` | - | `snap` stays quiet on a sticky panel past the end of its column that goes along with a page scroll (the room panel on a computer), and fires when such a panel jumps, also while the page scrolls. |
 | `ST-CLS` | - | `cls` fires when a block is inserted above the content 300ms later with no input, and stays quiet on `good.html`. |
 | `ST-OCCLUDED` | - | `occluded` fires on a button under a fixed layer in mid-screen. It stays quiet for a button scrolled under the sticky top nav. |
 | `ST-TAP` | - | `tap-target` fires on a crowded target under 24px only; `tap-target-touch` fires on one under 44px on touch, except a link in running text, and not on a non-touch viewport. |
