@@ -7,7 +7,7 @@ import { test, expect, L } from '../../lib/fixtures.mjs';
 import { realUserAgent } from '../../lib/game-driver.mjs';
 import { gameById } from '../../lib/guest.mjs';
 import { adapterFor } from '../../games/index.mjs';
-import { both, checkResults, creditsEnabled, finishBoth, layoutBoth, openMore, openPair, recordTexts, releasePair, reviewRoundTrip, roomWithBoth, shotBoth, startMatch, startRoom } from '../../lib/mp.mjs';
+import { TOAST, both, checkResults, creditsEnabled, finishBoth, layoutBoth, onlineWith, openMore, openPair, recordTexts, releasePair, reviewRoundTrip, roomWithBoth, shotBoth, startMatch, startRoom } from '../../lib/mp.mjs';
 import { TTT_SCORES, playBoth, playDuel } from '../../lib/mp-play.mjs';
 
 test.use({ userAgent: realUserAgent });
@@ -18,13 +18,13 @@ const adapter = adapterFor('series-winner');
 
 test('[MP-RESULT-01] a full 1v1 match: the host (all right) sees "You win!", the joiner (all wrong) "You lost"; scores, names and times mirror on both screens; no "faster time" line; the "+N pts" toast on the host; the answer review opens and closes on both', async ({ mp }) => {
   test.setTimeout(300_000);
-  const pair = await openPair(mp, SW.path);
+  const pair = await openPair(mp, onlineWith(SW));
   const { host, joiner } = pair;
   await startMatch(pair);
 
-  // The "+N pts added to your profile" toast on the host's results (a 1.5 s overlay) is recorded from before the end.
+  // The "+N pts added to your profile" toast on the host's results (1.7 s at the top of the screen) is recorded from before the end.
   let played;
-  const toast = await recordTexts(host.page, '.stage-inner .om-stage--results .om-points', async () => {
+  const toast = await recordTexts(host.page, TOAST, async () => {
     played = await playBoth(pair, adapter, { host: 'perfect', joiner: 'wrong' });
     await expect(L(host.page, 'multiplayer.results')).toBeVisible({ timeout: 30_000 });
     await host.page.waitForTimeout(1500);
@@ -41,8 +41,8 @@ test('[MP-RESULT-01] a full 1v1 match: the host (all right) sees "You win!", the
     await expect(L(p.page, 'multiplayer.playAgain')).toBeVisible();
     await expect(L(p.page, 'multiplayer.moreOptions')).toHaveAttribute('aria-expanded', 'false');
     await expect(L(p.page, 'multiplayer.moreRows')).toHaveCount(0);
-    const inView = await p.page.locator('.stage-inner .om-stage--results button').filter({ visible: true }).allInnerTexts();
-    expect(inView.map((t) => t.trim()), 'nothing else beside them').toEqual(['Play again', 'More options']);
+    const inView = await p.page.locator('.stage-inner .om-stage--results button').filter({ visible: true }).evaluateAll((bs) => bs.map((b) => (b.getAttribute('aria-label') || b.innerText).trim()));
+    expect(inView, 'nothing else beside them but the friend request at the opponent').toEqual([`Send friend request to ${(p === host ? joiner : host).username}`, 'Play again', 'More options']);
     await openMore(p);
     await expect(L(p.page, 'multiplayer.moreRows')).toHaveCount(2);
     await expect(L(p.page, 'multiplayer.resultsChangeGame')).toBeVisible();
@@ -55,7 +55,7 @@ test('[MP-RESULT-01] a full 1v1 match: the host (all right) sees "You win!", the
   // The "+N pts" toast renders on the host's results (the relay credits a 1v1 match; a 0 awards nothing). The credit
   // itself (pointsAwarded values, /me/ points) is Logic Check's: LC-ROOMS-10 (spec §5 no-overlap).
   if (creditsEnabled()) {
-    if (!toast.texts.some((t) => /^\+\d+ pts/.test(t))) host.audit.violation('points', { selector: '.om-points', measured: `toast ${JSON.stringify(toast.texts)}`, expected: `"+${h.expected} pts added to your profile" on the results` });
+    if (!toast.texts.some((t) => /^\+\d+ pts/.test(t))) host.audit.violation('points', { selector: TOAST, measured: `toast ${JSON.stringify(toast.texts)}`, expected: `"+${h.expected} pts added to your profile" on the results` });
   } else {
     host.audit.metrics.push({ kind: 'note', label: 'points credit not checked: the relay or Django was not started by ui-check (no shared relay key)', value: 0, unit: '', route: host.audit.route });
   }
@@ -72,8 +72,8 @@ test('[MP-RESULT-01] a full 1v1 match: the host (all right) sees "You win!", the
 test('[MP-RESULT-02] a draw: a Tic-Tac-Toe duel filled without a line ends "Draw!" on the board and "It\'s a draw" on both results screens, equal scores (180), both cards marked tie, no crown, no time line', async ({ mp }) => {
   test.setTimeout(300_000);
   const ttt = gameById('tictactoe');
-  const pair = await openPair(mp, ttt.path);
-  await roomWithBoth(pair);
+  const pair = await openPair(mp, '/online');
+  await roomWithBoth(pair, ttt);
   await startRoom(pair);
   const duel = await playDuel(pair, adapterFor('tictactoe'), { script: 'draw' });
   pair.host.audit.metrics.push({ kind: 'note', label: 'duel moves', value: duel.moves.map((m) => `${m.who}:${m.kind}@${m.cell + 1}`).join(' '), unit: '', route: pair.host.audit.route });

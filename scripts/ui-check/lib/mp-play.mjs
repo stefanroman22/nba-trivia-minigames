@@ -14,7 +14,7 @@ import { L } from './pagemap.mjs';
 import { TTT_ONLINE } from '../../../src/utils/gameScoring.ts';
 import { checkTurns, expectedScore, newCtx, planFor, playTurns, waitOver } from './game-driver.mjs';
 import { framePool } from './mp-pool.mjs';
-import { STAGE_BOX, checkWaiting, demoteMpLoaf, sleep, waitState } from './mp.mjs';
+import { NOTICE, STAGE_BOX, checkWaiting, demoteMpLoaf, sleep, waitState } from './mp.mjs';
 
 /** The popup span of SubmitGuessPopup's inline fallback (no FeedbackSlotContext online). */
 export const ONLINE_FEEDBACK = '.stage-inner .om-stage--play div[style*="pointer-events: none"] > span.font-accent';
@@ -120,12 +120,13 @@ export async function playOnline(p, adapter, scenario, { tag = '' } = {}) {
 
 /**
  * A whole round of a non-turn game: the host plays it to the end first (then the waiting screen is checked), then the
- * joiner. → { h, j } (each playOnline's result; `expected` is the score the answers should give).
+ * joiner. `counts` (a series): what a score is shown as while the host waits. → { h, j } (each playOnline's result; `expected`
+ * is the score the answers should give).
  */
-export async function playBoth(pair, adapter, { host = 'perfect', joiner = lossScenario(adapter), tag = '' } = {}) {
+export async function playBoth(pair, adapter, { host = 'perfect', joiner = lossScenario(adapter), tag = '', counts = (score) => score } = {}) {
   const h = await playOnline(pair.host, adapter, host, { tag });
   await waitDone(pair.host);
-  await checkWaiting(pair, h.expected, { tag });
+  await checkWaiting(pair, counts(h.expected), { tag });
   const j = await playOnline(pair.joiner, adapter, joiner, { tag });
   await waitDone(pair.joiner);
   return { h, j };
@@ -204,19 +205,19 @@ export async function playDuel(pair, adapter, { script = 'win' } = {}) {
       } else {
         // The relay refuses the move (turnReject → warn notice); the turn stays until the clock passes it.
         const t0 = Date.now();
-        const rejected = await p.page.waitForFunction((name) => [...document.querySelectorAll('.stage-inner .om .om-notice')].some((n) => n.textContent.includes(`${name} doesn't fit`)), m.name, { timeout: 8000 }).then(() => true, () => false);
-        if (!rejected) p.audit.violation('turn-reject', { selector: '.om-notice', measured: `no "${m.name} doesn't fit that square." notice after the miss`, expected: 'the refused move is explained (turnReject → warn notice)' });
+        const rejected = await p.page.waitForFunction(({ sel, name }) => [...document.querySelectorAll(sel)].some((n) => n.textContent.includes(`${name} doesn't fit`)), { sel: NOTICE, name: m.name }, { timeout: 8000 }).then(() => true, () => false);
+        if (!rejected) p.audit.violation('turn-reject', { selector: NOTICE, measured: `no "${m.name} doesn't fit that square." notice after the miss`, expected: 'the refused move is explained (turnReject → warn notice)' });
         else {
-          // In play the notice sits under the stage in the flow (OnlineMatch NoticeSlot, MP-18): it must not hide the turn label or the clock while it shows.
-          const cover = await p.page.evaluate(() => {
-            const n = [...document.querySelectorAll('.stage-inner .om .om-notice')].pop();
+          // The message lies over the page at its top (Notifications.tsx, MP-18): with the board in view it must not hide the turn label or the clock.
+          const cover = await p.page.evaluate((sel) => {
+            const n = [...document.querySelectorAll(sel)].pop();
             const r = (el) => (el ? el.getBoundingClientRect() : null);
             const nb = r(n);
             const hit = ['.ttt-clock', '.ttt-turn'].map((s) => [s, r(document.querySelector(`.stage-inner .om-stage--play ${s}`))])
               .filter(([, b]) => nb && b && b.width && nb.left < b.right && nb.right > b.left && nb.top < b.bottom && nb.bottom > b.top);
             return hit.map(([s]) => s);
-          });
-          if (cover.length) p.audit.violation('notice-covers', { selector: '.om-notice', measured: `the "${m.name} doesn't fit" notice covers ${cover.join(' and ')} while the turn clock runs`, expected: 'a notice never hides the turn label or the clock' });
+          }, NOTICE);
+          if (cover.length) p.audit.violation('notice-covers', { selector: NOTICE, measured: `the "${m.name} doesn't fit" notice covers ${cover.join(' and ')} while the turn clock runs`, expected: 'a notice never hides the turn label or the clock' });
           if (moves.filter((x) => x.kind === 'miss').length === 1) await p.audit.shot('rejected');
         }
         const other = who === 'host' ? pair.joiner : pair.host;

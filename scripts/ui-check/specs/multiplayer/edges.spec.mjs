@@ -9,8 +9,8 @@ import { gameById } from '../../lib/guest.mjs';
 import { adapterFor } from '../../games/index.mjs';
 import { readStack } from '../../lib/stack.mjs';
 import {
-  CUT_NETWORK, MP_LOCAL_LOAD, both, checkResults, checkWaiting, createRoom, creditsEnabled, finishBoth, joinRoom, layoutBoth, lobbyCode, mpState,
-  networkSwitch, openExtra, openMore, openPair, readStateLog, recordClasses, recordTexts, releasePair, resumedChip, roomWithBoth, shotBoth, shownName, sleep,
+  CUT_NETWORK, MP_LOCAL_LOAD, NOTICE, TOAST, both, checkResults, checkWaiting, createRoom, creditsEnabled, finishBoth, joinRoom, layoutBoth, leaveBy, lobbyCode, mpState,
+  networkSwitch, noticeMovesNothing, noticeText, onlineWith, openCodeEntry, openExtra, openMore, openPair, readStateLog, recordClasses, recordTexts, releasePair, resumedChip, roomWithBoth, shotBoth, shownName, sleep,
   startMatch, startRoom, startStateLog, stateTrail, waitNotice, waitState,
 } from '../../lib/mp.mjs';
 import { onlineCtx, playBoth, playOnline, waitDone } from '../../lib/mp-play.mjs';
@@ -21,9 +21,7 @@ test.afterEach(async () => { await releasePair(); });
 const SW = gameById('series-winner');
 const adapter = adapterFor('series-winner');
 const THIRD = 'testuser3w90'; // a solo-worker name no parallel worker ever reaches (never testuser3 itself)
-const NOTICE = '.stage-inner .om .om-notice';
 const CHIP = '.stage-inner .om-stage .om-playbar .om-chip';
-const TOAST = '.stage-inner .om-stage--results .om-points';
 const text = (loc) => loc.first().innerText({ timeout: 3000 }).then((t) => t.replace(/\s+/g, ' ').trim(), () => null);
 
 /** The account's points as the API answers them now, with the token the page itself holds. */
@@ -42,21 +40,17 @@ const roundOnScreen = (p) => p.page.evaluate(() => {
   return root && { round: (/ROUND\s*(\d+)\s*\/\s*(\d+)/i.exec(t(root)) || [])[1] || null, series: t(root.querySelector('.gf-eyebrow')), teams: [...root.querySelectorAll('.gf-board button span.font-display')].map(t).join(' / ') };
 });
 
-/** Enter `code` in the Multiplayer card and press Join room → the inline refusal the player reads (null when none within 8 s). */
+/** Type `code` under Join room (the last digit joins) → the inline refusal the player reads (null when none within 8 s). */
 async function refusedJoin(p, code) {
   const { page } = p;
-  if ((await mpState(page)) === 'idle') await L(page, 'multiplayer.friendBtn').click();
-  if (!(await L(page, 'multiplayer.codeInput').isVisible())) await L(page, 'multiplayer.enterCodeBtn').click();
-  await expect(L(page, 'multiplayer.codeInput')).toBeVisible();
-  await L(page, 'multiplayer.codeInput').fill(''); // editing clears an earlier refusal, so the one read below is this join's
+  await openCodeEntry(p); // emptied: that clears an earlier refusal, so the one read below is this join's
   await expect(L(page, 'multiplayer.joinError')).toHaveCount(0);
   await L(page, 'multiplayer.codeInput').fill(code);
-  await L(page, 'multiplayer.joinBtn').click();
   await expect(L(page, 'multiplayer.joinError')).toBeVisible({ timeout: 8000 }).catch(() => {});
   return text(L(page, 'multiplayer.joinError'));
 }
 
-/** In play a notice sits under the stage in the flow (OnlineMatch NoticeSlot, MP-18) and leaves by itself after 3.2 s: it must leave, and the layout is scanned after it. */
+/** A message at the top of the screen (MP-18) leaves by itself after 3.2 s: it must leave, and the layout is scanned after it. */
 const noticeGone = (pair) => both(pair, (p) => expect(L(p.page, 'multiplayer.notice'), `${p.label}: the notice leaves by itself`).toHaveCount(0, { timeout: 6000 }));
 
 const seats = (players, n) => Promise.all(players.map((p) => expect(L(p.page, 'multiplayer.seats'), `${p.label} sees ${n} seats`).toHaveCount(n)));
@@ -65,7 +59,7 @@ const framesIn = (p, name) => p.cap.frames(name, { dir: 'in' }).length;
 test('[MP-NET-01] a 1v1 player\'s connection drops for a few seconds mid-round with an expired access token: the host is told, the player is back on the same question without a reload, the match finishes right, points are added once and the leaderboard agrees', async ({ mp }) => {
   test.setTimeout(300_000);
   let net;
-  const pair = await openPair(mp, SW.path, { prepare: async ({ joiner }) => { net = await networkSwitch(joiner); } });
+  const pair = await openPair(mp, onlineWith(SW), { prepare: async ({ joiner }) => { net = await networkSwitch(joiner); } });
   const { host, joiner } = pair;
   const before = await both(pair, points);
   await startMatch(pair);
@@ -86,8 +80,11 @@ test('[MP-NET-01] a 1v1 player\'s connection drops for a few seconds mid-round w
   const notices = await recordTexts(host.page, NOTICE, async () => {
     chip = await recordClasses(host.page, CHIP, async () => {
       const t0 = Date.now();
-      await net.down();
-      expect(await waitNotice(host, /disconnected/), 'the host is told about the drop').toBe(`${jName} disconnected. Trying to reconnect...`);
+      const said = await noticeMovesNothing(host, ['.stage-title h1', '.stage-shell', '.stage-inner .om-stage--play > .gf'], async () => {
+        await net.down();
+        expect(await waitNotice(host, /disconnected/), 'the host is told about the drop').toBe(`${jName} disconnected. Trying to reconnect...`);
+      });
+      expect(said.role, 'read out without interrupting').toBe('status');
       await host.audit.shot('opponent-away');
       await sleep(Math.max(0, 4000 - (Date.now() - t0)));
       await net.up();
@@ -145,7 +142,7 @@ test('[MP-NET-01] a 1v1 player\'s connection drops for a few seconds mid-round w
       await p.audit.goto('/leaderboard', { waitFor: '.lb-page [data-player-id]' });
       const viewAll = L(p.page, 'guest.leaderboardViewAll'); // only with more than ten players
       if (await viewAll.count()) { await viewAll.scrollIntoViewIfNeeded(); await viewAll.click(); }
-      const list = L(p.page, 'multiplayer.leaderboardList');
+      const list = L(p.page, 'multiplayer.leaderboardList').first(); // your own place outside the top ten is a second list
       await expect(list).toBeVisible();
       // Both players from this player's list; one outside the top 100 is only in their own "You" bar.
       for (const [i, q] of [host, joiner].entries()) {
@@ -157,7 +154,7 @@ test('[MP-NET-01] a 1v1 player\'s connection drops for a few seconds mid-round w
       await sleep(500); // the list's opening, for a readable shot
       await p.audit.shot('leaderboard');
       expect(await points(p), `${p.label}: nothing was added a second time`).toBe(after[p === host ? 0 : 1]);
-      await p.page.goto(SW.path); // back on the game page, where releasePair() checks for a clean idle card
+      await p.page.goto(SW.path); // back on a page where releasePair() can check that nothing runs
       await waitState(p, 'idle');
     });
   } else {
@@ -169,7 +166,7 @@ test('[MP-NET-01] a 1v1 player\'s connection drops for a few seconds mid-round w
 test('[MP-NET-02] @slow a 1v1 player\'s connection stays gone past the 30 s grace: the host sees "Match ended", the player who comes back too late is told why, and nobody gets points', async ({ mp }) => {
   test.setTimeout(240_000);
   let net;
-  const pair = await openPair(mp, SW.path, { prepare: async ({ joiner }) => { net = await networkSwitch(joiner); } });
+  const pair = await openPair(mp, onlineWith(SW), { prepare: async ({ joiner }) => { net = await networkSwitch(joiner); } });
   const { host, joiner } = pair;
   const before = await both(pair, points);
   await startMatch(pair);
@@ -198,31 +195,40 @@ test('[MP-NET-02] @slow a 1v1 player\'s connection stays gone past the 30 s grac
   await finishBoth(pair, { allow: [...MP_LOCAL_LOAD, CUT_NETWORK] });
 });
 
-test('[MP-ROOM-04] three players: a full room, a room that already started and a closed room each refuse the code with their own reason; one player leaving the lobby frees the seat, one leaving mid-round does not stop the others', async ({ mp }) => {
-  test.setTimeout(300_000);
-  const pair = await openPair(mp, SW.path);
+test('[MP-ROOM-04] three and more players: a full room (four seats), a room that already started and a closed room each refuse the code with their own reason; one player leaving the lobby frees the seat, one leaving mid-round does not stop the others', async ({ mp }) => {
+  test.setTimeout(420_000);
+  const pair = await openPair(mp, onlineWith(SW));
   const { host, joiner } = pair;
   const third = await openExtra(mp, { username: THIRD, vpId: 'tablet-768', label: 'third' });
   const all = [host, joiner, third];
 
-  // Full: two seats, both taken.
-  const code = await roomWithBoth(pair);
-  expect(await refusedJoin(third, code)).toBe('That room is already full.');
-  await third.audit.layout({ scope: 'aside.game-aside' });
-  await third.audit.shot('full');
-
-  // The host makes room; the third joins, leaves the lobby, and joins again.
-  await L(host.page, 'multiplayer.sizePlus').click();
-  await expect(L(host.page, 'multiplayer.lobbySizeNum')).toHaveText('3');
-  await L(third.page, 'multiplayer.joinBtn').click();
-  await waitState(third, 'lobby');
+  // Full: four seats, all taken. The fifth is refused, and nobody can be added any more.
+  const code = await roomWithBoth(pair, SW);
+  await expect(L(host.page, 'multiplayer.addFriend')).toBeVisible();
+  const fourth = await openExtra(mp, { username: 'testuser3w91', vpId: 'phone-360', label: 'fourth' });
+  const fifth = await openExtra(mp, { username: 'testuser3w92', vpId: 'phone-414', label: 'fifth' });
+  await joinRoom(third, code);
   await seats(all, 3);
   await third.audit.shot('joined');
+  await joinRoom(fourth, code);
+  await seats([...all, fourth], 4);
+  await expect(L(host.page, 'multiplayer.addFriend')).toHaveCount(0);
+  await layoutBoth(pair);
+  await fourth.audit.layout({ scope: 'section.stage-col' });
+  await shotBoth(pair, 'four-seats');
+  expect(await refusedJoin(fifth, code)).toBe('That room is already full.');
+  await fifth.audit.layout({ scope: 'section.stage-col' });
+  await fifth.audit.shot('full');
+  await L(fourth.page, 'multiplayer.leaveRoom').click();
+  await waitState(fourth, 'idle');
+  await seats(all, 3);
+
+  // The third leaves the lobby too, and joins again.
   await L(third.page, 'multiplayer.leaveRoom').click();
-  await waitState(third, ['idle', 'friend-menu']);
+  await waitState(third, 'idle');
   await seats([host, joiner], 2);
   await both(pair, (p) => expect(L(p.page, 'multiplayer.seats').filter({ hasText: `#${third.user.id}` })).toHaveCount(0));
-  await expect(L(host.page, 'multiplayer.startBtn'), 'the two who stayed can still start').not.toHaveAttribute('aria-disabled', 'true');
+  await expect(L(host.page, 'multiplayer.roomStart'), 'the two who stayed can still start').not.toHaveAttribute('aria-disabled', 'true');
   await shotBoth(pair, 'third-left-lobby');
   await joinRoom(third, code);
   await seats(all, 3);
@@ -232,7 +238,7 @@ test('[MP-ROOM-04] three players: a full room, a room that already started and a
   await waitState(third, 'playing', 20_000);
   await both(pair, (p) => expect(L(p.page, 'multiplayer.playbarChip')).toHaveCount(2));
   const rounds = await both(pair, roundOnScreen);
-  await L(third.page, 'multiplayer.leaveRoomLink').click();
+  await leaveBy(third, 'multiplayer.leaveRoomLink', 'Leave the match?');
   const told = await Promise.all([host, joiner].map((p) => waitNotice(p, /left the match/)));
   expect(told).toEqual([`${THIRD} left the match.`, `${THIRD} left the match.`]);
   await both(pair, async (p) => {
@@ -244,7 +250,7 @@ test('[MP-ROOM-04] three players: a full room, a room that already started and a
   await noticeGone(pair);
 
   // Started: the code no longer lets anyone in.
-  await waitState(third, ['idle', 'friend-menu']);
+  await waitState(third, 'idle');
   expect(await refusedJoin(third, code)).toBe('That match has already started.');
   await third.audit.shot('started');
 
@@ -256,7 +262,7 @@ test('[MP-ROOM-04] three players: a full room, a room that already started and a
 
   // Closed: the host closes the room, and the code is dead.
   await openMore(host);
-  await L(host.page, 'multiplayer.closeRoomLink').click();
+  await leaveBy(host, 'multiplayer.closeRoomLink', 'Close your room?');
   await waitState(joiner, 'ended', 10_000);
   expect(await text(L(joiner.page, 'multiplayer.endedMsg'))).toBe('The host closed the room.');
   expect(await refusedJoin(third, code)).toBe('No room found for that code.');
@@ -264,7 +270,7 @@ test('[MP-ROOM-04] three players: a full room, a room that already started and a
   await finishBoth(pair);
 });
 
-test('[MP-ROOM-05] a double click on Join room and on Start game acts once: two seats, no error, one match and one round for each player', async ({ mp }) => {
+test('[MP-ROOM-05] a double click on Join room (a game\'s page) and on Start acts once: two seats, no error, one match and one round for each player', async ({ mp }) => {
   test.setTimeout(180_000);
   const pair = await openPair(mp, SW.path);
   const { host, joiner } = pair;
@@ -273,16 +279,16 @@ test('[MP-ROOM-05] a double click on Join room and on Start game acts once: two 
   await L(joiner.page, 'multiplayer.enterCodeBtn').click();
   await L(joiner.page, 'multiplayer.codeInput').fill(code);
   await expect(L(joiner.page, 'multiplayer.joinBtn')).toBeEnabled();
-  const errors = await recordTexts(joiner.page, 'aside.game-aside p.fp-err', async () => {
+  const errors = await recordTexts(joiner.page, 'p.fp-err', async () => {
     await L(joiner.page, 'multiplayer.joinBtn').dblclick();
     await waitState(joiner, 'lobby');
     await seats([host, joiner], 2);
   }, { tail: 1000 }); // a refusal of the second click would land after the lobby
   expect(errors.texts, 'no join error at any moment').toEqual([]);
-  expect(await lobbyCode(joiner)).toBe(code);
+  expect(String(joiner.cap.frames('friendLobbyUpdate', { dir: 'in' }).pop()?.code ?? joiner.cap.frames('friendRoomJoined', { dir: 'in' }).pop()?.code), 'the room of that code').toBe(code);
   await shotBoth(pair, 'joined-once');
 
-  await L(host.page, 'multiplayer.startBtn').dblclick();
+  await L(host.page, 'multiplayer.roomStart').dblclick();
   await both(pair, (p) => waitState(p, 'playing', 30_000));
   await sleep(1500); // a second start would deal a second round by now
   await both(pair, async (p) => {
@@ -301,21 +307,21 @@ test('[MP-ROOM-05] a double click on Join room and on Start game acts once: two 
 
 /** The host's room with the joiner seated, then the host's account opened on a second device. → { code, second } */
 async function secondDevice(mp, pair) {
-  const code = await roomWithBoth(pair);
+  const code = await roomWithBoth(pair, SW);
   const second = await openExtra(mp, { username: pair.host.username, vpId: 'tablet-768', label: 'second', idle: false });
   await waitState(second, 'lobby', 15_000);
   expect(await lobbyCode(second), 'the second device shows the same room').toBe(code);
   await seats([second, pair.joiner], 2);
-  await expect(L(second.page, 'multiplayer.startBtn')).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(L(second.page, 'multiplayer.roomStart')).not.toHaveAttribute('aria-disabled', 'true');
   return { code, second };
 }
 
 test('[MP-TABS-01] the host opens the same account on a second device: the lobby is there with both seats, Start works from it, the joiner\'s match is not disturbed and each player gets one result', async ({ mp }) => {
   test.setTimeout(240_000);
-  const pair = await openPair(mp, SW.path);
+  const pair = await openPair(mp, onlineWith(SW));
   const { joiner } = pair;
   const { second } = await secondDevice(mp, pair);
-  await second.audit.layout({ scope: 'aside.game-aside' });
+  await second.audit.layout({ scope: 'section.stage-col' });
   await second.audit.shot('same-lobby');
 
   await startStateLog(joiner.page);
@@ -330,23 +336,24 @@ test('[MP-TABS-01] the host opens the same account on a second device: the lobby
   await finishBoth(pair);
 });
 
-test('[MP-TABS-02] the device the host left behind: pressing Start game there starts the match or says why it cannot', async ({ mp }) => {
+test('[MP-TABS-02] the device the host left behind: pressing Start there starts the match or says why it cannot', async ({ mp }) => {
   test.setTimeout(180_000);
-  const pair = await openPair(mp, SW.path);
+  const pair = await openPair(mp, onlineWith(SW));
   const { host } = pair;
   await secondDevice(mp, pair);
   // The first device still shows the room with a ready Start button.
   expect(await mpState(host.page)).toBe('lobby');
-  await expect(L(host.page, 'multiplayer.startBtn')).not.toHaveAttribute('aria-disabled', 'true');
-  const cardBefore = await text(L(host.page, 'multiplayer.panel'));
-  await L(host.page, 'multiplayer.startBtn').click();
+  await expect(L(host.page, 'multiplayer.roomStart')).not.toHaveAttribute('aria-disabled', 'true');
+  const said = async () => [await text(L(host.page, 'multiplayer.lobby')), await noticeText(host.page)].join(' | ');
+  const cardBefore = await said();
+  await L(host.page, 'multiplayer.roomStart').click();
   let after = cardBefore, state = 'lobby';
   for (const until = Date.now() + 8000; Date.now() < until && state === 'lobby' && after === cardBefore; await sleep(200)) {
     state = await mpState(host.page);
-    after = await text(L(host.page, 'multiplayer.panel'));
+    after = await said();
   }
   await shotBoth(pair, 'start-on-first-device');
   await finishBoth(pair);
-  test.fail(true, 'known bug: once a second device takes the seat, Start game on the first device does nothing and says nothing (relay uidOf() is null for the replaced socket)');
-  expect({ state, changed: after !== cardBefore }, 'within 8 s of Start the match starts or the card says why not').not.toEqual({ state: 'lobby', changed: false });
+  test.fail(true, 'known bug: once a second device takes the seat, Start on the first device does nothing and says nothing (relay uidOf() is null for the replaced socket)');
+  expect({ state, changed: after !== cardBefore }, 'within 8 s of Start the match starts or the page says why not').not.toEqual({ state: 'lobby', changed: false });
 });

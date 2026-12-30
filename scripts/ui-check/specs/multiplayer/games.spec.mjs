@@ -1,6 +1,6 @@
 // Multiplayer: one full online match per online-capable visible game (catalogue `online`: utils/roomSizes.ts
-// NOT_ONLINE excludes who-would-win and coming-soon), pair A only (playwright config). A friend room on the game's
-// page → Start → the host plays the whole round right (`perfect`), then the joiner wrong (`wrong`, or `giveup` where
+// NOT_ONLINE excludes who-would-win and coming-soon), pair A only (playwright config). A friend room on Play
+// online, planned on the game → Start → the host plays the whole round right (`perfect`), then the joiner wrong (`wrong`, or `giveup` where
 // that is the game's only loss), both with the single-player adapters (games/<id>.mjs) driven online by
 // lib/mp-play.mjs: ctx.online, answers from the round the relay sent over the socket (lib/mp-pool.mjs). Tic-Tac-Toe is
 // a turn duel (the adapter's `online` section). Asserted on both sides: layout of the playing screen, snap / CLS
@@ -49,9 +49,9 @@ for (const g of ONLINE) {
     // @catalog-family MP-GAME-<game>
     test(`[MP-GAME-${g.id}] ${g.name}: one full online match in a friend room (host all right, joiner ${turnBased ? 'only misses' : joinerScenario === 'giveup' ? 'gives up' : 'all wrong'}), results on both`, async ({ mp }) => {
       test.setTimeout(turnBased ? 300_000 : 420_000);
-      const pair = await openPair(mp, g.path);
+      const pair = await openPair(mp, '/online');
       const { host, joiner } = pair;
-      await roomWithBoth(pair);
+      await roomWithBoth(pair, g);
       await shotBoth(pair, 'lobby');
       await startRoom(pair);
 

@@ -1,12 +1,12 @@
-// Multiplayer: random 1v1 matchmaking (MultiplayerPanel "Play 1v1" → OnlineMatch searching / intro / playing).
-// The relay pairs a searcher at once with anyone waiting for the same game (rank only orders the candidates:
-// multiplayer_server/src/index.js pickOpponent), and the local relay has no other players, so testuser1 searching
-// first and testuser2 pressing Play 1v1 on the same game always meet each other. Helpers lib/mp.mjs.
+// Multiplayer: random 1v1 matchmaking, from a game's page (MultiplayerPanel "Play online") through Play online's "Play 1v1" to
+// OnlineMatch searching / intro / playing. The relay pairs a searcher at once with anyone waiting for the same game (rank only
+// orders the candidates: multiplayer_server/src/index.js pickOpponent), and the local relay has no other players, so testuser1
+// searching first and testuser2 pressing Play 1v1 on the same game always meet each other. Helpers lib/mp.mjs.
 import { test, expect, L } from '../../lib/fixtures.mjs';
 import { realUserAgent } from '../../lib/game-driver.mjs';
 import { gameById, fadeSummary, recordFrames } from '../../lib/guest.mjs';
 import {
-  ASIDE, both, finishBoth, layoutBoth, motion, motionBoth, mpState, openPair, play1v1Label, readIntro, readStateLog, recordTexts, releasePair,
+  WATCH_STAGE, both, finishBoth, layoutBoth, leaveBy, motion, motionBoth, mpState, openPair, readIntro, readStateLog, releasePair,
   shotBoth, shownName, startStateLog, stateTrail, waitState,
 } from '../../lib/mp.mjs';
 
@@ -16,39 +16,42 @@ test.afterEach(async () => { await releasePair(); });
 const SW = gameById('series-winner');
 const innerText = (loc) => loc.first().innerText({ timeout: 3000 }).then((t) => t.replace(/\s+/g, ' ').trim(), () => null);
 
-test('[MP-MATCH-01] Play 1v1 on the same game: searching → match found → VS intro → playing on both; a lone search cancels back to the idle card without a snap', async ({ mp }) => {
+test('[MP-MATCH-01] Play online on a game\'s page opens Play online with that game picked; Play 1v1 by both: searching → match found → VS intro → playing; a lone search cancels back to the choices without a snap', async ({ mp }) => {
   test.setTimeout(240_000);
   const pair = await openPair(mp, SW.path);
   const { host, joiner } = pair;
   await both(pair, async (p) => {
-    expect(await play1v1Label(p)).toBe('Play 1v1');
+    await L(p.page, 'multiplayer.playOnline').click();
+    await expect(p.page, 'the game goes along in the address').toHaveURL(new RegExp(`/online\\?game=${SW.id}(&level=\\w+)?$`), { timeout: 10_000 });
+    await expect(L(p.page, 'multiplayer.onlineGameName')).toHaveText(SW.name);
+    expect(await innerText(L(p.page, 'multiplayer.onlinePlay'))).toBe('Play 1v1');
+    await p.page.waitForTimeout(600);
     await startStateLog(p.page);
   });
+  await layoutBoth(pair);
+  await shotBoth(pair, 'picked');
 
-  // Host searches alone: the stage shows the searching screen, the same button now reads Cancel, the title chip ONLINE 1V1.
-  const hostBtn = await recordTexts(host.page, 'aside.game-aside .mp-row button:first-child', async () => {
-    await motion(host, 'host Play 1v1 → searching', async () => {
-      await L(host.page, 'multiplayer.play1v1').click();
-      await waitState(host, 'searching');
-    });
-  });
+  // Host searches alone: the searching screen names the game that was picked, and the rooms are gone.
+  await motion(host, 'host Play 1v1 → searching', async () => {
+    await L(host.page, 'multiplayer.onlinePlay').click();
+    await waitState(host, 'searching');
+  }, WATCH_STAGE);
   await expect(L(host.page, 'multiplayer.searching')).toContainText('Finding an opponent');
-  expect(await play1v1Label(host)).toBe('Cancel');
-  expect(await innerText(L(host.page, 'multiplayer.stageTitleChip'))).toBe('ONLINE 1V1');
-  await host.audit.layout({ scope: 'section.stage-col' });
+  await expect(L(host.page, 'multiplayer.searching').locator('.sb-next-name'), 'the game that was picked').toHaveText(SW.name);
+  await expect(L(host.page, 'multiplayer.searchingCancel')).toHaveText('Cancel');
+  await expect(L(host.page, 'multiplayer.roomCard')).toHaveCount(0);
+  await layoutBoth(pair);
   await shotBoth(pair, 'host-searching');
 
   // The joiner presses Play 1v1 on the same game: matched at once; both through the VS intro to playing.
   const t0 = Date.now();
-  const joinerBtn = await recordTexts(joiner.page, 'aside.game-aside .mp-row button:first-child', async () => {
-    await motionBoth(pair, 'joiner Play 1v1 → match found', async () => {
-      await L(joiner.page, 'multiplayer.play1v1').click();
-      await both(pair, (p) => waitState(p, ['intro', 'playing'], 20_000));
-    });
-  });
+  await motionBoth(pair, 'joiner Play 1v1 → match found', async () => {
+    await L(joiner.page, 'multiplayer.onlinePlay').click();
+    await both(pair, (p) => waitState(p, ['intro', 'playing'], 20_000));
+  }, WATCH_STAGE);
   joiner.audit.metrics.push({ kind: 'timing', label: 'Play 1v1 → match found (second player)', value: Date.now() - t0, unit: 'ms', budget: 5000, route: joiner.audit.route });
-  // Intro: "Match found", You vs Opponent with both names (mirrored), the loading / get-ready line. Asserted from the
-  // snapshot the state log took on the first complete intro frame (the 2.6 s intro may be over before the test looks).
+  // Intro: "Match found", You vs Opponent with both names (mirrored), and the game with its level under them. Asserted from the
+  // snapshot the state log took on the first complete intro frame (the intro may be over before the test looks).
   const intros = new Map();
   await both(pair, async (p) => {
     if ((await mpState(p.page)) === 'intro') { await p.audit.layout({ scope: 'section.stage-col' }); await p.audit.shot('intro'); }
@@ -58,7 +61,8 @@ test('[MP-MATCH-01] Play 1v1 on the same game: searching → match found → VS 
       return;
     }
     if (snap.eyebrow !== 'Match found') p.audit.violation('intro', { selector: '.om-eyebrow', measured: `"${snap.eyebrow}"`, expected: '"Match found"' });
-    if (!/^(Loading the game\.\.\.|Get ready\.\.\.)$/.test(snap.line || '')) p.audit.violation('intro', { selector: '.om-introline', measured: `"${snap.line}"`, expected: '"Loading the game..." or "Get ready..."' });
+    if (snap.game !== SW.name || !/^(Easy|Medium|Hard)$/.test(snap.level || '')) p.audit.violation('intro', { selector: '.om-intro-game', measured: `"${snap.game}", level "${snap.level}"`, expected: `"${SW.name}" and the level it is played on, together with the players (MP-3)` });
+    if (snap.line && snap.line !== 'Loading the game...') p.audit.violation('intro', { selector: '.om-introline', measured: `"${snap.line}"`, expected: 'no line, or "Loading the game..." once the bar has run out' });
     const other = p === host ? joiner : host;
     const want = [{ side: 'You', name: p.username }, { side: 'Opponent', name: shownName(other, 'match') }];
     const got = snap.cards.map(({ side, name }) => ({ side, name }));
@@ -76,9 +80,8 @@ test('[MP-MATCH-01] Play 1v1 on the same game: searching → match found → VS 
   await both(pair, (p) => waitState(p, 'playing', 30_000));
   await both(pair, async (p) => {
     await expect(L(p.page, 'multiplayer.gameRoot')).toBeVisible();
-    expect(await play1v1Label(p)).toBe('In a match');
-    await expect(L(p.page, 'multiplayer.play1v1')).toHaveAttribute('aria-disabled', 'true');
-    expect(await innerText(L(p.page, 'multiplayer.stageTitleChip'))).toBe('ONLINE 1V1');
+    expect(new URL(p.page.url()).pathname, 'played on Play online').toBe('/online');
+    await expect(L(p.page, 'multiplayer.stageGameName')).toHaveText(SW.name);
     const other = p === host ? joiner : host;
     expect(await innerText(L(p.page, 'multiplayer.playbarChip').locator('.om-chip-name'))).toBe(shownName(other, 'match'));
     await expect(L(p.page, 'multiplayer.exitGameLink')).toBeVisible();
@@ -89,41 +92,39 @@ test('[MP-MATCH-01] Play 1v1 on the same game: searching → match found → VS 
   await layoutBoth(pair);
   await shotBoth(pair, 'playing');
 
-  // Screens passed through: both showed searching (the joiner at least its Cancel label for a moment), the intro and playing.
+  // Screens passed through: the host showed searching, both the intro and playing.
   const [ht, jt] = [await readStateLog(host.page), await readStateLog(joiner.page)];
   const order = (rows, list) => { let i = 0; for (const r of rows) if (r.state === list[i]) i++; return i === list.length; };
   if (!order(ht, ['searching', 'intro', 'playing'])) host.audit.violation('match-flow', { selector: '.om-stage', measured: stateTrail(ht), expected: 'searching > intro > playing' });
   if (!order(jt, ['intro', 'playing'])) joiner.audit.violation('match-flow', { selector: '.om-stage', measured: stateTrail(jt), expected: '(searching >) intro > playing' });
-  // The second player is paired on arrival (the relay never makes a player wait when someone is queued), usually before
-  // the searching screen or the button's Cancel label had a frame to show: recorded, not required.
-  const joinerSaw = jt.some((r) => r.state === 'searching') || joinerBtn.texts.includes('Cancel');
-  joiner.audit.metrics.push({ kind: 'note', label: 'second player saw the searching state', value: joinerSaw ? 'yes' : `no (paired on arrival; button ${joinerBtn.texts.join(' → ')})`, unit: '', route: joiner.audit.route });
-  if (!hostBtn.texts.includes('Cancel') || hostBtn.remounts) host.audit.violation('swap', { selector: '.mp-row button', measured: `${hostBtn.texts.join(' → ')} (${hostBtn.remounts} remounts)`, expected: 'Play 1v1 → Cancel inside the same button' });
   for (const [p, t] of [[host, ht], [joiner, jt]]) p.audit.metrics.push({ kind: 'note', label: 'screens', value: stateTrail(t), unit: '', route: p.audit.route });
 
-  // Leave the match (both): Close game on the host ends it for the joiner too (MP-RES-01 owns that screen).
-  await L(host.page, 'multiplayer.exitGameLink').click();
+  // Leave the match: Close game on the host asks, then ends it for the joiner too (MP-RES-01 owns that screen).
+  await leaveBy(host, 'multiplayer.exitGameLink', 'Leave the match?');
   await waitState(host, 'idle');
   await waitState(joiner, 'ended');
   await L(joiner.page, 'multiplayer.endedExit').click();
   await waitState(joiner, 'idle');
+  await both(pair, (p) => expect(L(p.page, 'multiplayer.onlineGameName'), 'the choices show what was played').toHaveText(SW.name));
 
-  // Second sub-step: the host searches alone and cancels from the stage: the searching screen fades out, the idle
-  // card is back, nothing snaps, the side button reads Play 1v1 again.
-  await L(host.page, 'multiplayer.play1v1').click();
+  // Second sub-step: the host searches alone and cancels: nothing is asked, the searching screen fades out, the choices are
+  // back, nothing snaps.
+  await L(host.page, 'multiplayer.onlinePlay').click();
   await waitState(host, 'searching');
   await host.page.waitForTimeout(500);
   const frames = await recordFrames(host.page, '.stage-inner .om-stage--compact', async () => {
     await motion(host, 'Cancel the search', async () => {
       await L(host.page, 'multiplayer.searchingCancel').click();
-      await expect(L(host.page, 'guest.gameIdle')).toBeVisible({ timeout: 10_000 });
-    }, [ASIDE, '.stage-shell', '.stage-col']);
+      await expect(L(host.page, 'multiplayer.onlinePlay')).toBeVisible({ timeout: 10_000 });
+    }, WATCH_STAGE);
   }, { tail: 400 });
   const fade = fadeSummary(frames);
   if (fade.intermediate < 1 && !fade.blind) host.audit.violation('snap', { selector: '.om-stage--compact', measured: `no part-way frame among ${fade.frames} sampled while the searching screen left`, expected: 'an animated exit' });
   await waitState(host, 'idle');
-  expect(await play1v1Label(host)).toBe('Play 1v1');
-  await expect(L(host.page, 'multiplayer.play1v1')).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(L(host.page, 'multiplayer.question')).toHaveCount(0);
+  expect(await innerText(L(host.page, 'multiplayer.onlinePlay'))).toBe('Play 1v1');
+  await expect(L(host.page, 'multiplayer.onlinePlay')).toBeEnabled();
+  await expect(L(host.page, 'multiplayer.roomCard')).toBeVisible();
   expect(await waitState(joiner, 'idle')).toBe('idle');
   await layoutBoth(pair);
   await shotBoth(pair, 'after-cancel');

@@ -317,7 +317,9 @@ export function lookScan({ scope = null, ignore = [], rules = null } = {}) {
 /**
  * Walk the page from top to bottom in small steps and report what a sticky or fixed part covers on the way: controls
  * and text under it (`sticky-cover`), and text that reads through a see-through top bar (`see-through-bar`). A top bar
- * and a bottom bar over the full width may cover what scrolls under them; nothing else may. Leaves the page where it was.
+ * and a bottom bar over the full width may cover what scrolls under them; so may the floating Play online button on the
+ * way down (scrollsFree). Nothing else may.
+ * Leaves the page where it was.
  */
 export async function scrollCover({ step = 80, ignore = [], max = 160 } = {}) {
   const de = document.documentElement;

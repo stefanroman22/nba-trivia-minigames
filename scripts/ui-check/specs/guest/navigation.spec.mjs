@@ -203,6 +203,58 @@ test('[G-NAV-05] the hero opens every game on /all-games; the game under the her
   await audit.done();
 });
 
+test('[G-PLAY-01] @sizes the floating Play online button: in the bottom right corner of home, All games, the leaderboard and the profile, nowhere else; it makes way for a game being played and for typing, leaves the end of the page free, and opens Play online', async ({ page, audit }) => {
+  test.setTimeout(180_000);
+  const float = L(page, 'guest.playOnlineFloat');
+  for (const [route, waitFor] of [['/', '#games-grid .gtile'], ['/all-games', '.gtile'], ['/leaderboard', '.lb-page [data-player-id]'], ['/profile', 'main']]) {
+    await test.step(route, async () => {
+      await audit.goto(route, { waitFor });
+      await expect(float).toHaveCount(1);
+      await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+      await page.waitForTimeout(700);
+      await expect(float).toBeVisible();
+      await expect(float).toHaveText('Play online');
+      const at = await float.evaluate((el) => {
+        const r = el.getBoundingClientRect(), w = document.body.getBoundingClientRect().right, h = document.documentElement.clientHeight;
+        const hits = (q) => q.width > 0 && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top;
+        const under = [...document.querySelectorAll('a[href], button, input')].filter((c) => !c.closest('.po') && getComputedStyle(c).visibility === 'visible' && hits(c.getBoundingClientRect())).map((c) => c.innerText || c.name);
+        return { right: Math.round(w - r.right), bottom: Math.round(h - r.bottom), height: Math.round(r.height), on: document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.po-btn') === el, under };
+      });
+      expect(at, 'in its corner, on top, 44px high, over no link or button at the end of the page').toEqual({ right: 14, bottom: 14, height: 44, on: true, under: [] });
+      await audit.shot(`end-${route.slice(1) || 'home'}`);
+    });
+  }
+  await test.step('typing: gone while the search field has the focus, back after it', async () => {
+    await audit.goto('/all-games', { waitFor: '.gtile' });
+    const field = L(page, 'guest.gamesSearch');
+    await field.focus();
+    await expect(float).toBeHidden({ timeout: 3000 });
+    await field.blur();
+    await expect(float).toBeVisible({ timeout: 3000 });
+  });
+  await test.step('the game on the home page: gone while it is being played on the screen, back below it', async () => {
+    await audit.goto('/', { waitFor: '#games-grid .gtile' });
+    await L(page, 'guest.quickPlay').scrollIntoViewIfNeeded();
+    await expect(L(page, 'guest.quickPlayPicks')).toHaveCount(2, { timeout: 20_000 });
+    await L(page, 'guest.quickPlayPicks').first().click();
+    await expect(float).toBeHidden({ timeout: 5000 });
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+    await expect(float).toBeVisible({ timeout: 5000 });
+  });
+  await test.step('it opens Play online, and is not on that page, a game page or the privacy page', async () => {
+    await float.click();
+    await expect(page).toHaveURL(/\/online$/, { timeout: 10_000 });
+    await expect(float).toHaveCount(0);
+    for (const route of [playableGames()[0].path, '/privacy']) {
+      await audit.goto(route, { waitFor: 'main' });
+      await page.waitForTimeout(500);
+      await expect(float, route).toHaveCount(0);
+    }
+  });
+  await audit.console({ allow: LOCAL_LOAD });
+  await audit.done();
+});
+
 test('[G-LB-01] @sizes a guest\'s /leaderboard: ten players, View all and back, one row open at a time, Friends asks to log in', async ({ page, audit }) => {
   test.setTimeout(90_000);
   await audit.goto('/leaderboard', { waitFor: '.lb-page [data-player-id]' });

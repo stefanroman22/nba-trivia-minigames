@@ -5,8 +5,9 @@
 //
 // State of one player's screen (mpState): idle | friend-menu | lobby | searching | intro | playing | waiting |
 // results | ended | online (an om-stage this helper does not know) | unknown (not a game page). It is read from the
-// DOM only (the MultiplayerContext phase is not reachable from outside): the stage's `.om-stage` variant, else the
-// Multiplayer card (`.fp-code-row` / `.fp-mini` = lobby).
+// DOM only (the MultiplayerContext phase is not reachable from outside): the stage's `.om-stage` variant, else what
+// Play online shows. Every search, room and match is on /online (MP-4); a game's page has only the ways in ("idle",
+// "friend-menu").
 import { expect, test } from '@playwright/test';
 import { L } from './pagemap.mjs';
 import { motionStep } from './account.mjs';
@@ -16,8 +17,11 @@ import { readStack } from './stack.mjs';
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const ASIDE = 'aside.game-aside .mp-panel';
-/** Boxes watched for `snap` around Multiplayer card / stage swaps. */
+/** Boxes watched for `snap` on a game page's Multiplayer card. */
 export const WATCH_CARD = [ASIDE, 'aside.game-aside'];
+/** The passing messages over the page (Notifications.tsx); the "+N pts" one apart. */
+export const NOTICE = '.nt .nt-message:not(.is-points)';
+export const TOAST = '.nt .nt-message.is-points';
 export const WATCH_STAGE = ['.stage-shell', '.stage-col'];
 /**
  * The visible box of the online stage. OnlineMatch's inner `.om` is NOT watched: between phases (AnimatePresence
@@ -40,12 +44,10 @@ function mpStateInPage() {
     if (s.querySelector('.om-eyebrow')) return 'intro';
     return 'online';
   }
+  if (document.querySelector('.stage-inner .on-lobby')) return 'lobby';
+  if (document.querySelector('.stage-inner .on-setup')) return 'idle';
   const aside = document.querySelector('aside.game-aside');
-  // Play online has no card at the side: its choices and its room are on the stage.
-  if (!aside && document.querySelector('.stage-inner .on-lobby')) return 'lobby';
-  if (!aside && document.querySelector('.stage-inner .on-setup')) return 'idle';
   if (!aside) return 'unknown';
-  if (aside.querySelector('.fp-code-row, .fp-mini')) return 'lobby';
   if (aside.querySelector('.mp-friend')) return 'friend-menu';
   if (aside.querySelector('.mp-choice') && document.querySelector('.stage-col .idle')) return 'idle';
   return 'unknown';
@@ -66,7 +68,8 @@ export async function waitState(p, states, timeout = 20_000) {
   throw new Error(`${p.label} (${p.username}) never reached ${want.join(' | ')} within ${Math.round(timeout / 1000)} s (screen: ${s})`);
 }
 
-/** In-page: the VS intro as shown (eyebrow text, You / Opponent cards with their names and #id tags). */
+/** In-page: the VS intro as shown: eyebrow, the line (level choice or loading), the You / Opponent cards with their names and
+ *  #id tags, and the game with its level under them (MP-3). */
 function introInPage() {
   const s = [...document.querySelectorAll('.stage-inner .om-stage')].pop();
   if (!s || !s.querySelector('.om-eyebrow')) return null;
@@ -74,6 +77,9 @@ function introInPage() {
   return {
     eyebrow: txt(s.querySelector('.om-eyebrow')),
     line: txt(s.querySelector('.om-introline')),
+    game: txt(s.querySelector('.om-intro-game .sb-next-name')),
+    level: txt(s.querySelector('.om-intro-game .sb-level')),
+    label: txt(s.querySelector('.om-intro-game .sb-next-lbl')),
     cards: [...s.querySelectorAll('.om-matchup .om-pc')].map((c) => ({ side: txt(c.querySelector('.om-pc-side')), name: txt(c.querySelector('.om-pc-name')), tag: txt(c.querySelector('.om-pc-tag')) })),
   };
 }
@@ -82,7 +88,7 @@ function introInPage() {
  * Record the sequence of screens one player passes through (a rAF loop in the page; survives client-side route
  * changes, not reloads), and a snapshot of the VS intro on the first frame it is complete (two cards): the intro lasts
  * 2.6 s and may be over before the test could look at it. readStateLog → [{ state, t }] (t in ms since start,
- * consecutive duplicates collapsed); readIntro → { eyebrow, line, cards: [{ side, name, tag }], t } | null.
+ * consecutive duplicates collapsed); readIntro → { eyebrow, line, game, level, label, cards: [{ side, name, tag }], t } | null.
  */
 export async function startStateLog(page) {
   await page.evaluate(`(() => {
@@ -256,6 +262,25 @@ async function clickIf(page, key) {
   return true;
 }
 
+/** Is the "leave?" question up (utils/roomLeave.ts askLeaveRoom)? */
+const asked = (page) => visible(L(page, 'multiplayer.question'));
+
+/** The leave question on screen: its title, both answers, then the answer given ('stay' | 'leave'). It goes away. */
+export async function answerLeave(p, title, answer) {
+  const box = L(p.page, 'multiplayer.question');
+  await expect(box, `${p.label} is asked first`).toBeVisible({ timeout: 8000 });
+  await expect(L(p.page, 'multiplayer.questionTitle')).toHaveText(title);
+  await expect(L(p.page, 'multiplayer.questionStay')).toHaveText('Stay');
+  await L(p.page, answer === 'stay' ? 'multiplayer.questionStay' : 'multiplayer.questionLeave').click();
+  await expect(box).toHaveCount(0, { timeout: 5000 });
+}
+
+/** Press a way out of a live match or room and say yes to the question it asks. */
+export async function leaveBy(p, key, title) {
+  await L(p.page, key).click({ timeout: 10_000 });
+  await answerLeave(p, title, 'leave');
+}
+
 /** After an online game only the next one is in view: the other ways on and the ways out open behind More options (MP-19). */
 export async function openMore(p) {
   const btn = L(p.page, 'multiplayer.moreOptions');
@@ -268,29 +293,30 @@ export async function openMore(p) {
 /** One step out of whatever room / search / match the player is in, through the app's own controls. */
 async function leaveStep(p, s) {
   const page = p.page;
+  if (await asked(page)) return clickIf(page, 'multiplayer.questionLeave');
   switch (s) {
     case 'searching': return clickIf(page, 'multiplayer.searchingCancel');
     case 'ended': return clickIf(page, 'multiplayer.endedExit');
     case 'intro': await page.waitForTimeout(1500); return false; // the VS intro has no controls: it turns into playing
     case 'playing':
     case 'waiting':
-      return (await clickIf(page, 'multiplayer.stopMatch')) || (await clickIf(page, 'multiplayer.stopSeries')) || (await clickIf(page, 'multiplayer.exitGameLink')) || clickIf(page, 'multiplayer.leaveRoomLink');
+      return (await clickIf(page, 'multiplayer.stopMatch')) || (await clickIf(page, 'multiplayer.stopSeries')) || (await clickIf(page, 'multiplayer.exitGameLink')) || (await clickIf(page, 'multiplayer.leaveSeries')) || clickIf(page, 'multiplayer.leaveRoomLink');
     case 'results':
       await openMore(p).catch(() => {});
-      return (await clickIf(page, 'multiplayer.closeRoomLink')) || (await clickIf(page, 'multiplayer.exitGameLink')) || clickIf(page, 'multiplayer.leaveRoomLink');
+      return (await clickIf(page, 'multiplayer.closeRoomLink')) || (await clickIf(page, 'multiplayer.exitGameLink')) || (await clickIf(page, 'multiplayer.leaveSeries')) || clickIf(page, 'multiplayer.leaveRoomLink');
     case 'lobby':
-      if (await visible(L(page, 'multiplayer.mini'))) { await clickIf(page, 'multiplayer.expand'); await page.waitForTimeout(500); }
+      if (await clickIf(page, 'multiplayer.roomDone')) await page.waitForTimeout(500); // while the host chooses, the way out is away
       return (await clickIf(page, 'multiplayer.closeRoom')) || clickIf(page, 'multiplayer.leaveRoom');
     case 'friend-menu': return clickIf(page, 'multiplayer.back');
     default: return false;
   }
 }
 
-/** Bring one player back to the idle game card (Multiplayer choice view), leaving anything left over. */
+/** Bring one player back to where nothing runs (Play online's choices, or a game page's idle card), leaving anything left over. */
 export async function ensureIdle(p, { path = null, rounds = 10 } = {}) {
   for (let i = 0; i < rounds; i++) {
     const s = await mpState(p.page);
-    if (s === 'idle') return true;
+    if (s === 'idle' && !(await asked(p.page))) return true;
     if (s === 'closed') return false;
     if (s === 'unknown' && path) { await p.page.goto(path).catch(() => {}); await sleep(1500); continue; }
     await leaveStep(p, s);
@@ -299,9 +325,12 @@ export async function ensureIdle(p, { path = null, rounds = 10 } = {}) {
   return (await mpState(p.page)) === 'idle';
 }
 
+/** Play online with a game picked, as a game's own page opens it. */
+export const onlineWith = (game) => `/online?game=${game.id}`;
+
 /**
- * Open the pair on a game page: both logged in (fresh minted tokens), socket identified, any room or search a previous
- * failed test left on the relay resumed and left through the UI, both on the idle card. Remembered for releasePair().
+ * Open the pair on Play online (`onlineWith(game)`, or plain) or a game page: both logged in (fresh minted tokens), socket identified, any room or search a previous
+ * failed test left on the relay resumed and left through the UI, both idle. Remembered for releasePair().
  * `prepare(pair)` runs before the first navigation (networkSwitch must be installed before the page opens its socket).
  */
 export async function openPair(mp, path, { prepare = null } = {}) {
@@ -431,10 +460,14 @@ export async function finishBoth(pair, { allow = MP_LOCAL_LOAD } = {}) {
 /** Shot named `name` on both sides. */
 export const shotBoth = (pair, name) => both(pair, (p) => p.audit.shot(name));
 
-/** Layout scan of both players' stage column and Multiplayer card. */
+/** Layout scan of both players' stage column, and of a game page's Multiplayer card. Measured with the pointer parked: a click
+ *  leaves it where the button was, over whatever slides in there. A button under it is lifted 2 px (Button.tsx whileHover), which
+ *  no finger does, and its touch area then covers part of the one above it. */
 export const layoutBoth = (pair) => both(pair, async (p) => {
+  await p.page.mouse.move(0, 0);
+  await p.page.waitForTimeout(300);
   await p.audit.layout({ scope: 'section.stage-col' });
-  await p.audit.layout({ scope: 'aside.game-aside' });
+  if (await p.page.locator('aside.game-aside').count()) await p.audit.layout({ scope: 'aside.game-aside' });
 });
 
 /**
@@ -445,62 +478,92 @@ export const shownName = (p, _type) => p.username;
 
 // ---------------------------------------------------------------- friend rooms
 
-/** The 6 digits shown in the lobby's code tiles. */
+/** The room's 6 digits in the lobby: under Send link while the host is alone, beside "Add a friend" after that. Only the host sees them. */
 export async function lobbyCode(p) {
-  const t = await L(p.page, 'multiplayer.lobbyCode').innerText({ timeout: 5000 });
+  const t = await L(p.page, 'multiplayer.lobbyCode').first().innerText({ timeout: 5000 });
   return t.replace(/\D/g, '');
 }
 
-/** Host: Play with a friend → Generate code (room size: the game's minimum) → lobby. → the room code. */
+const onGamePage = (page) => page.locator('aside.game-aside').isVisible();
+
+/** Host: Create room on Play online, or Play with a friend → Generate code on a game's page (the room is then for that game) → the lobby, always on Play online. → the code */
 export async function createRoom(host) {
   const page = host.page;
-  await L(page, 'multiplayer.friendBtn').click();
-  await expect(L(page, 'multiplayer.generateBtn')).toBeVisible();
-  await L(page, 'multiplayer.generateBtn').click();
+  if (await onGamePage(page)) {
+    if ((await mpState(page)) === 'idle') await L(page, 'multiplayer.friendBtn').click();
+    await L(page, 'multiplayer.generateBtn').click();
+  } else await L(page, 'multiplayer.roomCreate').click();
   await waitState(host, 'lobby');
-  await expect(L(page, 'multiplayer.lobbyCode')).toBeVisible();
+  await expect(L(page, 'multiplayer.lobbyCode').first()).toBeVisible();
   return lobbyCode(host);
 }
 
-/** Joiner: Play with a friend → Enter code → type → Join room → lobby. */
+/** The code entry open and empty, on Play online (Join room) or a game's page (Play with a friend → Enter code). */
+export async function openCodeEntry(p) {
+  const { page } = p;
+  if (!(await L(page, 'multiplayer.codeInput').isVisible())) {
+    if (await onGamePage(page)) {
+      if ((await mpState(page)) === 'idle') await L(page, 'multiplayer.friendBtn').click();
+      await L(page, 'multiplayer.enterCodeBtn').click();
+    } else await L(page, 'multiplayer.roomJoin').click();
+  }
+  await expect(L(page, 'multiplayer.codeInput')).toBeVisible();
+  await L(page, 'multiplayer.codeInput').fill('');
+}
+
+/** Joiner: types the code → the lobby. On Play online the last digit joins by itself; a game's page has Join room. */
 export async function joinRoom(joiner, code) {
   const page = joiner.page;
-  if ((await mpState(page)) === 'idle') await L(page, 'multiplayer.friendBtn').click();
-  await L(page, 'multiplayer.enterCodeBtn').click();
-  await expect(L(page, 'multiplayer.codeInput')).toBeVisible();
+  await openCodeEntry(joiner);
+  const press = await onGamePage(page);
   await L(page, 'multiplayer.codeInput').fill(code);
-  await expect(L(page, 'multiplayer.joinBtn')).toBeEnabled();
-  await L(page, 'multiplayer.joinBtn').click();
+  if (press) await L(page, 'multiplayer.joinBtn').click();
   await waitState(joiner, 'lobby');
 }
 
-/** Host presses Start game; both reach the playing screen (via the VS intro). */
+/** Play online's game choice, on its own or in a room: Pick a game, and `game` in the picker. */
+export async function pickGame(p, game) {
+  await L(p.page, 'multiplayer.onlineSwitch').filter({ hasText: 'Pick a game' }).click();
+  await L(p.page, 'multiplayer.onlineGame').click();
+  await expect(L(p.page, 'multiplayer.pickerGrid')).toBeVisible();
+  await L(p.page, 'multiplayer.pickerItems').filter({ has: p.page.locator('.gp-name', { hasText: game.name }) }).click();
+  await expect(L(p.page, 'guest.modalBackdrop')).toHaveCount(0, { timeout: 5000 });
+  await expect(L(p.page, 'multiplayer.onlineGameName')).toHaveText(game.name);
+}
+
+/** The host plans the room's game (Change → Pick a game → Done), with a friend seated; both lobbies name it. */
+export async function planGame(pair, game) {
+  await L(pair.host.page, 'multiplayer.roomChange').click();
+  await pickGame(pair.host, game);
+  await L(pair.host.page, 'multiplayer.roomDone').click();
+  await both(pair, (p) => expect(L(p.page, 'multiplayer.roomPlan')).toHaveText(new RegExp(`^${game.name}`), { timeout: 8000 }));
+}
+
+/** Host presses Start; both reach the playing screen (via the VS intro). */
 export async function startRoom(pair) {
-  await expect(L(pair.host.page, 'multiplayer.startBtn')).toBeVisible();
-  await L(pair.host.page, 'multiplayer.startBtn').click();
+  await expect(L(pair.host.page, 'multiplayer.roomStart')).toBeVisible();
+  await L(pair.host.page, 'multiplayer.roomStart').click();
   pair.type = 'friend';
   await both(pair, (p) => waitState(p, ['intro', 'playing'], 20_000));
   await both(pair, (p) => waitState(p, 'playing', 30_000));
 }
 
-/** A full friend room with both seated, on the pair's current game page. → code */
-export async function roomWithBoth(pair) {
+/** A room with both seated, planned on `game`. → code */
+export async function roomWithBoth(pair, game) {
   const code = await createRoom(pair.host);
   await joinRoom(pair.joiner, code);
   await expect(L(pair.host.page, 'multiplayer.seats')).toHaveCount(2);
+  await planGame(pair, game);
   return code;
 }
 
 // ---------------------------------------------------------------- 1v1 matchmaking
 
-/** The 1v1 button's visible label (its SwapText also holds the hidden alternatives). */
-export const play1v1Label = (p) => L(p.page, 'multiplayer.play1v1').innerText({ timeout: 3000 }).then((t) => t.trim());
-
 /** Host searches first (on the queue alone), then the joiner: the relay pairs them at once (the only two players). */
 export async function startMatch(pair) {
-  await L(pair.host.page, 'multiplayer.play1v1').click();
+  await L(pair.host.page, 'multiplayer.onlinePlay').click();
   await waitState(pair.host, 'searching');
-  await L(pair.joiner.page, 'multiplayer.play1v1').click();
+  await L(pair.joiner.page, 'multiplayer.onlinePlay').click();
   pair.type = 'match';
   await both(pair, (p) => waitState(p, ['intro', 'playing'], 20_000));
   await both(pair, (p) => waitState(p, 'playing', 30_000));
@@ -581,13 +644,16 @@ const HEADLINE = { win: 'You win!', loss: 'You lost', tie: "It's a draw" };
 export async function checkResults(pair, want) {
   const [h, j] = await both(pair, (p) => settledResults(p));
   const read = { host: h, joiner: j };
-  for (const [role, r] of Object.entries(read)) r.side = ((await pair[role].page.locator('aside.game-aside').first().innerText({ timeout: 2000 }).catch(() => '')) || '').replace(/\s+/g, ' ');
+  for (const [role, r] of Object.entries(read)) {
+    r.path = new URL(pair[role].page.url()).pathname;
+    r.stage = ((await L(pair[role].page, 'multiplayer.stage').first().innerText({ timeout: 2000 }).catch(() => '')) || '').replace(/\s+/g, ' ');
+  }
   for (const role of ['host', 'joiner']) {
     const p = pair[role], r = read[role], w = want[role], other = role === 'host' ? 'joiner' : 'host';
     const o = read[other];
     const bad = (measured, expected, selector = '.om-stage--results') => p.audit.violation('results', { selector, measured, expected });
-    if (!r.side && pair.path !== '/online') bad('no Multiplayer card, or an empty one', 'the card says where the match stands', 'aside.game-aside');
-    if (STILL_RUNNING.test(r.side)) bad(`the side card says "${r.side.slice(0, 80)}" on the results`, 'nothing about a match that is still running', 'aside.game-aside');
+    if (r.path !== '/online') bad(`the results are on ${r.path}`, 'every online match is on Play online (MP-4)', 'location');
+    if (STILL_RUNNING.test(r.stage)) bad(`the page says "${r.stage.slice(0, 80)}" on the results`, 'nothing about a match that is still running', 'section.stage-col');
     if (r.headline !== HEADLINE[w.outcome]) bad(`headline "${r.headline}"`, `"${HEADLINE[w.outcome]}" (${w.outcome})`);
     if (!new RegExp(`\\bis-${w.outcome}\\b`).test(r.headlineClass || '')) bad(`headline class "${r.headlineClass}"`, `is-${w.outcome}`);
     if (r.cards.length !== 2) { bad(`${r.cards.length} player cards`, 'You + Opponent cards'); continue; }
@@ -639,22 +705,59 @@ export async function reviewRoundTrip(p, wantScore, { longest = null } = {}) {
   await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0, { timeout: 5000 });
 }
 
-/** The newest visible notice bar text in the stage ('' when none). */
-export const noticeText = (page) => page.evaluate(() => {
-  const n = [...document.querySelectorAll('.stage-inner .om .om-notice')].pop();
+/** The message at the top of the screen ('' when none), the "+N pts" one apart. */
+export const noticeText = (page) => page.evaluate((sel) => {
+  const n = [...document.querySelectorAll(sel)].pop();
   return n ? n.textContent.replace(/\s+/g, ' ').trim() : '';
-});
+}, NOTICE);
 
-/** Wait for a stage notice (or the Multiplayer card message) matching `re`. → text | null */
-export async function waitNotice(p, re, { where = 'stage', timeout = 8000 } = {}) {
+/** Wait for a message at the top of the screen matching `re`. → text | null */
+export async function waitNotice(p, re, { timeout = 8000 } = {}) {
   const until = Date.now() + timeout;
   while (Date.now() < until) {
-    const t = where === 'stage' ? await noticeText(p.page)
-      : ((await L(p.page, 'multiplayer.panelMessage').first().innerText({ timeout: 200 }).catch(() => '')) || '').replace(/\s+/g, ' ').trim();
+    const t = await noticeText(p.page);
     if (re.test(t)) return t;
     await sleep(100);
   }
   return null;
+}
+
+/**
+ * MP-18: a passing message lies over the page at the top of the screen and moves nothing on it. `fn` makes the message
+ * appear; on every frame until it has gone (or `tail` ms after `fn` for one that stays) the boxes of `parts` and the scroll
+ * position are compared with those before it. → { text, role, max } of the message; records `notice-moves` / `notice-place`.
+ */
+export async function noticeMovesNothing(p, parts, fn, { tail = 1500 } = {}) {
+  await p.page.evaluate(({ sel, parts }) => {
+    const box = () => [...parts.map((s) => { const e = document.querySelector(s); const b = e && e.getBoundingClientRect(); return b ? [b.left, b.top + scrollY, b.width, b.height] : null; }), [scrollX, scrollY]];
+    const rec = (window.__mpNote = { first: box(), text: null, role: null, place: null, moved: [], frames: 0, stop: false });
+    const tick = () => {
+      const n = document.querySelector(sel);
+      if (n) {
+        rec.frames++;
+        rec.text = n.textContent.replace(/\s+/g, ' ').trim() || rec.text;
+        rec.role = n.getAttribute('role');
+        const b = n.getBoundingClientRect();
+        rec.place = { top: Math.round(b.top), left: Math.round(b.left), right: Math.round(b.right), bottom: Math.round(b.bottom), fixed: getComputedStyle(n.closest('.nt')).position };
+        box().forEach((now, i) => {
+          const was = rec.first[i];
+          const d = !was || !now ? (was === now ? 0 : Infinity) : Math.max(...now.map((v, k) => Math.abs(v - was[k])));
+          if (d > 1 && !rec.moved.some((m) => m.i === i)) rec.moved.push({ i, was, now });
+        });
+      }
+      if (!rec.stop) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }, { sel: NOTICE, parts });
+  await fn();
+  await p.page.waitForTimeout(tail);
+  const r = await p.page.evaluate(() => { const x = window.__mpNote; x.stop = true; return { ...x, missing: x.first.slice(0, -1).map((b, i) => (b ? null : i)).filter((i) => i !== null), h: innerHeight, w: innerWidth }; });
+  const bad = (rule, measured, expected) => p.audit.violation(rule, { selector: NOTICE, measured, expected });
+  if (!r.frames) bad('notice-place', 'no message was on the screen', 'a message at the top of the screen');
+  for (const i of r.missing) bad('not-measured', `${parts[i]} was not on the page`, 'the parts around the message are measured');
+  for (const m of r.moved) bad('notice-moves', `${parts[m.i] ?? 'the scroll position'} went from ${JSON.stringify(m.was)} to ${JSON.stringify(m.now)} while "${r.text}" was up`, 'a message moves nothing on the page (MP-18)');
+  if (r.place && (r.place.fixed !== 'fixed' || r.place.top < 0 || r.place.bottom > r.h / 3 || r.place.left < 0 || r.place.right > r.w)) bad('notice-place', JSON.stringify(r.place), 'whole on the screen, over the page, in its top third (MP-18)');
+  return { text: r.text, role: r.role };
 }
 
 /** Was this run's relay and Django started by ui-check (so both share the stack's relay key and 1v1 matches are credited)? */

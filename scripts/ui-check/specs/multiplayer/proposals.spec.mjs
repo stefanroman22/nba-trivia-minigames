@@ -6,7 +6,7 @@ import { realUserAgent } from '../../lib/game-driver.mjs';
 import { gameById } from '../../lib/guest.mjs';
 import { adapterFor } from '../../games/index.mjs';
 import {
-  STAGE_BOX, both, checkResults, finishBoth, layoutBoth, motionBoth, openMore, openPair, releasePair, shotBoth, shownName, startMatch, waitNotice, waitState,
+  NOTICE, STAGE_BOX, both, checkResults, finishBoth, layoutBoth, motionBoth, onlineWith, openMore, openPair, releasePair, shotBoth, shownName, startMatch, waitNotice, waitState,
 } from '../../lib/mp.mjs';
 import { playBoth } from '../../lib/mp-play.mjs';
 
@@ -29,8 +29,8 @@ async function toResults(pair, tag = '') {
 /** The joiner has received its `n`-th play-again / switch request (a new socket frame, not a prompt left on screen). */
 const newRequest = (p, n) => expect.poll(() => p.cap.frames('proposalReceived', { dir: 'in' }).length, { timeout: 5000, message: `request #${n} reaches the ${p.label}` }).toBe(n);
 
-/** A passing notice may not lie on the result (it hid most of "You win!" for its 3.7 s): judged while it is up, with the
- *  headline on the screen, and the page left where it was. */
+/** A passing message may not lie on the result (it once hid most of "You win!"): judged while it is up, with the headline in
+ *  the middle of the screen, and the page left where it was. */
 async function headlineClear(p) {
   const was = await p.page.evaluate(() => window.scrollY);
   await L(p.page, 'multiplayer.headline').evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -44,7 +44,7 @@ const actionsBack = (p) => expect(L(p.page, 'multiplayer.playAgain')).toBeVisibl
 
 test('[MP-PROP-01] rematch: request → decline (notice on the host) → request → cancel (the joiner\'s request goes away) → request → accept starts a new match for both; equal scores are split by time ("Same score, faster time wins")', async ({ mp }) => {
   test.setTimeout(420_000);
-  const pair = await openPair(mp, SW.path);
+  const pair = await openPair(mp, onlineWith(SW));
   const { host, joiner } = pair;
   await toResults(pair);
   const hostShown = shownName(host, 'match');
@@ -72,7 +72,7 @@ test('[MP-PROP-01] rematch: request → decline (notice on the host) → request
   }, WATCH);
   const declined = await waitNotice(host, /declined\.$/);
   await headlineClear(host);
-  if (declined !== `${shownName(joiner, 'match')} declined.`) host.audit.violation('notice', { selector: '.om-notice', measured: `"${declined}"`, expected: `"${shownName(joiner, 'match')} declined."` });
+  if (declined !== `${shownName(joiner, 'match')} declined.`) host.audit.violation('notice', { selector: NOTICE, measured: `"${declined}"`, expected: `"${shownName(joiner, 'match')} declined."` });
   await expect(L(host.page, 'multiplayer.prompt')).toHaveCount(0);
   const stale = await expect(L(joiner.page, 'multiplayer.prompt')).toHaveCount(0, { timeout: 5000 }).then(() => false, () => true);
   if (stale) {
@@ -91,7 +91,7 @@ test('[MP-PROP-01] rematch: request → decline (notice on the host) → request
     await both(pair, actionsBack);
   }, WATCH);
   const withdrawn = await waitNotice(joiner, /withdrawn/);
-  if (withdrawn !== 'The request was withdrawn.') joiner.audit.violation('notice', { selector: '.om-notice', measured: `"${withdrawn}"`, expected: '"The request was withdrawn."' });
+  if (withdrawn !== 'The request was withdrawn.') joiner.audit.violation('notice', { selector: NOTICE, measured: `"${withdrawn}"`, expected: '"The request was withdrawn."' });
   await both(pair, (p) => expect(L(p.page, 'multiplayer.prompt')).toHaveCount(0));
   await shotBoth(pair, 'withdrawn');
 
@@ -119,7 +119,7 @@ test('[MP-PROP-01] rematch: request → decline (notice on the host) → request
 
 test('[MP-PROP-02] change-game proposal from the results: the picker (1v1 notes "up to N pts"), the request on both sides, accept → both on the new game', async ({ mp }) => {
   test.setTimeout(360_000);
-  const pair = await openPair(mp, SW.path);
+  const pair = await openPair(mp, onlineWith(SW));
   const { host, joiner } = pair;
   const target = gameById('name-logo');
   await toResults(pair);
@@ -154,8 +154,8 @@ test('[MP-PROP-02] change-game proposal from the results: the picker (1v1 notes 
   }, STAGE_BOX);
   await both(pair, (p) => waitState(p, 'playing', 30_000));
   await both(pair, async (p) => {
-    await expect(p.page).toHaveURL(new RegExp(`${target.path}$`), { timeout: 10_000 });
-    await expect(L(p.page, 'multiplayer.stageGameName')).toHaveText(target.name);
+    expect(new URL(p.page.url()).pathname, 'still on Play online').toBe('/online');
+    await expect(L(p.page, 'multiplayer.stageGameName')).toHaveText(target.name, { timeout: 10_000 });
     await expect(L(p.page, 'multiplayer.gameRoot')).toBeVisible();
     const rd = p.cap.frames('roundData', { dir: 'in' }).pop();
     if (!rd || !rd.game || rd.game.id !== target.id) p.audit.violation('switch', { selector: 'roundData', measured: `newest round is for ${rd && rd.game ? rd.game.id : 'nothing'}`, expected: `a ${target.id} round` });

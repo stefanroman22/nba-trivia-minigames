@@ -68,6 +68,23 @@ judging it appends what a later run can reuse (a false positive and why, a flaky
 - `both(pair, fn)` runs host then joiner and throws once with both errors; `finishBoth` runs `console()` + `done()` on
   both audits (each attaches even when the other fails) and fails once with both messages.
 
+## Everything online is on /online (since dev 8dc99bed, 2026-12-30)
+
+Read the older lines below with this in mind: the stepper, the collapsed room card, the title chips and the notices inside
+the match card are gone.
+
+- A match, a search and a room show on `/online`, whatever page they were started from. A game's page has Play online
+  (`/online?game=<id>`) and Play with a friend. A room made on `/online` starts on "Random game": `planGame` / `roomWithBoth`
+  plan one; a room made on a game's page is planned on that game. Only the host sees the code.
+- Every passing message is one overlay at the top (`NOTICE` = `.nt .nt-message`, points = `TOAST`): info and warn leave after
+  3.2 s, an error stays until its X. `noticeMovesNothing` measures that the page under it stands still.
+- Leaving a live match or room asks first (`answerLeave`, `leaveBy`): Back, links, Close game, Leave series, Leave room.
+  Close room and Leave room in the lobby and Cancel while searching do not. A second Back within about half a second after
+  Stay is ignored (the page's own history entry is not back yet): it stays on the page, so it is no finding.
+- `history.back()` in a test is not a finger on the Back button: Chrome may skip an entry the player never touched the page
+  of. Not provable here.
+- In a series a score counts out of 100: `min(100, round(100 * score / roundData.seriesMax))`; no `seriesMax` for a duel.
+
 ## Screen state (DOM only)
 
 `mpState(page)`: the last `.stage-inner .om-stage` decides (`--compact` searching, `--play` playing, `--results`

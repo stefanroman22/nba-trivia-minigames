@@ -1,6 +1,7 @@
 // Multiplayer from the Play online page (/online, OnlineSetup.tsx) and the ways to go on that end up there: a random 1v1, a
-// private room, a friend's challenge, a random game and a series after a match. A game or series that starts there stays there
-// (docs/constraints/MULTIPLAYER_CONSTRAINTS.md MP-4, MP-19, MP-21, MP-22). MP-ROOM-07 runs on every pair, the rest on pair A.
+// private room, a friend's challenge, a random game, a series, leaving, and a friend request to who you played. All of it stays there
+// (docs/constraints/MULTIPLAYER_CONSTRAINTS.md MP-4, MP-18, MP-19, MP-21, MP-22). MP-ROOM-07, MP-RES-02 and MP-RESULT-03 run on
+// every pair, the rest on pair A.
 // The stand-in opponent is off in this stack (check-core/lib/stack.mjs), so two real players always meet each other.
 import { test, expect, L } from '../../lib/fixtures.mjs';
 import { apiCall, clearFriendship, tokenFor } from '../../lib/account.mjs';
@@ -8,7 +9,8 @@ import { realUserAgent } from '../../lib/game-driver.mjs';
 import { gameById } from '../../lib/guest.mjs';
 import { adapterFor } from '../../games/index.mjs';
 import {
-  both, checkResults, finishBoth, lobbyCode, openMore, openPair, readIntro, releasePair, shotBoth, startMatch, startStateLog, waitState,
+  answerLeave, both, checkResults, createRoom, finishBoth, joinRoom, layoutBoth, leaveBy, lobbyCode, mpState, noticeMovesNothing, onlineWith, openMore, openPair,
+  pickGame, readIntro, readResults, readStateLog, releasePair, shotBoth, startMatch, startStateLog, stateTrail, waitNotice, waitState,
 } from '../../lib/mp.mjs';
 import { TTT_SCORES, lossScenario, playBoth, playDuel } from '../../lib/mp-play.mjs';
 
@@ -20,22 +22,9 @@ const SW = gameById('series-winner');
 const pairAOnly = () => test.skip(({ mpPair }) => mpPair !== 'pairA', 'the same rules on every size: pair A only');
 const text = async (loc) => ((await loc.first().innerText({ timeout: 5000 })) || '').replace(/\s+/g, ' ').trim();
 const title = (p) => p.page.locator('.stage-title h1');
-/** Measured with the pointer parked: a click leaves it where the button was, over whatever slides in there. A button under it is
- *  lifted 2 px (Button.tsx whileHover), which no finger does, and its touch area then covers part of the one above it. */
-const layout = (pair) => both(pair, async (p) => {
-  await p.page.mouse.move(0, 0);
-  await p.page.waitForTimeout(300);
-  await p.audit.layout({ scope: 'section.stage-col' });
-});
 const pick = (p, name) => L(p.page, 'multiplayer.onlineSwitch').filter({ hasText: name }).click();
-async function pickGame(p, game) {
-  await pick(p, 'Pick a game');
-  await p.page.locator('.stage-inner .on-game').click();
-  await expect(L(p.page, 'multiplayer.pickerGrid')).toBeVisible();
-  await L(p.page, 'multiplayer.pickerItems').filter({ has: p.page.locator('.gp-name', { hasText: game.name }) }).click();
-  await expect(L(p.page, 'guest.modalBackdrop')).toHaveCount(0, { timeout: 5000 });
-  await expect(p.page.locator('.stage-inner .on-game-name')).toHaveText(game.name);
-}
+const playing = (p) => p.page.locator('.stage-inner .om-stage--play > .gf').innerText();
+const nameOf = (pair, p) => (p === pair.host ? pair.joiner : pair.host).username;
 /** The game of the newest match or restart (a Tic-Tac-Toe duel gets no roundData). */
 const dealt = (p) => ['matchFound', 'matchRestart'].flatMap((name) => p.cap.events().filter((e) => e.dir === 'in' && e.event === name)).sort((a, b) => a.at - b.at).pop()?.args[0]?.game?.id;
 
@@ -56,13 +45,13 @@ async function sameGameHere(pair) {
 
 /** The game that was drawn, to its end: the host all right, the joiner not. A Tic-Tac-Toe duel is filled to a draw (no clock to
  *  wait out). → what checkResults expects */
-async function playDrawn(pair, game, tag = '') {
+async function playDrawn(pair, game, tag = '', counts = undefined) {
   const adapter = adapterFor(game.id);
   if (adapter.online?.turnBased) {
     await playDuel(pair, adapter, { script: 'draw' });
     return { host: { outcome: 'tie', score: TTT_SCORES.draw }, joiner: { outcome: 'tie', score: TTT_SCORES.draw }, times: false };
   }
-  const { h, j } = await playBoth(pair, adapter, { host: 'perfect', joiner: lossScenario(adapter), tag });
+  const { h, j } = await playBoth(pair, adapter, { host: 'perfect', joiner: lossScenario(adapter), tag, counts });
   expect(h.expected, 'the host outscores the joiner').toBeGreaterThan(j.expected);
   return { host: { outcome: 'win', score: h.expected }, joiner: { outcome: 'loss', score: j.expected } };
 }
@@ -78,7 +67,7 @@ test('[MP-ROOM-07] a private room on Play online: create, join with the code, th
     await expect(L(p.page, 'multiplayer.roomCreate')).toBeVisible();
     await expect(L(p.page, 'multiplayer.roomJoin')).toBeVisible();
   });
-  await layout(pair);
+  await layoutBoth(pair);
   await shotBoth(pair, 'setup');
   await L(host.page, 'multiplayer.roomCreate').click();
   await waitState(host, 'lobby');
@@ -91,14 +80,14 @@ test('[MP-ROOM-07] a private room on Play online: create, join with the code, th
 
   // Join room gives way to the code field, and Back brings the two buttons again.
   await L(joiner.page, 'multiplayer.roomJoin').click();
-  await expect(L(joiner.page, 'multiplayer.roomCode')).toBeVisible();
+  await expect(L(joiner.page, 'multiplayer.codeInput')).toBeVisible();
   await expect(L(joiner.page, 'multiplayer.roomCreate')).toHaveCount(0);
   await joiner.page.locator('.on-room button', { hasText: 'Back' }).click();
   await expect(L(joiner.page, 'multiplayer.roomCreate')).toBeVisible();
   await L(joiner.page, 'multiplayer.roomJoin').click();
   await shotBoth(pair, 'invite');
-  await layout(pair);
-  await L(joiner.page, 'multiplayer.roomCode').fill(code); // the last digit joins by itself
+  await layoutBoth(pair);
+  await L(joiner.page, 'multiplayer.codeInput').fill(code); // the last digit joins by itself
   await waitState(joiner, 'lobby');
   await both(pair, async (p) => {
     await expect(L(p.page, 'multiplayer.seats')).toHaveCount(2);
@@ -106,7 +95,7 @@ test('[MP-ROOM-07] a private room on Play online: create, join with the code, th
   });
   await expect(joiner.page.locator('.on-lobby [role="status"]')).toHaveText('Waiting for the host to start');
   await expect(L(joiner.page, 'multiplayer.roomChange'), 'only the host chooses').toHaveCount(0);
-  await layout(pair);
+  await layoutBoth(pair);
   await shotBoth(pair, 'room');
 
   // Change shows the choices and Done, nothing else; the friend sees what is chosen.
@@ -114,17 +103,17 @@ test('[MP-ROOM-07] a private room on Play online: create, join with the code, th
   await expect(L(host.page, 'multiplayer.roomDone')).toBeVisible();
   await expect(L(host.page, 'multiplayer.closeRoom')).toHaveCount(0);
   await pickGame(host, logo);
-  await layout(pair);
+  await layoutBoth(pair);
   await shotBoth(pair, 'choose');
   await L(host.page, 'multiplayer.roomDone').click();
   await both(pair, (p) => expect(L(p.page, 'multiplayer.roomPlan')).toHaveText(logo.name, { timeout: 8000 }));
-  await layout(pair);
+  await layoutBoth(pair);
 
   await L(host.page, 'multiplayer.roomStart').click();
   expect((await sameGameHere(pair)).id).toBe(logo.id);
   await checkResults(pair, await playDrawn(pair, logo));
 
-  await layout(pair);
+  await layoutBoth(pair);
 
   // After the game: the host has the next one, and behind More options the other ways on and out; the friend waits.
   await expect(L(host.page, 'multiplayer.playAgain')).toBeVisible();
@@ -134,37 +123,34 @@ test('[MP-ROOM-07] a private room on Play online: create, join with the code, th
   await expect(L(host.page, 'multiplayer.closeRoomLink')).toBeVisible();
   await expect(L(joiner.page, 'multiplayer.leaveRoomLink')).toBeVisible();
   await expect(L(joiner.page, 'multiplayer.resultsSeries')).toHaveCount(0);
-  await layout(pair);
+  await layoutBoth(pair);
   await shotBoth(pair, 'results');
 
   // Back to the lobby, where a series can be planned too.
   await L(host.page, 'multiplayer.backToLobby').click();
   await both(pair, (p) => waitState(p, 'lobby', 10_000));
-  expect(await lobbyCodeOf(host), 'the same room').toBe(code);
-  await layout(pair);
+  expect(await lobbyCode(host), 'the same room').toBe(code);
+  await layoutBoth(pair);
   await L(host.page, 'multiplayer.roomChange').click();
   await pick(host, 'Series');
   await expect(host.page.locator('.on-lobby .on-series')).toBeVisible();
-  await layout(pair);
+  await layoutBoth(pair);
   await L(host.page, 'multiplayer.roomDone').click();
   await both(pair, (p) => expect(L(p.page, 'multiplayer.roomPlan')).toHaveText(/^Series of 3/, { timeout: 8000 }));
 
   // Closed: both are back at the two ways in, not at the old code.
   await L(host.page, 'multiplayer.closeRoom').click();
+  expect(await waitNotice(joiner, /closed the room/)).toBe('The host closed the room.');
   await both(pair, (p) => waitState(p, 'idle', 10_000));
-  await expect(joiner.page.locator('.on-problem')).toHaveText('The host closed the room.');
   await both(pair, async (p) => {
     await expect(L(p.page, 'multiplayer.roomCreate')).toBeVisible();
     await expect(L(p.page, 'multiplayer.roomJoin')).toBeVisible();
   });
-  await expect(L(joiner.page, 'multiplayer.roomCode')).toHaveCount(0);
-  await layout(pair);
+  await expect(L(joiner.page, 'multiplayer.codeInput')).toHaveCount(0);
+  await layoutBoth(pair);
   await shotBoth(pair, 'closed');
   await finishBoth(pair);
 });
-
-/** The room's code with a friend in it: beside "Add a friend". */
-const lobbyCodeOf = async (p) => (await text(p.page.locator('.on-lobby .om-room strong'))).replace(/\D/g, '');
 
 test.describe('pair A', () => {
   pairAOnly();
@@ -183,7 +169,7 @@ test.describe('pair A', () => {
     await checkResults(pair, await playDrawn(pair, first));
     const again = L(host.page, 'multiplayer.results').locator('.om-result-actions button', { hasText: 'Random again' });
     await expect(again).toBeVisible();
-    await layout(pair);
+    await layoutBoth(pair);
     await shotBoth(pair, 'results');
     await again.click();
     await L(joiner.page, 'multiplayer.accept').click({ timeout: 10_000 });
@@ -210,7 +196,7 @@ test.describe('pair A', () => {
       await pickGame(host, gameById('name-logo'));
       const row = L(host.page, 'multiplayer.onlineFriend').filter({ hasText: joiner.username });
       await expect(row.locator('.on-friend-state')).toHaveText('Online', { timeout: 25_000 });
-      await layout(pair);
+      await layoutBoth(pair);
       await shotBoth(pair, 'friends');
 
       const theirs = L(joiner.page, 'multiplayer.challenge').filter({ hasText: 'challenged you' });
@@ -225,10 +211,10 @@ test.describe('pair A', () => {
       await expect(theirs).toBeInViewport({ ratio: 1 });
       const box = await theirs.boundingBox();
       expect(box.y + box.height / 2, 'in the upper half of the screen').toBeLessThan(joiner.vp.height / 2);
-      await both(pair, (p) => p.audit.layout({ scope: '.ch-host' }));
+      await both(pair, (p) => p.audit.layout({ scope: '.nt' }));
       await shotBoth(pair, 'challenge');
       await theirs.getByRole('button', { name: 'Decline' }).click();
-      await expect(L(host.page, 'multiplayer.challenge').filter({ hasText: `${joiner.username} declined your challenge.` })).toBeVisible({ timeout: 8000 });
+      expect(await waitNotice(host, /declined/)).toBe(`${joiner.username} declined your challenge.`);
       await expect(theirs).toHaveCount(0);
       await expect(L(host.page, 'multiplayer.challenge').filter({ hasText: 'Waiting for' })).toHaveCount(0);
 
@@ -244,9 +230,9 @@ test.describe('pair A', () => {
     }
   });
 
-  test('[MP-PROP-03] @slow a series asked for after a 1v1 on a game\'s own page: accepted, it moves both to Play online, plays three different games one after another, keeps the standings and ends with a winner', async ({ mp }) => {
+  test('[MP-PROP-03] @slow a series asked for after a 1v1: accepted, it plays three different games one after another, each score out of 100, keeps the standings with only the next game named, and ends with every game and a winner', async ({ mp }) => {
     test.setTimeout(900_000);
-    const pair = await openPair(mp, SW.path);
+    const pair = await openPair(mp, onlineWith(SW));
     const { host, joiner } = pair;
     await startMatch(pair);
     await playBoth(pair, adapterFor(SW.id));
@@ -265,36 +251,235 @@ test.describe('pair A', () => {
       const game = await sameGameHere(pair);
       await both(pair, async (p) => {
         const intro = await readIntro(p.page);
-        expect(intro?.eyebrow, `${p.label}: which game of the series this is`).toBe(`Series, game ${n} of 3`);
+        expect(intro?.eyebrow, `${p.label}: a series`).toBe('Series, 3 games');
+        expect([intro?.label, intro?.game], `${p.label}: which game of it this is`).toEqual([`Game ${n} of 3`, game.name]);
         await startStateLog(p.page);
       });
       expect(played, 'a game that was not in the series yet').not.toContain(game.id);
       played.push(game.id);
-      await playDrawn(pair, game, `game${n}-`);
-      // The game's own result gives way to the standings by itself.
-      // They stay up for a few seconds only: both screens are read at the same moment, once the totals have counted up.
-      const [h, j] = await Promise.all([host, joiner].map(async (p) => {
+      // What the round can pay at most comes with it; a score then counts out of 100 (a duel is even, whatever it pays).
+      const max = host.cap.frames('roundData', { dir: 'in' }).pop()?.seriesMax;
+      const counts = (score) => Math.min(100, Math.round((100 * score) / max));
+      const want = await playDrawn(pair, game, `game${n}-`, counts);
+      const duel = want.host.outcome === 'tie';
+      if (!duel) expect(max, 'the round says what it can pay').toBeGreaterThan(0);
+      // First the game's own result, then by itself the standings. Both stay up for a few seconds only: both screens are read at
+      // the same moment, once the numbers have counted up.
+      const atOnce = (fn) => Promise.all([host, joiner].map(fn));
+      const [rh, rj] = await atOnce(async (p) => { await waitState(p, 'results'); await p.page.waitForTimeout(1100); return readResults(p.page); });
+      const shown = [rh, rj].map((r) => r?.cards.map((c) => Number(c.score)));
+      if (!duel) expect(shown, 'each score out of 100, the same on both screens').toEqual([[counts(want.host.score), counts(want.joiner.score)], [counts(want.joiner.score), counts(want.host.score)]]);
+      else expect(shown[0][0], 'a drawn duel counts the same for both').toBe(shown[0][1]);
+      const [h, j] = await atOnce(async (p) => {
         await expect(p.page.locator('.om-stage--results .sb')).toBeVisible({ timeout: 30_000 });
         await p.page.waitForTimeout(900);
         return p.page.evaluate(() => {
-          const [you, them] = [...document.querySelectorAll('.sb-total .sb-pts')].map((e) => Number(e.innerText));
-          return { you, them, done: document.querySelectorAll('.sb-game .sb-res b').length / 2, next: document.querySelector('.sb-next-name')?.innerText ?? null };
+          const rows = [...document.querySelectorAll('.sb-table .sb-row')].map((r) => ({ you: !!r.querySelector('.om-st-you'), points: Number(r.querySelector('.sb-pts').innerText) }));
+          const t = (sel) => document.querySelector(`.om-stage--results ${sel}`)?.innerText ?? null;
+          return { rows: rows.length, you: rows.find((r) => r.you)?.points, them: rows.find((r) => !r.you)?.points, best: rows[0]?.points, eyebrow: t('.om-eyebrow'), next: t('.sb-next-name'), games: document.querySelectorAll('.sb-games .sb-game').length, title: document.querySelector('.stage-title h1').innerText };
         });
-      }));
-      await Promise.all([host, joiner].map((p) => p.audit.shot(`standings-${n}`)));
-      expect(h.done, 'every game played so far has its result').toBe(n);
+      });
+      await atOnce((p) => p.audit.shot(`standings-${n}`));
+      expect([h.rows, j.rows], 'both players are in the standings').toEqual([2, 2]);
       expect([j.them, j.you], 'both screens show the same totals').toEqual([h.you, h.them]);
-      expect(h.you, 'the host\'s points were added').toBeGreaterThan(points.host);
+      expect([h.best, j.best], 'the leader first').toEqual([Math.max(h.you, h.them), Math.max(h.you, h.them)]);
+      expect([h.you - points.host, h.them - points.joiner], 'the totals grew by what this game counted for').toEqual(shown[0]);
       Object.assign(points, { host: h.you, joiner: h.them });
-      for (const side of [h, j]) expect(Boolean(side.next), 'the next game is named, except after the last').toBe(n < 3);
+      for (const side of [h, j]) {
+        const last = n === 3, left = 3 - n;
+        expect(side.eyebrow && side.eyebrow.toLowerCase(), 'how much is left').toBe(last ? null : `standings, ${left} ${left === 1 ? 'game' : 'games'} left`);
+        expect(Boolean(side.next), 'the next game is named, except after the last').toBe(!last);
+        expect(side.games, 'the games themselves are listed only at the end').toBe(last ? 3 : 0);
+        if (last) expect(side.title).toBe('Series');
+      }
+      if (n < 3) await both(pair, (p) => p.audit.layout({ scope: 'section.stage-col' }));
     }
     expect(points.host).toBeGreaterThan(points.joiner);
     await expect(L(host.page, 'multiplayer.headline')).toHaveText('You win the series!');
     await expect(L(joiner.page, 'multiplayer.headline')).toHaveText('You lost the series');
     await both(pair, (p) => expect(L(p.page, 'multiplayer.playAgain')).toBeVisible());
     await both(pair, openMore);
-    await layout(pair);
+    await layoutBoth(pair);
     await shotBoth(pair, 'series-over');
     await finishBoth(pair);
   });
+
+  test('[MP-MATCH-04] a series against a random player from Play online: Series, 3 games, Easy on both starts one; Back asks "Leave the series?" and Stay keeps it; Leave series ends it for both', async ({ mp }) => {
+    test.setTimeout(240_000);
+    const pair = await openPair(mp, ONLINE);
+    const { host, joiner } = pair;
+    await both(pair, async (p) => {
+      await pick(p, 'Series');
+      await L(p.page, 'multiplayer.onlineLevel').filter({ hasText: 'Easy' }).click();
+      await expect(p.page.locator('.on-series [role="radio"]', { hasText: '3 games' })).toHaveAttribute('aria-checked', 'true');
+      await expect(L(p.page, 'multiplayer.onlineLevel').filter({ hasText: 'Easy' })).toHaveAttribute('aria-checked', 'true');
+      expect((await L(p.page, 'multiplayer.onlinePlay').innerText()).trim()).toBe('Play series');
+      await p.page.waitForTimeout(600);
+      await startStateLog(p.page);
+    });
+    await layoutBoth(pair);
+    await shotBoth(pair, 'series-choice');
+    await startMatch(pair);
+    const game = await sameGameHere(pair);
+    await both(pair, async (p) => {
+      const intro = await readIntro(p.page);
+      expect([intro?.eyebrow, intro?.label, intro?.game], p.label).toEqual(['Series, 3 games', 'Game 1 of 3', game.name]);
+      expect([null, 'Easy'], `${p.label}: on the level that was asked for, or a game without levels`).toContain(intro.level);
+    });
+
+    const before = await playing(host);
+    await host.page.evaluate(() => history.back());
+    await answerLeave(host, 'Leave the series?', 'stay');
+    expect(new URL(host.page.url()).pathname).toBe(ONLINE);
+    expect(await mpState(host.page)).toBe('playing');
+    expect(await playing(host), 'the same question is still there').toBe(before);
+    await layoutBoth(pair);
+    await shotBoth(pair, 'stayed');
+    await leaveBy(host, 'multiplayer.leaveSeries', 'Leave the series?');
+    await waitState(host, 'idle');
+    await waitState(joiner, 'ended', 10_000);
+    await expect(L(joiner.page, 'multiplayer.endedMsg')).toHaveText('Your opponent left the match.');
+    await expect(L(host.page, 'multiplayer.onlineSwitch').filter({ hasText: 'Series' }), 'the choices are what was played').toHaveAttribute('aria-checked', 'true');
+    await finishBoth(pair);
+  });
+});
+
+test('[MP-RES-02] Play 1v1 on the home page opens Play online, already searching; Back leaves a search without a question; during a match Back, a link in the menu and one at the foot of the page ask first: Stay keeps the match, Leave ends it for both and goes there', async ({ mp }) => {
+  test.setTimeout(300_000);
+  const pair = await openPair(mp, ONLINE);
+  const { host, joiner } = pair;
+  const home = async (p) => { await p.audit.goto('/', { waitFor: '#quick-play .pitch-actions button' }); await p.page.waitForTimeout(800); };
+  const press = async (p) => { const b = p.page.locator('#quick-play .pitch-actions button'); await b.scrollIntoViewIfNeeded(); await b.click(); };
+  const on = (p, path) => expect.poll(() => new URL(p.page.url()).pathname, { timeout: 10_000 }).toBe(path);
+  await both(pair, home);
+
+  // A search ends nothing, so Back just goes back.
+  await press(host);
+  await waitState(host, 'searching');
+  await on(host, ONLINE);
+  await expect(L(host.page, 'multiplayer.searching').locator('.sb-next-name')).toHaveText(SW.name);
+  await host.page.waitForTimeout(600);
+  await host.page.evaluate(() => history.back());
+  await on(host, '/');
+  await expect(L(host.page, 'multiplayer.question')).toHaveCount(0);
+  await expect.poll(() => host.cap.frames('cancelFind', { dir: 'out' }).length + host.cap.frames('leaveMatch', { dir: 'out' }).length, { message: 'the search is called off' }).toBeGreaterThan(0);
+  await host.page.waitForTimeout(800);
+
+  await press(host);
+  await waitState(host, 'searching');
+  await press(joiner);
+  pair.type = 'match';
+  await both(pair, (p) => waitState(p, 'playing', 40_000));
+  await expect(L(host.page, 'multiplayer.gameRoot')).toBeVisible();
+  await host.page.waitForTimeout(900);
+  await startStateLog(joiner.page);
+  const round = await playing(host);
+  const stays = async (how) => {
+    expect(new URL(host.page.url()).pathname, `${how}: the page has not moved`).toBe(ONLINE);
+    expect(await mpState(host.page), how).toBe('playing');
+    expect(await playing(host), `${how}: the same question is still there`).toBe(round);
+  };
+
+  // Back: asked twice, so the answer Stay does not use the question up.
+  for (const how of ['Back', 'Back again']) {
+    await host.page.evaluate(() => history.back());
+    await expect(L(host.page, 'multiplayer.question')).toBeVisible({ timeout: 8000 });
+    await host.page.waitForTimeout(400);
+    if (how === 'Back') { await host.audit.layout({ scope: '.swal2-popup' }); await shotBoth(pair, 'question'); }
+    await expect(host.page.locator('.swal2-popup .swal2-html-container')).toHaveText('It ends for both of you, and you get no points for it.');
+    await answerLeave(host, 'Leave the match?', 'stay');
+    await stays(how);
+    await host.page.waitForTimeout(700); // the page's own entry goes back on top once the question has faded
+  }
+  // The site's name in the header (the app's own navigation), then a plain link at the foot of the page.
+  await host.page.locator('header a[href="/"], nav a[href="/"]').first().click();
+  await answerLeave(host, 'Leave the match?', 'stay');
+  await stays('the link home');
+  expect(stateTrail(await readStateLog(joiner.page)), 'the opponent noticed nothing').toBe('playing');
+
+  const foot = host.page.locator('footer a[href="/privacy"]').first();
+  await foot.click();
+  await answerLeave(host, 'Leave the match?', 'stay');
+  await stays('a link at the foot');
+  await foot.click();
+  await answerLeave(host, 'Leave the match?', 'leave');
+  await on(host, '/privacy');
+  await waitState(joiner, 'ended', 10_000);
+  await expect(L(joiner.page, 'multiplayer.endedMsg')).toHaveText('Your opponent left the match.');
+  await layoutBoth(pair);
+  await shotBoth(pair, 'left');
+
+  // "Match ended" is over: Back leaves it without a question. And the match does not come back for the one who left.
+  await joiner.page.evaluate(() => history.back());
+  await on(joiner, '/');
+  await expect(L(joiner.page, 'multiplayer.question')).toHaveCount(0);
+  await host.audit.goto(ONLINE, { waitFor: '.stage-inner .on-setup' });
+  await host.page.waitForTimeout(2000);
+  expect(await mpState(host.page), 'the match that was left does not come back').toBe('idle');
+  await joiner.audit.goto(ONLINE, { waitFor: '.stage-inner .on-setup' });
+
+  // A room: leaving it by Back asks too, in the words of who you are in it. The buttons in the lobby itself do not.
+  const code = await createRoom(host);
+  await joinRoom(joiner, code);
+  await host.page.waitForTimeout(600);
+  await host.page.evaluate(() => history.back());
+  await answerLeave(host, 'Close your room?', 'stay');
+  expect(await lobbyCode(host), 'the same room').toBe(code);
+  await joiner.page.evaluate(() => history.back());
+  await answerLeave(joiner, 'Leave the room?', 'leave');
+  await on(joiner, '/');
+  await expect(L(host.page, 'multiplayer.seats')).toHaveCount(1);
+  await L(host.page, 'multiplayer.closeRoom').click();
+  await waitState(host, 'idle');
+  await expect(L(host.page, 'multiplayer.question')).toHaveCount(0);
+  await joiner.audit.goto(ONLINE, { waitFor: '.stage-inner .on-setup' });
+  await finishBoth(pair);
+});
+
+test('[MP-RESULT-03] a friend request to who you played: one press sends it and the button says so, the message at the top moves nothing on the page and leaves by itself; the other player\'s press makes you friends', async ({ mp, request }) => {
+  test.setTimeout(300_000);
+  const [one, two] = [await tokenFor('testuser1'), await tokenFor('testuser2')];
+  await clearFriendship(request, one.access, two.user.id);
+  try {
+    const pair = await openPair(mp, onlineWith(SW));
+    const { host, joiner } = pair;
+    await startMatch(pair);
+    const { h, j } = await playBoth(pair, adapterFor(SW.id));
+    await checkResults(pair, { host: { outcome: 'win', score: h.expected }, joiner: { outcome: 'loss', score: j.expected } });
+    await expect(L(host.page, 'multiplayer.pointsToast'), 'the points message has gone').toHaveCount(0, { timeout: 8000 });
+    const button = (p) => L(p.page, 'multiplayer.friendRequest');
+    await both(pair, async (p) => {
+      await expect(button(p), 'one button, at the opponent').toHaveCount(1);
+      await expect(button(p)).toHaveAttribute('aria-label', `Send friend request to ${nameOf(pair, p)}`);
+      await expect(button(p)).toHaveAttribute('aria-disabled', 'false');
+    });
+    await layoutBoth(pair);
+    await shotBoth(pair, 'offered');
+
+    const parts = ['.stage-title h1', '.om-headline', '.om-pc:has(.om-friend)', '.om-friend', '.om-result-actions'];
+    const overview = async (who) => (await apiCall(request, who.access, 'GET', 'friends-overview/')).body;
+    const sent = await noticeMovesNothing(host, parts, async () => {
+      await button(host).click();
+      expect(await waitNotice(host, /request/)).toBe(`Friend request sent to ${joiner.username}`);
+      await host.audit.shot('sent');
+    });
+    expect(sent.role, 'read out without interrupting').toBe('status');
+    await expect(button(host)).toHaveAttribute('aria-label', `Friend request sent to ${joiner.username}`);
+    await expect(button(host)).toHaveAttribute('aria-disabled', 'true');
+    await expect(L(host.page, 'multiplayer.notice'), 'it leaves by itself').toHaveCount(0, { timeout: 6000 });
+    expect((await overview(two)).incoming_requests.filter((r) => r.id === one.user.id), 'the request is with the other player').toHaveLength(1);
+
+    const accepted = await noticeMovesNothing(joiner, parts, async () => {
+      await button(joiner).click();
+      expect(await waitNotice(joiner, /friends now/)).toBe(`You and ${host.username} are friends now`);
+    });
+    expect(accepted.text).toBe(`You and ${host.username} are friends now`);
+    await expect(button(joiner)).toHaveAttribute('aria-label', `You and ${host.username} are friends`);
+    expect((await overview(two)).incoming_requests.filter((r) => r.id === one.user.id), 'nothing is waiting any more').toHaveLength(0);
+    await layoutBoth(pair);
+    await shotBoth(pair, 'friends');
+    await finishBoth(pair);
+  } finally {
+    await clearFriendship(request, one.access, two.user.id);
+  }
 });
