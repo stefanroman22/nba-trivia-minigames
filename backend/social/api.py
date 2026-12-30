@@ -9,7 +9,7 @@
     PUT    variants/<id>/metrics/    the totals of one day, typed in by hand
     POST   variants/<id>/schedule/   hands a planned post to the posting service, which puts it online at its time
     POST   variants/<id>/take-back/  takes it back, so it can be changed
-    POST   sync/                     reads from the posting service what went online and how it does
+    POST   sync/                     reads from the posting service its posts (also those made there) and how they do
     GET    stats/                    totals, per platform, per day and per post
 
 Everything here REQUIRES is_staff (IsAdminUser): drafts are private. Only schedule/ leads to a post online
@@ -30,7 +30,7 @@ from rest_framework.parsers import BaseParser
 from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 
-from social import buffer, media, scheduling
+from social import buffer, media, reading, scheduling
 from social.models import SocialMetric, SocialPost, SocialVariant
 from social.text_rules import LINKEDIN_ALONE, PLATFORMS, RULES, TIMES, TITLE_AIM, TITLE_LIMIT, check
 
@@ -120,6 +120,12 @@ def _write_words(variant, data):
 # ---------------------------------------------------------------------------
 #  What the panel gets
 # ---------------------------------------------------------------------------
+def _metric_json(m):
+    """A count the platform does not give is null, never 0."""
+    return {"day": m.day.isoformat(), **{f: None if f in m.missing else getattr(m, f) for f in METRICS},
+            "reach": m.extra.get("reach"), "watch_s": m.extra.get("watch_s")}
+
+
 def _variant_json(v):
     errors, notes = check(v.platform, {"text": v.text, "title": v.title, "hashtags": v.hashtags,
                                        "alone": v.post.kind == SocialPost.TEXT})
@@ -128,7 +134,9 @@ def _variant_json(v):
         "id": v.id, "platform": v.platform, "title": v.title, "text": v.text, "hashtags": v.hashtags,
         "status": v.status, "planned_at": _iso(v.planned_at), "posted_at": _iso(v.posted_at),
         "url": v.url, "error": v.error, "errors": errors, "notes": notes,
-        "metrics": {"day": latest[-1].day.isoformat(), **{f: getattr(latest[-1], f) for f in METRICS}} if latest else None,
+        # Buffer has this post: it posts it or posted it, or holds a draft of it that only Buffer can change.
+        "in_buffer": bool(v.external_id),
+        "metrics": _metric_json(latest[-1]) if latest else None,
     }
 
 
@@ -136,14 +144,16 @@ def _post_json(post, urls):
     variants = sorted(post.variants.all(), key=lambda v: PLATFORMS.index(v.platform))
     return {
         "id": post.id, "title": post.title, "kind": post.kind, "duration_s": post.duration_s,
-        "created_at": _iso(post.created_at), "has_media": bool(post.media_key),
-        "media_url": urls.get(post.media_key), "poster_url": urls.get(post.poster_key),
+        "created_at": _iso(post.created_at), "has_media": bool(post.media_key or post.source_url),
+        # A file added here goes before the one Buffer has.
+        "media_url": urls.get(post.media_key) if post.media_key else post.source_url or None,
+        "poster_url": urls.get(post.poster_key) if post.media_key or post.poster_key else post.source_poster or None,
         "variants": [_variant_json(v) for v in variants],
     }
 
 
 def _posts():
-    return SocialPost.objects.prefetch_related("variants__metrics", "variants__post")
+    return SocialPost.objects.filter(hidden=False).prefetch_related("variants__metrics", "variants__post")
 
 
 def _one(request, pk):
@@ -178,7 +188,8 @@ def _service():
 
 
 def _find(model, pk):
-    row = model.objects.filter(pk=pk).first()
+    shown = {"hidden": False} if model is SocialPost else {"post__hidden": False}
+    row = model.objects.filter(pk=pk, **shown).first()
     if row is None:
         raise Invalid("This post no longer exists.")
     return row
@@ -241,7 +252,13 @@ def post_detail(request, pk):
     if request.method == "DELETE":
         if post.variants.filter(status__in=LOCKED).exists():
             raise Invalid("Part of this post is already posted or scheduled, so it stays in the list.")
-        post.delete()
+        if post.variants.filter(status=SocialVariant.DRAFT).exclude(external_id="").exists():
+            raise Invalid("Buffer has a draft of this post. Delete it in Buffer first.")
+        if any(v.external_id or v.past_ids for v in post.variants.all()):
+            post.hidden = True
+            post.save(update_fields=["hidden", "updated_at"])
+        else:
+            post.delete()
         return Response(status=204)
     data = _body(request)
     if "title" in data:
@@ -313,7 +330,7 @@ def local_upload(request, key):
 def variant_detail(request, pk):
     data = _body(request)
     with transaction.atomic():
-        variant = SocialVariant.objects.select_for_update().filter(pk=pk).first()
+        variant = SocialVariant.objects.select_for_update().filter(pk=pk, post__hidden=False).first()
         if variant is None:
             raise Invalid("This post no longer exists.")
         words = {"text", "title", "hashtags"} & set(data)
@@ -322,6 +339,10 @@ def variant_detail(request, pk):
             raise Invalid("This post is already with the posting service. Take it back first.")
         if variant.status == SocialVariant.POSTED and target == SocialVariant.POSTED and (words or "planned_at" in data):
             raise Invalid("This post is already online: change it in the app itself.")
+        if variant.status == SocialVariant.DRAFT and variant.external_id:
+            raise Invalid("Buffer has a draft of this post. Change it or give it a time in Buffer.")
+        if variant.status == SocialVariant.POSTED and variant.external_id and target != SocialVariant.POSTED:
+            raise Invalid("Buffer put this post online, so it stays posted.")
         if "status" in data and target not in MANUAL_STATUSES:
             raise Invalid("Unknown status.")
         _write_words(variant, data)
@@ -347,7 +368,7 @@ def variant_detail(request, pk):
         else:
             variant.posted_at = None
         if target != variant.status:
-            variant.external_id = ""  # by hand from here on: the service's numbers are of another state
+            variant.forget_service()  # by hand from here on: the service's numbers are of another state
         variant.status = target
         if "status" in data:
             variant.error = ""
@@ -378,7 +399,7 @@ def variant_take_back(request, pk):
 @permission_classes([IsAdminUser])
 @_guard
 def sync(request):
-    return Response({"changed": scheduling.sync()})
+    return Response({"changed": reading.sync()})
 
 
 @api_view(["PUT"])
@@ -389,6 +410,8 @@ def variant_metrics(request, pk):
     data = _body(request)
     if variant.status != SocialVariant.POSTED:
         raise Invalid("Numbers can only be added to a post that is online.")
+    if variant.external_id:
+        raise Invalid("Buffer reads the numbers of this post.")
     try:
         day = datetime.date.fromisoformat(data["day"]) if data.get("day") else _today()
     except (TypeError, ValueError):
@@ -402,7 +425,7 @@ def variant_metrics(request, pk):
             raise Invalid(f"{field.capitalize()} must be a whole number.")
         values[field] = value
     SocialMetric.objects.update_or_create(
-        variant=variant, day=day, defaults={**values, "source": "manual", "updated_at": timezone.now()})
+        variant=variant, day=day, defaults={**values, "source": "manual", "missing": [], "extra": {}, "updated_at": timezone.now()})
     return Response({"post": _one(request, variant.post_id)})
 
 
@@ -445,19 +468,20 @@ def stats(request):
         posted_in_period += in_period
         group = by_platform.setdefault(v.platform, {"platform": v.platform, "posts": 0, **_zero()})
         group["posts"] += in_period
-        own, before = _zero(), _zero()
+        own, before, missing = _zero(), _zero(), []
         for m in v.metrics.all():
             now = {f: getattr(m, f) for f in METRICS}
             if start is None or m.day >= start:
                 grown = {f: now[f] - before[f] for f in METRICS}
                 _add(own, grown)
                 _add(by_day.setdefault(m.day, _zero()), grown)
-            before = now
+            before, missing = now, m.missing
             last_update = max(last_update or m.updated_at, m.updated_at)
         _add(totals, own)
         _add(group, own)
         rows.append({"post_id": v.post_id, "variant_id": v.id, "title": v.post.title, "platform": v.platform,
-                     "posted_at": _iso(v.posted_at), "url": v.url, "measured": bool(v.metrics.all()), **own})
+                     "posted_at": _iso(v.posted_at), "url": v.url, "measured": bool(v.metrics.all()), "in_buffer": bool(v.external_id),
+                     **{f: None if f in missing else n for f, n in own.items()}})
 
     first = start or min(by_day, default=today)
     days = [{"day": (first + datetime.timedelta(days=i)).isoformat(),
@@ -465,5 +489,5 @@ def stats(request):
     return Response({
         "period": period, "platform": platform, "posts": posted_in_period, "totals": totals, "days": days,
         "platforms": sorted(by_platform.values(), key=lambda g: PLATFORMS.index(g["platform"])),
-        "rows": sorted(rows, key=lambda r: (-r["views"], r["title"], r["platform"])), "updated_at": _iso(last_update),
+        "rows": sorted(rows, key=lambda r: (-(r["views"] or 0), r["title"], r["platform"])), "updated_at": _iso(last_update),
     })

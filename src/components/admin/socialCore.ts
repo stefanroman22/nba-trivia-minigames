@@ -1,8 +1,10 @@
 /**
  * The Social tab's rules without React or network: New York times (the players are in the US; owner, 2026-12-29)
- * and the text as it is copied.
+ * the text as it is copied, and what stands where: posted, scheduled, or waiting for the owner.
  * Pure on purpose, so `npm run test:social-core` can check the clock changes.
  */
+import type { Account, Mark, Platform, SocialPost, Variant } from "./socialApi";
+
 export const ZONE = "America/New_York";
 /** Where the owner lives: shown beside a chosen time, never typed. */
 const HOME_ZONE = "Europe/Amsterdam";
@@ -74,6 +76,12 @@ export function fmtHome(moment: string, now = Date.now()): string {
   return `${fmtDay(w.day, toWall(now, HOME).day)}, ${w.time} in Amsterdam`;
 }
 
+/** Both clocks in one: "Wed 30 Dec, 16:00 (22:00 in Amsterdam)", with the day there when it is another one. */
+export function fmtBoth(moment: string, now = Date.now()): string {
+  const home = toWall(moment, HOME);
+  return `${fmtMoment(moment, now)} (${home.day === toWall(moment).day ? `${home.time} in Amsterdam` : fmtHome(moment, now)})`;
+}
+
 /** The next moments a platform's rules suggest, soonest first. */
 export function suggestTimes(times: { days: number[]; time: string }[], now: number, count = 3): Wall[] {
   const today = toWall(now).day;
@@ -114,4 +122,85 @@ export function parseCount(raw: string): number | null {
   const plain = raw.trim().replace(/[.,\s](?=\d{3}(\D|$))/g, "");
   if (!plain) return 0;
   return /^\d{1,10}$/.test(plain) ? Number(plain) : null;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Where a post stands                                                */
+/* ------------------------------------------------------------------ */
+/** A draft that lives in Buffer: only Buffer can change it or give it a time. */
+export const isBufferDraft = (v: Variant) => v.status === "draft" && v.in_buffer;
+/** What the panel shows for a platform: a planned post whose time has passed is "late". */
+export const markOf = (v: Variant, now: number): Mark =>
+  v.status === "planned" && v.planned_at && Date.parse(v.planned_at) <= now ? "late" : isBufferDraft(v) ? "buffer" : v.status;
+
+/** Can Buffer post this kind of post on this platform? The same rules as backend/social/scheduling.py. */
+export const suits = (post: SocialPost, platform: Platform) =>
+  post.kind === "video" || (post.kind === "image" ? platform !== "shorts" : !["tiktok", "instagram", "shorts"].includes(platform));
+const byBuffer = (post: SocialPost, platform: Platform, connected: Account[]) =>
+  suits(post, platform) && connected.some((c) => c.platform === platform && c.ok);
+
+/** Why a platform waits for the owner:
+ *  failed: it did not go online. reconnect: scheduled, but Buffer lost the account. late: the owner's own plan has passed.
+ *  now: elsewhere it is online and here the owner posts it. buffer: a draft in Buffer without a time.
+ *  unplanned: Buffer can post it, but it has no time while the others do. soon: the owner posts it when the others go online. */
+export type NeedKind = "failed" | "reconnect" | "late" | "now" | "buffer" | "unplanned" | "soon";
+export type Need = {
+  kind: NeedKind;
+  post: SocialPost;
+  variant: Variant;
+  /** The moment it is about: its own time, or when the first of the others goes online. */
+  at: string | null;
+  /** Where the post is online already. */
+  online: Platform[];
+};
+const NEED_ORDER: NeedKind[] = ["failed", "reconnect", "late", "now", "buffer", "unplanned", "soon"];
+
+/** Everything that waits for the owner, the most pressing first. */
+export function needsOf(posts: SocialPost[], connected: Account[], now: number): Need[] {
+  const lost = new Set(connected.filter((c) => !c.ok).map((c) => c.platform));
+  const needs = posts.flatMap((post) => {
+    const online = post.variants.filter((v) => v.status === "posted").map((v) => v.platform);
+    const coming = post.variants.filter((v) => v.status === "scheduled" && v.planned_at).map((v) => v.planned_at as string)
+      .sort((a, b) => Date.parse(a) - Date.parse(b));
+    return post.variants.flatMap((variant): Need[] => {
+      const need = (kind: NeedKind, at = variant.planned_at): Need[] => [{ kind, post, variant, at, online }];
+      if (variant.status === "failed") return need("failed");
+      if (variant.status === "scheduled") return lost.has(variant.platform) ? need("reconnect") : [];
+      if (variant.status === "planned") return markOf(variant, now) === "late" ? need("late") : [];
+      if (variant.status !== "draft") return [];
+      if (variant.in_buffer) return need("buffer", null);
+      if (!variant.text.trim() || !(online.length || coming.length)) return [];
+      if (byBuffer(post, variant.platform, connected)) return need("unplanned", coming[0] ?? null);
+      return online.length ? need("now", null) : need("soon", coming[0]);
+    });
+  });
+  const time = (n: Need) => (n.at ? Date.parse(n.at) : 0);
+  return needs.sort((a, b) => NEED_ORDER.indexOf(a.kind) - NEED_ORDER.indexOf(b.kind) || time(a) - time(b));
+}
+
+/** One line of a post's card: a state in words and the platforms it is true for. No platforms: true for all of them. */
+export type StateLine = { mark: Mark; text: string; platforms: Platform[] };
+
+export function stateLines(post: SocialPost, connected: Account[], now: number): StateLine[] {
+  const lines = post.variants.filter((v) => v.status !== "skipped").map((v) => {
+    const mark = markOf(v, now);
+    const mine = !byBuffer(post, v.platform, connected);
+    const when = v.planned_at ? ` ${fmtBoth(v.planned_at, now)}` : "";
+    const [rank, text]: [number, string] = mark === "failed" ? [0, "Failed"]
+      : mark === "late" ? [1, "Not posted yet"]
+        : mark === "scheduled" ? [2, `Scheduled${when}`]
+          : mark === "planned" ? [3, `${mine ? "You post" : "Planned"}${when}`]
+            : mark === "buffer" ? [4, "Draft in Buffer"]
+              : mark === "posted" ? [5, "Posted"]
+                : mine && v.text.trim() ? [6, "You post"] : [7, "Not planned"];
+    return { mark, text, platform: v.platform, rank, at: rank === 2 || rank === 3 ? Date.parse(v.planned_at ?? "") || 0 : 0 };
+  }).sort((a, b) => a.rank - b.rank || a.at - b.at);
+  const out: StateLine[] = [];
+  for (const { mark, text, platform } of lines) {
+    const same = out.find((l) => l.text === text);
+    if (same) same.platforms.push(platform);
+    else out.push({ mark, text, platforms: [platform] });
+  }
+  if (out.length === 0) return [{ mark: "skipped", text: "Skipped", platforms: [] }];
+  return out.length === 1 && out[0].text === "Not planned" ? [{ ...out[0], platforms: [] }] : out;
 }

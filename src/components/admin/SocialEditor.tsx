@@ -7,16 +7,16 @@ import AutoHeight from "../motion/AutoHeight";
 import SegmentedTabs from "../motion/SegmentedTabs";
 import SwapText from "../motion/SwapText";
 import { useReducedMotionSafe } from "../../hooks/useReducedMotionSafe";
-import { hasUnsaved, wordsOf, type SocialDraft, type Words } from "../../hooks/useSocialDrafts";
+import { hasUnsaved, wordsOf, wordsPatch, type SocialDraft, type Words } from "../../hooks/useSocialDrafts";
 import { fadeIn, reducedFade } from "../../motion/variants";
-import { Dialog, ErrorLine, MarkIcon, PlatformIcon, Reveal } from "./SocialBits";
+import { Dialog, ErrorLine, MarkIcon, OpenBuffer, PlatformIcon, Reveal } from "./SocialBits";
 import { BackButton, FilePick, KindGlyph, KindLine } from "./SocialPosts";
 import type { UploadState } from "./SocialTab";
 import {
-  ACCEPT, MARK_LABEL, METRICS, PLATFORM_LABEL, deletePost, fileProblem, handingOver, markOf, messageOf, scheduleVariant, takeBackVariant,
+  ACCEPT, MARK_LABEL, METRICS, METRIC_LABEL, PLATFORM_LABEL, deletePost, fileProblem, handingOver, messageOf, scheduleVariant, takeBackVariant,
   updatePost, updateVariant, type Account, type Platform, type PlatformRule, type SocialData, type SocialPost, type Variant, type VariantPatch,
 } from "./socialApi";
-import { composeText, countChars, fmtDay, fmtHome, fmtMoment, fromWall, parseTags, suggestTimes, toWall, type Wall } from "./socialCore";
+import { composeText, countChars, fmtBoth, fmtDay, fmtHome, fmtMoment, fromWall, isBufferDraft, markOf, parseTags, suggestTimes, suits, toWall, type Wall } from "./socialCore";
 
 const sentence = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 const fmt = (n: number) => n.toLocaleString("en-US");
@@ -81,16 +81,18 @@ function Media({ post, upload, canUpload, scheduled, onFile, onExpired }: {
           </span>
         </div>
       )}
-      <FilePick
-        quiet={post.has_media}
-        label={upload?.busy ? upload.label : post.has_media ? `Replace ${what}` : `Add the ${what}`}
-        accept={ACCEPT[post.kind]}
-        name="media"
-        disabled={!canUpload || scheduled || !!upload?.busy}
-        onFile={pick}
-      />
+      {(canUpload || !post.has_media) && (
+        <FilePick
+          quiet={post.has_media}
+          label={upload?.busy ? upload.label : post.has_media ? `Replace ${what}` : `Add the ${what}`}
+          accept={ACCEPT[post.kind]}
+          name="media"
+          disabled={!canUpload || scheduled || !!upload?.busy}
+          onFile={pick}
+        />
+      )}
       <ErrorLine text={problem ?? (upload?.error ? `The ${what} was not added. ${upload.error}` : null)} />
-      <Reveal show={scheduled}><p className="so-help">To replace it, take back what is scheduled first.</p></Reveal>
+      <Reveal show={scheduled && canUpload}><p className="so-help">To replace it, take back what is scheduled first.</p></Reveal>
       <Reveal show={!!upload?.note}><p className="so-help">{upload?.note}</p></Reveal>
     </div>
   );
@@ -179,18 +181,33 @@ function Preview({ platform, words }: { platform: Platform; words: Words }) {
   );
 }
 
+/** How it does on its platform: only the numbers that platform gives. */
+function Figures({ v, today }: { v: Variant; today: string }) {
+  const m = v.metrics;
+  const figures = !m ? [] : ([
+    ...METRICS.map((k) => [METRIC_LABEL[k], m[k]] as const), ["Reach", m.reach] as const, ["Average watch time", m.watch_s] as const,
+  ]).flatMap(([label, n]) => (n === null || n === undefined ? [] : [{ label, value: label === "Average watch time" ? `${n} s` : fmt(n) }]));
+  if (!m || figures.length === 0)
+    return <p className="so-help">{v.in_buffer ? "Numbers come within a day after posting." : "No numbers yet. Add them under Statistics."}</p>;
+  return (
+    <div className="so-field">
+      <span className="so-label">Numbers of {fmtDay(m.day, today)}</span>
+      <dl className="so-figures">
+        {figures.map((f) => <div key={f.label}><dt>{f.label}</dt><dd className="tnum">{f.value}</dd></div>)}
+      </dl>
+    </div>
+  );
+}
+
 function stateLine(v: Variant, now: number): string {
   if (v.status === "posted" && v.posted_at) return `Posted ${fmtMoment(v.posted_at, now)}`;
   if (v.status === "failed") return v.error ? `Failed. ${sentence(v.error)}` : "Failed";
-  if (!v.planned_at || v.status === "draft" || v.status === "skipped") return MARK_LABEL[v.status];
-  const when = fmtMoment(v.planned_at, now);
+  if (!v.planned_at || v.status === "draft" || v.status === "skipped") return MARK_LABEL[markOf(v, now)];
+  const when = fmtBoth(v.planned_at, now);
   if (v.status === "scheduled") return `Scheduled for ${when}`;
   return markOf(v, now) === "late" ? `Not posted yet. It was planned for ${when}` : `Planned for ${when}`;
 }
 
-/** Can Buffer post this kind of post on this platform? The same rules as backend/social/scheduling.py. */
-const suits = (post: SocialPost, platform: Platform) =>
-  post.kind === "video" || (post.kind === "image" ? platform !== "shorts" : !["tiktok", "instagram", "shorts"].includes(platform));
 const LEAD_MS = 5 * 60_000;
 /** While Buffer reads a video: how often to ask, and when to stop. */
 const ASK_MS = 5000;
@@ -198,8 +215,6 @@ const ASK_LONGEST_MS = 3 * 60_000;
 const LOST = "Buffer lost the connection with this account. Connect it again in Buffer.";
 
 type Action = "schedule" | "takeBack" | "save" | "plan" | "unplan" | "skip" | "unskip" | "posted" | "unpost" | "link";
-/** Fields with the server's name for them, so what was sent can be dropped from the draft. */
-const wordsPatch = (w: Words): VariantPatch => ({ text: w.text, title: w.title, hashtags: parseTags(w.tags) });
 
 /* ------------------------------------------------------------------ */
 /*  One platform                                                       */
@@ -242,7 +257,9 @@ function PlatformPane({ post, v, rule, account, now, draft, onDraft, onSettled, 
     return () => window.clearTimeout(t);
   }, [done]);
 
-  const editable = v.status === "draft" || v.status === "planned" || v.status === "failed";
+  const inBuffer = isBufferDraft(v);
+  const lost = !!account && !account.ok;
+  const editable = (v.status === "draft" && !inBuffer) || v.status === "planned" || v.status === "failed";
   const words = wordsOf(v, editable ? draft : undefined);
   const dirty = hasUnsaved(v, draft);
   const byBuffer = !!account?.ok && suits(post, v.platform);
@@ -465,8 +482,15 @@ function PlatformPane({ post, v, rule, account, now, draft, onDraft, onSettled, 
           {copyButton}
           {v.url && <a className="btn btn-ghost btn-md so-open" href={v.url} target="_blank" rel="noopener noreferrer">Open on {name}</a>}
         </div>
-        <div className="so-quiets">{quiet("unpost", "Not posted after all", () => void run("unpost", { status: "draft" }))}</div>
+        {!v.in_buffer && <div className="so-quiets">{quiet("unpost", "Not posted after all", () => void run("unpost", { status: "draft" }))}</div>}
       </form>
+    );
+  } else if (inBuffer) {
+    actions = (
+      <div className="so-actions">
+        <OpenBuffer className="btn btn-primary btn-md so-open" />
+        {copyButton}
+      </div>
     );
   } else if (v.status === "skipped") {
     actions = (
@@ -479,6 +503,7 @@ function PlatformPane({ post, v, rule, account, now, draft, onDraft, onSettled, 
   } else {
     actions = (
       <div className="so-actions">
+        {lost && <OpenBuffer className="btn btn-primary btn-md so-open" />}
         <Button variant="secondary" onClick={() => void takeBack()} softDisabled={!!busy}>
           <SwapText reserveWidth={["Take back", "Taking back…"]}>{busy === "takeBack" ? "Taking back…" : "Take back"}</SwapText>
         </Button>
@@ -491,10 +516,11 @@ function PlatformPane({ post, v, rule, account, now, draft, onDraft, onSettled, 
   let bufferLine: string | null = null;
   if (v.status === "scheduled") {
     const passed = !!v.planned_at && Date.parse(v.planned_at) <= now;
-    bufferLine = account && !account.ok ? `${LOST} To change this post, take it back first.`
+    bufferLine = lost ? `${LOST} To change this post, take it back first.`
       : passed ? "Its time has passed. Reload this page in a few minutes to see if it is online."
         : "Buffer posts this at that time. To change it, take it back first.";
-  } else if (editable && account && !account.ok) bufferLine = LOST;
+  } else if (inBuffer) bufferLine = "This is a draft in Buffer. Change it or give it a time there.";
+  else if (editable && lost) bufferLine = LOST;
   else if (editable && byBuffer && !canSchedule) bufferLine = `Add the ${post.kind} first, then Buffer can post this.`;
   else if (shown === "planned" && canSchedule) bufferLine = "Buffer does not have this post yet. Press Schedule, or post it yourself.";
 
@@ -542,6 +568,8 @@ function PlatformPane({ post, v, rule, account, now, draft, onDraft, onSettled, 
           </SwapText>
         </span>
       </h3>
+
+      {v.status === "posted" && <Figures v={v} today={today} />}
 
       <div className={`so-write${editable ? "" : " is-read"}`}>
         {editable && (
@@ -612,13 +640,6 @@ function PlatformPane({ post, v, rule, account, now, draft, onDraft, onSettled, 
         <div className="so-side">
           <span className="so-label">Preview</span>
           <Preview platform={v.platform} words={words} />
-          {v.status === "posted" && (
-            <p className="so-help">
-              {v.metrics
-                ? `${METRICS.map((m) => `${fmt(v.metrics?.[m] ?? 0)} ${m}`).join(", ")} (${fmtDay(v.metrics.day, today)})`
-                : account?.ok ? "No numbers yet. If Buffer posted this, it adds them after a day." : "No numbers yet. Add them under Statistics."}
-            </p>
-          )}
         </div>
       </div>
 
@@ -626,7 +647,7 @@ function PlatformPane({ post, v, rule, account, now, draft, onDraft, onSettled, 
         <AutoHeight>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
-              key={asking ? "ask" : `${shown}-${canSchedule}`}
+              key={asking ? "ask" : `${shown}-${canSchedule}-${inBuffer}`}
               className="so-act"
               variants={reduce ? reducedFade : fadeIn}
               initial="hidden"
@@ -676,8 +697,8 @@ export default function SocialEditor({
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const v = post.variants.find((x) => x.platform === platform) ?? post.variants[0];
-  // The server keeps a post that is partly online, so its numbers stay.
-  const canDelete = !post.variants.some((x) => x.status === "posted" || x.status === "scheduled");
+  // The server keeps a post that is partly online, so its numbers stay. A draft in Buffer is deleted there first.
+  const canDelete = !post.variants.some((x) => x.status === "posted" || x.status === "scheduled" || isBufferDraft(x));
 
   const remove = async () => {
     if (deleting) return;

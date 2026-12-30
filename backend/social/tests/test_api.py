@@ -80,7 +80,7 @@ class SocialApiTests(Base):
         self.assertEqual(self.patch(vid, {"status": "planned", "planned_at": self.soon(days=-1)}).status_code, 400)
         res = self.patch(vid, {"status": "planned", "planned_at": self.soon()})
         self.assertEqual(self.variant(res.data["post"])["status"], "planned")
-        self.assertIn("Fix the text", self.patch(vid, {"text": "x" * 101}).data["error"])
+        self.assertIn("Fix the text", self.patch(vid, {"text": "x" * 151}).data["error"])
         empty = self.variant(post, "x")["id"]
         self.assertIn("no text", self.patch(empty, {"status": "planned", "planned_at": self.soon()}).data["error"])
 
