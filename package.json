@@ -37,6 +37,7 @@
     "test:social-core": "node --experimental-strip-types scripts/test-social-core.mjs",
     "test:guest-streak": "node --experimental-strip-types scripts/test-guest-streak.mjs",
     "test:in-app-browser": "node --experimental-strip-types scripts/test-in-app-browser.mjs",
+    "test:kept-round": "node --experimental-strip-types scripts/test-kept-round.mjs",
     "test:solo-series": "node --experimental-strip-types scripts/test-solo-series.mjs",
     "test:daily-countdown": "node --experimental-strip-types scripts/test-daily-countdown.mjs",
     "test:online-wire": "node --experimental-strip-types scripts/test-online-wire.mjs",

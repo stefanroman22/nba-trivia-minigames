@@ -25,7 +25,7 @@ import { apiFetch, getAccessToken } from '../utils/Api';
 import { addGuestPoints } from '../utils/guestPoints';
 import { recordGuestStreak } from '../utils/guestStreak';
 import { setSoloRunSaver } from '../utils/soloRun';
-import { flushSeenToServer, markPeekedSeen, syncSeenFromServer } from '../utils/seen';
+import { flushSeenToServer, markPeekedSeen, markSeen, syncSeenFromServer } from '../utils/seen';
 import { BACKEND_ORIGIN } from '../configurations/backend';
 import SwapText from './motion/SwapText';
 import LevelTag from './LevelTag';
@@ -40,6 +40,7 @@ import { useDifficulty } from '../hooks/useDifficulty';
 import { levelPoints, SERIES_ROUNDS } from '../utils/gameScoring';
 import { readFriendRound, type FriendRound } from '../utils/friendRound';
 import { DAILY_COPY, confirmLeaveDailyRun, dailyQid, fetchDailyStatus, formatDailyCountdown, isDailyLockGame, resumeDailyPlay, setDailyRunInProgress, type DailyLockGame, type DailyStatus } from '../utils/wordleDaily';
+import { keepRound, loadRound, type KeptRound } from '../utils/keptRound';
 import { beforeDailyReset, findDailyBoard, loadDailyBoard, saveDailyBoard, type DailyBoard } from '../utils/dailyResume';
 import { NEXT_GAME_ID, clearStart, requestSeries, requestStart, seriesRequested, startRequested, type SeriesAsk } from '../utils/nextGame';
 import { keepBest, planSeries, recordGame, seriesDone, seriesTotal, swapNext, type SoloSeries } from '../utils/soloSeries';
@@ -103,7 +104,8 @@ interface GameAreaProps {
   /** The level for someone who never picked one for this game (Medium when left out). */
   defaultDifficulty?: Difficulty;
   /** Deal the first run on mount, with no press, no scroll and no focus. Until its first pick the run counts as
-   *  not started: nothing is locked, no question is used up and nothing is timed. Never pass it for a daily game. */
+   *  not started: nothing is locked, no question is used up and nothing is timed. Never pass it for a daily game.
+   *  An unfinished round of this session comes back instead of a new deal (utils/keptRound.ts). */
   dealOnMount?: boolean;
 }
 
@@ -115,6 +117,8 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
   const [draw, setDraw] = useState<RandomDraw | null>(null);
   const gameId = random ? draw?.game.id : pageId;
   const dealFirst = dealOnMount && !isDailyLockGame(gameId);
+  // The home page's Series Winner is kept until it is finished: leaving never ends it.
+  const keeps = embedded && pageId === "series-winner";
   // Opened by a daily game's Next, or by Random game or Play series after a game (utils/nextGame.ts): Play is pressed already.
   const [firstSeries] = useState(() => (random ? seriesRequested() : null));
   const [startFirst] = useState(() => firstSeries !== null || (!embedded && startRequested(pageId)));
@@ -205,6 +209,16 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
   // The points this run has earned so far, told by its board (onScore): saved when the player leaves halfway (settleRun).
   const runScoreRef = useRef(0);
   const noteScore = useCallback((points: number) => { runScoreRef.current = points; }, []);
+  // The kept round being played (home page), and the points of this run that are saved already: a resumed run
+  // saves only what it earns on top.
+  const keptRef = useRef<KeptRound | null>(null);
+  const [runPicks, setRunPicks] = useState<string[]>([]);
+  const paidRef = useRef(0);
+  const keep = (change: Partial<KeptRound>) => {
+    if (!game || !keptRef.current) return;
+    keptRef.current = { ...keptRef.current, ...change };
+    keepRound(game.id, keptRef.current);
+  };
   // Bumped on every new run (Play / game switch) and read back when the
   // background log-session call lands, so a slow response from a previous run
   // can't surface an error alert over a run that's already been restarted.
@@ -357,6 +371,8 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
     setReview(undefined);
     awardedRef.current = false;
     runScoreRef.current = 0;
+    paidRef.current = 0;
+    keptRef.current = null;
     runIdRef.current += 1;
     const runId = runIdRef.current;
     startingRef.current = runId;
@@ -377,10 +393,12 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
       ? loadDailyBoard(game.id, resumeBoard.day)
       : null;
     setResumeBoard(null);
+    // The unfinished round to go on with: on arrival the last one played, on Play the one on the chosen level.
+    const kept = keeps ? loadRound(game.id, dealt ? undefined : difficulty) : null;
     // The data loads during the hold: the account's seen set first (signed in, waited on for at most
     // 1.5 s), then the game's data.
-    const hold = new Promise((resolve) => setTimeout(resolve, LOADING_HOLD_MS));
-    const seen = syncSeenFromServer(game.id);
+    const hold = new Promise((resolve) => setTimeout(resolve, kept && dealt ? 0 : LOADING_HOLD_MS));
+    const seen = kept ? Promise.resolve() : syncSeenFromServer(game.id);
     try {
       // The board's code chunk comes first, for every game (usually already in from the idle preload):
       // the data request can spend something (a daily game's play is recorded by it), so it is sent only
@@ -388,7 +406,8 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
       // notice and claims nothing; pressing Play again tries the chunk again.
       const chunkIn = await preloadGameRenderer(game.id);
       const dailyGame = isDailyLockGame(game.id) ? game.id : null;
-      const load = async () => {
+      const load = async (): ReturnType<Game["fetchData"]> => {
+        if (kept) return { success: true, data: kept.data as GameData[], difficulty: kept.level as Difficulty };
         if (resume) return resumeDailyPlay(resume);
         if (friend) return game.fetchData({ ids: friend.ids });
         const claimed = await (game.difficulties ? game.fetchData({ difficulty: drawn?.level ?? difficulty, peek: dealt }) : game.fetchData());
@@ -423,6 +442,13 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
         runDifficultyRef.current = game.difficulties ? level : undefined;
         setRunPays(levelPoints(game, level) ?? { each: game.pointsPerCorrect, max: game.maxPoints });
         setRunGuesses(resume?.guesses ?? []);
+        setRunPicks(kept?.picks ?? []);
+        if (keeps) {
+          keptRef.current = kept ?? { level, data: result.data ?? [], picks: [], paid: 0 };
+          paidRef.current = keptRef.current.paid;
+          keep({});
+          if (kept && !dealt) markKeptSeen();
+        }
       } else if (drawn && result.locked) {
         // A daily played today after all (in another tab): draw again.
         startingRef.current = 0;
@@ -483,9 +509,15 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
   };
   const handleStart = () => (random ? startRandom() : void startRun(false));
 
+  // A kept round dealt before a reload: what it peeked is forgotten, so its questions are marked by their ids.
+  const markKeptSeen = () => {
+    if (game && keptRef.current) markSeen(game.id, (keptRef.current.data as { match_id: string }[]).map((s) => s.match_id));
+  };
+
   // Its first pick makes it a run like any other: its questions count as shown and its time starts now.
   const touchRun = () => {
     if (game) markPeekedSeen(game.id);
+    markKeptSeen();
     playStartRef.current = Date.now();
     setUntouched(false);
   };
@@ -587,10 +619,15 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
   //
   // This runs in the background: the result screen never waits on it, so a
   // slow or failed request can't delay or break the reveal.
-  const awardPoints = async (finalScore: number) => {
+  // `over` false: a kept round left halfway, which goes on later. `total` is the run's score so far.
+  const awardPoints = async (total: number, over = true) => {
     if (awardedRef.current) return;
-    awardedRef.current = true;
+    awardedRef.current = over;
     if (!game) return;
+    const paid = paidRef.current;
+    const finalScore = total - paid;
+    if (paid > 0 && finalScore <= 0) return; // all of it was saved when the player left
+    paidRef.current = total;
     const runId = runIdRef.current;
     const day = runDayRef.current;
     const level = runDifficultyRef.current;
@@ -645,10 +682,15 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
 
   // A solo run left halfway (another game, Close game, a 1v1 or room, another page, a reload, logging out) keeps the
   // points it had earned: they are saved like a finished game's, once per run (awardedRef). Not for a daily game (its
-  // board is saved instead and finished later that day) nor a friend's round (it pays nothing). True when it saved.
+  // board is saved instead and finished later that day) nor a friend's round (it pays nothing). The home page's kept round
+  // goes on after it, and later saves only what it earns on top. True when it saved.
   const settleRun = () => {
-    if (!game || awardedRef.current || isDailyLockGame(game.id) || runFriend || runScoreRef.current <= 0) return false;
-    void awardPoints(runScoreRef.current);
+    if (!game || awardedRef.current || isDailyLockGame(game.id) || runFriend || runScoreRef.current <= paidRef.current) return false;
+    void awardPoints(runScoreRef.current, !keeps);
+    if (keeps) {
+      keep({ paid: paidRef.current });
+      playStartRef.current = Date.now(); // the time so far went with those points
+    }
     flushSeenToServer(game.id);
     return true;
   };
@@ -669,16 +711,16 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
     let saved = false;
     const onHide = () => { saved = leaveRef.current.settleRun() || saved; };
     // Back on the same page out of the browser's cache: that run is paid, so it is over.
-    const onShow = (e: PageTransitionEvent) => { if (e.persisted && saved) leaveRef.current.closeRun(); };
+    const onShow = (e: PageTransitionEvent) => { if (e.persisted && saved && !keeps) leaveRef.current.closeRun(); };
     window.addEventListener("pagehide", onHide);
     window.addEventListener("pageshow", onShow);
-    setSoloRunSaver(() => { if (leaveRef.current.settleRun()) leaveRef.current.closeRun(); });
+    setSoloRunSaver(() => { if (leaveRef.current.settleRun() && !keeps) leaveRef.current.closeRun(); });
     return () => {
       window.removeEventListener("pagehide", onHide);
       window.removeEventListener("pageshow", onShow);
       setSoloRunSaver(null);
     };
-  }, [soloInProgress]);
+  }, [soloInProgress, keeps]);
   // A search, a room or a match started: the solo run is over, and one still loading never comes up behind it.
   useEffect(() => {
     if (!mpActive || !soloInProgress) return;
@@ -951,6 +993,8 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, onSo
                 onPlayAgain: handleStart,
                 onClose: handleRestart,
                 onFirstPick: untouched ? touchRun : undefined,
+                picks: runPicks,
+                onPicks: keeps ? (picks) => keep({ picks }) : undefined,
                 // Solo daily run only: the Paris day the server claimed for it (the share text carries it, the
                 // board is saved under it) and the saved guesses it resumes from.
                 day: runDay,

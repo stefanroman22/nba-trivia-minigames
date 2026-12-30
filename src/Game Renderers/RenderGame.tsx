@@ -95,6 +95,9 @@ interface RenderGameArgs {
   onClose?: () => void;
   /** A board that dealt itself (GameArea's dealOnMount): called on its first pick. */
   onFirstPick?: () => void;
+  /** The home page's kept game (utils/keptRound.ts): the answers it resumes from, and every answer from there on. */
+  picks?: string[];
+  onPicks?: (picks: string[]) => void;
   /** Turn-engine games only (tictactoe/imposter/connections, contract #6):
    *  authoritative server state + action sender, wired by OnlineMatch. */
   turn?: unknown;
@@ -123,6 +126,8 @@ export const renderGame = ({
   onPlayAgain,
   onClose,
   onFirstPick,
+  picks,
+  onPicks,
   turn,
   onTurnAction,
   multiplayer,
@@ -145,6 +150,8 @@ export const renderGame = ({
           onPlayAgain={onPlayAgain}
           onClose={onClose}
           onFirstPick={onFirstPick}
+          picks={picks}
+          onPicks={onPicks}
           friendHits={friendHits}
           levelTag={levelTag}
         />

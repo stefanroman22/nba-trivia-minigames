@@ -162,6 +162,13 @@ test('[G-NAV-05] the hero opens every game on /all-games; the game under the her
     await audit.layout({ scope: '#quick-play' });
     await audit.shot('quick-play');
     await L(page, 'guest.quickPlayPicks').first().click();
+    const kept = () => page.evaluate(() => sessionStorage.getItem('sq:kept-round:series-winner'));
+    const ids = (raw) => JSON.parse(raw).rounds.easy.data.map((s) => s.match_id);
+    const before = ids(await kept());
+    await audit.goto('/', { waitFor: '#games-grid .gtile' });
+    await L(page, 'guest.quickPlay').scrollIntoViewIfNeeded();
+    await expect(page.locator('#quick-play .gf'), 'left after one answer, it comes back at the second').toContainText('2/5', { timeout: 20_000 });
+    expect(ids(await kept()), 'with the same questions').toEqual(before);
     await page.locator('#quick-play .exit-link').click();
     await expect(page.locator('#quick-play .idle')).toBeVisible();
     await expect(page.locator('#quick-play').getByText('10 points per correct answer')).toBeVisible();

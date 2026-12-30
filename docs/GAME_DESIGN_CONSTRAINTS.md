@@ -396,6 +396,9 @@ Online, a 1v1 says `Close game` too; a private room says `Leave room` or `Close 
 A solo game can be left at any moment and keeps the points it earned (Stefan, 2026-12-29): a renderer that pays per right
 answer reports its running score with `useReportScore(score, onScore)`, and the shell saves it once, whichever way the player
 leaves. Daily games keep their board instead; a game that pays only for the solved answer has nothing to report.
+The home page's Series Winner is kept too (Stefan, 2026-12-30; `src/utils/keptRound.ts`): for the browser session it comes back
+at the same question with its answers and score, and no new questions are dealt on that level until it is finished. Points saved
+on leaving are not saved again: the rest of the round saves only what it earns on top.
 
 **Why:** two leave controls, or three names for one, make the player hesitate.
 **Check:** `grep -nE 'Exit|Leave|Quit' "src/Game Renderers/<Game>.tsx"` finds no button copy.
