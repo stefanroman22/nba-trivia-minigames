@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useModal } from "../../context/ModalContext";
 import { useMultiplayer } from "../../context/MultiplayerContext";
 import { challengeText } from "../../utils/challenge";
-import { fadeInUp, reducedFade } from "../../motion/variants";
+import { reducedFade, slideDown } from "../../motion/variants";
 import { useReducedMotionSafe } from "../../hooks/useReducedMotionSafe";
 import { Avatar, Button } from "../ui";
 import SwapText from "../motion/SwapText";
@@ -11,20 +11,12 @@ import PlayerName from "./PlayerName";
 import CountdownBar from "./CountdownBar";
 import "../../styles/Challenge.css";
 
-const NOTE_MS = 6000;
-
-/** At the top of every page: a friend's challenge with Accept and Decline, your own while it waits, and how it ended. */
-export default function ChallengeNotice() {
-  const { mp, challenges, answerChallenge, cancelChallenge, clearChallengeNote } = useMultiplayer();
+/** At the top of every page, in Notifications: a friend's challenge with Accept and Decline, and your own while it waits. */
+export default function ChallengeCards() {
+  const { mp, challenges, answerChallenge, cancelChallenge } = useMultiplayer();
   const { close } = useModal();
   const reduce = useReducedMotionSafe();
-  const { received, sent, note } = challenges;
-
-  useEffect(() => {
-    if (!note) return;
-    const id = window.setTimeout(clearChallengeNote, NOTE_MS);
-    return () => window.clearTimeout(id);
-  }, [note, clearChallengeNote]);
+  const { received, sent } = challenges;
 
   // The match begins at once, also behind an open window: that one goes.
   const before = useRef(mp.phase);
@@ -33,10 +25,10 @@ export default function ChallengeNotice() {
     before.current = mp.phase;
   }, [mp.phase, close]);
 
-  const card = { className: "ch-card", layout: true, variants: reduce ? reducedFade : fadeInUp, initial: "hidden", animate: "visible", exit: "exit" } as const;
+  const card = { className: "nt-card ch-card", layout: true, variants: reduce ? reducedFade : slideDown, initial: "hidden", animate: "visible", exit: "exit" } as const;
   const [first] = received; // one at a time, the oldest first
   return (
-    <div className="ch-host" role="region" aria-label="Challenges" aria-live="assertive">
+    <div className="ch-cards" role="region" aria-label="Challenges" aria-live="assertive">
       <AnimatePresence mode="popLayout" initial={false}>
         {first && (
           <motion.div key={first.id} {...card}>
@@ -66,16 +58,6 @@ export default function ChallengeNotice() {
               <Button size="sm" variant="secondary" onClick={cancelChallenge}>Cancel</Button>
             </div>
             {sent.until !== null && <CountdownBar until={sent.until} />}
-          </motion.div>
-        )}
-        {note && (
-          <motion.div key={`note-${note}`} {...card}>
-            <div className="ch-row">
-              <p className="ch-text"><strong>{note}</strong></p>
-              <button type="button" className="ch-close" aria-label="Dismiss" onClick={clearChallengeNote}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
-              </button>
-            </div>
           </motion.div>
         )}
       </AnimatePresence>

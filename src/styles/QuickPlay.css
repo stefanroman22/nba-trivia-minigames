@@ -40,7 +40,6 @@ html[data-player] .pitch-guests { display: none; }
   .pitch-actions { gap: 8px; }
   .pitch-actions .btn { padding-inline: 6px; font-size: 14px; }
 }
-.pitch-message { padding-top: 12px; font-size: 14px; line-height: 1.5; }
 
 @media (min-width: 900px) {
   .quick-play { grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); align-items: center; gap: clamp(24px, 4vw, 64px); padding: clamp(20px, 2.4vw, 32px); padding-left: clamp(24px, 4vw, 56px); background: var(--bg); }

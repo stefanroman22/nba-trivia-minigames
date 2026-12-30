@@ -33,12 +33,6 @@
 }
 .fr-tab.is-active { color: #fff; }
 
-/* The slot's negative margin cancels .fr-stack's gap while empty; the message's top padding restores it. The
-   clip's side padding leaves room for the shake. */
-.fr-error-slot { margin-top: -14px; }
-.fr-error-clip { overflow: hidden; margin: 0 -8px; padding: 0 8px; }
-.fr-error { color: var(--bad); font-size: 12.5px; font-weight: 600; line-height: 1.4; margin: 0; padding-top: 14px; }
-
 .fr-list { display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow-y: auto; }
 /* Rows that close as they leave (LiveRows) carry their own space below, so the gap closes with them. */
 .fr-list--live { position: relative; gap: 0; max-height: 346px; margin-bottom: -6px; }

@@ -1,12 +1,9 @@
 import { useCallback, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useModal, type MultiplayerInfoContext } from "../../context/ModalContext";
-import { useMultiplayer } from "../../context/MultiplayerContext";
 import { useNavigate } from "../../hooks/useNavigate";
 import { onlinePath } from "../../utils/onlineAsk";
 import { Button } from "../ui";
-import { fadeIn } from "../../motion/variants";
-import SwapText from "../motion/SwapText";
 import FriendPlay from "./FriendPlay";
 import { useRoomInvite } from "./useRoomInvite";
 import AutoHeight from "../motion/AutoHeight";
@@ -26,22 +23,17 @@ const swap = {
  * private room for it ("Play with a friend" swaps the card's content for FriendPlay). Once a room is open the player
  * is taken there (MultiplayerContext).
  */
-export default function MultiplayerPanel({ game, level, soloInProgress }: {
+export default function MultiplayerPanel({ game, level }: {
   /** None on the random page: Play online and a private room then start with a random game. */
   game?: Game;
   /** The level picked on the page (games with levels). */
   level?: Difficulty;
-  /** A solo run is being played: started, and not yet over (result screen or ended in place). */
-  soloInProgress: boolean;
 }) {
   const { open } = useModal();
   const navigate = useNavigate();
-  const { mp, guestNameProblem } = useMultiplayer();
   const [friendMode, setFriendMode] = useState(false);
   const [friendEntering, setFriendEntering] = useState(false);
   const onFriendMode = useCallback((m: "menu" | "enter") => setFriendEntering(m === "enter"), []);
-  // The view the card really shows: it runs behind `friendMode` while the other one fades out.
-  const [friendShown, setFriendShown] = useState(friendMode);
 
   // Opened from an invite link: the code entry shows with the code filled in.
   const { invite, dropInvite } = useRoomInvite(() => setFriendMode(true));
@@ -49,13 +41,9 @@ export default function MultiplayerPanel({ game, level, soloInProgress }: {
   // The (i) explains the screen it is pressed on.
   const infoContext: MultiplayerInfoContext = friendMode ? (friendEntering ? "friendEnter" : "friendMenu") : "choice";
 
-  // What went wrong before a room opened. A refused guest name is explained at the name (GuestNameField).
-  const notice = mp.phase === "idle" && mp.notice?.text !== guestNameProblem ? mp.notice : null;
-  // Below the desktop layout the card sits under the game: the code entry glides into view when it opens, and so does
-  // a message that answers the player there (MP-17). Never during a solo run, nor for the late "+N pts" of a match.
+  // Below the desktop layout the card sits under the game: the code entry glides into view when it opens (MP-17).
   const cardRef = useRef<HTMLDivElement | null>(null);
-  const answers = friendMode && !soloInProgress && notice?.kind !== "points";
-  useCardInView(cardRef, friendMode && friendEntering, answers && notice ? notice.text : null);
+  useCardInView(cardRef, friendMode && friendEntering);
 
   return (
     <div ref={cardRef} className="aside-card mp-panel">
@@ -69,7 +57,7 @@ export default function MultiplayerPanel({ game, level, soloInProgress }: {
 
       {/* Glides to each state's height (choice -> friend menu -> code) instead of snapping. */}
       <AutoHeight className="mp-glide">
-      <AnimatePresence mode="wait" onExitComplete={() => setFriendShown(friendMode)}>
+      <AnimatePresence mode="wait">
         {friendMode ? (
           <motion.div key="friend" {...swap} className="mp-friend">
             <FriendPlay
@@ -87,14 +75,6 @@ export default function MultiplayerPanel({ game, level, soloInProgress }: {
               <Button variant="secondary" size="sm" onClick={() => setFriendMode(true)}>Play with a friend</Button>
             </div>
           </motion.div>
-        )}
-      </AnimatePresence>
-      {/* It comes in under the view it belongs to: during the swap it would jump to the new view's end. */}
-      <AnimatePresence initial={false}>
-        {notice && friendShown === friendMode && (
-          <motion.p key="mp-hint" className="fp-sub mp-hint" role="status" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
-            <SwapText>{notice.text}</SwapText>
-          </motion.p>
         )}
       </AnimatePresence>
       </AutoHeight>

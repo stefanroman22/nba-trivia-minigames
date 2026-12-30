@@ -225,13 +225,13 @@ Use `wide` (via the `wide` flag set in `ModalHost`, as `ladder` does) rather tha
 panel width. Open from UI with `useModal().open(kind)`; `Navigation.tsx` closes the mobile drawer
 first when it opens a modal.
 
-## Rule UI-9: One-shot system messages use SweetAlert2 via `src/utils/Alerts.tsx`, not a bespoke toast
+## Rule UI-9: One-shot system messages use SweetAlert2 via `src/utils/Alerts.tsx`; passing ones the notification at the top
 
 Errors and one-shot confirmations go through `showErrorAlert` in
 `src/utils/Alerts.tsx`, which lazy-imports `sweetalert2` (kept out of the startup bundle) and style it
 with `swal2-custom-popup` / `swal2-custom-button`. `GameArea.tsx` uses it for a score the server refused
 ("Your score wasn't saved"). The button says "OK" unless the caller names what it does. An error that has a place on the screen goes there instead (UI-40). Reserve `ModalHost` for in-app content (forms, lists, instructions). There is no toast
-library; the in-game "Correct! +10" line is the shell-owned feedback slot
+library: a passing message slides in at the top through `notify()` (`Notifications.tsx`, MP-18), a question or a problem that needs an answer uses `Alerts.tsx`; the in-game "Correct! +10" line is the shell-owned feedback slot
 (`GAME_DESIGN_CONSTRAINTS.md` Rule 6.1), not a toast.
 
 Forms inside a modal report their own outcome inline instead: the auth modal (`LogInSignUp.tsx`)

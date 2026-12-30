@@ -1080,7 +1080,7 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, defa
       {/* Aside: one merged Multiplayer card, same on mobile and desktop. */}
       {!embedded && (
         <aside className="game-aside" aria-label="Multiplayer">
-          <MultiplayerPanel game={random ? undefined : game} level={!random && game?.difficulties ? difficulty : undefined} soloInProgress={soloInProgress} />
+          <MultiplayerPanel game={random ? undefined : game} level={!random && game?.difficulties ? difficulty : undefined} />
         </aside>
       )}
     </div>

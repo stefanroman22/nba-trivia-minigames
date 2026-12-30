@@ -35,7 +35,7 @@ type Who = (typeof WHO)[number]["key"];
 /** Play online, all of it on this page: who you play and what, a private room, the search and every match.
  *  `address`: its query, with the game (and level) of the page this was opened from. */
 export default function OnlineSetup({ address = null }: { address?: Parameters<typeof askFrom>[0] }) {
-  const { mp, self, guest: visitor, guestNameProblem, guestRefused, findMatch, findAnyMatch, findSeries, createFriendRoom } = useMultiplayer();
+  const { mp, self, guest: visitor, guestRefused, findMatch, findAnyMatch, findSeries, createFriendRoom } = useMultiplayer();
   const { open } = useModal();
   const auth = useAuthStatus();
   // This part hydrates after the app around it, which may know by then who is here and which room they are in: the
@@ -75,8 +75,6 @@ export default function OnlineSetup({ address = null }: { address?: Parameters<t
     // Once the game picker has given its history entry back: written on that one, it would be an extra Back.
     navHistory.whenSettled(() => window.history.replaceState(null, "", askPath(next)));
   };
-  // A refused guest name is explained at the name itself.
-  const notice = mp.notice && mp.notice.kind !== "points" && mp.notice.text !== guestNameProblem ? mp.notice.text : null;
   const lobby = hydrated && mp.phase === "lobby" ? mp.lobby : null;
   const online = hydrated && mp.phase !== "idle" && !lobby;
   // Once in, the link's code is used up: it must not come back filled in after the room has closed.
@@ -118,7 +116,6 @@ export default function OnlineSetup({ address = null }: { address?: Parameters<t
         ) : lobby ? (
           <div className="on-setup">
             <RoomLobby lobby={lobby} />
-            <Problem text={notice} />
           </div>
         ) : (
           <div className="on-setup" onPointerEnter={() => { OnlineMatch.preload().catch(() => undefined); }}>
@@ -149,7 +146,6 @@ export default function OnlineSetup({ address = null }: { address?: Parameters<t
                     )}
                 </motion.div>
               </AnimatePresence>
-              <Problem text={mp.phase === "idle" ? notice : null} />
             </AutoHeight>
           </div>
         )}
@@ -165,18 +161,5 @@ export default function OnlineSetup({ address = null }: { address?: Parameters<t
         </AnimatePresence>
       </AutoHeight>
     </section>
-  );
-}
-
-/** What just went wrong, or changed, under the choices. */
-function Problem({ text }: { text: string | null }) {
-  return (
-    <AnimatePresence initial={false}>
-      {text && (
-        <motion.p key="notice" className="on-note on-problem" role="status" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
-          <SwapText>{text}</SwapText>
-        </motion.p>
-      )}
-    </AnimatePresence>
   );
 }

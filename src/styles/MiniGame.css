@@ -358,8 +358,6 @@
 .mp-glide { margin: -11px; }
 .mp-glide > div { padding: 11px; }
 .mp-choice, .mp-friend { display: flex; flex-direction: column; gap: 10px; align-items: center; }
-/* The Multiplayer card's message under the buttons: what went wrong before a room opened. */
-.mp-hint { margin: 0; font-size: 12.5px; text-align: center; }
 .mp-friend { align-items: stretch; }
 /* Play online / Play with a friend, paired on one row — smaller type so both
    labels sit comfortably without wrapping. */

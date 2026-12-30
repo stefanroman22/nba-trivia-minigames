@@ -26,7 +26,6 @@
 @media (pointer: coarse) { .on-tab::after { content: ""; position: absolute; inset: -6px 0; }
   .on-tabs--sub .on-tab::after { inset: -8px 0; } }
 .on-note { margin: 0; font-size: 14px; line-height: 1.5; text-align: center; color: var(--muted); text-wrap: balance; }
-.on-problem { padding-top: 14px; color: var(--text); }
 .on-series { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 /* Every button here is a small pill as wide as its words, like the row after a 1v1 (.om-pill); the way on is the orange
    one, a little bigger. 44px to touch: .btn-sm::after (ui.css). */

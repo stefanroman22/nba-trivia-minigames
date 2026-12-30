@@ -8,8 +8,8 @@
 }
 
 /* The screen's own height glide (OnlineMatch). It reaches over the stage's padding on every side: it clips while
-   it glides, and that way it does so at the card's edge, not through a glow, a focus ring, the "+N pts" pill or
-   the last row of buttons. A notice sits over the bottom part (.om-notice is positioned, so it takes the taps). */
+   it glides, and that way it does so at the card's edge, not through a glow, a focus ring or the last row
+   of buttons. */
 .om-body {
   flex: none;
   width: calc(100% + 2 * var(--stage-pad, 30px));
@@ -423,45 +423,6 @@
 .om-dots i:nth-child(3) { animation-delay: 0.3s; }
 @keyframes omDot { 0%, 100% { opacity: 0.3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-2px); } }
 
-/* ---- Notices ----
-   Under the stage and in the flow (OnlineMatch NoticeSlot, MP-18): nothing is covered. The gap above is inside the
-   slot, so an empty slot takes no room. */
-.om-noticeslot {
-  width: 100%;
-  pointer-events: none; /* its gap lets a tap through to the link above */
-  overflow: visible !important; /* over AutoHeight's inline clip: the box inside glides too, its border stays whole */
-}
-.om-notice-row { display: flex; justify-content: center; padding-top: 12px; }
-.om-notice {
-  /* One fixed width, so a text that replaces another never resizes the box sideways. The X's room is kept on
-     both sides for every kind, so the text stays centred and never shifts when the X comes or goes. */
-  position: relative;
-  width: 100%;
-  max-width: 400px;
-  padding: 8px 34px;
-  border-radius: 10px;
-  font-size: 12.5px;
-  line-height: 1.4;
-  font-weight: 600;
-  text-align: center;
-  border: 1px solid var(--line2);
-  background: var(--surface3);
-  color: var(--text);
-  pointer-events: auto;
-  transition: border-color 0.3s ease, background-color 0.3s ease;
-}
-.om-notice-text { overflow-wrap: anywhere; }
-.om-notice.is-info { border-color: var(--brand); }
-.om-notice.is-warn { border-color: var(--bad); }
-.om-notice.is-error { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 16%, var(--surface3)); }
-.om-notice-x { position: absolute; inset: 0 12px 0 auto; margin: auto 0; height: 13px; padding: 0; background: none; border: none; color: var(--muted); cursor: pointer; display: flex; }
-@media (hover: hover) { .om-notice-x:hover { color: var(--text); } }
-.om-notice-x:active { color: var(--text); }
-/* A fill game keeps the stage at the viewport cap: the card grows by the notice instead of letting it spill out. */
-.stage-inner:has(.om-notice) { max-height: none; }
-/* On touch the exit link's hit area reaches 16px below its text: the notice starts under it. */
-@media (pointer: coarse) { .om-notice-row { padding-top: 16px; } }
-
 /* ---- Ended ---- */
 .om-ended-icon {
   width: 52px; height: 52px;
@@ -509,36 +470,11 @@
   .om-dots i { animation: none; opacity: 0.7; }
 }
 
-/* ---- Results: "+N pts" toast in the card's top-right corner; times under the cards; actions ---- */
+/* ---- Results: times under the cards; actions ---- */
 /* Content-sized from the top: only the stage's own padding sits above the headline (no shared
    min-height centring the results inside extra space). */
-/* As wide as the card, for the toast's corner: everything in it is centred and has its own width. */
-.om-stage--results { position: relative; gap: 12px; max-width: none; min-height: auto; justify-content: flex-start; }
-/* Inside the card's corner, 3px from the top and 6px from the right, out of the flow: showing or hiding it never
-   shifts anything, and no glide cuts it. On the 30px padding it ends above the headline. */
-.om-points {
-  position: absolute;
-  top: calc(3px - var(--stage-pad, 30px));
-  right: calc(6px - var(--stage-pad, 30px));
-  z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  height: 26px;
-  padding: 0 12px;
-  border: 1px solid var(--brand);
-  border-radius: 999px;
-  background: var(--surface);
-  box-shadow: 0 0 0 3px var(--brand-soft), var(--shadow);
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 700;
-  white-space: pre; /* keeps the space before the tail */
-  pointer-events: none;
-}
-/* The padding is only 14 to 21px here, so the pill reaches the headline's row: just "+N pts", clear of its middle. */
-@media (max-width: 819px) {
-  .om-points-tail { display: none; }
-}
+/* As wide as the card: everything in it is centred and has its own width. */
+.om-stage--results { gap: 12px; max-width: none; min-height: auto; justify-content: flex-start; }
 .om-pc-col { min-width: 0; display: grid; grid-template: subgrid / minmax(0, 1fr); justify-items: center; }
 .om-pc-col > .om-pc { grid-row: 1 / 9; width: 100%; }
 .om-pc-time { grid-row: 9; margin-top: 8px; font-size: 15px; font-weight: 800; color: var(--text); letter-spacing: 0.3px; }
@@ -638,12 +574,11 @@
    around it; neighbours keep at least that much room between them, so no two areas overlap. ---- */
 @media (pointer: coarse) {
   .om-btn { position: relative; }
-  .om-btn::after, .om-pill::after, .om-notice-x::after { content: ""; position: absolute; }
+  .om-btn::after, .om-pill::after { content: ""; position: absolute; }
   .om-btn::after { inset: -2px -1px; }        /* 42 -> 44 */
   .om-pill::after { inset: -7px -1px; }       /* 32 -> 44: 6px above and below, half the 12px row gap */
   .om-friend::after { content: ""; position: absolute; inset: -10px 0; } /* 24 -> 44, and at least as wide */
   .om-friend.is-icon::after { inset: -9px; }
-  .om-notice-x::after { inset: -15.5px; }     /* 13 -> 44 */
 }
 /* Sideways the two rows of a solo end stand 8px apart: 38 and 32 -> 44, meeting in that gap. */
 @media (pointer: coarse) and (max-height: 480px) {

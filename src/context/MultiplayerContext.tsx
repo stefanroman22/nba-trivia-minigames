@@ -1072,7 +1072,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
         }
         dispatch({ t: "NOTICE", notice: { kind: "warn", text: d?.message || "Sign in again to play online." } });
       },
-      // Illegal turn move: transient feedback (warn auto-clears), shown by OnlineMatch's NoticeSlot.
+      // Illegal turn move: transient feedback (warn auto-clears), shown by Notifications.
       turnReject: (d: { message?: string } = {}) =>
         dispatch({ t: "NOTICE", notice: { kind: "warn", text: d?.message || "That move isn't allowed right now." } }),
     };
