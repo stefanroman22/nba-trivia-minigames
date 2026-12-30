@@ -1,5 +1,5 @@
 /** Small shared pieces of the admin Social tab: platform icons, status marks, the message line and the window. */
-import { useCallback, useEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import Modal from "../ui/Modal";
@@ -7,7 +7,9 @@ import AutoHeight from "../motion/AutoHeight";
 import { useBackToClose } from "../../hooks/useBackToClose";
 import { useReducedMotionSafe } from "../../hooks/useReducedMotionSafe";
 import { errorIn, fadeIn, reducedFade } from "../../motion/variants";
-import { BUFFER_URL, type Mark, type Platform } from "./socialApi";
+import Field from "../ui/Field";
+import { BUFFER_URL, type Mark, type Platform, type PlatformRule } from "./socialApi";
+import { fmtDay, fmtHome, fromWall, suggestTimes, toWall, type Wall } from "./socialCore";
 
 const PLATFORM_SHAPE: Record<Platform, ReactNode> = {
   tiktok: <path d="M13.5 3v11.7a3.8 3.8 0 1 1-3.8-3.8M13.5 3c.3 3 2.3 4.9 5.2 5.1" />,
@@ -57,6 +59,7 @@ const MARK_SHAPE: Record<Mark, ReactNode> = {
   skipped: <path d="M7.5 12h9" />,
   late: <path d="M12 6.5v6.2M12 17v.01" />,
   buffer: <path d="M9.5 8v8M14.5 8v8" />,
+  posting: <path d="M12 17V7M8 11l4-4 4 4" />,
 };
 
 /** A state as a sign in a circle, so it never rests on colour alone. Decorative: the word stands beside it. */
@@ -69,8 +72,51 @@ export function MarkIcon({ mark, size = 16 }: { mark: Mark; size?: number }) {
   );
 }
 
-export function OpenBuffer({ className }: { className: string }) {
-  return <a className={className} href={BUFFER_URL} target="_blank" rel="noopener noreferrer">Open Buffer</a>;
+export function OpenBuffer({ className, label = "Open Buffer" }: { className: string; label?: string }) {
+  return <a className={className} href={BUFFER_URL} target="_blank" rel="noopener noreferrer">{label}</a>;
+}
+
+/** A day and a New York time with the owner's own time under them, and the next good moments. */
+export function WhenFields({ value, onChange, times, now, inert = false }: {
+  value: Wall;
+  onChange: (part: Partial<Wall>) => void;
+  times: PlatformRule["times"];
+  now: number;
+  inert?: boolean;
+}) {
+  const id = useId();
+  const today = toWall(now).day;
+  const chosen = value.day && value.time ? fromWall(value) : null;
+  return (
+    <div className="so-when" inert={inert}>
+      <div className="so-field">
+        <div className="so-when-fields">
+          <div className="so-field">
+            <label className="so-label" htmlFor={`${id}-day`}>Day</label>
+            <Field id={`${id}-day`} name="day" type="date" min={today} value={value.day} onChange={(e) => onChange({ day: e.target.value })} />
+          </div>
+          <div className="so-field">
+            <label className="so-label" htmlFor={`${id}-time`}>New York time</label>
+            <Field id={`${id}-time`} name="time" type="time" value={value.time} onChange={(e) => onChange({ time: e.target.value })} />
+          </div>
+        </div>
+        {chosen && <span className="so-help tnum">{fmtHome(chosen, now)}</span>}
+      </div>
+      <div className="so-field">
+        <span className="so-label" id={`${id}-good`}>Good moments</span>
+        <div className="so-chips" role="group" aria-labelledby={`${id}-good`}>
+          {suggestTimes(times, now).map((t) => {
+            const on = t.day === value.day && t.time === value.time;
+            return (
+              <button key={`${t.day}${t.time}`} type="button" className={`so-chip tnum${on ? " is-on" : ""}`} aria-pressed={on} onClick={() => onChange(t)}>
+                {fmtDay(t.day, today)}, {t.time}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /** A failure, right where the press was (UI-40). */

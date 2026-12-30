@@ -83,4 +83,64 @@ assert.deepEqual(needs([post({ tiktok: draft, facebook: draft }), post({ tiktok:
 assert.deepEqual(card(post({ tiktok: { ...draft, text: "" }, facebook: { ...draft, text: "" } })), ["Not planned"]);
 // The most pressing first, over all posts.
 assert.deepEqual(needs([coming, inBuffer, online]), ["instagram failed", "facebook now", "tiktok buffer", "facebook soon"]);
+
+// A typed moment: complete, existing, and far enough ahead when Buffer has to post it.
+assert.equal(c.readMoment({ day: "2026-12-30", time: "" }).problem, "Choose a day and a time first.");
+assert.match(c.readMoment({ day: "2027-03-14", time: "02:30" }).problem, /does not exist/);
+assert.match(c.readMoment({ day: "2026-12-29", time: "18:34" }, now).problem, /at least 5 minutes/);
+assert.equal(c.readMoment({ day: "2026-12-29", time: "18:35" }, now).at, "2026-12-29T18:35:00-05:00");
+assert.equal(c.readMoment({ day: "2026-12-29", time: "18:34" }).problem, null);
+
+assert.equal(c.andList(["TikTok"]), "TikTok");
+assert.equal(c.andList(["TikTok", "Instagram", "X"]), "TikTok, Instagram and X");
+const said = { text: "Hi", title: "", hashtags: ["#a"] };
+assert.ok(c.sameWords(said, { ...said, text: " Hi " }));
+assert.ok(!c.sameWords(said, { ...said, hashtags: [] }));
+
+// Being posted: its time has come. Every place says so, and it is not offered again.
+const going = { ...scheduled, planned_at: new Date(now).toISOString() };
+const goingOut = post({ tiktok: going, instagram: scheduled, facebook: draft });
+assert.deepEqual(goingOut.variants.map((v) => c.isBeingPosted(v, now)), [true, false, false]);
+assert.ok(c.isBeingPosted({ ...going, planned_at: new Date(now + 40_000).toISOString() }, now)); // the clock here is behind
+assert.equal(c.markOf(goingOut.variants[0], now), "posting");
+assert.deepEqual(card(goingOut).slice(0, 2), ["Being posted: tiktok", "Scheduled Wed 30 Dec, 16:00 (22:00 in Amsterdam): instagram"]);
+
+// What the window offers, and why not.
+const offer = (p, connected = accounts, more) => {
+  const { offers, byHand } = c.offersOf(p, connected, now, more);
+  return [...offers.map((o) => `${o.variant.platform}${o.why ? ` (${o.why})` : ""}`), ...byHand.map((x) => `${x} by hand`)];
+};
+const full = (states, more) => ({ ...post(states), has_media: true, ...more });
+const fine = { ...draft, errors: [] };
+const drafted = { ...fine, in_buffer: true };
+assert.deepEqual(offer(full({ tiktok: drafted, instagram: { ...scheduled, errors: [] }, shorts: fine, facebook: fine, x: { status: "posted" }, linkedin: skipped })),
+  ["tiktok", "instagram", "shorts by hand", "facebook by hand"]);
+assert.deepEqual(offer(full({ tiktok: { ...going, errors: [] }, instagram: { status: "posted" } })), []);
+const late = full({ tiktok: { ...scheduled, planned_at: EARLIER, errors: [] } });
+assert.deepEqual(offer(late), []); // its time has passed: Buffer can still be posting it
+assert.deepEqual(offer(full({ tiktok: { ...fine, errors: ["3 hashtags too many"] }, instagram: { ...fine, text: "", errors: ["no text"] } })),
+  ["tiktok (Fix the text: 3 hashtags too many)", "instagram (No text yet)"]);
+assert.deepEqual(offer(full({ tiktok: { ...fine, errors: ["old"] } }), accounts, { unsaved: () => true }), ["tiktok"]); // checked when it is saved
+assert.deepEqual(offer(full({ tiktok: fine }, { has_media: false })), ["tiktok (Add the video first)"]);
+assert.deepEqual(offer(full({ tiktok: fine, instagram: drafted }), accounts, { uploading: true }), ["tiktok (The video is still uploading)", "instagram"]);
+assert.deepEqual(offer(full({ tiktok: fine }), accounts, { busy: () => true }), ["tiktok (Being sent)"]);
+assert.deepEqual(offer(full({ tiktok: drafted, instagram: drafted }), [accounts[0], { ...accounts[1], ok: false }]), ["tiktok", "instagram (Buffer lost this account)"]);
+assert.deepEqual(offer(full({ tiktok: fine, facebook: fine }, { kind: "text" })), ["facebook by hand"]);
+
+// Ticked at the start: the one it was opened for, else what has no time yet, else all.
+const ticked = (p, only) => c.preselect(c.offersOf(p, accounts, now).offers, only);
+const mix = full({ tiktok: drafted, instagram: { ...scheduled, errors: [] } });
+assert.deepEqual([ticked(mix), ticked(mix, "instagram")], [["tiktok"], ["instagram"]]);
+assert.deepEqual(ticked(full({ tiktok: { ...scheduled, errors: [] }, instagram: { ...scheduled, errors: [] } })), ["tiktok", "instagram"]);
+
+// The row of one platform after the press.
+const after = (v, step, error = null) => { const r = c.resultOf({ error: "", url: "", ...v }, step && { step, error }, "video", now); return `${r.text}${r.failed ? " !" : ""}${r.running ? " ~" : ""}`; };
+assert.equal(after(drafted, "sending"), "Sending… ~");
+assert.equal(after(drafted, "preparing"), "Preparing video… ~");
+assert.equal(after(going, "posting"), "Being posted ~");
+assert.equal(after(going, "slow"), "Being posted. This can take a few minutes more.");
+assert.equal(after(posted, "done"), "Online");
+assert.equal(after(scheduled, "done"), "Scheduled for Wed 30 Dec, 16:00 (22:00 in Amsterdam)");
+assert.equal(after({ status: "failed", error: "Too long" }, "done"), "Failed: Too long !");
+assert.equal(after(drafted, "refused", "Buffer refused: no"), "Failed: no !");
 console.log("social core ok");

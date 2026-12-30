@@ -7,7 +7,9 @@
     POST   posts/<id>/upload/        a one-time address for a file: {content_type, size}
     PATCH  variants/<id>/            text, title, hashtags, planned_at, status, url
     PUT    variants/<id>/metrics/    the totals of one day, typed in by hand
-    POST   variants/<id>/schedule/   hands a planned post to the posting service, which puts it online at its time
+    POST   posts/<id>/check/         what became of the parts whose time has come (asked after "Post now")
+    POST   variants/<id>/schedule/   hands a post to the posting service: {now: true} puts it online at once,
+                                     {planned_at} at that time, {} at the time it was planned for
     POST   variants/<id>/take-back/  takes it back, so it can be changed
     POST   sync/                     reads from the posting service its posts (also those made there) and how they do
     GET    stats/                    totals, per platform, per day and per post
@@ -244,6 +246,14 @@ def posts(request):
     return Response({"post": _one(request, post.id)}, status=201)
 
 
+@api_view(["POST"])
+@permission_classes([IsAdminUser])
+@_guard
+def post_check(request, pk):
+    reading.look_at_due(_find(SocialPost, pk))
+    return Response({"post": _one(request, pk)})
+
+
 @api_view(["PATCH", "DELETE"])
 @permission_classes([IsAdminUser])
 @_guard
@@ -382,7 +392,14 @@ def variant_detail(request, pk):
 def variant_schedule(request, pk):
     """`preparing`: the service is still reading the video. Nothing is scheduled yet; ask again in a few seconds."""
     variant = _find(SocialVariant, pk)
-    done = scheduling.schedule(pk, request)
+    data = _body(request)
+    if data.get("now") is True:
+        at = None  # at once
+    else:
+        at = _moment(data["planned_at"], "The time") if "planned_at" in data else variant.planned_at
+        if at is None:
+            raise Invalid("Choose a day and a time first.")
+    done = scheduling.publish(pk, request, at)
     return Response({"post": _one(request, variant.post_id), "preparing": not done})
 
 

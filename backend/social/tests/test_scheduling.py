@@ -20,6 +20,7 @@ class FakeBuffer:
     def __init__(self):
         self.asked, self.asset, self.create, self.delete = [], "ready", {"post": {"id": "b1"}}, {"id": "b1"}
         self.post = {"id": "b1", "status": "scheduled"}
+        self.edit = {"__typename": "PostActionSuccess", "post": {"id": "b1", "status": "sending"}}
         self.rows = None  # what the list of posts holds; None: only self.post
 
     def __call__(self, url, json=None, headers=None, timeout=None):
@@ -45,6 +46,10 @@ class FakeBuffer:
             if isinstance(self.create, Exception):
                 raise self.create
             data = {"createPost": self.create}
+        elif "editPost" in query:
+            if isinstance(self.edit, Exception):
+                raise self.edit
+            data = {"editPost": self.edit}
         elif "deletePost" in query:
             data = {"deletePost": self.delete}
         else:
@@ -58,8 +63,8 @@ class FakeBuffer:
     def count(self, word):
         return sum(word in (j or {}).get("query", "") for _, j in self.asked)
 
-    def sent(self):
-        return next(j["variables"]["input"] for _, j in self.asked if "createPost" in j.get("query", ""))
+    def sent(self, word="createPost"):
+        return next(j["variables"]["input"] for _, j in self.asked if word in j.get("query", ""))
 
 
 @override_settings(BUFFER_API_KEY="secret")
@@ -81,8 +86,8 @@ class BufferBase(Base):
         SocialVariant.objects.filter(pk=vid).update(status="planned", planned_at=timezone.now() + datetime.timedelta(**(delta or {"days": 1})))
         return vid
 
-    def press(self, vid, what="schedule"):
-        return self.api.post(f"{BASE}variants/{vid}/{what}/", {}, format="json")
+    def press(self, vid, what="schedule", **body):
+        return self.api.post(f"{BASE}variants/{vid}/{what}/", body, format="json")
 
     def get(self, vid):
         return SocialVariant.objects.get(pk=vid)
@@ -219,6 +224,71 @@ class SchedulingTests(BufferBase):
         self.assertIn("Vercel", data["service_error"])
         self.assertEqual(data["connected"], [])
 
+    def test_post_now(self):
+        vid = self.planned()
+        self.assertEqual(self.press(vid, now=True).status_code, 200)
+        self.assertEqual(self.buffer.sent()["mode"], "shareNow")
+        self.assertNotIn("dueAt", self.buffer.sent())
+        self.assertEqual((self.get(vid).status, self.get(vid).external_id), ("scheduled", "b1"))
+        self.assertLessEqual(self.get(vid).planned_at, timezone.now())
+        self.assertEqual(self.press(vid, now=True).status_code, 400)
+        self.assertEqual(self.buffer.count("createPost") + self.buffer.count("editPost"), 1)
+
+    def test_what_became_of_it_is_asked_right_after(self):
+        vid = self.planned()
+        post = self.press(vid, now=True).data["post"]["id"]
+        self.buffer.post = {"id": "b1", "status": "sent", "sentAt": timezone.now().isoformat(), "externalLink": "https://tiktok.com/1"}
+        res = self.api.post(f"{BASE}posts/{post}/check/")
+        self.assertEqual(self.get(vid).status, "posted")
+        self.assertEqual(self.variant(res.data["post"], "tiktok")["url"], "https://tiktok.com/1")
+        self.api.force_authenticate(self.player)
+        self.assertEqual(self.api.post(f"{BASE}posts/{post}/check/").status_code, 403)
+
+    def test_a_draft_here_gets_its_time_with_the_press(self):
+        vid = self.planned()
+        SocialVariant.objects.filter(pk=vid).update(status="draft", planned_at=None)
+        self.assertEqual(self.press(vid).status_code, 400)
+        when = (timezone.now() + datetime.timedelta(days=2)).replace(microsecond=0)
+        self.assertEqual(self.press(vid, planned_at=when.isoformat()).status_code, 200)
+        self.assertEqual((self.get(vid).status, self.get(vid).planned_at), ("scheduled", when))
+
+    def test_a_scheduled_post_goes_out_now_as_the_same_post(self):
+        vid = self.scheduled()
+        self.buffer.post |= {"text": "Beat a friend at NBA trivia #NBA #NBATrivia #hoops"}
+        self.assertEqual(self.press(vid, now=True).status_code, 200)
+        self.assertEqual(self.buffer.sent("editPost")["id"], "b1")
+        self.assertEqual(self.buffer.count("createPost"), 0)
+
+    def test_a_refused_post_now_keeps_the_plan(self):
+        vid = self.planned()
+        was = self.get(vid).planned_at
+        self.buffer.create = {"message": "No"}
+        self.press(vid, now=True)
+        self.assertEqual((self.get(vid).status, self.get(vid).planned_at), ("planned", was))
+
+    def test_after_no_answer_a_retry_looks_in_buffer_first(self):
+        for answer in (requests.ReadTimeout(), {"__typename": "UnexpectedError", "message": "oops"}):
+            SocialPost.objects.all().delete()
+            cache.clear()
+            self.buffer.asked = []
+            vid = self.planned()
+            self.buffer.create, self.buffer.rows = answer, []
+            self.assertEqual(self.press(vid, now=True).data["error"], scheduling.LOOK_FIRST)
+            self.buffer.create = {"post": {"id": "b1"}}
+            self.buffer.rows = [{"id": "b9", "status": "sent", "sentAt": timezone.now().isoformat(),
+                                 "text": "Beat a friend at NBA trivia #NBA #NBATrivia #hoops"}]
+            self.assertIn("not sent again", self.press(vid, now=True).data["error"])
+            self.assertEqual((self.get(vid).status, self.get(vid).external_id), ("posted", "b9"))
+            self.assertEqual(self.buffer.count("createPost"), 1)
+
+    def test_after_no_answer_and_nothing_in_buffer_a_retry_sends_it(self):
+        vid = self.planned()
+        self.buffer.create, self.buffer.rows = requests.ReadTimeout(), []
+        self.press(vid, now=True)
+        self.buffer.create = {"post": {"id": "b1"}}
+        self.assertEqual(self.press(vid, now=True).status_code, 200)
+        self.assertEqual(self.get(vid).status, "scheduled")
+
 
 CAPTION = "Swish Quest is live! Challenge a friend online! Play now at swishquest.com"
 
@@ -281,6 +351,62 @@ class PostsFromBufferTests(BufferBase):
         self.sync(self.row(text="Changed in Buffer #NBA"))
         v = self.of("tiktok")
         self.assertEqual((v.status, v.text, v.hashtags), ("scheduled", "Changed in Buffer", ["#NBA"]))
+
+    def test_a_draft_in_buffer_goes_out_as_that_same_post(self):
+        when = (timezone.now() + datetime.timedelta(days=1)).replace(microsecond=0)
+        rows = self.launch("draft")
+        self.sync(*rows)
+        for row, body in zip(rows, ({"now": True}, {"planned_at": when.isoformat()}, {"now": True})):
+            platform = buffer.SERVICES[row["channelId"][2:]]
+            if platform == "instagram":
+                continue  # not connected in this stand-in
+            self.buffer.post, self.buffer.asked = row, []
+            res = self.press(self.of(platform).id, **body)
+            self.assertEqual(res.status_code, 200, res.data)
+            sent = self.buffer.sent("editPost")
+            self.assertEqual((sent["id"], sent["mode"], sent["saveToDraft"]), (row["id"], "shareNow", False))
+            self.assertFalse({"text", "assets", "metadata"} & set(sent))
+            self.assertEqual(self.press(self.of(platform).id, now=True).status_code, 400)
+            self.assertEqual((self.buffer.count("editPost"), self.buffer.count("createPost")), (1, 0))
+        self.assertEqual((self.of("tiktok").status, self.of("instagram").status), ("scheduled", "draft"))
+
+    def test_a_blank_line_before_the_hashtags_is_no_change(self):
+        row = self.row(status="draft", text=CAPTION + "\n\n#NBA")
+        self.sync(row)
+        self.buffer.post = row
+        when = (timezone.now() + datetime.timedelta(days=1)).replace(microsecond=0)
+        self.assertEqual(self.press(self.of("tiktok").id, planned_at=when.isoformat()).status_code, 200)
+        sent = self.buffer.sent("editPost")
+        self.assertEqual((sent["mode"], sent["dueAt"][:19]), ("customScheduled", when.astimezone(datetime.timezone.utc).isoformat()[:19]))
+        self.assertEqual(self.of("tiktok").planned_at, when)
+
+    def test_a_draft_that_changed_in_buffer_is_shown_first(self):
+        row = self.row(status="draft")
+        self.sync(row)
+        self.buffer.post = {**row, "text": "Other words #NBA"}
+        self.assertIn("changed in Buffer", self.press(self.of("tiktok").id, now=True).data["error"])
+        self.assertEqual((self.of("tiktok").text, self.of("tiktok").status, self.buffer.count("editPost")), ("Other words", "draft", 0))
+        self.assertEqual(self.press(self.of("tiktok").id, now=True).status_code, 200)
+
+    def test_a_draft_that_buffer_refuses_or_does_not_answer_for(self):
+        row = self.row(status="draft")
+        self.sync(row)
+        self.buffer.post, self.buffer.edit = row, {"message": "Account limit"}
+        self.assertIn("Account limit", self.press(self.of("tiktok").id, now=True).data["error"])
+        self.assertEqual((self.of("tiktok").status, self.of("tiktok").planned_at), ("draft", None))
+        self.buffer.edit = requests.ReadTimeout()
+        self.assertEqual(self.press(self.of("tiktok").id, now=True).status_code, 400)
+        self.assertEqual(self.press(self.of("tiktok").id, now=True).status_code, 400)
+        self.assertEqual(self.buffer.count("editPost"), 2)
+        self.sync(row)  # Buffer still has it as a draft: it can be tried again
+        self.assertEqual(self.of("tiktok").status, "draft")
+
+    def test_a_draft_that_is_online_already_is_not_sent(self):
+        row = self.row(status="draft")
+        self.sync(row)
+        self.buffer.post = {**row, "status": "sent", "sentAt": timezone.now().isoformat()}
+        self.assertIn("already online", self.press(self.of("tiktok").id, now=True).data["error"])
+        self.assertEqual((self.of("tiktok").status, self.buffer.count("editPost")), ("posted", 0))
 
     def test_a_draft_deleted_in_buffer_can_be_used_here(self):
         self.sync(self.row(status="draft"))

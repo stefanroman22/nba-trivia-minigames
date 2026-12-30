@@ -3,7 +3,7 @@
  * the text as it is copied, and what stands where: posted, scheduled, or waiting for the owner.
  * Pure on purpose, so `npm run test:social-core` can check the clock changes.
  */
-import type { Account, Mark, Platform, SocialPost, Variant } from "./socialApi";
+import type { Account, Mark, Platform, Send, SocialPost, Variant } from "./socialApi";
 
 export const ZONE = "America/New_York";
 /** Where the owner lives: shown beside a chosen time, never typed. */
@@ -82,6 +82,18 @@ export function fmtBoth(moment: string, now = Date.now()): string {
   return `${fmtMoment(moment, now)} (${home.day === toWall(moment).day ? `${home.time} in Amsterdam` : fmtHome(moment, now)})`;
 }
 
+/** Buffer needs this much time before a post goes online. The same as LEAD in backend/social/scheduling.py. */
+export const LEAD_MS = 5 * 60_000;
+/** A typed day and time as a moment, or what is wrong with it. `from`: it can't be earlier than 5 minutes after this. */
+export function readMoment(when: Wall, from?: number): { at: string; problem: null } | { at: null; problem: string } {
+  const wrong = (problem: string) => ({ at: null, problem });
+  if (!when.day || !when.time) return wrong("Choose a day and a time first.");
+  const at = fromWall(when);
+  if (!at) return wrong("This time does not exist on that day, because the clock goes forward. Choose another time.");
+  if (from !== undefined && Date.parse(at) < from + LEAD_MS) return wrong("Choose a time at least 5 minutes from now.");
+  return { at, problem: null };
+}
+
 /** The next moments a platform's rules suggest, soonest first. */
 export function suggestTimes(times: { days: number[]; time: string }[], now: number, count = 3): Wall[] {
   const today = toWall(now).day;
@@ -117,6 +129,14 @@ export function composeText(platform: string, text: string, tags: string[]): str
   return body + gap + tags.join(" ");
 }
 
+/** "TikTok, Instagram and Facebook" */
+export const andList = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+
+/** The words of one platform as the server keeps them. */
+export type Wording = { text: string; title: string; hashtags: string[] };
+export const sameWords = (a: Wording, b: Wording) =>
+  a.text.trim() === b.text.trim() && a.title.trim() === b.title.trim() && a.hashtags.join(" ") === b.hashtags.join(" ");
+
 /** A typed count: "12,345" and "12.345" are 12345, "" is 0, anything else is null. */
 export function parseCount(raw: string): number | null {
   const plain = raw.trim().replace(/[.,\s](?=\d{3}(\D|$))/g, "");
@@ -127,17 +147,68 @@ export function parseCount(raw: string): number | null {
 /* ------------------------------------------------------------------ */
 /*  Where a post stands                                                */
 /* ------------------------------------------------------------------ */
-/** A draft that lives in Buffer: only Buffer can change it or give it a time. */
+/** A draft that lives in Buffer: only Buffer can change its text. */
 export const isBufferDraft = (v: Variant) => v.status === "draft" && v.in_buffer;
+/** Can its text be changed here? Not while Buffer has the post, and not once it is online. */
+export const isWritable = (v: Variant) => (v.status === "draft" && !v.in_buffer) || v.status === "planned" || v.status === "failed";
+/** Its time has come, so Buffer is putting it online. A minute early: "Post now" sets the server's time, and the clock
+ *  of this computer can be behind it. No time that close can be chosen, so nothing else falls in that minute. */
+export const isBeingPosted = (v: Variant, now: number) => v.status === "scheduled" && !!v.planned_at && Date.parse(v.planned_at) <= now + 60_000;
 /** What the panel shows for a platform: a planned post whose time has passed is "late". */
 export const markOf = (v: Variant, now: number): Mark =>
-  v.status === "planned" && v.planned_at && Date.parse(v.planned_at) <= now ? "late" : isBufferDraft(v) ? "buffer" : v.status;
+  v.status === "planned" && v.planned_at && Date.parse(v.planned_at) <= now ? "late"
+    : isBeingPosted(v, now) ? "posting" : isBufferDraft(v) ? "buffer" : v.status;
 
 /** Can Buffer post this kind of post on this platform? The same rules as backend/social/scheduling.py. */
 export const suits = (post: SocialPost, platform: Platform) =>
   post.kind === "video" || (post.kind === "image" ? platform !== "shorts" : !["tiktok", "instagram", "shorts"].includes(platform));
 const byBuffer = (post: SocialPost, platform: Platform, connected: Account[]) =>
   suits(post, platform) && connected.some((c) => c.platform === platform && c.ok);
+
+/** A platform in the "Post or schedule" window. `why`: what stands in the way, when it can't go now. */
+export type Offer = { variant: Variant; why: string | null };
+
+/** What the window offers: the platforms Buffer can post to that are not online, not being posted and not skipped, and those
+ *  the owner posts by hand. `unsaved`: its text is typed but not checked yet. `busy`: it is on its way to Buffer. */
+export function offersOf(post: SocialPost, connected: Account[], now: number,
+  { unsaved, busy, uploading = false }: { unsaved?: (v: Variant) => boolean; busy?: (v: Variant) => boolean; uploading?: boolean } = {},
+): { offers: Offer[]; byHand: Platform[] } {
+  const open = post.variants.filter((v) => v.status !== "posted" && v.status !== "skipped" && !isBeingPosted(v, now) && suits(post, v.platform));
+  const account = (v: Variant) => connected.find((c) => c.platform === v.platform);
+  const why = (v: Variant): string | null => {
+    if (busy?.(v)) return "Being sent";
+    if (!account(v)?.ok) return "Buffer lost this account";
+    if (!isWritable(v)) return null; // Buffer checked its own post
+    if (uploading) return `The ${post.kind} is still uploading`;
+    if (post.kind !== "text" && !post.has_media) return `Add the ${post.kind} first`;
+    if (unsaved?.(v) || !v.errors.length) return null;
+    return v.text.trim() ? `Fix the text: ${v.errors[0]}` : "No text yet";
+  };
+  return {
+    offers: open.filter(account).map((variant) => ({ variant, why: why(variant) })),
+    byHand: open.filter((v) => !account(v)).map((v) => v.platform),
+  };
+}
+
+/** What is ticked when the window opens: the one it was opened for, else everything that has no time yet. */
+export function preselect(offers: Offer[], only?: Platform): Platform[] {
+  const ready = offers.filter((o) => !o.why).map((o) => o.variant);
+  const waiting = ready.filter((v) => v.status !== "scheduled");
+  return (only ? ready.filter((v) => v.platform === only) : waiting.length ? waiting : ready).map((v) => v.platform);
+}
+
+/** What one platform's row says after the press. `failed`: it did not go out. `running`: this changes by itself. */
+export function resultOf(v: Variant, sent: Send | undefined, kind: string, now: number): { mark: Mark; text: string; failed: boolean; running: boolean } {
+  const say = (mark: Mark, text: string, more = {}) => ({ mark, text, failed: false, running: false, ...more });
+  if (sent?.step === "sending") return say("posting", "Sending…", { running: true });
+  if (sent?.step === "preparing") return say("posting", `Preparing ${kind}…`, { running: true });
+  if (v.status === "posted") return say("posted", "Online");
+  if (sent?.step === "refused" || v.status === "failed") return say("failed", `Failed: ${((sent?.step === "refused" && sent.error) || v.error || "no reason given").replace(/^Buffer refused: /, "")}`, { failed: true });
+  if (isBeingPosted(v, now) || sent?.step === "posting")
+    return sent?.step === "slow" ? say("posting", "Being posted. This can take a few minutes more.") : say("posting", "Being posted", { running: sent?.step === "posting" });
+  if (v.status === "scheduled" && v.planned_at) return say("scheduled", `Scheduled for ${fmtBoth(v.planned_at, now)}`);
+  return say(markOf(v, now), "Not sent", { failed: true });
+}
 
 /** Why a platform waits for the owner:
  *  failed: it did not go online. reconnect: scheduled, but Buffer lost the account. late: the owner's own plan has passed.
@@ -188,11 +259,12 @@ export function stateLines(post: SocialPost, connected: Account[], now: number):
     const when = v.planned_at ? ` ${fmtBoth(v.planned_at, now)}` : "";
     const [rank, text]: [number, string] = mark === "failed" ? [0, "Failed"]
       : mark === "late" ? [1, "Not posted yet"]
-        : mark === "scheduled" ? [2, `Scheduled${when}`]
-          : mark === "planned" ? [3, `${mine ? "You post" : "Planned"}${when}`]
-            : mark === "buffer" ? [4, "Draft in Buffer"]
-              : mark === "posted" ? [5, "Posted"]
-                : mine && v.text.trim() ? [6, "You post"] : [7, "Not planned"];
+        : mark === "posting" ? [1.5, "Being posted"]
+          : mark === "scheduled" ? [2, `Scheduled${when}`]
+            : mark === "planned" ? [3, `${mine ? "You post" : "Planned"}${when}`]
+              : mark === "buffer" ? [4, "Draft in Buffer"]
+                : mark === "posted" ? [5, "Posted"]
+                  : mine && v.text.trim() ? [6, "You post"] : [7, "Not planned"];
     return { mark, text, platform: v.platform, rank, at: rank === 2 || rank === 3 ? Date.parse(v.planned_at ?? "") || 0 : 0 };
   }).sort((a, b) => a.rank - b.rank || a.at - b.at);
   const out: StateLine[] = [];

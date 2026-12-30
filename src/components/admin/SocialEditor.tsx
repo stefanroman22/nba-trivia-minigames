@@ -9,14 +9,18 @@ import SwapText from "../motion/SwapText";
 import { useReducedMotionSafe } from "../../hooks/useReducedMotionSafe";
 import { hasUnsaved, wordsOf, wordsPatch, type SocialDraft, type Words } from "../../hooks/useSocialDrafts";
 import { fadeIn, reducedFade } from "../../motion/variants";
-import { Dialog, ErrorLine, MarkIcon, OpenBuffer, PlatformIcon, Reveal } from "./SocialBits";
+import { useSocialSends } from "../../hooks/useSocialSends";
+import { Dialog, ErrorLine, MarkIcon, OpenBuffer, PlatformIcon, Reveal, WhenFields } from "./SocialBits";
 import { BackButton, FilePick, KindGlyph, KindLine } from "./SocialPosts";
 import type { UploadState } from "./SocialTab";
 import {
-  ACCEPT, MARK_LABEL, METRICS, METRIC_LABEL, PLATFORM_LABEL, deletePost, fileProblem, handingOver, messageOf, scheduleVariant, takeBackVariant,
+  ACCEPT, MARK_LABEL, METRICS, METRIC_LABEL, PLATFORM_LABEL, deletePost, fileProblem, forgetSend, messageOf, sendVariant, takeBackVariant,
   updatePost, updateVariant, type Account, type Platform, type PlatformRule, type SocialData, type SocialPost, type Variant, type VariantPatch,
 } from "./socialApi";
-import { composeText, countChars, fmtBoth, fmtDay, fmtHome, fmtMoment, fromWall, isBufferDraft, markOf, parseTags, suggestTimes, suits, toWall, type Wall } from "./socialCore";
+import {
+  LEAD_MS, composeText, countChars, fmtBoth, fmtDay, fmtMoment, fromWall, isBeingPosted, isBufferDraft, isWritable, markOf, offersOf, parseTags, readMoment, suits, toWall,
+  type Wall,
+} from "./socialCore";
 
 const sentence = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 const fmt = (n: number) => n.toLocaleString("en-US");
@@ -24,12 +28,13 @@ const fmt = (n: number) => n.toLocaleString("en-US");
 /* ------------------------------------------------------------------ */
 /*  The video or image                                                 */
 /* ------------------------------------------------------------------ */
-function Media({ post, upload, canUpload, scheduled, onFile, onExpired }: {
+function Media({ post, upload, canUpload, scheduled, canTakeBack, onFile, onExpired }: {
   post: SocialPost;
   upload?: UploadState;
   canUpload: boolean;
   /** Buffer has this file for a scheduled post, so it can't change now. */
   scheduled: boolean;
+  canTakeBack: boolean;
   onFile: (f: File) => void;
   onExpired: () => void;
 }) {
@@ -92,7 +97,7 @@ function Media({ post, upload, canUpload, scheduled, onFile, onExpired }: {
         />
       )}
       <ErrorLine text={problem ?? (upload?.error ? `The ${what} was not added. ${upload.error}` : null)} />
-      <Reveal show={scheduled && canUpload}><p className="so-help">To replace it, take back what is scheduled first.</p></Reveal>
+      <Reveal show={canTakeBack && canUpload}><p className="so-help">To replace it, take back what is scheduled first.</p></Reveal>
       <Reveal show={!!upload?.note}><p className="so-help">{upload?.note}</p></Reveal>
     </div>
   );
@@ -204,33 +209,33 @@ function stateLine(v: Variant, now: number): string {
   if (v.status === "failed") return v.error ? `Failed. ${sentence(v.error)}` : "Failed";
   if (!v.planned_at || v.status === "draft" || v.status === "skipped") return MARK_LABEL[markOf(v, now)];
   const when = fmtBoth(v.planned_at, now);
+  if (isBeingPosted(v, now)) return MARK_LABEL.posting;
   if (v.status === "scheduled") return `Scheduled for ${when}`;
   return markOf(v, now) === "late" ? `Not posted yet. It was planned for ${when}` : `Planned for ${when}`;
 }
 
-const LEAD_MS = 5 * 60_000;
-/** While Buffer reads a video: how often to ask, and when to stop. */
-const ASK_MS = 5000;
-const ASK_LONGEST_MS = 3 * 60_000;
 const LOST = "Buffer lost the connection with this account. Connect it again in Buffer.";
 
-type Action = "schedule" | "takeBack" | "save" | "plan" | "unplan" | "skip" | "unskip" | "posted" | "unpost" | "link";
+type Action = "takeBack" | "save" | "plan" | "unplan" | "skip" | "unskip" | "posted" | "unpost" | "link";
 
 /* ------------------------------------------------------------------ */
 /*  One platform                                                       */
 /* ------------------------------------------------------------------ */
-function PlatformPane({ post, v, rule, account, now, draft, onDraft, onSettled, onPost, onRefresh }: {
+function PlatformPane({ post, v, rule, account, now, calm, draft, onDraft, onSettled, onPost, onRefresh, onPublish }: {
   post: SocialPost;
   v: Variant;
   rule: PlatformRule;
   /** This platform's account in Buffer, when there is one. */
   account?: Account;
   now: number;
+  /** The main button of this view is "Post or schedule" above, so none here is filled (UI-42). */
+  calm: boolean;
   draft?: SocialDraft;
   onDraft: (id: number, patch: SocialDraft) => void;
   onSettled: (id: number, sent: SocialDraft) => void;
   onPost: (p: SocialPost) => void;
   onRefresh: () => Promise<SocialPost[]>;
+  onPublish: (only?: Platform, atOnce?: boolean) => void;
 }) {
   const id = useId();
   const reduce = useReducedMotionSafe();
@@ -241,9 +246,6 @@ function PlatformPane({ post, v, rule, account, now, draft, onDraft, onSettled, 
   /** Null until it is typed in: the saved link can still arrive from Buffer. */
   const [typedLink, setLink] = useState<string | null>(null);
   const link = typedLink ?? v.url;
-  /** Scheduling saves the plan first. Until it is done, the buttons stay those of the state it started in. */
-  const [startedAs, setStartedAs] = useState(v.status);
-  const [preparing, setPreparing] = useState(false);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -259,13 +261,19 @@ function PlatformPane({ post, v, rule, account, now, draft, onDraft, onSettled, 
 
   const inBuffer = isBufferDraft(v);
   const lost = !!account && !account.ok;
-  const editable = (v.status === "draft" && !inBuffer) || v.status === "planned" || v.status === "failed";
+  const editable = isWritable(v);
   const words = wordsOf(v, editable ? draft : undefined);
   const dirty = hasUnsaved(v, draft);
   const byBuffer = !!account?.ok && suits(post, v.platform);
-  const canSchedule = byBuffer && (post.kind === "text" || post.has_media);
-  const scheduling = busy === "schedule";
-  const shown = scheduling ? startedAs : v.status;
+  const canSchedule = byBuffer && (v.in_buffer || post.kind === "text" || post.has_media);
+  // Also when it was sent from the window, or this pane was closed and opened again meanwhile.
+  const sent = useSocialSends()[v.id];
+  const preparing = sent?.step === "preparing";
+  const scheduling = preparing || sent?.step === "sending";
+  const posting = isBeingPosted(v, now);
+  /** Its time passed long ago and it is still not online. */
+  const stuck = posting && !!v.planned_at && Date.parse(v.planned_at) + LEAD_MS < now;
+  const main = calm ? "secondary" : "primary";
   const saved: Wall = v.planned_at && (v.status === "planned" || Date.parse(v.planned_at) > now) ? toWall(v.planned_at) : { day: "", time: "" };
   const when: Wall = { day: draft?.day ?? saved.day, time: draft?.time ?? saved.time };
   const moved = v.status === "planned" && (when.day !== saved.day || when.time !== saved.time);
@@ -274,9 +282,10 @@ function PlatformPane({ post, v, rule, account, now, draft, onDraft, onSettled, 
   const aim = post.kind === "text" ? (rule.aim_alone ?? rule.aim) : rule.aim;
 
   const run = async (action: Action, patch: VariantPatch, sent: SocialDraft = {}) => {
-    if (busy) return;
+    if (busy || scheduling) return;
     setBusy(action);
     setError(null);
+    forgetSend(v.id);
     try {
       const next = await updateVariant(v.id, patch);
       onPost(next);
@@ -291,14 +300,10 @@ function PlatformPane({ post, v, rule, account, now, draft, onDraft, onSettled, 
     }
   };
 
-  const moment = (): string | null => {
-    if (!when.day || !when.time) {
-      setError("Choose a day and a time first.");
-      return null;
-    }
-    const iso = fromWall(when);
-    if (!iso) setError("This time does not exist on that day, because the clock goes forward. Choose another time.");
-    return iso;
+  const moment = (from?: number): string | null => {
+    const { at, problem } = readMoment(when, from);
+    setError(problem);
+    return at;
   };
   const save = () => {
     const patch = dirty ? wordsPatch(words) : {};
@@ -317,44 +322,22 @@ function PlatformPane({ post, v, rule, account, now, draft, onDraft, onSettled, 
     return is === goal || is === "posted";
   };
   const schedule = async () => {
-    if (busy) return;
-    setError(null);
-    const planned_at = moment();
-    if (!planned_at) return;
-    if (Date.parse(planned_at) < Date.now() + LEAD_MS) return setError("Choose a time at least 5 minutes from now.");
-    setStartedAs(v.status);
-    setBusy("schedule");
-    try {
-      // This pane was closed and opened again while the first call still ran: wait for that one.
-      const running = await handingOver(v.id)?.catch(() => null);
-      if (running && !running.preparing) return;
-      onPost(await updateVariant(v.id, { ...(dirty ? wordsPatch(words) : {}), planned_at, status: "planned" }));
-      onSettled(v.id, { ...words, ...when });
-      const stopAt = Date.now() + ASK_LONGEST_MS;
-      for (;;) {
-        const answer = await scheduleVariant(v.id);
-        onPost(answer.post);
-        // Closed while Buffer was reading: nothing is scheduled, so stopping is safe.
-        if (!answer.preparing || !mounted.current) return;
-        if (Date.now() + ASK_MS > stopAt) {
-          setError(`Buffer is still reading the ${post.kind}, so this is not scheduled. Wait a minute and press Schedule again.`);
-          return;
-        }
-        setPreparing(true);
-        await new Promise((resolve) => window.setTimeout(resolve, ASK_MS));
-        if (!mounted.current) return;
-      }
-    } catch (e) {
-      if (!(await arrived("scheduled"))) setError(messageOf(e));
-    } finally {
-      setBusy(null);
-      setPreparing(false);
-    }
+    if (busy || scheduling) return;
+    const at = moment(Date.now());
+    if (!at) return;
+    const answer = await sendVariant(post, v, {
+      at,
+      wording: wordsPatch(words),
+      onSaved: () => onSettled(v.id, words),
+      onTaken: () => onSettled(v.id, when),
+    });
+    if (mounted.current) setError(answer.error);
   };
   const takeBack = async () => {
-    if (busy) return;
+    if (busy || scheduling) return;
     setBusy("takeBack");
     setError(null);
+    forgetSend(v.id);
     try {
       onPost(await takeBackVariant(v.id));
     } catch (e) {
@@ -381,22 +364,25 @@ function PlatformPane({ post, v, rule, account, now, draft, onDraft, onSettled, 
   );
   const saveLabel = busy === "save" ? "Saving…" : done === "save" ? "Saved" : "Save";
   const saveButton = (
-    <Button variant="secondary" onClick={() => void save()} softDisabled={!!busy || (!dirty && !moved)}>
+    <Button variant="secondary" onClick={() => void save()} softDisabled={!!busy || scheduling || (!dirty && !moved)}>
       <SwapText reserveWidth={["Save", "Saving…", "Saved"]}>{saveLabel}</SwapText>
     </Button>
   );
   const prepareLabel = `Preparing ${post.kind}…`;
   const scheduleButton = (
-    <Button onClick={() => void schedule()} softDisabled={!!busy}>
+    <Button variant={main} onClick={() => void schedule()} softDisabled={!!busy || scheduling}>
       <SwapText reserveWidth={["Schedule", "Scheduling…", prepareLabel]}>
         {!scheduling ? "Schedule" : preparing ? prepareLabel : "Scheduling…"}
       </SwapText>
     </Button>
   );
   const quiet = (action: Action, label: string, press: () => void) => (
-    <button type="button" className="so-quiet" onClick={press} disabled={!!busy}>
+    <button type="button" className="so-quiet" onClick={press} disabled={!!busy || scheduling}>
       <SwapText>{busy === action ? "Saving…" : label}</SwapText>
     </button>
+  );
+  const postNow = canSchedule && (
+    <button type="button" className="so-quiet" onClick={() => onPublish(v.platform, true)} disabled={!!busy || scheduling}>Post now</button>
   );
   // A plan whose time has passed was most likely posted at that time.
   const askPosted = () => {
@@ -426,22 +412,23 @@ function PlatformPane({ post, v, rule, account, now, draft, onDraft, onSettled, 
           <span className="so-help">You can add it later too.</span>
         </div>
         <div className="so-actions">
-          <Button type="submit" softDisabled={!!busy}>
+          <Button type="submit" variant={main} softDisabled={!!busy}>
             <SwapText reserveWidth={["Mark as posted", "Saving…"]}>{busy === "posted" ? "Saving…" : "Mark as posted"}</SwapText>
           </Button>
           <Button type="button" variant="ghost" onClick={() => { setAsking(false); setError(null); }}>Cancel</Button>
         </div>
       </form>
     );
-  } else if (shown === "planned") {
+  } else if (v.status === "planned") {
     actions = (
       <>
         <div className="so-actions">
-          {canSchedule ? scheduleButton : <Button onClick={askPosted} softDisabled={!!busy}>Mark as posted</Button>}
+          {canSchedule ? scheduleButton : <Button variant={main} onClick={askPosted} softDisabled={!!busy}>Mark as posted</Button>}
           {saveButton}
           {copyButton}
         </div>
         <div className="so-quiets">
+          {postNow}
           {canSchedule && quiet("posted", "Mark as posted", askPosted)}
           {quiet("unplan", "Remove from calendar", () => void run("unplan", { status: "draft" }, when))}
           {quiet("skip", "Skip this platform", () => void run("skip", { status: "skipped" }))}
@@ -453,7 +440,7 @@ function PlatformPane({ post, v, rule, account, now, draft, onDraft, onSettled, 
       <>
         <div className="so-actions">
           {canSchedule ? scheduleButton : (
-            <Button onClick={() => void plan()} softDisabled={!!busy}>
+            <Button variant={main} onClick={() => void plan()} softDisabled={!!busy}>
               <SwapText reserveWidth={["Plan", "Planning…"]}>{busy === "plan" ? "Planning…" : "Plan"}</SwapText>
             </Button>
           )}
@@ -461,6 +448,7 @@ function PlatformPane({ post, v, rule, account, now, draft, onDraft, onSettled, 
           {copyButton}
         </div>
         <div className="so-quiets">
+          {postNow}
           {canSchedule && quiet("plan", "Plan, I post it myself", () => void plan())}
           {quiet("posted", "Mark as posted", askPosted)}
           {quiet("skip", "Skip this platform", () => void run("skip", { status: "skipped" }))}
@@ -476,7 +464,7 @@ function PlatformPane({ post, v, rule, account, now, draft, onDraft, onSettled, 
           <Field id={`${id}-url`} name="url" type="url" inputMode="url" autoComplete="off" autoCapitalize="none" placeholder="https://" value={link} onChange={(e) => setLink(e.target.value)} />
         </div>
         <div className="so-actions">
-          <Button type="submit" softDisabled={!!busy || !changed}>
+          <Button type="submit" variant={main} softDisabled={!!busy || !changed}>
             <SwapText reserveWidth={["Save link", "Saving…", "Saved"]}>{busy === "link" ? "Saving…" : done === "link" ? "Saved" : "Save link"}</SwapText>
           </Button>
           {copyButton}
@@ -487,74 +475,56 @@ function PlatformPane({ post, v, rule, account, now, draft, onDraft, onSettled, 
     );
   } else if (inBuffer) {
     actions = (
-      <div className="so-actions">
-        <OpenBuffer className="btn btn-primary btn-md so-open" />
-        {copyButton}
-      </div>
+      <>
+        <div className="so-actions">
+          {canSchedule && scheduleButton}
+          {copyButton}
+        </div>
+        <div className="so-quiets">
+          {postNow}
+          <OpenBuffer className="so-quiet" label="Change the text in Buffer" />
+        </div>
+      </>
     );
   } else if (v.status === "skipped") {
     actions = (
       <div className="so-actions">
-        <Button onClick={() => void run("unskip", { status: "draft" })} softDisabled={!!busy}>
+        <Button variant={main} onClick={() => void run("unskip", { status: "draft" })} softDisabled={!!busy}>
           <SwapText reserveWidth={["Use this platform", "Saving…"]}>{busy === "unskip" ? "Saving…" : "Use this platform"}</SwapText>
         </Button>
       </div>
     );
   } else {
     actions = (
-      <div className="so-actions">
-        {lost && <OpenBuffer className="btn btn-primary btn-md so-open" />}
-        <Button variant="secondary" onClick={() => void takeBack()} softDisabled={!!busy}>
-          <SwapText reserveWidth={["Take back", "Taking back…"]}>{busy === "takeBack" ? "Taking back…" : "Take back"}</SwapText>
-        </Button>
-        {copyButton}
-      </div>
+      <>
+        <div className="so-actions">
+          {canSchedule && !posting && <Button variant="secondary" onClick={() => onPublish(v.platform)} softDisabled={!!busy || scheduling}>Change time</Button>}
+          {(!posting || stuck) && (
+            <Button variant="secondary" onClick={() => void takeBack()} softDisabled={!!busy || scheduling}>
+              <SwapText reserveWidth={["Take back", "Taking back…"]}>{busy === "takeBack" ? "Taking back…" : "Take back"}</SwapText>
+            </Button>
+          )}
+          {copyButton}
+        </div>
+        {((canSchedule && !posting) || lost) && (
+          <div className="so-quiets">
+            {!posting && postNow}
+            {lost && <OpenBuffer className="so-quiet is-strong" />}
+          </div>
+        )}
+      </>
     );
   }
 
   /** What Buffer does with this post, in one line above the buttons. */
   let bufferLine: string | null = null;
   if (v.status === "scheduled") {
-    const passed = !!v.planned_at && Date.parse(v.planned_at) <= now;
-    bufferLine = lost ? `${LOST} To change this post, take it back first.`
-      : passed ? "Its time has passed. Reload this page in a few minutes to see if it is online."
-        : "Buffer posts this at that time. To change it, take it back first.";
-  } else if (inBuffer) bufferLine = "This is a draft in Buffer. Change it or give it a time there.";
-  else if (editable && lost) bufferLine = LOST;
+    bufferLine = posting ? (stuck ? "Buffer has not said yet that this is online. Look on the platform, or take it back." : "It can take a few minutes.")
+      : lost ? `${LOST} To change this post, take it back first.`
+        : "Buffer posts this at that time. To change the text, take it back first.";
+  } else if ((inBuffer || editable) && lost) bufferLine = LOST;
   else if (editable && byBuffer && !canSchedule) bufferLine = `Add the ${post.kind} first, then Buffer can post this.`;
-  else if (shown === "planned" && canSchedule) bufferLine = "Buffer does not have this post yet. Press Schedule, or post it yourself.";
-
-  const chosen = when.day && when.time ? fromWall(when) : null;
-  const whenBlock = (
-        <div className="so-when" inert={scheduling}>
-          <div className="so-field">
-            <div className="so-when-fields">
-              <div className="so-field">
-                <label className="so-label" htmlFor={`${id}-day`}>Day</label>
-                <Field id={`${id}-day`} name="day" type="date" min={today} value={when.day} onChange={(e) => onDraft(v.id, { day: e.target.value })} />
-              </div>
-              <div className="so-field">
-                <label className="so-label" htmlFor={`${id}-time`}>New York time</label>
-                <Field id={`${id}-time`} name="time" type="time" value={when.time} onChange={(e) => onDraft(v.id, { time: e.target.value })} />
-              </div>
-            </div>
-            {chosen && <span className="so-help tnum">{fmtHome(chosen, now)}</span>}
-          </div>
-          <div className="so-field">
-            <span className="so-label" id={`${id}-good`}>Good moments</span>
-            <div className="so-chips" role="group" aria-labelledby={`${id}-good`}>
-              {suggestTimes(rule.times, now).map((t) => {
-                const on = t.day === when.day && t.time === when.time;
-                return (
-                  <button key={`${t.day}${t.time}`} type="button" className={`so-chip tnum${on ? " is-on" : ""}`} aria-pressed={on} onClick={() => onDraft(v.id, t)}>
-                    {fmtDay(t.day, today)}, {t.time}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-  );
+  else if (v.status === "planned" && canSchedule) bufferLine = "Buffer does not have this post yet. Press Schedule, or post it yourself.";
 
   return (
     <div className="so-pane">
@@ -647,23 +617,25 @@ function PlatformPane({ post, v, rule, account, now, draft, onDraft, onSettled, 
         <AutoHeight>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
-              key={asking ? "ask" : `${shown}-${canSchedule}-${inBuffer}`}
+              key={asking ? "ask" : `${v.status}-${canSchedule}-${inBuffer}-${posting}-${stuck}`}
               className="so-act"
               variants={reduce ? reducedFade : fadeIn}
               initial="hidden"
               animate="visible"
               exit="exit"
             >
-              {editable && !asking && whenBlock}
+              {(editable || (inBuffer && canSchedule)) && !asking && (
+                <WhenFields value={when} onChange={(part) => onDraft(v.id, part)} times={rule.times} now={now} inert={scheduling} />
+              )}
               {!asking && bufferLine && <p className="so-help">{bufferLine}</p>}
               {actions}
             </motion.div>
           </AnimatePresence>
         </AutoHeight>
         <Reveal show={preparing}>
-          <p className="so-help so-preparing" role="status">Buffer is reading the {post.kind}. Keep this post open until it says Scheduled.</p>
+          <p className="so-help so-preparing" role="status">Buffer is reading the {post.kind}. Keep this page open until it is done.</p>
         </Reveal>
-        <ErrorLine text={error} />
+        <ErrorLine text={error ?? (sent?.step === "refused" ? sent.error : null)} />
       </div>
     </div>
   );
@@ -673,7 +645,7 @@ function PlatformPane({ post, v, rule, account, now, draft, onDraft, onSettled, 
 /*  The opened post                                                    */
 /* ------------------------------------------------------------------ */
 export default function SocialEditor({
-  post, platform, onPlatform, data, now, drafts, onDraft, onSettled, onPost, onRefresh, onDeleted, onBack, backLabel, upload, onFile, onMediaExpired,
+  post, platform, onPlatform, data, now, drafts, onDraft, onSettled, onPost, onRefresh, onDeleted, onBack, onPublish, backLabel, upload, onFile, onMediaExpired,
 }: {
   post: SocialPost;
   platform: Platform;
@@ -687,6 +659,8 @@ export default function SocialEditor({
   onRefresh: () => Promise<SocialPost[]>;
   onDeleted: () => void;
   onBack: () => void;
+  /** Opens the window that posts or schedules: for every platform that waits, or for one. */
+  onPublish: (only?: Platform, atOnce?: boolean) => void;
   backLabel: string;
   upload?: UploadState;
   onFile: (f: File) => void;
@@ -697,8 +671,11 @@ export default function SocialEditor({
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const v = post.variants.find((x) => x.platform === platform) ?? post.variants[0];
+  const sends = useSocialSends();
+  const onItsWay = post.variants.some((x) => sends[x.id]?.step === "sending" || sends[x.id]?.step === "preparing");
+  const canPublish = offersOf(post, data.connected, now).offers.length > 0;
   // The server keeps a post that is partly online, so its numbers stay. A draft in Buffer is deleted there first.
-  const canDelete = !post.variants.some((x) => x.status === "posted" || x.status === "scheduled" || isBufferDraft(x));
+  const canDelete = !onItsWay && !post.variants.some((x) => x.status === "posted" || x.status === "scheduled" || isBufferDraft(x));
 
   const remove = async () => {
     if (deleting) return;
@@ -719,9 +696,10 @@ export default function SocialEditor({
     <div className="so-stack">
       <BackButton label={backLabel} onClick={onBack} />
       <article className={`surface so-post${post.kind === "text" ? " is-text" : ""}`}>
-        {post.kind !== "text" && <Media post={post} upload={upload} canUpload={data.storage_ready} scheduled={post.variants.some((x) => x.status === "scheduled")} onFile={onFile} onExpired={onMediaExpired} />}
+        {post.kind !== "text" && <Media post={post} upload={upload} canUpload={data.storage_ready} scheduled={onItsWay || post.variants.some((x) => x.status === "scheduled")} canTakeBack={post.variants.some((x) => x.status === "scheduled" && !isBeingPosted(x, now))} onFile={onFile} onExpired={onMediaExpired} />}
         <div className="so-main">
           <Title post={post} onPost={onPost} />
+          {canPublish && <Button className="so-publish-open" onClick={() => onPublish()}>Post or schedule</Button>}
           <SegmentedTabs
             options={post.variants.map((x) => ({
               key: x.platform,
@@ -751,11 +729,13 @@ export default function SocialEditor({
                   rule={data.rules[v.platform]}
                   account={data.connected.find((c) => c.platform === v.platform)}
                   now={now}
+                  calm={canPublish}
                   draft={drafts[v.id]}
                   onDraft={onDraft}
                   onSettled={onSettled}
                   onPost={onPost}
                   onRefresh={onRefresh}
+                  onPublish={onPublish}
                 />
               </motion.div>
             </AnimatePresence>

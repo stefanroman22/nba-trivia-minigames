@@ -16,6 +16,7 @@ UPLOAD_WAIT = 20  # seconds Buffer may take to fetch a video before it answers "
 SERVICES = {"tiktok": "tiktok", "instagram": "instagram", "youtube": "shorts", "facebook": "facebook",
             "twitter": "x", "linkedin": "linkedin"}
 YOUTUBE_SPORTS = "17"
+UNSURE = ("UnexpectedError", "RestProxyError")  # something broke on Buffer's side, maybe after it was done
 CHANNELS_KEY = "social:buffer:channels"
 
 
@@ -135,17 +136,40 @@ def metadata(platform, kind, title):
     return {}
 
 
+def _when(due_at):
+    """When Buffer posts it: at `due_at`, or at once when that is None."""
+    if due_at is None:
+        return {"mode": "shareNow"}
+    return {"mode": "customScheduled", "dueAt": due_at.strftime("%Y-%m-%dT%H:%M:%S.000Z")}
+
+
 def create(channel_id, text, due_at, asset, meta):
     """The id of the new post. `asset`: {"video": {"id"}}, {"image": {"id"}} or None."""
     answer = _graphql(
         "mutation($input: CreatePostInput!) { createPost(input: $input) { __typename "
         "... on PostActionSuccess { post { id } } ... on MutationError { message } } }",
         {"input": {"channelId": channel_id, "text": text, "assets": [asset] if asset else [], "metadata": meta,
-                   "schedulingType": "automatic", "mode": "customScheduled", "needsApproval": False,
-                   "dueAt": due_at.strftime("%Y-%m-%dT%H:%M:%S.000Z")}})["createPost"]
+                   "schedulingType": "automatic", "needsApproval": False, **_when(due_at)}})["createPost"]
     if answer.get("post"):
         return answer["post"]["id"]
+    if answer.get("__typename") in UNSURE:
+        raise NoAnswer("Buffer did not say whether this went through.")
     raise BufferError(f"Buffer refused: {str(answer.get('message') or 'no reason given')[:200]}")
+
+
+def release(post_id, due_at):
+    """Gives a post Buffer already has (a draft, or a scheduled one) a time, or posts it at once. Its text, file and
+    settings stay as they are in Buffer. It stays the same post, so nothing is left behind that could go out again."""
+    answer = _graphql(
+        "mutation($input: EditPostInput!) { editPost(input: $input) { __typename "
+        "... on PostActionSuccess { post { id status } } ... on MutationError { message } } }",
+        {"input": {"id": post_id, "schedulingType": "automatic", "saveToDraft": False, **_when(due_at)}})["editPost"]
+    if answer.get("__typename") in UNSURE:
+        raise NoAnswer("Buffer did not say whether this went through.")
+    if not answer.get("post"):
+        raise BufferError(f"Buffer refused: {str(answer.get('message') or 'no reason given')[:200]}")
+    if answer["post"].get("status") in ("draft", "needs_approval"):
+        raise BufferError("Buffer kept this as a draft. Schedule it in Buffer itself.")
 
 
 def delete(post_id):
