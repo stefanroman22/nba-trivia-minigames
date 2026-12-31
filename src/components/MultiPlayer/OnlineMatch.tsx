@@ -137,6 +137,10 @@ export default function OnlineMatch() {
     onRandom: more ? nextRandom : undefined,
   });
   const pickSeries = () => open("matchOptions", { title: "Play series", room: isFriend, onPick: nextSeries });
+  // One press must not end a series for everyone, at any moment of it: this one asks, like leaving does.
+  const stopSeries = () => void showConfirm("It ends for everyone. Games already finished keep their points.", "Stop the series?", "Stop series", "Stay", true, true)
+    .then((ok) => { if (ok) stopMatch(); });
+  const stop = seriesOn ? stopSeries : stopMatch;
   // Friend rooms: the host can switch everyone to another game mid-round (no handshake) or stop the
   // match (everyone back to the lobby); a guest leaves the room. One line of quiet links while the round
   // is on (intro, playing); once you're done the same actions are pills.
@@ -144,7 +148,7 @@ export default function OnlineMatch() {
     ? (
       <div className="om-exitrow">
         <button className="om-exit" onClick={pickGame}>Change game</button>
-        <button className="om-exit" onClick={stopMatch}>{seriesOn ? "Stop series" : "Stop match"}</button>
+        <button className="om-exit" onClick={stop}>{seriesOn ? "Stop series" : "Stop match"}</button>
       </div>
     )
     : <button className="om-exit" onClick={leave}>{isFriend ? "Leave room" : seriesOn ? "Leave series" : "Close game"}</button>;
@@ -186,9 +190,6 @@ export default function OnlineMatch() {
     </button>
   );
 
-  // Between two games of a series one press must not end it for everyone: this one asks, like leaving does.
-  const stopSeries = () => void showConfirm("It ends for everyone. Games already finished keep their points.", "Stop the series?", "Stop series", "Stay", true, true)
-    .then((ok) => { if (ok) stopMatch(); });
   const choosing = !series || (series.done && standingsUp);
   // Under the way on, always in the same two rows (Stefan, 2026-12-30): what to play next, and quieter, the rest. While
   // a series runs only the second, the same on a game's result and on the standings, so nothing changes under a finger.
@@ -202,7 +203,7 @@ export default function OnlineMatch() {
         </AnimatePresence>
         <div className="om-pills is-quiet">
           {reviewPill}
-          {isHost && <button type="button" className="om-pill om-link" onClick={seriesOn ? stopSeries : stopMatch}>{seriesOn ? "Stop series" : "Back to lobby"}</button>}
+          {isHost && <button type="button" className="om-pill om-link" onClick={stop}>{seriesOn ? "Stop series" : "Back to lobby"}</button>}
           {leavePill}
         </div>
         {choosing && roomInvite}
@@ -331,7 +332,7 @@ export default function OnlineMatch() {
           {isHost ? (
             <>
               <button type="button" className="om-pill om-exit" onClick={pickGame}>Change game</button>
-              <button type="button" className="om-pill om-exit" onClick={stopMatch}>{seriesOn ? "Stop series" : "Stop match"}</button>
+              <button type="button" className="om-pill om-exit" onClick={stop}>{seriesOn ? "Stop series" : "Stop match"}</button>
             </>
           ) : leavePill}
         </div>

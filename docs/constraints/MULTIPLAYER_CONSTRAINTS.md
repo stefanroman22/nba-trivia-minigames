@@ -557,6 +557,7 @@ notify("error", "Could not send the request.");
   that runs out until the round starts. A new matchup shows the players alone first; the game and its bar come `PLAYERS_FIRST_MS`
   (1.3 s) into the 2.9 s (`VS_INTRO_MS`, `INTRO_MS` in `standin.js`), in room kept from the start, and until then the page's title is
   "Play online" (owner, 2026-12-31). Games 2 and on of a series, and an intro with a level to choose, show it at once.
+  So does a game this player asked for (home Play 1v1, a game's page, Pick a game): it is named from the search on, title included (owner, 2026-12-31).
 - Between two games of a series: every player's name and points, and only the very next game. The list of games comes at the end.
 - In a series every score on a result or waiting screen is out of 100, like the standings (`counts` in a standings row,
   `seriesMax` with the round). The end is titled "Series"; the way out of a running one is "Leave series" (rooms: Stop series).

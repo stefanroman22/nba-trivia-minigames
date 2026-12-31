@@ -188,7 +188,7 @@ export interface MpState {
   /** When this round's intro has been on screen long enough (this device's clock): its bar and its timer. */
   introUntil: number;
   /** False for the first moments of an intro that brings something new: the players show alone, and the page does not
-   *  name the game yet. */
+   *  name the game yet. True from the search on for a game this player asked for. */
   gameShown: boolean;
   /** The round is over for this player and its board still stands, to be read (still "playing"). `points`: for the bar
    *  under it; `submitted`: the score is in, so the waiting screen is next. */
@@ -329,7 +329,7 @@ function gameKnown(state: MpState, a: Extract<Action, { t: "MATCH_RESTART" }>): 
 function reducer(state: MpState, a: Action): MpState {
   switch (a.t) {
     case "FIND":
-      return { ...initial, phase: "searching", game: a.game, any: a.game === null, level: a.level ?? null, random: a.random === true };
+      return { ...initial, phase: "searching", game: a.game, any: a.game === null, level: a.level ?? null, random: a.random === true, gameShown: a.game !== null && !a.random };
     case "SEARCHING": {
       const queueInfo = a.inQueue != null && a.position != null ? { inQueue: a.inQueue, position: a.position } : state.queueInfo;
       if (state.phase === "searching" && queueInfo === state.queueInfo) return state;
@@ -342,6 +342,8 @@ function reducer(state: MpState, a: Action): MpState {
         ...initial, phase: "intro", code: a.code, role: a.role, opponents: a.opponents,
         oppStatus: freshStatus(a.opponents), game: a.game, level: a.level, random: a.random, series: a.series, roomType: a.roomType,
         roomSize: a.roomSize, introUntil: a.introUntil,
+        // The very game this player searched for: nothing to reveal.
+        gameShown: state.phase === "searching" && state.gameShown && !a.series && state.game?.id === a.game.id,
       };
     case "LEVEL":
       return { ...state, level: a.level };
