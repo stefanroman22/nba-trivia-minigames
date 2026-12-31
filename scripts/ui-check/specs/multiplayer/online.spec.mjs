@@ -512,7 +512,7 @@ test('[MP-RES-02] Play 1v1 on the home page opens Play online, already searching
   await host.page.evaluate(() => history.back());
   await answerLeave(host, 'End the match?', 'stay');
   expect([await mpState(host.page), await mpState(joiner.page)], 'the room\'s match goes on').toEqual(['playing', 'playing']);
-  await L(host.page, 'multiplayer.stopMatch').click();
+  await leaveBy(host, 'multiplayer.stopMatch', 'Stop the match?');
   await both(pair, (p) => waitState(p, 'lobby', 10_000));
   await joiner.page.waitForTimeout(700);
   await joiner.page.evaluate(() => history.back());

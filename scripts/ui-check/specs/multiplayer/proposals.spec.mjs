@@ -131,7 +131,7 @@ test('[MP-PROP-02] change-game proposal from the results: the picker (1v1 notes 
   const items = await host.page.evaluate(() => [...document.querySelectorAll('.modal-panel .gp-grid button.gp-item')].map((b) => ({ name: b.querySelector('.gp-name')?.textContent.trim(), note: b.querySelector('.gp-note')?.textContent.trim(), disabled: b.disabled })));
   if (items[0]?.name !== 'Random game' || items[0].disabled) host.audit.violation('picker', { selector: '.gp-item', measured: JSON.stringify(items[0]), expected: 'Random game is the first card' });
   const cur = items.find((i) => i.name === SW.name);
-  if (!cur || !cur.disabled || cur.note !== 'Playing now') host.audit.violation('picker', { selector: '.gp-item.is-current', measured: JSON.stringify(cur), expected: '"Playing now", disabled' });
+  if (!cur || cur.disabled || cur.note !== 'Change level') host.audit.violation('picker', { selector: '.gp-item.is-current', measured: JSON.stringify(cur), expected: '"Change level", open (a game with levels)' });
   const other = items.find((i) => i.name === target.name);
   if (!other || !/^up to \d+ pts$/.test(other.note || '')) host.audit.violation('picker', { selector: '.gp-note', measured: JSON.stringify(other), expected: '1v1 tiles name the points: "up to N pts"' });
   await host.audit.layout({ scope: '.modal-panel' });

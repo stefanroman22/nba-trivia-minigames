@@ -238,7 +238,7 @@ test('[MP-ROOM-04] three and more players: a full room (four seats), a room that
   await waitState(third, 'playing', 20_000);
   await both(pair, (p) => expect(L(p.page, 'multiplayer.playbarChip')).toHaveCount(2));
   const rounds = await both(pair, roundOnScreen);
-  await leaveBy(third, 'multiplayer.leaveRoomLink', 'Leave the match?');
+  await leaveBy(third, 'multiplayer.leaveRoomLink', 'Leave the room?');
   const told = await Promise.all([host, joiner].map((p) => waitNotice(p, /left the match/)));
   expect(told).toEqual([`${THIRD} left the match.`, `${THIRD} left the match.`]);
   await both(pair, async (p) => {
