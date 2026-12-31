@@ -1,7 +1,7 @@
 {
   "about": "Every feature of the app and what proves it works. How to edit: docs/testers/CHECK_COVERAGE.md",
   "stopRelease": true,
-  "reviewed": { "commit": "cf29865a4892ef1d42042641f3bf45afe8b553d4", "date": "2026-12-31" },
+  "reviewed": { "commit": "fd4f37275b70caf2c1b97add387b81d3091d9ec6", "date": "2026-12-31" },
   "retired": [],
   "features": [
     {"name": "Home page", "parts": ["page:/"], "checks": ["G-LAYOUT-*", "G-NAV-*", "G-SWAP-01", "G-MOTION-*", "G-PERF-01", "G-A11Y-01", "G-MOVE-*", "G-MODAL-01", "G-FORM-01", "G-RAIL-01", "LC-PAGES-01", "LC-LIVE-01", "LC-LIVE-07"]},

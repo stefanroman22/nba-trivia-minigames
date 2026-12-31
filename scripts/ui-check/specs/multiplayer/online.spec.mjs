@@ -48,6 +48,18 @@ async function sameGameHere(pair) {
   return game;
 }
 
+/** What is played is news to these players: they come alone, under the title "Play online"; the game, its full bar and its name in
+ *  the title about 1.3 s later (MP-21). */
+function playersFirst(p, intro) {
+  expect(intro, `${p.label}: "Match found" was seen`).toBeTruthy();
+  expect(intro.gameAt, `${p.label}: the game came into view`).not.toBeNull();
+  const after = intro.gameAt - intro.t;
+  expect(after, `${p.label}: the players alone first`).toBeGreaterThan(300);
+  expect(after, `${p.label}: the game about 1.3 s later`).toBeLessThan(2300);
+  expect(intro.bar, `${p.label}: its bar starts full`).toBeGreaterThan(0.75);
+  expect(intro.title, `${p.label}: the page does not name it yet`).toBe('Play online');
+}
+
 /** The game that was drawn, to its end: the host all right, the joiner not. A Tic-Tac-Toe duel is filled to a draw (no clock to
  *  wait out). → what checkResults expects */
 async function playDrawn(pair, game, tag = '', counts = undefined) {
@@ -165,12 +177,15 @@ test.describe('pair A', () => {
     const pair = await openPair(mp, ONLINE);
     const { host, joiner } = pair;
     await both(pair, (p) => expect(L(p.page, 'multiplayer.onlineSwitch').filter({ hasText: 'Random' })).toHaveAttribute('aria-checked', 'true'));
+    await both(pair, (p) => startStateLog(p.page));
     await L(host.page, 'multiplayer.onlinePlay').click();
     await waitState(host, 'searching');
+    await expect(title(host), 'nothing to name yet').toHaveText('Play online');
     await expect(L(host.page, 'multiplayer.roomCard'), 'rooms are gone once a search runs').toHaveCount(0);
     await L(joiner.page, 'multiplayer.onlinePlay').click();
     pair.type = 'match';
     const first = await sameGameHere(pair);
+    await both(pair, async (p) => playersFirst(p, await readIntro(p.page)));
     await checkResults(pair, await playDrawn(pair, first));
     const again = L(host.page, 'multiplayer.results').locator('.om-result-actions button', { hasText: 'Random again' });
     await expect(again).toBeVisible();
@@ -321,7 +336,7 @@ test.describe('pair A', () => {
     await finishBoth(pair);
   });
 
-  test('[MP-ROOM-08] a series in a private room: the friend can only leave; Stop series after the first game asks the host, Stay keeps the series, Stop series brings both back to the room', async ({ mp }) => {
+  test('[MP-ROOM-08] a series in a private room: the friend can only leave; Stop series asks the host, during a game and after it, Stay keeps the series, Stop series brings both back to the room', async ({ mp }) => {
     test.setTimeout(420_000);
     const pair = await openPair(mp, ONLINE);
     const { host, joiner } = pair;
@@ -335,6 +350,12 @@ test.describe('pair A', () => {
     await both(pair, (p) => startStateLog(p.page));
     await startRoom(pair);
     const game = await sameGameHere(pair);
+    // During a game too, one press on Stop series must not end it for everyone.
+    await host.page.waitForTimeout(600);
+    await L(host.page, 'multiplayer.stopSeries').click();
+    await answerLeave(host, 'Stop the series?', 'stay');
+    expect([await mpState(host.page), await mpState(joiner.page)], 'the game goes on').toEqual(['playing', 'playing']);
+    await host.page.waitForTimeout(700);
     const max = host.cap.frames('roundData', { dir: 'in' }).pop()?.seriesMax;
     await playDrawn(pair, game, '', (score) => Math.min(100, Math.round((100 * score) / max)));
     await both(pair, (p) => waitState(p, 'results', 30_000));
@@ -379,7 +400,7 @@ test.describe('pair A', () => {
     await both(pair, async (p) => {
       const intro = await readIntro(p.page);
       expect([intro?.eyebrow, intro?.label, intro?.game], p.label).toEqual(['Series, 3 games', 'Game 1 of 3', game.name]);
-      expect(intro.gameAt, `${p.label}: the game came into view`).not.toBeNull();
+      playersFirst(p, intro);
       expect(intro.level, `${p.label}: on the level that was asked for (${game.name})`).toBe(WITH_LEVELS.includes(game.id) ? 'Easy' : null);
     });
 
