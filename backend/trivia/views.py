@@ -40,7 +40,7 @@ from trivia.data_pipeline.starting_five import (
     is_playable_lineup,
     playable_lineups,
 )
-from trivia.utils.fan_favorites import load_seed as load_fan_favorites_seed
+from trivia.utils.fan_favorites import load_seed as load_fan_favorites_seed, published_board
 from trivia.utils.logo_utils import logo
 from trivia.games import HIDDEN_GAMES
 from trivia import wordle_daily
@@ -296,13 +296,13 @@ def contexto_daily_play(request):
 
 
 def _fan_favorites_row(q):
-    return {
+    return published_board({
         'qid': q.qid,
         'prompt': q.prompt,
         'survey_date': q.survey_date,
         'category': q.category,
         'answers': q.answers,
-    }
+    })
 
 
 def get_fan_favorites(request):
@@ -316,7 +316,7 @@ def get_fan_favorites(request):
         seed = load_fan_favorites_seed()
         if not seed:
             return JsonResponse({'error': 'No fan favorites questions available.'}, status=500)
-        return JsonResponse({'series': [random.choice(seed)]})
+        return JsonResponse({'series': [published_board(random.choice(seed))]})
     except Exception:
         logger.exception("get_fan_favorites failed")
         return JsonResponse({'error': 'No fan favorites questions available.'}, status=500)

@@ -25,7 +25,8 @@ export function leaveCopy(room: Room, self: Self) {
     }
     if (phase === "lobby") return { title: "Leave the room?", message: "Your seat frees up. You can join again with the code.", confirm: "Leave room" };
     if (phase === "results") return { title: "Leave the room?", message: "Your seat frees up.", confirm: "Leave room" };
-    return { title: "Leave the match?", message: "You give up your seat in the room. If only one player is left, the match ends.", confirm: "Leave match" };
+    // The control says "Leave room": the question and its button say the same.
+    return { title: "Leave the room?", message: "The match goes on without you. If only one player is left, it ends.", confirm: "Leave room" };
   }
   if (room.series && !room.series.done) {
     return { title: "Leave the series?", message: "It ends for both of you. Games you already finished keep their points.", confirm: "Leave series" };

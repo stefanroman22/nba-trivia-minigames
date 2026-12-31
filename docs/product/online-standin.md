@@ -51,8 +51,9 @@ Only Series Winner and Tic-Tac-Toe have levels, so this concerns 2 of the 10 onl
 - Evidence (research thread, 2026-12-28): harder levels go with more people quitting in a study of 95,266 players of a solo
   puzzle game (https://arxiv.org/pdf/2008.12937): a pattern, not proof. Nothing supports the exact numbers.
 - After a random game the end screen has Random again and Change game; Random again draws the game and the level, so there is no
-  level choice. After Play again or Change game, whoever asked has 5 seconds on the VS screen to set the level
-  (`LEVEL_PICK_MS`, relay event `setLevel`). Play again keeps the last level. The round is dealt when the time is up.
+  level choice. After Change game, whoever asked has 5 seconds on the VS screen to set the level
+  (`LEVEL_PICK_MS`, relay event `setLevel`); the round is dealt when the time is up. Play again keeps the last level and
+  starts at once; the picker offers the game being played as "Change level".
 - Not measured: whether the win shares above hold on every level. The simulation used mixed boards.
 
 ## A series

@@ -14,6 +14,8 @@ interface AutocompleteInputProps {
   /** The answer is on screen: the field dims, takes no typing and no submit, and its list closes, but it keeps
       focus, so a desktop player types straight on in the next round. Use this, never `disabled`. */
   locked?: boolean;
+  /** The locked answer was right, in a game whose board has no place for it: the name in the field turns green. */
+  right?: boolean;
   /** The next answer needs the board first (no square picked): on touch the field lets the keyboard go when this turns
       true. Without it the field keeps the focus after an answer, ready for the next guess. */
   boardFirst?: boolean;
@@ -61,6 +63,7 @@ export default function AutocompleteInput({
   suggestions,
   onSubmit,
   locked = false,
+  right = false,
   boardFirst = false,
   customStyleInput,
   customStyleSuggestion,
@@ -193,7 +196,7 @@ export default function AutocompleteInput({
       <input
         ref={inputRef}
         type="text"
-        className={`ac-input${locked ? " is-locked" : ""}`}
+        className={`ac-input${locked ? " is-locked" : ""}${right ? " is-right" : ""}`}
         placeholder={placeholder}
         value={value}
         onChange={handleChange}

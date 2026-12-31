@@ -9,6 +9,7 @@ import { gameById } from '../../lib/guest.mjs';
 import { adapterFor } from '../../games/index.mjs';
 import { TOAST, both, checkResults, creditsEnabled, finishBoth, layoutBoth, onlineWith, optionsShown, openPair, recordTexts, releasePair, reviewRoundTrip, roomWithBoth, shotBoth, startMatch, startRoom } from '../../lib/mp.mjs';
 import { TTT_SCORES, playBoth, playDuel } from '../../lib/mp-play.mjs';
+import { restProblem } from '../../lib/rest.mjs';
 
 test.use({ userAgent: realUserAgent });
 test.afterEach(async () => { await releasePair(); });
@@ -33,7 +34,9 @@ test('[MP-RESULT-01] a full 1v1 match: the host (all right) sees "You win!", the
   expect(h.expected).toBeGreaterThan(0); // five right picks, paid as the app under test pays it
   expect(j.expected).toBe(0);
 
-  await checkResults(pair, { host: { outcome: 'win', score: h.expected }, joiner: { outcome: 'loss', score: j.expected }, timeTie: false });
+  const read = await checkResults(pair, { host: { outcome: 'win', score: h.expected }, joiner: { outcome: 'loss', score: j.expected }, timeTie: false });
+  expect([read.host.cards[0].time, read.joiner.cards[0].time].map((t) => t.split('.')[0]), 'the result names the time each clock stopped on').toEqual([h.clock, j.clock]);
+  await both(pair, async (p) => { const bad = await restProblem(p.page, { result: true }); if (bad) p.audit.violation('rest', { selector: 'html', ...bad }); });
   await layoutBoth(pair);
   await shotBoth(pair, 'results');
   // 1v1 actions on both sides: Play again, and right under it the rest in two rows, all in view (MP-22).

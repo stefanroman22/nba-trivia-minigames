@@ -10,7 +10,7 @@ import { adapterFor } from '../../games/index.mjs';
 import { readStack } from '../../lib/stack.mjs';
 import {
   CUT_NETWORK, MP_LOCAL_LOAD, NOTICE, TOAST, both, checkResults, checkWaiting, createRoom, creditsEnabled, finishBoth, joinRoom, layoutBoth, leaveBy, lobbyCode, mpState,
-  networkSwitch, noticeMovesNothing, noticeText, onlineWith, openCodeEntry, openExtra, optionsShown, openPair, readStateLog, recordClasses, recordTexts, releasePair, resumedChip, roomWithBoth, shotBoth, shownName, sleep,
+  networkSwitch, noticeMovesNothing, noticeText, onlineWith, openCodeEntry, openExtra, optionsShown, resultStays, openPair, readStateLog, recordClasses, recordTexts, releasePair, resumedChip, roomWithBoth, shotBoth, shownName, sleep,
   startMatch, startRoom, startStateLog, stateTrail, waitNotice, waitState,
 } from '../../lib/mp.mjs';
 import { onlineCtx, playBoth, playOnline, waitDone } from '../../lib/mp-play.mjs';
@@ -135,8 +135,8 @@ test('[MP-NET-01] a 1v1 player\'s connection drops for a few seconds mid-round w
     }
     await optionsShown(host);
     await L(host.page, 'multiplayer.exitGameLink').click();
-    await waitState(joiner, 'ended', 10_000);
-    await L(joiner.page, 'multiplayer.endedExit').click();
+    await resultStays(joiner, host.username);
+    await L(joiner.page, 'multiplayer.exitGameLink').click();
     await both(pair, (p) => waitState(p, 'idle'));
     await both(pair, async (p) => {
       await p.audit.goto('/leaderboard', { waitFor: '.lb-page [data-player-id]' });
@@ -238,7 +238,7 @@ test('[MP-ROOM-04] three and more players: a full room (four seats), a room that
   await waitState(third, 'playing', 20_000);
   await both(pair, (p) => expect(L(p.page, 'multiplayer.playbarChip')).toHaveCount(2));
   const rounds = await both(pair, roundOnScreen);
-  await leaveBy(third, 'multiplayer.leaveRoomLink', 'Leave the match?');
+  await leaveBy(third, 'multiplayer.leaveRoomLink', 'Leave the room?');
   const told = await Promise.all([host, joiner].map((p) => waitNotice(p, /left the match/)));
   expect(told).toEqual([`${THIRD} left the match.`, `${THIRD} left the match.`]);
   await both(pair, async (p) => {

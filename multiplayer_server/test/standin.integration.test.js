@@ -332,7 +332,7 @@ test("whoever asked for the game sets its level for a few seconds, and that is w
   const restarts = [next(a, "matchRestart"), next(b, "matchRestart")];
   const dealt = next(a, "roundData");
   b.once("proposalReceived", () => b.emit("respondProposal", { code, accept: true }));
-  a.emit("proposeAgain", { code });
+  a.emit("proposeSwitch", { code, game: { id: "series-winner" } }); // the same game, asked for anew: its level is open
   const [ra, rb] = await Promise.all(restarts);
   assert.deepEqual([ra.level, ra.levelPick.mine, rb.levelPick.mine], [level, true, false]);
   assert.ok(ra.levelPick.inMs > 0 && ra.levelPick.inMs <= 500);
@@ -353,9 +353,16 @@ test("whoever asked for the game sets its level for a few seconds, and that is w
   const again = next(a, "matchRestart");
   b.once("proposalReceived", () => b.emit("respondProposal", { code, accept: true }));
   a.emit("proposeAgain", { code });
+  const dealtAgain = next(a, "roundData");
   const r = await again;
-  assert.deepEqual([r.level, r.levelPick.mine], ["hard", true]);
+  assert.deepEqual([r.level, r.levelPick], ["hard", null]); // Play again: no choice, no wait
+  assert.equal((await dealtAgain).level, "hard");
   // Leaving while the level is open: no round comes and nothing of the last one is settled again.
+  await wait(3000);
+  const open = next(a, "matchRestart");
+  b.once("proposalReceived", () => b.emit("respondProposal", { code, accept: true }));
+  a.emit("proposeSwitch", { code, game: { id: "series-winner" } });
+  assert.equal((await open).levelPick.mine, true);
   a.on("roundData", () => assert.fail("dealt after leaving"));
   const left = next(b, "opponentLeft");
   a.emit("leaveMatch", { code });

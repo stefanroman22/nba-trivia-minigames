@@ -12,7 +12,7 @@ import { longestPart } from "../utils/nameFit";
 import { fetchWholePool } from "../utils/pool";
 import { playerMatches } from "../utils/criteria";
 import { matchAnswer, normalizeAnswer } from "../utils/answerMatch";
-import { FEEDBACK } from "../constants/messages";
+import { FEEDBACK, ON_BOARD } from "../constants/messages";
 import { keyboardFocus } from "../utils/keyboardFocus";
 import { cellGuessKey } from "../utils/repeatGuess";
 import type { AnswerReview } from "../types/review";
@@ -316,7 +316,7 @@ export default function NbaGrid({ gameInfo, onGameEnd, onPlayAgain, onClose }: N
       setSolved(next);
       solvedRef.current = next;
       closeDock(key);
-      flash(`Correct! +${POINTS_PER_CELL}`, "var(--good)");
+      flash(`Correct! +${POINTS_PER_CELL}`, ON_BOARD);
       if (Object.keys(next).length === 9) {
         decide();
         later(finish, 750);

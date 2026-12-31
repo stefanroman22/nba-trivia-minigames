@@ -16,7 +16,7 @@ import { nbaCoaches } from "../constants/nbaCoaches";
 import { nbaSeasons } from "../utils/seasons";
 import { FAN_FAVORITES_MAX, fanFavoritesScore } from "../utils/gameScoring";
 import { twoLineEm } from "../utils/nameFit";
-import { FEEDBACK, PLACEHOLDER } from "../constants/messages";
+import { FEEDBACK, PLACEHOLDER, ON_BOARD } from "../constants/messages";
 import { boardShareText } from "../utils/shareResult";
 import { useShareButton } from "../hooks/useShareButton";
 import type { FanFavoritesQuestion, OnGameEnd, OnScore } from "../types/types";
@@ -210,7 +210,7 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose, onScore }: Fa
       const nextRevealed = { ...revealed, [idx]: true };
       setRevealed(nextRevealed);
       // No "+N": a find is worth its share of the board (200 / 7 is no whole number). The slot shows the fan count.
-      flashPopup(FEEDBACK.fansSaid(hit.count), "var(--good)");
+      flashPopup(FEEDBACK.fansSaid(hit.count), ON_BOARD);
 
       if (Object.keys(nextRevealed).length === question.answers.length) {
         setFinished(true);
@@ -233,6 +233,19 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose, onScore }: Fa
           setBottomPhase("score");
         }, 700);
       }
+      return;
+    }
+
+    // Right, but left off the board (it shows only the most popular answers): no heart lost. Logged as the
+    // right answer it is, so an answer players keep naming can earn its place on the board.
+    const left = matchAnswer(raw, question.also ?? []);
+    if (left >= 0) {
+      const { answer } = question.also![left];
+      if (!wrongTriesRef.current.has(normalizeAnswer(answer))) {
+        wrongTriesRef.current.add(normalizeAnswer(answer));
+        guessLogRef.current.push({ question_id: question.qid, answer, correct: true, elapsed_ms: elapsedMs });
+      }
+      flashPopup(FEEDBACK.notATopAnswer, "var(--muted)");
       return;
     }
 
