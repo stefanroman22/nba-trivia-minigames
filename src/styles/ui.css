@@ -496,6 +496,7 @@
   transition: opacity 0.3s ease;
 }
 .ac-input.is-locked { opacity: 0.6; cursor: default; }
+.ac-input:disabled { -webkit-text-fill-color: currentColor; opacity: 0.6; cursor: not-allowed; }
 .ac-input.is-right { opacity: 1; border-color: var(--good); color: var(--good); }
 .ac-pop { position: absolute; left: 0; width: 100%; z-index: 30; }
 .ac-pop.is-down { top: 100%; padding-top: 6px; }

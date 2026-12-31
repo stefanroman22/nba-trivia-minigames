@@ -31,7 +31,7 @@ import { applyAward, clearRankUp, type AwardReceipt } from "../store/userSlice";
 import { getAccessToken, refreshSession } from "../utils/Api";
 import { BAN_CODE, reportBan } from "../utils/ban";
 import { GUEST_NAME_RULES, guestDisplayName, isGuestName, readGuest, setGuestName as keepGuestName, storeGuest } from "../utils/guestIdentity";
-import { addGuestPoints } from "../utils/guestPoints";
+import { addGuestPoints, readGuestPoints } from "../utils/guestPoints";
 import { BOARD_HOLD_MS, FINISHED_SHOWN_MS, GAME_REEL_MS, PLAYERS_FIRST_MS, VS_INTRO_MS, rebaseTurnClock, withPhoto } from "../utils/onlineWire";
 import { askLeaveRoom, leaveCopy } from "../utils/roomLeave";
 import { navHistory } from "../utils/navHistory";
@@ -258,7 +258,7 @@ type Action =
   | { t: "INTRO_ELAPSED" }
   | { t: "SUBMITTED"; score: number; review?: AnswerReview }
   | { t: "MATCH_RESULT"; yourScore: number; opponentScore: number; outcome: Outcome; standings: Standing[] | null; series: LiveSeries | null; self?: ReviewSelf }
-  | { t: "MATCH_RESTART"; game?: Game; level: Difficulty | null; levelPick: LevelPick | null; random: boolean; series: LiveSeries | null; message?: string; introUntil: number }
+  | { t: "MATCH_RESTART"; game?: Game; level: Difficulty | null; levelPick: LevelPick | null; random: boolean; series: LiveSeries | null; message?: string; introUntil: number; players?: PlayerInfo[] }
   | { t: "FRIEND_CREATE" }
   | { t: "FRIEND_JOIN" }
   | { t: "FRIEND_LOBBY"; lobby: LobbySnapshot }
@@ -423,7 +423,7 @@ function reducer(state: MpState, a: Action): MpState {
       };
     case "MATCH_RESTART":
       return {
-        ...state, phase: "intro", hold: null, introElapsed: false, ...introOf(gameKnown(state, a), a.introUntil), gameData: null, turnState: null,
+        ...state, opponents: withPoints(state.opponents, a.players), phase: "intro", hold: null, introElapsed: false, ...introOf(gameKnown(state, a), a.introUntil), gameData: null, turnState: null,
         game: a.game ?? state.game, level: a.level, levelPick: a.levelPick, random: a.random,
         // The standings that stay up keep their run-out line.
         series: a.series && followsStandings(a.series) ? { ...a.series, nextAt: state.series?.nextAt ?? 0 } : a.series,
@@ -594,6 +594,9 @@ function reducer(state: MpState, a: Action): MpState {
  *  game with that id (it carries the real urlPath, points and functions), never the received
  *  object: another player could have forged its urlPath to send us to a different site. */
 const localGame = (g?: { id?: string } | null): Game | null => games.find((x) => x.id === g?.id) ?? null;
+/** The same opponents with their totals as they are now (a relay from before it sends none: they stay). */
+const withPoints = (opponents: PlayerInfo[], fresh?: PlayerInfo[]) =>
+  fresh ? opponents.map((o) => ({ ...o, points: fresh.find((f) => playerKey(f) === playerKey(o))?.points ?? o.points })) : opponents;
 /** The relay sends a player's photo_version, not the image: every screen reads profile_photo, so fill it here. */
 const photo = <T extends PlayerInfo>(p: T): T => withPhoto(p, friendPhotoUrl);
 const withLocalGame = (l: LobbySnapshot): LobbySnapshot => ({ ...l, game: localGame(l.game) as Game, members: l.members.map(photo) });
@@ -764,10 +767,10 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   const pause = useCallback((ms: number) => {
     holdRef.current = { timer: window.setTimeout(releaseHold, ms), queue: [], result: false };
   }, [releaseHold]);
-  const holdBoard = useCallback(() => {
+  const holdBoard = useCallback((ms = BOARD_HOLD_MS) => {
     if (heldAtRef.current || mpRef.current.phase !== "playing") return;
     heldAtRef.current = Date.now();
-    pause(BOARD_HOLD_MS);
+    pause(ms);
     dispatch({ t: "HOLD", stoppedAt: heldAtRef.current });
   }, [pause]);
   /** Every score is in. On the waiting screen whoever was still playing is seen to finish first. */
@@ -806,12 +809,23 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   // A guest: the relay answers `identified` (or identifyError), and only then is there a player to act for.
   // Calls for a name that is already known on this connection, or on its way, share that one answer.
   const guestKnown = useRef<{ socketId?: string; name: string } | null>(null);
+  /** The guest's total as the relay last heard it on this connection: their opponent's card shows it. */
+  const guestTold = useRef(0);
+  const tellGuestPoints = useCallback(() => {
+    const points = readGuestPoints();
+    if (guestKnown.current?.socketId !== socket.id || guestTold.current === points || !featuresRef.current.includes("guestPoints")) return;
+    guestTold.current = points;
+    socket.emit("guestPoints", { points });
+  }, []);
   const guestAsking = useRef<{ name: string; answer: Promise<string | null> } | null>(null);
   const identifyGuest = useCallback((): Promise<string | null> => {
     const g = readGuest();
     const name = guestDisplayName(g);
     if (!isGuestName(name)) return Promise.resolve(GUEST_NAME_RULES);
-    if (guestKnown.current?.socketId === socket.id && guestKnown.current?.name === name) return Promise.resolve(null);
+    if (guestKnown.current?.socketId === socket.id && guestKnown.current?.name === name) {
+      tellGuestPoints(); // a solo game may have been played since
+      return Promise.resolve(null);
+    }
     if (guestAsking.current?.name === name) return guestAsking.current.answer;
     storeGuest();
     const answer = new Promise<string | null>((resolve) => {
@@ -835,11 +849,13 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
       socket.on("identified", onIdentified);
       socket.on("identifyError", onRefused);
       socket.on("disconnect", onLost);
-      socket.emit("identify", { guest: { key: g.key, name }, code: roomOnScreen(), left: closedRef.current, caps: CAPS });
+      const points = readGuestPoints();
+      guestTold.current = points;
+      socket.emit("identify", { guest: { key: g.key, name, points }, code: roomOnScreen(), left: closedRef.current, caps: CAPS });
     });
     guestAsking.current = { name, answer };
     return answer;
-  }, []);
+  }, [tellGuestPoints]);
 
   /** Resolves to why this visitor can't act online, or null. (An account is answered later, by identifyError.) */
   const identifyNow = useCallback(async (watch = false): Promise<string | null> => {
@@ -1085,15 +1101,16 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
           // A guest's 1v1 counts like their solo games: towards the total a new account starts with.
           if (selfRef.current?.guest && mpRef.current.roomType === "match" && d.yourScore > 0) {
             addGuestPoints(d.yourScore);
+            tellGuestPoints();
             dispatch({ t: "NOTICE", notice: { kind: "points", text: `+${d.yourScore} pts added to your guest total` } });
           }
         });
       },
       levelChanged: (d: { level: Difficulty | null }) => dispatch({ t: "LEVEL", level: d.level }),
-      matchRestart: (d: { game?: Game; level?: Difficulty | null; levelPick?: WirePick | null; random?: boolean; series?: SeriesView | null; message?: string }) => {
+      matchRestart: (d: { game?: Game; level?: Difficulty | null; levelPick?: WirePick | null; random?: boolean; series?: SeriesView | null; message?: string; opponents?: PlayerInfo[] }) => {
         const levelPick = livePick(d.levelPick);
         releaseHold(); // a new round wins
-        dispatch({ t: "MATCH_RESTART", game: localGame(d.game) ?? undefined, level: d.level ?? null, levelPick, random: d.random === true, series: liveSeries(d.series), message: typeof d?.message === "string" ? d.message : undefined, introUntil: followsStandings(d.series) ? 0 : introEnd(levelPick) });
+        dispatch({ t: "MATCH_RESTART", game: localGame(d.game) ?? undefined, level: d.level ?? null, levelPick, random: d.random === true, series: liveSeries(d.series), message: typeof d?.message === "string" ? d.message : undefined, players: d.opponents, introUntil: followsStandings(d.series) ? 0 : introEnd(levelPick) });
       },
       friendRoomCreated: (d: LobbySnapshot) => {
         closedRef.current = null; // entered (again) on purpose
@@ -1227,7 +1244,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
     };
     (Object.entries(on)).forEach(([evt, fn]) => socket.on(evt, fn as (...args: unknown[]) => void));
     return () => { Object.entries(on).forEach(([evt, fn]) => socket.off(evt, fn as (...args: unknown[]) => void)); };
-  }, [reduxDispatch, isSeatWanted, identifyNow, releaseHold, resultIn]);
+  }, [reduxDispatch, isSeatWanted, identifyNow, releaseHold, resultIn, tellGuestPoints]);
 
   // ---- A rank up shows on the result that earned it (RankUpLine), never on a later one. ----
   useEffect(() => {

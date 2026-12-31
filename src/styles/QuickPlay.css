@@ -72,7 +72,7 @@ html[data-player] .pitch-guests { display: none; }
 @media (max-width: 411px) { .home-game { --qp-board: 367px; } } /* narrow cards: names take a third line (PlayOffSeries.css) */
 @media (min-width: 900px) and (max-width: 973px) { .home-game { --qp-board: 370px; } }
 @media (max-width: 340px) { .home-game { --qp-board: 357px; } }
-@media (max-height: 480px) { .home-game { --qp-board: 297px; } }
+@media (max-height: 480px) { .home-game { --qp-board: 303px; } }
 @media (min-width: 820px) { .home-game { --qp-pad: 24px; } }
 @media (max-height: 480px) { .home-game { --qp-pad: 14px; } }
 .home-game.is-waiting { display: grid; align-items: center; min-height: calc(var(--qp-stage) + 54px); }

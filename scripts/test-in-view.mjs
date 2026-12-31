@@ -16,7 +16,7 @@ register("data:text/javascript," + encodeURIComponent(`
     return next(spec, ctx);
   }
 `));
-const { deltaFor, restFor } = await import("../src/utils/bringIntoView.ts");
+const { deltaFor, followY, restFor } = await import("../src/utils/bringIntoView.ts");
 const { longestPart, twoLineEm } = await import("../src/utils/nameFit.ts");
 
 const band = { top: 60, bottom: 660 };
@@ -51,6 +51,14 @@ test("a card that does not fit: its top 8px under the header, also when it is ta
 test("the answer row sideways, or a result's buttons, only when they would be off the screen", () => {
   assert.equal(rest(132, 900, { bottom: 768, with: 780 }), 60);
   assert.equal(rest(132, 900, { bottom: 850, with: 862 }), 154);
+});
+
+test("to a message under a growing board: the growth at once, the rest gliding, never past the goal", () => {
+  assert.equal(followY(100, 150, 0, 0), 100);
+  assert.equal(followY(100, 110, 10, 16), 110);
+  assert.equal(followY(100, 110, 40, 16), 110);
+  assert.ok(followY(100, 150, 10, 16) > 110 && followY(100, 150, 10, 16) < 125);
+  assert.equal(followY(100, 150, 0, 5000), 150);
 });
 
 test("a name takes its best break: at a space or after a hyphen, never inside a word", () => {

@@ -21,6 +21,7 @@ import { errorShake, popIn, reducedFade } from "../motion/variants";
 import { TTT_CELLS, tttScore } from "../utils/gameScoring";
 import { boardShareText } from "../utils/shareResult";
 import { widestPart } from "../utils/nameFit";
+import { markOf, wonLines, type Mark } from "../utils/tttBoard";
 import { FEEDBACK, PLACEHOLDER, ON_BOARD } from "../constants/messages";
 import { useShareButton } from "../hooks/useShareButton";
 import "../styles/TicTacToe.css";
@@ -88,8 +89,11 @@ const REVEAL_STEP_MS = 260; // one cell at a time, row by row
 const MISS_S = 0.9; // the red over a wrongly answered square
 const SELECT_SETTLE_MS = 80; // a square counts as picked once it stands this long: tapping around never floods the relay
 const CLOCK_TIP_MS = 2500;
-
-type Mark = "x" | "o";
+// A decided duel's board stays up this long: the last mark (0.4 s), the line (0.5 s), and 1.5 s to look at it. A draw has no
+// line. The relay settles after the same time (turnGames.js TTT_END_HOLD_MS / TTT_DRAW_HOLD_MS): change them together.
+const WIN_HOLD_MS = 2500;
+const DRAW_HOLD_MS = 1800;
+const RESULT_LATE_MS = 200; // the relay's result, a moment under way, still arrives while the board stands
 
 /** What one board cell shows and how it behaves (derived per mode by the caller). */
 interface TttBoardCell {
@@ -109,6 +113,35 @@ interface TttBoardCell {
   disabled: boolean;
 }
 
+/** The line through a won three: drawn once the last mark stands. */
+const WIN_LINE = {
+  hidden: { pathLength: 0, opacity: 0 },
+  visible: { pathLength: 1, opacity: 1, transition: { duration: 0.5, delay: durations.base * 2 + 0.05, ease: easing.inOut, opacity: { duration: 0.01, delay: durations.base * 2 + 0.05 } } },
+};
+const THIRD = 100 / 3;
+
+/** Over the squares, from edge to edge of the three. On a board that was already won when it came up it just stands there. */
+function WinLines({ lines }: { lines: number[][] }) {
+  const reduce = useReducedMotion();
+  return (
+    <AnimatePresence initial={false}>
+      {lines.map((line) => {
+        const [from, , to] = line;
+        const [x1, y1, x2, y2] = [from % 3, Math.floor(from / 3), to % 3, Math.floor(to / 3)];
+        // A little past the outer squares' middles, inside their edges; down only as far as the X or O, above the name.
+        const past = y1 === y2 ? 0.36 : 0.16;
+        const out = (a: number, b: number, by: number) => `${(a + 0.5 + Math.sign(a - b) * by) * THIRD}%`;
+        const at = { x1: out(x1, x2, 0.36), y1: out(y1, y2, 0.36), x2: out(x2, x1, past), y2: out(y2, y1, past) };
+        return (
+          <motion.svg key={line.join()} className={`ttt-won${y1 === y2 ? " is-row" : ""}`} aria-hidden="true" initial={reduce ? false : "hidden"} animate="visible">
+            <motion.line {...at} variants={WIN_LINE} />
+          </motion.svg>
+        );
+      })}
+    </AnimatePresence>
+  );
+}
+
 interface TttBoardProps {
   ariaLabel: string;
   rows: Criterion[];
@@ -120,6 +153,10 @@ interface TttBoardProps {
   animateClaim: boolean;
   /** Squares are held by a drawn X or O with the player under it. */
   duel?: boolean;
+  /** Duel: the opponent is on turn, so no square takes a press or the focus. */
+  locked?: boolean;
+  /** Duel: the three (or two threes) that won it. */
+  won?: number[][];
 }
 
 // One stroke after the other, 0.4 s in all for either mark.
@@ -253,7 +290,7 @@ function CellName({ name }: { name: string }) {
   const { em, letters } = widestPart(name);
   return (
     <span className="ttt-cell-name" style={{ "--ttt-em": em, "--ttt-letters": letters } as CSSProperties}>
-      {cut < 0 ? name : <>{name.slice(0, cut)} <span className="ttt-cell-last">{name.slice(cut + 1)}</span></>}
+      <span className="ttt-cell-text">{cut < 0 ? name : <>{name.slice(0, cut)} <span className="ttt-cell-last">{name.slice(cut + 1)}</span></>}</span>
     </span>
   );
 }
@@ -262,9 +299,10 @@ function CellName({ name }: { name: string }) {
  *  Empty cells show an orange "?" (aria-hidden; the button's aria-label carries the meaning).
  *  A group of plain toggle buttons (no grid role: there is no arrow-key navigation); the picked
  *  square is announced through aria-pressed. */
-export function TttBoard({ ariaLabel, rows, cols, cell, selectedCell, onSelect, animateClaim, duel }: TttBoardProps) {
+export function TttBoard({ ariaLabel, rows, cols, cell, selectedCell, onSelect, animateClaim, duel, locked, won }: TttBoardProps) {
+  const onLine = new Set(won?.flat());
   return (
-    <div className="ttt-grid" role="group" aria-label={ariaLabel}>
+    <div className={`ttt-grid${locked ? " is-locked" : ""}`} role="group" aria-label={ariaLabel}>
       <span className="ttt-corner" aria-hidden="true" />
       {cols.map((c, i) => (
         <span key={`c${i}`} className="ttt-crit ttt-crit--col">{c.label}</span>
@@ -283,7 +321,8 @@ export function TttBoard({ ariaLabel, rows, cols, cell, selectedCell, onSelect, 
                 aria-pressed={disabled ? undefined : selected}
                 className={`ttt-cell${mine ? " is-mine" : theirs ? " is-theirs" : ""}${
                   selected ? " is-selected" : ""
-                }${stealable ? " is-stealable" : ""}${revealed ? " is-revealed" : ""}${duel ? " is-duel" : ""}${picked ? " is-picked" : ""}`}
+                }${stealable ? " is-stealable" : ""}${revealed ? " is-revealed" : ""}${duel ? " is-duel" : ""}${picked ? " is-picked" : ""}${onLine.size === 0 ? "" : onLine.has(index) ? " is-on-line" : " is-off-line"}`}
+                disabled={locked}
                 aria-disabled={disabled || undefined}
                 aria-label={`${r.label} and ${cols[ci].label}${
                   name ? `: ${name}${mine ? ", yours" : theirs ? ", opponent's" : revealed ? ", missed" : ""}` : ""
@@ -315,6 +354,7 @@ export function TttBoard({ ariaLabel, rows, cols, cell, selectedCell, onSelect, 
           })}
         </div>
       ))}
+      <WinLines lines={won ?? []} />
     </div>
   );
 }
@@ -590,10 +630,11 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
   useEffect(() => {
     if (!isMultiplayer || !terminal || endedRef.current) return;
     endedRef.current = true;
-    answersShown?.();
+    const hold = mpState?.draw ? DRAW_HOLD_MS : WIN_HOLD_MS;
+    answersShown?.(hold + RESULT_LATE_MS);
     // The final board is the duel's answer review (both players finish at once, so nothing leaks).
     const review = mpState ? tttReview(mpState, selfUid) : undefined;
-    later(() => onGameEnd?.(myCells * pointsPerCorrect, { review }), 1800); // game-results: online-duel
+    later(() => onGameEnd?.(myCells * pointsPerCorrect, { review }), hold); // game-results: online-duel
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMultiplayer, terminal]);
 
@@ -632,13 +673,11 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
   if (isMultiplayer) {
     if (!mpState || !mpBoard) return <Spinner label="Waiting for the match…" />;
     const winnerIsMe = mpState.winnerUid === selfUid;
-    const starterUid = mpState.starterUid ?? Object.keys(mpState.stealsLeft)[0];
-    const markOf = (uid: string): Mark => (uid === starterUid ? "x" : "o");
     const squareName = (i: number) => `${mpBoard.rows[Math.floor(i / 3)].label} and ${mpBoard.cols[i % 3].label}`;
     const picked = !myTurn && !terminal ? turnPick : null;
     // What the opponent does, for who can't see it (your own moves and "no"s are announced already).
     const told = picked !== null
-      ? `Opponent is on ${squareName(picked)}${missed && !missed.mine && missed.cell === picked ? ". Wrong answer" : ""}`
+      ? `Opponent ${mpState.board[picked] ? "wants to steal" : "is on"} ${squareName(picked)}${missed && !missed.mine && missed.cell === picked ? ". Wrong answer" : ""}`
       : myTurn ? "Your turn" : "";
     return (
       <GameFrame>
@@ -647,7 +686,7 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
             <GameFrame.Label>
               <span className={`ttt-turn${myTurn ? " is-you" : ""}`}>
                 <SwapText swapKey={terminal ? "end" : myTurn ? "you" : "them"} className="ttt-turn-in">
-                  {!terminal && <MarkIcon mark={markOf(mpState.turnUid)} />}
+                  {!terminal && <MarkIcon mark={markOf(mpState, mpState.turnUid)} />}
                   {terminal ? "FINAL" : myTurn ? "YOUR TURN" : "THEIR TURN"}
                 </SwapText>
               </span>
@@ -671,7 +710,7 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
                   name: occ?.playerName,
                   mine,
                   theirs: !!occ && !mine,
-                  mark: occ ? markOf(occ.ownerUid) : undefined,
+                  mark: occ ? markOf(mpState, occ.ownerUid) : undefined,
                   picked: picked === i,
                   missed: missed?.cell === i ? missed.n : undefined,
                   stealable: stealMode && selectable,
@@ -682,6 +721,8 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
               onSelect={setSelectedCell}
               animateClaim={false}
               duel
+              locked={!myTurn && !terminal}
+              won={mpState.winnerUid === null ? undefined : wonLines((i) => mpState.board[i]?.ownerUid === mpState.winnerUid)}
             />
             <span className="sr-only" role="status">{told}</span>
 
@@ -722,14 +763,16 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
               suggestions={suggestions}
               onSubmit={handleMpSubmit}
               maxResults={8}
-              locked={terminal}
+              locked={!myTurn}
+              disabled={!myTurn}
               boardFirst={selectedCell == null}
             />
             <Button
               size="md"
               aria-label="Confirm move"
               onClick={handleMpSubmit}
-              softDisabled={!myTurn || terminal || selectedCell == null || guess.trim() === ""}
+              disabled={!myTurn}
+              softDisabled={selectedCell == null || guess.trim() === ""}
             >
               <SwapText reserveWidth={["Claim", "Steal"]}>{stealMode ? "Steal" : "Claim"}</SwapText>
             </Button>

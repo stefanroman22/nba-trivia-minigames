@@ -4,6 +4,7 @@
 // already holds when the relay's matchResult lands before that (delayed) end call could fire.
 import type { AnswerReview } from "../types/review";
 import type { PlayerInfo } from "../types/types";
+import { markOf } from "./tttBoard";
 import type { TttTurnState } from "../Game Renderers/TicTacToe";
 import type { ImposterState } from "../Game Renderers/ImposterGame";
 
@@ -20,7 +21,7 @@ export function tttReview(s: TttTurnState, selfUid: string): AnswerReview {
     game: "tictactoe",
     rows: s.criteria.rows,
     cols: s.criteria.cols,
-    cells: s.board.map((c) => ({ name: c?.playerName ?? null, mine: c?.ownerUid === selfUid })),
+    cells: s.board.map((c) => ({ name: c?.playerName ?? null, mine: c?.ownerUid === selfUid, ...(c && { mark: markOf(s, c.ownerUid) }) })),
     result: s.draw ? "draw" : s.winnerUid === selfUid ? "win" : "loss",
   };
 }
