@@ -9,6 +9,7 @@ import {
   NOTICE, STAGE_BOX, both, checkResults, finishBoth, layoutBoth, motionBoth, onlineWith, optionsShown, openPair, readIntro, releasePair, resultStays, shotBoth, shownName, startMatch, startStateLog, waitNotice, waitState,
 } from '../../lib/mp.mjs';
 import { playBoth } from '../../lib/mp-play.mjs';
+import { TTT_ONLINE, wordlePoints } from '../../../../src/utils/gameScoring.ts';
 
 test.use({ userAgent: realUserAgent });
 test.afterEach(async () => { await releasePair(); });
@@ -153,11 +154,34 @@ test('[MP-PROP-02] change-game proposal from the results: the picker (1v1 notes 
   if (!cur || cur.disabled || cur.note !== 'Change level') host.audit.violation('picker', { selector: '.gp-item.is-current', measured: JSON.stringify(cur), expected: '"Change level", open (a game with levels)' });
   const other = items.find((i) => i.name === target.name);
   if (!other || !/^up to \d+ pts$/.test(other.note || '')) host.audit.violation('picker', { selector: '.gp-note', measured: JSON.stringify(other), expected: '1v1 tiles name the points: "up to N pts"' });
+  const pays = ['wordle', 'tictactoe'].map((id) => items.find((i) => i.name === gameById(id).name)?.note);
+  expect(pays, 'the most these two pay in a 1v1, not alone').toEqual([wordlePoints(0, true), TTT_ONLINE.win].map((n) => `up to ${n} pts`));
   await host.audit.layout({ scope: '.modal-panel' });
   await shotBoth(pair, 'picker');
 
+  // Change level: the same game again, and only here the one who asked picks its level.
+  const pickCard = (game) => L(host.page, 'multiplayer.pickerItems').filter({ has: host.page.locator('.gp-name', { hasText: game.name }) }).click();
+  await pickCard(SW);
+  await L(joiner.page, 'multiplayer.accept').click({ timeout: 10_000 });
+  const choice = (p) => p.page.locator('.stage-inner .om-level');
+  await expect(choice(host).locator('.om-introline')).toHaveText('Pick the level', { timeout: 8000 });
+  await expect(choice(joiner).locator('.om-introline')).toHaveText(`${shownName(host, 'match')} picks the level`);
+  await expect(choice(joiner).locator('[role="radio"]')).toHaveCount(0);
+  const wanted = choice(host).locator('[role="radio"][aria-checked="false"]').last();
+  const level = (await wanted.innerText()).trim().toLowerCase();
+  await wanted.click();
+  await both(pair, (p) => waitState(p, 'playing', 30_000));
+  const rounds = await both(pair, async (p) => p.cap.frames('roundData', { dir: 'in' }).pop());
+  expect(rounds.map((r) => [r.game?.id, r.level]), 'both play the same game on the level that was picked').toEqual([[SW.id, level], [SW.id, level]]);
+  const { h, j } = await playBoth(pair, adapter, { tag: 'level-' });
+  await checkResults(pair, { host: { outcome: 'win', score: h.expected }, joiner: { outcome: 'loss', score: j.expected } });
+  await optionsShown(host);
+  await L(host.page, 'multiplayer.resultsChangeGame').click({ timeout: 10_000 });
+  await expect(L(host.page, 'multiplayer.pickerGrid')).toBeVisible();
+  await host.page.waitForTimeout(400);
+
   await motionBoth(pair, `propose ${target.name}`, async () => {
-    await L(host.page, 'multiplayer.pickerItems').filter({ has: host.page.locator('.gp-name', { hasText: target.name }) }).click();
+    await pickCard(target);
     await expect(L(host.page, 'guest.modalBackdrop')).toHaveCount(0, { timeout: 5000 });
     await expect(L(host.page, 'multiplayer.cancelRequest')).toBeVisible({ timeout: 5000 });
     await expect(L(joiner.page, 'multiplayer.accept')).toBeVisible({ timeout: 5000 });

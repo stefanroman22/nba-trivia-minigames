@@ -26,7 +26,7 @@ test('[GM-REST-01] @sizes Play, from the top of the page and from further down, 
         await expect(page.locator('.playing-wrap .gf').first()).toBeVisible({ timeout: 15_000 });
         const pressedAt = await page.evaluate(() => window.__pressedAt);
         if (from) expect(pressedAt, `${g.id}: Play was pressed with the page further down`).toBeGreaterThan(20);
-        await rests(`${g.id}, Play pressed at ${pressedAt}px`);
+        await rests(`${g.id}, Play pressed at ${pressedAt}px`, { min: 800 });
       });
     }
   }

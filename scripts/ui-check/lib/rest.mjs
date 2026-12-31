@@ -34,14 +34,14 @@ function problem(m, result) {
 
 /** Once the page holds still: it stands where the rule says. At its very top when the card fits from there down to its last control,
  *  else with the card's top just under the header; what has to be on the screen (sideways the answer row, on a `result` its buttons)
- *  moves it on. A slow machine gets some time to get there. → null, or { measured, expected }. */
-export async function restProblem(page, { result = false } = {}) {
-  const until = Date.now() + 5000;
+ *  moves it on. `min`: the app may wait 1.5 s for the card to settle before it moves, so not before that. A slow machine gets some time to get there. → null, or { measured, expected }. */
+export async function restProblem(page, { result = false, min = 2000 } = {}) {
+  const start = Date.now(), until = start + min + 3500;
   for (let last = null, still = 0, bad = null; ; await page.waitForTimeout(200)) {
     const m = await page.evaluate(measure), key = JSON.stringify(m);
     still = key === last ? still + 1 : 0;
     last = key;
-    if (still >= 3) { bad = problem(m, result); if (!bad) return null; }
+    if (still >= 3 && Date.now() - start >= min) { bad = problem(m, result); if (!bad) return null; }
     if (Date.now() > until) return bad ?? problem(m, result) ?? null;
   }
 }
