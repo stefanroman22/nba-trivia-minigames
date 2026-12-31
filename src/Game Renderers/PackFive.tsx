@@ -8,6 +8,7 @@
 // Conventions copied from StartingFive/FanFavorites: state reset on [gameInfo],
 // timersRef + later()/clearTimers() for ALL delayed work, onGameEnd exactly once
 // (endedRef guard), reduced-motion respected, image fallbacks.
+import { ON_BOARD } from "../constants/messages";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import SubmitGuessPopup from "../components/SubmitGuessPopUp";
@@ -243,7 +244,7 @@ export default function PackFive({ gameInfo, onGameEnd }: PackFiveProps) {
     if (hit) {
       correctRef.current += 1;
       setCorrect(correctRef.current);
-      flashPopup(`Correct! +${POINTS}`, "var(--good)");
+      flashPopup(`Correct! +${POINTS}`, ON_BOARD);
       later(() => (isLastComparison ? finish(true) : nextCard()), REVEAL_MS);
       return;
     }

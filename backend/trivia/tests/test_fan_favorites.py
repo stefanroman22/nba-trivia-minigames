@@ -4,6 +4,7 @@ import os
 from io import StringIO
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
@@ -13,8 +14,11 @@ from trivia.data_pipeline.validate import validate_pool
 from trivia.models import FanFavoritesQuestion, GameSession, GuessLog, RollupWatermark
 from trivia.utils.fan_favorites import (
     LIVE_STANDINGS_MIN_GUESSES,
+    MAX_SHOWN,
     live_standings,
     load_seed,
+    player_guesses,
+    published_board,
     refresh_live_standings,
 )
 from users.retention import GUESS_LOG_DAYS, prune_personal_data
@@ -373,3 +377,50 @@ class FanFavoritesValidateTests(TestCase):
     def test_missing_qid_is_rejected(self):
         bad = [{"prompt": "Name someone", "answers": _answers()}]
         self.assertTrue(validate_pool("fan-favorites", bad))
+
+    def test_nine_answers_is_rejected(self):
+        bad = [{"qid": "ff-bad", "prompt": "Name someone", "answers": _answers(9)}]
+        self.assertTrue(validate_pool("fan-favorites", bad))
+
+
+class PublishedBoardTests(TestCase):
+    """At most 8 answers on a board, 6 when the 7th and 8th are not popular (owner, 2026-12-31)."""
+
+    def _row(self, counts):
+        return {"qid": "ff-x", "prompt": "Name someone", "answers": [
+            {"answer": f"Player {i}", "count": c, "aliases": [f"p{i}"]} for i, c in enumerate(counts)]}
+
+    def test_a_list_of_up_to_eight_is_the_board(self):
+        row = self._row([30, 20, 15, 12, 10, 7, 4, 2])
+        self.assertEqual(published_board(row), row)
+
+    def test_a_longer_list_keeps_six_and_popular_sevenths_and_eighths(self):
+        for counts, n in (([20, 18, 16, 14, 12, 10, 5, 3, 2], 6), ([18, 16, 14, 12, 11, 10, 8, 6, 5], 7),
+                          ([15, 14, 13, 12, 11, 10, 9, 8, 8], 8)):
+            board = published_board(self._row(counts))
+            self.assertEqual([a["count"] for a in board["answers"]], counts[:n])
+            self.assertEqual([a["answer"] for a in board["also"]], [f"Player {i}" for i in range(n, 9)])
+            self.assertEqual(board["also"][0]["aliases"], [f"p{n}"])
+
+    def test_real_guesses_can_put_an_answer_on_the_board(self):
+        row = self._row([20, 18, 16, 14, 12, 7, 5, 4, 4])
+        board = published_board(row, {"Player 8": 4})
+        self.assertEqual([a["answer"] for a in board["answers"]][-1], "Player 8")
+        self.assertIn("Player 5", [a["answer"] for a in board["also"]])
+
+    def test_player_guesses_leave_out_admins_and_wrong_answers(self):
+        admin = get_user_model().objects.create_user(username="boss", email="b@x.test", password="x", is_staff=True)
+        for user, correct in ((None, True), (None, False), (admin, True)):
+            GuessLog.objects.create(game="fan-favorites", question_id="ff-x", answer="A", correct=correct, user=user)
+        self.assertEqual(player_guesses(), {"ff-x": {"A": 1}})
+
+    def test_a_typed_short_form_counts_unless_another_answer_has_the_word(self):
+        def board(*names):
+            return published_board({"qid": "x", "prompt": "p", "answers": [
+                {"answer": n, "count": 1, "aliases": []} for n in names]})["answers"][0]["aliases"]
+        self.assertEqual(board("Kobe Bryant", "Tim Duncan"), ["kobe"])
+        self.assertEqual(board("Kobe Bryant", "Kobe Brown"), [])
+
+    def test_every_seed_board_fits(self):
+        for q in load_seed():
+            self.assertLessEqual(len(published_board(q)["answers"]), MAX_SHOWN)

@@ -79,6 +79,7 @@ const readState = (page) => page.evaluate(() => {
 
 export default {
   id: 'who-are-ya',
+  growsPerTurn: true, // the guess list opens one row per guess (accepted deviation from Rule 6.2)
   path: '/who-are-ya',
   online: true,
   lives: MAX_GUESSES, // 8 guesses: partial = 7 would end the game on the 8th, so partialMisses says how many to spend

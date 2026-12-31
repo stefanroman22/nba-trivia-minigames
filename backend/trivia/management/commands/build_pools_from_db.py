@@ -27,7 +27,7 @@ from trivia.games import POOL_BUILDERS as GAME_POOL_BUILDERS
 from trivia.models import FanFavoritesQuestion, Mvp, PlayoffSeries, StartingFiveGame, Team
 from trivia.questions import corrections
 from trivia.questions.runner import pool_rows
-from trivia.utils.fan_favorites import live_standings, refresh_live_standings
+from trivia.utils.fan_favorites import live_standings, player_guesses, published_board, refresh_live_standings
 from trivia.utils.logo_utils import logo
 from trivia.wordle_daily import candidate_words
 
@@ -126,17 +126,19 @@ def build_fan_favorites(persist=True, dataset=None, out=None):
     # The boards are the active fan-favorites questions (spec §4.6) once the seeds are
     # imported; their live standings are merged by qid in memory (same rule, no writes).
     # `dataset` / `out`: the publish's dataset and its log (runner.pool_rows).
+    # Every board goes out through published_board: at most 8 answers, whatever the question holds.
+    guesses = player_guesses()
     boards = pool_rows("fan-favorites", dataset, out)
     if boards is not None:
         for row in boards:
             row["answers"] = live_standings(SimpleNamespace(qid=row["qid"], answers=row["answers"])) or row["answers"]
-        return boards
+        return [published_board(row, guesses.get(row["qid"])) for row in boards]
     rows = []
     for q in FanFavoritesQuestion.objects.filter(live=True).order_by("qid"):
         answers = q.answers if persist else (live_standings(q) or q.answers)
         rows.append({"qid": q.qid, "prompt": q.prompt, "survey_date": q.survey_date,
                      "category": q.category, "answers": answers})
-    return rows
+    return [published_board(row, guesses.get(row["qid"])) for row in rows]
 
 
 BUILDERS = {

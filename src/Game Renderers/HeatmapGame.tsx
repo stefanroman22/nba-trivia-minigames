@@ -17,7 +17,7 @@ import { BACKEND_ORIGIN } from "../configurations/backend";
 import { apiFetch } from "../utils/Api";
 import { playerMatches } from "../utils/criteria";
 import { matchAnswer, normalizeAnswer } from "../utils/answerMatch";
-import { FEEDBACK } from "../constants/messages";
+import { FEEDBACK, ON_BOARD } from "../constants/messages";
 import { fetchWholePool } from "../utils/pool";
 import type { HeatmapBoard, OnGameEnd, PlayerIndexEntry, Criterion } from "../types/types";
 import "../styles/HeatmapGame.css";
@@ -210,7 +210,7 @@ export default function HeatmapGame({ gameInfo, onGameEnd, onPlayAgain, onClose 
       setClaimed(nextClaimed);
       setActiveId(null);
       setHintFor(null);
-      flashPopup(`Correct! +${POINTS_PER_HEX}`, "var(--good)");
+      flashPopup(`Correct! +${POINTS_PER_HEX}`, ON_BOARD);
       if (Object.keys(nextClaimed).length === board.hexes.length) {
         later(() => endGame(), 900);
       }

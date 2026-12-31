@@ -10,7 +10,7 @@ guess costs nothing).
 
 | | |
 |---|---|
-| One question | one board: a prompt and **every** accepted answer (6-17) |
+| One question | a prompt and **every** right answer (6-17). The board shows at most 8, aim 6 (owner, 2026-12-31): publishing keeps the most popular ones (`top_answers`, `backend/trivia/utils/fan_favorites.py`) and sends the rest along as `also`, which cost no heart. Prefer questions with 6-8 right answers |
 | Written by | the question writer only (`generate()` returns nothing) |
 | Categories | `player`, `team`, `coach`; the category picks the autocomplete list (players 5,234 names, the 30 current teams, coaches) and what a rule runs over |
 | Difficulty | not served. Internal score only (`quality.band`, never shown). Adding levels: the `assign-difficulty` skill |

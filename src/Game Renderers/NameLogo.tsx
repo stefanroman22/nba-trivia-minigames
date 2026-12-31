@@ -16,7 +16,7 @@ import { matchAnswer } from "../utils/answerMatch";
 import { createGuessLogger } from "../utils/guessLog";
 import { roundsShareText } from "../utils/shareResult";
 import { useShareButton } from "../hooks/useShareButton";
-import { FEEDBACK, PLACEHOLDER } from "../constants/messages";
+import { FEEDBACK, PLACEHOLDER, ON_BOARD } from "../constants/messages";
 import { fadeIn } from "../motion/variants";
 import type { NbaTeamLogo, OnGameEnd, OnScore } from "../types/types";
 import { useReportScore } from "../hooks/useReportScore";
@@ -368,7 +368,7 @@ function NameLogo({ seriesList, pointsPerCorrect, onGameEnd, allTeams, onPlayAga
       <SubmitGuessPopup
         show={revealed}
         text={showAnswer ? FEEDBACK.wasThe(currentTeam.full_name) : FEEDBACK.correct(pointsPerCorrect)}
-        color={showAnswer ? "var(--bad)" : "var(--good)"}
+        color={showAnswer ? "var(--bad)" : ON_BOARD}
       />
     </GameFrame>
   );

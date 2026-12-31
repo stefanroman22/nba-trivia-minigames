@@ -16,7 +16,7 @@ import { createGuessLogger } from "../utils/guessLog";
 import { boardShareText } from "../utils/shareResult";
 import { useShareButton } from "../hooks/useShareButton";
 import { useReducedMotionSafe } from "../hooks/useReducedMotionSafe";
-import { FEEDBACK, PLACEHOLDER } from "../constants/messages";
+import { FEEDBACK, PLACEHOLDER, ON_BOARD } from "../constants/messages";
 import { fadeInUp, reducedFade } from "../motion/variants";
 import SwapText from "../components/motion/SwapText";
 import type { StartingFiveGame, StartingFivePlayer, OnGameEnd, OnScore } from "../types/types";
@@ -205,7 +205,7 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
     if (verdict.kind === "correct") {
       setCorrectGuesses((prev) => ({ ...prev, [verdict.slot]: verdict.name }));
       setScore((prev) => prev + pointsPerCorrect);
-      flashPopup(FEEDBACK.correct(pointsPerCorrect), "var(--good)");
+      flashPopup(FEEDBACK.correct(pointsPerCorrect), ON_BOARD);
 
       if (Object.keys(correctGuesses).length + 1 === 5) {
         endedRef.current = true;

@@ -101,6 +101,8 @@ export interface FanFavoritesQuestion {
   survey_date?: string;
   category?: FanFavoritesCategory;
   answers: FanFavoritesAnswer[];
+  /** Right answers left off the board (it shows at most 8): naming one costs no heart. */
+  also?: { answer: string; aliases?: string[] }[];
 }
 
 /* ---- Curated player index (frozen contract #1: players-index pool) ---- */
