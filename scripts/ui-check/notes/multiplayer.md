@@ -157,15 +157,15 @@ on arrival, usually before its searching screen or the button's "Cancel" label p
   next top-row cell with a valid unused player (host) or a listed player who does not fit a free cell (joiner: refused
   with "<name> doesn't fit that square.", the turn stays). `playDuel` waits for whoever shows YOUR TURN; each joiner
   turn passes to the host only when its 25 s clock runs out (waited for real twice per run, pair A only: `turn-pass`).
-  Host three in a row → banners "You win!" / "Opponent wins" (held 1.8 s, read inside the motion window) → results
+  Host three in a row → banners "You win!" / "Opponent wins" (held 2 s, read inside the motion window) → results
   300 / 45 (a draw 180) (no play times in a duel: `times: false`). `move(page, ctx, { correct, cell })` claims a given cell with its
   player from a one-player-per-cell matching of the whole board (`assign`, the same on both pages), so the two players
   never name the same person. `playDuel(pair, adapter, { script })` plays `DUEL_SCRIPTS.win` (MP-GAME-tictactoe) or
   `DUEL_SCRIPTS.draw` (MP-RESULT-02: both claim, `X O X / X O O / O X X`, no line → 180 / 180; the duel submits no play
   times, so the relay's rankRoom calls it a tie: the only deterministic way to the draw headline, no clock waited out).
 - The decided duel board: the relay broadcasts the decided board, then settles the duel after its TTT_END_HOLD_MS
-  (1.8 s) board hold, the same 1.8 s TicTacToe.tsx holds the banner, so both players see the banner for about 1.8 s
-  (before that hold, on main@710a6a0, the relay settled in the same tick: the mover saw no banner, the other ~0.4 s). `watchBanner` records the banner per frame on both pages; `duel-banner` (< 1 s or never) is
+  (1.8 s), and the app keeps any finished board 2 s (MP-23), so both players see the banner for about 2 s
+  (before that hold, on main@710a6a0, the relay settled in the same tick: the mover saw no banner, the other ~0.4 s). `watchBanner` records the banner per frame on both pages; `duel-banner` (< 1.6 s or never) is
   a REAL finding, not a timing flake. A claim after which the results are already up counts as landed.
 - MP-MATCH-01's intro is asserted from a snapshot the in-page state log takes on the first complete intro frame
   (`readIntro`): the 2.9 s intro is often over before the test can look at it (pair A matched in 3.8 s once).

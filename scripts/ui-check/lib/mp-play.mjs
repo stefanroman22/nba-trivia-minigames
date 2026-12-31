@@ -186,8 +186,8 @@ export const TTT_TURN_MS = 25_000;
  *          no play times on either side → the relay's rankRoom calls it a tie.
  */
 export const DUEL_SCRIPTS = {
-  win: { host: [0, 1, 2], joiner: ['miss', 'miss', 'miss'], banners: ['You win!', 'Opponent wins'] },
-  draw: { host: [0, 2, 3, 7, 8], joiner: [1, 4, 5, 6], banners: ['Draw!', 'Draw!'] },
+  win: { host: [0, 1, 2], joiner: ['miss', 'miss', 'miss'], banners: ['You win!', 'Opponent wins'], points: { host: TTT_ONLINE.win, joiner: TTT_ONLINE.loss } },
+  draw: { host: [0, 2, 3, 7, 8], joiner: [1, 4, 5, 6], banners: ['Draw!', 'Draw!'], points: { host: TTT_ONLINE.draw, joiner: TTT_ONLINE.draw } },
 };
 
 /**
@@ -275,6 +275,7 @@ export async function playDuel(pair, adapter, { script = 'win' } = {}) {
   };
   // The decided board's banner on both pages, per animation frame: its text and how long it stayed visible.
   await Promise.all([pair.host, pair.joiner].map((p) => p.page.evaluate(watchBanner)));
+  await Promise.all([pair.host, pair.joiner].map((p) => p.page.evaluate(watchHold)));
   // Both pages sampled for snap / CLS while the duel runs (loaf demoted: two browsers at once).
   const outer = await pair.host.audit.motion(async () => {
     const inner = await pair.joiner.audit.motion(run, { watch: STAGE_BOX, settleMs: 400 });
@@ -282,6 +283,7 @@ export async function playDuel(pair, adapter, { script = 'win' } = {}) {
   }, { watch: STAGE_BOX, settleMs: 400 });
   demoteMpLoaf(pair.host.audit, outer);
   const seen = await Promise.all([pair.host, pair.joiner].map((p) => p.page.evaluate(() => { const b = window.__mpBanner || {}; b.stop = true; return { texts: b.texts || [], ms: b.first == null ? 0 : Math.round(b.last - b.first) }; }).catch(() => ({ texts: [], ms: 0 }))));
+  for (const role of ['host', 'joiner']) await checkHold(pair[role], adapter, { expected: plan.points[role], turns: [], ctx: sides[role].ctx }, '');
   banners = seen.map((x) => x.texts[0] || null);
   [pair.host, pair.joiner].forEach((p, i) => {
     p.audit.metrics.push({ kind: 'timing', label: 'decided board (banner) on screen', value: seen[i].ms, unit: 'ms', budget: BANNER_HOLD_MS, route: p.audit.route });

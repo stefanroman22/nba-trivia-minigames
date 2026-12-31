@@ -13,7 +13,7 @@ const FIELD = '.playing-wrap .gf-inputrow input', ROW = '.playing-wrap .gf-input
 /** Runs before the page's own code: a keyboard of `share` of the screen, up while a text field has the focus. */
 function keyboard({ over, share }) {
   const board = new EventTarget();
-  const kb = (window.__kb = { up: false, px: () => Math.round(innerHeight * share), from: null, drift: 0 });
+  const kb = (window.__kb = { up: false, px: () => Math.round(innerHeight * share), from: null, drift: 0, lifted: false });
   if (over) {
     Object.assign(board, { overlaysContent: false, boundingRect: new DOMRect(0, 0, 0, 0) });
     Object.defineProperty(navigator, 'virtualKeyboard', { configurable: true, value: board });
@@ -26,7 +26,8 @@ function keyboard({ over, share }) {
     Object.defineProperty(window, 'visualViewport', { configurable: true, value: board });
   }
   const move = (up) => {
-    if (kb.up === up) return;
+    if (kb.up === up || (over && !board.overlaysContent)) return; // Chrome says nothing of a keyboard the page did not ask to lie over it
+    if (up) kb.lifted = document.documentElement.hasAttribute('data-kb');
     kb.up = up;
     if (over) board.boundingRect = new DOMRect(0, up ? innerHeight - kb.px() : 0, innerWidth, up ? kb.px() : 0);
     board.dispatchEvent(new Event(over ? 'geometrychange' : 'resize'));
@@ -72,6 +73,8 @@ for (const [over, title, ids] of [
         await page.waitForTimeout(900);
         const open = await page.evaluate(stand, { row: ROW });
         expect(open.up, `${id}: the keyboard is up`).toBe(true);
+        // Safari scrolls to a field its keyboard will cover, so there the row has to be up before the keyboard is.
+        if (!over && !before.up && !(await page.evaluate(() => window.__kb.lifted))) bad(ROW, 'the row waited for the keyboard', 'lifted on the press itself');
         if (open.row.bottom > open.free || open.row.top < 0) bad(ROW, `the answer row at ${open.row.top} to ${open.row.bottom}, the keyboard starts at ${open.free}`, 'the whole row above the keyboard');
         else if (open.row.bottom < before.row.bottom - 2 && open.free - open.row.bottom > 60) bad(ROW, `lifted ${open.free - open.row.bottom}px above the keyboard`, 'just above it, with only the message line between');
         await field.pressSequentially('ja', { delay: 60 });
@@ -86,12 +89,12 @@ for (const [over, title, ids] of [
         // A wrong answer: its message shows above the keyboard, or where it always is once the keyboard has gone.
         let said = null;
         await playTurns(page, adapter, newCtx({ cap, fiber, vp, audit: null }, 'wrong'), { plan: () => false, stopAfter: 1, onFirstFeedback: async () => {
-          await page.waitForTimeout(500);
+          await page.waitForTimeout(250);
           said = await page.evaluate(stand, { row: ROW, part: MESSAGE });
           await audit.shot(`${title}-${id}-message`);
         } });
-        expect(said?.part, `${id}: a message after a wrong answer`).toBeTruthy();
-        if (said.part.top < 0 || said.part.bottom > said.free + 1) bad(MESSAGE, `the message at ${said.part.top} to ${said.part.bottom}, free is 0 to ${said.free}`, 'the message in view');
+        if (!said?.part) bad(MESSAGE, 'no message after a wrong answer', 'the message in view');
+        else if (said.part.top < 0 || said.part.bottom > said.free + 1) bad(MESSAGE, `the message at ${said.part.top} to ${said.part.bottom}, free is 0 to ${said.free}`, 'the message in view');
         await page.evaluate(() => document.activeElement?.blur?.());
         await page.waitForTimeout(700);
         const after = await page.evaluate(stand, { row: ROW });

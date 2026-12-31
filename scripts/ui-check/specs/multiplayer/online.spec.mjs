@@ -258,6 +258,7 @@ test.describe('pair A', () => {
         const intro = await readIntro(p.page);
         expect(intro?.eyebrow, `${p.label}: a series`).toBe('Series, 3 games');
         expect([intro?.label, intro?.game], `${p.label}: which game of it this is`).toEqual([`Game ${n} of 3`, game.name]);
+        expect(intro.gameAt, `${p.label}: the game came into view`).not.toBeNull();
         if (n > 1) expect(intro.gameAt - intro.t, `${p.label}: the standings named this game, so it stands with the players at once`).toBeLessThan(400);
         await startStateLog(p.page);
       });
@@ -342,13 +343,13 @@ test.describe('pair A', () => {
     await L(host.page, 'multiplayer.stopSeriesPill').click();
     await expect(host.page.locator('.swal2-popup .swal2-html-container')).toHaveText('It ends for everyone. Games already finished keep their points.');
     await answerLeave(host, 'Stop the series?', 'stay');
-    await both(pair, async (p) => {
+    // The next game starts about 8 s after the result: both screens at the same moment, and no pictures in between.
+    await Promise.all([host, joiner].map(async (p) => {
       await expect(L(p.page, 'multiplayer.optionRows')).toHaveCount(1);
       await expect(L(p.page, 'multiplayer.resultsSeries')).toHaveCount(0);
-    });
+    }));
     await expect(L(joiner.page, 'multiplayer.stopSeriesPill'), 'only the host can stop it').toHaveCount(0);
     await expect(L(joiner.page, 'multiplayer.leaveRoomLink')).toBeVisible();
-    await shotBoth(pair, 'between-games');
     await L(host.page, 'multiplayer.stopSeriesPill').click(); // still there: Stay kept the series
     await answerLeave(host, 'Stop the series?', 'leave');
     await both(pair, (p) => waitState(p, 'lobby', 10_000));
@@ -378,6 +379,7 @@ test.describe('pair A', () => {
     await both(pair, async (p) => {
       const intro = await readIntro(p.page);
       expect([intro?.eyebrow, intro?.label, intro?.game], p.label).toEqual(['Series, 3 games', 'Game 1 of 3', game.name]);
+      expect(intro.gameAt, `${p.label}: the game came into view`).not.toBeNull();
       expect(intro.level, `${p.label}: on the level that was asked for (${game.name})`).toBe(WITH_LEVELS.includes(game.id) ? 'Easy' : null);
     });
 
