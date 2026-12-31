@@ -499,12 +499,18 @@ function reducer(state: MpState, a: Action): MpState {
       };
     }
     case "OPP_LEFT":
+      // A game that is over keeps its result on screen (a 1v1, or a finished series): only the ways to go on change.
+      if (state.phase === "results" && state.roomType !== "friend" && (!state.series || state.series.done)) {
+        if (state.ended) return state;
+        return { ...state, proposal: null, ended: { reason: "left", message: a.message }, notice: { kind: "info", text: `${firstOppName(state)} left.` } };
+      }
       return { ...state, phase: "ended", hold: null, proposal: null, ended: { reason: "left", message: a.message } };
     case "ROOM_LEFT":
       // The relay removed us while we were away: a lobby closes like a cancelled room, a match
       // ends like an opponent leaving. Nothing to end when we aren't in a room.
       if (state.phase === "idle" || state.phase === "searching") return state;
       if (state.phase === "lobby") return { ...initial, notice: { kind: "warn", text: a.message } };
+      if (state.phase === "results" && state.ended) return state; // the result of a match the opponent already left
       return { ...state, phase: "ended", hold: null, proposal: null, ended: { reason: "left", message: a.message } };
     case "PROPOSAL":
       return { ...state, proposal: a.proposal };
@@ -783,7 +789,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
 
   const roomOnScreen = () => {
     const s = mpRef.current;
-    return s.code != null && s.phase !== "idle" && s.phase !== "searching" && s.phase !== "ended" ? s.code : undefined;
+    return s.code != null && s.phase !== "idle" && s.phase !== "searching" && s.phase !== "ended" && !s.ended ? s.code : undefined;
   };
 
   // A guest: the relay answers `identified` (or identifyError), and only then is there a player to act for.

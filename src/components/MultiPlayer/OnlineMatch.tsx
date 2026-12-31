@@ -188,7 +188,16 @@ export default function OnlineMatch() {
 
   // After a random game the first button is the next random one (owner, 2026-12-29).
   const randomAgain = more && mp.random && !series;
-  const resultActions = (
+  const findNew = () => (wasAny.current ? findAnyMatch() : findMatch(mp.game as Game, mp.level ?? undefined));
+  // The opponent left after the game: the result stays, and the way on is a new opponent.
+  const oppGone = mp.phase === "results" && mp.ended !== null;
+  const resultActions = oppGone ? (
+    <div className="om-result-actions">
+      <div className="om-actions">
+        <button className="om-btn om-btn--primary" onClick={findNew}>Find new match</button>
+      </div>
+    </div>
+  ) : (
     <ResultActions
       mp={mp}
       isFriend={isFriend}
@@ -201,11 +210,11 @@ export default function OnlineMatch() {
   );
   // The other ways to go on, for whoever may choose. Between two games of a room on Play online there is also a seat
   // for one more friend.
-  const changePill = (!isFriend || isHost) && !mp.proposal && (
+  const changePill = (!isFriend || isHost) && !mp.proposal && !oppGone && (
     <button type="button" className="om-pill" onClick={pickGame}>Change game</button>
   );
   const roomInvite = isFriend && canRoom && <RoomInvite code={mp.code} seated={mp.roomSize} />;
-  const seriesPill = more && !mp.proposal && (
+  const seriesPill = more && !mp.proposal && !oppGone && (
     <button type="button" className="om-pill" onClick={pickSeries}>
       Play series
     </button>
@@ -405,7 +414,7 @@ export default function OnlineMatch() {
         <p className="om-ended-msg">{mp.ended?.message || "Your opponent left the match."}</p>
         {mp.game && mp.roomType !== "friend" && (
           <div className="om-result-actions">
-            <button className="om-btn om-btn--primary" onClick={() => (wasAny.current ? findAnyMatch() : findMatch(mp.game as Game, mp.level ?? undefined))}>Find new match</button>
+            <button className="om-btn om-btn--primary" onClick={findNew}>Find new match</button>
           </div>
         )}
         <div className="om-pills is-quiet">
