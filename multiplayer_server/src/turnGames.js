@@ -51,9 +51,11 @@ const REVEAL_MS = 6000;          // reveal screen before the results scoreboard
 const TTT_STEALS = 3;            // steals each player starts with
 // A decided duel's final board (the winning move, the banner) stays on screen this long before the
 // results replace it. The SAME hold as src/Game Renderers/TicTacToe.tsx's online terminal state
-// (`later(() => onGameEnd(...), 1800)`): change both together. Settling in the same tick as the
+// (WIN_HOLD_MS / DRAW_HOLD_MS): change both together. A win needs longer: a line is drawn through
+// the winning three first, then stands 1.5 s. Settling in the same tick as the
 // final board unmounted the board on matchResult, so the loser never saw the move that beat them.
-const TTT_END_HOLD_MS = 1800;
+const TTT_END_HOLD_MS = 2500;
+const TTT_DRAW_HOLD_MS = 1800;
 // Four timeouts in a row (each player let the clock run out twice) end the duel as a draw: nobody is
 // playing, and without this a duel nobody can or will finish passed turns forever. This idle draw pays 0.
 const TTT_IDLE_TURNS_DRAW = 4;
@@ -413,7 +415,7 @@ function endTTT(room, helpers, drawScore = TTT_DRAW_SCORE) {
     } catch (e) {
       console.error(`[turnGames] settle failed for room ${room.code}:`, e);
     }
-  }, TTT_END_HOLD_MS);
+  }, s.draw ? TTT_DRAW_HOLD_MS : TTT_END_HOLD_MS);
   if (room.turnTimer.unref) room.turnTimer.unref();
 }
 

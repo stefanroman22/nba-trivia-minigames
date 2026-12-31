@@ -16,6 +16,7 @@ import SwapText from "../motion/SwapText";
 import AutoHeight from "../motion/AutoHeight";
 import PlayerCard from "./PlayerCard";
 import { tagOf } from "./playerTag";
+import { readGuestPoints } from "../../utils/guestPoints";
 import FriendButton from "./FriendButton";
 import PlayerName from "./PlayerName";
 import RankUpLine from "../RankUpLine";
@@ -61,12 +62,8 @@ function chipStateOf(mp: Mp, opponent?: PlayerInfo): "playing" | "finished" | "o
   return st.done ? "finished" : "playing";
 }
 
-/** "All-Star · 740 pts" context line for the VS cards. */
-function skillLine(p?: { rank?: string | number; points?: string | number } | null): string | null {
-  if (!p) return null;
-  const bits = [p.rank, p.points != null ? `${Number(p.points).toLocaleString("en-US")} pts` : null].filter(Boolean);
-  return bits.length ? bits.join(" · ") : null;
-}
+/** "740 pts" on the match screen's cards. Null when nobody knows them (the stand-in, a guest of an older page): "Guest" shows. */
+const pointsLine = (points?: string | number | null) => (points != null ? `${Number(points).toLocaleString("en-US")} pts` : null);
 
 /** 83900 -> "1:23" (m:ss, whole seconds like the clock on the board) for the results time lines; "1:23.9" with tenths. */
 function fmtElapsed(ms: number, tenths = false): string {
@@ -146,9 +143,10 @@ export default function OnlineMatch() {
   const standings = series && ((phase === "results" && standingsUp) || (phase === "intro" && followsStandings(series)));
   const screen = mp.phase === "idle" || mp.phase === "lobby" ? null : standings ? `standings:${series.at}` : `${mp.phase}:${mp.game?.id ?? ""}`;
   useStageInView(omRef, screen, mp.phase === "playing");
-  // The finished board, its clock and the players come into view once, for the wait on it.
+  // The finished board, its clock and the players come into view once, for the wait on it. A duel ends for both at once:
+  // nothing to wait for, and the winning line has to stay on screen.
   const barRef = useRef<HTMLDivElement>(null);
-  const held = mp.hold !== null;
+  const held = mp.hold !== null && !mp.turnState;
   useEffect(() => (held && barRef.current ? bringEndIntoView(barRef.current) : undefined), [held]);
   // A window closed on the way here (Change game, Play series) can leave the focus on the header, its own button being gone:
   // Enter would press that instead of sending the answer. The board starts without it.
@@ -508,6 +506,7 @@ function LevelChoice({ pick, level, onPick, opponent }: { pick: LevelPick; level
 
 function Matchup({ mp, showScores = false }: { mp: Mp; showScores?: boolean }) {
   const { self } = useMultiplayer();
+  const myPoints = showScores || !self ? null : pointsLine(self.guest ? readGuestPoints() : self.points);
   const youWin = mp.outcome === "win";
   const oppWin = mp.outcome === "loss";
   const tie = mp.outcome === "tie";
@@ -525,13 +524,14 @@ function Matchup({ mp, showScores = false }: { mp: Mp; showScores?: boolean }) {
   if (mp.opponents.length > 1) {
     return (
       <div className={`om-matchup is-trio${mp.opponents.length > 2 ? " is-quad" : ""}`}>
-        <PlayerCard side="You" name={self?.username || "You"} tag={tagOf(self)} photo={self?.profile_photo} delay={0} />
+        <PlayerCard side="You" name={self?.username || "You"} tag={tagOf(self)} points={myPoints} photo={self?.profile_photo} delay={0} />
         {mp.opponents.map((o, i) => (
           <PlayerCard
             key={playerKey(o) || i}
             side="Friend"
             name={o.username}
             tag={tagOf(o)}
+            points={showScores ? null : pointsLine(o.points)}
             photo={o.profile_photo}
             action={<FriendButton player={o} />}
             state={chipStateOf(mp, o) === "offline" ? "offline" : undefined}
@@ -550,7 +550,7 @@ function Matchup({ mp, showScores = false }: { mp: Mp; showScores?: boolean }) {
         side="You"
         name={self?.username || "You"}
         tag={tagOf(self)}
-        sub={showScores ? null : skillLine(self)}
+        points={myPoints}
         photo={self?.profile_photo}
         score={showScores ? counted?.you ?? mp.yourScore : null}
         result={showScores ? (youWin ? "win" : tie ? "tie" : null) : null}
@@ -562,7 +562,7 @@ function Matchup({ mp, showScores = false }: { mp: Mp; showScores?: boolean }) {
         side="Opponent"
         name={opp0?.username}
         tag={tagOf(opp0)}
-        sub={showScores ? null : skillLine(opp0)}
+        points={showScores ? null : pointsLine(opp0?.points)}
         photo={opp0?.profile_photo}
         action={<FriendButton player={opp0} />}
         score={showScores ? counted?.them ?? mp.opponentScore : null}

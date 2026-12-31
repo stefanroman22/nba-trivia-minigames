@@ -15,7 +15,7 @@ export interface PlayerInfo {
   id?: string | null;
   /** Never render an id for a masked player: a guest's is not one people can use. */
   masked?: boolean;
-  /** Plays without an account: no id, rank or points to show ("Guest" stands where an account's #id does). */
+  /** Plays without an account: no id or rank to show ("Guest" stands where an account's #id does); `points` is what they scored in their tab. */
   guest?: boolean;
   username?: string;
   profile_photo?: string | null;

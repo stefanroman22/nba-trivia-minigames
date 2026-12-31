@@ -61,7 +61,7 @@
 }
 
 /* ---- Matchup (VS) ----
-   One grid for all cards: each card's rows (avatar, name, #id, side, points line, score, friend request, state, and the time under
+   One grid for all cards: each card's rows (avatar, name, #id or points, side, score, friend request, state, and the time under
    it) are the matchup's rows, so a name on two lines keeps the other card just as tall and its parts level. */
 .om-matchup {
   display: grid;
@@ -210,8 +210,8 @@
   overflow-wrap: anywhere;
 }
 .om-pc-tag { grid-row: 3; font-size: 10px; font-weight: 600; color: var(--muted); letter-spacing: 0.4px; }
+.om-pc-tag.is-points { font-size: 13px; font-weight: 700; color: var(--text); letter-spacing: 0; }
 .om-pc-side { grid-row: 4; font-size: 11px; color: var(--muted); }
-.om-pc-sub { grid-row: 5; font-size: 10.5px; color: var(--muted); text-wrap: balance; }
 .om-pc > .om-pc-score { grid-row: 6; font-size: 24px; font-weight: 800; color: var(--brand); margin-top: 8px; }
 /* Under every line both cards have: a card without a request has no gap between its own. */
 .om-pc-act { grid-row: 7; width: 100%; }

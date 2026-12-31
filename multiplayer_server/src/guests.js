@@ -85,4 +85,10 @@ function addressOf(socket) {
   return groups.slice(0, 4).map((g) => g.toLowerCase().replace(/^0+(?=.)/, "")).join(":");
 }
 
-module.exports = { GUESTS_ON, isGuestUid, guestUid, defaultName, checkName, addressOf };
+/** A guest's own total as their page sends it, for the opponent's match card only: whole, 0 to the cap; null for anything
+ *  that is no number. It is their word, so it never counts for a credit, a pairing or a signup. */
+const GUEST_POINTS_MAX = 99999;
+const cleanPoints = (points) =>
+  (typeof points === "number" && Number.isFinite(points) ? Math.min(GUEST_POINTS_MAX, Math.max(0, Math.floor(points))) : null);
+
+module.exports = { GUESTS_ON, cleanPoints, isGuestUid, guestUid, defaultName, checkName, addressOf };

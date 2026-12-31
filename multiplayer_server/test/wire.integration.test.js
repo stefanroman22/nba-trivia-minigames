@@ -246,6 +246,16 @@ test("a duel is played in the open: the other player sees the picked square and 
   const [seen] = await since(() => act(off, { type: "claim", cell: 0, playerName: TTT_NAMES[0] }));
   assert.deepEqual(seen, [["turnMiss", { code, cell: 0 }]]);
   assert.deepEqual((await since(() => act(off, { type: "select", cell: 4, steal: true })))[0], [["turnPick", { code, cell: 4 }]]);
+  // Steal mode is left: the square is let go for the other player too. Without `steal`, a taken square is no pick at all.
+  assert.deepEqual((await since(() => act(off, { type: "select", cell: null, steal: false })))[0], [["turnPick", { code, cell: null }]]);
+  assert.deepEqual((await since(() => act(off, { type: "select", cell: 4, steal: false })))[0], []);
+  // Only the player on turn can act, whatever their page lets them press.
+  const [early, unseen] = await since(() => {
+    for (const type of ["claim", "steal"]) act(on, { type, cell: 4, playerName: TTT_NAMES[1] });
+    act(on, { type: "select", cell: 4, steal: true });
+  });
+  assert.deepEqual(early, [1, 2].map(() => ["turnReject", { message: "It isn't your turn." }]));
+  assert.deepEqual(unseen, []);
   jay.emit("leaveMatch", { code });
 });
 
