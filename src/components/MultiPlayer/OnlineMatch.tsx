@@ -145,17 +145,23 @@ export default function OnlineMatch() {
   const nextRandom = isFriend ? () => restartRoom(undefined, { any: true }) : proposeRandom;
   const nextSeries = (count: SeriesLength, level: SeriesLevel) => (isFriend ? restartRoom(undefined, { series: { games: count, level } }) : proposeSeries(count, level));
   const seriesOn = Boolean(series && !series.done);
+  // A round that is being played is not thrown away at one press, for everyone: the host is asked first.
+  const live = mp.phase === "intro" || mp.phase === "playing" || mp.phase === "waiting";
+  const askHost = (title: string, confirm: string, then: () => void) => {
+    if (!(isHost && live)) return then();
+    void showConfirm("The round ends for everyone.", title, confirm, "Stay", true, true).then((ok) => { if (ok) then(); });
+  };
   const pickGame = () => open("gamePicker", {
     currentId: mp.game?.id,
     seated: mp.roomSize,
-    onPick: (g: Game) => (isFriend ? restartRoom(g) : proposeSwitch(g)),
-    onRandom: more ? nextRandom : undefined,
+    onPick: (g: Game) => (isFriend ? askHost(`Switch to ${g.name}?`, "Switch", () => restartRoom(g)) : proposeSwitch(g)),
+    onRandom: more ? () => (isFriend ? askHost("Switch to a random game?", "Switch", nextRandom) : nextRandom()) : undefined,
   });
   const pickSeries = () => open("matchOptions", { title: "Play series", room: isFriend, onPick: nextSeries });
   // One press must not end a series for everyone, at any moment of it: this one asks, like leaving does.
   const stopSeries = () => void showConfirm("It ends for everyone. Games already finished keep their points.", "Stop the series?", "Stop series", "Stay", phase !== "playing", true)
     .then((ok) => { if (ok) stopMatch(); });
-  const stop = seriesOn ? stopSeries : stopMatch;
+  const stop = seriesOn ? stopSeries : () => askHost("Stop the match?", "Stop match", stopMatch);
   // Friend rooms: the host can switch everyone to another game mid-round (no handshake) or stop the
   // match (everyone back to the lobby); a guest leaves the room. One line of quiet links while the round
   // is on (intro, playing); once you're done the same actions are pills.
