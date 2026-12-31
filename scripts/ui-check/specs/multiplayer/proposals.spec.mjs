@@ -100,12 +100,18 @@ test('[MP-PROP-01] rematch: request → decline (notice on the host) → request
   await L(host.page, 'multiplayer.playAgain').click({ timeout: 10_000 });
   await newRequest(joiner, ++requests);
   await expect(L(joiner.page, 'multiplayer.accept')).toBeVisible({ timeout: 5000 });
+  await both(pair, (p) => startStateLog(p.page));
   await motionBoth(pair, 'Accept → new match', async () => {
     await L(joiner.page, 'multiplayer.accept').click({ timeout: 10_000 });
     await both(pair, (p) => waitState(p, ['intro', 'playing'], 15_000));
   }, STAGE_BOX);
   await both(pair, (p) => waitState(p, 'playing', 30_000));
   if (host.cap.frames('roundData', { dir: 'in' }).length !== rounds + 1) host.audit.violation('rematch', { selector: 'roundData', measured: `${host.cap.frames('roundData', { dir: 'in' }).length - rounds} new rounds`, expected: 'exactly one new round dealt' });
+  await both(pair, async (p) => {
+    const intro = await readIntro(p.page);
+    expect(intro?.game, `${p.label}: the same game again`).toBe(SW.name);
+    expect(intro.gameAt !== null && intro.gameAt - intro.t < 400, `${p.label}: it stands with the players at once (${intro.t} and ${intro.gameAt} ms)`).toBe(true);
+  });
   await shotBoth(pair, 'rematch-started');
 
   // The rematch, both all right: equal scores, the host finishes first (the joiner waits while the host plays), so the

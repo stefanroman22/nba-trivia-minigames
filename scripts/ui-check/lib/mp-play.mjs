@@ -14,7 +14,7 @@ import { L } from './pagemap.mjs';
 import { TTT_ONLINE } from '../../../src/utils/gameScoring.ts';
 import { checkTurns, expectedScore, newCtx, planFor, playTurns, waitOver } from './game-driver.mjs';
 import { framePool } from './mp-pool.mjs';
-import { NOTICE, STAGE_BOX, checkWaiting, demoteMpLoaf, sleep, waitState } from './mp.mjs';
+import { NOTICE, STAGE_BOX, both, checkWaiting, demoteMpLoaf, sleep, waitState } from './mp.mjs';
 
 /** The popup span of SubmitGuessPopup's inline fallback (no FeedbackSlotContext online). */
 export const ONLINE_FEEDBACK = '.stage-inner .om-stage--play div[style*="pointer-events: none"] > span.font-accent';
@@ -133,27 +133,33 @@ export async function playBoth(pair, adapter, { host = 'perfect', joiner = lossS
   const j = await playOnline(pair.joiner, adapter, joiner, { tag });
   await waitDone(pair.joiner);
   j.clock = await checkHold(pair.joiner, adapter, j, tag);
-  await waitState(pair.host, 'results', 15_000);
+  await both(pair, (p) => waitState(p, 'results', 15_000));
   await checkFinishedSeen(pair.host, tag);
+  await checkStraight(pair.joiner);
   return { h, j };
 }
 
 /** How long "Finished" stands at the last opponent on the waiting screen before the result (MP-23, FINISHED_SHOWN_MS in
  *  src/utils/onlineWire.ts), and the least asserted here. */
 const FINISHED_SHOWN_MS = 1500;
-const FINISHED_FLOOR_MS = 1100;
+const FINISHED_FLOOR_MS = 1300;
 
-/** In-page, on the waiting screen: from when the opponent's chip is "Finished" until that screen gives way. */
+/** In-page, on the waiting screen: from when the opponent's chip is "Finished" until that screen starts to fade. */
 function watchFinished() {
   if (window.__mpFinished) window.__mpFinished.stop = true;
   const f = (window.__mpFinished = { first: null, last: null, stop: false });
   const tick = () => {
-    const now = performance.now(), waiting = [...document.querySelectorAll('.stage-inner .om-stage')].pop()?.querySelector('.om-yourscore');
-    if (waiting && document.querySelector('.stage-inner .om-playbar .om-chip.is-finished')) { f.first ??= now; f.last = now; }
+    const now = performance.now(), stage = [...document.querySelectorAll('.stage-inner .om-stage')].pop();
+    if (stage?.querySelector('.om-yourscore') && getComputedStyle(stage).opacity === '1' && document.querySelector('.stage-inner .om-playbar .om-chip.is-finished')) { f.first ??= now; f.last = now; }
     else if (f.first !== null) f.stop = true;
     if (!f.stop) requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
+}
+
+/** Whoever finishes last goes from the finished board straight to the result, never by the waiting screen (MP-23). */
+async function checkStraight(p) {
+  if (await p.page.evaluate(() => window.__mpHold.waited)) p.audit.violation('waiting', { selector: '.om-yourscore', measured: 'the last one to finish got the waiting screen', expected: 'from the finished board straight to the result' });
 }
 
 /** Whoever waited saw the other one finish before the result came (MP-23). */
@@ -176,7 +182,7 @@ const NO_PANEL = ['series-winner', 'tictactoe'];
  *  and Wordle's missed word. */
 function watchHold() {
   if (window.__mpHold) window.__mpHold.stop = true;
-  const h = (window.__mpHold = { first: null, last: null, points: null, panel: false, clocks: [], word: null, stop: false });
+  const h = (window.__mpHold = { first: null, last: null, points: null, panel: false, clocks: [], bare: 0, beside: [], waited: false, word: null, stop: false });
   const tick = () => {
     const board = document.querySelector('.stage-inner .om-stage--play .om-board.is-held');
     if (board) {
@@ -186,11 +192,18 @@ function watchHold() {
       const final = board.querySelector('.scorepanel-num'), row = board.querySelector('.gf-status .gf-score-value');
       if (final) h.panel = true;
       if (final || (row && !h.panel)) h.points = Number((final ? final.dataset.final : row.textContent).replace(/[^\d]/g, ''));
-      const clock = document.querySelector('.stage-inner .om-stage--play .om-time')?.textContent.trim();
-      if (clock && !h.clocks.includes(clock)) h.clocks.push(clock);
+      const under = [...(document.querySelector('.stage-inner .om-stage--play .om-playbar')?.children || [])];
+      const clock = under.find((e) => e.matches('.om-time'))?.textContent.trim();
+      if (!clock) h.bare++;
+      else if (!h.clocks.includes(clock)) h.clocks.push(clock);
+      for (const e of under) if (!e.matches('.om-time, .om-chip') && !h.beside.includes(e.textContent)) h.beside.push(e.textContent);
       const tiles = [...board.querySelectorAll('.wordle-word .tile')];
       if (tiles.length) h.word = tiles.map((t) => t.textContent.trim()).join('');
-    } else if (h.first !== null) h.stop = true;
+    } else if (h.first !== null) {
+      // What came after it: the waiting screen, or the result at once.
+      if (document.querySelector('.stage-inner .om-yourscore')) h.waited = true;
+      if (document.querySelector('.stage-inner .om-stage--results')) h.stop = true;
+    }
     if (!h.stop) requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -208,7 +221,8 @@ async function checkHold(p, adapter, { expected, turns, ctx }, tag) {
   const duel = !!adapter.online?.turnBased;
   if (!duel && expected !== null && h.points !== expected) bad('.om-board', h.points === null ? 'no points on the finished board' : `${h.points} points on the finished board`, `${expected}, what the answers gave`);
   if (!h.panel && !NO_PANEL.includes(adapter.id)) bad('.scorepanel-num', 'no score panel on the finished board', 'the game\'s own score panel');
-  if (duel ? h.clocks.length : h.clocks.length !== 1) bad('.om-time', h.clocks.length ? `the clock showed ${h.clocks.join(', ')} while the finished board stood` : 'no clock under the finished board', duel ? 'no clock: time decides nothing in the duel' : 'one time: the clock stops with the last answer');
+  if (h.beside.length) bad('.om-playbar', `"${h.beside.join('", "')}" beside the clock`, 'only the clock and the players under the finished board');
+  if (duel ? h.clocks.length : h.clocks.length !== 1 || h.bare) bad('.om-time', h.clocks.length ? `the clock showed ${h.clocks.join(', ')}${h.bare ? ' and then went' : ''} while the finished board stood` : 'no clock under the finished board', duel ? 'no clock: time decides nothing in the duel' : 'one time: the clock stops with the last answer');
   // Only Wordle's board does not show the answer by itself.
   if (adapter.id === 'wordle' && !turns.some((t) => t.correct) && h.word !== ctx.state.solution) bad('.wordle-word', h.word ? `"${h.word}" in the tiles` : 'the missed word is not spelled out', `"${ctx.state.solution}" with the points`);
   return h.clocks[0] ?? null;
@@ -289,7 +303,8 @@ export async function playDuel(pair, adapter, { script = 'win' } = {}) {
           }, { was: before[m.cell], cell: m.cell }, { timeout: 10_000 })
             .catch(() => q.audit.violation('duel', { selector: '.ttt-cell', measured: `the ${who}'s claim of ${m.name} on cell ${m.cell + 1} never showed on the ${q.label}'s board`, expected: 'a valid claim lands on both boards within 10 s' }));
         }
-        const mark = who === moves[0].who ? 'x' : 'o';
+        const { state } = p.cap.frames('turnState', { dir: 'in' }).pop();
+        const mark = state.board[m.cell]?.ownerUid === state.starterUid ? 'x' : 'o';
         for (const q of [pair.host, pair.joiner]) {
           const drawn = await q.page.evaluate(markInPage, m.cell);
           if (drawn !== mark && drawn !== 'over') q.audit.violation('duel', { selector: '.ttt-cell .ttt-mark', measured: `${drawn ? `an ${drawn.toUpperCase()}` : 'no mark'} on the ${who}'s cell ${m.cell + 1}`, expected: `an ${mark.toUpperCase()}: who starts plays X, the other one O` });
@@ -335,6 +350,7 @@ export async function playDuel(pair, adapter, { script = 'win' } = {}) {
   demoteMpLoaf(pair.host.audit, outer);
   const seen = await Promise.all([pair.host, pair.joiner].map((p) => p.page.evaluate(() => { const b = window.__mpBanner || {}; b.stop = true; return { texts: b.texts || [], ms: b.first == null ? 0 : Math.round(b.last - b.first) }; }).catch(() => ({ texts: [], ms: 0 }))));
   for (const role of ['host', 'joiner']) await checkHold(pair[role], adapter, { expected: plan.points[role], turns: [], ctx: sides[role].ctx }, '');
+  for (const p of [pair.host, pair.joiner]) await checkStraight(p); // the duel is over for both at once
   banners = seen.map((x) => x.texts[0] || null);
   [pair.host, pair.joiner].forEach((p, i) => {
     p.audit.metrics.push({ kind: 'timing', label: 'decided board (banner) on screen', value: seen[i].ms, unit: 'ms', budget: BANNER_HOLD_MS, route: p.audit.route });
@@ -354,7 +370,8 @@ function watchMoves() {
   const tick = () => {
     [...document.querySelectorAll('.stage-inner .om-stage--play .ttt-cell')].forEach((c, i) => {
       if (c.classList.contains('is-picked') && !m.picked.includes(i)) m.picked.push(i);
-      if (c.querySelector('.ttt-miss') && !m.missed.includes(i)) m.missed.push(i);
+      const red = c.querySelector('.ttt-miss'); // it stays in the square, faded out
+      if (red && Number(getComputedStyle(red).opacity) > 0.1 && !m.missed.includes(i)) m.missed.push(i);
     });
     if (!m.stop) requestAnimationFrame(tick);
   };
@@ -387,9 +404,11 @@ async function checkMoveClock(p) {
   await p.page.waitForTimeout(350); // it pops in
   const at = await tip.evaluate((e) => { const r = e.getBoundingClientRect(); return { text: e.textContent.trim(), whole: r.left >= 0 && r.right <= document.documentElement.clientWidth && r.top >= 0 && r.bottom <= innerHeight }; }, null, { timeout: 1000 }).catch(() => null);
   if (at?.text !== 'Time to make a move' || !at.whole) bad(at ? `"${at.text}"${at.whole ? '' : ', partly off the screen'}` : 'nothing', '"Time to make a move", whole on the screen, when the clock is pressed', '.ttt-tip');
-  await p.audit.shot('move-clock');
+  await clock.click(); // at once: it goes by itself after 2.5 s
+  if (!(await tip.waitFor({ state: 'detached', timeout: 900 }).then(() => true, () => false))) bad('still there after a second press', 'gone', '.ttt-tip');
   await clock.click();
-  if (!(await tip.waitFor({ state: 'detached', timeout: 2000 }).then(() => true, () => false))) bad('still there after a second press', 'gone', '.ttt-tip');
+  await p.page.waitForTimeout(350);
+  await p.audit.shot('move-clock');
 }
 
 /** The decided board stays as long as any finished board (MP-23); the floor is the same. */

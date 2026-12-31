@@ -281,23 +281,29 @@ test.describe('pair A', () => {
     await L(joiner.page, 'multiplayer.accept').click({ timeout: 10_000 });
 
     const played = [], results = [], points = { host: 0, joiner: 0 };
-    let next = null; // the game the standings named
+    let next = null, rounds = 0; // the game the standings named; the rounds dealt so far
+    const restarts = () => host.cap.frames('matchRestart', { dir: 'in' });
     for (let n = 1; n <= 3; n++) {
       const game = await sameGameHere(pair);
+      // A game whose question cannot be loaded is replaced by another right away: what was announced is the round's first deal.
+      const announced = gameById(restarts()[rounds].game.id).name;
+      rounds = restarts().length;
       await both(pair, async (p) => {
         const intro = await readIntro(p.page);
         if (n === 1) {
           expect(intro?.eyebrow, `${p.label}: a series`).toBe('Series, 3 games');
-          expect([intro?.label, intro?.game], `${p.label}: which game of it this is`).toEqual(['Game 1 of 3', game.name]);
-          playersFirst(p, intro, game.name);
+          expect(intro?.label, `${p.label}: which game of it this is`).toBe('Game 1 of 3');
+          expect([announced, game.name], `${p.label}: the game`).toContain(intro.game); // two names only when it was replaced
+          playersFirst(p, intro, intro.game);
         } else {
           // The standings named this game and lead straight into it: no players' cards in between (MP-21).
           expect(intro, `${p.label}: no intro before game ${n}`).toBeNull();
           expect(stateTrail(await readStateLog(p.page)), `${p.label}: from the standings into game ${n}`).toMatch(/results > playing$/);
-          expect(next, `${p.label}: the game the standings named`).toBe(game.name);
+          expect(next, `${p.label}: the game the standings named`).toBe(announced);
         }
         await startStateLog(p.page);
       });
+      expect(await host.page.evaluate(() => !!document.activeElement?.closest('nav, header, footer')), 'the keyboard is with the game: Enter in Wordle must not press something in the header').toBe(false);
       expect(played, 'a game that was not in the series yet').not.toContain(game.id);
       played.push(game.id);
       // What the round can pay at most comes with it; a score then counts out of 100 (a duel is even, whatever it pays).
