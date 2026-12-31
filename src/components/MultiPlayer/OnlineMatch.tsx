@@ -322,6 +322,12 @@ export default function OnlineMatch() {
               )}
               {mp.error && (
                 <motion.div key="intro-exit" variants={swapVariants} initial="hidden" animate="visible" exit="exit">
+                  {/* "Please try again" needs a way to: a new search for the same game. A room's host has Change game below. */}
+                  {!isFriend && mp.game && (
+                    <div className="om-result-actions">
+                      <button className="om-btn om-btn--primary" onClick={findNew}>Find new match</button>
+                    </div>
+                  )}
                   {ExitLink}
                 </motion.div>
               )}
