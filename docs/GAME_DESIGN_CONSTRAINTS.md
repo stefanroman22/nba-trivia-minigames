@@ -555,11 +555,15 @@ Every message comes from `FEEDBACK` in `src/constants/messages.ts`; a game never
 
 | Outcome | Copy | Colour |
 |---|---|---|
-| Right | `correct(points)` → `Correct! +60`; Fan Favorites `fansSaid(count)` → `+34 fans said it!` (a find names its fans, not points); a right answer left off its board (8 at most) shows `Right, but not a top answer` in `var(--muted)` and costs no heart | `var(--good)` |
+| Right | `correct(points)` → `Correct! +60`; Fan Favorites `fansSaid(count)` → `+34 fans said it!` (a find names its fans, not points); a right answer left off its board (8 at most) shows `Right, but not a top answer` in `var(--muted)` and costs no heart | `ON_BOARD`: not drawn, screen readers only |
 | Answer revealed | `was(name)` → `It was X`; `wasThe(team)` → `It was the X` | `var(--bad)` |
 | Wrong, answer still hidden | `notInLineup`, `notOnBoard`, `notHim`, `notAFit` ("Not …") | `var(--bad)` |
 | Hint asked for (LeContexto) | `hint(name, rank)` → `Hint: X #25` | `var(--brand)` |
 | No-op | `alreadyTried` (a wrong answer again), `alreadyFound` (a right one again), `notFound` (nobody we know) | `var(--muted)` |
+
+**A right answer has no message on screen (owner, 2026-12-31).** The answer shows on the board (or, in Guess the Award
+Winner, green in the field: `AutocompleteInput right`) and its points only in `GameFrame.Score`. Points are written in
+`var(--brand)` everywhere, never green: the score, the recap's `+20`, Fan Favorites' fan counts. No second effect for points.
 
 No full stops, never a bare "Wrong". A new outcome is a new entry in `FEEDBACK`, in the same pattern. The guess that
 empties the last life follows Rule 6.3. `SubmitGuessPopup` owns the type and motion; never restyle it.
@@ -706,7 +710,7 @@ slot, under the same rules. It is news, not a button, and never a window (UI_SHE
 The score line shows the final points and nothing else (`160/200 pts`), in every game, win or loss (owner, 2026-12-30): never
 words beside them ("Got it!", "Board cleared!"). `ScoreLine`/`ScorePanel` take no label. Colour each revealed answer (`var(--good)` got,
 `var(--bad)` missed) and omit any "Found 3/5" tally. Only a friend's shared round names its two scores,
-`You` and `Friend`, above each line. In-game feedback ("Correct! +20", Rule 6.0) is not the score line and stays.
+`You` and `Friend`, above each line. In-game feedback (Rule 6.0) is not the score line.
 
 **Why:** the board already shows the result; repeating it competes with the reveal.
 **Check:** `loss-label` and `end-colour` in ui-check; read the result copy for words or a count beside the points.
@@ -851,7 +855,7 @@ suggestion, never covers the submit button, and closes when the guess is submitt
 
 ### RULE 11.5 — The answer is shown before anything else moves on
 While the answer is on the screen the field and the submit button are disabled; they come back with the next round. A Wordle
-key takes its colour only after the tile of that letter has turned, and its "Correct! +N" comes once the last tile has turned
+key takes its colour only after the tile of that letter has turned, and its "Correct! +N" (screen readers) comes once the last tile has turned
 (at once with reduced motion). A waiting line ("Counting votes…") sits on the centre
 line of its card, like the text above it.
 

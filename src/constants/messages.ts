@@ -4,6 +4,10 @@ export const GAME_IN_PROGRESS = "Close or finish current game first.";
 /** The same press once the match is over but not left yet (its results or "Match ended" are on the stage). */
 export const LEAVE_MATCH_FIRST = "Leave this match first.";
 
+/** The `color` of a right answer's message: it is not drawn. The board shows the answer and the orange score its points
+ *  (Rule 6.0); only screen readers hear the words. */
+export const ON_BOARD = "on-board";
+
 /** Every in-game message (GAME_DESIGN_CONSTRAINTS Rule 6.0). Right: `correct` (Fan Favorites: `fansSaid`); an answer revealed: `was` / `wasThe`;
  *  wrong with the answer still hidden: "Not …"; no-ops: the last three. No full stops. */
 export const FEEDBACK = {

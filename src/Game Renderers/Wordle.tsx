@@ -1,3 +1,4 @@
+import { ON_BOARD } from "../constants/messages";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import "../styles/Wordle.css";
@@ -176,7 +177,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
     // Solo only (the shell passes onClose; an online match does not): online, leaving
     // the match or the host's restart must not submit a round that is gone.
     pendingEndRef.current = onClose ? end : null;
-    const sayCorrect = () => { if (won) showFeedback({ text: FEEDBACK.correct(points), color: "var(--good)" }); };
+    const sayCorrect = () => { if (won) showFeedback({ text: FEEDBACK.correct(points), color: ON_BOARD }); };
     if (reduce) sayCorrect();
     endTimerRef.current = setTimeout(() => {
       if (!reduce) sayCorrect();

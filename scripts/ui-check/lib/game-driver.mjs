@@ -137,6 +137,7 @@ function armFeedback({ selector, turn }) {
       st.latency = Math.round(st.at - st.input);
       st.text = text;
       st.color = getComputedStyle(el).color;
+      st.drawn = el.getBoundingClientRect().width > 1; // a right answer's message is for screen readers only (Rule 6.0)
     }
     if (text && !st.texts.includes(text) && st.texts.length < 5) st.texts.push(text);
   };
@@ -465,6 +466,7 @@ export async function checkTurns(audit, adapter, turns, { enforceLatency = false
     for (const text of r.texts && r.texts.length ? r.texts : [r.text]) {
       if (BANNED_LOSS.test(text || '')) audit.violation('loss-announced', { selector: fb.selector, measured: `"${text}" on ${where}`, expected: 'running out of lives is never announced (Rule 6.3)' });
     }
+    if (t.correct && r.drawn) audit.violation('feedback-drawn', { selector: fb.selector, measured: `"${r.text}" is drawn on ${where}`, expected: 'a right answer shows on the board and in the orange score only, its message is for screen readers (Rule 6.0)' });
     if (!fb.copy || !copyRules) continue;
     if (typeof fb.copy === 'function') {
       // Per-game copy check (documented deviations): (turn, record, colors, index) → problems[]
@@ -477,7 +479,6 @@ export async function checkTurns(audit, adapter, turns, { enforceLatency = false
       if (fb.copy === 'wrong') continue; // documented deviation: the correct popup is not `Correct! +N` (constraints doc, Fan Favorites)
       const want = `Correct! +${t.points ?? adapter.pointsPerCorrect}`;
       if (r.text !== want) audit.violation('feedback-copy', { selector: fb.selector, measured: `"${r.text}" on ${where}`, expected: `"${want}" (Rule 6.0)` });
-      if (r.color !== colors.good) audit.violation('feedback-color', { selector: fb.selector, measured: `${r.color} on ${where}`, expected: `var(--good) ${colors.good} (Rule 6.0)` });
     } else {
       const truthShown = t.truth == null || (r.text || '').toLowerCase().includes(String(t.truth).toLowerCase());
       if (!truthShown || /^\s*wrong\b/i.test(r.text || '')) {

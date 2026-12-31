@@ -22,7 +22,7 @@ import SubmitGuessPopup from "../components/SubmitGuessPopUp";
 import { Button, GameFrame, Spinner } from "../components/ui";
 import PlayerPhoto from "../components/ui/PlayerPhoto";
 import { BACKEND_ORIGIN } from "../configurations/backend";
-import { FEEDBACK, PLACEHOLDER } from "../constants/messages";
+import { FEEDBACK, PLACEHOLDER, ON_BOARD } from "../constants/messages";
 import { useNames } from "../hooks/useNames";
 import { apiFetch } from "../utils/Api";
 import { normalizeAnswer } from "../utils/answerMatch";
@@ -345,7 +345,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
     if (rank === 1) {
       setWon(true);
       const finalScore = contextoScore(nextCount, hintIds.size);
-      flash(FEEDBACK.correct(finalScore), "var(--good)");
+      flash(FEEDBACK.correct(finalScore), ON_BOARD);
       sendGuessLog();
       endOnce(finalScore, true, [...rows, { pid, name, rank }].sort((a, b) => a.rank - b.rank));
     } else {

@@ -3,11 +3,13 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { durations } from "../motion/tokens";
 import { FeedbackSlotContext } from "../context/FeedbackSlotContext";
+import { ON_BOARD } from "../constants/messages";
 
 interface SubmitGuessPopupProps {
   /** controls mount/unmount so the exit animation actually plays */
   show: boolean;
   text: string;
+  /** A colour token, or `ON_BOARD` for a right answer: heard, not drawn. */
   color: string;
   /** Optional per-message id: a new value re-mounts the line so a second message while the first
       is still showing enters again (and replaces it) instead of only swapping its text. */
@@ -15,7 +17,8 @@ interface SubmitGuessPopupProps {
 }
 
 /**
- * In-game feedback line ("Correct! +10", "Not on the board", …). It portals into
+ * In-game feedback line ("Not on the board", "It was X", …). A right answer (`ON_BOARD`) is only
+ * spoken to screen readers: the board and the orange score show it (Rule 6.0). It portals into
  * the shell's feedback slot — a fixed spot in the gap just above the Exit button
  * — so it renders in the SAME place for every game and, being an overlay there
  * (pointer-events:none, no flow), never shifts the container or any element,
@@ -30,7 +33,10 @@ interface SubmitGuessPopupProps {
 const SubmitGuessPopup = ({ show, text, color, popKey }: SubmitGuessPopupProps) => {
   const slot = useContext(FeedbackSlotContext);
 
-  const content = (
+  const heard = color === ON_BOARD;
+  const content = heard ? (
+    show && <span key={popKey} className="font-accent gf-feedback-heard">{text}</span>
+  ) : (
     <AnimatePresence mode="wait">
       {show && (
         <motion.span

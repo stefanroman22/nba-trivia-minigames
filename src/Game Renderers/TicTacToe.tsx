@@ -21,7 +21,7 @@ import { errorShake, popIn, reducedFade } from "../motion/variants";
 import { TTT_CELLS, tttScore } from "../utils/gameScoring";
 import { boardShareText } from "../utils/shareResult";
 import { widestPart } from "../utils/nameFit";
-import { FEEDBACK, PLACEHOLDER } from "../constants/messages";
+import { FEEDBACK, PLACEHOLDER, ON_BOARD } from "../constants/messages";
 import { useShareButton } from "../hooks/useShareButton";
 import "../styles/TicTacToe.css";
 import { useAnswersShown } from "../context/BoardHoldContext";
@@ -536,7 +536,7 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
     setSelectedCell(null);
     const cleared = Object.keys(nextSolved).length === TTT_CELLS;
     // The ninth square also pays the cell extra of a full board.
-    flashPopup(FEEDBACK.correct(cleared ? soloMax - soloScore : pointsPerCorrect), "var(--good)");
+    flashPopup(FEEDBACK.correct(cleared ? soloMax - soloScore : pointsPerCorrect), ON_BOARD);
     if (cleared) finishSolo(soloMax, nextSolved);
   };
 

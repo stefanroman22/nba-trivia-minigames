@@ -9,7 +9,7 @@ import PlayerPhoto from "../components/ui/PlayerPhoto";
 import SwapText from "../components/motion/SwapText";
 import AutoHeight from "../components/motion/AutoHeight";
 import { BACKEND_ORIGIN } from "../configurations/backend";
-import { FEEDBACK, PLACEHOLDER } from "../constants/messages";
+import { FEEDBACK, PLACEHOLDER, ON_BOARD } from "../constants/messages";
 import { fadeIn } from "../motion/variants";
 import { apiFetch } from "../utils/Api";
 import { useNames } from "../hooks/useNames";
@@ -273,7 +273,7 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplayer }: Wh
       setFinished(true);
       setWon(true);
       sendGuessLog();
-      flashPopup(FEEDBACK.correct(finalScore), "var(--good)");
+      flashPopup(FEEDBACK.correct(finalScore), ON_BOARD);
       endAfterBeat(finalScore, true, review);
       return;
     }
