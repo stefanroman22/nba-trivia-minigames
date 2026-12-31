@@ -47,7 +47,7 @@ function keyboard({ over, share }) {
 const stand = ({ row, part }) => {
   const box = (s) => { const e = [...document.querySelectorAll(s)].find((x) => x.getBoundingClientRect().height > 0); return e ? e.getBoundingClientRect() : null; };
   const r = box(row), p = part ? box(part) : null;
-  return { free: innerHeight - (window.__kb.up ? window.__kb.px() : 0), up: window.__kb.up, y: Math.round(scrollY), ys: window.__kb.ys.splice(0).map(([n, y]) => [n, Math.round(y)]), nav: document.querySelector('nav.nav3').offsetHeight, card: Math.round(document.querySelector('.stage-shell').getBoundingClientRect().top), board: Math.round(document.querySelector('.playing-wrap .gf-board').getBoundingClientRect().bottom), end: scrollY + innerHeight >= document.documentElement.scrollHeight - 1, row: r && { top: Math.round(r.top), bottom: Math.round(r.bottom) }, part: p && { top: Math.round(p.top), bottom: Math.round(p.bottom) } };
+  return { free: innerHeight - (window.__kb.up ? window.__kb.px() : 0), up: window.__kb.up, y: Math.round(scrollY), ys: window.__kb.ys.splice(0).map(([n, y]) => [n, Math.round(y)]), nav: document.querySelector('nav.nav3').offsetHeight, card: Math.round(document.querySelector('.stage-shell').getBoundingClientRect().top), board: Math.round(document.querySelector('.playing-wrap .gf-board').getBoundingClientRect().bottom), low: Math.round(scrollY + (document.querySelector('.playing-wrap .feedback-rail')?.getBoundingClientRect().bottom ?? 0) + 4 - innerHeight), end: scrollY + innerHeight >= document.documentElement.scrollHeight - 1, row: r && { top: Math.round(r.top), bottom: Math.round(r.bottom) }, part: p && { top: Math.round(p.top), bottom: Math.round(p.bottom) } };
 };
 
 for (const [over, title, ids] of [
@@ -113,8 +113,10 @@ for (const [over, title, ids] of [
         expect(await page.evaluate(() => document.documentElement.hasAttribute('data-kb')), `${id}: nothing is lifted any more`).toBe(false);
         // The answer that ends a question lets the keyboard go by itself: then the way back is already in what was seen with the message.
         const back = [...(said && !said.up ? said.ys : []), ...after.ys];
-        if (back.some(([n, y], i) => y > open.y + 2 || y < before.y - 2 || (i && (y > back[i - 1][1] + 1 || n - back[i - 1][0] > PAUSE)))) bad('html', `the page went ${[open.y, ...back.map(([, y]) => y)].join(' → ')} as the keyboard left`, 'one glide back');
-        if (Math.abs(after.y - before.y) > 2) bad('html', `the page rests at ${after.y}px once the keyboard has gone, it was at ${before.y}px`, 'back where it rested');
+        // It goes back to where it rested, or just as far as the message under the answer row needs.
+        const rest = said?.part ? Math.max(before.y, after.low) : before.y, down = rest > open.y;
+        if (back.some(([n, y], i) => y > Math.max(open.y, rest) + 2 || y < before.y - 2 || (i && ((down ? y < back[i - 1][1] - 1 : y > back[i - 1][1] + 1) || n - back[i - 1][0] > PAUSE)))) bad('html', `the page went ${[open.y, ...back.map(([, y]) => y)].join(' → ')} as the keyboard left`, 'one glide back');
+        if (Math.abs(after.y - before.y) > 2 && Math.abs(after.y - rest) > 3) bad('html', `the page rests at ${after.y}px once the keyboard has gone, it was at ${before.y}px`, 'back where it rested, or as far down as the message needs');
       });
     }
     await audit.done();
