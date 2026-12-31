@@ -147,6 +147,40 @@ test("a bad token never becomes a guest", async () => {
   assert.match((await err).message, /signed in/);
 });
 
+test("a guest's own total is shown to the opponent, cleaned, and kept fresh for the next game", async () => {
+  const withPoints = async (points) => {
+    const s = await connect();
+    s.key = newKey();
+    const known = next(s, "identified");
+    s.emit("identify", { guest: { key: s.key, name: "Guest1234", points } });
+    s.me = await known;
+    return s;
+  };
+  /** What an opponent is told about a guest who sent `points`. */
+  const shown = async (points) => {
+    const [a, b] = [await withPoints(points), await guest()];
+    const { fb, results } = await play1v1(a, b);
+    assert.equal(results[0].outcome, "win");
+    [a, b].forEach((s) => s.emit("leaveMatch", { code: fb.code }));
+    return fb.opponents[0].points;
+  };
+  for (const [sent, seen] of [[740, 740], [12.9, 12], [-5, 0], [1e12, 99999], ["740", null], [{ a: 1 }, null], [undefined, null]]) {
+    assert.equal(await shown(sent), seen, `sent ${JSON.stringify(sent)}`);
+  }
+
+  const [a, b] = [await withPoints(100), await withPoints(5)];
+  const { fa } = await play1v1(a, b);
+  assert.equal(fa.opponents[0].points, 5);
+  a.emit("guestPoints", { points: 150 });
+  b.emit("guestPoints", { points: "a lot" }); // dropped: the last good one stays
+  const again = [next(a, "matchRestart"), next(b, "matchRestart")];
+  a.emit("proposeAgain", { code: fa.code });
+  await next(b, "proposalReceived");
+  b.emit("respondProposal", { code: fa.code, accept: true });
+  const [ra, rb] = await Promise.all(again);
+  assert.deepEqual([ra.opponents.map((o) => o.points), rb.opponents.map((o) => o.points)], [[5], [150]]);
+});
+
 test("two guests play a 1v1 to the end; nothing is credited", async () => {
   credits.length = 0;
   const { fa, results } = await play1v1(await guest("Guest1111"), await guest("Guest2222"));

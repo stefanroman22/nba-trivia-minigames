@@ -198,12 +198,53 @@ function whenSettled(el: Element, run: () => void, minMs: number): () => void {
   return stop;
 }
 
-/** A message came in under the game, below the screen: the least scroll that shows it, once more when the guess has made the
- *  board longer. Not with the keyboard up: the row and its line stand above that. Returns a cancel function. */
+/** The page's next place on its way down from `y` to `goal`, `ms` after the last one: what the board grew meanwhile (`grown`) at
+ *  once, so the answer row holds still, and the rest gliding, nearly there when the message has faded in. */
+export function followY(y: number, goal: number, grown: number, ms: number): number {
+  const at = Math.min(goal, y + Math.max(0, grown));
+  const left = (goal - at) * Math.exp((-4 * ms) / (durations.base * 1000));
+  return left < 1 ? goal : goal - left;
+}
+
+/**
+ * A message came in under the game, below the screen: the page moves the least that shows it. When the guess makes the board
+ * longer (Who Are Ya's new row) the page grows along with it, frame by frame, so the answer row holds still and there is one
+ * movement, not a second scroll once the board has stopped. Only down, and never against the player: a scroll, press or key
+ * ends it, and so does a page that stands higher than it was put. Not with the keyboard up: the row and its line stand above
+ * that. Returns a cancel function.
+ */
 export function bringMessageIntoView(line: HTMLElement): () => void {
-  const show = () => { if (keyboardPx() === 0) scrollToY(withMessage(line, window.scrollY)); };
-  show();
-  return whenSettled(line, show, 0);
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const start = performance.now();
+  let put = window.scrollY; // where the page was left last
+  let place = layoutBottom(line); // where the line stands on the page: it moves while the board grows
+  let last = start;
+  let stillSince = start;
+  let still = 0; // frames without a change: on a slow phone one frame can last longer than STILL_MS
+  let raf = 0;
+  const types = ["wheel", "touchmove", "pointerdown", "keydown"] as const;
+  const stop = () => {
+    cancelAnimationFrame(raf);
+    for (const type of types) window.removeEventListener(type, stop, true);
+  };
+  const tick = () => {
+    const now = performance.now();
+    const y = window.scrollY;
+    if (!line.isConnected || y < put - 1) return stop();
+    const grown = layoutBottom(line) - place;
+    if (grown !== 0) { place += grown; stillSince = now; still = 0; } else still++;
+    if (keyboardPx() === 0) {
+      const goal = withMessage(line, y);
+      if (goal > y) window.scrollTo({ top: reduce ? goal : followY(y, goal, grown, now - last), behavior: "instant" });
+    }
+    put = window.scrollY;
+    last = now;
+    if ((now - start >= 2 * durations.base * 1000 && still >= 3 && now - stillSince >= STILL_MS) || now - start > SETTLE_CAP_MS) return stop();
+    raf = requestAnimationFrame(tick);
+  };
+  for (const type of types) window.addEventListener(type, stop, { capture: true, passive: true });
+  tick();
+  return stop;
 }
 
 /**

@@ -210,7 +210,7 @@ async function simTicTacToe() {
 
   // A-12: the loser must see the final board before the results replace it. Both players got the
   // final turnState (winner set), and the match is NOT settled in the same tick: it waits the
-  // client's own end hold (TicTacToe.tsx, 1800 ms), then settles once.
+  // client's own end hold (TicTacToe.tsx, 2500 ms after a win), then settles once.
   const hold = turnGames._test.TTT_END_HOLD_MS;
   const finalSeen = room.members.every((m) => room._last[m]?.winnerUid === "Alice");
   const notYet = settled === null && room.phase !== "results";
@@ -222,7 +222,7 @@ async function simTicTacToe() {
   await new Promise((r) => setTimeout(r, 400));
   const settledOnce = settled != null && settled.find((x) => x.uid === "Alice")?.outcome === "win";
   line(`settled (Alice wins) once the hold is over: ${settledOnce ? "PASS" : "FAIL"}`);
-  holdOk = finalSeen && notYet && stillHeld && settledOnce && hold === 1800;
+  holdOk = finalSeen && notYet && stillHeld && settledOnce && hold === 2500;
   return !!room.turn.state.winnerUid;
 }
 let holdOk = false;

@@ -14,6 +14,8 @@ interface AutocompleteInputProps {
   /** The answer is on screen: the field dims, takes no typing and no submit, and its list closes, but it keeps
       focus, so a desktop player types straight on in the next round. Use this, never `disabled`. */
   locked?: boolean;
+  /** Not this player's turn: on top of `locked` the field is really off (no focus, no keyboard) until it is. */
+  disabled?: boolean;
   /** The locked answer was right, in a game whose board has no place for it: the name in the field turns green. */
   right?: boolean;
   /** The next answer needs the board first (no square picked): on touch the field lets the keyboard go when this turns
@@ -63,6 +65,7 @@ export default function AutocompleteInput({
   suggestions,
   onSubmit,
   locked = false,
+  disabled = false,
   right = false,
   boardFirst = false,
   customStyleInput,
@@ -151,6 +154,15 @@ export default function AutocompleteInput({
   // The answer is in and shows on the board: the phone's keyboard makes room for it (the row goes back under it).
   const letGo = locked || boardFirst;
   useEffect(() => { if (letGo && isCoarse()) inputRef.current?.blur(); }, [letGo]);
+
+  // Set here, not as a prop: a field that is switched off while it has the focus sends no blur, and the keyboard's way down
+  // (liftAboveKeyboard) starts with that.
+  useEffect(() => {
+    const field = inputRef.current;
+    if (!field) return;
+    if (disabled) field.blur();
+    field.disabled = disabled;
+  }, [disabled]);
 
   // The keyboard moves the answer row, and the page only where that row would cover the board.
   useEffect(() => (inputRef.current ? liftAboveKeyboard(inputRef.current) : undefined), []);

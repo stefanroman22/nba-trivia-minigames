@@ -121,6 +121,8 @@ The duel is played in the open (relay feature `duelMoves`; the page sends `selec
 { type: "select", cell: 0-8 | null, steal }` answers the sender nothing, ever, and changes no turn, clock or idle count; the
 other player gets `turnPick { code, cell | null }`. A wrong name sends the other player `turnMiss { code, cell }`, never the name
 (the sender has its `turnReject`). A `turnState` clears the pick. The stand-in does the same: square, answer, or a miss and a pass.
+A square picked to steal shows on both boards: a full orange ring on mine, a dashed white one on the owner's (owner, 2026-12-31).
+On the opponent's turn the squares, the field, submit and Steal are `disabled`, not only refused; typed text goes with the turn.
 
 Imposter's `finalizeImposter` is idempotent per round (`room.turn.finalized`), so a new caller cannot settle twice.
 
@@ -136,7 +138,7 @@ if (room.gameId === "imposter") return initImposter(room, helpers);
 
 ## Rule MP-4: Event names are camelCase; client emits are action verbs, server emits pair a success event with a feature-scoped error event
 
-Client to server: `identify` (`{ token, code? }` or `{ guest: { key, name }, code? }`; answers `identified { id, username, nameError? }`, refusal is `identifyError { code, message }`), `findMatch`, `cancelFind`, `createFriendRoom`, `joinFriendRoom`,
+Client to server: `identify` (`{ token, code? }` or `{ guest: { key, name, points? }, code? }`; answers `identified { id, username, nameError? }`, refusal is `identifyError { code, message }`), `findMatch`, `cancelFind`, `createFriendRoom`, `joinFriendRoom`,
 `changeFriendGame`, `startRoomNow`, `setRoomSize`, `stopMatch`, `restartRoom`, `turnAction`,
 `submitScore`, `reportProgress`, `proposeAgain`, `proposeSwitch`, `respondProposal`,
 `cancelProposal`, `leaveMatch`. Server to client pairs are
@@ -446,8 +448,8 @@ data: names, labels, ids, flags; one case per online game). `OnlineMatch` passes
 step that moves the player from playing to waiting, and `MATCH_RESTART` / `MATCH_FOUND` /
 `FRIEND_LOBBY` / `RESET` clear it, so the store only ever holds the latest round's review, and only
 from your own submit on. Turn games are the one exception to "playing to waiting": the relay settles
-them without waiting for a submit (Tic-Tac-Toe after `TTT_END_HOLD_MS`, the same 1.8 s the renderer
-holds its final board; Imposter at once), so `matchResult` can unmount TicTacToe / ImposterGame before
+them without waiting for a submit (Tic-Tac-Toe after `TTT_END_HOLD_MS`, the same time the renderer
+holds its final board: 2.5 s for a win, 1.8 s for a draw; Imposter at once), so `matchResult` can unmount TicTacToe / ImposterGame before
 their delayed end call fires. `MATCH_RESULT` then builds the review from the final `mp.turnState` with the
 same pure builders the renderers use (`src/utils/turnReview.ts`: `tttReview`, `imposterReview`). "See answers" (`.om-review`) renders only when `mp.review` is set, on the
 waiting, results and ended screens, and opens the `answerReview` modal, which reads `mp.review` live;
@@ -565,6 +567,10 @@ notify("error", "Could not send the request.");
   landed, so that intro is 4.6 s. The next game under a series' standings rolls in once too, not after a reload; an intro with a level to
   choose shows it at once, and so does every game known beforehand (home Play 1v1, a game's page, Pick a game, Change game, a
   planned room, a challenge): it is named from the search on, title included (owner, 2026-12-31).
+- A match card reads name, total points ("740 pts"), You / Opponent (owner, 2026-12-31). A guest's total comes from their own tab
+  (`guestPoints.ts`), sent with `identify` and, with relay feature `guestPoints`, as the event `guestPoints { points }`. The relay
+  keeps a whole number from 0 to 99999 (`cleanPoints`) and only shows it: never for credit, matching or signup. Unknown, the
+  stand-in included, reads "Guest"; never a made-up number.
 - Games 2 and on of a series have no intro: the standings stay up until the round's data is in, then the board (owner, 2026-12-31).
 - Between two games of a series: every player's name and points, and only the very next game. The list of games comes at the end.
 - In a series every score on a result or waiting screen is out of 100, like the standings (`counts` in a standings row,
@@ -624,6 +630,8 @@ notify("error", "Could not send the request.");
 - The clock stops in its place with your last answer; no points beside it. After the 2 s comes your score screen while the others
   play. When the last one finishes there, "Finished" stands `FINISHED_SHOWN_MS` (1.5 s) before the result; if they were done
   already, the board goes straight to the result (owner, 2026-12-31).
+- A won Tic-Tac-Toe board draws a line through the three (`wonLines` in `tttBoard.ts`, 0.5 s, after the last X or O) and stays
+  2.7 s, so the line stands about 1.5 s. A draw has none. The page does not scroll away from it. "See answers" keeps the line.
 - `SERIES_HOLD_MS` on the relay (11 s) holds the board, the result and the standings: change them together.
 
 ---

@@ -28,7 +28,7 @@ interface SubmitGuessPopupProps {
  *
  * It stays inside that gap, 4px clear of the field's focus ring and of what follows (Rule 6.1): it fades where it stands,
  * without a slide, and a long message steps its size down (`--fb-chars`, ui.css .gf-feedback). With the keyboard up the
- * line stands above that. With the gap below the screen the page moves just enough to show it (Rule 4.9).
+ * line stands above that. With the gap below the screen the page moves just enough to show it, along with a growing board (Rule 4.9).
  */
 const SubmitGuessPopup = ({ show, text, color, popKey }: SubmitGuessPopupProps) => {
   const slot = useContext(FeedbackSlotContext);

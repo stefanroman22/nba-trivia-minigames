@@ -52,7 +52,7 @@ export default {
   lives: null,
   timerMs: null,
   pointsPerCorrect: null,
-  feedback: { selector: '.playing-wrap .www-card.is-mine', copy: false },
+  feedback: { selector: '.playing-wrap .www-card.is-mine', copy: false, onBoard: true },
   labels: { perfect: 'vote on every matchup', wrong: 'skip every matchup', partial: 'vote and skip alternately' },
   scenarios: {
     perfect: true, // vote on every matchup

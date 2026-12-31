@@ -468,7 +468,7 @@ from there comes first in two cases only: the answer row (Wordle: its keys) with
 |---|---|---|
 | Play / Play again | lower than the card's top: up to it, for the loader; else nothing | `GameArea.tsx` |
 | the game mounts | the place to rest. The keyboard is not counted | `GameFrame` |
-| a message shows | it stands in its own place under the answer row and never on anything else (Rule 6.1); below the screen: the least scroll that shows it, again when the guess made the board longer. Nothing while the keyboard is up: the line stands with the row above it. | `SubmitGuessPopup` |
+| a message shows | it stands in its own place under the answer row and never on anything else (Rule 6.1); below the screen: the least scroll that shows it, moving along with a board that grows (Who Are Ya's new row), so the answer row holds still. Nothing while the keyboard is up: the line stands with the row above it. | `SubmitGuessPopup` |
 | the result shows, or its rank-up line arrives (Rule 7.5) | the place to rest, with the result's buttons on screen | `EndSequence`, `RankUpLine`; `GameArea.tsx` for a result on its own screen and a series' standings |
 | the card grows during play (a guess, an answer added) | nothing | |
 | the keyboard opens under a focused field | the answer row and its message line stick just above it (`src/utils/answerKeyboard.ts`). Where the row would cover the board, the page glides up once with it, until the board ends above the row and never past the card's top 8 px under the header (`KEYBOARD_GLIDE`; `false`: the page never moves for the keyboard). The list opens over the board, or down where there is room | `AutocompleteInput` |

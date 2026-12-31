@@ -368,7 +368,7 @@ const publicUser = (user) => {
     username: user.username,
     photo_version: photoVersionOf(user),   // never the image: clients load /api/users/<id>/photo/?v=N
     rank: user.rank,
-    points: user.points,
+    points: user.guest ? user.shownPoints ?? null : user.points, // a guest's is their own word (guests.cleanPoints): only shown
   };
 };
 
@@ -591,6 +591,8 @@ function creditRoom(room) {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const body = await res.json();
       for (const r of body.results || []) {
+        const user = players.get(r.public_id)?.user;
+        if (user && Number.isFinite(r.points)) user.points = r.points; // the next game's card shows the new total
         if (r.awarded > 0) toUid(r.public_id, "pointsAwarded", r);
       }
     })
@@ -773,6 +775,7 @@ function restartRound(room, gameObj, why, { notice = null, pickBy = null } = {})
   late.forEach((u) => toUid(u, "matchFound", friendMatchFor(room, u)));
   room.members.forEach((u, i) => !late.includes(u) && toUid(u, "matchRestart", {
     game: gameObj, level: levelOfRoom(room), levelPick: pickView(room, u), random: room.randomFor.includes(u), series: seriesView(room, u), ...(notice && i > 0 ? { message: notice } : {}),
+    opponents: othersOf(room, u).map((m) => publicUser(players.get(m)?.user, u)), // their totals have moved since
   }));
   if (!room.pick) dealRound(room);
   console.log(`Room ${room.code} restart (${why} -> ${gameObj.id})`);
@@ -1137,7 +1140,7 @@ function guestNameLocked(uid) {
 
 /** Who is this guest? The same verdict shape as identity.verifyToken, plus `nameError` when the name they
  *  asked for was refused (they are then known by the name they had, or a default one). */
-async function verifyGuest({ key, name }, address) {
+async function verifyGuest({ key, name, points }, address) {
   if (!guests.GUESTS_ON) return { ok: false, code: "guests_off", message: "Log in to play online." };
   const uid = guests.guestUid(key);
   if (!uid) return { ok: false, code: "invalid_guest", message: "Couldn't start guest play. Reload the page and try again." };
@@ -1154,7 +1157,7 @@ async function verifyGuest({ key, name }, address) {
     else if (locked) nameError = "You can change your name once the game is over.";
   }
   const username = nameError ? players.get(uid)?.user.username ?? guests.defaultName() : name;
-  return { ok: true, nameError, user: { id: uid, guest: true, username, photo_version: 0, rank: null, points: null } };
+  return { ok: true, nameError, user: { id: uid, guest: true, username, photo_version: 0, rank: null, points: null, shownPoints: guests.cleanPoints(points) ?? players.get(uid)?.user.shownPoints ?? null } };
 }
 
 /** `byUid` says yes to the open request; when everyone has, the room restarts with it. */
@@ -1279,7 +1282,7 @@ io.on("connection", (socket) => {
   //    flushes what it buffered while offline (a final score, a turn) BEFORE our identify, and
   //    the server would drop them as anonymous. A socket that never identifies: the hold times out.
   // What this server can do beyond the first version, for a site that may be newer or older than it is.
-  socket.emit("relayInfo", { features: ["anyGame", "level", "series", "challenge", "rooms", "duelMoves"] });
+  socket.emit("relayInfo", { features: ["anyGame", "level", "series", "challenge", "rooms", "duelMoves", "guestPoints"] });
   const eventWindows = new Map();
   let held = [];
   let identSettled = false;
@@ -1339,6 +1342,13 @@ io.on("connection", (socket) => {
       onIdentified(verdict.user, code, Array.isArray(caps) && caps.includes("series") ? ["series"] : null);
     }).catch((err) => console.error("identify failed:", err.message))
       .finally(settleFirstIdentify);
+  });
+
+  // A guest scored: the total their next opponent (or the next game's card) sees.
+  socket.on("guestPoints", ({ points } = {}) => {
+    const user = players.get(uidOf(socket))?.user;
+    const shown = guests.cleanPoints(points);
+    if (user?.guest && shown !== null) user.shownPoints = shown;
   });
 
   // This page hears about `uid`'s challenges (null: about nobody's), starting with those already open.
