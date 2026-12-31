@@ -6,7 +6,7 @@ import { realUserAgent } from '../../lib/game-driver.mjs';
 import { gameById } from '../../lib/guest.mjs';
 import { adapterFor } from '../../games/index.mjs';
 import {
-  NOTICE, STAGE_BOX, both, checkResults, finishBoth, layoutBoth, motionBoth, onlineWith, optionsShown, openPair, readIntro, releasePair, shotBoth, shownName, startMatch, startStateLog, waitNotice, waitState,
+  NOTICE, STAGE_BOX, both, checkResults, finishBoth, layoutBoth, motionBoth, onlineWith, optionsShown, openPair, readIntro, releasePair, resultStays, shotBoth, shownName, startMatch, startStateLog, waitNotice, waitState,
 } from '../../lib/mp.mjs';
 import { playBoth } from '../../lib/mp-play.mjs';
 
@@ -83,9 +83,14 @@ test('[MP-PROP-01] rematch: request → decline (notice on the host) → request
 
   // 3. Request again, then the host cancels it: the joiner's request disappears with "The request was withdrawn."
   // (The joiner's Accept may still be the stale one from step 2: wait for a NEW proposalReceived frame.)
+  // The joiner is reading the answers when it comes: that window makes way, the request must be seen.
+  await optionsShown(joiner);
+  await L(joiner.page, 'multiplayer.reviewBtn').click();
+  await expect(L(joiner.page, 'multiplayer.review')).toBeVisible({ timeout: 5000 });
   await L(host.page, 'multiplayer.playAgain').click({ timeout: 10_000 });
   await newRequest(joiner, ++requests);
   await expect(L(joiner.page, 'multiplayer.accept')).toBeVisible({ timeout: 5000 });
+  await expect(L(joiner.page, 'guest.modalBackdrop'), 'See answers closes for a request').toHaveCount(0, { timeout: 5000 });
   await motionBoth(pair, 'Cancel request', async () => {
     await L(host.page, 'multiplayer.cancelRequest').click({ timeout: 10_000 });
     await both(pair, actionsBack);
@@ -101,6 +106,7 @@ test('[MP-PROP-01] rematch: request → decline (notice on the host) → request
   await newRequest(joiner, ++requests);
   await expect(L(joiner.page, 'multiplayer.accept')).toBeVisible({ timeout: 5000 });
   await both(pair, (p) => startStateLog(p.page));
+  const first = host.cap.frames('matchFound', { dir: 'in' }).pop().level, level = first[0].toUpperCase() + first.slice(1);
   await motionBoth(pair, 'Accept → new match', async () => {
     await L(joiner.page, 'multiplayer.accept').click({ timeout: 10_000 });
     await both(pair, (p) => waitState(p, ['intro', 'playing'], 15_000));
@@ -110,6 +116,7 @@ test('[MP-PROP-01] rematch: request → decline (notice on the host) → request
   await both(pair, async (p) => {
     const intro = await readIntro(p.page);
     expect(intro?.game, `${p.label}: the same game again`).toBe(SW.name);
+    expect(intro.level, `${p.label}: on the same level, nobody is asked`).toBe(level);
     expect(intro.gameAt !== null && intro.gameAt - intro.t < 400, `${p.label}: it stands with the players at once (${intro.t} and ${intro.gameAt} ms)`).toBe(true);
   });
   await shotBoth(pair, 'rematch-started');
@@ -120,6 +127,12 @@ test('[MP-PROP-01] rematch: request → decline (notice on the host) → request
   await checkResults(pair, { host: { outcome: 'win', score: h.expected }, joiner: { outcome: 'loss', score: j.expected }, timeTie: true });
   await layoutBoth(pair);
   await shotBoth(pair, 'rematch-results');
+  // The joiner goes: the host keeps the result, with a new opponent as the way on.
+  await optionsShown(joiner);
+  await L(joiner.page, 'multiplayer.exitGameLink').click({ timeout: 10_000 });
+  await resultStays(host, joiner.username);
+  await layoutBoth(pair);
+  await shotBoth(pair, 'opponent-gone');
   await finishBoth(pair);
 });
 
@@ -137,7 +150,7 @@ test('[MP-PROP-02] change-game proposal from the results: the picker (1v1 notes 
   const items = await host.page.evaluate(() => [...document.querySelectorAll('.modal-panel .gp-grid button.gp-item')].map((b) => ({ name: b.querySelector('.gp-name')?.textContent.trim(), note: b.querySelector('.gp-note')?.textContent.trim(), disabled: b.disabled })));
   if (items[0]?.name !== 'Random game' || items[0].disabled) host.audit.violation('picker', { selector: '.gp-item', measured: JSON.stringify(items[0]), expected: 'Random game is the first card' });
   const cur = items.find((i) => i.name === SW.name);
-  if (!cur || !cur.disabled || cur.note !== 'Playing now') host.audit.violation('picker', { selector: '.gp-item.is-current', measured: JSON.stringify(cur), expected: '"Playing now", disabled' });
+  if (!cur || cur.disabled || cur.note !== 'Change level') host.audit.violation('picker', { selector: '.gp-item.is-current', measured: JSON.stringify(cur), expected: '"Change level", open (a game with levels)' });
   const other = items.find((i) => i.name === target.name);
   if (!other || !/^up to \d+ pts$/.test(other.note || '')) host.audit.violation('picker', { selector: '.gp-note', measured: JSON.stringify(other), expected: '1v1 tiles name the points: "up to N pts"' });
   await host.audit.layout({ scope: '.modal-panel' });

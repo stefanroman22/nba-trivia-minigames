@@ -252,14 +252,14 @@ export const DUEL_SCRIPTS = {
  * the other's O; the time for a move stands before Steal and says what it is when pressed (Rule 4.8). Records `turn-pass` /
  * `turn-reject` / `notice-covers` / `duel`. → { moves, passes: [ms] }
  */
-export async function playDuel(pair, adapter, { script = 'win' } = {}) {
+export async function playDuel(pair, adapter, { script = 'win', tag = '' } = {}) {
   const plan = DUEL_SCRIPTS[script];
   const sides = { host: onlineCtx(pair.host, 'perfect'), joiner: onlineCtx(pair.joiner, script === 'win' ? 'wrong' : 'perfect') };
   for (const p of [pair.host, pair.joiner]) {
     await expect(L(p.page, 'multiplayer.gameRoot')).toBeVisible({ timeout: 30_000 });
     await p.page.waitForTimeout(900);
     await p.audit.layout({ scope: 'section.stage-col' });
-    await p.audit.shot('playing');
+    await p.audit.shot(`${tag}playing`);
   }
   await checkMoveClock(pair.host);
   const moves = [], passes = [], next = { host: 0, joiner: 0 };

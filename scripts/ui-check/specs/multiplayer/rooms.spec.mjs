@@ -250,7 +250,7 @@ test('[MP-ROOM-03] game picker: the host changes the game, both see the new game
   // Leave room (the joiner, mid-match) asks first; then the joiner is out, and a room of one cannot go on: the host is back in
   // the lobby with "<joiner> left, so the match ended."
   await motionBoth(pair, 'joiner Leave room, after the question', async () => {
-    await leaveBy(joiner, 'multiplayer.leaveRoomLink', 'Leave the match?');
+    await leaveBy(joiner, 'multiplayer.leaveRoomLink', 'Leave the room?');
     await waitState(joiner, 'idle');
     await waitState(host, 'lobby');
   }, WATCH_STAGE);

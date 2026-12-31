@@ -73,6 +73,7 @@
 
   "endedTitle": { "css": ".stage-inner .om-stage .om-ended-title" },
   "endedMsg": { "css": ".stage-inner .om-stage .om-ended-msg" },
+  "resultsFindNew": { "css": ".stage-inner .om-stage--results .om-result-actions button:has-text('Find new match')" },
   "findNew": { "css": ".stage-inner .om-stage:has(.om-ended-title) .om-result-actions button:has-text('Find new match')" },
   "endedExit": { "css": ".stage-inner .om-stage:has(.om-ended-title) .om-pills button:has-text('Close game')" },
 

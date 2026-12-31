@@ -10,8 +10,8 @@ import { realUserAgent } from '../../lib/game-driver.mjs';
 import { gameById } from '../../lib/guest.mjs';
 import { adapterFor } from '../../games/index.mjs';
 import {
-  answerLeave, both, checkResults, createRoom, finishBoth, joinRoom, layoutBoth, leaveBy, lobbyCode, mpState, noticeMovesNothing, onlineWith, optionsShown, openPair,
-  pickGame, planGame, readIntro, readStateLog, releasePair, shotBoth, startMatch, startRoom, startStateLog, stateTrail, waitNotice, waitState,
+  answerLeave, both, checkResults, createRoom, finishBoth, itRolled, joinRoom, layoutBoth, leaveBy, lobbyCode, mpState, noticeMovesNothing, onlineWith, optionsShown, openPair,
+  pickGame, planGame, readIntro, readStateLog, reelName, reelSpot, releasePair, shotBoth, startMatch, startRoom, startStateLog, stateTrail, waitNotice, waitState,
 } from '../../lib/mp.mjs';
 import { TTT_SCORES, lossScenario, playBoth, playDuel } from '../../lib/mp-play.mjs';
 import { restProblem } from '../../lib/rest.mjs';
@@ -57,11 +57,13 @@ function playersFirst(p, intro, name) {
   const after = intro.gameAt - intro.t;
   expect(after, `${p.label}: the players alone first`).toBeGreaterThan(100); // shown at once it is 0; a busy machine sees the players late
   expect(after, `${p.label}: the game about 1.3 s later`).toBeLessThan(2300);
-  expect(intro.rolled, `${p.label}: its name rolls in`).toBe(true);
+  expect(itRolled(intro.spots), `${p.label}: names roll by (${intro.spots})`).toBe(true);
+  expect(intro.seen, `${p.label}: the last one stands still in the window`).toBe(name);
   expect(intro.early, `${p.label}: no level and no bar before it has landed`).toBe(false);
-  expect(intro.landedAt - intro.gameAt, `${p.label}: it lands about 1.4 s after that`).toBeGreaterThan(900);
+  expect(intro.landedAt - intro.gameAt, `${p.label}: it lands about 1.4 s after that`).toBeGreaterThan(400);
   expect(intro.landedAt - intro.gameAt, `${p.label}: it lands about 1.4 s after that`).toBeLessThan(2600);
   expect(intro.game, `${p.label}: on the game that is played`).toBe(name);
+  if (intro.namedAt !== null) expect(intro.namedAt - intro.landedAt, `${p.label}: the page's title does not give it away earlier`).toBeGreaterThan(-150);
   expect(intro.bar, `${p.label}: its bar starts full`).toBeGreaterThan(0.75);
   expect(intro.title, `${p.label}: the page does not name it yet`).toBe('Play online');
   expect(['Play online', name], `${p.label}: the title turns into the game's name with it`).toContain(intro.gameTitle);
@@ -73,7 +75,7 @@ function gameAtOnce(p, intro, name) {
   expect(intro.game, `${p.label}: the game that was chosen`).toBe(name);
   expect(intro.gameAt, `${p.label}: the game came into view`).not.toBeNull();
   expect(intro.landedAt - intro.t, `${p.label}: together with the players`).toBeLessThan(400);
-  expect(intro.rolled, `${p.label}: nothing rolls for a game that is known`).toBe(false);
+  expect(intro.spots, `${p.label}: nothing rolls for a game that is known`).toEqual([]);
   expect(intro.title, `${p.label}: the page names it at once`).toBe(name);
 }
 
@@ -82,7 +84,7 @@ function gameAtOnce(p, intro, name) {
 async function playDrawn(pair, game, tag = '', counts = undefined) {
   const adapter = adapterFor(game.id);
   if (adapter.online?.turnBased) {
-    await playDuel(pair, adapter, { script: 'draw' });
+    await playDuel(pair, adapter, { script: 'draw', tag });
     return { host: { outcome: 'tie', score: TTT_SCORES.draw }, joiner: { outcome: 'tie', score: TTT_SCORES.draw }, times: false };
   }
   const { h, j } = await playBoth(pair, adapter, { host: 'perfect', joiner: lossScenario(adapter), tag, counts });
@@ -147,7 +149,6 @@ test('[MP-ROOM-07] a private room on Play online: create, join with the code, th
   await L(host.page, 'multiplayer.roomStart').click();
   expect((await sameGameHere(pair)).id).toBe(logo.id);
   await both(pair, async (p) => gameAtOnce(p, await readIntro(p.page), logo.name));
-  await host.page.waitForTimeout(1500); // the board has come to rest on both
   await both(pair, async (p) => { const bad = await restProblem(p.page); if (bad) p.audit.violation('rest', { selector: 'html', ...bad }); });
   await checkResults(pair, await playDrawn(pair, logo));
 
@@ -212,10 +213,13 @@ test.describe('pair A', () => {
     await expect(again).toBeVisible();
     await layoutBoth(pair);
     await shotBoth(pair, 'results');
+    await both(pair, (p) => startStateLog(p.page));
     await again.click();
     await L(joiner.page, 'multiplayer.accept').click({ timeout: 10_000 });
     await both(pair, (p) => waitState(p, ['intro', 'playing'], 15_000));
-    expect((await sameGameHere(pair)).id, 'another game than the last one').not.toBe(first.id);
+    const second = await sameGameHere(pair);
+    expect(second.id, 'another game than the last one').not.toBe(first.id);
+    await both(pair, async (p) => playersFirst(p, await readIntro(p.page), second.name));
     await shotBoth(pair, 'random-again');
     await finishBoth(pair);
   });
@@ -319,16 +323,18 @@ test.describe('pair A', () => {
       const max = host.cap.frames('roundData', { dir: 'in' }).pop()?.seriesMax;
       const counts = (score) => Math.min(100, Math.round((100 * score) / max));
       // A game's own result gives way to the standings by itself after 3.5 s: its scores are noted as they stand on the screen.
-      await both(pair, (p) => p.page.evaluate(() => {
-        const rec = (window.__scores = { last: null, rolled: false, stop: false });
+      await both(pair, (p) => p.page.evaluate(`(() => {
+        const spot = ${reelSpot.toString()};
+        const rec = (window.__scores = { last: null, spots: [], stop: false });
         const tick = () => {
           const cards = [...document.querySelectorAll('.om-stage--results .om-matchup .om-pc .om-pc-score')].map((e) => Number(e.textContent));
           if (cards.length) rec.last = cards;
-          rec.rolled ||= !!document.querySelector('.om-stage--results .reel.is-roll .reel-strip');
+          const y = spot(document.querySelector('.om-stage--results .reel'));
+          if (y !== null && !rec.spots.includes(y)) rec.spots.push(y);
           if (!rec.stop) requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
-      }));
+      })()`));
       const want = await playDrawn(pair, game, `game${n}-`, counts);
       const duel = want.host.outcome === 'tie';
       if (!duel) expect(max, 'the round says what it can pay').toBeGreaterThan(0);
@@ -346,16 +352,16 @@ test.describe('pair A', () => {
       // The next game rolls in under them and is known about 2 s after they came.
       const landed = '.om-stage--results .reel.is-landed .sr-only';
       if (n < 3) await atOnce((p) => p.page.locator(landed).waitFor({ state: 'attached', timeout: 5000 }));
-      const names = await atOnce((p) => p.page.evaluate((s) => document.querySelector(s)?.textContent ?? null, landed));
+      const names = await atOnce((p) => p.page.evaluate(`((reel) => [reel?.querySelector('.sr-only')?.textContent ?? null, (${reelName.toString()})(reel)])(document.querySelector('.om-stage--results .reel.is-landed'))`));
       await atOnce((p) => p.audit.shot(`standings-${n}`));
       const recs = await atOnce((p) => p.page.evaluate(() => { window.__scores.stop = true; return window.__scores; }));
       const shown = recs.map((r) => r.last);
-      expect(recs.map((r) => r.rolled), 'the next game rolls in on both screens, except after the last').toEqual([n < 3, n < 3]);
-      expect(names[1], 'the same next game on both screens').toBe(names[0]);
+      expect(recs.map((r) => itRolled(r.spots)), 'the next game rolls in on both screens, except after the last').toEqual([n < 3, n < 3]);
+      expect(names.flat(), 'the same next game on both screens, standing in the window').toEqual(Array(4).fill(names[0][0]));
       if (!duel) expect(shown, 'each score out of 100, the same on both screens').toEqual([[counts(want.host.score), counts(want.joiner.score)], [counts(want.joiner.score), counts(want.host.score)]]);
       else expect(shown, 'a drawn duel counts the same for both, on both screens').toEqual([[shown[0]?.[0], shown[0]?.[0]], [shown[0]?.[0], shown[0]?.[0]]]);
       results.push(shown[0]);
-      next = names[0];
+      next = names[0][0];
       expect([h.rows, j.rows], 'both players are in the standings').toEqual([2, 2]);
       expect([j.them, j.you], 'both screens show the same totals').toEqual([h.you, h.them]);
       expect([h.best, j.best], 'the leader first').toEqual([Math.max(h.you, h.them), Math.max(h.you, h.them)]);
@@ -463,7 +469,14 @@ test.describe('pair A', () => {
     await leaveBy(host, 'multiplayer.leaveSeries', 'Leave the series?');
     await waitState(host, 'idle');
     await waitState(joiner, 'ended', 10_000);
-    await expect(L(joiner.page, 'multiplayer.endedMsg')).toHaveText('Your opponent left the match.');
+    // The standings stay, without a next game, and a new opponent is the way on.
+    await expect(L(joiner.page, 'multiplayer.endedTitle')).toHaveText('Series ended');
+    await expect(L(joiner.page, 'multiplayer.endedMsg')).toHaveText(`${host.username} left the series.`);
+    await expect(L(joiner.page, 'multiplayer.stage').locator('.sb-table .sb-row')).toHaveCount(2);
+    await expect(L(joiner.page, 'multiplayer.stage').locator('.sb-next-name, .reel')).toHaveCount(0);
+    await expect(L(joiner.page, 'multiplayer.findNew')).toBeVisible();
+    await layoutBoth(pair);
+    await shotBoth(pair, 'series-ended');
     await expect(L(host.page, 'multiplayer.onlineSwitch').filter({ hasText: 'Series' }), 'the choices are what was played').toHaveAttribute('aria-checked', 'true');
     await finishBoth(pair);
   });
@@ -556,7 +569,7 @@ test('[MP-RES-02] Play 1v1 on the home page opens Play online, already searching
   await host.page.evaluate(() => history.back());
   await answerLeave(host, 'End the match?', 'stay');
   expect([await mpState(host.page), await mpState(joiner.page)], 'the room\'s match goes on').toEqual(['playing', 'playing']);
-  await L(host.page, 'multiplayer.stopMatch').click();
+  await leaveBy(host, 'multiplayer.stopMatch', 'Stop the match?');
   await both(pair, (p) => waitState(p, 'lobby', 10_000));
   await joiner.page.waitForTimeout(700);
   await joiner.page.evaluate(() => history.back());

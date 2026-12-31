@@ -37,7 +37,7 @@ function keyboard({ over, share }) {
   document.addEventListener('focusout', () => setTimeout(() => { if (!typing()) move(false); }, 60));
   // From the press on the field on: every place the page stood.
   document.addEventListener('pointerdown', (e) => { if (kb.from === null && e.target.closest?.('.gf-inputrow')) kb.from = scrollY; }, true);
-  const tick = () => { if (kb.from !== null && kb.ys[kb.ys.length - 1] !== scrollY) kb.ys.push(scrollY); requestAnimationFrame(tick); };
+  const tick = () => { if (kb.from !== null && kb.last !== scrollY) kb.ys.push([performance.now(), kb.last = scrollY]); requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
 }
 
@@ -45,7 +45,7 @@ function keyboard({ over, share }) {
 const stand = ({ row, part }) => {
   const box = (s) => { const e = [...document.querySelectorAll(s)].find((x) => x.getBoundingClientRect().height > 0); return e ? e.getBoundingClientRect() : null; };
   const r = box(row), p = part ? box(part) : null;
-  return { free: innerHeight - (window.__kb.up ? window.__kb.px() : 0), up: window.__kb.up, y: Math.round(scrollY), ys: window.__kb.ys.splice(0).map(Math.round), nav: document.querySelector('nav.nav3').offsetHeight, card: Math.round(document.querySelector('.stage-shell').getBoundingClientRect().top), board: Math.round(document.querySelector('.playing-wrap .gf-board').getBoundingClientRect().bottom), end: scrollY + innerHeight >= document.documentElement.scrollHeight - 1, row: r && { top: Math.round(r.top), bottom: Math.round(r.bottom) }, part: p && { top: Math.round(p.top), bottom: Math.round(p.bottom) } };
+  return { free: innerHeight - (window.__kb.up ? window.__kb.px() : 0), up: window.__kb.up, y: Math.round(scrollY), ys: window.__kb.ys.splice(0).map(([t, y]) => [Math.round(t), Math.round(y)]), nav: document.querySelector('nav.nav3').offsetHeight, card: Math.round(document.querySelector('.stage-shell').getBoundingClientRect().top), board: Math.round(document.querySelector('.playing-wrap .gf-board').getBoundingClientRect().bottom), end: scrollY + innerHeight >= document.documentElement.scrollHeight - 1, row: r && { top: Math.round(r.top), bottom: Math.round(r.bottom) }, part: p && { top: Math.round(p.top), bottom: Math.round(p.bottom) } };
 };
 
 for (const [over, title, ids] of [
@@ -79,7 +79,7 @@ for (const [over, title, ids] of [
         else if (open.row.bottom < before.row.bottom - 2 && open.free - open.row.bottom > 60) bad(ROW, `lifted ${open.free - open.row.bottom}px above the keyboard`, 'just above it, with only the message line between');
         // One glide, only up, and only for a board the lifted row would cover: until the board ends above it, never past the card's top.
         const moved = open.y - before.y, atTop = open.card <= open.nav + 8 + 2;
-        if (moved < -1 || open.ys.some((y, i) => i && y < open.ys[i - 1] - 1)) bad('html', `the page went ${open.ys.slice(0, 1)} → ${Math.min(...open.ys)} → ${open.y}px as the keyboard came`, 'one glide, upwards only');
+        if (moved < -1 || open.ys.some(([t, y], i) => i > 1 && (y < open.ys[i - 1][1] - 1 || t - open.ys[i - 1][0] > 400))) bad('html', `the page went ${before.y} → ${open.ys.map(([, y]) => y).join(' → ')} as the keyboard came`, 'one glide, upwards only');
         if (open.board > open.row.top + 1 && !atTop && !open.end) bad('.gf-board', `the board ends at ${open.board}, under the answer row at ${open.row.top}`, 'the page glides up until the board is clear of the row, or the card\'s top is under the header');
         if (moved > 1 && open.card < open.nav + 8 - 2) bad('.stage-shell', `the card's top at ${open.card}, under the ${open.nav}px header`, 'at least 8px under the header');
         if (moved > 1 && open.row.top - open.board > 14) bad('html', `the page glided ${moved}px and left ${open.row.top - open.board}px between the board and the row`, 'no further than the board needs');
@@ -91,7 +91,7 @@ for (const [over, title, ids] of [
           if (typed.part.top < 0 || typed.part.bottom > typed.free) bad(LIST, `the list at ${typed.part.top} to ${typed.part.bottom}, free is 0 to ${typed.free}`, 'the names above the keyboard');
         } else bad(LIST, 'no names after two letters', 'the list of names');
         const still = await page.evaluate(stand, { row: ROW });
-        if (still.ys.concat(still.y).some((y) => Math.abs(y - open.y) > 1)) bad('html', `the page moved from ${open.y} to ${still.y}px while typing`, 'the page stands still while you type');
+        if (still.ys.some(([, y]) => Math.abs(y - open.y) > 1) || Math.abs(still.y - open.y) > 1) bad('html', `the page moved from ${open.y} to ${still.y}px while typing`, 'the page stands still while you type');
         await audit.shot(`${title}-${id}-typing`);
         await field.fill('');
         // A wrong answer: its message shows above the keyboard, or where it always is once the keyboard has gone.
@@ -103,11 +103,13 @@ for (const [over, title, ids] of [
         } });
         if (!said?.part) bad(MESSAGE, 'no message after a wrong answer', 'the message in view');
         else if (said.part.top < 0 || said.part.bottom > said.free + 1) bad(MESSAGE, `the message at ${said.part.top} to ${said.part.bottom}, free is 0 to ${said.free}`, 'the message in view');
+        if (said?.up && (said.ys.some(([, y]) => Math.abs(y - open.y) > 1) || Math.abs(said.y - open.y) > 1)) bad('html', `the page moved from ${open.y} to ${said.y}px as the message came`, 'nothing moves while the keyboard is up');
         await page.evaluate(() => document.activeElement?.blur?.());
         await page.waitForTimeout(1200);
         const after = await page.evaluate(stand, { row: ROW });
         expect(after.up, `${id}: the keyboard has gone`).toBe(false);
         expect(await page.evaluate(() => document.documentElement.hasAttribute('data-kb')), `${id}: nothing is lifted any more`).toBe(false);
+        if (said?.up && after.ys.some(([t, y], i) => i && (y > after.ys[i - 1][1] + 1 || t - after.ys[i - 1][0] > 400))) bad('html', `the page went ${after.ys.map(([, y]) => y).join(' → ')} as the keyboard left`, 'one glide back');
         if (Math.abs(after.y - before.y) > 2) bad('html', `the page rests at ${after.y}px once the keyboard has gone, it was at ${before.y}px`, 'back where it rested');
       });
     }
