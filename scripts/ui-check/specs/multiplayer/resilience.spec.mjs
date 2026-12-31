@@ -94,7 +94,7 @@ test('[MP-RES-01] the host leaves a 1v1 mid-game → the joiner sees "Match ende
   const room = await roomWithBoth(pair, SW);
   await startRoom(pair);
   await motionBoth(pair, 'host Stop match', async () => {
-    await L(host.page, 'multiplayer.stopMatch').click();
+    await leaveBy(host, 'multiplayer.stopMatch', 'Stop the match?');
     await both(pair, (p) => waitState(p, 'lobby', 10_000));
   }, STAGE_BOX);
   const stopped = await waitNotice(joiner, /ended the match/);
