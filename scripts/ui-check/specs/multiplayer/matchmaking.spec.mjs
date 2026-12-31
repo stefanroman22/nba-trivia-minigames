@@ -38,6 +38,7 @@ test('[MP-MATCH-01] Play online on a game\'s page opens Play online with that ga
   }, WATCH_STAGE);
   await expect(L(host.page, 'multiplayer.searching')).toContainText('Finding an opponent');
   await expect(L(host.page, 'multiplayer.searching').locator('.sb-next-name'), 'the game that was picked').toHaveText(SW.name);
+  await expect(L(host.page, 'multiplayer.stageGameName'), 'the page names it from the search on').toHaveText(SW.name);
   await expect(L(host.page, 'multiplayer.searchingCancel')).toHaveText('Cancel');
   await expect(L(host.page, 'multiplayer.roomCard')).toHaveCount(0);
   await layoutBoth(pair);
@@ -62,11 +63,11 @@ test('[MP-MATCH-01] Play online on a game\'s page opens Play online with that ga
     }
     if (snap.eyebrow !== 'Match found') p.audit.violation('intro', { selector: '.om-eyebrow', measured: `"${snap.eyebrow}"`, expected: '"Match found"' });
     if (snap.game !== SW.name || !/^(Easy|Medium|Hard)$/.test(snap.level || '')) p.audit.violation('intro', { selector: '.om-intro-game', measured: `"${snap.game}", level "${snap.level}"`, expected: `"${SW.name}" and the level it is played on (MP-3)` });
-    // A new match: the players alone first, the page still "Play online"; the game and its full bar about 1.3 s later, then the title too (MP-21).
+    // The game this player asked for has nothing to reveal: it stands there with the players, its bar full, and the page has its name (MP-21).
     const after = snap.gameAt == null ? null : snap.gameAt - snap.t;
-    if (after === null || after < 300 || after > 2300) p.audit.violation('intro', { selector: '.om-intro-game', measured: after === null ? 'the game never came in' : `the game came ${after} ms after the players`, expected: 'the players alone first, the game about 1.3 s later' });
+    if (after === null || after > 300) p.audit.violation('intro', { selector: '.om-intro-game', measured: after === null ? 'the game never came in' : `the game came ${after} ms after the players`, expected: 'the game that was picked, together with the players' });
     else if (snap.bar === null || snap.bar < 0.75) p.audit.violation('intro', { selector: '.om-intro-game .sb-bar', measured: `${snap.bar === null ? 'no bar' : `${Math.round(snap.bar * 100)}% of the bar left`} when the game came in`, expected: 'the bar starts full with the game' });
-    if (snap.title !== 'Play online' || !['Play online', SW.name].includes(snap.gameTitle ?? 'Play online')) p.audit.violation('intro', { selector: '.stage-title h1', measured: `"${snap.title}" with the players, "${snap.gameTitle}" with the game`, expected: '"Play online" until the game shows' });
+    if (snap.title !== SW.name) p.audit.violation('intro', { selector: '.stage-title h1', measured: `"${snap.title}"`, expected: `"${SW.name}": the page names the game that was picked` });
     if (snap.line && snap.line !== 'Loading the game...') p.audit.violation('intro', { selector: '.om-introline', measured: `"${snap.line}"`, expected: 'no line, or "Loading the game..." once the bar has run out' });
     const other = p === host ? joiner : host;
     const want = [{ side: 'You', name: p.username }, { side: 'Opponent', name: shownName(other, 'match') }];
