@@ -128,8 +128,8 @@ export async function playWordleDaily(): Promise<FetchResult> {
 }
 
 /** What the server tells about Wordle's word: `clue` (the player's main team and years) after three misses,
- *  `name` (the full name) once the game is over. The server decides which from the guesses. */
-export type WordleClue = { clue?: string; name?: string };
+ *  `name` (the full name) and `person_id` once the game is over. The server decides which from the guesses. */
+export type WordleClue = { clue?: string; name?: string; person_id?: number };
 
 /** Asks for the clue of `word` after `guesses`, solo and online; null when the request fails. */
 export async function fetchWordleClue(word: string, guesses: string[]): Promise<WordleClue | null> {

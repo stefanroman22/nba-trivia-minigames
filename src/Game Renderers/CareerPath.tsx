@@ -478,7 +478,9 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
       />
       </GameFrame.Action>
 
-      <SubmitGuessPopup show={showPointsAnimation} text={popUpInfo.Text} color={popUpInfo.Color} popKey={popKey} />
+      {/* Online the answer comes in at once: "Not him" right under his name would read as said of him (Rule 6.4),
+          so after the last miss it is only spoken. */}
+      <SubmitGuessPopup show={showPointsAnimation} text={popUpInfo.Text} color={answersShown && phase === "lost" ? ON_BOARD : popUpInfo.Color} popKey={popKey} />
     </GameFrame>
   );
 }

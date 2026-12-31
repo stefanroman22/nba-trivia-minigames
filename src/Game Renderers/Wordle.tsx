@@ -14,6 +14,8 @@ import type { OnGameEnd } from '../types/types';
 import { WORDLE_MAX_GUESSES as MAX_GUESSES, wordlePoints } from '../utils/gameScoring';
 import { clearDailyBoard, updateDailyGuesses } from '../utils/dailyResume';
 import { wordTried } from '../utils/repeatGuess';
+import { loadPhotoMap } from '../utils/playerPhotos';
+import PlayerPhoto from '../components/ui/PlayerPhoto';
 import { fetchWordleClue, type WordleClue } from '../utils/wordleDaily';
 import { useAnswersShown } from "../context/BoardHoldContext";
 
@@ -146,6 +148,9 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
     }, Math.max(0, due - performance.now()));
     clueTimersRef.current.add(timer);
   }, [solution]);
+
+  // Online his photo has only the board's hold to be seen: the list of photos is in before the end.
+  useEffect(() => { if (multiplayer) void loadPhotoMap(); }, [multiplayer]);
 
   // A resumed board that is already past the third miss gets its clue back at once.
   useEffect(() => {
@@ -335,8 +340,9 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
       />
 
       <GameFrame.Board>
-      <p className={`wordle-clue${endState || clue.clue ? " is-given" : ""}`} role="status">
-        <SwapText>{clueText}</SwapText>
+      <p className="wordle-clue" role="status">
+        {/* The weight goes with the text: the line that leaves keeps its own. */}
+        <SwapText swapKey={clueText}><span className={endState || clue.clue ? "wordle-clue-given" : undefined}>{clueText}</span></SwapText>
       </p>
       <div className="wordle-board">
         {guesses.map((guess, index) => {
@@ -383,7 +389,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
           </div>
         ))}
       </div>
-      <div className="wk-end">
+      <div className={`wk-end${answersShown ? " wk-end--answer" : ""}`}>
         <EndSequence
           phase={bottomPhase}
           input={null}
@@ -391,6 +397,12 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
             <>
             {/* Online the board only stands for a moment: a missed word is spelled out in the tiles. */}
             {answersShown && endState && !endState.won && <div className="wordle-word" aria-hidden="true"><Line guess={solution} solution={solution} isSubmitted settled /></div>}
+            {/* His photo fills the keyboard's place (as in Career Path); alone, the score would stand in an empty box. */}
+            {answersShown && (
+              <div className="wordle-who">
+                <PlayerPhoto personId={clue.person_id ?? (clue.name ? null : undefined)} alt={clue.name ?? ""} className="wordle-photo" fallbackClassName="wordle-photo" />
+              </div>
+            )}
             <ScorePanel
               score={endState?.score ?? 0}
               outOf={wordlePoints(0, !!multiplayer)}
