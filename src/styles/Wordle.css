@@ -186,6 +186,9 @@
   background: var(--surface3);
   border: 1px solid var(--line2);
 }
+/* Until it is known who it was: the empty frame, so the space is never bare. */
+.wordle-who .player-photo-pending { visibility: visible; }
+.wordle-who .player-photo-pending > * { visibility: hidden; }
 /* Online, a missed word: its tiles over the points, smaller than the board's, in the keyboard's place. */
 .wordle-word .tile { --tile: min(36px, calc((100vw - 97px) / var(--letters, 5))); font-size: 20px; border-radius: 8px; }
 

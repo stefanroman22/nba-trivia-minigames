@@ -137,10 +137,15 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
   const [clue, setClue] = useState<WordleClue>({});
   const clueRef = useRef<WordleClue>({});
   const clueTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
-  const askClue = useCallback(async (played: string[], landedMs: number) => {
+  const [nameFailed, setNameFailed] = useState(false);
+  const askClue = useCallback(async (played: string[], landedMs: number, last = false) => {
     const due = performance.now() + landedMs;
-    const answer = await fetchWordleClue(solution, played);
-    if (!answer) return; // offline: the next guess asks again
+    // A failed request: the next guess asks again. After the last one there is none, so it is asked once more.
+    const answer = (await fetchWordleClue(solution, played)) ?? (last ? await fetchWordleClue(solution, played) : null);
+    if (!answer) {
+      if (last) setNameFailed(true);
+      return;
+    }
     clueRef.current = { ...clueRef.current, ...answer };
     const timer = setTimeout(() => {
       clueTimersRef.current.delete(timer);
@@ -251,7 +256,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
     // Solo daily run: the board is saved after every guess, so a reload picks it up (endGame clears it).
     if (day) updateDailyGuesses("wordle", day, played);
     // Wrong guesses so far decide the clue; a solve or the last row also brings the name.
-    if (solved || played.length >= CLUE_AFTER_MISSES) void askClue(played, reduce ? 0 : rowLandedMs(wordLength));
+    if (solved || played.length >= CLUE_AFTER_MISSES) void askClue(played, reduce ? 0 : rowLandedMs(wordLength), solved || played.length === MAX_GUESSES);
     if (solved) {
       const points = wordlePoints(firstNullIndex, !!multiplayer);
       endGame(points, true, played);
@@ -400,7 +405,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
             {/* His photo fills the keyboard's place (as in Career Path); alone, the score would stand in an empty box. */}
             {answersShown && (
               <div className="wordle-who">
-                <PlayerPhoto personId={clue.person_id ?? (clue.name ? null : undefined)} alt={clue.name ?? ""} className="wordle-photo" fallbackClassName="wordle-photo" />
+                <PlayerPhoto personId={clue.person_id ?? (clue.name || nameFailed ? null : undefined)} alt={clue.name ?? ""} className="wordle-photo" fallbackClassName="wordle-photo" />
               </div>
             )}
             <ScorePanel
