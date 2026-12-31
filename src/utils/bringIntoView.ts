@@ -158,20 +158,13 @@ export function clearBoardOf(row: HTMLElement): (() => void) | null {
 
 /** Where a game takes its answer: the row with the field, or Wordle's own keys. */
 const ANSWER_ROW = ".gf-inputrow, .wk";
-/** `y`, moved down just enough that the answer row and the message showing under it are both on screen. */
+/** `y`, moved down just enough that the message showing under the game is on screen. */
 function withMessage(inGame: Element, y: number): number {
   const game = inGame.closest(".playing-wrap, .om-stage--play");
-  const row = game?.querySelector<HTMLElement>(ANSWER_ROW);
   const rail = game?.querySelector<HTMLElement>(".feedback-rail");
   const line = rail?.firstElementChild;
-  if (!row || !rail || !(line instanceof HTMLElement) || !line.querySelector(".gf-feedback")) return y;
+  if (!rail || !(line instanceof HTMLElement) || !line.querySelector(".gf-feedback")) return y;
   return Math.max(y, layoutBottom(rail) + TIGHT - window.innerHeight);
-}
-
-/** A message came in under the answer row, below the screen: the least scroll that shows both. Not with the keyboard up: the
- *  row and its line stand above that. */
-export function bringMessageIntoView(line: Element) {
-  if (keyboardPx() === 0) scrollToY(withMessage(line, window.scrollY));
 }
 
 /**
@@ -203,6 +196,14 @@ function whenSettled(el: Element, run: () => void, minMs: number): () => void {
   for (const type of ["wheel", "touchmove", "pointerdown", "keydown"] as const) window.addEventListener(type, stop, { capture: true, passive: true });
   raf = requestAnimationFrame(tick);
   return stop;
+}
+
+/** A message came in under the game, below the screen: the least scroll that shows it, once more when the guess has made the
+ *  board longer. Not with the keyboard up: the row and its line stand above that. Returns a cancel function. */
+export function bringMessageIntoView(line: HTMLElement): () => void {
+  const show = () => { if (keyboardPx() === 0) scrollToY(withMessage(line, window.scrollY)); };
+  show();
+  return whenSettled(line, show, 0);
 }
 
 /**

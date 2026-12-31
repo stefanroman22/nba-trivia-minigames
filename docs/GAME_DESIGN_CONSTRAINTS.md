@@ -168,7 +168,7 @@ shell grows and the page scrolls. Never leave content clipped by `max-height` or
 shell border, and never shrink media to fit. Record the overflow in Accepted deviations.
 
 **Sideways phones.** Under 480 px of viewport height (`@media (max-height: 480px)`, `ui.css` + `MiniGame.css`) the shell
-tightens (`--stage-pad` 14 px, frame gap 8 px, `Close game` gap 22 px, a smaller idle thumbnail) and drops every height cap, fill games
+tightens (`--stage-pad` 14 px, frame gap 8 px, a smaller idle thumbnail) and drops every height cap, fill games
 included: `.stage-inner`, `.playing-wrap` and `.gf--fill` take their content's height and a fill board stops scrolling
 inside. Every game grows and the page scrolls; this needs no deviations entry. A game's own `dvh` sizes keep a floor
 that stays legible there.
@@ -296,7 +296,7 @@ it in dead space with `Close game` pushed to the bottom.
 | Distance | Value | Owned by |
 |---|---|---|
 | Stage top → first component | `--stage-pad` | `.stage-inner` padding |
-| Game bottom → `Close game` | 28 px (content; 22 px sideways) / 12 px (fill) | `.playing-wrap` gap (`--pw-gap`) |
+| Game bottom → `Close game` | 28 px (content) / 12 px (fill) | `.playing-wrap` gap (`--pw-gap`) |
 | `Close game` (or last component) → stage bottom | `--stage-pad` | `.stage-inner` padding |
 
 `--stage-pad` is **30 px** at ≥ 820 px wide, `clamp(14px, 2.6vw, 30px)` below, and 14 px under 480 px of height (`ui.css`). It is
@@ -468,7 +468,7 @@ from there comes first in two cases only: the answer row (Wordle: its keys) with
 |---|---|---|
 | Play / Play again | lower than the card's top: up to it, for the loader; else nothing | `GameArea.tsx` |
 | the game mounts | the place to rest. The keyboard is not counted | `GameFrame` |
-| a message shows | it stands in its own place under the answer row and never on the field, a button or Wordle's keys; below the screen: the least scroll that shows row and message. Nothing while the keyboard is up: the line stands with the row above it. A game without an answer row: nothing, the line sticks to the screen's bottom | `SubmitGuessPopup` |
+| a message shows | it stands in its own place under the answer row and never on anything else (Rule 6.1); below the screen: the least scroll that shows it, again when the guess made the board longer. Nothing while the keyboard is up: the line stands with the row above it. | `SubmitGuessPopup` |
 | the result shows, or its rank-up line arrives (Rule 7.5) | the place to rest, with the result's buttons on screen | `EndSequence`, `RankUpLine`; `GameArea.tsx` for a result on its own screen and a series' standings |
 | the card grows during play (a guess, an answer added) | nothing | |
 | the keyboard opens under a focused field | the answer row and its message line stick just above it (`src/utils/answerKeyboard.ts`). Where the row would cover the board, the page glides up once with it, until the board ends above the row and never past the card's top 8 px under the header (`KEYBOARD_GLIDE`; `false`: the page never moves for the keyboard). The list opens over the board, or down where there is room | `AutocompleteInput` |
@@ -586,8 +586,11 @@ empties the last life follows Rule 6.3. `SubmitGuessPopup` owns the type and mot
 ### RULE 6.1 — Feedback is an overlay in the shell slot. There is exactly one placement.
 Per-guess feedback is `<SubmitGuessPopup show text color />`, a direct child of `<GameFrame>` after
 `<GameFrame.Action>`. It portals into the shell's `.feedback-slot` (absolute, `pointer-events: none`), which is exactly
-the empty gap above `Close game`, so it has zero layout footprint and covers neither the answer row nor the link: a long
-message steps its size down from 14 px, to two lines of 11 px at the least. It is always in view (Rule 4.9). Never
+the empty gap above `Close game`, so it has zero layout footprint. **It never touches or covers anything drawn** (owner, 2026-12-31): at
+least 4 px of clear space to everything around it, as painted: the field with its focus ring, a button with its glow, the board,
+the keys, the clock and players online, the links, the keyboard. The gap is 28 px for that (ring 4, air 4, line 16, air 4), solo,
+online, sideways and above the keyboard (`--kb-line`); it fades without a slide, and a long message steps down from 14 px to
+11 px on its one line: keep every text short enough for that at 320 px. It is always in view (Rule 4.9). Never
 build a per-game popup and never reserve an in-flow row for the message. End-of-game panels are
 covered by Rule 7.3, not this rule.
 

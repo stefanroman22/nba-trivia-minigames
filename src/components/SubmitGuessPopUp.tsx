@@ -26,11 +26,9 @@ interface SubmitGuessPopupProps {
  * regardless of message length. Falls back to a 0-height inline overlay where there
  * is no slot (an online match) or for the brief moment before it mounts.
  *
- * It stays inside that gap: a long message steps its size down (`--fb-chars`, ui.css
- * .gf-feedback) and at the smallest size takes two tight lines, so it never covers the
- * answer row or the leave link. With the keyboard up the line stands above that. With the gap below the
- * screen the page moves just enough to show it with the answer row; in a game without one the line sticks
- * to the bottom of the screen (Rule 4.9).
+ * It stays inside that gap, 4px clear of the field's focus ring and of what follows (Rule 6.1): it fades where it stands,
+ * without a slide, and a long message steps its size down (`--fb-chars`, ui.css .gf-feedback). With the keyboard up the
+ * line stands above that. With the gap below the screen the page moves just enough to show it (Rule 4.9).
  */
 const SubmitGuessPopup = ({ show, text, color, popKey }: SubmitGuessPopupProps) => {
   const slot = useContext(FeedbackSlotContext);
@@ -38,7 +36,7 @@ const SubmitGuessPopup = ({ show, text, color, popKey }: SubmitGuessPopupProps) 
   const inline = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const line = slot ?? inline.current;
-    if (show && !heard && line) bringMessageIntoView(line);
+    if (show && !heard && line) return bringMessageIntoView(line);
   }, [show, heard, text, popKey, slot]);
 
   const content = heard ? (
@@ -48,9 +46,9 @@ const SubmitGuessPopup = ({ show, text, color, popKey }: SubmitGuessPopupProps) 
       {show && (
         <motion.span
           key={popKey === undefined ? "score-feedback" : `score-feedback-${popKey}`}
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 6 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
           transition={{ duration: durations.base }}
           className="font-accent gf-feedback"
           style={{ color, "--fb-chars": text.length } as CSSProperties}
@@ -65,7 +63,7 @@ const SubmitGuessPopup = ({ show, text, color, popKey }: SubmitGuessPopupProps) 
 
   return (
     // In the flow it takes no height; its rail runs along the whole frame (.gf).
-    <div style={{ width: "100%", height: 0 }}>
+    <div className="feedback-room">
       <div className="feedback-rail feedback-rail--inline">
       {/* pointer-events stays inline: the multiplayer ui-check finds this line by it (scripts/ui-check/lib/mp-play.mjs). */}
       <div ref={inline} role="status" aria-live="polite" aria-atomic="true" className="feedback-inline" style={{ pointerEvents: "none" }}>
