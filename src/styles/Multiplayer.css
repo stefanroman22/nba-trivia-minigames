@@ -37,6 +37,10 @@
    game → opponent-chip → exit spacing tight (~10px) for every game. */
 .om-stage--play { justify-content: flex-start; gap: 10px; min-height: auto; }
 .om-stage--play .om-exit { margin-top: calc(0px - var(--om-exit-up)); }
+/* The clock and the players under the board stand still when the round ends: the short loader keeps the answer row's
+   height, and the status row keeps the score's when a game takes it out. */
+.om-stage--play .endseq-slot:has(.spinner-ring) { height: 46px; }
+.om-stage--play .gf-status { min-height: 25px; }
 
 /* The players, then their game under them: it grows downwards only, so the cards stay where they are. */
 .om-stage--intro { justify-content: flex-start; min-height: auto; }
@@ -398,9 +402,8 @@
 }
 .om-board { width: 100%; }
 .om-board.is-held { pointer-events: none; }
-/* A finished round: your points stand where the clock was, in the height the players' chips give the bar. */
+/* As high as the players' chips make the bar. */
 .om-time { display: inline-flex; align-self: stretch; }
-.om-points { align-self: center; padding-inline: 8px; font-size: 22px; line-height: 1; font-weight: 700; color: var(--brand); }
 .om-chip {
   display: inline-flex;
   align-items: center;
@@ -410,17 +413,20 @@
   border-radius: 999px;
   background: var(--surface2);
   max-width: 100%;
+  transition: border-color 0.3s ease, background-color 0.3s ease;
 }
+.om-chip.is-finished { border-color: var(--good); background: color-mix(in srgb, var(--good) 12%, var(--surface2)); }
 .om-chip.is-offline { border-color: var(--bad); }
 .om-chip-av { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; flex: none; border: 1px solid var(--line2); }
-.om-chip-meta { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.om-chip-meta { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; text-align: left; }
 .om-chip-name { font-size: 12px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.om-chip-state { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 600; color: var(--muted); }
+.om-chip-state { display: block; min-width: 66px; /* its widest word: the bar never moves when it changes */ font-size: 10px; font-weight: 600; color: var(--muted); }
 .om-chip.is-finished .om-chip-state { color: var(--good); }
 .om-chip.is-offline .om-chip-state { color: var(--bad); }
 
 /* ---- Animated "playing" dots ---- */
 .om-dots { display: inline-flex; gap: 3px; }
+.om-chip-state .om-dots { margin-right: 5px; vertical-align: middle; }
 .om-dots i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: omDot 1s infinite ease-in-out; }
 .om-dots i:nth-child(2) { animation-delay: 0.15s; }
 .om-dots i:nth-child(3) { animation-delay: 0.3s; }

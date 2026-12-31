@@ -46,5 +46,5 @@ function isRoomHost(room: Room, self: Self): boolean {
  *  leaving ends nothing. Shared by useRoomGuard (controls that leave) and MultiplayerContext (a page left some other way). */
 export function askLeaveRoom(room: Room, self: Self): Promise<boolean> {
   const copy = leaveCopy(room, self);
-  return copy ? showConfirm(copy.message, copy.title, copy.confirm, "Stay", true, true) : Promise.resolve(true);
+  return copy ? showConfirm(copy.message, copy.title, copy.confirm, "Stay", room.phase !== "playing", true) : Promise.resolve(true);
 }

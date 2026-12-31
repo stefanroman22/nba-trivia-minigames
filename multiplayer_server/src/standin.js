@@ -44,7 +44,9 @@ const SETTINGS = {
     "who-are-ya": { usualMs: 136000, solved: [0.06, 0.1], scores: [40, 70, 100, 130] },
     contexto: { usualMs: 82000, solved: [0.06, 0.1], scores: [100, 100, 140, 190] },
     // Per turn: names a fitting player, takes the winning or blocking square, steals (never in a first match).
-    tictactoe: { right: [0.44, 0.48], sharp: [0.15, 0.2], steal: 0.25, thinkMs: [4000, 10000], passMs: [8000, 14000] },
+    tictactoe: { right: [0.44, 0.48], sharp: [0.15, 0.2], steal: 0.25, thinkMs: [4000, 10000], passMs: [8000, 14000],
+      // Inside those times: it picks its square this long before it answers, and a wrong answer shows this long before it passes.
+      pickMs: [1000, 2000], missMs: [1100, 1600] },
   },
 };
 
@@ -183,11 +185,12 @@ function later(room, name, ms, act) {
   room.standinTimers[name].unref?.();
 }
 
-/** Something the relay sent to seat `uid`. `relay`: { recordScore, accept, legalMoves, play, pass, floorMs }. */
+/** Something the relay sent to seat `uid`. `relay`: { recordScore, accept, legalMoves, pick, miss, play, pass, floorMs }. */
 function on(room, uid, event, payload, relay) {
   if (!room) return;
   const person = room.members.find((m) => m !== uid);
-  const introEnds = (room.dealtAt || 0) + INTRO_MS / SPEED;
+  // From the second game of a series on, the standings lead straight into the game (no intro).
+  const introEnds = (room.dealtAt || 0) + (room.series?.at > 0 ? 0 : INTRO_MS / SPEED);
   if (event === "roundData") {
     const plan = drawRound(room.gameId, room.gameData, winShareFor(person));
     const from = Math.max(room.roundAt, introEnds);
@@ -207,12 +210,27 @@ function on(room, uid, event, payload, relay) {
     const g = SETTINGS.games[payload.game];
     if (!g?.thinkMs) return;
     const s = room.turn.state;
+    const moves = relay.legalMoves(room, uid);
+    const first = isNewcomer(person);
     const move = drawTurn({
-      board: s.board, moves: relay.legalMoves(room, uid), me: uid, share: winShareFor(person),
-      level: hasLevels(room.gameId) ? room.level : null, first: isNewcomer(person), lookup: room.turn.lookup,
+      board: s.board, moves, me: uid, share: winShareFor(person),
+      level: hasLevels(room.gameId) ? room.level : null, first, lookup: room.turn.lookup,
     });
-    later(room, "turn", Math.max(0, introEnds - Date.now()) + between(move ? g.thinkMs : g.passMs, Math.random) / SPEED, () => {
-      if (room.turn?.state !== s || s.turnUid !== uid || s.winnerUid || s.draw) return;
+    // It lets a turn go the way a person does: a square, a wrong answer there, and no better one in time.
+    const claims = moves.filter((m) => m.type === "claim");
+    const tries = claims.length || first ? claims : moves;
+    const aim = move ?? tries[Math.floor(Math.random() * tries.length)];
+    const { deadlineTs } = s; // of this very turn
+    const act = (name, ms, run) => later(room, name, ms, () => {
+      if (room.turn?.state === s && s.turnUid === uid && s.deadlineTs === deadlineTs && !s.winnerUid && !s.draw) run();
+    });
+    const end = Math.max(0, introEnds - Date.now()) + between(move ? g.thinkMs : g.passMs, Math.random) / SPEED;
+    const answer = move ? end : end - between(g.missMs, Math.random) / SPEED;
+    if (aim) {
+      act("pick", answer - between(g.pickMs, Math.random) / SPEED, () => relay.pick(room, uid, aim.cell, aim.type === "steal"));
+      if (!move) act("miss", answer, () => relay.miss(room, uid, aim.cell));
+    }
+    act("turn", end, () => {
       if (move) relay.play(room, uid, move);
       // Not taken after all: let the turn go rather than run the clock out.
       if (s.turnUid === uid && !s.winnerUid && !s.draw) relay.pass(room, uid);

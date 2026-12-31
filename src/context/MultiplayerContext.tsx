@@ -32,7 +32,7 @@ import { getAccessToken, refreshSession } from "../utils/Api";
 import { BAN_CODE, reportBan } from "../utils/ban";
 import { GUEST_NAME_RULES, guestDisplayName, isGuestName, readGuest, setGuestName as keepGuestName, storeGuest } from "../utils/guestIdentity";
 import { addGuestPoints } from "../utils/guestPoints";
-import { BOARD_HOLD_MS, PLAYERS_FIRST_MS, VS_INTRO_MS, rebaseTurnClock, withPhoto } from "../utils/onlineWire";
+import { BOARD_HOLD_MS, FINISHED_SHOWN_MS, PLAYERS_FIRST_MS, VS_INTRO_MS, rebaseTurnClock, withPhoto } from "../utils/onlineWire";
 import { askLeaveRoom, leaveCopy } from "../utils/roomLeave";
 import { navHistory } from "../utils/navHistory";
 import { isAccessTokenExpired } from "../utils/session";
@@ -184,15 +184,19 @@ export interface MpState {
   /** Authoritative turn-engine state broadcast by the server (contract #6);
    *  shape is game-specific — renderers cast it. Null outside turn games. */
   turnState: unknown;
+  /** Tic-Tac-Toe: the square the opponent is on, and the last wrong answer (`cell` null: this player's own; `n` counts them). */
+  turnPick: number | null;
+  turnMiss: { cell: number | null; n: number } | null;
   introElapsed: boolean;
   /** When this round's intro has been on screen long enough (this device's clock): its bar and its timer. */
   introUntil: number;
   /** False for the first moments of an intro that brings something new: the players show alone, and the page does not
    *  name the game yet. True from the search on for a game this player asked for. */
   gameShown: boolean;
-  /** The round is over for this player and its board still stands, to be read (still "playing"). `points`: for the bar
-   *  under it; `submitted`: the score is in, so the waiting screen is next. */
-  hold: { points: number | null; submitted: boolean } | null;
+  /** The round is over for this player and its board still stands, to be read (still "playing").
+   *  `stoppedAt`: when its last answer stood there, where the clock stops; `submitted`: the score is in, so the waiting
+   *  screen is next. */
+  hold: { stoppedAt: number; submitted: boolean } | null;
   yourScore: number | null;
   /** In a series: the most this round pays, to show your score out of 100 like the standings do. */
   seriesMax: number | null;
@@ -215,7 +219,7 @@ export interface MpState {
 const initial: MpState = {
   phase: "idle", code: null, game: null, any: false, level: null, levelPick: null, random: false, series: null, roomType: null, roomSize: 2, role: null,
   queueInfo: null, opponents: [], oppStatus: {}, lobby: null, friendPending: null,
-  friendJoinError: null, gameData: null, turnState: null, introElapsed: false, introUntil: 0, gameShown: false, hold: null, yourScore: null, seriesMax: null, review: null,
+  friendJoinError: null, gameData: null, turnState: null, turnPick: null, turnMiss: null, introElapsed: false, introUntil: 0, gameShown: false, hold: null, yourScore: null, seriesMax: null, review: null,
   opponentScore: null, standings: null, outcome: null, proposal: null, ended: null,
   notice: null, stopped: null, error: null,
 };
@@ -237,12 +241,15 @@ type Action =
   | { t: "SEARCHING"; inQueue?: number; position?: number }
   | { t: "NO_OPPONENT" }
   | { t: "GAME_SHOWN" }
-  | { t: "HOLD"; points: number | null }
+  | { t: "HOLD"; stoppedAt: number }
   | { t: "HOLD_OVER" }
-  | { t: "MATCH_FOUND"; code: number; role: "host" | "guest"; opponents: PlayerInfo[]; game: Game; level: Difficulty | null; random: boolean; roomType: RoomType; roomSize: number; series: LiveSeries | null; introUntil: number }
+  | { t: "ALL_FINISHED" }
+  | { t: "MATCH_FOUND"; code: number; role: "host" | "guest"; opponents: PlayerInfo[]; game: Game; level: Difficulty | null; random: boolean; roomType: RoomType; roomSize: number; series: LiveSeries | null; introUntil: number; /** The room or the challenge named this game. */ named: boolean }
   | { t: "LEVEL"; level: Difficulty | null }
   | { t: "ROUND_DATA"; gameData: GameData[]; game?: Game; seriesMax?: number | null }
   | { t: "TURN_STATE"; state: unknown }
+  | { t: "TURN_PICK"; cell: number | null }
+  | { t: "TURN_MISS"; cell: number | null }
   | { t: "ROUND_ERROR"; message: string }
   | { t: "INTRO_ELAPSED" }
   | { t: "SUBMITTED"; score: number; review?: AnswerReview }
@@ -308,6 +315,9 @@ function freshStatus(opponents: PlayerInfo[]): Record<string, OppStatus> {
   );
 }
 
+const allDone = (status: Record<string, OppStatus>): Record<string, OppStatus> =>
+  Object.fromEntries(Object.entries(status).map(([key, s]) => [key, { ...s, online: true, done: true }]));
+
 function patchStatus(
   state: MpState, who: { id?: string | null; username?: string }, patch: Partial<OppStatus>
 ): Record<string, OppStatus> {
@@ -318,13 +328,18 @@ function patchStatus(
   return { ...state.oppStatus, [key]: { ...prev, ...patch } };
 }
 
-/** Whether the players of a round that starts now have read what it is: the standings named the next game of a series, a
- *  message names a game the host switched to, a level is being picked for it, or it is the same game again. */
-function gameKnown(state: MpState, a: Extract<Action, { t: "MATCH_RESTART" }>): boolean {
-  if (state.phase === "lobby") return false;
-  if (a.levelPick || a.message || (a.series && a.series.at > 0)) return true;
-  return !a.random && !a.series && (!a.game || a.game.id === state.game?.id);
-}
+/** From the second game of a series on, the standings are the way in: they stay up until the round is there, with no
+ *  players' cards in between (Stefan, 2026-12-31). The phase is "intro" for that moment. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const followsStandings = (series?: { at: number; done: boolean } | null): boolean => Boolean(series && !series.done && series.at > 0);
+
+/** Whether the players of a round that starts now know what it is. Only a random game and the first of a series are
+ *  news; a request, the room, the standings, a message or the choice of its level named any other. */
+const gameKnown = (a: Extract<Action, { t: "MATCH_RESTART" }>): boolean =>
+  Boolean(a.levelPick) || (a.series ? followsStandings(a.series) : Boolean(a.message) || !a.random);
+
+/** The round is on screen; the last one's answers, open until now on the standings, are gone (MP-16). */
+const PLAY = { phase: "playing", gameShown: true, review: null } as const;
 
 function reducer(state: MpState, a: Action): MpState {
   switch (a.t) {
@@ -342,21 +357,25 @@ function reducer(state: MpState, a: Action): MpState {
         ...initial, phase: "intro", code: a.code, role: a.role, opponents: a.opponents,
         oppStatus: freshStatus(a.opponents), game: a.game, level: a.level, random: a.random, series: a.series, roomType: a.roomType,
         roomSize: a.roomSize, introUntil: a.introUntil,
-        // The very game this player searched for: nothing to reveal.
-        gameShown: state.phase === "searching" && state.gameShown && !a.series && state.game?.id === a.game.id,
+        // The very game this player searched for, or was asked to play: nothing to reveal.
+        gameShown: !a.series && (a.named || (state.phase === "searching" && state.gameShown && state.game?.id === a.game.id)),
       };
     case "LEVEL":
       return { ...state, level: a.level };
     case "ROUND_DATA": {
       const play = state.phase === "intro" && state.introElapsed;
-      return { ...state, gameData: a.gameData, seriesMax: a.seriesMax ?? null, game: a.game ?? state.game, levelPick: null, error: null, phase: play ? "playing" : state.phase };
+      return { ...state, gameData: a.gameData, seriesMax: a.seriesMax ?? null, game: a.game ?? state.game, levelPick: null, error: null, ...(play ? PLAY : null) };
     }
     case "TURN_STATE": {
       // Turn games never get a roundData (relay sends turnState instead), so
       // the first turnState is their "round is ready" signal — mirror ROUND_DATA.
       const play = state.phase === "intro" && state.introElapsed && a.state != null;
-      return { ...state, turnState: a.state, levelPick: null, phase: play ? "playing" : state.phase };
+      return { ...state, turnState: a.state, turnPick: null, levelPick: null, ...(play ? PLAY : null) };
     }
+    case "TURN_PICK":
+      return { ...state, turnPick: a.cell };
+    case "TURN_MISS":
+      return { ...state, turnMiss: { cell: a.cell, n: (state.turnMiss?.n ?? 0) + 1 } };
     case "ROUND_ERROR":
       // The round failed to load. The phase stays "intro" (MP-5): the intro reads `error` and swaps its
       // line to the message plus the phase's exit control, so the player is never stuck on the VS card.
@@ -368,7 +387,7 @@ function reducer(state: MpState, a: Action): MpState {
       return { ...state, gameShown: true };
     case "INTRO_ELAPSED":
       if (state.phase !== "intro") return state;
-      return state.gameData || state.turnState ? { ...state, phase: "playing", gameShown: true } : { ...state, introElapsed: true, gameShown: true };
+      return state.gameData || state.turnState ? { ...state, ...PLAY } : { ...state, introElapsed: true, gameShown: true };
     case "SUBMITTED":
       // Only a live game can move to waiting — a stale onGameEnd (e.g. a
       // renderer's delayed end firing after leave/opponent-left) is ignored.
@@ -378,9 +397,13 @@ function reducer(state: MpState, a: Action): MpState {
         ...(state.hold ? { hold: { ...state.hold, submitted: true } } : { phase: "waiting" as const }),
       };
     case "HOLD":
-      return state.phase === "playing" ? { ...state, hold: { points: a.points, submitted: false } } : state;
+      if (state.phase !== "playing") return state;
+      // A turn game is over for everyone at the same moment.
+      return { ...state, hold: { stoppedAt: a.stoppedAt, submitted: false }, oppStatus: state.turnState ? allDone(state.oppStatus) : state.oppStatus };
     case "HOLD_OVER":
       return state.hold ? { ...state, hold: null, phase: state.hold.submitted ? "waiting" : state.phase } : state;
+    case "ALL_FINISHED":
+      return { ...state, oppStatus: allDone(state.oppStatus) };
     case "MATCH_RESULT":
       return {
         ...state, phase: "results", hold: null, yourScore: a.yourScore, opponentScore: a.opponentScore, outcome: a.outcome, standings: a.standings, series: a.series,
@@ -391,9 +414,11 @@ function reducer(state: MpState, a: Action): MpState {
       };
     case "MATCH_RESTART":
       return {
-        ...state, phase: "intro", hold: null, introElapsed: false, introUntil: a.introUntil, gameShown: gameKnown(state, a), gameData: null, turnState: null,
-        game: a.game ?? state.game, level: a.level, levelPick: a.levelPick, random: a.random, series: a.series,
-        yourScore: null, review: null, opponentScore: null, outcome: null, standings: null, proposal: null,
+        ...state, phase: "intro", hold: null, introElapsed: false, introUntil: a.introUntil, gameShown: gameKnown(a), gameData: null, turnState: null,
+        game: a.game ?? state.game, level: a.level, levelPick: a.levelPick, random: a.random,
+        // The standings that stay up keep their run-out line.
+        series: a.series && followsStandings(a.series) ? { ...a.series, nextAt: state.series?.nextAt ?? 0 } : a.series,
+        yourScore: null, review: followsStandings(a.series) ? state.review : null, opponentScore: null, outcome: null, standings: null, proposal: null,
         // A guest whose round the host switched mid-play is told why the game changed under them.
         notice: a.message ? { kind: "info", text: a.message } : state.notice?.kind === "points" ? null : state.notice,
         ended: null, oppStatus: freshStatus(state.opponents), error: null,
@@ -523,7 +548,7 @@ function reducer(state: MpState, a: Action): MpState {
           : null);
       const anyOffline = s.opponents.some((o) => o.online === false);
       return {
-        ...initial, phase, code: s.code, game: s.game, level: s.level ?? null, levelPick: s.levelPick ?? null, random: s.random === true, series: s.series ?? null, roomType: s.roomType ?? "match",
+        ...initial, phase, code: s.code, game: s.game, level: s.level ?? null, levelPick: s.levelPick ?? null, random: s.random === true, series: s.series && phase === "intro" && followsStandings(s.series) ? { ...s.series, nextAt: 0 } : s.series ?? null, roomType: s.roomType ?? "match",
         roomSize: s.roomSize ?? 2, role: s.role,
         opponents: s.opponents.map((o) => ({
           id: o.id, masked: o.masked, guest: o.guest, username: o.username, profile_photo: o.profile_photo, rank: o.rank, points: o.points,
@@ -610,6 +635,8 @@ interface MultiplayerContextValue {
   cancelFind: () => void;
   /** The game server's private rooms can play a random game or a series, and take friends between two games. */
   canRoom: boolean;
+  /** The game server passes on the square a Tic-Tac-Toe player is on (relay feature "duelMoves"). */
+  duelMoves: boolean;
   /** A room for `game` (on `level`), or for a random game, with a seat for everyone the game allows. */
   createFriendRoom: (game?: Game, level?: Difficulty) => void;
   joinFriendRoom: (code: string) => void;
@@ -623,9 +650,9 @@ interface MultiplayerContextValue {
   restartRoom: (game?: Game, plan?: RoomPlan) => void;
   resetFriendJoinError: () => void;
   /** review: the round's answer snapshot (the renderer's onGameEnd opts), kept client-side for See answers. */
-  submitScore: (score: number, elapsedMs?: number, review?: AnswerReview) => void;
-  /** The last answer stands on the board (BoardHoldContext): its reading time starts. */
-  holdBoard: (points?: number) => void;
+  submitScore: (score: number, startedAt: number, review?: AnswerReview) => void;
+  /** The last answer stands on the board (BoardHoldContext): the clock stops and its reading time starts. */
+  holdBoard: () => void;
   /** Turn-engine games: send a player action to the authoritative server. */
   sendTurnAction: (action: unknown) => void;
   proposeAgain: () => void;
@@ -700,28 +727,40 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   const searchLevel = useRef<Difficulty | undefined>(undefined);
   const mpRef = useRef(mp);
   mpRef.current = mp;
-  // ---- The finished board's hold: what the relay says meanwhile about what comes after it waits in `queue`. ----
+  // ---- A pause before what comes next: the finished board is read, and later the last opponent's "Finished" is seen. What
+  //      the relay says meanwhile waits in `queue`. ----
   const holdRef = useRef<{ timer: number; queue: (() => void)[]; result: boolean } | null>(null);
-  /** One hold a round: a score that comes in after it goes straight on. */
-  const heldRef = useRef(false);
-  useEffect(() => { if (mp.phase !== "playing") heldRef.current = false; }, [mp.phase]);
-  /** The hold is over (its time, or something that wins over it): what waited happens now, in its order. */
+  /** When this round's board was finished (one hold a round: a score that comes in after it goes straight on), else 0. */
+  const heldAtRef = useRef(0);
+  useEffect(() => { if (mp.phase !== "playing") heldAtRef.current = 0; }, [mp.phase]);
+  /** The pause is over (its time, or something that wins over it): what waited happens now, in its order. */
   const releaseHold = useCallback(() => {
     const hold = holdRef.current;
     if (!hold) return;
     window.clearTimeout(hold.timer);
-    if (mpRef.current.phase === "playing") { // else the match was left (logged out, banned) meanwhile
+    if (mpRef.current.phase === "playing" || mpRef.current.phase === "waiting") { // else the match was left (logged out, banned) meanwhile
       dispatch({ t: "HOLD_OVER" });
       hold.queue.forEach((run) => run());
     }
     holdRef.current = null;
   }, []);
-  const holdBoard = useCallback((points?: number) => {
-    if (heldRef.current || mpRef.current.phase !== "playing") return;
-    heldRef.current = true;
-    holdRef.current = { timer: window.setTimeout(releaseHold, BOARD_HOLD_MS), queue: [], result: false };
-    dispatch({ t: "HOLD", points: points ?? null });
+  const pause = useCallback((ms: number) => {
+    holdRef.current = { timer: window.setTimeout(releaseHold, ms), queue: [], result: false };
   }, [releaseHold]);
+  const holdBoard = useCallback(() => {
+    if (heldAtRef.current || mpRef.current.phase !== "playing") return;
+    heldAtRef.current = Date.now();
+    pause(BOARD_HOLD_MS);
+    dispatch({ t: "HOLD", stoppedAt: heldAtRef.current });
+  }, [pause]);
+  /** Every score is in. On the waiting screen whoever was still playing is seen to finish first. */
+  const resultIn = useCallback((players: PlayerInfo[]) => {
+    const { phase, oppStatus } = mpRef.current;
+    if (!holdRef.current && phase === "waiting" && players.some((p) => oppStatus[playerKey(p)]?.done === false)) pause(FINISHED_SHOWN_MS);
+    if (!holdRef.current) return;
+    holdRef.current.result = true;
+    dispatch({ t: "ALL_FINISHED" });
+  }, [pause]);
   useEffect(() => () => window.clearTimeout(holdRef.current?.timer), []);
   // Smallest device-minus-relay clock offset seen in this match (rebaseTurnClock). Reset by matchFound, which
   // starts every match, 1v1 or friend room. A rematch (matchRestart) or a resume keeps it: same two clocks, and
@@ -980,6 +1019,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
           t: "MATCH_FOUND", code: d.code, role: d.role, game: localGame(d.game) as Game, level: d.level ?? null, random: d.random === true,
           opponents: (d.opponents ?? [d.opponent]).map(photo),
           roomType: d.roomType ?? "match", roomSize: d.roomSize ?? 2, series: liveSeries(d.series), introUntil: introEnd(null),
+          named: (d.roomType === "friend" || d.challenge === true) && d.random !== true,
         });
       },
       roundData: (d: { gameData: GameData[]; game?: Game; seriesMax?: number | null }) =>
@@ -988,6 +1028,12 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
         const turn = rebaseTurnClock(d?.state ?? null, clockOffsetRef.current);
         clockOffsetRef.current = turn.offset;
         dispatch({ t: "TURN_STATE", state: turn.state });
+      },
+      turnPick: (d: { code: number; cell: number | null }) => {
+        if (d?.code === codeRef.current) dispatch({ t: "TURN_PICK", cell: d.cell ?? null });
+      },
+      turnMiss: (d: { code: number; cell: number }) => {
+        if (d?.code === codeRef.current) dispatch({ t: "TURN_MISS", cell: d.cell });
       },
       roundDataError: (d: { message: string }) => dispatch({ t: "ROUND_ERROR", message: d.message }),
       waitingForOpponent: () => {/* local SUBMITTED already moved us to waiting */},
@@ -1005,7 +1051,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
             ? { uid: playerKey(selfRef.current), name: selfRef.current.username || "You", photo: selfRef.current.profile_photo }
             : undefined,
         };
-        if (holdRef.current) holdRef.current.result = true;
+        resultIn(d.standings ?? mpRef.current.opponents);
         afterHold(() => {
           dispatch(result);
           // A guest's 1v1 counts like their solo games: towards the total a new account starts with.
@@ -1019,7 +1065,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
       matchRestart: (d: { game?: Game; level?: Difficulty | null; levelPick?: WirePick | null; random?: boolean; series?: SeriesView | null; message?: string }) => {
         const levelPick = livePick(d.levelPick);
         releaseHold(); // a new round wins
-        dispatch({ t: "MATCH_RESTART", game: localGame(d.game) ?? undefined, level: d.level ?? null, levelPick, random: d.random === true, series: liveSeries(d.series), message: typeof d?.message === "string" ? d.message : undefined, introUntil: introEnd(levelPick) });
+        dispatch({ t: "MATCH_RESTART", game: localGame(d.game) ?? undefined, level: d.level ?? null, levelPick, random: d.random === true, series: liveSeries(d.series), message: typeof d?.message === "string" ? d.message : undefined, introUntil: followsStandings(d.series) ? 0 : introEnd(levelPick) });
       },
       friendRoomCreated: (d: LobbySnapshot) => {
         closedRef.current = null; // entered (again) on purpose
@@ -1075,7 +1121,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
         const levelPick = livePick(snapshot.levelPick);
         releaseHold();
         dispatch({
-          t: "RESUME", introUntil: introEnd(levelPick),
+          t: "RESUME", introUntil: followsStandings(snapshot.series) ? 0 : introEnd(levelPick),
           outcome: snapshot.standings?.find((row) => row.id != null && row.id === selfRef.current?.id)?.outcome,
           snapshot: {
             ...snapshot, series: liveSeries(snapshot.series), levelPick, game: localGame(snapshot.game) as Game, lobby: snapshot.lobby ? withLocalGame(snapshot.lobby) : snapshot.lobby,
@@ -1146,12 +1192,14 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
         dispatch({ t: "NOTICE", notice: { kind: "warn", text: d?.message || "Sign in again to play online." } });
       },
       // Illegal turn move: transient feedback (warn auto-clears), shown by Notifications.
-      turnReject: (d: { message?: string } = {}) =>
-        dispatch({ t: "NOTICE", notice: { kind: "warn", text: d?.message || "That move isn't allowed right now." } }),
+      turnReject: (d: { message?: string } = {}) => {
+        dispatch({ t: "TURN_MISS", cell: null });
+        dispatch({ t: "NOTICE", notice: { kind: "warn", text: d?.message || "That move isn't allowed right now." } });
+      },
     };
     (Object.entries(on)).forEach(([evt, fn]) => socket.on(evt, fn as (...args: unknown[]) => void));
     return () => { Object.entries(on).forEach(([evt, fn]) => socket.off(evt, fn as (...args: unknown[]) => void)); };
-  }, [reduxDispatch, isSeatWanted, identifyNow, releaseHold]);
+  }, [reduxDispatch, isSeatWanted, identifyNow, releaseHold, resultIn]);
 
   // ---- A rank up shows on the result that earned it (RankUpLine), never on a later one. ----
   useEffect(() => {
@@ -1326,10 +1374,12 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
 
   const resetFriendJoinError = useCallback(() => dispatch({ t: "FRIEND_JOIN_RESET" }), []);
   const cancelFind = useCallback(() => { actionSeq.current++; socket.emit("cancelFind"); dispatch({ t: "RESET" }); }, []);
-  const submitScore = useCallback((score: number, elapsedMs?: number, review?: AnswerReview) => {
+  const submitScore = useCallback((score: number, startedAt: number, review?: AnswerReview) => {
     if (codeRef.current == null) return; // no live room — stale end-call, drop it
-    // The score goes in at once; the screen stays on the board until its hold is over.
+    // The score goes in at once; the screen stays on the board until its hold is over. Its time is the one the clock
+    // stopped on.
     holdBoard();
+    const elapsedMs = (heldAtRef.current || Date.now()) - startedAt;
     dispatch({ t: "SUBMITTED", score, review });
     socket.emit("submitScore", { code: codeRef.current, score, elapsedMs });
   }, [holdBoard]);
@@ -1451,12 +1501,13 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
 
   const canSeries = features.includes("series");
   const canRoom = features.includes("rooms");
+  const duelMoves = features.includes("duelMoves");
   const value = useMemo<MultiplayerContextValue>(() => ({
-    mp, self, movingTo, guest, setGuestName, guestNameProblem, guestRefused, findAnyMatch, findSeries, challenges, sendChallenge, cancelChallenge, answerChallenge, clearChallengeNote, friendsOnline, canSeries, canRoom, proposeRandom, setLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame,
+    mp, self, movingTo, guest, setGuestName, guestNameProblem, guestRefused, findAnyMatch, findSeries, challenges, sendChallenge, cancelChallenge, answerChallenge, clearChallengeNote, friendsOnline, canSeries, canRoom, duelMoves, proposeRandom, setLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame,
     startRoom, stopMatch, restartRoom,
     resetFriendJoinError, submitScore, holdBoard, sendTurnAction, proposeAgain, proposeSwitch,
     respondProposal, cancelProposal, leaveMatch, reportProgress, clearNotice, friendLinks, addFriend,
-  }), [mp, self, movingTo, guest, setGuestName, guestNameProblem, guestRefused, findAnyMatch, findSeries, challenges, sendChallenge, cancelChallenge, answerChallenge, clearChallengeNote, friendsOnline, canSeries, canRoom, proposeRandom, setLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame, startRoom, stopMatch, restartRoom, resetFriendJoinError, submitScore, holdBoard, sendTurnAction, proposeAgain, proposeSwitch, respondProposal, cancelProposal, leaveMatch, reportProgress, clearNotice, friendLinks, addFriend]);
+  }), [mp, self, movingTo, guest, setGuestName, guestNameProblem, guestRefused, findAnyMatch, findSeries, challenges, sendChallenge, cancelChallenge, answerChallenge, clearChallengeNote, friendsOnline, canSeries, canRoom, duelMoves, proposeRandom, setLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame, startRoom, stopMatch, restartRoom, resetFriendJoinError, submitScore, holdBoard, sendTurnAction, proposeAgain, proposeSwitch, respondProposal, cancelProposal, leaveMatch, reportProgress, clearNotice, friendLinks, addFriend]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -242,7 +242,7 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction, 
     const myScore = state?.scores?.[selfUid] ?? 0;
     // Answer review: the reveal as it stands, plus every clue each player gave.
     const review = state ? imposterReview(state, seatOf) : undefined;
-    answersShown?.(myScore);
+    answersShown?.();
     later(() => onGameEnd?.(myScore, { review }), 700);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRoom, finalized]);

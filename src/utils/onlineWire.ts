@@ -6,8 +6,10 @@ export const VS_INTRO_MS = 3200;
 /** Of those, how long they show alone when the match is new: then their game comes in under them (Stefan, 2026-12-30).
  *  About a second after the cards, which first wait for the search screen to leave. */
 export const PLAYERS_FIRST_MS = 1300;
-/** How long a finished board stays up with its answers and your points, before the waiting screen or the result. */
+/** How long a finished board stays up with its answers, before the waiting screen or the result. */
 export const BOARD_HOLD_MS = 2000;
+/** How long the last opponent's "Finished" shows on the waiting screen before the result (Stefan, 2026-12-31). */
+export const FINISHED_SHOWN_MS = 1500;
 
 export interface WirePlayer { id?: string | null; profile_photo?: string | null; photo_version?: number }
 
