@@ -236,6 +236,19 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose, onScore }: Fa
       return;
     }
 
+    // Right, but left off the board (it shows only the most popular answers): no heart lost. Logged as the
+    // right answer it is, so an answer players keep naming can earn its place on the board.
+    const left = matchAnswer(raw, question.also ?? []);
+    if (left >= 0) {
+      const { answer } = question.also![left];
+      if (!wrongTriesRef.current.has(normalizeAnswer(answer))) {
+        wrongTriesRef.current.add(normalizeAnswer(answer));
+        guessLogRef.current.push({ question_id: question.qid, answer, correct: true, elapsed_ms: elapsedMs });
+      }
+      flashPopup(FEEDBACK.notATopAnswer, "var(--muted)");
+      return;
+    }
+
     // Not on the board — repeating the same wrong guess never costs twice.
     if (wrongTriesRef.current.has(normalized)) {
       flashPopup(FEEDBACK.alreadyTried, "var(--muted)");

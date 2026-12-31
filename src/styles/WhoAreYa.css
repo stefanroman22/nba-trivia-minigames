@@ -72,16 +72,18 @@
   position: relative;
 }
 
-/* ===== Trail: reveal card + guess list in ONE fixed-height box (RULE 6.2) =====
-   Exactly --waya-rows whole rows tall from Play to the end, so no row is ever cut in
-   half and the stage never resizes. The reveal card of the game-ending guess is one
-   row tall: AutoHeight glides it open and the list shows one row fewer. */
+/* ===== Trail: reveal card + guess list in one box =====
+   One line before the first guess, then --waya-shown whole rows (guesses + reveal card),
+   gliding one row taller each time up to --waya-rows; past that the list scrolls inside.
+   A new row opens at the same pace (waya-row-in), so nothing jumps and no row is cut in half. */
 .waya-trail {
   --waya-row: 100px;
   --waya-rows: 2;
   --waya-row-gap: 6px;
+  --waya-glide: 0.35s cubic-bezier(0.22, 1, 0.36, 1);
   flex: none;
-  height: calc(var(--waya-rows) * (var(--waya-row) + var(--waya-row-gap)) - var(--waya-row-gap));
+  height: calc(min(var(--waya-shown), var(--waya-rows)) * (var(--waya-row) + var(--waya-row-gap)) - var(--waya-row-gap));
+  transition: height var(--waya-glide);
   display: flex;
   flex-direction: column;
 }
@@ -89,6 +91,15 @@
 @container waya (min-width: 460px) {
   .waya-trail { --waya-row: 68px; --waya-rows: 3; }
   @media (min-height: 800px) { .waya-trail { --waya-rows: 4; } }
+}
+.waya-trail.is-empty { height: 32px; }
+.waya-trail .waya-row { overflow: hidden; animation: waya-row-in var(--waya-glide); }
+@keyframes waya-row-in {
+  from { height: 0; margin-bottom: calc(-1 * var(--waya-row-gap)); padding-block: 0; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .waya-trail { transition: none; }
+  .waya-trail .waya-row { animation: none; }
 }
 .waya-reveal-slot { flex: none; }
 .waya-trail > .waya-feed { flex: 1 1 0; min-height: 0; }

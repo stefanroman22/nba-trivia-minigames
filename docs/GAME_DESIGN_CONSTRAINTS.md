@@ -555,7 +555,7 @@ Every message comes from `FEEDBACK` in `src/constants/messages.ts`; a game never
 
 | Outcome | Copy | Colour |
 |---|---|---|
-| Right | `correct(points)` → `Correct! +60`; Fan Favorites `fansSaid(count)` → `+34 fans said it!` (a find names its fans, not points) | `var(--good)` |
+| Right | `correct(points)` → `Correct! +60`; Fan Favorites `fansSaid(count)` → `+34 fans said it!` (a find names its fans, not points); a right answer left off its board (8 at most) shows `Right, but not a top answer` in `var(--muted)` and costs no heart | `var(--good)` |
 | Answer revealed | `was(name)` → `It was X`; `wasThe(team)` → `It was the X` | `var(--bad)` |
 | Wrong, answer still hidden | `notInLineup`, `notOnBoard`, `notHim`, `notAFit` ("Not …") | `var(--bad)` |
 | Hint asked for (LeContexto) | `hint(name, rank)` → `Hint: X #25` | `var(--brand)` |
@@ -883,6 +883,7 @@ Deliberate and reviewed — do not "fix" these. A game may break a rule only wit
 
 | Game | Deviation | Rule | Reason | Date |
 |---|---|---|---|---|
+| Who Are Ya | the guess list is one line before the first guess, then glides one row taller per guess until it is full (`.waya-trail`, `growsPerTurn` in its ui-check adapter) | 6.2 | owner: no big empty space before an answer is given | 2026-12-31 |
 | Starting Five | root `max-width: 720px` (`.gf:has(.s5-cards)`) | 0 | the five-card lineup wraps below ~720 px | ≤ 2026-10 |
 | Contexto | `.endseq` min-height 100 px, 106 px on touch (`.gf:has(.cx-list)`) | 6.2 | its Give up + input row is taller than the default end slot | ≤ 2026-10 |
 | Heatmap, Contexto, TicTacToe, Who Are Ya, Connections, Wordle, Starting Five, Fan Favorites | no progress bar | 5.0 | no linear progression, or the board, rows or lives already are the progress | ≤ 2026-10 |

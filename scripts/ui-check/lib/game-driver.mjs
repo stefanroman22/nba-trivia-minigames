@@ -601,10 +601,11 @@ export async function checkEnd(audit, adapter, ctx, { turns, over, sessionLog, l
     if (n) audit.violation('end-colour', { selector: adapter.endMarks[mark], measured: `${n} answers the player ${mark} without any ${want}`, expected: 'got is green, missed is red (Rule 7.1)' });
   }
   // Rule 6.2: the stage never resized while playing (end-of-game phase change excepted).
+  // An adapter with `growsPerTurn` may only grow (an accepted deviation: Who Are Ya's guess list).
   if (resize) {
     const resizes = await page.evaluate(() => (window.__gmRO ? window.__gmRO.log : null));
     const evidence = ctx.state.resizeEvidence || [];
-    for (const [i, e] of (resizes || []).filter((x) => !x.ending).entries()) {
+    for (const [i, e] of (resizes || []).filter((x) => !x.ending && !(adapter.growsPerTurn && x.to > x.from)).entries()) {
       const v = audit.violation('stage-resized', { selector: '.stage-shell', measured: `${e.from}→${e.to}px (Δ${+(e.to - e.from).toFixed(1)}) on turn ${e.turn + 1}`, expected: 'stage height constant while playing (Rule 6.2)' });
       if (evidence.length) v.shot = evidence[Math.min(i, evidence.length - 1)]; // the board after the resizing turn
     }

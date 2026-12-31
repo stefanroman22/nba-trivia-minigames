@@ -16,6 +16,8 @@ export const FEEDBACK = {
   wasThe: (team: string) => `It was the ${team}`,
   notInLineup: "Not in this lineup",
   notOnBoard: "Not on the board",
+  /** Fan Favorites: a right answer that is not one of the board's top answers; it costs nothing. */
+  notATopAnswer: "Right, but not a top answer",
   notHim: "Not him",
   notAFit: "Not a fit here",
   /** A wrong answer given before. */
