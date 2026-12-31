@@ -421,7 +421,7 @@
 .gf-action:empty { display: none; }
 /* The phone's keyboard is up (answerKeyboard.ts sets these): the answer row sticks just above it, with the message line
    between them, and the page stays where it is. What stands under the row goes behind the keyboard. */
-:root[data-kb] { --kb-line: 28px; }
+:root[data-kb] { --kb-line: 29px; }
 :root[data-kb] .gf-action:has(.gf-inputrow) {
   position: sticky; z-index: 20;
   bottom: calc(var(--kb) + var(--kb-line) - var(--kb-under, 0px));
@@ -430,7 +430,7 @@
 /* Sideways there is less than two rows of list between the nav (40) and the field: the list lies over the nav. */
 :root[data-kb] .gf-action:has([aria-expanded="true"]) { z-index: 41; }
 :root[data-kb] .feedback-rail { z-index: 42; }
-:root[data-kb] .feedback-rail > * { width: auto; margin-inline: -8px; background: linear-gradient(transparent 5px, var(--surface) 5px); pointer-events: auto !important; }
+:root[data-kb] .feedback-rail > * { position: sticky; bottom: calc(var(--kb) + 1px); width: auto; margin-inline: -8px; box-shadow: 0 1px var(--surface); background: linear-gradient(transparent 5px, var(--surface) 5px); pointer-events: auto !important; }
 /* The keyboard lies over the page: what is behind it can still be scrolled to by hand. */
 :root[data-kb="over"] body { padding-bottom: var(--kb); }
 
@@ -473,6 +473,8 @@
     -webkit-mask: var(--gf-icon-go) center / contain no-repeat;
     mask: var(--gf-icon-go) center / contain no-repeat;
   }
+  /* Its glow stays out of the message's line below (Rule 6.1). */
+  .gf-inputrow-actions .btn-primary { box-shadow: 0 5px 8px -7px var(--brand); }
 }
 :root { --gf-icon-go: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 
@@ -533,9 +535,9 @@
 @media (pointer: coarse) { .ac-option { min-height: 44px; } }
 
 /* ---------- Feedback line (SubmitGuessPopUp.tsx) ----------
-   Lives in the gap above the leave link (.feedback-slot, MiniGame.css), or online in the gap under the game. 14px;
-   a message longer than the line steps down (0.53em is Chakra Petch's average bold advance), to 11px at the least,
-   and only then takes a second line: 2 x 12px still fits the 28px gap. */
+   Lives in the gap above the leave link (.feedback-slot, MiniGame.css), or online in the gap under the game: 28px, which
+   is the field's focus ring (2px outline + 2px offset), 4px of air, one 16px line and 4px of air (Rule 6.1). 14px;
+   a message longer than the line steps down (0.53em is Chakra Petch's average bold advance), to 11px at the least. */
 .gf-feedback {
   display: block;
   max-width: 100%;
@@ -547,17 +549,20 @@
 }
 /* A right answer: for screen readers only, the board and the score show it (Rule 6.0). */
 .gf-feedback-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-/* The rail runs from the game's top to the line's own place; the line sticks inside it, above the keyboard when that is
-   up. Its ground shows only while it lies over the board. */
+/* The rail runs from the game's top to the line's own place at its end. With the keyboard up the line sticks inside it, above
+   that; else the page brings the line on screen (bringMessageIntoView), so it never lies on anything. */
 .feedback-rail {
   position: absolute; inset: 0 0 18px; z-index: 5; pointer-events: none;
   display: flex; flex-direction: column; justify-content: flex-end;
 }
 .feedback-rail--inline { bottom: -8px; }
-.feedback-rail > * { position: sticky; bottom: var(--kb, 0px); flex: none; width: 100%; }
-.feedback-rail .gf-feedback { background: var(--surface); box-shadow: 0 0 0 3px var(--surface); border-radius: 4px; }
+.feedback-rail > * { flex: none; width: 100%; }
+/* In the flow the line adds no height; sideways, where the gaps are small, what its 28px still lack. */
+.feedback-room { width: 100%; height: 0; }
+@media (max-height: 480px) { .feedback-room { height: 12px; } }
 .feedback-inline {
-  height: calc(var(--gf-gap, 20px) + 8px);
+  height: 28px;
+  padding-top: 5px;     /* the focus ring of the field above */
   display: flex;
   align-items: center;
   justify-content: center;
