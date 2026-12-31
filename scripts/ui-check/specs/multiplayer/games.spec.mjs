@@ -36,6 +36,74 @@ function markSameAsGames(game, p) {
   }
 }
 
+/** In-page, per frame: what can be pressed on the opponent's turn (three frames in a row, so not a change under way), and the line
+ *  through the winning three: how long it was on the board, its squares, and whether "See answers" has it too. */
+function watchDuel() {
+  const w = (window.__mpDuel = { theirTurns: 0, live: [], first: null, last: null, drawn: false, squares: [], review: false });
+  const PARTS = { squares: '.ttt-cell', 'the field': '.gf-inputrow input', submit: '.gf-inputrow-actions button', Steal: '.ttt-steal' };
+  const run = {};
+  const tick = () => {
+    const play = document.querySelector('.stage-inner .om-stage--play');
+    const theirs = play?.querySelector('.ttt-turn:not(.is-you)')?.textContent.trim() === 'THEIR TURN' && !play.querySelector('.ttt-banner'); // decided: the old label is still leaving
+    if (theirs) w.theirTurns++;
+    for (const [name, sel] of Object.entries(PARTS)) {
+      const els = theirs ? [...play.querySelectorAll(sel)] : [];
+      run[name] = theirs && (!els.length || els.some((e) => !e.disabled)) ? (run[name] || 0) + 1 : 0;
+      if (run[name] === 3 && !w.live.includes(name)) w.live.push(name);
+    }
+    const line = play?.querySelector('.ttt-won line');
+    if (line) {
+      w.first ??= performance.now();
+      w.last = performance.now();
+      w.drawn = +getComputedStyle(line).opacity > 0.9 && parseFloat(getComputedStyle(line).strokeDasharray) > 0.99;
+      w.squares = [...play.querySelectorAll('.ttt-cell')].flatMap((c, i) => (c.classList.contains('is-on-line') ? [i + 1] : []));
+    }
+    if (document.querySelector('.modal-panel .ttt-won line')) w.review = true;
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
+/** In-page, per frame: the place of the player's photo on Wordle's finished board, at its largest: { w, h, whole on the screen }. */
+function watchPhoto() {
+  window.__mpPhoto = null;
+  const tick = () => {
+    const r = document.querySelector('.stage-inner .om-stage--play .wordle-photo:not(.player-photo-pending)')?.getBoundingClientRect(); // pending: its place is there, unseen
+    if (r?.width && r.width * r.height >= (window.__mpPhoto?.w ?? 0) * (window.__mpPhoto?.h ?? 0)) window.__mpPhoto = { w: r.width, h: r.height, whole: r.top >= -1 && r.bottom <= innerHeight + 1 };
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
+/** In-page, per frame: a message drawn while Career Path's answer is on the board (from 0.3 s on: the one before may still fade). */
+function watchLastMiss() {
+  const w = (window.__mpLastMiss = { answer: null, said: null });
+  const tick = () => {
+    const play = document.querySelector('.stage-inner .om-stage--play');
+    if (play?.querySelector('.cp-reveal-name')) {
+      w.answer ??= performance.now();
+      const line = play.querySelector('.gf-feedback');
+      if (line && performance.now() - w.answer > 300 && +getComputedStyle(line).opacity > 0.1) w.said = line.textContent.trim();
+    }
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
+const LINE_FLOOR_MS = 2200; // 2.7 s is meant: 0.95 s until it is drawn, then time to look at it
+
+async function checkDuel(p) {
+  const w = await p.page.evaluate(() => window.__mpDuel);
+  const bad = (selector, measured, expected) => p.audit.violation('duel', { selector, measured: `${measured} on the ${p.label}'s screen`, expected });
+  expect(w.theirTurns, `${p.label}: the opponent was on turn`).toBeGreaterThan(0);
+  if (w.live.length) bad('.ttt-grid', `${w.live.join(', ')} not switched off on the opponent's turn`, 'squares, field, submit and Steal disabled until it is your turn (MP-3)');
+  const ms = w.first === null ? 0 : Math.round(w.last - w.first);
+  if (!ms) bad('.ttt-won', 'no line through the winning three', 'a line through the top row, which the host claimed (MP-23)');
+  else {
+    if (w.squares.join() !== '1,2,3') bad('.ttt-cell.is-on-line', `the line runs through squares ${w.squares.join(', ') || 'none'}`, 'squares 1, 2, 3: the top row, which the host claimed');
+    if (!w.drawn) bad('.ttt-won', 'the line was not whole before the board went', 'drawn from end to end');
+    if (ms < LINE_FLOOR_MS) bad('.ttt-won', `the won board stood ${ms} ms`, `about 2700 ms, at least ${LINE_FLOOR_MS}`);
+  }
+  if (!w.review) bad('.modal-panel .ttt-won', 'no line in See answers', 'the same line in See answers (MP-23)');
+}
+
 for (const g of ONLINE) {
   const adapter = adapterFor(g.id);
   const turnBased = !!(adapter && adapter.online && adapter.online.turnBased);
@@ -57,13 +125,25 @@ for (const g of ONLINE) {
 
       let want;
       if (turnBased) {
+        for (const p of [host, joiner]) await p.page.evaluate(watchDuel);
         const duel = await playDuel(pair, adapter);
         host.audit.metrics.push({ kind: 'note', label: 'duel moves', value: duel.moves.map((m) => `${m.who}:${m.kind}@${m.cell + 1}`).join(' '), unit: '', route: host.audit.route });
         duel.passes.forEach((ms, i) => joiner.audit.metrics.push({ kind: 'timing', label: `turn ${i + 1} passed after`, value: ms, unit: 'ms', budget: 25_000 + 8000, route: joiner.audit.route }));
         want = { host: { outcome: 'win', score: TTT_SCORES.win }, joiner: { outcome: 'loss', score: TTT_SCORES.loss }, times: false };
       } else {
+        if (g.id === 'wordle') for (const p of [host, joiner]) await p.page.evaluate(watchPhoto);
+        if (g.id === 'career-path') await joiner.page.evaluate(watchLastMiss);
         const { h, j } = await playBoth(pair, adapter, { host: 'perfect', joiner: joinerScenario });
         expect(h.expected, 'the host\'s perfect round must outscore the joiner\'s').toBeGreaterThan(j.expected);
+        if (g.id === 'wordle') for (const p of [host, joiner]) {
+          const at = await p.page.evaluate(() => window.__mpPhoto);
+          if (!at || at.w < 60 || at.h < 40 || !at.whole) p.audit.violation('answer-photo', { selector: '.wordle-photo', measured: at ? `${Math.round(at.w)}×${Math.round(at.h)}px${at.whole ? '' : ', partly off the screen'}` : 'no photo of the player on the finished board', expected: 'his photo (or its stand-in) in the keyboard\'s place, at least 60×40px and whole on the screen' });
+        }
+        if (g.id === 'career-path') {
+          const last = await joiner.page.evaluate(() => window.__mpLastMiss);
+          expect(last.answer, 'the answer came on the board after the last miss').not.toBeNull();
+          if (last.said) joiner.audit.violation('feedback-drawn', { selector: '.gf-feedback', measured: `"${last.said}" under the name of the answer`, expected: 'nothing: after the last miss the message is only spoken (Rule 6.4)' });
+        }
         want = { host: { outcome: 'win', score: h.expected }, joiner: { outcome: 'loss', score: j.expected } };
       }
       await checkResults(pair, want);
@@ -73,6 +153,7 @@ for (const g of ONLINE) {
       await shotBoth(pair, 'results');
       await reviewRoundTrip(host, want.host.score);
       await reviewRoundTrip(joiner, want.joiner.score);
+      if (turnBased) for (const p of [host, joiner]) await checkDuel(p);
       await finishBoth(pair);
     });
   });
