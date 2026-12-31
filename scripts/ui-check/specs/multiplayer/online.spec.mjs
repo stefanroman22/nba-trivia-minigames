@@ -409,6 +409,7 @@ test.describe('pair A', () => {
     await answerLeave(host, 'Leave the series?', 'stay');
     expect(new URL(host.page.url()).pathname).toBe(ONLINE);
     expect(await mpState(host.page)).toBe('playing');
+    expect(await mpState(joiner.page), 'the opponent notices nothing').toBe('playing');
     expect(await playing(host), 'the same question is still there').toBe(before);
     await layoutBoth(pair);
     await shotBoth(pair, 'stayed');
