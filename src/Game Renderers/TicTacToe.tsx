@@ -17,12 +17,13 @@ import { useReportScore } from "../hooks/useReportScore";
 import type { AnswerReview } from "../types/review";
 import { tttReview } from "../utils/turnReview";
 import { popIn } from "../motion/variants";
-import { TTT_CELLS, tttScore } from "../utils/gameScoring";
+import { TTT_CELLS, TTT_ONLINE, tttScore } from "../utils/gameScoring";
 import { boardShareText } from "../utils/shareResult";
 import { widestPart } from "../utils/nameFit";
 import { FEEDBACK, PLACEHOLDER } from "../constants/messages";
 import { useShareButton } from "../hooks/useShareButton";
 import "../styles/TicTacToe.css";
+import { useAnswersShown } from "../context/BoardHoldContext";
 
 const SOLO_SECONDS = 180; // 3-minute clock
 
@@ -203,6 +204,7 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
   const startRef = useRef(Date.now());
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const reduce = useReducedMotion();
+  const answersShown = useAnswersShown();
   const { shareLabel, share } = useShareButton();
 
   const { self } = useMultiplayer();
@@ -414,6 +416,8 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
   useEffect(() => {
     if (!isMultiplayer || !terminal || endedRef.current) return;
     endedRef.current = true;
+    // Fixed points, as the relay pays them; a draw nobody played for pays none, so only a full board names them.
+    answersShown?.(mpState?.winnerUid === selfUid ? TTT_ONLINE.win : mpState?.winnerUid ? TTT_ONLINE.loss : mpState?.board.every(Boolean) ? TTT_ONLINE.draw : undefined);
     // The final board is the duel's answer review (both players finish at once, so nothing leaks).
     const review = mpState ? tttReview(mpState, selfUid) : undefined;
     later(() => onGameEnd?.(myCells * pointsPerCorrect, { review }), 1800); // game-results: online-duel

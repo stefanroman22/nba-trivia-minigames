@@ -396,6 +396,11 @@
   gap: 8px;
   margin-top: 0;
 }
+.om-board { width: 100%; }
+.om-board.is-held { pointer-events: none; }
+/* A finished round: your points stand where the clock was, in the height the players' chips give the bar. */
+.om-time { display: inline-flex; align-self: stretch; }
+.om-points { align-self: center; padding-inline: 8px; font-size: 22px; line-height: 1; font-weight: 700; color: var(--brand); }
 .om-chip {
   display: inline-flex;
   align-items: center;
@@ -508,7 +513,7 @@
   .om-matchup.is-duo .om-friend { width: 26px; height: 26px; margin: 0; padding: 0; }
   .om-matchup.is-duo .om-friend svg { display: block; }
   .om-matchup.is-duo .om-friend .om-friend-lbl > span { display: none; }
-  .om-matchup.is-duo .om-pc > .om-pc-score { grid-area: 1 / 5; justify-self: end; font-size: 20px; line-height: 1; }
+  .om-matchup.is-duo .om-pc > .om-pc-score { grid-area: 1 / 5; min-width: 34px; text-align: right; justify-self: end; font-size: 20px; line-height: 1; }
   .om-matchup.is-duo .om-pc-col > .om-pc { grid-column: 1; } /* the time shares its cell */
   .om-matchup.is-duo .om-pc-time { position: relative; grid-area: 2 / 1; justify-self: end; margin: 0 13px 0 0; font-size: 12px; line-height: 1.2; }
   /* Before a round: the points line under them, and the game and its bar still on the screen. */
@@ -575,23 +580,25 @@
   .om-btn::after, .om-pill::after { content: ""; position: absolute; }
   .om-btn::after { inset: -2px -1px; }        /* 42 -> 44 */
   .om-pill::after { inset: -7px -1px; }       /* 32 -> 44: 6px above and below, half the 12px row gap */
-  .om-friend::after { content: ""; position: absolute; inset: -10px 0; } /* 24 -> 44, and at least as wide */
-  .om-friend.is-icon::after { inset: -9px; }
+  .om-friend::after { content: ""; position: absolute; inset: -11px 0; } /* 24 -> 44 inside its 1px border, and at least as wide */
+  .om-friend.is-icon::after { inset: -10px; }              /* 26 -> 44 both ways, inside its 1px border */
 }
+/* The request as its icon alone, by the room it has: sideways, and in a narrow card. */
+@media (pointer: coarse) and (max-height: 480px) { .om-matchup.is-duo .om-friend::after { inset: -10px; } }
+@container (max-width: 84px) { .om-friend::after { inset-inline: -10px; } }
 /* Sideways the two rows of a solo end stand 8px apart: 38 and 32 -> 44, meeting in that gap. */
 @media (pointer: coarse) and (max-height: 480px) {
   .scorepanel-actions .om-btn::after { inset: -3px -1px; }
   .scorepanel-actions .om-pill::after { inset: -5px -1px -7px; }
 }
 
-/* ---- After a game: the way on is one button, the rest opens under it ---- */
-.om-more { display: flex; flex-direction: column; align-items: center; width: 100%; }
-.om-more-btn { gap: 5px; }
-.om-more-btn svg { transition: transform 0.3s ease; }
-.om-more-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
-/* Two rows at every width: what to play next, and under it, quieter, the rest. */
-.om-more-in { display: flex; flex-direction: column; gap: 12px; padding: 12px 0 6px; } /* 6px: the last row's touch area stays inside */
-.om-more-in .om-room { margin: 6px 0; }
+/* ---- After a game: what else there is, in two rows at every width under the way on ----
+   The 6px above and below keep the touch areas of the first and last row inside the gliding box. */
+.om-options { width: 100%; margin-block: -6px; }
+.om-options-in { display: flex; flex-direction: column; gap: 12px; padding-block: 6px; }
+.om-options-in .om-room { margin: 6px 0 0; }
+/* Sideways the stage's gap is 8px: 10px under the button, where two touch areas meet. */
+@media (min-width: 560px) and (max-height: 480px) { .om-options { margin-top: -4px; } }
 .om-pills.is-quiet > .om-pill { background: transparent; color: var(--muted); }
 @media (hover: hover) { .om-pills.is-quiet > .om-pill:hover { background: var(--brand-soft); color: var(--text); } }
 

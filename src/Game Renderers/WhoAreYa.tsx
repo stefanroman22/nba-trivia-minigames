@@ -22,6 +22,7 @@ import { useShareButton } from "../hooks/useShareButton";
 import type { PlayerIndexEntry, OnGameEnd, WhoAreYaQuestion, NamesEntry } from "../types/types";
 import type { AnswerReview } from "../types/review";
 import "../styles/WhoAreYa.css";
+import { useAnswersShown } from "../context/BoardHoldContext";
 
 export type { ChipState, ChipVal, FeedbackRow } from "../utils/whoAreYa";
 
@@ -134,6 +135,7 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplayer }: Wh
   // A new guess lands on top, also when the player had scrolled the list down.
   useLayoutEffect(() => { feedRef.current?.scrollTo({ top: 0, behavior: "instant" }); }, [rows.length]);
   const reduce = useReducedMotion();
+  const answersShown = useAnswersShown();
   const { shareLabel, share } = useShareButton();
 
   // All delayed work goes through these so an exit/unmount can never fire a
@@ -156,7 +158,11 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplayer }: Wh
     const end = () => onGameEnd?.(score, { inPlace: true, review });
     // Solo only: online, leaving the match or the host's restart must not submit a round that is gone.
     pendingEndRef.current = multiplayer ? null : end;
-    setBottomPhase("loader");
+    if (answersShown) { // online the score comes with the reveal card
+      setEndState({ score, won: didWin });
+      setBottomPhase("score");
+      answersShown();
+    } else setBottomPhase("loader");
     later(() => {
       pendingEndRef.current = null;
       end();

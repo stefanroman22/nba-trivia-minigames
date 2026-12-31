@@ -9,6 +9,7 @@ import { apiFetch } from "../utils/Api";
 import type { ConnectionsBoard, OnGameEnd } from "../types/types";
 import type { AnswerReview } from "../types/review";
 import "../styles/ConnectionsGame.css";
+import { useAnswersShown } from "../context/BoardHoldContext";
 
 export interface ConnectionsGameProps {
   gameInfo: ConnectionsBoard[];
@@ -98,6 +99,7 @@ function ConnectionsGame({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplaye
   // Wrong selections already paid for: the same four again cost nothing ("Already tried").
   const wrongTriesRef = useRef<Set<string>>(new Set());
   const reduce = useReducedMotion();
+  const answersShown = useAnswersShown();
 
   const later = (fn: () => void, ms: number) => { timersRef.current.push(setTimeout(fn, ms)); };
   const clearTimers = () => { timersRef.current.forEach(clearTimeout); timersRef.current = []; };
@@ -158,7 +160,11 @@ function ConnectionsGame({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplaye
     endedRef.current = true;
     decidedRef.current = true;
     setFinished(true);
-    setBottomPhase("loader");
+    if (answersShown) {
+      setEndState({ score: POINTS_PER_GROUP * solvedIdx.length });
+      setBottomPhase("score");
+      answersShown();
+    } else setBottomPhase("loader");
     sendGuessLog();
     const review: AnswerReview | undefined = board
       ? { game: "connections", groups: board.groups.map((g, i) => ({ ...g, solved: solvedIdx.includes(i) })) }

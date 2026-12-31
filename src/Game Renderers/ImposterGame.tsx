@@ -24,6 +24,7 @@ import type { ImposterQuestion, OnGameEnd } from "../types/types";
 import { imposterReview } from "../utils/turnReview";
 import { keyboardFocus } from "../utils/keyboardFocus";
 import "../styles/ImposterGame.css";
+import { useAnswersShown } from "../context/BoardHoldContext";
 
 const CLUE_LIMIT = 30; // matches the server's clue slice
 const STEP_SECONDS = 45; // IMPOSTER_STEP_MS on the server → the deadline bar span
@@ -155,6 +156,7 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction, 
   const isRoom = multiplayer === true;
   const state = (turn ?? null) as ImposterState | null;
   const reduce = useReducedMotion();
+  const answersShown = useAnswersShown();
 
   const { mp, self } = useMultiplayer();
   const selfUid = playerKey(self);
@@ -240,6 +242,7 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction, 
     const myScore = state?.scores?.[selfUid] ?? 0;
     // Answer review: the reveal as it stands, plus every clue each player gave.
     const review = state ? imposterReview(state, seatOf) : undefined;
+    answersShown?.(myScore);
     later(() => onGameEnd?.(myScore, { review }), 700);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRoom, finalized]);

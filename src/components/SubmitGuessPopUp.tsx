@@ -1,9 +1,8 @@
-import { useContext, useEffect, useRef, type CSSProperties } from "react";
+import { useContext, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { durations } from "../motion/tokens";
 import { FeedbackSlotContext } from "../context/FeedbackSlotContext";
-import { bringIntoView } from "../utils/bringIntoView";
 
 interface SubmitGuessPopupProps {
   /** controls mount/unmount so the exit animation actually plays */
@@ -25,17 +24,11 @@ interface SubmitGuessPopupProps {
  *
  * It stays inside that gap: a long message steps its size down (`--fb-chars`, ui.css
  * .gf-feedback) and at the smallest size takes two tight lines, so it never covers the
- * answer row or the leave link. When the gap is off screen (a small phone, the keyboard),
- * a new message brings it into view (Rule 4.9).
+ * answer row or the leave link. When the gap is off screen (a small phone, the keyboard), the
+ * line sticks to the bottom of what the player sees instead: the page never scrolls to it (Rule 4.9).
  */
 const SubmitGuessPopup = ({ show, text, color, popKey }: SubmitGuessPopupProps) => {
   const slot = useContext(FeedbackSlotContext);
-  const inlineRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const line = slot ?? inlineRef.current;
-    if (show && line) bringIntoView(line);
-  }, [show, text, popKey, slot]);
 
   const content = (
     <AnimatePresence mode="wait">
@@ -58,10 +51,13 @@ const SubmitGuessPopup = ({ show, text, color, popKey }: SubmitGuessPopupProps) 
   if (slot) return createPortal(content, slot);
 
   return (
-    <div style={{ position: "relative", width: "100%", height: 0 }}>
+    // In the flow it takes no height; its rail runs along the whole frame (.gf).
+    <div style={{ width: "100%", height: 0 }}>
+      <div className="feedback-rail feedback-rail--inline">
       {/* pointer-events stays inline: the multiplayer ui-check finds this line by it (scripts/ui-check/lib/mp-play.mjs). */}
-      <div ref={inlineRef} role="status" aria-live="polite" aria-atomic="true" className="feedback-inline" style={{ pointerEvents: "none" }}>
+      <div role="status" aria-live="polite" aria-atomic="true" className="feedback-inline" style={{ pointerEvents: "none" }}>
         {content}
+      </div>
       </div>
     </div>
   );

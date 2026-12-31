@@ -523,7 +523,7 @@ notify("error", "Could not send the request.");
 ## Rule MP-19: Equal actions look equal (`.om-pill`), and every online control has a 44px tap area on touch
 
 - The after-play screens end in one `.om-pills` row of identical pills, no icon on any: on the results
-  they open under More options (MP-22): Change game, Play series, See answers, Back to lobby (friend host), then the way out (Close room / Leave room / Close game).
+  they stand under Play again (MP-22): Change game, Play series, See answers, Back to lobby (friend host), then the way out (Close room / Leave room / Close game).
   Waiting for others: See answers over the way out (the host: Change game, Stop match). Never all on one row (owner, 2026-12-30). `om-review`, `om-link` and `om-exit` stay as names of the
   action, without a look of their own on a pill. "Match ended": Find new match, under it See answers and Close game.
 - Every `.om-btn` inside `.om`, the challenge notice and the leave question is a pill as wide as its words, 38px tall.
@@ -554,7 +554,9 @@ notify("error", "Could not send the request.");
 - Series totals, winner and next game come from the relay (`viewFor`); the client shows them and counts nothing itself.
 - A new online game needs a line in `onlineGames.js` (`test/levels.test.js` fails otherwise) and in `SETTINGS.games`.
 - Every intro is one layout (Stefan, 2026-12-30): the players' cards, then the game with its level above the name, then the bar
-  that runs out until the round starts. The game is named from the first moment, a random one too.
+  that runs out until the round starts. A new matchup shows the players alone first; the game and its bar come `PLAYERS_FIRST_MS`
+  (1.3 s) into the 2.9 s (`VS_INTRO_MS`, `INTRO_MS` in `standin.js`), in room kept from the start, and until then the page's title is
+  "Play online" (owner, 2026-12-31). Games 2 and on of a series, and an intro with a level to choose, show it at once.
 - Between two games of a series: every player's name and points, and only the very next game. The list of games comes at the end.
 - In a series every score on a result or waiting screen is out of 100, like the standings (`counts` in a standings row,
   `seriesMax` with the round). The end is titled "Series"; the way out of a running one is "Leave series" (rooms: Stop series).
@@ -593,14 +595,24 @@ notify("error", "Could not send the request.");
 - One step at a time (Stefan, 2026-12-30). `/online` has rooms in a part of their own under the stage (`RoomEntry`): Create room
   or Join room, and Join room gives way to the code alone. A new room plays a random game. Its host sees only Send link until a
   friend is in, then what is played with Change, and Start; the choices open on Change and close on Done (`RoomLobby`).
-- After an online game there is one button, Play again (Random again), with the same game, level or series. Everything else
-  waits behind More options (`MoreOptions` in `OnlineMatch.tsx`): never show it open by itself. It opens in two rows at every width,
-  desktop too: Change game and Play series, then, quieter, See answers, Back to lobby and the way out.
+- After an online game Play again (Random again) is the big button, with the same game, level or series. Directly under it, always
+  in view, stand the other options (`.om-options`) in two rows at every width, desktop too: Change game and Play series, then,
+  quieter, See answers, Back to lobby and the way out. No "More options" button or label (owner, 2026-12-31).
 - A room is `open`: up to 4 seats, fitted to the game (`fitRoom`), no size to choose.
 - Joining works in the lobby and in `results` when no series runs. Whoever comes in then waits in the lobby and meets the
   others at the next game; mid-game the code still answers "That match has already started.".
 - A series seats 2 to 4 players and counts each player's score; three or more get one table (`viewFor(...).table`).
 - The page offers this only to a game server with the `rooms` feature (`canRoom`): deploy the site first, then the server.
+
+---
+
+## Rule MP-23: The finished board stays 2 s before any score screen (owner, 2026-12-31)
+
+- `BOARD_HOLD_MS` (`src/utils/onlineWire.ts`) counts from the moment a game reports its answers all shown (`BoardHoldContext`), so a
+  reveal a game already waits for is not added on top. The board shows every answer (Wordle: the word) and your points, no input.
+- The score and the time go to the relay at once. What the relay sends meanwhile (result, rematch, opponent left, stop) waits for the
+  end of the hold; a new round, a closed room and leaving win at once. A reload skips the hold.
+- `SERIES_HOLD_MS` on the relay (11 s) holds the board, the result and the standings: change them together.
 
 ---
 

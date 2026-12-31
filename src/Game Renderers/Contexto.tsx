@@ -35,6 +35,7 @@ import type { OnGameEnd, ContextoQuestion } from "../types/types";
 import { fadeIn } from "../motion/variants";
 import { clearDailyBoard, updateDailyGuesses } from "../utils/dailyResume";
 import "../styles/Contexto.css";
+import { useAnswersShown } from "../context/BoardHoldContext";
 
 export interface ContextoProps {
   /** One precomputed ContextoQuestion — the same shape in single-player and multiplayer. */
@@ -85,6 +86,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
   const question = gameInfo[0] as ContextoQuestion | undefined;
 
   const reduce = useReducedMotion();
+  const answersShown = useAnswersShown();
   const [rows, setRows] = useState<GuessRow[]>([]);
   const [guessedIds, setGuessedIds] = useState<Set<number>>(new Set());
   // The hinted ones among `guessedIds` (which holds every player on the board, in the order they came).
@@ -259,7 +261,11 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
       });
     // Solo only: online, leaving the match or the host's restart must not submit a round that is gone.
     pendingEndRef.current = multiplayer ? null : end;
-    setBottomPhase("loader");
+    if (answersShown) { // online the score comes with the secret player
+      setEndState({ score: finalScore, won: didWin, rows: finalRows });
+      setBottomPhase("score");
+      answersShown();
+    } else setBottomPhase("loader");
     later(() => {
       pendingEndRef.current = null;
       end();

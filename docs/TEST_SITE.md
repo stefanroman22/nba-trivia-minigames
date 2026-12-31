@@ -40,7 +40,8 @@ Why not a copy of the live data: it is personal data. `seed_test_site` makes up 
 
 5. Vercel project `relay-test`: root directory `multiplayer_server`, builds `dev` only (`git.deploymentEnabled` in its
    `vercel.json`), Vercel Authentication off. Preview:
-   `API_BASE_URL=https://api-dev.swishquest.com`, `CORS_ORIGINS=https://dev.swishquest.com,http://localhost:5173`.
+   `API_BASE_URL=https://api-dev.swishquest.com`, `CORS_ORIGINS=https://dev.swishquest.com,http://localhost:5173`,
+   `DATA_PUBLIC_BASE=https://nba-minigames-data.vercel.app` (without it Career Path, Wordle and the other question games can't load online).
    `multiplayer_server/api/index.js` hands Vercel the server; on Railway nothing changes.
 6. Project `nba-minigames`, Preview, branch `dev`:
    `VITE_SOCKET_URL=https://relay-test-git-dev-stefanromanpers-5412s-projects.vercel.app`.

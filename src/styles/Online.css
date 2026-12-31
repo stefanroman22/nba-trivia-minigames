@@ -1,6 +1,9 @@
 /* ===== The Online page: who you play and what, in a game's stage ===== */
 .on-page .stage-col { width: 100%; max-width: 640px; margin-inline: auto; }
-.on-title { font-size: clamp(19px, 2.6vw, 26px); }
+/* The title changes while a match is on screen and nothing under it may move: as tall as its info button from the start,
+   and the longest name ("Guess the Series Winner") stays on one line beside it down to 320px. */
+.on-page .stage-title { min-height: 30px; }
+.on-title { font-size: clamp(min(19px, 5.5vw), 2.6vw, 26px); }
 .on-setup { display: flex; flex-direction: column; gap: 16px; width: min(400px, 100%); }
 /* Every choice is a boxed switch with a sliding pill, as wide as its words and centered. Three weights: who you play
    (orange), which game (light pill), and a series' settings (the same, smaller). */
@@ -54,6 +57,18 @@
 .on-game-thumb { flex: none; width: 58px; aspect-ratio: 16 / 10; border-radius: 8px; background-size: cover; background-position: center; }
 .on-game-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; line-height: 1.25; }
 .on-game-change { flex: none; font-size: 13px; font-weight: 600; color: var(--brand); }
+/* Narrow phones: the longest name still takes one line. */
+@media (max-width: 385px) {
+  .on-game { gap: 8px; padding: 8px 10px 8px 8px; }
+  .on-game-thumb { width: 48px; }
+  .on-game-name { font-size: 14px; }
+}
+@media (max-width: 350px) {
+  .on-game { gap: 6px; padding: 8px 8px 8px 6px; }
+  .on-game-thumb { width: 40px; }
+  .on-game-name { font-size: 12.5px; }
+  .on-game-change { font-size: 12px; }
+}
 
 .on-pick { display: flex; flex-direction: column; gap: 8px; }
 .on-search { position: relative; color: var(--muted); }

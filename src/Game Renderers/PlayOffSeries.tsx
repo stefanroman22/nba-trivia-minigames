@@ -21,6 +21,7 @@ import { fadeIn, fadeInUp, reducedFade } from "../motion/variants";
 import type { PlayoffSeries, OnGameEnd, OnScore } from "../types/types";
 import { useReportScore } from "../hooks/useReportScore";
 import type { AnswerReview } from "../types/review";
+import { useAnswersShown } from "../context/BoardHoldContext";
 
 /** What a right pick of this series pays: its own level decides, so an online round can mix them. */
 const pointsOf = (s: PlayoffSeries) => SERIES_POINTS[seriesDifficulty(s)];
@@ -73,6 +74,7 @@ function PlayOffSeries({
   const { shareLabel, share } = useShareButton();
   const currentSeries = seriesList[currentIndex];
   const reduce = useReducedMotion();
+  const answersShown = useAnswersShown();
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Each round's pick, for the answer review handed back with the score.
   const picksRef = useRef<string[]>([...picks]);
@@ -141,9 +143,12 @@ function PlayOffSeries({
     // round that is gone.
     if (currentIndex === seriesList.length - 1) {
       pendingEndRef.current = onClose ? () => endNow(finalScore) : null;
+      answersShown?.(finalScore);
     }
 
     timeoutRef.current = setTimeout(() => {
+      // Online the last board keeps its answer: it stands until the result comes.
+      if (answersShown && currentIndex === seriesList.length - 1) return endNow(finalScore);
       setShowWinner(false);
       setSelectedTeam(null);
       if (currentIndex < seriesList.length - 1) {

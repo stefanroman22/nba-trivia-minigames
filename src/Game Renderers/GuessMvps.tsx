@@ -21,6 +21,7 @@ import { fadeIn } from "../motion/variants";
 import type { MvpSeason, OnGameEnd, OnScore } from "../types/types";
 import { useReportScore } from "../hooks/useReportScore";
 import type { AnswerReview } from "../types/review";
+import { useAnswersShown } from "../context/BoardHoldContext";
 
 interface GuessMvpsProps {
   seasonsList: MvpSeason[];
@@ -57,9 +58,12 @@ function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
   // Solo only: every round as played, set once the last reveal is over. The recap then takes the board's place
   // (an online match moves on to its own screen).
   const [ended, setEnded] = useState<Rounds | null>(null);
+  // Online: the last answer is in. The points take the answer row's place while the board stands.
+  const [scored, setScored] = useState(false);
   // The last board has faded out: only then does the result come in, with the final board and in the same step.
   const [boardGone, setBoardGone] = useState(false);
   const { shareLabel, share } = useShareButton();
+  const answersShown = useAnswersShown();
   const [allPlayers, setAllPlayers] = useState<string[]>([]);
   // Each round's guess and verdict, for the answer review handed back with the score.
   const picksRef = useRef<{ pick: string; correct: boolean }[]>([]);
@@ -160,7 +164,13 @@ function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
   // The last round decides the run: hold its end-call so Close game during the reveal still delivers it.
   // Solo only (the shell passes onClose; an online match does not): online, leaving must not submit a round
   // that is gone.
-  if (currentIndex === seasonsList.length - 1) pendingEndRef.current = onClose ? endNow : null;
+  if (currentIndex === seasonsList.length - 1) {
+    pendingEndRef.current = onClose ? endNow : null;
+    if (answersShown) {
+      setScored(true);
+      answersShown();
+    }
+  }
 
   if (isCorrect) {
     setShowPointsAnimation(true);
@@ -178,6 +188,7 @@ function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
 
   const moveToNext = () => {
     timersRef.current = [];
+    if (answersShown && currentIndex === seasonsList.length - 1) return endNow(); // online the last board keeps its answer
     setShowPointsAnimation(false);
     setShowAnswer(false);
     setGuess("");
@@ -237,7 +248,7 @@ function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
       {/* Keyed: the result is new content, not the answer row moved down by the longer final board. */}
       <GameFrame.Action key={boardGone ? "result" : "answer"}>
         <EndSequence
-          phase={!ended ? "input" : boardGone ? "score" : "leaving"}
+          phase={scored ? "score" : !ended ? "input" : boardGone ? "score" : "leaving"}
           input={
             <GameFrame.InputRow>
               <AutocompleteInput
