@@ -477,11 +477,9 @@ else in online play belongs to `src/components/MultiPlayer/useInView.ts`.
 
 - **Stage** (`useStageInView`, called once by `OnlineMatch.tsx`): each new screen (`phase` + game id:
   searching, intro, waiting, results, ended, and the first mount after a reload or reconnect)
-  is brought into view. Not `playing`: there Rule 4.9 shows the game with its timer, opponents and way out
-  (`.om-stage--play`); if only those make it too tall, the whole game from its top; if the game itself is
-  taller than the screen, its answer row. A steer to the stage's top would pull that row off the screen again. Already fully visible under the 64px nav: nothing moves. Title and stage fit:
-  the title goes just under the nav. They don't: the stage's top goes 16px under it. From 1200px up it
-  acts only when the stage's top is hidden above the nav.
+  rests where every game's card rests (Rule 4.9, `restingY`): the page at its very top when the card fits from there, else the
+  card's top 8px under the header. A match whose rounds all fit never moves the page. Not `playing`:
+  `GameFrame` applies the same rule once the board is in. The timer, the opponents and the way out count as part of the card.
 - **Card** (`useCardInView`, called once by `MultiplayerPanel.tsx`; from 1200px up, where it is sticky beside the
   stage, it acts only when the card's top is hidden under the nav, and shows it from its top): when the code entry opens, the whole card is shown with up to 10px of room; a
   card that doesn't fit gets its top under the nav.
@@ -743,8 +741,8 @@ grep -rlnE "scrollIntoView|scrollTo\(|scrollBy\(" src/components/MultiPlayer src
 ```
 Expected: `useInView.ts` (online play) and `bringIntoView.ts` (the game itself, Rule 4.9), plus `navHistory.ts` and
 `ScrolllToSection.tsx` (page navigation). In the browser at 390x664, open a friend room: the
-whole card is visible under the nav. Start the match: the page moves at most once, in one direction, and the whole
-game, or its answer row when it is too tall (Fan Favorites at 844x390), is visible to host and guest. Scroll
+whole card is visible under the nav. Start the match: the page rests as Rule 4.9 says (at its top, or the card's top 8px under
+the header; the answer row at the bottom only at 844x390), for host and guest. Scroll
 while the page is gliding: it stops and stays where you put it.
 
 **15. No notices inside the match, one pill style (MP-18, MP-19).**

@@ -51,7 +51,7 @@ import { FOCUSABLE } from '../hooks/useFocusTrap';
 import { fadeIn, reducedFade, swap } from "../motion/variants";
 import { useReducedMotionSafe } from "../hooks/useReducedMotionSafe";
 import { whenIdle } from "../utils/preloadable";
-import { bringIntoView } from "../utils/bringIntoView";
+import { bringCardTopIntoView, bringEndIntoView, bringIntoView } from "../utils/bringIntoView";
 import "../styles/MiniGame.css";
 
 // NOTE: there is deliberately no hand-maintained list of content-stage game ids here any more.
@@ -68,6 +68,8 @@ const drawLevel = (used: Difficulty[]) => randomLevel(Math.random, used);
 // loads: the idle fade-out plus the loader's fade-in take 500 ms (Stage), so it is fully on screen
 // for ~300 ms and never flashes.
 const LOADING_HOLD_MS = 800;
+/** The stage's card in its column. */
+const cardOf = (column: HTMLElement | null) => column?.querySelector<HTMLElement>(".stage-shell") ?? null;
 // Where the player is typing: focus there is theirs, the board's input never takes it away.
 const TEXT_FIELD = "input, textarea, select, [contenteditable]";
 // How long Play waits for a daily game's played-today check before it shows anyway (the server still
@@ -349,7 +351,7 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, defa
     setRunKey(runId);
     // The loader plays on the stage: bring it up when the page is scrolled past it (Play again under a tall board,
     // Rule 4.9). The board brings itself into view when it mounts (GameFrame).
-    if (!dealt) requestAnimationFrame(() => { if (stageColRef.current) bringIntoView(stageColRef.current); });
+    if (!dealt) requestAnimationFrame(() => { const card = cardOf(stageColRef.current); if (card) bringCardTopIntoView(card); });
     runDayRef.current = undefined;
     setRunDay(undefined);
     runDifficultyRef.current = undefined;
@@ -727,6 +729,12 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, defa
     if (prevStageRef.current === "playing" && stage !== "playing") retiredRunRef.current = playingRunRef.current;
     prevStageRef.current = stage;
   }, [stage, runKey]);
+
+  // A run's result on its own screen, or the series' standings: the same rest as a board's end (Rule 4.9).
+  useEffect(() => {
+    const card = stage === "result" || stage === "standings" ? cardOf(stageColRef.current) : null;
+    return card ? bringEndIntoView(card) : undefined;
+  }, [stage]);
 
   // Daily games only: check the once-per-day gate whenever we land on idle for one. A locked day with a
   // saved unfinished board for the server's `day` is resumable; a board of another day is dropped.

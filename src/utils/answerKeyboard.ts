@@ -25,9 +25,8 @@ let lastHeight = 0;
 /** How much of the page's bottom the keyboard covers, in px. 0 when it is closed or no answer field is on screen. */
 export const keyboardPx = () => height;
 
-/** What the keyboard will take when it comes: as last time, else a guess. 0 without a touch screen. */
-export function expectedKeyboardPx(): number {
-  if (!window.matchMedia("(pointer: coarse)").matches) return 0;
+/** What the keyboard will take when it comes: as last time, else a guess. */
+function expectedKeyboardPx(): number {
   return lastHeight || window.innerHeight * (window.innerWidth > window.innerHeight ? GUESS.sideways : GUESS.upright);
 }
 
