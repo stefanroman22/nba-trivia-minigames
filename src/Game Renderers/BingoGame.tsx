@@ -2,6 +2,7 @@
 // client-side: playerMatches(criteria.ts) against the players-index pool.
 // House patterns per StartingFive/FanFavorites: reset on [gameInfo],
 // timersRef + later()/clearTimers(), onGameEnd exactly once (finishedRef).
+import { ON_BOARD } from "../constants/messages";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import SubmitGuessPopup from "../components/SubmitGuessPopUp";
@@ -218,7 +219,7 @@ function BingoGame({ gameInfo, onGameEnd }: BingoGameProps) {
       if (Object.keys(next).length === CELL_COUNT) {
         const dealsUsed = DECK_SIZE - dealsLeftRef.current;
         const score = Math.max(SCORE_FLOOR, MAX_SCORE - OVERAGE_PENALTY * Math.max(0, dealsUsed - PAR_DEALS));
-        endGame(score, `BINGO! +${score}`, "var(--good)");
+        endGame(score, `BINGO! +${score}`, ON_BOARD);
       } else {
         flashPopup("Dabbed!", "var(--good)");
         later(drawNext, 600);

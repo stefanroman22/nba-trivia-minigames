@@ -16,7 +16,7 @@ import { buildNameLookup } from "../utils/questions";
 import { createGuessLogger } from "../utils/guessLog";
 import { roundsShareText } from "../utils/shareResult";
 import { useShareButton } from "../hooks/useShareButton";
-import { FEEDBACK, PLACEHOLDER } from "../constants/messages";
+import { FEEDBACK, PLACEHOLDER, ON_BOARD } from "../constants/messages";
 import { fadeIn } from "../motion/variants";
 import type { MvpSeason, OnGameEnd, OnScore } from "../types/types";
 import { useReportScore } from "../hooks/useReportScore";
@@ -259,6 +259,7 @@ function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
                 maxResults={8}
                 onSubmit={handleGuessSubmit}
                 locked={revealed}
+                right={revealed && !showAnswer}
               />
 
               <Button
@@ -290,7 +291,7 @@ function GuessMvps({ seasonsList, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
       <SubmitGuessPopup
         show={revealed}
         text={showAnswer ? FEEDBACK.was(winnersText(currentSeason)) : FEEDBACK.correct(pointsPerCorrect)}
-        color={showAnswer ? "var(--bad)" : "var(--good)"}
+        color={showAnswer ? "var(--bad)" : ON_BOARD}
       />
     </GameFrame>
   );

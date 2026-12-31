@@ -53,10 +53,10 @@ export default {
     selector: '.feedback-slot > *',
     // A hit names how many fans gave the answer; it pays no fixed amount of its own (the board's 200 are shared out).
     copy: (t, r, colors) => {
-      const [text, color] = t.correct ? [/^\+\d+ fans? said it!$/, colors.good] : [/^Not on the board$/, colors.bad];
+      const [text, color] = t.correct ? [/^\+\d+ fans? said it!$/, null] : [/^Not on the board$/, colors.bad];
       const problems = [];
       if (!text.test(r.text)) problems.push(`"${r.text}" does not match ${text}`);
-      if (r.color !== color) problems.push(`${r.color} instead of ${color}`);
+      if (color && r.color !== color) problems.push(`${r.color} instead of ${color}`);
       return problems;
     },
   },

@@ -1,3 +1,4 @@
+import { ON_BOARD } from "../constants/messages";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import SubmitGuessPopup from "../components/SubmitGuessPopUp";
@@ -211,10 +212,10 @@ function ConnectionsGame({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplaye
       setSelected([]);
       if (nextSolved.length === 4) {
         decidedRef.current = true;
-        flash("Solved! Board cleared", "var(--good)");
+        flash("Solved! Board cleared", ON_BOARD);
         endGame(nextSolved.map((s) => s.idx));
       } else {
-        flash(`Correct! +${POINTS_PER_GROUP}`, "var(--good)");
+        flash(`Correct! +${POINTS_PER_GROUP}`, ON_BOARD);
       }
       return;
     }

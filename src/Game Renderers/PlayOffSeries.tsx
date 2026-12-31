@@ -16,7 +16,7 @@ import { seriesDifficulty } from "../utils/seriesDifficulty";
 import { friendRoundQuery } from "../utils/friendRound";
 import { roundsShareText } from "../utils/shareResult";
 import { useShareButton } from "../hooks/useShareButton";
-import { FEEDBACK } from "../constants/messages";
+import { FEEDBACK, ON_BOARD } from "../constants/messages";
 import { fadeIn, fadeInUp, reducedFade } from "../motion/variants";
 import type { PlayoffSeries, OnGameEnd, OnScore } from "../types/types";
 import { useReportScore } from "../hooks/useReportScore";
@@ -189,7 +189,7 @@ function PlayOffSeries({
   const feedback = !showWinner
     ? null
     : selectedTeam === currentSeries.winner
-      ? { text: FEEDBACK.correct(pointsOf(currentSeries)), color: "var(--good)" }
+      ? { text: FEEDBACK.correct(pointsOf(currentSeries)), color: ON_BOARD }
       : { text: FEEDBACK.wasThe(currentSeries.winner), color: "var(--bad)" };
 
   const board = (

@@ -16,7 +16,7 @@ import { useNames } from "../hooks/useNames";
 import { buildNameLookup } from "../utils/questions";
 import { matchAnswer, normalizeAnswer } from "../utils/answerMatch";
 import { CAREER_PATH_MAX, careerPathScore } from "../utils/gameScoring";
-import { FEEDBACK, PLACEHOLDER } from "../constants/messages";
+import { FEEDBACK, PLACEHOLDER, ON_BOARD } from "../constants/messages";
 import { guessShareText } from "../utils/shareResult";
 import { useShareButton } from "../hooks/useShareButton";
 import type { PlayerIndexEntry, PlayerTeamStint, OnGameEnd, CareerPathQuestion } from "../types/types";
@@ -232,7 +232,7 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
       const finalScore = careerPathScore(wrong);
       setPhase("won");
       sendGuessLog();
-      flashPopup(FEEDBACK.correct(finalScore), "var(--good)");
+      flashPopup(FEEDBACK.correct(finalScore), ON_BOARD);
       finish(finalScore, true);
       return;
     }
