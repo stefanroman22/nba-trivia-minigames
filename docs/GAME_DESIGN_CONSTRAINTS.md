@@ -462,12 +462,12 @@ shared parts scroll the page for every game, all through `src/utils/bringIntoVie
 |---|---|---|
 | Play / Play again | the stage, for the loader | `GameArea.tsx` |
 | the game mounts | the whole game (`.playing-wrap`; online `.om-stage--play`, with the timer and opponents: if only those don't fit, from the game's top); too tall: the answer row and its message line at the band's bottom; no row: its top | `GameFrame` |
-| a message shows | the message line | `SubmitGuessPopup` |
+| a message shows | the message line; nothing while the keyboard is up: the line stands with the row above it | `SubmitGuessPopup` |
 | the result shows, or its rank-up line arrives (Rule 7.5) | the whole game if it fits, else the score panel with its buttons | `EndSequence`, `RankUpLine` |
-| the keyboard opens under a focused field | the field and the message line under it, just above the keyboard and no higher; what the browser scrolled too far is taken back; nothing when it shows already. The list opens over the board, or down where there is room | `AutocompleteInput` |
-| typing, the list, a picked name, Confirm or Enter with another guess to come | nothing: the field keeps the focus, so the keyboard and the page stay. A message line further down (Contexto, Tic-Tac-Toe online) comes in with its first message | `AutocompleteInput`, `GameFrame.InputRow` |
+| the keyboard opens under a focused field | nothing: **the page never moves for the keyboard** (owner, 2026-12-31). The answer row and its message line stick just above it (`src/utils/answerKeyboard.ts`) and go back when it closes. The list opens over the board, or down where there is room | `AutocompleteInput` |
+| typing, the list, a picked name, Confirm or Enter with another guess to come | nothing: the field keeps the focus, so the keyboard and the page stay. | `AutocompleteInput`, `GameFrame.InputRow` |
 | the answer shows (`locked`), or the board has to be used first (`boardFirst`: pick a square) | the field lets the keyboard go; then the next row | `AutocompleteInput` |
-| the keyboard closes (an answer was sent) | the whole game again, or its result, as in the rows above | `GameFrame` |
+| the keyboard closes (an answer was sent) | nothing; a result comes in as in the row above | `EndSequence` |
 
 It scrolls the least that shows the thing, not at all when it is visible, smoothly (at once under reduced motion), and
 drops a pending scroll the moment the player scrolls or types. An online round follows the same table; the screens
@@ -649,7 +649,8 @@ answers reveal — Rule 7.2) → `score` (`<ScorePanel>` with `onPlayAgain` and 
 puts its result at the top renders `ScoreLine` in `Status` and `ScoreActions` in the score slot.
 `EndSequence`, `ScorePanel` and `Spinner` are shell-owned; never restyle them.
 
-**After an online game** (owner, 2026-12-30, later the same day): Play again alone, the rest behind More options (MP-22).
+**After an online game** (owner, 2026-12-30, later the same day): Play again, and the other options in two rows directly under it (MP-22). Before it the
+board stays 2 s with every answer and your points (MP-23).
 
 **The buttons are the same after every solo game** (owner, 2026-12-30): two big ones, Play again and Change game
 (`.om-actions`), and under them a row of small ones (`.om-pills`): Share, Play series, Close game. Both rows

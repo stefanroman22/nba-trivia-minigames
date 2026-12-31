@@ -23,6 +23,7 @@ import type { StartingFiveGame, StartingFivePlayer, OnGameEnd, OnScore } from ".
 import { useReportScore } from "../hooks/useReportScore";
 import type { AnswerReview } from "../types/review";
 import "../styles/StartingFive.css";
+import { useAnswersShown } from "../context/BoardHoldContext";
 
 interface StartingFiveProps {
   gameInfo: StartingFiveGame[];
@@ -89,6 +90,7 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
   // Wrong names already typed this lineup: a repeat costs nothing.
   const triedRef = useRef<Set<string>>(new Set());
   const reduce = useReducedMotionSafe();
+  const answersShown = useAnswersShown();
   const { shareLabel, share } = useShareButton();
   // Every guess, sent to the guess log on game end / unmount; timed from when the lineup is shown.
   const [guessLog] = useState(() => createGuessLogger("starting-five"));
@@ -209,8 +211,12 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
         endedRef.current = true;
         guessLog.flush();
         // Win → in-place (Rule 7.3): the completed lineup stays in view while the
-        // bottom slot runs loader → score.
-        setBottomPhase("loader");
+        // bottom slot runs loader → score (online the score at once).
+        if (answersShown) {
+          setEndState({ score: maxPoints });
+          setBottomPhase("score");
+          answersShown();
+        } else setBottomPhase("loader");
         const found = { ...correctGuesses, [verdict.slot]: verdict.name };
         const end = () => onGameEnd?.(maxPoints, { inPlace: true, review: reviewOf(found, found) });
         // Solo only (the shell passes onClose; an online match does not): online, leaving
@@ -251,6 +257,11 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
           later(() => setLostReveal((prev) => ({ ...prev, [key]: revealAll[key] })), 300 + i * 260);
         });
         const finishedAt = 300 + toReveal.length * 260 + 300;
+        if (answersShown) later(() => {
+          setEndState({ score: finalScore });
+          setBottomPhase("score");
+          answersShown();
+        }, finishedAt - 300 - 260);
         const end = () => onGameEnd?.(finalScore, { inPlace: true, review: reviewOf(correctGuesses, revealAll) });
         // Solo only, as in the win path above.
         pendingEndRef.current = onClose ? end : null;

@@ -22,6 +22,7 @@ import type { NbaTeamLogo, OnGameEnd, OnScore } from "../types/types";
 import { useReportScore } from "../hooks/useReportScore";
 import type { AnswerReview } from "../types/review";
 import "../styles/NameLogo.css";
+import { useAnswersShown } from "../context/BoardHoldContext";
 
 interface NameLogoProps {
   seriesList: NbaTeamLogo[];
@@ -67,11 +68,14 @@ function NameLogo({ seriesList, pointsPerCorrect, onGameEnd, allTeams, onPlayAga
   // Solo only: every round as played, set once the last reveal is over. The recap then takes the board's place
   // (an online match moves on to its own screen).
   const [ended, setEnded] = useState<Rounds | null>(null);
+  // Online: the last answer is in. The points take the answer row's place while the board stands.
+  const [scored, setScored] = useState(false);
   // The last board has faded out: only then does the result come in, with the final board and in the same step.
   const [boardGone, setBoardGone] = useState(false);
   const { shareLabel, share } = useShareButton();
   const [imgLoaded, setImgLoaded] = useState(false);
   const reduce = useReducedMotion();
+  const answersShown = useAnswersShown();
 
   const currentTeam = seriesList[currentIndex];
 
@@ -173,6 +177,10 @@ function NameLogo({ seriesList, pointsPerCorrect, onGameEnd, allTeams, onPlayAga
       // a round that is gone.
       const finalScore = score + (isCorrect ? pointsPerCorrect : 0);
       pendingEndRef.current = onClose ? () => endNow(finalScore) : null;
+      if (answersShown) {
+        setScored(true);
+        answersShown();
+      }
     }
 
     if (isCorrect) {
@@ -191,6 +199,7 @@ function NameLogo({ seriesList, pointsPerCorrect, onGameEnd, allTeams, onPlayAga
 
 
   const moveToNext = (wasCorrect: boolean) => {
+    if (answersShown && currentIndex === seriesList.length - 1) return endNow(score + (wasCorrect ? pointsPerCorrect : 0)); // online the last board keeps its answer
     setShowPointsAnimation(false);
     setShowAnswer(false);
     setGuess("");
@@ -318,7 +327,7 @@ function NameLogo({ seriesList, pointsPerCorrect, onGameEnd, allTeams, onPlayAga
       {/* Keyed: the result is new content, not the answer row moved down by the longer final board. */}
       <GameFrame.Action key={boardGone ? "result" : "answer"}>
         <EndSequence
-          phase={!ended ? "input" : boardGone ? "score" : "leaving"}
+          phase={scored ? "score" : !ended ? "input" : boardGone ? "score" : "leaving"}
           input={
             <GameFrame.InputRow>
               <AutocompleteInput

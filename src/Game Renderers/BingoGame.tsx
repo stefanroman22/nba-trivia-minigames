@@ -15,6 +15,7 @@ import { playerMatches } from "../utils/criteria";
 import type { BingoCard, GameError, OnGameEnd, PlayerIndexEntry } from "../types/types";
 import type { AnswerReview } from "../types/review";
 import "../styles/BingoGame.css";
+import { useAnswersShown } from "../context/BoardHoldContext";
 
 export interface BingoGameProps {
   gameInfo: BingoCard[];
@@ -64,6 +65,7 @@ function BingoGame({ gameInfo, onGameEnd }: BingoGameProps) {
   const startRef = useRef(Date.now());
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const reduce = useReducedMotion();
+  const answersShown = useAnswersShown();
 
   const card = gameInfo && gameInfo.length > 0 ? gameInfo[0] : null;
 
@@ -119,6 +121,7 @@ function BingoGame({ gameInfo, onGameEnd }: BingoGameProps) {
           }),
         }
       : undefined;
+    answersShown?.(score);
     later(() => onGameEnd?.(score, { review }), 1700);
   };
 

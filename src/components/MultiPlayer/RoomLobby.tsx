@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useMultiplayer, type MpState } from "../../context/MultiplayerContext";
 import { fadeIn, swap } from "../../motion/variants";
@@ -11,6 +11,7 @@ import { Button } from "../ui";
 import RoomInvite from "./RoomInvite";
 import RoomSeats from "./RoomSeats";
 import WhatPicker from "./WhatPicker";
+import { useStageInView } from "./useInView";
 import { useRoomShare } from "./useRoomShare";
 
 /** What the room plays next, in words. */
@@ -40,8 +41,11 @@ export default function RoomLobby({ lobby }: { lobby: NonNullable<MpState["lobby
   const ready = missing <= 0 && !away;
   const status = missing > 1 ? `Waiting for ${missing} more players` : away ? `Waiting for ${away.username} to reconnect` : isHost ? null : "Waiting for the host to start";
   const step = seated < 2 ? "invite" : !isHost ? "guest" : choosing ? "choose" : "start";
+  // Entered from the code field or back from the choices, the page may stand lower than what the room shows now.
+  const roomRef = useRef<HTMLDivElement>(null);
+  useStageInView(roomRef, step, false);
   return (
-    <div className="on-setup on-lobby">
+    <div ref={roomRef} className="on-setup on-lobby">
       <RoomSeats lobby={lobby} empties={seated < 2 ? 1 : 0} />
       <AutoHeight style={{ width: "100%" }}>
         <AnimatePresence mode="wait" initial={false}>

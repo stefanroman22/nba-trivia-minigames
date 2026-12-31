@@ -16,14 +16,17 @@ const GIVE_UP_MS = 8000;
 
 /** The loading screen between the page you were on and the game's page, when a match starts somewhere else. */
 export default function MatchVeil() {
-  const { movingTo } = useMultiplayer();
+  const { movingTo, mp } = useMultiplayer();
   const [shown, setShown] = useState<string | null>(null);
   const since = useRef(0);
+  const knownRef = useRef(false);
+  useEffect(() => { knownRef.current = mp.gameShown; }); // first, so the effect below reads this render's
 
   useEffect(() => {
     if (movingTo) {
       since.current = Date.now();
-      setShown(movingTo.name);
+      // The match itself says which game it is, after its players.
+      setShown(knownRef.current ? movingTo.name : "the match");
       const id = window.setTimeout(() => setShown(null), GIVE_UP_MS);
       return () => window.clearTimeout(id);
     }

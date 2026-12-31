@@ -4,7 +4,7 @@ import AnimatedNumber from "../motion/AnimatedNumber";
 import { useReducedMotionSafe } from "../../hooks/useReducedMotionSafe";
 import { durations, easing } from "../../motion/tokens";
 import { stageEnter } from "../../motion/variants";
-import { bringGameIntoView, showGameAfterKeyboard } from "../../utils/bringIntoView";
+import { bringGameIntoView } from "../../utils/bringIntoView";
 
 /** True when a slot was given nothing renderable. `Children.toArray` already
  *  drops null/undefined/booleans, so an empty result means "nothing to show". */
@@ -62,8 +62,6 @@ function GameFrame({ fill = false, children }: GameFrameProps) {
   }, []);
   // Rule 4.9: a game that just mounted (start, Play again, an online round) is brought into view, once.
   useEffect(() => (ref.current ? bringGameIntoView(ref.current) : undefined), []);
-  // ...and again when the phone keyboard closes after an answer.
-  useEffect(() => (ref.current ? showGameAfterKeyboard(ref.current) : undefined), []);
   return <div ref={ref} className={`gf${fill ? " gf--fill" : ""}`}>{children}</div>;
 }
 

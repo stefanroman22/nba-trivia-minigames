@@ -4,6 +4,8 @@ import "../../styles/Multiplayer.css";
 import { playerKey, useMultiplayer, type LevelPick } from "../../context/MultiplayerContext";
 import { useRoomGuard } from "../../hooks/useRoomGuard";
 import { useModal } from "../../context/ModalContext";
+import { BoardHoldContext } from "../../context/BoardHoldContext";
+import { showConfirm } from "../../utils/Alerts";
 import { renderGame, preloadGameRenderer } from "../../Game Renderers/RenderGame";
 import ErrorBoundary from "../ErrorBoundary";
 import { fadeIn, swap as swapVariants } from "../../motion/variants";
@@ -68,7 +70,7 @@ function fmtElapsed(ms: number): string {
 
 /** The full online-match experience, driven entirely by the multiplayer store. */
 export default function OnlineMatch() {
-  const { mp, submitScore, sendTurnAction, proposeAgain, respondProposal, cancelProposal, leaveMatch, findMatch, findAnyMatch, stopMatch, restartRoom, proposeSwitch, proposeRandom, proposeSeries, setLevel, canSeries, canRoom, self } = useMultiplayer();
+  const { mp, submitScore, holdBoard, sendTurnAction, proposeAgain, respondProposal, cancelProposal, leaveMatch, findMatch, findAnyMatch, stopMatch, restartRoom, proposeSwitch, proposeRandom, proposeSeries, setLevel, canSeries, canRoom, self } = useMultiplayer();
   const { confirmLeave } = useRoomGuard();
   // The way out of a live match or room asks first too (Stefan, 2026-12-30); one that is over just closes.
   const leave = () => void confirmLeave();
@@ -184,6 +186,30 @@ export default function OnlineMatch() {
     </button>
   );
 
+  // Between two games of a series one press must not end it for everyone: this one asks, like leaving does.
+  const stopSeries = () => void showConfirm("It ends for everyone. Games already finished keep their points.", "Stop the series?", "Stop series", "Stay", true, true)
+    .then((ok) => { if (ok) stopMatch(); });
+  const choosing = !series || (series.done && standingsUp);
+  // Under the way on, always in the same two rows (Stefan, 2026-12-30): what to play next, and quieter, the rest. While
+  // a series runs only the second, the same on a game's result and on the standings, so nothing changes under a finger.
+  const options = (
+    <AutoHeight className="om-options">
+      <div className="om-options-in">
+        <AnimatePresence initial={false}>
+          {choosing && (changePill || seriesPill) && (
+            <motion.div key="next" className="om-pills" variants={fadeIn} initial="hidden" animate="visible" exit="exit">{changePill}{seriesPill}</motion.div>
+          )}
+        </AnimatePresence>
+        <div className="om-pills is-quiet">
+          {reviewPill}
+          {isHost && <button type="button" className="om-pill om-link" onClick={seriesOn ? stopSeries : stopMatch}>{seriesOn ? "Stop series" : "Back to lobby"}</button>}
+          {leavePill}
+        </div>
+        {choosing && roomInvite}
+      </div>
+    </AutoHeight>
+  );
+
   // ---- Per-phase body ----
   let body: React.ReactNode = null;
 
@@ -215,14 +241,16 @@ export default function OnlineMatch() {
         <div className="om-intro">
           <Matchup mp={mp} />
           {mp.game && (
-            <div className="om-intro-game">
+            // Its room is there from the start: nothing moves when it comes in. Its bar starts full at that moment.
+            <motion.div className="om-intro-game" initial={false} animate={mp.gameShown ? "visible" : "hidden"} variants={fadeIn} style={{ visibility: mp.gameShown ? "visible" : "hidden" }}>
               <NextGame
+                key={String(mp.gameShown)}
                 label={series ? `Game ${series.at + 1} of ${series.games.length}` : undefined}
                 name={mp.game.name}
                 level={mp.levelPick?.mine ? null : mp.level}
                 until={mp.levelPick ? null : mp.introUntil}
               />
-            </div>
+            </motion.div>
           )}
           {/* Only once the bar has run out without a round, or when it failed to load: then the line and the phase's
               own exit control come in under the rest, so nobody is stuck on the VS card and nothing above moves. */}
@@ -246,9 +274,12 @@ export default function OnlineMatch() {
   } else if (mp.phase === "playing") {
     body = (
       <motion.div key="playing" {...swap} className="om-stage om-stage--play">
+        {/* The finished board stays to be read, and takes no more input (BOARD_HOLD_MS). */}
+        <div className={`om-board${mp.hold ? " is-held" : ""}`}>
         {mp.gameData || mp.turnState ? (
           // A renderer that throws is replaced by a short notice; the match controls below still lead out.
           <ErrorBoundary inline>
+          <BoardHoldContext.Provider value={holdBoard}>
           {renderGame({
             gameId: mp.game?.id,
             // Turn games carry no round data (state comes via `turn`); renderers tolerate [].
@@ -263,12 +294,18 @@ export default function OnlineMatch() {
             // Normally unused: the board's chunk is preloaded from the search / VS card on.
             fallback: <CourtLoader label="Loading the game..." scale={0.8} />,
           })}
+          </BoardHoldContext.Provider>
           </ErrorBoundary>
         ) : (
           <CourtLoader label="Loading the game..." scale={0.8} />
         )}
+        </div>
         <div className="om-playbar">
-          <SessionTimer startedAt={playStartedAt} />
+          <AnimatePresence mode="wait" initial={false}>
+            {mp.hold?.points != null
+              ? <motion.span key="points" className="om-points tnum" variants={fadeIn} initial="hidden" animate="visible">{mp.hold.points} pts</motion.span>
+              : <motion.span key="time" className="om-time" variants={fadeIn} exit="exit"><SessionTimer startedAt={playStartedAt} stopped={mp.hold !== null} /></motion.span>}
+          </AnimatePresence>
           {mp.opponents.map((o, i) => (
             <OpponentChip key={playerKey(o) || i} name={o.username || "Player"} photo={o.profile_photo} state={chipStateOf(mp, o)} />
           ))}
@@ -311,15 +348,7 @@ export default function OnlineMatch() {
         )}
         <SeriesBoard series={series} opponent={mp.opponents[0]?.username || "Opponent"} />
         {series.done && resultActions}
-        <MoreOptions>
-          {series.done && (changePill || seriesPill) && <div className="om-pills">{changePill}{seriesPill}</div>}
-          <div className="om-pills is-quiet">
-            {series.done && reviewPill}
-            {isHost && <button type="button" className="om-pill om-link" onClick={stopMatch}>{series.done ? "Back to lobby" : "Stop series"}</button>}
-            {leavePill}
-          </div>
-          {series.done && roomInvite}
-        </MoreOptions>
+        {options}
       </motion.div>
     );
   } else if (mp.phase === "results") {
@@ -340,15 +369,7 @@ export default function OnlineMatch() {
           <Matchup mp={mp} showScores />
         )}
         {!series && resultActions}
-        <MoreOptions>
-          {!series && (changePill || seriesPill) && <div className="om-pills">{changePill}{seriesPill}</div>}
-          <div className="om-pills is-quiet">
-            {reviewPill}
-            {isHost && <button type="button" className="om-pill om-link" onClick={stopMatch}>Back to lobby</button>}
-            {leavePill}
-          </div>
-          {!series && roomInvite}
-        </MoreOptions>
+        {options}
       </motion.div>
     );
   } else if (mp.phase === "ended") {
@@ -386,24 +407,6 @@ export default function OnlineMatch() {
 
 /* ---------------- Sub-components ---------------- */
 
-
-/** After a game one button goes on with the same setup; everything else waits behind this one (owner, 2026-12-30). */
-function MoreOptions({ children }: { children: React.ReactNode }) {
-  const [shown, setShown] = useState(false);
-  return (
-    <div className="om-more">
-      <button type="button" className="om-pill om-more-btn" aria-expanded={shown} onClick={() => setShown(!shown)}>
-        More options
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-      </button>
-      <AutoHeight style={{ width: "100%" }}>
-        <AnimatePresence initial={false}>
-          {shown && <motion.div key="more" className="om-more-in" variants={fadeIn} initial="hidden" animate="visible" exit="exit">{children}</motion.div>}
-        </AnimatePresence>
-      </AutoHeight>
-    </div>
-  );
-}
 
 /** The seconds before a round in which its level can still change: the choice (for whoever asked for the game)
  *  over a line that runs out. The round starts by itself on what is chosen then. */
