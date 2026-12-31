@@ -462,6 +462,10 @@ export function relayDataEnv(repo = appRepo()) {
   return { DATA_PUBLIC_BASE: process.env.DATA_PUBLIC_BASE || pick('VITE_DATA_BASE'), QUESTIONS_PUBLIC_BASE: process.env.QUESTIONS_PUBLIC_BASE || pick('VITE_QUESTIONS_BASE') };
 }
 
+/** The Tic-Tac-Toe files our relay on `port` read since it started, one URL per line (written by relay-dealt.mjs). */
+export const relayDealtFile = (port) => path.join(LOG_DIR, `relay-dealt-${port}.txt`);
+const RELAY_DEALT = new URL('./relay-dealt.mjs', import.meta.url).href;
+
 /** The socket server with the env scripts/dev.mjs passes, on the given ports, plus the data hosts and the relay key.
  *  LOBBY_GRACE_MS is 10 s here (production: 5 min) so the suites' "dropped in the lobby, removed after the grace"
  *  cases stay short, and STANDIN is off so a player searching alone keeps searching instead of meeting the bot; the production default is covered by multiplayer_server/test/defaults.integration.test.js. */
@@ -469,9 +473,11 @@ function startSocket(port, webPort, djangoPort, relayKey, repo, ports) {
   if (!existsSync(path.join(repo, 'multiplayer_server', 'node_modules'))) {
     throw new Error(`${repo}: multiplayer_server has no node_modules — run \`npm ci --prefix multiplayer_server\` in the main checkout (a checkout junctions it)`);
   }
-  return startDetached(`socket-${port}`, port, process.execPath, ['multiplayer_server/src/index.js'], {
+  mkdirSync(LOG_DIR, { recursive: true });
+  writeFileSync(relayDealtFile(port), '');
+  return startDetached(`socket-${port}`, port, process.execPath, ['--import', RELAY_DEALT, 'multiplayer_server/src/index.js'], {
     repo, ports,
-    env: { ...process.env, ...relayDataEnv(repo), MULTIPLAYER_SHARED_SECRET: relayKey, PORT: String(port), LOBBY_GRACE_MS: process.env.LOBBY_GRACE_MS || '10000', STANDIN: 'off', CORS_ORIGINS: `http://localhost:${webPort}`, API_BASE_URL: `http://localhost:${djangoPort}` },
+    env: { ...process.env, ...relayDataEnv(repo), RELAY_DEALT_FILE: relayDealtFile(port), MULTIPLAYER_SHARED_SECRET: relayKey, PORT: String(port), LOBBY_GRACE_MS: process.env.LOBBY_GRACE_MS || '10000', STANDIN: 'off', CORS_ORIGINS: `http://localhost:${webPort}`, API_BASE_URL: `http://localhost:${djangoPort}` },
   });
 }
 
