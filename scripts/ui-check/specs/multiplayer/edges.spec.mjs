@@ -10,7 +10,7 @@ import { adapterFor } from '../../games/index.mjs';
 import { readStack } from '../../lib/stack.mjs';
 import {
   CUT_NETWORK, MP_LOCAL_LOAD, NOTICE, TOAST, both, checkResults, checkWaiting, createRoom, creditsEnabled, finishBoth, joinRoom, layoutBoth, leaveBy, lobbyCode, mpState,
-  networkSwitch, noticeMovesNothing, noticeText, onlineWith, openCodeEntry, openExtra, openMore, openPair, readStateLog, recordClasses, recordTexts, releasePair, resumedChip, roomWithBoth, shotBoth, shownName, sleep,
+  networkSwitch, noticeMovesNothing, noticeText, onlineWith, openCodeEntry, openExtra, optionsShown, openPair, readStateLog, recordClasses, recordTexts, releasePair, resumedChip, roomWithBoth, shotBoth, shownName, sleep,
   startMatch, startRoom, startStateLog, stateTrail, waitNotice, waitState,
 } from '../../lib/mp.mjs';
 import { onlineCtx, playBoth, playOnline, waitDone } from '../../lib/mp-play.mjs';
@@ -80,7 +80,7 @@ test('[MP-NET-01] a 1v1 player\'s connection drops for a few seconds mid-round w
   const notices = await recordTexts(host.page, NOTICE, async () => {
     chip = await recordClasses(host.page, CHIP, async () => {
       const t0 = Date.now();
-      const said = await noticeMovesNothing(host, ['.stage-title h1', '.stage-shell', '.stage-inner .om-stage--play > .gf'], async () => {
+      const said = await noticeMovesNothing(host, ['.stage-title h1', '.stage-shell', '.stage-inner .om-stage--play > .om-board > .gf'], async () => {
         await net.down();
         expect(await waitNotice(host, /disconnected/), 'the host is told about the drop').toBe(`${jName} disconnected. Trying to reconnect...`);
       });
@@ -133,7 +133,7 @@ test('[MP-NET-01] a 1v1 player\'s connection drops for a few seconds mid-round w
       expect(framesIn(p, 'pointsAwarded'), `${p.label}: credited once`).toBe(1);
       expect(after[i] - before[i], `${p.label}: /me/ rose by the toast amount`).toBe(seen[0]);
     }
-    await openMore(host);
+    await optionsShown(host);
     await L(host.page, 'multiplayer.exitGameLink').click();
     await waitState(joiner, 'ended', 10_000);
     await L(joiner.page, 'multiplayer.endedExit').click();
@@ -261,7 +261,7 @@ test('[MP-ROOM-04] three and more players: a full room (four seats), a room that
   await shotBoth(pair, 'results');
 
   // Closed: the host closes the room, and the code is dead.
-  await openMore(host);
+  await optionsShown(host);
   await leaveBy(host, 'multiplayer.closeRoomLink', 'Close your room?');
   await waitState(joiner, 'ended', 10_000);
   expect(await text(L(joiner.page, 'multiplayer.endedMsg'))).toBe('The host closed the room.');

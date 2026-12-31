@@ -7,7 +7,7 @@ import { test, expect, L } from '../../lib/fixtures.mjs';
 import { realUserAgent } from '../../lib/game-driver.mjs';
 import { gameById } from '../../lib/guest.mjs';
 import { adapterFor } from '../../games/index.mjs';
-import { TOAST, both, checkResults, creditsEnabled, finishBoth, layoutBoth, onlineWith, openMore, openPair, recordTexts, releasePair, reviewRoundTrip, roomWithBoth, shotBoth, startMatch, startRoom } from '../../lib/mp.mjs';
+import { TOAST, both, checkResults, creditsEnabled, finishBoth, layoutBoth, onlineWith, optionsShown, openPair, recordTexts, releasePair, reviewRoundTrip, roomWithBoth, shotBoth, startMatch, startRoom } from '../../lib/mp.mjs';
 import { TTT_SCORES, playBoth, playDuel } from '../../lib/mp-play.mjs';
 
 test.use({ userAgent: realUserAgent });
@@ -36,21 +36,20 @@ test('[MP-RESULT-01] a full 1v1 match: the host (all right) sees "You win!", the
   await checkResults(pair, { host: { outcome: 'win', score: h.expected }, joiner: { outcome: 'loss', score: j.expected }, timeTie: false });
   await layoutBoth(pair);
   await shotBoth(pair, 'results');
-  // 1v1 actions on both sides: only Play again in view; Change game, Play series and Close game behind More options (MP-19).
+  // 1v1 actions on both sides: Play again, and right under it the rest in two rows, all in view (MP-22).
   await both(pair, async (p) => {
     await expect(L(p.page, 'multiplayer.playAgain')).toBeVisible();
-    await expect(L(p.page, 'multiplayer.moreOptions')).toHaveAttribute('aria-expanded', 'false');
-    await expect(L(p.page, 'multiplayer.moreRows')).toHaveCount(0);
+    await optionsShown(p);
+    await expect(p.page.locator('.stage-inner').getByText('More options')).toHaveCount(0);
     const inView = await p.page.locator('.stage-inner .om-stage--results button').filter({ visible: true }).evaluateAll((bs) => bs.map((b) => (b.getAttribute('aria-label') || b.innerText).trim()));
-    expect(inView, 'nothing else beside them but the friend request at the opponent').toEqual([`Send friend request to ${(p === host ? joiner : host).username}`, 'Play again', 'More options']);
-    await openMore(p);
-    await expect(L(p.page, 'multiplayer.moreRows')).toHaveCount(2);
+    expect(inView, 'the friend request at the opponent, the way on, what to play next, and then the quiet row').toEqual([`Send friend request to ${(p === host ? joiner : host).username}`, 'Play again', 'Change game', 'Play series', 'See answers', 'Close game']);
+    await expect(L(p.page, 'multiplayer.optionRows')).toHaveCount(2);
+    const rows = await p.page.locator('.stage-inner .om-options-in > .om-pills').evaluateAll((rs) => rs.map((r) => [...r.querySelectorAll('button')].map((b) => b.innerText.trim())));
+    expect(rows, 'what to play next, and under it the rest').toEqual([['Change game', 'Play series'], ['See answers', 'Close game']]);
     await expect(L(p.page, 'multiplayer.resultsChangeGame')).toBeVisible();
     await expect(L(p.page, 'multiplayer.resultsSeries')).toBeVisible();
     await expect(L(p.page, 'multiplayer.exitGameLink')).toBeVisible();
   });
-  await layoutBoth(pair);
-  await shotBoth(pair, 'more-options');
 
   // The "+N pts" toast renders on the host's results (the relay credits a 1v1 match; a 0 awards nothing). The credit
   // itself (pointsAwarded values, /me/ points) is Logic Check's: LC-ROOMS-10 (spec §5 no-overlap).

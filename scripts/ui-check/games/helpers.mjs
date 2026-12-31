@@ -140,7 +140,7 @@ export async function nextTurn(page, readKey, prevKey, isOver, { timeout = 15_00
  * match (submitScore) when it ends, so the game is over once the playing screen gave way to waiting / results.
  */
 export async function shellIsOver(page) {
-  if (page.uicOnline) return page.evaluate(() => !document.querySelector('.stage-inner .om-stage--play') && !!document.querySelector('.stage-inner .om-stage'));
+  if (page.uicOnline) return page.evaluate(() => !!document.querySelector('.stage-inner .om-stage--play .om-board.is-held') || (!document.querySelector('.stage-inner .om-stage--play') && !!document.querySelector('.stage-inner .om-stage')));
   return page.evaluate(() => {
     const vis = (el) => !!el && el.getBoundingClientRect().height > 0 && getComputedStyle(el).visibility !== 'hidden';
     if (vis(document.querySelector('.playing-wrap .scorepanel')) || vis(document.querySelector('.playing-wrap .scorepanel-actions'))) return true; // Career Path: actions alone
@@ -206,10 +206,14 @@ export async function typeAndConfirm(page, text, { input = L(page, 'games.comboI
   if (open) {
     await page.waitForTimeout(200); // its 0.18 s entrance
     const at = await page.evaluate((sel) => {
-      const items = [...document.querySelectorAll(`${sel} [role="option"]`)].map((o) => o.getBoundingClientRect());
+      const items = [...document.querySelectorAll(`${sel} [role="option"]`)].map((o) => {
+        const r = o.getBoundingClientRect();
+        // Sideways with the keyboard up the list lies over the bar at the top (ui.css [data-kb]): then the bar hides nothing.
+        return { top: r.top, bottom: r.bottom, onTop: o.contains(document.elementFromPoint(r.left + r.width / 2, r.top + 3)) };
+      });
       const bar = [...document.querySelectorAll('nav')].map((n) => ({ r: n.getBoundingClientRect(), p: getComputedStyle(n).position })).filter((n) => /sticky|fixed/.test(n.p) && n.r.top <= 1).reduce((m, n) => Math.max(m, n.r.bottom), 0);
       const vh = document.documentElement.clientHeight;
-      return { n: items.length, whole: items.filter((r) => r.top >= bar - 1 && r.bottom <= vh + 1).length, first: items[0] ? Math.round(items[0].top) : null, vh };
+      return { n: items.length, whole: items.filter((r) => (r.top >= bar - 1 || (r.top >= -1 && r.onTop)) && r.bottom <= vh + 1).length, first: items[0] ? Math.round(items[0].top) : null, vh };
     }, LIST).catch(() => null);
     if (at && at.n && !at.whole) once(page, 'list-out-of-view', { selector: LIST, measured: `${at.n} suggestions, none whole on the screen (the first at y ${at.first} of ${at.vh})`, expected: 'at least one whole suggestion visible while typing' });
   }

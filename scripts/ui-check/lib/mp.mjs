@@ -87,13 +87,16 @@ function introInPage() {
 /**
  * Record the sequence of screens one player passes through (a rAF loop in the page; survives client-side route
  * changes, not reloads), and a snapshot of the VS intro on the first frame it is complete (two cards): the intro lasts
- * 2.6 s and may be over before the test could look at it. readStateLog → [{ state, t }] (t in ms since start,
- * consecutive duplicates collapsed); readIntro → { eyebrow, line, game, level, label, cards: [{ side, name, tag }], t } | null.
+ * 2.9 s and may be over before the test could look at it. readStateLog → [{ state, t }] (t in ms since start,
+ * consecutive duplicates collapsed); readIntro → { eyebrow, line, game, level, label, cards: [{ side, name, tag }], t, title,
+ * gameAt, gameTitle, bar } | null: `t` is when the players came with the page's title then, `gameAt` when the game came in under
+ * them (its own title then; `bar` = how much of the countdown was left, 0 to 1).
  */
 export async function startStateLog(page) {
   await page.evaluate(`(() => {
     const read = ${mpStateInPage.toString()};
     const intro = ${introInPage.toString()};
+    const title = () => (document.querySelector('.stage-title h1')?.textContent || '').trim();
     const log = (window.__mpLog = { rows: [], intro: null, t0: performance.now(), stop: false });
     const tick = () => {
       const s = read();
@@ -101,7 +104,14 @@ export async function startStateLog(page) {
       if (!last || last.state !== s) log.rows.push({ state: s, t: Math.round(performance.now() - log.t0) });
       if (s === 'intro' && !log.intro) {
         const snap = intro();
-        if (snap && snap.cards.length === 2 && snap.cards.every((c) => c.name)) log.intro = { ...snap, t: Math.round(performance.now() - log.t0) };
+        if (snap && snap.cards.length === 2 && snap.cards.every((c) => c.name)) log.intro = { ...snap, t: Math.round(performance.now() - log.t0), title: title(), gameAt: null };
+      }
+      if (s === 'intro' && log.intro && log.intro.gameAt === null) {
+        const g = [...document.querySelectorAll('.stage-inner .om-intro-game')].pop();
+        if (g && getComputedStyle(g).visibility !== 'hidden') {
+          const bar = g.querySelector('.sb-bar'), left = bar && bar.querySelector('i');
+          Object.assign(log.intro, { gameAt: Math.round(performance.now() - log.t0), gameTitle: title(), bar: left ? left.getBoundingClientRect().width / bar.getBoundingClientRect().width : null });
+        }
       }
       if (!log.stop) requestAnimationFrame(tick);
     };
@@ -281,13 +291,10 @@ export async function leaveBy(p, key, title) {
   await answerLeave(p, title, 'leave');
 }
 
-/** After an online game only the next one is in view: the other ways on and the ways out open behind More options (MP-19). */
-export async function openMore(p) {
-  const btn = L(p.page, 'multiplayer.moreOptions');
-  await btn.waitFor({ timeout: 10_000 });
-  if ((await btn.getAttribute('aria-expanded')) !== 'true') await btn.click({ timeout: 10_000 });
-  await expect(L(p.page, 'multiplayer.moreRows').last()).toBeVisible({ timeout: 5000 });
-  await p.page.waitForTimeout(400); // the part glides open
+/** The other ways on and the ways out stand in two rows under Play again (MP-22): wait until they are there. */
+export async function optionsShown(p) {
+  await expect(L(p.page, 'multiplayer.optionRows').last()).toBeVisible({ timeout: 10_000 });
+  await p.page.waitForTimeout(400); // the part glides in
 }
 
 /** One step out of whatever room / search / match the player is in, through the app's own controls. */
@@ -302,7 +309,6 @@ async function leaveStep(p, s) {
     case 'waiting':
       return (await clickIf(page, 'multiplayer.stopMatch')) || (await clickIf(page, 'multiplayer.stopSeries')) || (await clickIf(page, 'multiplayer.exitGameLink')) || (await clickIf(page, 'multiplayer.leaveSeries')) || clickIf(page, 'multiplayer.leaveRoomLink');
     case 'results':
-      await openMore(p).catch(() => {});
       return (await clickIf(page, 'multiplayer.closeRoomLink')) || (await clickIf(page, 'multiplayer.exitGameLink')) || (await clickIf(page, 'multiplayer.leaveSeries')) || clickIf(page, 'multiplayer.leaveRoomLink');
     case 'lobby':
       if (await clickIf(page, 'multiplayer.roomDone')) await page.waitForTimeout(500); // while the host chooses, the way out is away
@@ -688,7 +694,7 @@ export async function checkResults(pair, want) {
 /** See answers → the answer review modal (score line) → closed with its X; the modal leaves with an exit animation. */
 export async function reviewRoundTrip(p, wantScore, { longest = null } = {}) {
   const page = p.page;
-  if ((await mpState(page)) === 'results') await openMore(p);
+  if ((await mpState(page)) === 'results') await optionsShown(p);
   const btn = L(page, 'multiplayer.reviewBtn');
   if (!(await btn.isVisible({ timeout: 3000 }).catch(() => false))) {
     p.audit.violation('review', { selector: '.om-review', measured: 'no See answers button after the round', expected: 'See answers once the player has finished (MP-16)' });

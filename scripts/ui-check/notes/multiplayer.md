@@ -168,11 +168,11 @@ on arrival, usually before its searching screen or the button's "Cancel" label p
   (before that hold, on main@710a6a0, the relay settled in the same tick: the mover saw no banner, the other ~0.4 s). `watchBanner` records the banner per frame on both pages; `duel-banner` (< 1 s or never) is
   a REAL finding, not a timing flake. A claim after which the results are already up counts as landed.
 - MP-MATCH-01's intro is asserted from a snapshot the in-page state log takes on the first complete intro frame
-  (`readIntro`): the 2.6 s intro is often over before the test can look at it (pair A matched in 3.8 s once).
+  (`readIntro`): the 2.9 s intro is often over before the test can look at it (pair A matched in 3.8 s once).
 
 ## Waits and timings that matter
 
-- VS intro 2.6 s (`INTRO_ELAPSED`), then playing once the round is in. `startRoom` / `startMatch` wait intro|playing
+- VS intro 2.9 s (`INTRO_ELAPSED`; the game comes in after 1.3 s, at once in games 2+ of a series), then playing once the round is in. `startRoom` / `startMatch` wait intro|playing
   (20 s) then playing (30 s).
 - The relay refuses a restart / start within 3 s of the previous deal (`RESTART_MIN_MS`): never Start right after Stop.
 - Notices: info / warn auto-clear after 3.2 s, "+N pts" after 1.5 s, errors stay. `waitNotice` polls 100 ms; the copy
@@ -225,4 +225,6 @@ on arrival, usually before its searching screen or the button's "Cancel" label p
 - A notice auto-clears after 3.2 s: assert it with `waitNotice` / `recordTexts` right after the action, not later.
 - The "+N pts" toast lasts 1.5 s: recorded from before the round ends (`recordTexts` around the joiner's play).
 - (20261014-1153) MP-GAME-wordle timed out (420 s, shot stays on the lobby): not judged, no repro; check whether the wordle online start stalls before filing.
-- (20261014-1153) The tictactoe duel-banner hold (1800 ms in TicTacToe.tsx) is cut short by the context's MATCH_RESULT, which fires the moment the relay settles the board; draws on pairB-D show 0 ms.
+- The finished board is held 2 s (`BOARD_HOLD_MS`, MP-23) and everything the relay says about what comes after waits for it. `mpState` still says `playing` then;
+  for the adapters the round is over (`shellIsOver`: `.om-board.is-held`), and `playBoth` reads how long it stayed (`checkHold`). It replaced the cut-off Tic-Tac-Toe banner of 20261014-1153.
+- Between two games of a series the result (3.5 s) and the standings (5.5 s) go by themselves: read both screens at once, and press right away (MP-ROOM-08 has about 9 s).

@@ -6,7 +6,7 @@ import { test, expect, L } from '../../lib/fixtures.mjs';
 import { realUserAgent } from '../../lib/game-driver.mjs';
 import { gameById } from '../../lib/guest.mjs';
 import { adapterFor } from '../../games/index.mjs';
-import { NOTICE, both, finishBoth, onlineWith, openMore, openPair, releasePair, shotBoth, shownName, startMatch, waitNotice, waitState } from '../../lib/mp.mjs';
+import { NOTICE, both, finishBoth, onlineWith, optionsShown, openPair, releasePair, shotBoth, shownName, startMatch, waitNotice, waitState } from '../../lib/mp.mjs';
 import { playBoth } from '../../lib/mp-play.mjs';
 
 test.use({ userAgent: realUserAgent });
@@ -52,7 +52,7 @@ test('[MP-TIMEOUT-01] @slow the relay\'s 30 s limits, for real: a lone search en
   res.forEach((n, i) => { if (n !== 'No response in time.') [host, joiner][i].audit.violation('notice', { selector: NOTICE, measured: `"${n}"`, expected: '"No response in time."' }); });
   await both(pair, (p) => expect(L(p.page, 'multiplayer.playAgain')).toBeVisible());
   await shotBoth(pair, 'no-response');
-  await openMore(host);
+  await optionsShown(host);
   await L(host.page, 'multiplayer.exitGameLink').click({ timeout: 10_000 });
   await waitState(joiner, 'ended', 10_000);
   await L(joiner.page, 'multiplayer.endedExit').click();

@@ -10,7 +10,7 @@ import { realUserAgent } from '../../lib/game-driver.mjs';
 import { gameById } from '../../lib/guest.mjs';
 import { adapterFor } from '../../games/index.mjs';
 import {
-  answerLeave, both, checkResults, createRoom, finishBoth, joinRoom, layoutBoth, leaveBy, lobbyCode, mpState, noticeMovesNothing, onlineWith, openMore, openPair,
+  answerLeave, both, checkResults, createRoom, finishBoth, joinRoom, layoutBoth, leaveBy, lobbyCode, mpState, noticeMovesNothing, onlineWith, optionsShown, openPair,
   pickGame, planGame, readIntro, readStateLog, releasePair, shotBoth, startMatch, startRoom, startStateLog, stateTrail, waitNotice, waitState,
 } from '../../lib/mp.mjs';
 import { TTT_SCORES, lossScenario, playBoth, playDuel } from '../../lib/mp-play.mjs';
@@ -28,7 +28,7 @@ const UNTIL_GONE = { tail: 4500 };
 /** The games with Easy, Medium and Hard, from the game server's own list. */
 const WITH_LEVELS = [...readFileSync(new URL('../../../../multiplayer_server/src/onlineGames.js', import.meta.url), 'utf8').matchAll(/id: "([a-z-]+)"[^}]*levels: true/g)].map((m) => m[1]);
 const pick = (p, name) => L(p.page, 'multiplayer.onlineSwitch').filter({ hasText: name }).click();
-const playing = (p) => p.page.locator('.stage-inner .om-stage--play > .gf').innerText();
+const playing = (p) => p.page.locator('.stage-inner .om-stage--play > .om-board > .gf').innerText();
 const nameOf = (pair, p) => (p === pair.host ? pair.joiner : pair.host).username;
 /** The game of the newest match or restart (a Tic-Tac-Toe duel gets no roundData). */
 const dealt = (p) => ['matchFound', 'matchRestart'].flatMap((name) => p.cap.events().filter((e) => e.dir === 'in' && e.event === name)).sort((a, b) => a.at - b.at).pop()?.args[0]?.game?.id;
@@ -120,10 +120,10 @@ test('[MP-ROOM-07] a private room on Play online: create, join with the code, th
 
   await layoutBoth(pair);
 
-  // After the game: the host has the next one, and behind More options the other ways on and out; the friend waits.
+  // After the game: the host has the next one, with the other ways on and out under it; the friend waits.
   await expect(L(host.page, 'multiplayer.playAgain')).toBeVisible();
   await expect(joiner.page.locator('.om-stage--results .om-prompt-text')).toContainText('Waiting for the host');
-  await both(pair, openMore);
+  await both(pair, optionsShown);
   await expect(L(host.page, 'multiplayer.resultsSeries')).toBeVisible();
   await expect(L(host.page, 'multiplayer.closeRoomLink')).toBeVisible();
   await expect(L(joiner.page, 'multiplayer.leaveRoomLink')).toBeVisible();
@@ -242,7 +242,7 @@ test.describe('pair A', () => {
     await startMatch(pair);
     await playBoth(pair, adapterFor(SW.id));
     await both(pair, (p) => waitState(p, 'results', 30_000));
-    await openMore(host);
+    await optionsShown(host);
     await L(host.page, 'multiplayer.resultsSeries').click();
     const send = host.page.locator('.modal-panel button', { hasText: 'Ask your opponent' });
     await host.page.waitForTimeout(400);
@@ -258,6 +258,7 @@ test.describe('pair A', () => {
         const intro = await readIntro(p.page);
         expect(intro?.eyebrow, `${p.label}: a series`).toBe('Series, 3 games');
         expect([intro?.label, intro?.game], `${p.label}: which game of it this is`).toEqual([`Game ${n} of 3`, game.name]);
+        if (n > 1) expect(intro.gameAt - intro.t, `${p.label}: the standings named this game, so it stands with the players at once`).toBeLessThan(400);
         await startStateLog(p.page);
       });
       expect(played, 'a game that was not in the series yet').not.toContain(game.id);
@@ -313,9 +314,47 @@ test.describe('pair A', () => {
     await expect(L(host.page, 'multiplayer.headline')).toHaveText('You win the series!');
     await expect(L(joiner.page, 'multiplayer.headline')).toHaveText('You lost the series');
     await both(pair, (p) => expect(L(p.page, 'multiplayer.playAgain')).toBeVisible());
-    await both(pair, openMore);
+    await both(pair, optionsShown);
     await layoutBoth(pair);
     await shotBoth(pair, 'series-over');
+    await finishBoth(pair);
+  });
+
+  test('[MP-ROOM-08] a series in a private room: the friend can only leave; Stop series after the first game asks the host, Stay keeps the series, Stop series brings both back to the room', async ({ mp }) => {
+    test.setTimeout(420_000);
+    const pair = await openPair(mp, ONLINE);
+    const { host, joiner } = pair;
+    const code = await createRoom(host);
+    await joinRoom(joiner, code);
+    await L(host.page, 'multiplayer.roomChange').click();
+    await pick(host, 'Series');
+    await expect(host.page.locator('.on-lobby .on-series')).toBeVisible();
+    await L(host.page, 'multiplayer.roomDone').click();
+    await both(pair, (p) => expect(L(p.page, 'multiplayer.roomPlan')).toHaveText(/^Series of 3/, { timeout: 8000 }));
+    await both(pair, (p) => startStateLog(p.page));
+    await startRoom(pair);
+    const game = await sameGameHere(pair);
+    const max = host.cap.frames('roundData', { dir: 'in' }).pop()?.seriesMax;
+    await playDrawn(pair, game, '', (score) => Math.min(100, Math.round((100 * score) / max)));
+    await both(pair, (p) => waitState(p, 'results', 30_000));
+
+    // Between two games there is only the quiet row, and one press on Stop series must not end it for everyone.
+    await L(host.page, 'multiplayer.stopSeriesPill').click();
+    await expect(host.page.locator('.swal2-popup .swal2-html-container')).toHaveText('It ends for everyone. Games already finished keep their points.');
+    await answerLeave(host, 'Stop the series?', 'stay');
+    await both(pair, async (p) => {
+      await expect(L(p.page, 'multiplayer.optionRows')).toHaveCount(1);
+      await expect(L(p.page, 'multiplayer.resultsSeries')).toHaveCount(0);
+    });
+    await expect(L(joiner.page, 'multiplayer.stopSeriesPill'), 'only the host can stop it').toHaveCount(0);
+    await expect(L(joiner.page, 'multiplayer.leaveRoomLink')).toBeVisible();
+    await shotBoth(pair, 'between-games');
+    await L(host.page, 'multiplayer.stopSeriesPill').click(); // still there: Stay kept the series
+    await answerLeave(host, 'Stop the series?', 'leave');
+    await both(pair, (p) => waitState(p, 'lobby', 10_000));
+    expect(await lobbyCode(host), 'the same room').toBe(code);
+    await expect(L(joiner.page, 'multiplayer.seats')).toHaveCount(2);
+    await shotBoth(pair, 'stopped');
     await finishBoth(pair);
   });
 
