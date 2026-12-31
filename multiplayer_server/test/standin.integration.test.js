@@ -230,29 +230,27 @@ test("two people are paired at once, never with the stand-in", async () => {
 
 test("Tic-Tac-Toe against the stand-in is played to a result", async () => {
   const a = await player();
-  const found = next(a, "matchFound");
-  a.emit("findMatch", { game: { id: "tictactoe" } });
-  const { code } = await found;
+  // Listening before the search: the first turnState can come right behind matchFound.
   let turns = 0;
   a.on("turnState", () => turns++);
   // Only every other turn is used, so the stand-in gets to play.
   let mine = 0;
-  a.on("turnState", ({ state }) => {
+  a.on("turnState", ({ code, state }) => {
     if (state.turnUid !== a.me.id || state.winnerUid || state.draw) return;
     const cell = state.board.map((c, i) => (c ? -1 : i)).filter((i) => i >= 0).at(-1);
     const free = NAMES.find((n) => !state.board.some((c) => c?.playerId === n.id) && n.id > 20);
     if (cell !== undefined) a.emit("turnAction", { code, action: { type: "claim", cell, playerName: free.full_name } });
     mine++;
   });
+  a.emit("findMatch", { game: { id: "tictactoe" } });
   const r = await next(a, "matchResult", 15000);
   assert.ok([300, 180, 45].includes(r.yourScore) && mine > 1 && turns > 3);
 });
 
 test("the stand-in plays a turn in the open: a square, then its answer; a turn it lets go is a wrong answer first", async () => {
   const a = await player();
-  const found = next(a, "matchFound");
-  a.emit("findMatch", { game: { id: "tictactoe" } });
-  const { code } = await found;
+  let code = null;
+  a.on("matchFound", (d) => { code = d.code; });
   let turn = [], taken = 0, passed = 0, last = null;
   a.on("turnPick", (d) => turn.push(["pick", d.cell, d.code]));
   a.on("turnMiss", (d) => turn.push(["miss", d.cell, d.code]));
@@ -278,6 +276,7 @@ test("the stand-in plays a turn in the open: a square, then its answer; a turn i
       const cell = [0, 1, 5, 6, 7, 2, 3, 4, 8].find((i) => !state.board[i]);
       if (cell !== undefined && cells < 9) a.emit("turnAction", { code, action: { type: "claim", cell, playerName: free.full_name } });
     });
+    a.emit("findMatch", { game: { id: "tictactoe" } });
   });
   assert.ok(taken + passed > 0);
 });
