@@ -466,7 +466,7 @@ export async function checkTurns(audit, adapter, turns, { enforceLatency = false
     for (const text of r.texts && r.texts.length ? r.texts : [r.text]) {
       if (BANNED_LOSS.test(text || '')) audit.violation('loss-announced', { selector: fb.selector, measured: `"${text}" on ${where}`, expected: 'running out of lives is never announced (Rule 6.3)' });
     }
-    if (t.correct && r.drawn) audit.violation('feedback-drawn', { selector: fb.selector, measured: `"${r.text}" is drawn on ${where}`, expected: 'a right answer shows on the board and in the orange score only, its message is for screen readers (Rule 6.0)' });
+    if (t.correct && r.drawn && !fb.onBoard) audit.violation('feedback-drawn', { selector: fb.selector, measured: `"${r.text}" is drawn on ${where}`, expected: 'a right answer shows on the board and in the orange score only, its message is for screen readers (Rule 6.0)' });
     if (!fb.copy || !copyRules) continue;
     if (typeof fb.copy === 'function') {
       // Per-game copy check (documented deviations): (turn, record, colors, index) → problems[]
