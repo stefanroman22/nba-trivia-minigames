@@ -3,25 +3,33 @@ import AnimatedNumber from "../motion/AnimatedNumber";
 import CountdownBar from "./CountdownBar";
 import PlayerName from "./PlayerName";
 import { useMultiplayer, type LiveSeries } from "../../context/MultiplayerContext";
+import GameReel from "../motion/GameReel";
+import { useReel, type ReelStage } from "../../hooks/useReel";
 import LevelTag from "../LevelTag";
 import type { SeriesRow } from "../../utils/seriesView";
 import type { Difficulty } from "../../types/types";
 
-/** The game about to be played: under the players' cards, and under the standings the time left until it starts. */
-export function NextGame({ label, name, level, until = null }: { label?: string; name: string; level: Difficulty | null; until?: number | null }) {
+/** The game about to be played: under the players' cards, and under the standings the time left until it starts.
+ *  `reel`: this game is news, so it rolls in; its level comes with it, and with `lineWaits` the line only starts then. */
+export function NextGame({ label, name, level, until = null, reel, lineWaits = false }: { label?: string; name: string; level: Difficulty | null; until?: number | null; reel?: ReelStage; lineWaits?: boolean }) {
+  const rolling = reel !== undefined && reel !== "landed";
   return (
     <div className="sb-next" role="status">
       {label && <span className="sb-next-lbl">{label}</span>}
-      <LevelTag level={level} />
-      <span className="sb-next-name font-display">{name}</span>
-      {until !== null && <CountdownBar key={until} until={until} />}
+      {level && <span className={`sb-next-lvl${rolling ? " is-off" : ""}`}><LevelTag level={level} /></span>}
+      {reel ? <GameReel name={name} stage={reel} /> : <span className="sb-next-name font-display">{name}</span>}
+      {until !== null && (
+        <span className={`sb-next-line${lineWaits && rolling ? " is-off" : ""}`}><CountdownBar key={`${until}${lineWaits && rolling}`} until={until} /></span>
+      )}
     </div>
   );
 }
 
 /** The standings of a series: every player's points, best first, and the game that comes next. The games after that stay
- *  unknown (Stefan, 2026-12-30); at the end the list shows them all with their results. */
-export default function SeriesBoard({ series, opponent }: { series: LiveSeries; opponent: string }) {
+ *  unknown (Stefan, 2026-12-30); at the end the list shows them all with their results. `reelAt`: when the next
+ *  game rolls in (null: it is already known, after a reload). */
+export default function SeriesBoard({ series, opponent, reelAt }: { series: LiveSeries; opponent: string; reelAt: number | null }) {
+  const reel = useReel(reelAt);
   const { self } = useMultiplayer();
   const next = series.done ? null : series.games[series.at];
   const pair: SeriesRow[] = [{ ...series.you, you: true }, { ...series.them, username: opponent, you: false }];
@@ -64,7 +72,7 @@ export default function SeriesBoard({ series, opponent }: { series: LiveSeries; 
           ))}
         </ol>
       )}
-      {next && <NextGame label="Next game" name={next.name} level={next.level} until={series.nextAt} />}
+      {next && <NextGame label="Next game" name={next.name} level={next.level} until={series.nextAt} reel={reel} />}
     </div>
   );
 }

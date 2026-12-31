@@ -32,7 +32,7 @@ import { getAccessToken, refreshSession } from "../utils/Api";
 import { BAN_CODE, reportBan } from "../utils/ban";
 import { GUEST_NAME_RULES, guestDisplayName, isGuestName, readGuest, setGuestName as keepGuestName, storeGuest } from "../utils/guestIdentity";
 import { addGuestPoints } from "../utils/guestPoints";
-import { BOARD_HOLD_MS, FINISHED_SHOWN_MS, PLAYERS_FIRST_MS, VS_INTRO_MS, rebaseTurnClock, withPhoto } from "../utils/onlineWire";
+import { BOARD_HOLD_MS, FINISHED_SHOWN_MS, GAME_REEL_MS, PLAYERS_FIRST_MS, VS_INTRO_MS, rebaseTurnClock, withPhoto } from "../utils/onlineWire";
 import { askLeaveRoom, leaveCopy } from "../utils/roomLeave";
 import { navHistory } from "../utils/navHistory";
 import { isAccessTokenExpired } from "../utils/session";
@@ -193,6 +193,8 @@ export interface MpState {
   /** False for the first moments of an intro that brings something new: the players show alone, and the page does not
    *  name the game yet. True from the search on for a game this player asked for. */
   gameShown: boolean;
+  /** When the reel of a game nobody knew starts (this device's clock); null for a known one. `gameShown` turns true as it lands. */
+  reelAt: number | null;
   /** The round is over for this player and its board still stands, to be read (still "playing").
    *  `stoppedAt`: when its last answer stood there, where the clock stops; `submitted`: the score is in, so the waiting
    *  screen is next. */
@@ -219,7 +221,7 @@ export interface MpState {
 const initial: MpState = {
   phase: "idle", code: null, game: null, any: false, level: null, levelPick: null, random: false, series: null, roomType: null, roomSize: 2, role: null,
   queueInfo: null, opponents: [], oppStatus: {}, lobby: null, friendPending: null,
-  friendJoinError: null, gameData: null, turnState: null, turnPick: null, turnMiss: null, introElapsed: false, introUntil: 0, gameShown: false, hold: null, yourScore: null, seriesMax: null, review: null,
+  friendJoinError: null, gameData: null, turnState: null, turnPick: null, turnMiss: null, introElapsed: false, introUntil: 0, gameShown: false, reelAt: null, hold: null, yourScore: null, seriesMax: null, review: null,
   opponentScore: null, standings: null, outcome: null, proposal: null, ended: null,
   notice: null, stopped: null, error: null,
 };
@@ -335,8 +337,13 @@ export const followsStandings = (series?: { at: number; done: boolean } | null):
 
 /** Whether the players of a round that starts now know what it is. Only a random game and the first of a series are
  *  news; a request, the room, the standings, a message or the choice of its level named any other. */
-const gameKnown = (a: Extract<Action, { t: "MATCH_RESTART" }>): boolean =>
-  Boolean(a.levelPick) || (a.series ? followsStandings(a.series) : Boolean(a.message) || !a.random);
+const gameKnown = (state: MpState, a: Extract<Action, { t: "MATCH_RESTART" }>): boolean =>
+  Boolean(a.levelPick) || (a.series ? followsStandings(a.series) : Boolean(a.message) || !a.random || a.game?.id === state.game?.id);
+
+/** The intro of a round: a game nobody knows rolls in after the players, and its line runs out after that. */
+const introOf = (known: boolean, until: number) => (known
+  ? { gameShown: true, introUntil: until, reelAt: null }
+  : { gameShown: false, introUntil: until + GAME_REEL_MS, reelAt: until - VS_INTRO_MS + PLAYERS_FIRST_MS });
 
 /** The round is on screen; the last one's answers, open until now on the standings, are gone (MP-16). */
 const PLAY = { phase: "playing", gameShown: true, review: null } as const;
@@ -356,9 +363,9 @@ function reducer(state: MpState, a: Action): MpState {
       return {
         ...initial, phase: "intro", code: a.code, role: a.role, opponents: a.opponents,
         oppStatus: freshStatus(a.opponents), game: a.game, level: a.level, random: a.random, series: a.series, roomType: a.roomType,
-        roomSize: a.roomSize, introUntil: a.introUntil,
+        roomSize: a.roomSize,
         // The very game this player searched for, or was asked to play: nothing to reveal.
-        gameShown: !a.series && (a.named || (state.phase === "searching" && state.gameShown && state.game?.id === a.game.id)),
+        ...introOf(!a.series && (a.named || (state.phase === "searching" && state.gameShown && state.game?.id === a.game.id)), a.introUntil),
       };
     case "LEVEL":
       return { ...state, level: a.level };
@@ -414,7 +421,7 @@ function reducer(state: MpState, a: Action): MpState {
       };
     case "MATCH_RESTART":
       return {
-        ...state, phase: "intro", hold: null, introElapsed: false, introUntil: a.introUntil, gameShown: gameKnown(a), gameData: null, turnState: null,
+        ...state, phase: "intro", hold: null, introElapsed: false, ...introOf(gameKnown(state, a), a.introUntil), gameData: null, turnState: null,
         game: a.game ?? state.game, level: a.level, levelPick: a.levelPick, random: a.random,
         // The standings that stay up keep their run-out line.
         series: a.series && followsStandings(a.series) ? { ...a.series, nextAt: state.series?.nextAt ?? 0 } : a.series,
@@ -1213,7 +1220,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(id);
   }, [mp.phase, mp.introElapsed, mp.introUntil]);
 
-  // ---- A new match: its game comes in under the players a moment after them. ----
+  // ---- A new match: its game comes in under the players a moment after them, and is known once its reel has landed. ----
   useEffect(() => {
     if (mp.phase !== "intro" || mp.gameShown) return;
     const id = setTimeout(() => dispatch({ t: "GAME_SHOWN" }), Math.max(0, mp.introUntil - (VS_INTRO_MS - PLAYERS_FIRST_MS) - Date.now()));

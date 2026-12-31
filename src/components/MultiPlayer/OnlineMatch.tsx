@@ -19,6 +19,7 @@ import { tagOf } from "./playerTag";
 import FriendButton from "./FriendButton";
 import PlayerName from "./PlayerName";
 import RankUpLine from "../RankUpLine";
+import { useReel } from "../../hooks/useReel";
 import SeriesBoard, { NextGame } from "./SeriesBoard";
 import LevelTag from "../LevelTag";
 import CountdownBar from "./CountdownBar";
@@ -43,6 +44,9 @@ const swap = {
   exit: { opacity: 0, y: -10, scale: 0.99 },
   transition: { duration: 0.34, ease: EASE },
 };
+
+/** The standings have taken the result's place (one swap out, one in). */
+const STANDINGS_IN_MS = 700;
 
 /** A new screen is in place after this: the swap (0.34 s) and the height glide (0.3 s), with some margin. */
 const SCREEN_SETTLE_MS = 900;
@@ -103,12 +107,24 @@ export default function OnlineMatch() {
   useEffect(() => { if (mp.phase === "searching") wasAny.current = mp.any; }, [mp.phase, mp.any]);
   // In a series a game's own result gives way to the standings by itself.
   const [standingsUp, setStandingsUp] = useState(false);
+  // Their next game rolls in once, for who saw this game end here: not again on a reload or a reconnect.
+  const [nextReelAt, setNextReelAt] = useState<number | null>(null);
+  const nextIsNews = useRef(false);
+  useEffect(() => {
+    if (mp.phase === "playing" || mp.phase === "waiting") nextIsNews.current = true;
+    if (mp.phase !== "results" && mp.phase !== "intro") setNextReelAt(null);
+  }, [mp.phase]);
+  const reel = useReel(mp.phase === "intro" ? mp.reelAt : null);
   const { phase, series } = mp;
   useEffect(() => {
     if (phase !== "results" || !series) return setStandingsUp(false);
     // Back from a reload with little time left before the next game: the standings straight away.
     const left = series.nextAt === null ? SERIES_RESULT_MS : Math.min(SERIES_RESULT_MS, series.nextAt - Date.now() - 4000);
-    const id = window.setTimeout(() => setStandingsUp(true), Math.max(0, left));
+    const id = window.setTimeout(() => {
+      setStandingsUp(true);
+      if (nextIsNews.current && !series.done) setNextReelAt(Date.now() + STANDINGS_IN_MS);
+      nextIsNews.current = false;
+    }, Math.max(0, left));
     return () => window.clearTimeout(id);
   }, [phase, series]);
   const standings = series && ((phase === "results" && standingsUp) || (phase === "intro" && followsStandings(series)));
@@ -118,6 +134,13 @@ export default function OnlineMatch() {
   const barRef = useRef<HTMLDivElement>(null);
   const held = mp.hold !== null;
   useEffect(() => (held && barRef.current ? bringEndIntoView(barRef.current) : undefined), [held]);
+  // A window closed on the way here (Change game, Play series) can leave the focus on the header, its own button being gone:
+  // Enter would press that instead of sending the answer. The board starts without it.
+  const boardUp = phase === "playing" && Boolean(mp.gameData || mp.turnState);
+  useEffect(() => {
+    const at = document.activeElement;
+    if (boardUp && at instanceof HTMLElement && at !== document.body && !omRef.current?.contains(at) && !at.closest('[role="dialog"], [role="alertdialog"]')) at.blur();
+  }, [boardUp]);
   // The screen's box glides only from one screen to the next. Once a screen is in place the box just follows it:
   // what grows inside has its own glide, and so has the stage around it.
   const [settledScreen, setSettledScreen] = useState<string | null>(null);
@@ -252,7 +275,7 @@ export default function OnlineMatch() {
         {series.done && series.outcome !== "tie" && series.you.points === series.them.points && (
           <p className="om-time-note">{series.you.wins === series.them.wins ? "Same points, faster time wins" : "Same points, more games won"}</p>
         )}
-        <SeriesBoard series={series} opponent={mp.opponents[0]?.username || "Opponent"} />
+        <SeriesBoard series={series} opponent={mp.opponents[0]?.username || "Opponent"} reelAt={nextReelAt} />
         {series.done && resultActions}
         {options}
       </motion.div>
@@ -269,10 +292,11 @@ export default function OnlineMatch() {
         <div className="om-intro">
           <Matchup mp={mp} />
           {mp.game && (
-            // Its room is there from the start: nothing moves when it comes in. Its bar starts full at that moment.
-            <motion.div className="om-intro-game" initial={false} animate={mp.gameShown ? "visible" : "hidden"} variants={fadeIn} style={{ visibility: mp.gameShown ? "visible" : "hidden" }}>
+            // Its room is there from the start: nothing moves when it comes in. Its bar starts full once the game is known.
+            <motion.div className="om-intro-game" initial={false} animate={reel === "wait" ? "hidden" : "visible"} variants={fadeIn} style={{ visibility: reel === "wait" ? "hidden" : "visible" }}>
               <NextGame
-                key={String(mp.gameShown)}
+                reel={mp.reelAt === null ? undefined : reel}
+                lineWaits
                 label={series ? `Game ${series.at + 1} of ${series.games.length}` : undefined}
                 name={mp.game.name}
                 level={mp.levelPick?.mine ? null : mp.level}
