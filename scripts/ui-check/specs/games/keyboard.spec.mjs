@@ -100,6 +100,12 @@ for (const [over, title, ids] of [
         let said = null;
         await playTurns(page, adapter, newCtx({ cap, fiber, vp, audit: null }, 'wrong'), { plan: () => false, stopAfter: 1, onFirstFeedback: async () => {
           await page.waitForTimeout(250);
+          // With the keyboard gone the page may still be gliding to the message: until it has held still for some frames.
+          await page.evaluate(() => new Promise((done) => {
+            let y = scrollY, still = 0, end = performance.now() + 900;
+            const tick = () => { still = scrollY === y ? still + 1 : 0; y = scrollY; if (window.__kb.up || still >= 6 || performance.now() > end) done(); else requestAnimationFrame(tick); };
+            requestAnimationFrame(tick);
+          }));
           said = await page.evaluate(stand, { row: ROW, part: MESSAGE });
           await audit.shot(`${title}-${id}-message`);
         } });
