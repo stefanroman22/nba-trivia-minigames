@@ -47,7 +47,7 @@ const tooClose = ({ part, list, room }) => {
     range.selectNodeContents(n);
     for (const r of range.getClientRects()) look(n.parentElement, r, `"${n.nodeValue.trim().slice(0, 30)}"`);
   }
-  for (const el of wrap.querySelectorAll('input, .btn, img, svg, canvas')) look(el, el.getBoundingClientRect(), el.className?.baseVal ?? (el.className || el.tagName), el.matches('input:focus') ? 4 : 0);
+  for (const el of wrap.querySelectorAll('input, .btn, .cx-giveup, img, svg, canvas')) look(el, el.getBoundingClientRect(), el.className?.baseVal ?? (el.className || el.tagName), el.matches('input:focus') ? 4 : 0);
   return found;
 };
 
