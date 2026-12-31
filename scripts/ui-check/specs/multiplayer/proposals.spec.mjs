@@ -6,7 +6,7 @@ import { realUserAgent } from '../../lib/game-driver.mjs';
 import { gameById } from '../../lib/guest.mjs';
 import { adapterFor } from '../../games/index.mjs';
 import {
-  NOTICE, STAGE_BOX, both, checkResults, finishBoth, layoutBoth, motionBoth, onlineWith, optionsShown, openPair, releasePair, shotBoth, shownName, startMatch, waitNotice, waitState,
+  NOTICE, STAGE_BOX, both, checkResults, finishBoth, layoutBoth, motionBoth, onlineWith, optionsShown, openPair, readIntro, releasePair, shotBoth, shownName, startMatch, startStateLog, waitNotice, waitState,
 } from '../../lib/mp.mjs';
 import { playBoth } from '../../lib/mp-play.mjs';
 
@@ -148,6 +148,7 @@ test('[MP-PROP-02] change-game proposal from the results: the picker (1v1 notes 
   await layoutBoth(pair);
   await shotBoth(pair, 'switch-request');
 
+  await both(pair, (p) => startStateLog(p.page));
   await motionBoth(pair, 'Accept the switch', async () => {
     await L(joiner.page, 'multiplayer.accept').click({ timeout: 10_000 });
     await both(pair, (p) => waitState(p, ['intro', 'playing'], 15_000));
@@ -155,6 +156,9 @@ test('[MP-PROP-02] change-game proposal from the results: the picker (1v1 notes 
   await both(pair, (p) => waitState(p, 'playing', 30_000));
   await both(pair, async (p) => {
     expect(new URL(p.page.url()).pathname, 'still on Play online').toBe('/online');
+    const intro = await readIntro(p.page);
+    expect(intro?.game, `${p.label}: the game that was asked for`).toBe(target.name);
+    expect(intro.gameAt !== null && intro.gameAt - intro.t < 400, `${p.label}: it stands with the players at once (${intro.t} and ${intro.gameAt} ms)`).toBe(true);
     await expect(L(p.page, 'multiplayer.stageGameName')).toHaveText(target.name, { timeout: 10_000 });
     await expect(L(p.page, 'multiplayer.gameRoot')).toBeVisible();
     const rd = p.cap.frames('roundData', { dir: 'in' }).pop();

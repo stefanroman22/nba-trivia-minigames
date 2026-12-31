@@ -61,6 +61,15 @@ function playersFirst(p, intro, name) {
   expect(['Play online', name], `${p.label}: the title turns into the game's name with it`).toContain(intro.gameTitle);
 }
 
+/** What is played was known already (a challenge, a room's plan, Change game): it stands with the players at once, and the page names it. */
+function gameAtOnce(p, intro, name) {
+  expect(intro, `${p.label}: the players were seen`).toBeTruthy();
+  expect(intro.game, `${p.label}: the game that was chosen`).toBe(name);
+  expect(intro.gameAt, `${p.label}: the game came into view`).not.toBeNull();
+  expect(intro.gameAt - intro.t, `${p.label}: together with the players`).toBeLessThan(400);
+  expect(intro.title, `${p.label}: the page names it at once`).toBe(name);
+}
+
 /** The game that was drawn, to its end: the host all right, the joiner not. A Tic-Tac-Toe duel is filled to a draw (no clock to
  *  wait out). → what checkResults expects */
 async function playDrawn(pair, game, tag = '', counts = undefined) {
@@ -127,8 +136,10 @@ test('[MP-ROOM-07] a private room on Play online: create, join with the code, th
   await both(pair, (p) => expect(L(p.page, 'multiplayer.roomPlan')).toHaveText(logo.name, { timeout: 8000 }));
   await layoutBoth(pair);
 
+  await both(pair, (p) => startStateLog(p.page));
   await L(host.page, 'multiplayer.roomStart').click();
   expect((await sameGameHere(pair)).id).toBe(logo.id);
+  await both(pair, async (p) => gameAtOnce(p, await readIntro(p.page), logo.name));
   await checkResults(pair, await playDrawn(pair, logo));
 
   await layoutBoth(pair);
@@ -240,9 +251,11 @@ test.describe('pair A', () => {
       await expect(L(host.page, 'multiplayer.challenge').filter({ hasText: 'Waiting for' })).toHaveCount(0);
 
       await send();
+      await both(pair, (p) => startStateLog(p.page));
       await theirs.getByRole('button', { name: 'Accept' }).click();
       pair.type = 'match';
       expect((await sameGameHere(pair)).name).toBe(chosen);
+      await both(pair, async (p) => gameAtOnce(p, await readIntro(p.page), chosen));
       await expect(L(joiner.page, 'multiplayer.challenge')).toHaveCount(0);
       await shotBoth(pair, 'accepted');
       await finishBoth(pair);
@@ -268,14 +281,21 @@ test.describe('pair A', () => {
     await L(joiner.page, 'multiplayer.accept').click({ timeout: 10_000 });
 
     const played = [], results = [], points = { host: 0, joiner: 0 };
+    let next = null; // the game the standings named
     for (let n = 1; n <= 3; n++) {
       const game = await sameGameHere(pair);
       await both(pair, async (p) => {
         const intro = await readIntro(p.page);
-        expect(intro?.eyebrow, `${p.label}: a series`).toBe('Series, 3 games');
-        expect([intro?.label, intro?.game], `${p.label}: which game of it this is`).toEqual([`Game ${n} of 3`, game.name]);
-        expect(intro.gameAt, `${p.label}: the game came into view`).not.toBeNull();
-        if (n > 1) expect(intro.gameAt - intro.t, `${p.label}: the standings named this game, so it stands with the players at once`).toBeLessThan(400);
+        if (n === 1) {
+          expect(intro?.eyebrow, `${p.label}: a series`).toBe('Series, 3 games');
+          expect([intro?.label, intro?.game], `${p.label}: which game of it this is`).toEqual(['Game 1 of 3', game.name]);
+          playersFirst(p, intro, game.name);
+        } else {
+          // The standings named this game and lead straight into it: no players' cards in between (MP-21).
+          expect(intro, `${p.label}: no intro before game ${n}`).toBeNull();
+          expect(stateTrail(await readStateLog(p.page)), `${p.label}: from the standings into game ${n}`).toMatch(/results > playing$/);
+          expect(next, `${p.label}: the game the standings named`).toBe(game.name);
+        }
         await startStateLog(p.page);
       });
       expect(played, 'a game that was not in the series yet').not.toContain(game.id);
@@ -312,6 +332,7 @@ test.describe('pair A', () => {
       if (!duel) expect(shown, 'each score out of 100, the same on both screens').toEqual([[counts(want.host.score), counts(want.joiner.score)], [counts(want.joiner.score), counts(want.host.score)]]);
       else expect(shown, 'a drawn duel counts the same for both, on both screens').toEqual([[shown[0]?.[0], shown[0]?.[0]], [shown[0]?.[0], shown[0]?.[0]]]);
       results.push(shown[0]);
+      next = h.next;
       expect([h.rows, j.rows], 'both players are in the standings').toEqual([2, 2]);
       expect([j.them, j.you], 'both screens show the same totals').toEqual([h.you, h.them]);
       expect([h.best, j.best], 'the leader first').toEqual([Math.max(h.you, h.them), Math.max(h.you, h.them)]);
@@ -358,7 +379,7 @@ test.describe('pair A', () => {
     await answerLeave(host, 'Stop the series?', 'stay');
     expect([await mpState(host.page), await mpState(joiner.page)], 'the game goes on').toEqual(['playing', 'playing']);
     await host.page.waitForTimeout(700);
-    await host.page.evaluate(() => document.activeElement?.blur?.()); // Stay gives the button its focus back, where Wordle's Enter would press it again
+    expect(await host.page.evaluate(() => document.activeElement?.textContent?.trim()), 'Stay leaves the keyboard to the game: Enter must not press Stop series again').not.toBe('Stop series');
     const max = host.cap.frames('roundData', { dir: 'in' }).pop()?.seriesMax;
     await playDrawn(pair, game, '', (score) => Math.min(100, Math.round((100 * score) / max)));
     await both(pair, (p) => waitState(p, 'results', 30_000));

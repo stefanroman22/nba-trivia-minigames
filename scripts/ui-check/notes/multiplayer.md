@@ -163,16 +163,18 @@ on arrival, usually before its searching screen or the button's "Cancel" label p
   never name the same person. `playDuel(pair, adapter, { script })` plays `DUEL_SCRIPTS.win` (MP-GAME-tictactoe) or
   `DUEL_SCRIPTS.draw` (MP-RESULT-02: both claim, `X O X / X O O / O X X`, no line → 180 / 180; the duel submits no play
   times, so the relay's rankRoom calls it a tie: the only deterministic way to the draw headline, no clock waited out).
+- The duel is shown live (relay feature `duelMoves`): `playDuel` records per frame, on both pages, the squares outlined as the
+  opponent's pick and the ones that turned red (`watchMoves`), and reads X or O from the strokes drawn (`markInPage`).
 - The decided duel board: the relay broadcasts the decided board, then settles the duel after its TTT_END_HOLD_MS
   (1.8 s), and the app keeps any finished board 2 s (MP-23), so both players see the banner for about 2 s
   (before that hold, on main@710a6a0, the relay settled in the same tick: the mover saw no banner, the other ~0.4 s). `watchBanner` records the banner per frame on both pages; `duel-banner` (< 1.6 s or never) is
   a REAL finding, not a timing flake. A claim after which the results are already up counts as landed.
 - MP-MATCH-01's intro is asserted from a snapshot the in-page state log takes on the first complete intro frame
-  (`readIntro`): the 2.9 s intro is often over before the test can look at it (pair A matched in 3.8 s once).
+  (`readIntro`): the 3.2 s intro is often over before the test can look at it (pair A matched in 3.8 s once).
 
 ## Waits and timings that matter
 
-- VS intro 2.9 s (`INTRO_ELAPSED`; the game comes in after 1.3 s, at once in games 2+ of a series), then playing once the round is in. `startRoom` / `startMatch` wait intro|playing
+- VS intro 3.2 s (`INTRO_ELAPSED`; a random game and a series' first come in after 1.3 s, any other at once; games 2+ of a series have no intro: the standings, which read as `results`, turn into the board), then playing once the round is in. `startRoom` / `startMatch` wait intro|playing
   (20 s) then playing (30 s).
 - The relay refuses a restart / start within 3 s of the previous deal (`RESTART_MIN_MS`): never Start right after Stop.
 - Notices: info / warn auto-clear after 3.2 s, "+N pts" after 1.5 s, errors stay. `waitNotice` polls 100 ms; the copy
@@ -226,5 +228,5 @@ on arrival, usually before its searching screen or the button's "Cancel" label p
 - The "+N pts" toast lasts 1.5 s: recorded from before the round ends (`recordTexts` around the joiner's play).
 - (20261014-1153) MP-GAME-wordle timed out (420 s, shot stays on the lobby): not judged, no repro; check whether the wordle online start stalls before filing.
 - The finished board is held 2 s (`BOARD_HOLD_MS`, MP-23) and everything the relay says about what comes after waits for it. `mpState` still says `playing` then;
-  for the adapters the round is over (`shellIsOver`: `.om-board.is-held`), and `playBoth` reads how long it stayed (`checkHold`). It replaced the cut-off Tic-Tac-Toe banner of 20261014-1153.
+  for the adapters the round is over (`shellIsOver`: `.om-board.is-held`), and `playBoth` reads how long it stayed and that its clock stood still (`checkHold`), and how long the waiting player saw "Finished" (`checkFinishedSeen`). It replaced the cut-off Tic-Tac-Toe banner of 20261014-1153.
 - Between two games of a series the result (3.5 s) and the standings (5.5 s) go by themselves: read both screens at once, and press right away (MP-ROOM-08 has about 9 s).

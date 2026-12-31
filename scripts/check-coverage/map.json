@@ -1,7 +1,7 @@
 {
   "about": "Every feature of the app and what proves it works. How to edit: docs/testers/CHECK_COVERAGE.md",
   "stopRelease": true,
-  "reviewed": { "commit": "fd4f37275b70caf2c1b97add387b81d3091d9ec6", "date": "2026-12-31" },
+  "reviewed": { "commit": "9c4393a3584b7d60170d9880dbf24002c9bb36a5", "date": "2026-12-31" },
   "retired": [],
   "features": [
     {"name": "Home page", "parts": ["page:/"], "checks": ["G-LAYOUT-*", "G-NAV-*", "G-SWAP-01", "G-MOTION-*", "G-PERF-01", "G-A11Y-01", "G-MOVE-*", "G-MODAL-01", "G-FORM-01", "G-RAIL-01", "LC-PAGES-01", "LC-LIVE-01", "LC-LIVE-07"]},
@@ -24,7 +24,7 @@
     {"name": "Bonuses for signing up, first games and streaks", "files": ["backend/trivia/awarding.py", "src/store/award.ts"], "tests": ["backend/trivia/tests/test_awarding.py", "backend/users/test_progression_api.py", "scripts/test-award.mjs", "scripts/test-ladder.mjs"]},
     {"name": "Counting visits of signed-in players", "parts": ["api:/api/activity/"], "tests": ["backend/users/test_admin_users.py"]},
     {"name": "Is the backend up", "parts": ["api:/api/health/"], "checks": ["LC-LIVE-02"]},
-    {"name": "Tic-Tac-Toe", "parts": ["game:tictactoe"], "checks": ["GM-<game>-<scenario>"], "tests": ["scripts/ui-check/games/tictactoe.mjs"]},
+    {"name": "Tic-Tac-Toe", "parts": ["game:tictactoe"], "checks": ["GM-<game>-<scenario>", "MP-GAME-<game>", "MP-RESULT-02"], "tests": ["scripts/ui-check/games/tictactoe.mjs", "multiplayer_server/test/wire.integration.test.js"], "gap": "online: no check steals a square; only what the stand-in chooses to steal is tested."},
     {"name": "Guess the Series Winner", "parts": ["game:series-winner"], "files": ["src/utils/friendRound.ts"], "checks": ["GM-<game>-<scenario>", "GM-SHARE-FRIEND-series-winner"], "tests": ["scripts/ui-check/games/series-winner.mjs", "scripts/test-series-difficulty.mjs"]},
     {"name": "Name the NBA Club", "parts": ["game:name-logo"], "checks": ["GM-<game>-<scenario>"], "tests": ["scripts/ui-check/games/name-logo.mjs"]},
     {"name": "Guess the Award Winner", "parts": ["game:guess-mvps"], "checks": ["GM-<game>-<scenario>"], "tests": ["scripts/ui-check/games/guess-mvps.mjs"]},

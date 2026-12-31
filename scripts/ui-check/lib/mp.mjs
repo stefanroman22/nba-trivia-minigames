@@ -87,7 +87,7 @@ function introInPage() {
 /**
  * Record the sequence of screens one player passes through (a rAF loop in the page; survives client-side route
  * changes, not reloads), and a snapshot of the VS intro on the first frame it is complete (two cards): the intro lasts
- * 2.9 s and may be over before the test could look at it. readStateLog → [{ state, t }] (t in ms since start,
+ * 3.2 s and may be over before the test could look at it. readStateLog → [{ state, t }] (t in ms since start,
  * consecutive duplicates collapsed); readIntro → { eyebrow, line, game, level, label, cards: [{ side, name, tag }], t, title,
  * gameAt, gameTitle, bar } | null: `t` is when the players came with the page's title then, `gameAt` when the game came in under
  * them (its own title then; `bar` = how much of the countdown was left, 0 to 1).
