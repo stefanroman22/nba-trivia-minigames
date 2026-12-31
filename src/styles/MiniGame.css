@@ -268,14 +268,13 @@
 /* Sideways phones (Rule 1.2): no height budget, the game grows and the page scrolls. */
 @media (max-height: 480px) {
   .playing-wrap { height: auto; max-height: none; }
-  .playing-wrap:has(> .gf:not(.gf--fill)) { --pw-gap: 22px; }
 }
 /* Shell-owned slot the game feedback popups portal into: exactly the gap between the game and the leave link
-   (18px, then --pw-gap), its message centred in it. Takes no layout space (absolute + pointer-events:none) and
-   covers neither neighbour. On its rail it sticks to the bottom of what the player sees when the gap is not on screen
-   (ui.css .feedback-rail). The container gives a long message its size (.gf-feedback, ui.css). */
+   (18px, then --pw-gap), its message centred under the focus ring of the field above (5px). Takes no layout space
+   (absolute + pointer-events:none) and touches neither neighbour (ui.css .feedback-rail). The container gives a long message its size (.gf-feedback, ui.css). */
 .feedback-slot {
   height: var(--pw-gap);
+  padding-top: 5px;
   display: flex;
   align-items: center;
   justify-content: center;
