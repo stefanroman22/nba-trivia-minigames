@@ -266,7 +266,7 @@
 .ttt-cell-blank { transition: color 0.3s ease, opacity 0.3s ease; }
 .ttt-grid.is-locked .ttt-cell-blank { color: var(--muted); opacity: 0.55; }
 
-/* ===== The line through the winning three. Its dark edge keeps it apart from the white marks it crosses. ===== */
+/* ===== The line through the winning three. ===== */
 .ttt-won {
   position: absolute;
   grid-area: 2 / 2 / 5 / 5;
@@ -281,13 +281,16 @@
   stroke-width: 5px;
   stroke-linecap: round;
 }
-.ttt-won-edge { stroke: var(--surface); stroke-width: 9px; }
 /* Through the marks, above the names under them. */
 .ttt-won.is-row { translate: 0 -5.5%; }
-/* A name the line crosses stays on top of it, in a dark outline, so the line runs on unbroken. */
-.ttt-cell.is-on-line .ttt-held-name { position: relative; z-index: 2; }
-.ttt-cell.is-on-line .ttt-cell-name { color: var(--text); -webkit-text-stroke: 3px var(--surface); paint-order: stroke fill; stroke-linejoin: round; animation: ttt-name-edge 0.3s ease 0.4s backwards; }
-@keyframes ttt-name-edge { from { -webkit-text-stroke-color: transparent; } }
+/* Where the line meets a name it is left out, exactly as wide as the text: each line of the name on its square's own colour. */
+.ttt-cell.is-on-line .ttt-held { --ttt-ground: var(--surface3); z-index: 2; clip-path: inset(-2px -1px round calc(var(--radius) - 2px)); } /* inside the square's border and corners */
+.ttt-cell.is-on-line.is-mine .ttt-held { --ttt-ground: var(--brand); }
+.ttt-cell.is-on-line .ttt-cell-text {
+  margin-inline: -3px; padding-inline: 3px; /* its air, without moving a letter */
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  background: linear-gradient(var(--ttt-ground), var(--ttt-ground)) center / 100% 1.12em no-repeat;
+}
 .ttt-cell.is-off-line .ttt-held { filter: opacity(0.45); transition: filter 0.3s ease 0.4s; }
 
 /* A block, so its own line height counts (as an inline span the parent's 1.5 set the lines apart). The size follows

@@ -128,12 +128,12 @@ function WinLines({ lines }: { lines: number[][] }) {
       {lines.map((line) => {
         const [from, , to] = line;
         const [x1, y1, x2, y2] = [from % 3, Math.floor(from / 3), to % 3, Math.floor(to / 3)];
-        // A little past the outer squares' middles, inside their edges.
-        const out = (a: number, b: number) => `${(a + 0.5 + Math.sign(a - b) * 0.36) * THIRD}%`;
-        const at = { x1: out(x1, x2), y1: out(y1, y2), x2: out(x2, x1), y2: out(y2, y1) };
+        // A little past the outer squares' middles, inside their edges; down only as far as the X or O, above the name.
+        const past = y1 === y2 ? 0.36 : 0.16;
+        const out = (a: number, b: number, by: number) => `${(a + 0.5 + Math.sign(a - b) * by) * THIRD}%`;
+        const at = { x1: out(x1, x2, 0.36), y1: out(y1, y2, 0.36), x2: out(x2, x1, past), y2: out(y2, y1, past) };
         return (
           <motion.svg key={line.join()} className={`ttt-won${y1 === y2 ? " is-row" : ""}`} aria-hidden="true" initial={reduce ? false : "hidden"} animate="visible">
-            <motion.line {...at} className="ttt-won-edge" variants={WIN_LINE} />
             <motion.line {...at} variants={WIN_LINE} />
           </motion.svg>
         );
@@ -290,7 +290,7 @@ function CellName({ name }: { name: string }) {
   const { em, letters } = widestPart(name);
   return (
     <span className="ttt-cell-name" style={{ "--ttt-em": em, "--ttt-letters": letters } as CSSProperties}>
-      {cut < 0 ? name : <>{name.slice(0, cut)} <span className="ttt-cell-last">{name.slice(cut + 1)}</span></>}
+      <span className="ttt-cell-text">{cut < 0 ? name : <>{name.slice(0, cut)} <span className="ttt-cell-last">{name.slice(cut + 1)}</span></>}</span>
     </span>
   );
 }
