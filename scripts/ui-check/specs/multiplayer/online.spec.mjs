@@ -14,6 +14,7 @@ import {
   pickGame, planGame, readIntro, readStateLog, releasePair, shotBoth, startMatch, startRoom, startStateLog, stateTrail, waitNotice, waitState,
 } from '../../lib/mp.mjs';
 import { TTT_SCORES, lossScenario, playBoth, playDuel } from '../../lib/mp-play.mjs';
+import { restProblem } from '../../lib/rest.mjs';
 
 test.use({ userAgent: realUserAgent });
 test.afterEach(async () => { await releasePair(); });
@@ -48,14 +49,19 @@ async function sameGameHere(pair) {
   return game;
 }
 
-/** What is played is news to these players: they come alone, under the title "Play online"; the game, its full bar and its name in
- *  the title about 1.3 s later (MP-21). */
+/** What is played is news to these players: they come alone, under the title "Play online"; about 1.3 s later names roll by, and 1.4 s
+ *  after that the game stands there, with its level, its full bar and its name in the title only then (MP-21). */
 function playersFirst(p, intro, name) {
   expect(intro, `${p.label}: "Match found" was seen`).toBeTruthy();
   expect(intro.gameAt, `${p.label}: the game came into view`).not.toBeNull();
   const after = intro.gameAt - intro.t;
   expect(after, `${p.label}: the players alone first`).toBeGreaterThan(100); // shown at once it is 0; a busy machine sees the players late
   expect(after, `${p.label}: the game about 1.3 s later`).toBeLessThan(2300);
+  expect(intro.rolled, `${p.label}: its name rolls in`).toBe(true);
+  expect(intro.early, `${p.label}: no level and no bar before it has landed`).toBe(false);
+  expect(intro.landedAt - intro.gameAt, `${p.label}: it lands about 1.4 s after that`).toBeGreaterThan(900);
+  expect(intro.landedAt - intro.gameAt, `${p.label}: it lands about 1.4 s after that`).toBeLessThan(2600);
+  expect(intro.game, `${p.label}: on the game that is played`).toBe(name);
   expect(intro.bar, `${p.label}: its bar starts full`).toBeGreaterThan(0.75);
   expect(intro.title, `${p.label}: the page does not name it yet`).toBe('Play online');
   expect(['Play online', name], `${p.label}: the title turns into the game's name with it`).toContain(intro.gameTitle);
@@ -66,7 +72,8 @@ function gameAtOnce(p, intro, name) {
   expect(intro, `${p.label}: the players were seen`).toBeTruthy();
   expect(intro.game, `${p.label}: the game that was chosen`).toBe(name);
   expect(intro.gameAt, `${p.label}: the game came into view`).not.toBeNull();
-  expect(intro.gameAt - intro.t, `${p.label}: together with the players`).toBeLessThan(400);
+  expect(intro.landedAt - intro.t, `${p.label}: together with the players`).toBeLessThan(400);
+  expect(intro.rolled, `${p.label}: nothing rolls for a game that is known`).toBe(false);
   expect(intro.title, `${p.label}: the page names it at once`).toBe(name);
 }
 
@@ -140,6 +147,8 @@ test('[MP-ROOM-07] a private room on Play online: create, join with the code, th
   await L(host.page, 'multiplayer.roomStart').click();
   expect((await sameGameHere(pair)).id).toBe(logo.id);
   await both(pair, async (p) => gameAtOnce(p, await readIntro(p.page), logo.name));
+  await host.page.waitForTimeout(1500); // the board has come to rest on both
+  await both(pair, async (p) => { const bad = await restProblem(p.page); if (bad) p.audit.violation('rest', { selector: 'html', ...bad }); });
   await checkResults(pair, await playDrawn(pair, logo));
 
   await layoutBoth(pair);
@@ -311,10 +320,11 @@ test.describe('pair A', () => {
       const counts = (score) => Math.min(100, Math.round((100 * score) / max));
       // A game's own result gives way to the standings by itself after 3.5 s: its scores are noted as they stand on the screen.
       await both(pair, (p) => p.page.evaluate(() => {
-        const rec = (window.__scores = { last: null, stop: false });
+        const rec = (window.__scores = { last: null, rolled: false, stop: false });
         const tick = () => {
           const cards = [...document.querySelectorAll('.om-stage--results .om-matchup .om-pc .om-pc-score')].map((e) => Number(e.textContent));
           if (cards.length) rec.last = cards;
+          rec.rolled ||= !!document.querySelector('.om-stage--results .reel.is-roll .reel-strip');
           if (!rec.stop) requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
@@ -330,15 +340,22 @@ test.describe('pair A', () => {
         return p.page.evaluate(() => {
           const rows = [...document.querySelectorAll('.sb-table .sb-row')].map((r) => ({ you: !!r.querySelector('.om-st-you'), points: Number(r.querySelector('.sb-pts').innerText) }));
           const t = (sel) => document.querySelector(`.om-stage--results ${sel}`)?.innerText ?? null;
-          return { rows: rows.length, you: rows.find((r) => r.you)?.points, them: rows.find((r) => !r.you)?.points, best: rows[0]?.points, eyebrow: t('.om-eyebrow'), next: t('.sb-next-name'), games: [...document.querySelectorAll('.sb-games .sb-game')].map((g) => [g.querySelector('.sb-name').innerText, ...[...g.querySelectorAll('.sb-res b')].map((b) => Number(b.innerText))]), title: document.querySelector('.stage-title h1').innerText };
+          return { rows: rows.length, you: rows.find((r) => r.you)?.points, them: rows.find((r) => !r.you)?.points, best: rows[0]?.points, eyebrow: t('.om-eyebrow'), games: [...document.querySelectorAll('.sb-games .sb-game')].map((g) => [g.querySelector('.sb-name').innerText, ...[...g.querySelectorAll('.sb-res b')].map((b) => Number(b.innerText))]), title: document.querySelector('.stage-title h1').innerText };
         });
       });
+      // The next game rolls in under them and is known about 2 s after they came.
+      const landed = '.om-stage--results .reel.is-landed .sr-only';
+      if (n < 3) await atOnce((p) => p.page.locator(landed).waitFor({ state: 'attached', timeout: 5000 }));
+      const names = await atOnce((p) => p.page.evaluate((s) => document.querySelector(s)?.textContent ?? null, landed));
       await atOnce((p) => p.audit.shot(`standings-${n}`));
-      const shown = await atOnce((p) => p.page.evaluate(() => { window.__scores.stop = true; return window.__scores.last; }));
+      const recs = await atOnce((p) => p.page.evaluate(() => { window.__scores.stop = true; return window.__scores; }));
+      const shown = recs.map((r) => r.last);
+      expect(recs.map((r) => r.rolled), 'the next game rolls in on both screens, except after the last').toEqual([n < 3, n < 3]);
+      expect(names[1], 'the same next game on both screens').toBe(names[0]);
       if (!duel) expect(shown, 'each score out of 100, the same on both screens').toEqual([[counts(want.host.score), counts(want.joiner.score)], [counts(want.joiner.score), counts(want.host.score)]]);
       else expect(shown, 'a drawn duel counts the same for both, on both screens').toEqual([[shown[0]?.[0], shown[0]?.[0]], [shown[0]?.[0], shown[0]?.[0]]]);
       results.push(shown[0]);
-      next = h.next;
+      next = names[0];
       expect([h.rows, j.rows], 'both players are in the standings').toEqual([2, 2]);
       expect([j.them, j.you], 'both screens show the same totals').toEqual([h.you, h.them]);
       expect([h.best, j.best], 'the leader first').toEqual([Math.max(h.you, h.them), Math.max(h.you, h.them)]);
@@ -347,7 +364,7 @@ test.describe('pair A', () => {
       for (const side of [h, j]) {
         const last = n === 3, left = 3 - n;
         expect(side.eyebrow && side.eyebrow.toLowerCase(), 'how much is left').toBe(last ? null : `standings, ${left} ${left === 1 ? 'game' : 'games'} left`);
-        expect(Boolean(side.next), 'the next game is named, except after the last').toBe(!last);
+        expect(Boolean(next), 'the next game is named, except after the last').toBe(!last);
         const mine = side === h ? results : results.map(([a, b]) => [b, a]);
         expect(side.games, 'the games are listed only at the end, each with its name and both scores').toEqual(last ? results.map((_, i) => [gameById(played[i]).name, ...mine[i]]) : []);
         if (last) expect(side.title).toBe('Series');

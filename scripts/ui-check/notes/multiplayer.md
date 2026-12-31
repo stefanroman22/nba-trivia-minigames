@@ -174,7 +174,7 @@ on arrival, usually before its searching screen or the button's "Cancel" label p
 
 ## Waits and timings that matter
 
-- VS intro 3.2 s (`INTRO_ELAPSED`; a random game and a series' first come in after 1.3 s, any other at once; games 2+ of a series have no intro: the standings, which read as `results`, turn into the board), then playing once the round is in. `startRoom` / `startMatch` wait intro|playing
+- VS intro 3.2 s (`INTRO_ELAPSED`; a random game and a series' first roll in after 1.3 s and have landed 1.4 s later (4.6 s in all; `landedAt`), any other is there at once; games 2+ of a series have no intro: the standings, which read as `results`, turn into the board), then playing once the round is in. `startRoom` / `startMatch` wait intro|playing
   (20 s) then playing (30 s).
 - The relay refuses a restart / start within 3 s of the previous deal (`RESTART_MIN_MS`): never Start right after Stop.
 - Notices: info / warn auto-clear after 3.2 s, "+N pts" after 1.5 s, errors stay. `waitNotice` polls 100 ms; the copy

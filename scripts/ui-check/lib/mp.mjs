@@ -77,8 +77,9 @@ function introInPage() {
   return {
     eyebrow: txt(s.querySelector('.om-eyebrow')),
     line: txt(s.querySelector('.om-introline')),
-    game: txt(s.querySelector('.om-intro-game .sb-next-name')),
-    level: txt(s.querySelector('.om-intro-game .sb-level')),
+    // A game nobody knew rolls in (GameReel): it has a name, and its level, only once it has landed.
+    game: txt(s.querySelector('.om-intro-game .sb-next-name, .om-intro-game .reel.is-landed .sr-only')),
+    level: txt(s.querySelector('.om-intro-game .sb-next-lvl:not(.is-off) .sb-level')),
     label: txt(s.querySelector('.om-intro-game .sb-next-lbl')),
     cards: [...s.querySelectorAll('.om-matchup .om-pc')].map((c) => ({ side: txt(c.querySelector('.om-pc-side')), name: txt(c.querySelector('.om-pc-name')), tag: txt(c.querySelector('.om-pc-tag')) })),
   };
@@ -87,10 +88,12 @@ function introInPage() {
 /**
  * Record the sequence of screens one player passes through (a rAF loop in the page; survives client-side route
  * changes, not reloads), and a snapshot of the VS intro on the first frame it is complete (two cards): the intro lasts
- * 3.2 s and may be over before the test could look at it. readStateLog → [{ state, t }] (t in ms since start,
+ * 3.2 s (4.6 s when the game rolls in) and may be over before the test could look at it. readStateLog → [{ state, t }] (t in ms since start,
  * consecutive duplicates collapsed); readIntro → { eyebrow, line, game, level, label, cards: [{ side, name, tag }], t, title,
  * gameAt, gameTitle, bar } | null: `t` is when the players came with the page's title then, `gameAt` when the game came in under
- * them (its own title then; `bar` = how much of the countdown was left, 0 to 1).
+ * them, `landedAt` when it was known: at once, or for a random game once its name had rolled in (`rolled`; `early`: its level or
+ * its line showed before that). `game`, `level`, `gameTitle` (the page's title) and `bar` (how much of the countdown was left, 0 to
+ * 1) are read then.
  */
 export async function startStateLog(page) {
   await page.evaluate(`(() => {
@@ -104,13 +107,20 @@ export async function startStateLog(page) {
       if (!last || last.state !== s) log.rows.push({ state: s, t: Math.round(performance.now() - log.t0) });
       if (s === 'intro' && !log.intro) {
         const snap = intro();
-        if (snap && snap.cards.length === 2 && snap.cards.every((c) => c.name)) log.intro = { ...snap, t: Math.round(performance.now() - log.t0), title: title(), gameAt: null };
+        if (snap && snap.cards.length === 2 && snap.cards.every((c) => c.name)) log.intro = { ...snap, t: Math.round(performance.now() - log.t0), title: title(), gameAt: null, landedAt: null, rolled: false, early: false };
       }
-      if (s === 'intro' && log.intro && log.intro.gameAt === null) {
+      if (s === 'intro' && log.intro && log.intro.landedAt === null) {
         const g = [...document.querySelectorAll('.stage-inner .om-intro-game')].pop();
         if (g && getComputedStyle(g).visibility !== 'hidden') {
-          const bar = g.querySelector('.sb-bar'), left = bar && bar.querySelector('i');
-          Object.assign(log.intro, { gameAt: Math.round(performance.now() - log.t0), gameTitle: title(), bar: left ? left.getBoundingClientRect().width / bar.getBoundingClientRect().width : null });
+          const at = Math.round(performance.now() - log.t0);
+          log.intro.gameAt ??= at;
+          if (g.querySelector('.reel:not(.is-landed)')) {
+            log.intro.rolled ||= !!g.querySelector('.reel.is-roll .reel-strip');
+            log.intro.early ||= [...g.querySelectorAll('.sb-next-lvl, .sb-next-line')].some((e) => !e.classList.contains('is-off'));
+          } else {
+            const bar = g.querySelector('.sb-bar'), left = bar && bar.querySelector('i'), now = intro();
+            Object.assign(log.intro, { landedAt: at, game: now.game, level: now.level, gameTitle: title(), bar: left ? left.getBoundingClientRect().width / bar.getBoundingClientRect().width : null });
+          }
         }
       }
       if (!log.stop) requestAnimationFrame(tick);
