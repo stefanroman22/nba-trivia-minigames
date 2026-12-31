@@ -362,6 +362,7 @@
 }
 
 .gf-status {
+  position: relative;   /* the +20 (.gf-gain-row) lies over its middle */
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -376,6 +377,11 @@
 .gf-status--three > .gf-status-left { grid-column: 1; justify-self: start; }
 .gf-status--three > .gf-status-center { grid-column: 2; }
 .gf-status--three > .gf-status-right { grid-column: 3; justify-self: end; }
+/* The +20 of a right answer (GameFrame.Score): over everything in the middle of the row; what stands there steps aside. */
+.gf-gain-row { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.gf-gain { padding: 5px 14px; border-radius: 999px; background: var(--brand); color: #201005; font-size: 16px; font-weight: 700; line-height: 1.1; }
+.gf-status-center { transition: opacity 0.15s ease; }
+.gf-status:has(.gf-gain) > .gf-status-center { opacity: 0; }
 .gf-lives { display: inline-flex; align-items: center; gap: 5px; }
 .gf-life { flex: none; fill: var(--bad); stroke: var(--bad); stroke-width: 2; transition: fill 0.3s ease, stroke 0.3s ease, opacity 0.3s ease; }
 .gf-life.is-lost { fill: transparent; stroke: var(--line2); opacity: 0.55; }

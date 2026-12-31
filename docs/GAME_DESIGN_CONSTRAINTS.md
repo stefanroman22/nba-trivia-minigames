@@ -570,7 +570,12 @@ Every message comes from `FEEDBACK` in `src/constants/messages.ts`; a game never
 
 **A right answer has no message on screen (owner, 2026-12-31).** The answer shows on the board (or, in Guess the Award
 Winner, green in the field: `AutocompleteInput right`) and its points only in `GameFrame.Score`. Points are written in
-`var(--brand)` everywhere, never green: the score, the recap's `+20`, Fan Favorites' fan counts. No second effect for points.
+`var(--brand)` everywhere, never green: the score, the recap's `+20`, Fan Favorites' fan counts.
+
+**Points have one effect: the orange `+20` (owner, 2026-12-31).** `GameFrame.Score` shows it by itself when its value goes up:
+an overlay over the middle of the status row for 1.1 s, where the level label, the hearts or the clock steps aside. The score
+itself changes at once, without counting. A game never builds its own. A game with one answer (Career Path, Who Are Ya, Wordle,
+LeContexto) has no `SCORE` while playing, so its points come only on the end line.
 
 No full stops, never a bare "Wrong". A new outcome is a new entry in `FEEDBACK`, in the same pattern. The guess that
 empties the last life follows Rule 6.3. `SubmitGuessPopup` owns the type and motion; never restyle it.
