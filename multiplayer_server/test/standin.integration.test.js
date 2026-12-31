@@ -652,3 +652,30 @@ test("a room is not sent a series or a random game while someone's page can't sh
   assert.match((await no).message, /out of date/);
   a.emit("leaveMatch", { code });
 });
+
+test("/health/games: every online game can be dealt, and names the ones that can't", async () => {
+  const ask = async (port) => { const res = await fetch(`http://127.0.0.1:${port}/health/games`); return { status: res.status, body: await res.json() }; };
+  assert.deepEqual(await ask(relay.port), { status: 200, body: { ok: true, failed: [] } });
+  // The test site of 2026-12-30: neither question address set, the backend fine.
+  const bare = await startRelay({ QUESTIONS_PUBLIC_BASE: "" });
+  try {
+    assert.deepEqual(await ask(bare.port), { status: 503, body: { ok: false, failed: ["career-path", "contexto", "tictactoe", "who-are-ya"] } });
+    assert.equal((await (await fetch(`http://127.0.0.1:${bare.port}/health`)).json()).ok, true);
+  } finally { bare.proc.kill(); }
+});
+
+test("CONNECTION_MAX_MS (the test site on Vercel): the page comes back by itself, into the same match", async () => {
+  const short = await startRelay({ CONNECTION_MAX_MS: "900", GRACE_MS: "5000" });
+  const s = io(`http://127.0.0.1:${short.port}`, { transports: ["websocket"], forceNew: true, reconnectionDelay: 100 });
+  sockets.push(s);
+  try {
+    const guest = { key: "a".repeat(64), name: "Guest4321" };
+    s.on("connect", () => s.emit("identify", { guest, caps: ["series"] }));
+    await next(s, "identified");
+    const found = next(s, "matchFound");
+    s.emit("findMatch", { game: { id: "guess-mvps" } });
+    const { code } = await found;
+    assert.equal(await next(s, "disconnect"), "transport close");
+    assert.equal((await next(s, "resumeMatch")).code, code);
+  } finally { s.close(); short.proc.kill(); }
+});

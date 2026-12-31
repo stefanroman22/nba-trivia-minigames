@@ -41,7 +41,7 @@ Why not a copy of the live data: it is personal data. `seed_test_site` makes up 
 5. Vercel project `relay-test`: root directory `multiplayer_server`, builds `dev` only (`git.deploymentEnabled` in its
    `vercel.json`), Vercel Authentication off. Preview:
    `API_BASE_URL=https://api-dev.swishquest.com`, `CORS_ORIGINS=https://dev.swishquest.com,http://localhost:5173`,
-   `DATA_PUBLIC_BASE=https://nba-minigames-data.vercel.app` (without it Career Path, Wordle and the other question games can't load online).
+   `DATA_PUBLIC_BASE=https://nba-minigames-data.vercel.app` (without it Career Path, Wordle and the other question games can't load online; check: `/health/games` on the test game server).
    `multiplayer_server/api/index.js` hands Vercel the server; on Railway nothing changes.
 6. Project `nba-minigames`, Preview, branch `dev`:
    `VITE_SOCKET_URL=https://relay-test-git-dev-stefanromanpers-5412s-projects.vercel.app`.
@@ -63,7 +63,9 @@ delete the projects `backend-test` and `relay-test`, remove `VITE_SOCKET_URL` (s
 
 ## Not on the test site
 - Online play works, with limits: rooms live in the memory of one function instance (players who land on different ones do
-  not meet), Vercel ends a connection after 5 minutes (the app reconnects), and a random 1v1 pays no points because the
+  not meet), and a new deployment ends every running match. Vercel ends a connection after 5 minutes and throws the
+  rooms away with it, so the server closes each one itself after 4.5 (`CONNECTION_MAX_MS`): the app reconnects within 2 s
+  and the match goes on. A random 1v1 pays no points because the
   game server shares no secret with the test backend. Good for tests, not for real traffic.
 - Profile photo upload (answers 503: no photo check there), until it gets its own settings.
 - Live numbers: the admin panel shows the made-up players and what is done here. Its Social tab has no Buffer key and no

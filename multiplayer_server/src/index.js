@@ -168,6 +168,30 @@ app.get("/health", (_req, res) =>
   res.json({ ok: true, rooms: rooms.size, players: players.size, sockets: io.engine.clientsCount, uptimeS: Math.round(process.uptime()) }),
 );
 
+// Can this server deal every online game right now? /health says only that it is up: with DATA_PUBLIC_BASE missing
+// it was, while four games could not start (test site, 2026-12-30). scripts/team/relay-deploy.mjs asks after a deploy.
+// One answer a minute, whoever asks.
+const GAMES_CHECK_TTL_MS = 60_000;
+let gamesCheck = null; // { at, answer: Promise<{ ok, failed }> }
+async function checkGames() {
+  const failed = [];
+  await Promise.all(ONLINE_GAMES.map(async ({ id }) => {
+    try {
+      const dealt = id === "tictactoe" ? (await Promise.all([questions.deal(id), questions.loadNames()]))[1] : await fetchRound(id);
+      if (!dealt?.length) throw new Error("empty round");
+    } catch (err) {
+      console.error(`Games check: ${id} can't be dealt:`, err.message);
+      failed.push(id);
+    }
+  }));
+  return { ok: failed.length === 0, failed: failed.sort() };
+}
+app.get("/health/games", async (_req, res) => {
+  if (!gamesCheck || Date.now() - gamesCheck.at > GAMES_CHECK_TTL_MS) gamesCheck = { at: Date.now(), answer: checkGames() };
+  const answer = await gamesCheck.answer;
+  res.status(answer.ok ? 200 : 503).json(answer);
+});
+
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: CORS_ORIGINS, methods: ["GET", "POST"] },
@@ -1235,7 +1259,16 @@ function planProblem(room) {
 // =========================
 //  Socket logic
 // =========================
+// The test site only (docs/TEST_SITE.md): Vercel ends a connection after 300 s, and when it does, the instance goes
+// with it and every room in its memory. Closed by us a little earlier, the instance lives on, the page reconnects
+// within 2 s and its match goes on (measured 2026-12-31). 0 = never, as on Railway.
+const CONNECTION_MAX_MS = Number(process.env.CONNECTION_MAX_MS) || (process.env.VERCEL ? 270_000 : 0);
+
 io.on("connection", (socket) => {
+  if (CONNECTION_MAX_MS) {
+    const renew = setTimeout(() => socket.conn.close(), CONNECTION_MAX_MS); // not socket.disconnect(): the page would stay away
+    socket.on("disconnect", () => clearTimeout(renew));
+  }
   // Every client event passes through here before its handler:
   //  • a null payload becomes undefined: the handlers' `({ ... } = {})` default only covers
   //    undefined, and a throw there used to take down the process (and every live match);

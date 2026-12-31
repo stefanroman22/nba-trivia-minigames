@@ -49,7 +49,7 @@ from trivia import awarding
 logger = logging.getLogger(__name__)
 
 # Games read from the central Supabase store (populated by sync_nba_data). Where a bundled
-# file exists (playoff JSON, starting-five JSON, MVP CSV) an empty table falls back to it;
+# file exists (playoff JSON, starting-five JSON, MVP CSV, team JSON) an empty table falls back to it;
 # otherwise it is a JSON error. Nothing here may import pandas or nba_api: they are not in
 # the web function's requirements.txt (guard: trivia/tests/test_startup.py).
 
@@ -108,6 +108,8 @@ def get_random_nba_teams(request):
              "abbreviation": t.abbreviation, "logo": t.logo or logo(t.team_id)}
             for t in qs
         ]
+        if not pool:  # an empty table (the test site): the bundled list of the 30 teams
+            pool = load_dataset(os.path.join(_game_data_dir(), 'name-logo.json'))
         if not pool:
             return JsonResponse({'error': 'No team data available.'}, status=500)
         return JsonResponse({"series": random.sample(pool, min(5, len(pool)))})
