@@ -1,10 +1,17 @@
-// The phone's keyboard and the answer row (GAME_DESIGN_CONSTRAINTS Rule 4.9): the page never moves for it. The row is
-// lifted just above the keyboard by CSS (position: sticky, ui.css `[data-kb]`) and goes back when it closes.
+// The phone's keyboard and the answer row (GAME_DESIGN_CONSTRAINTS Rule 4.9): the row is
+// lifted just above the keyboard by CSS (position: sticky, ui.css `[data-kb]`) and goes back when it closes. Where the lifted row
+// would cover the board, the page glides once with it and back after (KEYBOARD_GLIDE).
 //
 // Chrome on Android has the VirtualKeyboard API: the keyboard then lies over the page, no viewport resizes, and the
 // browser has nothing to scroll. Elsewhere (Safari, older Android) the height is read from the visual viewport, and the
 // row is lifted on the press itself, before the browser looks whether the field is covered.
 import { durations, easing } from "../motion/tokens";
+import { clearBoardOf } from "./bringIntoView";
+
+/** The page glides up when the lifted answer row covers the board. false: it never moves for the keyboard. */
+const KEYBOARD_GLIDE = true;
+/** Where the height comes from the visual viewport it can grow in steps: the glide waits this long for the last one. */
+const GLIDE_WAIT_MS = 80;
 
 interface VirtualKeyboard extends EventTarget {
   overlaysContent: boolean;
@@ -68,11 +75,30 @@ export function liftAboveKeyboard(field: HTMLElement): () => void {
     });
   };
 
+  // One glide per keyboard, once its real height is known, and one back when it closes. When the row leaves with the
+  // keyboard still up, the game is over: its end decides where the page rests.
+  let looked = false;
+  let back: (() => void) | null = null;
+  let wait: ReturnType<typeof setTimeout> | undefined;
+  const glide = () => {
+    clearTimeout(wait);
+    if (height === 0) {
+      back?.();
+      back = null;
+      looked = false;
+    } else if (KEYBOARD_GLIDE && !looked) {
+      const go = () => { looked = true; back = clearBoardOf(row); };
+      if (vk) go();
+      else wait = setTimeout(go, GLIDE_WAIT_MS);
+    }
+  };
+
   const ro = new ResizeObserver(measureUnder);
   ro.observe(action);
-  const stop = vk ? overlay(vk, field, set) : follow(field, set);
+  const stop = vk ? overlay(vk, field, set, glide) : follow(field, set, glide);
   return () => {
     ro.disconnect();
+    clearTimeout(wait);
     stop();
     set(0, false);
   };
@@ -84,11 +110,14 @@ let mounted = 0;
 type SetHeight = (px: number, glide: boolean) => void;
 
 /** The keyboard lies over the page. Only for the answer field: any other form (a window's) keeps the browser's default. */
-function overlay(vk: VirtualKeyboard, field: HTMLElement, set: SetHeight) {
+function overlay(vk: VirtualKeyboard, field: HTMLElement, set: SetHeight, glide: () => void) {
   mounted += 1;
   vk.overlaysContent = true;
-  const onGeometry = () => set(document.activeElement === field || vk.boundingRect.height === 0 ? vk.boundingRect.height : 0, true);
-  const onOther = (e: Event) => { if (otherField(e.target, field)) { vk.overlaysContent = false; set(0, true); } };
+  const onGeometry = () => {
+    set(document.activeElement === field || vk.boundingRect.height === 0 ? vk.boundingRect.height : 0, true);
+    glide();
+  };
+  const onOther = (e: Event) => { if (otherField(e.target, field)) { vk.overlaysContent = false; set(0, true); glide(); } };
   const onOwn = () => { vk.overlaysContent = true; };
   const onOut = (e: FocusEvent) => { if (!otherField(e.relatedTarget, field)) vk.overlaysContent = true; };
   vk.addEventListener("geometrychange", onGeometry);
@@ -108,7 +137,7 @@ function overlay(vk: VirtualKeyboard, field: HTMLElement, set: SetHeight) {
 }
 
 /** No such API: the visual viewport shrinks (and Safari may pan it), so the height is what it lost at the bottom. */
-function follow(field: HTMLElement, set: SetHeight) {
+function follow(field: HTMLElement, set: SetHeight, glide: () => void) {
   const vv = window.visualViewport;
   if (!vv) return () => {};
   const layout = () => document.documentElement.clientHeight;
@@ -120,16 +149,20 @@ function follow(field: HTMLElement, set: SetHeight) {
     if (Math.abs(vv.width - base.width) > 1 || vv.height > base.height) base = { width: vv.width, height: vv.height, layout: layout() };
     const lost = base.height - vv.height;
     if (document.activeElement !== field) {
-      if (lost < KEYBOARD_MIN) set(0, true);
+      if (lost < KEYBOARD_MIN) { set(0, true); glide(); }
       return;
     }
     // Not there yet after a press: the lifted row waits for it.
-    if (lost < KEYBOARD_MIN) return timer === undefined ? set(0, true) : undefined;
+    if (lost < KEYBOARD_MIN) {
+      if (timer === undefined) { set(0, true); glide(); }
+      return;
+    }
     clearTimeout(timer);
     timer = undefined;
     lastHeight = lost;
     // A browser that shrinks the page itself has moved the row already.
     set(lost - vv.offsetTop - (base.layout - layout()), e?.type === "resize");
+    glide();
   };
   const onPress = () => { pressed = true; };
   const onFocus = () => {

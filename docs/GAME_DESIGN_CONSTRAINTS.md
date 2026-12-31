@@ -471,10 +471,10 @@ from there comes first in two cases only: the answer row with its message line o
 | a message shows | the message line; nothing while the keyboard is up: the line stands with the row above it | `SubmitGuessPopup` |
 | the result shows, or its rank-up line arrives (Rule 7.5) | the place to rest, with the result's buttons on screen | `EndSequence`, `RankUpLine`; `GameArea.tsx` for a result on its own screen and a series' standings |
 | the card grows during play (a guess, an answer added) | nothing | |
-| the keyboard opens under a focused field | nothing: **the page never moves for the keyboard** (owner, 2026-12-31). The answer row and its message line stick just above it (`src/utils/answerKeyboard.ts`) and go back when it closes. The list opens over the board, or down where there is room | `AutocompleteInput` |
+| the keyboard opens under a focused field | the answer row and its message line stick just above it (`src/utils/answerKeyboard.ts`). Where the row would cover the board, the page glides up once with it, until the board ends above the row and never past the card's top 8 px under the header (`KEYBOARD_GLIDE`; `false`: the page never moves for the keyboard). The list opens over the board, or down where there is room | `AutocompleteInput` |
 | typing, the list, a picked name, Confirm or Enter with another guess to come | nothing: the field keeps the focus, so the keyboard and the page stay. | `AutocompleteInput`, `GameFrame.InputRow` |
 | the answer shows (`locked`), or the board has to be used first (`boardFirst`: pick a square) | the field lets the keyboard go; then the next row | `AutocompleteInput` |
-| the keyboard closes (an answer was sent) | nothing; a result comes in as in the row above | `EndSequence` |
+| the keyboard closes (an answer was sent) | the row goes back, and one glide back to where the page rested, unless the player scrolled; a result comes in as in the row above | `AutocompleteInput`, `EndSequence` |
 
 It scrolls smoothly (at once under reduced motion), and
 drops a pending scroll the moment the player scrolls or types. An online round follows the same table; the screens

@@ -477,7 +477,6 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, defa
     setGameStarted(false);
     setDraw(null);
     setGameData([]);
-    glideToIdle();
   };
   const handleStart = () => (random ? startRandom() : void startRun(false));
 
@@ -733,7 +732,7 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, defa
   // A run's result on its own screen, or the series' standings: the same rest as a board's end (Rule 4.9).
   useEffect(() => {
     const card = stage === "result" || stage === "standings" ? cardOf(stageColRef.current) : null;
-    return card ? bringEndIntoView(card) : undefined;
+    return card ? bringEndIntoView(card, true) : undefined;
   }, [stage]);
 
   // Daily games only: check the once-per-day gate whenever we land on idle for one. A locked day with a

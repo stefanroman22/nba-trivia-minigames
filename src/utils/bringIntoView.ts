@@ -15,6 +15,10 @@ const MARGIN = 12;
 const TIGHT = 4;
 /** Air between the sticky header and the top of a card that does not fit the screen. */
 const CARD_GAP = 8;
+/** What the lifted answer row paints around itself (ui.css `[data-kb] .gf-action`). */
+const ROW_EDGE = 8;
+/** A smooth scroll of this distance is over well within this. */
+const GLIDE_MS = 700;
 /** Under this height (a phone held sideways) the answer row can start below the screen: then it comes first. */
 const LOW_SCREEN = 480;
 /** Gap between a field and its list. */
@@ -87,6 +91,9 @@ function cardSpan(shell: HTMLElement): Span {
   return { top: layoutTop(shell), bottom: controls.length > 0 ? Math.min(end, Math.max(...controls)) : end };
 }
 
+/** The scroll position with the card's top just under the header. */
+const cardTopY = (shell: HTMLElement) => Math.max(0, layoutTop(shell) - navHeight() - CARD_GAP);
+
 /** `restFor`, measured on a stage's card (`.stage-shell`). */
 export function restingY(shell: HTMLElement, must?: Must): number {
   const span = cardSpan(shell);
@@ -121,7 +128,29 @@ export function bringIntoView(target: Element) {
 /** A run is loading in the card: up to its top when the page stands lower, never down. The board that follows decides where
  *  the page rests, so a tall game does not go up for its loader and down again. */
 export function bringCardTopIntoView(shell: HTMLElement) {
-  scrollToY(Math.min(window.scrollY, Math.max(0, layoutTop(shell) - navHeight() - CARD_GAP)));
+  scrollToY(Math.min(window.scrollY, cardTopY(shell)));
+}
+
+/**
+ * The phone's keyboard is up and has lifted the answer `row` (answerKeyboard.ts): the page glides up until the board ends above it,
+ * at most to the card's top. Returns the glide back to where it rested, which does nothing once the player has scrolled;
+ * null when the row covers nothing.
+ */
+export function clearBoardOf(row: HTMLElement): (() => void) | null {
+  const shell = row.closest<HTMLElement>(".stage-shell");
+  const board = row.closest(".gf")?.querySelector<HTMLElement>(".gf-board");
+  if (!shell || !board) return null;
+  const from = window.scrollY;
+  const longest = document.documentElement.scrollHeight - window.innerHeight;
+  const goal = Math.min(from + layoutBottom(board) + ROW_EDGE - layoutTop(row), cardTopY(shell), longest);
+  if (goal - from < 1) return null;
+  const start = performance.now();
+  scrollToY(goal);
+  return () => {
+    const y = window.scrollY;
+    const gliding = performance.now() - start < GLIDE_MS && y >= from - 1 && y <= goal + 1;
+    if (gliding || Math.abs(y - goal) <= 2) scrollToY(from);
+  };
 }
 
 /**
@@ -172,9 +201,10 @@ export function bringGameIntoView(frame: Element): () => void {
   }, stageEnter.duration * 1000);
 }
 
-/** A result, or the bar under a finished online board (`panel`), is in: the same rest, with the result's buttons on screen. */
-export function bringEndIntoView(panel: HTMLElement): () => void {
+/** A result, or the bar under a finished online board (`panel`), is in: the same rest, with the result's buttons on screen.
+ *  `swapping`: the stage is still fading the board out, so what stands there now is not the result yet. */
+export function bringEndIntoView(panel: HTMLElement, swapping = false): () => void {
   const shell = panel.closest<HTMLElement>(".stage-shell");
   if (!shell) return () => {};
-  return whenSettled(shell, () => scrollToY(restingY(shell, resultMust(shell, panel))), durations.base * 1000);
+  return whenSettled(shell, () => scrollToY(restingY(shell, resultMust(shell, panel))), (swapping ? 2 * stageEnter.duration : durations.base) * 1000);
 }

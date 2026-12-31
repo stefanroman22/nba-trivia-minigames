@@ -583,6 +583,8 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
     setMissed({ cell, n: turnMiss.n, mine: turnMiss.cell === null });
     sentCellRef.current = null;
   }, [isMultiplayer, turnMiss]);
+  // A new snapshot: that turn is over, and so is what was said about its wrong answer.
+  useEffect(() => { setMissed(null); }, [mpState?.turnUid, mpState?.board]);
 
   // Terminal state: hold the banner, then hand the score back exactly once.
   useEffect(() => {

@@ -134,6 +134,13 @@ export default function OnlineMatch() {
   const barRef = useRef<HTMLDivElement>(null);
   const held = mp.hold !== null;
   useEffect(() => (held && barRef.current ? bringEndIntoView(barRef.current) : undefined), [held]);
+  // A window closed on the way here (Change game, Play series) can leave the focus on the header, its own button being gone:
+  // Enter would press that instead of sending the answer. The board starts without it.
+  const boardUp = phase === "playing" && Boolean(mp.gameData || mp.turnState);
+  useEffect(() => {
+    const at = document.activeElement;
+    if (boardUp && at instanceof HTMLElement && at !== document.body && !omRef.current?.contains(at) && !at.closest('[role="dialog"], [role="alertdialog"]')) at.blur();
+  }, [boardUp]);
   // The screen's box glides only from one screen to the next. Once a screen is in place the box just follows it:
   // what grows inside has its own glide, and so has the stage around it.
   const [settledScreen, setSettledScreen] = useState<string | null>(null);
