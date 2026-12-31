@@ -49,7 +49,7 @@ const SETTINGS = {
 };
 
 const FORM_TTL_MS = 15 * 60000;
-const INTRO_MS = 2900; // the VS card on the player's screen; nobody plays before it is over
+const INTRO_MS = 3200; // the VS card on the player's screen; nobody plays before it is over
 // Tests only: divides every wait.
 const SPEED = Math.max(1, Number(process.env.STANDIN_SPEED) || 1);
 

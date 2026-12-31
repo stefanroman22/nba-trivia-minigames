@@ -122,17 +122,17 @@ const EVENT_MAX = 30;              // …per window; real clients send a handful
 const IDENTIFY_HOLD_MS = 5000;     // longest a new socket's events wait for its first identify
 const ANON_IDLE_MS = 20000;        // a socket that never sends identify is dropped after this
 const RESTART_MIN_MS = 3000;       // a room can't restart (re-deal, re-fetch) again sooner than this
-const SWITCH_STALE_MS = 2000;      // after a mid-round switch, a score this soon is the dropped round's (the client's intro alone is 2.9 s)
+const SWITCH_STALE_MS = 2000;      // after a mid-round switch, a score this soon is the dropped round's (the client's intro alone is 3.2 s)
 const AWAY_NOTICE_MS = 15 * 60000; // how long a player removed while away (grace ran out) is told so on return
 const AWAY_MESSAGE = "You were away too long and left the room.";
 const MAX_SCORE = 500;             // every game's maxPoints (solo Wordle's 500 is the largest)
-const INTRO_ALLOWANCE_MS = 5000;   // the VS intro (2.9 s) + latency between the deal and the first answer
+const INTRO_ALLOWANCE_MS = 5000;   // the VS intro (3.2 s) + latency between the deal and the first answer
 
 // Fastest honest finish per round game, in ms after the round reached the players (roundData). A
 // positive score that arrives sooner is recorded as 0 (submitScore): no human finishes that fast,
 // and a client claiming 500 the instant a round is dealt was farming points. Each entry is only
 // what the renderer itself enforces after the last answer (its reveal/hold timers, read from
-// src/Game Renderers/*.tsx) plus a physical floor per answer; the client's 2.9 s VS intro, reading
+// src/Game Renderers/*.tsx) plus a physical floor per answer; the client's 3.2 s VS intro, reading
 // time and network are NOT counted, so a fast honest player has seconds of margin. Answers:
 // FINISH_CLICK_MS = a click (human reaction time), FINISH_TYPE_MS = a name or word typed and sent
 // (a few keys at ~80 ms + reaction). A game not listed gets one click.
