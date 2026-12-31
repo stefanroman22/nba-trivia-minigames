@@ -425,6 +425,8 @@ its job summary.
    set on the Vercel backend project; `migrate` runs in the build. Auth + leaderboard verified live.
 4. **Fix prod multiplayer (Phase 5a) — DONE 2026-10-09:** `multiplayer_server/` runs on Railway (EU West);
    `API_BASE_URL`, `CORS_ORIGINS`, `DATA_PUBLIC_BASE`, `QUESTIONS_PUBLIC_BASE`, `NODE_ENV` set there.
+   `GET /health/games` on the server deals every online game once and names the ones it can't (503): four games can't start
+   when `DATA_PUBLIC_BASE` and `QUESTIONS_PUBLIC_BASE` are both missing. `relay-deploy.yml` asks it after every deploy.
 5. **Scale the leaderboard + realtime (Phase 5b):** set `REDIS_URL` (Upstash) on Django + the
    multiplayer host; run `manage.py sync_leaderboard` once to backfill. Also enables the friends-overview
    cache (`users/friends_cache.py`).

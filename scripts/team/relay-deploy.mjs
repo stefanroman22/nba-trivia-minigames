@@ -7,6 +7,8 @@
 //   3. `railway up --ci --service <id>` from multiplayer_server/ (RAILWAY_TOKEN = a project token of the production
 //      environment; the service is RAILWAY_SERVICE, else the project's only service, found through Railway's API);
 //   4. /health answers from a NEW instance (uptime shorter than the time since the deploy started);
+//      and /health/games says it can deal every online game (a missing DATA_PUBLIC_BASE leaves a server that is up but
+//      can't start four games);
 //   5. report: a comment on every ticket whose commit is in the push (scripts/board.mjs find-by-commit); a deploy that
 //      worked is a note in the team's run record, one that failed an inbox item for the owner (scripts/notify.mjs).
 //      Without RAILWAY_TOKEN it reports that and exits 1.
@@ -35,10 +37,20 @@ export function frontendState(statuses) {
 export const isNewInstance = (health, since, now = Date.now()) =>
   !!health && health.ok === true && Number.isFinite(health.uptimeS) && health.uptimeS * 1000 < now - since;
 
+/** What /health/games means for the deploy: null = every online game can be dealt, else the reason it failed. */
+export function gamesProblem(answer) {
+  if (answer?.ok === true) return null;
+  const failed = Array.isArray(answer?.failed) ? answer.failed.join(', ') : '';
+  return failed
+    ? `the new relay is up but can't start: ${failed}. Check DATA_PUBLIC_BASE and API_BASE_URL in Railway (docs/DEPLOYMENT.md)`
+    : 'the new relay is up but /health/games gave no answer';
+}
+
 /** The one-line report of a deploy (ticket comment, and a note or an inbox item). */
 export function reportLine(r) {
   const at = `${String(r.sha).slice(0, 7)}${r.runUrl ? ` · ${r.runUrl}` : ''}`;
   if (r.ok) return `🚀 relay deployed (${at}): new instance up${r.uptimeS != null ? `, uptime ${r.uptimeS}s` : ''}${r.liveRooms ? ` · deployed with ${r.liveRooms} live room(s) after the idle wait` : ''}`;
+  if (r.broken) return `❌ relay deployed but broken (${at}): ${r.error}`;
   return `❌ relay NOT deployed (${at}): ${r.error}`;
 }
 
@@ -47,6 +59,20 @@ async function health() {
     const res = await fetch(`${RELAY_URL}/health`, { signal: AbortSignal.timeout(15_000), headers: { 'cache-control': 'no-cache' } });
     return res.ok ? await res.json() : null;
   } catch { return null; }
+}
+
+/** /health/games, asked up to three times: one slow answer of the data host is no broken deploy. */
+async function gamesAnswer() {
+  let answer = null;
+  for (let i = 0; i < 3; i++) {
+    if (i) await sleep(65_000); // the relay keeps an answer for a minute
+    try {
+      const res = await fetch(`${RELAY_URL}/health/games`, { signal: AbortSignal.timeout(30_000), headers: { 'cache-control': 'no-cache' } });
+      answer = await res.json();
+    } catch { answer = null; }
+    if (answer?.ok === true) break;
+  }
+  return answer;
 }
 
 async function statuses(sha) {
@@ -113,7 +139,7 @@ function report(r, { before, dryRun, log }) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'relay-deploy-'));
   const file = path.join(dir, 'item.json');
   writeFileSync(file, JSON.stringify({ kind: 'failed', division: 'team', ticket: tickets.length === 1 ? tickets[0].id : null,
-    title: `Relay deploy of ${String(r.sha).slice(0, 7)} failed`, why: `${r.error}. The production frontend may be ahead of the relay until it is deployed.`, look: r.runUrl || null }));
+    title: `Relay deploy of ${String(r.sha).slice(0, 7)} failed`, why: r.broken ? `${r.error}.` : `${r.error}. The production frontend may be ahead of the relay until it is deployed.`, look: r.runUrl || null }));
   const s = notify('needs-you', file);
   if (s.status !== 0) log(`inbox item failed: ${(s.stderr || '').trim().split('\n').pop()}`);
   rmSync(dir, { recursive: true, force: true });
@@ -152,6 +178,9 @@ async function main(argv) {
       await sleep(15_000);
     }
     if (!r.ok) throw new Error('railway up finished but /health still answers from the old instance after 10 min');
+    const problem = gamesProblem(await gamesAnswer());
+    if (problem) { r.ok = false; r.broken = true; throw new Error(problem); }
+    log('relay: every online game can be dealt');
     return 0;
   } catch (e) {
     r.error = String(e.message || e);
