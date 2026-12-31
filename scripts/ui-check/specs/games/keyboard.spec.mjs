@@ -114,7 +114,7 @@ for (const [over, title, ids] of [
         if (said?.up && (said.ys.some(([, y]) => Math.abs(y - open.y) > 1) || Math.abs(said.y - open.y) > 1)) bad('html', `the page moved from ${open.y} to ${said.y}px as the message came`, 'nothing moves while the keyboard is up');
         await page.evaluate(() => document.activeElement?.blur?.());
         await page.waitForTimeout(1200);
-        const after = await page.evaluate(stand, { row: ROW });
+        const after = await page.evaluate(stand, { row: ROW, part: MESSAGE });
         expect(after.up, `${id}: the keyboard has gone`).toBe(false);
         expect(await page.evaluate(() => document.documentElement.hasAttribute('data-kb')), `${id}: nothing is lifted any more`).toBe(false);
         // The answer that ends a question lets the keyboard go by itself: then the way back is already in what was seen with the message.
@@ -122,7 +122,8 @@ for (const [over, title, ids] of [
         // It goes back to where it rested, or just as far as the message under the answer row needs.
         const rest = said?.part ? Math.max(before.y, after.low) : before.y, down = rest > open.y;
         if (back.some(([n, y], i) => y > Math.max(open.y, rest) + 2 || y < before.y - 2 || (i && ((down ? y < back[i - 1][1] - 1 : y > back[i - 1][1] + 1) || n - back[i - 1][0] > PAUSE)))) bad('html', `the page went ${[open.y, ...back.map(([, y]) => y)].join(' → ')} as the keyboard left`, 'one glide back');
-        if (Math.abs(after.y - before.y) > 2 && Math.abs(after.y - rest) > 3) bad('html', `the page rests at ${after.y}px once the keyboard has gone, it was at ${before.y}px`, 'back where it rested, or as far down as the message needs');
+        // A message that still stands there has to be on the screen; once it has gone both places are right.
+        if (Math.abs(after.y - rest) > 3 && (after.part || Math.abs(after.y - before.y) > 2)) bad('html', `the page rests at ${after.y}px once the keyboard has gone, it was at ${before.y}px`, 'back where it rested, or as far down as the message needs');
       });
     }
     await audit.done();
