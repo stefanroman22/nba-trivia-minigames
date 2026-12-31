@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 interface SessionTimerProps {
   /** Epoch ms the session started; defaults to when the timer mounted. */
   startedAt?: number;
-  /** The round is over: the time stands still, while the pill is up to be read. */
-  stopped?: boolean;
+  /** Epoch ms the round ended: the clock stands on that time, a little quieter. */
+  stoppedAt?: number;
 }
 
 /**
@@ -12,10 +12,11 @@ interface SessionTimerProps {
  * ticking every second. Mounted over the stage while a game is in progress so
  * the player always knows how long the session has run.
  */
-export default function SessionTimer({ startedAt, stopped = false }: SessionTimerProps) {
+export default function SessionTimer({ startedAt, stoppedAt }: SessionTimerProps) {
   const mountedAtRef = useRef(Date.now());
   const [now, setNow] = useState(() => Date.now());
 
+  const stopped = stoppedAt !== undefined;
   useEffect(() => {
     if (stopped) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -23,7 +24,7 @@ export default function SessionTimer({ startedAt, stopped = false }: SessionTime
   }, [stopped]);
 
   const start = startedAt ?? mountedAtRef.current;
-  const totalSec = Math.max(0, Math.floor((now - start) / 1000));
+  const totalSec = Math.max(0, Math.floor(((stoppedAt ?? now) - start) / 1000));
   const minutes = Math.floor(totalSec / 60);
   const seconds = String(totalSec % 60).padStart(2, "0");
 
@@ -42,6 +43,8 @@ export default function SessionTimer({ startedAt, stopped = false }: SessionTime
         fontSize: 12,
         lineHeight: 1,
         color: "var(--muted)",
+        opacity: stopped ? 0.8 : 1,
+        transition: "opacity 0.3s ease",
       }}
     >
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

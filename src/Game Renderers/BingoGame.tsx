@@ -121,7 +121,7 @@ function BingoGame({ gameInfo, onGameEnd }: BingoGameProps) {
           }),
         }
       : undefined;
-    answersShown?.(score);
+    answersShown?.();
     later(() => onGameEnd?.(score, { review }), 1700);
   };
 

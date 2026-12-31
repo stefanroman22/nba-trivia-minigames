@@ -17,7 +17,7 @@ import { useReportScore } from "../hooks/useReportScore";
 import type { AnswerReview } from "../types/review";
 import { tttReview } from "../utils/turnReview";
 import { popIn } from "../motion/variants";
-import { TTT_CELLS, TTT_ONLINE, tttScore } from "../utils/gameScoring";
+import { TTT_CELLS, tttScore } from "../utils/gameScoring";
 import { boardShareText } from "../utils/shareResult";
 import { widestPart } from "../utils/nameFit";
 import { FEEDBACK, PLACEHOLDER } from "../constants/messages";
@@ -276,11 +276,13 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
     setNow(Date.now());
   }, [isMultiplayer, names, gameInfo]);
 
+  const terminal = !!mpState && (mpState.winnerUid !== null || mpState.draw);
   // Shared half-second tick: drives the solo clock and the multiplayer deadline.
   useEffect(() => {
+    if (terminal) return; // the board stays up: its clock stands
     const id = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(id);
-  }, []);
+  }, [terminal]);
 
   const question = gameInfo && gameInfo.length > 0 ? (gameInfo[0] as TicTacToeQuestion) : null;
   const suggestions = useMemo(() => lookup?.suggestions ?? [], [lookup]);
@@ -402,7 +404,6 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
   const myStealsLeft = mpState ? mpState.stealsLeft?.[selfUid] ?? 0 : 0;
   const mpSecondsLeft = mpState ? Math.max(0, Math.ceil((mpState.deadlineTs - now) / 1000)) : 0;
   const myCells = mpState ? mpState.board.filter((c) => c?.ownerUid === selfUid).length : 0;
-  const terminal = !!mpState && (mpState.winnerUid !== null || mpState.draw);
 
   // New server snapshot => a move landed; clear local selection/steal intent.
   useEffect(() => {
@@ -416,8 +417,7 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
   useEffect(() => {
     if (!isMultiplayer || !terminal || endedRef.current) return;
     endedRef.current = true;
-    // Fixed points, as the relay pays them; a draw nobody played for pays none, so only a full board names them.
-    answersShown?.(mpState?.winnerUid === selfUid ? TTT_ONLINE.win : mpState?.winnerUid ? TTT_ONLINE.loss : mpState?.board.every(Boolean) ? TTT_ONLINE.draw : undefined);
+    answersShown?.();
     // The final board is the duel's answer review (both players finish at once, so nothing leaks).
     const review = mpState ? tttReview(mpState, selfUid) : undefined;
     later(() => onGameEnd?.(myCells * pointsPerCorrect, { review }), 1800); // game-results: online-duel

@@ -126,7 +126,7 @@ const SWITCH_STALE_MS = 2000;      // after a mid-round switch, a score this soo
 const AWAY_NOTICE_MS = 15 * 60000; // how long a player removed while away (grace ran out) is told so on return
 const AWAY_MESSAGE = "You were away too long and left the room.";
 const MAX_SCORE = 500;             // every game's maxPoints (solo Wordle's 500 is the largest)
-const INTRO_ALLOWANCE_MS = 5000;   // the VS intro (3.2 s) + latency between the deal and the first answer
+const INTRO_ALLOWANCE_MS = 7000;   // the VS intro (3.2 s), latency, and the 1.8 s a score can follow the clock that stopped with the last answer
 
 // Fastest honest finish per round game, in ms after the round reached the players (roundData). A
 // positive score that arrives sooner is recorded as 0 (submitScore): no human finishes that fast,

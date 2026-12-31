@@ -187,7 +187,8 @@ function later(room, name, ms, act) {
 function on(room, uid, event, payload, relay) {
   if (!room) return;
   const person = room.members.find((m) => m !== uid);
-  const introEnds = (room.dealtAt || 0) + INTRO_MS / SPEED;
+  // From the second game of a series on, the standings lead straight into the game (no intro).
+  const introEnds = (room.dealtAt || 0) + (room.series?.at > 0 ? 0 : INTRO_MS / SPEED);
   if (event === "roundData") {
     const plan = drawRound(room.gameId, room.gameData, winShareFor(person));
     const from = Math.max(room.roundAt, introEnds);

@@ -7,6 +7,8 @@ interface Room {
   role: string | null;
   lobby?: { hostUid?: string | null } | null;
   series?: { done?: boolean } | null;
+  /** The finished board still stands. */
+  hold?: { submitted: boolean } | null;
 }
 type Self = { id?: string | null; username?: string | null } | null | undefined;
 
@@ -31,7 +33,7 @@ export function leaveCopy(room: Room, self: Self) {
     return { title: "Leave the series?", message: "It ends for both of you. Games you already finished keep their points.", confirm: "Leave series" };
   }
   if (phase === "results") return null;
-  if (phase === "waiting") return { title: "Leave the match?", message: "Your opponent is still playing. Leaving ends the match.", confirm: "Leave match" };
+  if (phase === "waiting" || room.hold?.submitted) return { title: "Leave the match?", message: "Your opponent is still playing. Leaving ends the match.", confirm: "Leave match" };
   return { title: "Leave the match?", message: "It ends for both of you, and you get no points for it.", confirm: "Leave match" };
 }
 

@@ -143,7 +143,7 @@ function PlayOffSeries({
     // round that is gone.
     if (currentIndex === seriesList.length - 1) {
       pendingEndRef.current = onClose ? () => endNow(finalScore) : null;
-      answersShown?.(finalScore);
+      answersShown?.();
     }
 
     timeoutRef.current = setTimeout(() => {

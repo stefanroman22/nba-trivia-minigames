@@ -189,7 +189,7 @@ export default function PackFive({ gameInfo, onGameEnd }: PackFiveProps) {
     sendGuessLog();
     const final = POINTS * correctRef.current + (reachedEnd ? COMPLETION_BONUS : 0);
     const review: AnswerReview = { game: "pack-five", turns: [...turnsRef.current] };
-    answersShown?.(final);
+    answersShown?.();
     later(() => onGameEnd?.(final, { review }), END_DELAY);
   };
 
