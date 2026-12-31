@@ -562,7 +562,9 @@ notify("error", "Could not send the request.");
 - Every intro is one layout (Stefan, 2026-12-30): the players' cards, then the game with its level above the name, then the bar
   that runs out until the round starts. A new matchup shows the players alone first; the game and its bar come `PLAYERS_FIRST_MS`
   (1.3 s) into the 3.2 s (`VS_INTRO_MS`, `INTRO_MS` in `standin.js`), in room kept from the start, and until then the page's title is
-  "Play online" (owner, 2026-12-31). Only a random game and the first game of a series wait like that; an intro with a level to
+  "Play online" (owner, 2026-12-31). Only a random game and the first game of a series wait like that,
+  and their name rolls in (`GameReel`, `GAME_REEL_MS` 1.4 s; `RANDOM_REEL_MS` in `standin.js`): level, title and bar come when it has
+  landed, so that intro is 4.6 s. The next game under a series' standings rolls in once too, not after a reload; an intro with a level to
   choose shows it at once, and so does every game known beforehand (home Play 1v1, a game's page, Pick a game, Change game, a
   planned room, a challenge): it is named from the search on, title included (owner, 2026-12-31).
 - Games 2 and on of a series have no intro: the standings stay up until the round's data is in, then the board (owner, 2026-12-31).
