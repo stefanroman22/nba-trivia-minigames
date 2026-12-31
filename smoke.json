@@ -1,9 +1,5 @@
 {
-  "lease": {
-    "holder": "smoke-cloud-52953054721-1",
-    "since": "2026-12-31T11:05:17.077Z",
-    "until": "2026-12-31T14:05:17.077Z"
-  },
+  "lease": null,
   "runs": [
     {
       "holder": "smoke-cloud-49372615065-1",
@@ -599,99 +595,134 @@
       "where": "github-actions",
       "scheduled": true,
       "startedAt": "2026-12-31T11:05:17.077Z",
-      "status": "running"
+      "status": "ok",
+      "endedAt": "2026-12-31T11:32:55.733Z",
+      "summary": {
+        "checkers": {
+          "logic": {
+            "id": "20261231-1105-logic",
+            "code": 1,
+            "failing": [
+              "LC-PAGES-01"
+            ]
+          },
+          "ui": {
+            "id": "20261231-1106",
+            "code": 1,
+            "failing": [
+              "AC-LOGIN-01",
+              "AC-PROFILE-01",
+              "GM-career-path-perfect",
+              "GM-contexto-perfect",
+              "GM-fan-favorites-perfect",
+              "GM-guess-mvps-perfect",
+              "GM-name-logo-perfect",
+              "GM-series-winner-perfect",
+              "GM-starting-five-perfect",
+              "GM-tictactoe-perfect",
+              "GM-who-are-ya-perfect",
+              "GM-who-would-win-perfect",
+              "GM-wordle-perfect",
+              "MP-RESULT-01"
+            ]
+          }
+        },
+        "known": 15,
+        "cards": null,
+        "cleared": 0
+      }
     }
   ],
   "open": {
     "AC-PROFILE-01": {
       "card": "t-20261226-check-bug-gm-starting-five-perfect-gm",
       "since": "2026-12-30T11:28:17.035Z",
-      "lastSeen": "2026-12-30T11:28:17.035Z",
-      "run": "20261230-1053"
+      "lastSeen": "2026-12-31T11:32:55.158Z",
+      "run": "20261231-1106"
     },
     "GM-career-path-perfect": {
       "card": "t-20261226-check-bug-gm-starting-five-perfect-gm",
       "since": "2026-12-28T12:12:18.991Z",
-      "lastSeen": "2026-12-30T11:28:17.035Z",
-      "run": "20261230-1053"
+      "lastSeen": "2026-12-31T11:32:55.158Z",
+      "run": "20261231-1106"
     },
     "GM-contexto-perfect": {
       "card": "t-20261226-check-bug-gm-starting-five-perfect-gm",
       "since": "2026-12-28T12:12:18.991Z",
-      "lastSeen": "2026-12-30T11:28:17.035Z",
-      "run": "20261230-1053"
+      "lastSeen": "2026-12-31T11:32:55.158Z",
+      "run": "20261231-1106"
     },
     "GM-fan-favorites-perfect": {
       "card": "t-20261226-check-bug-gm-starting-five-perfect-gm",
       "since": "2026-12-28T12:12:18.991Z",
-      "lastSeen": "2026-12-30T11:28:17.035Z",
-      "run": "20261230-1053"
+      "lastSeen": "2026-12-31T11:32:55.158Z",
+      "run": "20261231-1106"
     },
     "GM-guess-mvps-perfect": {
       "card": "t-20261226-check-bug-gm-starting-five-perfect-gm",
       "since": "2026-12-28T12:12:18.991Z",
-      "lastSeen": "2026-12-30T11:28:17.035Z",
-      "run": "20261230-1053"
+      "lastSeen": "2026-12-31T11:32:55.158Z",
+      "run": "20261231-1106"
     },
     "GM-name-logo-perfect": {
       "card": "t-20261226-check-bug-gm-starting-five-perfect-gm",
       "since": "2026-12-28T12:12:18.991Z",
-      "lastSeen": "2026-12-30T11:28:17.035Z",
-      "run": "20261230-1053"
+      "lastSeen": "2026-12-31T11:32:55.158Z",
+      "run": "20261231-1106"
     },
     "GM-series-winner-perfect": {
       "card": "t-20261226-check-bug-gm-starting-five-perfect-gm",
       "since": "2026-12-28T12:12:18.991Z",
-      "lastSeen": "2026-12-30T11:28:17.035Z",
-      "run": "20261230-1053"
+      "lastSeen": "2026-12-31T11:32:55.158Z",
+      "run": "20261231-1106"
     },
     "GM-starting-five-perfect": {
       "card": "t-20261226-check-bug-gm-starting-five-perfect-gm",
       "since": "2026-12-28T12:12:18.991Z",
-      "lastSeen": "2026-12-30T11:28:17.035Z",
-      "run": "20261230-1053"
+      "lastSeen": "2026-12-31T11:32:55.158Z",
+      "run": "20261231-1106"
     },
     "GM-tictactoe-perfect": {
       "card": "t-20261226-check-bug-gm-starting-five-perfect-gm",
       "since": "2026-12-28T12:12:18.991Z",
-      "lastSeen": "2026-12-30T11:28:17.035Z",
-      "run": "20261230-1053"
+      "lastSeen": "2026-12-31T11:32:55.158Z",
+      "run": "20261231-1106"
     },
     "GM-who-are-ya-perfect": {
       "card": "t-20261226-check-bug-gm-starting-five-perfect-gm",
       "since": "2026-12-28T12:12:18.991Z",
-      "lastSeen": "2026-12-30T11:28:17.035Z",
-      "run": "20261230-1053"
+      "lastSeen": "2026-12-31T11:32:55.158Z",
+      "run": "20261231-1106"
     },
     "GM-wordle-perfect": {
       "card": "t-20261226-check-bug-gm-starting-five-perfect-gm",
       "since": "2026-12-28T12:12:18.991Z",
-      "lastSeen": "2026-12-30T11:28:17.035Z",
-      "run": "20261230-1053"
+      "lastSeen": "2026-12-31T11:32:55.158Z",
+      "run": "20261231-1106"
     },
     "MP-RESULT-01": {
       "card": "t-20261229-check-bug-mp-result-01-results-spec",
       "since": "2026-12-29T11:42:57.750Z",
-      "lastSeen": "2026-12-30T11:28:17.035Z",
-      "run": "20261230-1053"
+      "lastSeen": "2026-12-31T11:32:55.158Z",
+      "run": "20261231-1106"
     },
     "LC-PAGES-01": {
       "card": "t-20261229-check-bug-lc-pages-01-lc-live-01-page",
       "since": "2026-12-29T11:42:57.750Z",
-      "lastSeen": "2026-12-30T11:28:17.035Z",
-      "run": "20261230-1051-logic"
+      "lastSeen": "2026-12-31T11:32:55.158Z",
+      "run": "20261231-1105-logic"
     },
     "AC-LOGIN-01": {
       "card": "t-20261226-check-bug-gm-starting-five-perfect-gm",
       "since": "2026-12-30T11:28:17.035Z",
-      "lastSeen": "2026-12-30T11:28:17.035Z",
-      "run": "20261230-1053"
+      "lastSeen": "2026-12-31T11:32:55.158Z",
+      "run": "20261231-1106"
     },
     "GM-who-would-win-perfect": {
       "card": "t-20261226-check-bug-gm-starting-five-perfect-gm",
       "since": "2026-12-30T11:28:17.035Z",
-      "lastSeen": "2026-12-30T11:28:17.035Z",
-      "run": "20261230-1053"
+      "lastSeen": "2026-12-31T11:32:55.158Z",
+      "run": "20261231-1106"
     }
   }
 }
