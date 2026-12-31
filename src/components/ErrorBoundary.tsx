@@ -24,8 +24,6 @@ interface Props {
   /** Inline only: adds a "Try again" button. It runs this (a chunk's preload, say) and clears the notice
    *  once it resolves; a rejection keeps the notice up, so the player can press again. */
   onRetry?: () => Promise<unknown>;
-  /** Told once when something inside throws. */
-  onCrash?: () => void;
 }
 
 interface State {
@@ -95,7 +93,6 @@ export default class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("Unhandled UI error:", error, info.componentStack);
-    this.props.onCrash?.();
   }
 
   render() {

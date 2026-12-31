@@ -7,8 +7,6 @@ interface Room {
   role: string | null;
   lobby?: { hostUid?: string | null } | null;
   series?: { done?: boolean } | null;
-  /** The finished board still stands. */
-  hold?: { submitted: boolean } | null;
 }
 type Self = { id?: string | null; username?: string | null } | null | undefined;
 
@@ -33,7 +31,7 @@ export function leaveCopy(room: Room, self: Self) {
     return { title: "Leave the series?", message: "It ends for both of you. Games you already finished keep their points.", confirm: "Leave series" };
   }
   if (phase === "results") return null;
-  if (phase === "waiting" || room.hold?.submitted) return { title: "Leave the match?", message: "Your opponent is still playing. Leaving ends the match.", confirm: "Leave match" };
+  if (phase === "waiting") return { title: "Leave the match?", message: "Your opponent is still playing. Leaving ends the match.", confirm: "Leave match" };
   return { title: "Leave the match?", message: "It ends for both of you, and you get no points for it.", confirm: "Leave match" };
 }
 
@@ -48,5 +46,5 @@ function isRoomHost(room: Room, self: Self): boolean {
  *  leaving ends nothing. Shared by useRoomGuard (controls that leave) and MultiplayerContext (a page left some other way). */
 export function askLeaveRoom(room: Room, self: Self): Promise<boolean> {
   const copy = leaveCopy(room, self);
-  return copy ? showConfirm(copy.message, copy.title, copy.confirm, "Stay", true, true) : Promise.resolve(true);
+  return copy ? showConfirm(copy.message, copy.title, copy.confirm, "Stay", room.phase !== "playing", true) : Promise.resolve(true);
 }

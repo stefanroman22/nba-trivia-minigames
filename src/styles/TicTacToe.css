@@ -26,16 +26,51 @@
   color: var(--bad);
   border-color: var(--bad);
 }
-/* The duel's row also holds the match's level: at 320px the three places only fit, centred, a little tighter. */
-@media (max-width: 340px) {
-  .gf-status-center:has(> .sb-level) { gap: 4px; }
-  .gf-status-center > .sb-level { padding-inline: 5px; }
-  .sb-level + .ttt-clock { padding-inline: 7px; }
-  .ttt-turn { letter-spacing: 0.4px; }
-}
 /* The duel's turn state is the status label itself; only the "it's on you" emphasis is game-specific. */
 .ttt-turn.is-you {
   color: var(--brand);
+}
+.ttt-turn-in { display: inline-flex !important; align-items: center; gap: 5px; vertical-align: middle; }
+.ttt-turn .ttt-mark { width: 12px; height: 12px; }
+.ttt-mark { display: block; flex: none; overflow: visible; }
+
+/* The duel's second line: the time for this move, then Steal, two pills of one height. */
+.ttt-second { display: flex; justify-content: center; gap: 8px; }
+.ttt-move { position: relative; display: inline-flex; }
+.ttt-move-clock {
+  min-width: 72px; /* any time reads in the same pill */
+  min-height: 44px;
+  font-family: inherit;
+  font-size: 13px;
+  text-align: center;
+  cursor: pointer;
+}
+/* Over the answer row and centred on the clock: it takes no room. Two boxes, as the pop owns the inner one's transform. */
+.ttt-tip-at { position: absolute; z-index: 31; bottom: calc(100% + 8px); left: 50%; translate: -50% 0; pointer-events: none; }
+.ttt-tip {
+  position: relative;
+  display: block;
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--surface);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  transform-origin: 50% 100%;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.ttt-tip::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 5px);
+  left: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: inherit;
+  rotate: 45deg;
 }
 .ttt-steal {
   flex: none;
@@ -123,6 +158,7 @@
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 .ttt-cell:focus-visible,
+.ttt-move-clock:focus-visible,
 .ttt-steal:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
@@ -153,6 +189,57 @@
 .ttt-cell.is-theirs .ttt-cell-name {
   color: var(--muted);
 }
+/* ===== The duel's squares: the mark takes what the name under it leaves. Old and new lie over each other, so a
+   steal changes nothing but what is drawn. ===== */
+.ttt-held {
+  position: absolute;
+  inset: 4px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.ttt-held > .ttt-mark { flex: 0 1 34px; min-height: 0; width: auto; aspect-ratio: 1; }
+.ttt-held-name { flex: none; min-width: 0; max-width: 100%; }
+.ttt-cell.is-duel .ttt-cell-name { --ttt-name-max: 11px; line-height: 1.1; text-wrap: balance; }
+.ttt-cell.is-duel .ttt-cell-last { display: inline; }
+/* The lowest squares upright: a few pixels more, so a mark still stands over a name of three lines. */
+@media (max-height: 599px) and (max-width: 480px) {
+  .ttt-grid:has(> * > .is-duel) { grid-template-rows: minmax(max(34px, calc(var(--ttt-crit-fs) * 2.3 + 10px)), auto) repeat(3, minmax(0, 54px)); }
+  .ttt-held { inset-block: 2px; gap: 1px; }
+  .ttt-held > .ttt-mark { min-height: 16px; }
+  .ttt-cell.is-duel .ttt-cell-name { line-height: 1.05; }
+}
+.ttt-cell.is-mine .ttt-mark { color: #fff; }
+.ttt-cell.is-theirs .ttt-mark { color: var(--text); }
+/* The square the opponent is on, outlined in the grey of their squares. */
+.ttt-cell.is-duel { transition-duration: 0.3s; }
+.ttt-cell.is-duel::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 2px solid var(--muted);
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+.ttt-cell.is-picked { background: var(--surface3); }
+.ttt-cell.is-mine.is-picked { background: var(--brand); }
+.ttt-cell.is-picked::after { opacity: 1; animation: ttt-pick 1.6s ease-in-out 0.3s infinite; }
+.ttt-cell.is-mine.is-picked::after { border-color: var(--text); }
+@keyframes ttt-pick { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .ttt-cell.is-picked::after { animation: none; } }
+.ttt-miss {
+  position: absolute;
+  inset: -1px;
+  z-index: 1;
+  border-radius: inherit;
+  background: var(--bad);
+  pointer-events: none;
+}
+
 /* Unsolved at time-up: the answer fades in muted, so it reads as "what you missed". */
 .ttt-cell.is-revealed .ttt-cell-name {
   color: var(--muted);
@@ -182,6 +269,10 @@
 /* A phone held sideways: the lowest squares a thumb can take, so the board and its answer row share the screen. */
 @media (max-height: 480px) {
   .ttt-grid { grid-template-rows: minmax(34px, auto) repeat(3, minmax(0, 44px)); gap: 5px; }
+  /* Low, wide squares: the mark stands beside the name. */
+  .ttt-held { flex-direction: row; gap: 6px; inset-inline: 5px; }
+  .ttt-held > .ttt-mark { flex: none; width: 24px; }
+  .ttt-held-name { flex: 0 1 auto; }
 }
 /* SwapText's wrapper inside a cell: never wider than the cell. */
 .ttt-cell-swap {

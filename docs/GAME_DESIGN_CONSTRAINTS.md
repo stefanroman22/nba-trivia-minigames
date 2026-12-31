@@ -323,7 +323,7 @@ centres, a lone score stays flush right. Never pass `""`, `<span />` or `&nbsp;`
 ### RULE 4.2c — The status row has three fixed places
 `<GameFrame.Status left center right>`: `left` is the progress, `center` the lives (`<GameFrame.Lives left={n} max={3} />`)
 or a clock, `right` the number (`<GameFrame.Score>`). Online, a game with levels shows the match's level in `center`
-(`levelTag`; owner, 2026-12-29), before Tic-Tac-Toe's clock. Never put one of them anywhere else, and never on a row of its own.
+(`levelTag`; owner, 2026-12-29); the Tic-Tac-Toe duel's move clock is a pill before Steal (Rule 4.8). Never put one of them anywhere else, and never on a row of its own.
 
 | Game | `left` | `center` | `right` |
 |---|---|---|---|
@@ -426,7 +426,8 @@ counted when centring. One submit button per row: a secondary action (Give up) g
 line below the row (Contexto, Heatmap). Always `GameFrame.InputRow`, never a hand-built row: it renders the first
 child as the field and the rest as actions, in a 3-column grid whose side columns are both as wide as the actions.
 A game with several answers on screen still has one row, under the board (Starting Five).
-TicTacToe's online duel follows it too: Steal sits on its own line. Known exception: up to 365 px of viewport width
+TicTacToe's online duel follows it too: the move clock (pressed: "Time to make a move") and Steal share the line below, two 44 px
+pills. No session timer there: time decides nothing. A held square shows its player's drawn X or O over the name. Known exception: up to 365 px of viewport width
 field and button fill the card as one block, because the mirrored column would cut the placeholder.
 
 | Part | Value |

@@ -16,7 +16,8 @@ import type { Criterion, GridConfig, OnGameEnd, OnScore, TicTacToeQuestion } fro
 import { useReportScore } from "../hooks/useReportScore";
 import type { AnswerReview } from "../types/review";
 import { tttReview } from "../utils/turnReview";
-import { popIn } from "../motion/variants";
+import { durations, easing } from "../motion/tokens";
+import { errorShake, popIn, reducedFade } from "../motion/variants";
 import { TTT_CELLS, tttScore } from "../utils/gameScoring";
 import { boardShareText } from "../utils/shareResult";
 import { widestPart } from "../utils/nameFit";
@@ -26,6 +27,7 @@ import "../styles/TicTacToe.css";
 import { useAnswersShown } from "../context/BoardHoldContext";
 
 const SOLO_SECONDS = 180; // 3-minute clock
+const TURN_SECONDS = 25; // a turn of the duel (TTT_TURN_MS in multiplayer_server/src/turnGames.js)
 
 /** One claimed cell in the server-authoritative duel (contract #6). */
 export interface TttCell {
@@ -37,6 +39,8 @@ export interface TttCell {
 export interface TttTurnState {
   board: (TttCell | null)[]; // 9 entries
   criteria: { rows: Criterion[]; cols: Criterion[] };
+  /** Moves first and plays X (a relay from before "duelMoves" does not send it). */
+  starterUid?: string;
   turnUid: string;
   deadlineTs: number; // epoch ms
   stealsLeft: Record<string, number>;
@@ -44,8 +48,9 @@ export interface TttTurnState {
   draw: boolean;
 }
 
-/** A player's move (client emits, server validates and re-broadcasts). */
+/** A player's move (client emits, server validates and re-broadcasts); `select` only shows the other player the square. */
 export type TttAction =
+  | { type: "select"; cell: number | null; steal: boolean }
   | { type: "claim"; cell: number; playerName: string }
   | { type: "steal"; cell: number; playerName: string };
 
@@ -80,6 +85,11 @@ interface GuessEntry {
 const REVEAL_FADE = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } };
 const REVEAL_START_MS = 300; // beat after the final board lands
 const REVEAL_STEP_MS = 260; // one cell at a time, row by row
+const MISS_S = 0.9; // the red over a wrongly answered square
+const SELECT_SETTLE_MS = 80; // a square counts as picked once it stands this long: tapping around never floods the relay
+const CLOCK_TIP_MS = 2500;
+
+type Mark = "x" | "o";
 
 /** What one board cell shows and how it behaves (derived per mode by the caller). */
 interface TttBoardCell {
@@ -90,6 +100,12 @@ interface TttBoardCell {
   stealable?: boolean;
   /** Solo time-up: the answer shown for a cell the player never solved. */
   revealed?: boolean;
+  /** Duel: the mark of whoever holds the square. */
+  mark?: Mark;
+  /** Duel: the opponent is on this square. */
+  picked?: boolean;
+  /** Duel: a wrong answer here just now; a new number is a new one. */
+  missed?: number;
   disabled: boolean;
 }
 
@@ -102,6 +118,132 @@ interface TttBoardProps {
   onSelect: (cell: number | null) => void;
   /** Solo only: the small pulse when a cell is claimed (off under reduced motion). */
   animateClaim: boolean;
+  /** Squares are held by a drawn X or O with the player under it. */
+  duel?: boolean;
+}
+
+// One stroke after the other, 0.4 s in all for either mark.
+const stroke = (duration: number, delay = 0) => ({
+  hidden: { pathLength: 0, opacity: 0 },
+  visible: { pathLength: 1, opacity: 1, transition: { duration, delay, ease: easing.inOut, opacity: { duration: 0.01, delay } } },
+});
+const FIRST = stroke(durations.base);
+const SECOND = stroke(durations.base, durations.base);
+const ROUND = stroke(durations.base * 2);
+const HELD_NAME = { hidden: { opacity: 0 }, visible: { opacity: 1, transition: { duration: durations.base, delay: durations.base } } };
+
+/** X or O. Its strokes are drawn when a parent plays "hidden" to "visible"; on its own it just stands there. */
+function MarkIcon({ mark }: { mark: Mark }) {
+  return (
+    <svg className="ttt-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" aria-hidden="true">
+      {mark === "x" ? (
+        <>
+          <motion.path d="M5 5 19 19" variants={FIRST} />
+          <motion.path d="M19 5 5 19" variants={SECOND} />
+        </>
+      ) : (
+        <motion.path d="M12 3.6a8.4 8.4 0 1 1 0 16.8a8.4 8.4 0 1 1 0-16.8" variants={ROUND} />
+      )}
+    </svg>
+  );
+}
+
+/** A duel square: "?" until someone holds it. The mark is drawn when it lands (never one that was there when the board
+ *  came up); a stolen one leaves as the new one is drawn. */
+function DuelSquare({ name, mark }: { name?: string | null; mark?: Mark }) {
+  const reduce = useReducedMotion();
+  return (
+    <AnimatePresence initial={false}>
+      <motion.span
+        key={name ? `${mark}:${name}` : "empty"}
+        className={name ? "ttt-held" : "ttt-held is-empty"}
+        initial={reduce ? false : "hidden"}
+        animate="visible"
+        exit={{ opacity: 0, transition: { duration: durations.fast, ease: easing.in } }}
+      >
+        {name && mark ? (
+          <>
+            <MarkIcon mark={mark} />
+            <motion.span className="ttt-held-name" variants={HELD_NAME}><CellName name={name} /></motion.span>
+          </>
+        ) : (
+          <span className="ttt-cell-blank" aria-hidden="true">?</span>
+        )}
+      </motion.span>
+    </AnimatePresence>
+  );
+}
+
+/** The red over a square after a wrong answer; the square shakes with it. */
+function MissFlash() {
+  const ref = useRef<HTMLSpanElement>(null);
+  const reduce = useReducedMotion();
+  useEffect(() => {
+    if (reduce) return;
+    const shake = ref.current?.parentElement?.animate(
+      errorShake.keyframes.x.map((x) => ({ transform: `translateX(${x}px)` })),
+      { duration: errorShake.transition.duration * 1000, easing: `cubic-bezier(${errorShake.transition.ease.join(",")})` },
+    );
+    return () => shake?.cancel();
+  }, [reduce]);
+  return (
+    <motion.span
+      ref={ref}
+      className="ttt-miss"
+      aria-hidden="true"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: [0, 0.75, 0.75, 0] }}
+      transition={{ duration: MISS_S, times: [0, 0.12, 0.5, 1] }}
+    />
+  );
+}
+
+/** The time left for a move, beside Steal. Pressing it says what it is, over the board's answer row, until it has been
+ *  read or anything else is pressed. */
+function MoveClock({ seconds }: { seconds: number }) {
+  const [tip, setTip] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  const reduce = useReducedMotion();
+  useEffect(() => {
+    if (!tip) return;
+    const close = () => setTip(false);
+    const id = setTimeout(close, CLOCK_TIP_MS);
+    // Only listens: the press still does what it was for.
+    const onPress = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) close(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    document.addEventListener("pointerdown", onPress, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      clearTimeout(id);
+      document.removeEventListener("pointerdown", onPress, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [tip]);
+  return (
+    <span className="ttt-move" ref={ref}>
+      <button
+        type="button"
+        className="ttt-clock ttt-move-clock tnum"
+        aria-label={`Time to make a move: ${seconds} seconds left`}
+        aria-expanded={tip}
+        data-low={seconds <= 5 || undefined}
+        // Keeps the answer field's keyboard up.
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => setTip((on) => !on)}
+      >
+        0:{String(seconds).padStart(2, "0")}
+      </button>
+      <AnimatePresence>
+        {tip && (
+          <span className="ttt-tip-at" key="tip">
+            <motion.span className="ttt-tip" role="tooltip" variants={reduce ? reducedFade : popIn} initial="hidden" animate="visible" exit="exit">
+              Time to make a move
+            </motion.span>
+          </span>
+        )}
+      </AnimatePresence>
+    </span>
+  );
 }
 
 /** A player in a square: the first name on its own line, the rest under it. The type steps down for a wide part
@@ -120,7 +262,7 @@ function CellName({ name }: { name: string }) {
  *  Empty cells show an orange "?" (aria-hidden; the button's aria-label carries the meaning).
  *  A group of plain toggle buttons (no grid role: there is no arrow-key navigation); the picked
  *  square is announced through aria-pressed. */
-export function TttBoard({ ariaLabel, rows, cols, cell, selectedCell, onSelect, animateClaim }: TttBoardProps) {
+export function TttBoard({ ariaLabel, rows, cols, cell, selectedCell, onSelect, animateClaim, duel }: TttBoardProps) {
   return (
     <div className="ttt-grid" role="group" aria-label={ariaLabel}>
       <span className="ttt-corner" aria-hidden="true" />
@@ -132,7 +274,7 @@ export function TttBoard({ ariaLabel, rows, cols, cell, selectedCell, onSelect, 
           <span className="ttt-crit ttt-crit--row">{r.label}</span>
           {[0, 1, 2].map((ci) => {
             const index = ri * 3 + ci;
-            const { name, mine, theirs, stealable, revealed, disabled } = cell(index);
+            const { name, mine, theirs, stealable, revealed, mark, picked, missed, disabled } = cell(index);
             const selected = selectedCell === index;
             return (
               <motion.button
@@ -141,7 +283,7 @@ export function TttBoard({ ariaLabel, rows, cols, cell, selectedCell, onSelect, 
                 aria-pressed={disabled ? undefined : selected}
                 className={`ttt-cell${mine ? " is-mine" : theirs ? " is-theirs" : ""}${
                   selected ? " is-selected" : ""
-                }${stealable ? " is-stealable" : ""}${revealed ? " is-revealed" : ""}`}
+                }${stealable ? " is-stealable" : ""}${revealed ? " is-revealed" : ""}${duel ? " is-duel" : ""}${picked ? " is-picked" : ""}`}
                 aria-disabled={disabled || undefined}
                 aria-label={`${r.label} and ${cols[ci].label}${
                   name ? `: ${name}${mine ? ", yours" : theirs ? ", opponent's" : revealed ? ", missed" : ""}` : ""
@@ -153,7 +295,7 @@ export function TttBoard({ ariaLabel, rows, cols, cell, selectedCell, onSelect, 
                 animate={animateClaim ? { scale: name ? [1, 1.06, 1] : 1 } : undefined}
                 transition={{ duration: 0.3 }}
               >
-                <SwapText
+                {duel ? <DuelSquare name={name} mark={mark} /> : <SwapText
                   swapKey={name ? `p:${name}` : "empty"}
                   className="ttt-cell-swap"
                   variants={revealed ? REVEAL_FADE : undefined}
@@ -166,7 +308,8 @@ export function TttBoard({ ariaLabel, rows, cols, cell, selectedCell, onSelect, 
                       ?
                     </span>
                   )}
-                </SwapText>
+                </SwapText>}
+                {missed ? <MissFlash key={missed} /> : null}
               </motion.button>
             );
           })}
@@ -199,6 +342,7 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
   const triedRef = useRef<Set<string>>(new Set()); // "cell:id" of every player who did not fit that square
   const guessLogRef = useRef<GuessEntry[]>([]);
   const endedRef = useRef(false);
+  const sentCellRef = useRef<number | null>(null); // duel: the square of the answer the relay has not judged yet
   // The solo clock starts once the names list is in (the board is on screen); null until then.
   const soloDeadlineRef = useRef<number | null>(null);
   const startRef = useRef(Date.now());
@@ -207,7 +351,7 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
   const answersShown = useAnswersShown();
   const { shareLabel, share } = useShareButton();
 
-  const { self } = useMultiplayer();
+  const { self, mp: { turnPick, turnMiss }, duelMoves } = useMultiplayer();
   const selfUid = playerKey(self);
 
   const later = (fn: () => void, ms: number) => {
@@ -402,7 +546,8 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
     : null;
   const myTurn = !!mpState && mpState.turnUid === selfUid && mpState.winnerUid == null && !mpState.draw;
   const myStealsLeft = mpState ? mpState.stealsLeft?.[selfUid] ?? 0 : 0;
-  const mpSecondsLeft = mpState ? Math.max(0, Math.ceil((mpState.deadlineTs - now) / 1000)) : 0;
+  // `now` ticks twice a second, so it can be older than a turn that just began: never more than the turn has.
+  const mpSecondsLeft = mpState ? Math.min(TURN_SECONDS, Math.max(0, Math.ceil((mpState.deadlineTs - now) / 1000))) : 0;
   const myCells = mpState ? mpState.board.filter((c) => c?.ownerUid === selfUid).length : 0;
 
   // New server snapshot => a move landed; clear local selection/steal intent.
@@ -411,7 +556,33 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
     setSelectedCell(null);
     setStealMode(false);
     setGuess("");
+    sentCellRef.current = null;
   }, [isMultiplayer, mpState?.turnUid, mpState?.board]);
+
+  // The opponent sees the square you are on. Nothing goes out when it is not your turn, or to a relay that can't pass it on.
+  const shownPickRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!myTurn || !duelMoves) { shownPickRef.current = null; return; }
+    if (selectedCell === shownPickRef.current) return;
+    const id = setTimeout(() => {
+      shownPickRef.current = selectedCell;
+      onTurnAction?.({ type: "select", cell: selectedCell, steal: stealMode } satisfies TttAction);
+    }, SELECT_SETTLE_MS);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myTurn, duelMoves, selectedCell]);
+
+  // A wrong answer reddens its square: the opponent's, or your own (the relay's "no" to the name just sent).
+  const [missed, setMissed] = useState<{ cell: number; n: number; mine: boolean } | null>(null);
+  const missSeenRef = useRef(turnMiss?.n);
+  useEffect(() => {
+    if (!isMultiplayer || !turnMiss || turnMiss.n === missSeenRef.current) return;
+    missSeenRef.current = turnMiss.n;
+    const cell = turnMiss.cell ?? sentCellRef.current;
+    if (cell === null) return;
+    setMissed({ cell, n: turnMiss.n, mine: turnMiss.cell === null });
+    sentCellRef.current = null;
+  }, [isMultiplayer, turnMiss]);
 
   // Terminal state: hold the banner, then hand the score back exactly once.
   useEffect(() => {
@@ -448,6 +619,7 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
     // Local fit pre-check is gone with the players-index pool — the server
     // remains authoritative and re-validates every claim/steal.
     const action: TttAction = { type: stealMode ? "steal" : "claim", cell: selectedCell, playerName: p.full_name };
+    sentCellRef.current = selectedCell;
     onTurnAction?.(action);
     flashPopup("Sent…", "var(--muted)");
   };
@@ -458,29 +630,28 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
   if (isMultiplayer) {
     if (!mpState || !mpBoard) return <Spinner label="Waiting for the match…" />;
     const winnerIsMe = mpState.winnerUid === selfUid;
+    const starterUid = mpState.starterUid ?? Object.keys(mpState.stealsLeft)[0];
+    const markOf = (uid: string): Mark => (uid === starterUid ? "x" : "o");
+    const squareName = (i: number) => `${mpBoard.rows[Math.floor(i / 3)].label} and ${mpBoard.cols[i % 3].label}`;
+    const picked = !myTurn && !terminal ? turnPick : null;
+    // What the opponent does, for who can't see it (your own moves and "no"s are announced already).
+    const told = picked !== null
+      ? `Opponent is on ${squareName(picked)}${missed && !missed.mine && missed.cell === picked ? ". Wrong answer" : ""}`
+      : myTurn ? "Your turn" : "";
     return (
       <GameFrame>
         <GameFrame.Status
           left={
             <GameFrame.Label>
               <span className={`ttt-turn${myTurn ? " is-you" : ""}`}>
-                <SwapText>{terminal ? "FINAL" : myTurn ? "YOUR TURN" : "THEIR TURN"}</SwapText>
+                <SwapText swapKey={terminal ? "end" : myTurn ? "you" : "them"} className="ttt-turn-in">
+                  {!terminal && <MarkIcon mark={markOf(mpState.turnUid)} />}
+                  {terminal ? "FINAL" : myTurn ? "YOUR TURN" : "THEIR TURN"}
+                </SwapText>
               </span>
             </GameFrame.Label>
           }
-          center={
-            <>
-              {levelTag}
-              <span
-                className="ttt-clock tnum"
-                role="timer"
-                aria-label={`${mpSecondsLeft} seconds left`}
-                data-low={mpSecondsLeft <= 5 || undefined}
-              >
-                0:{String(mpSecondsLeft).padStart(2, "0")}
-              </span>
-            </>
-          }
+          center={levelTag}
           right={<GameFrame.Score value={myCells} label="CELLS" />}
         />
 
@@ -498,6 +669,9 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
                   name: occ?.playerName,
                   mine,
                   theirs: !!occ && !mine,
+                  mark: occ ? markOf(occ.ownerUid) : undefined,
+                  picked: picked === i,
+                  missed: missed?.cell === i ? missed.n : undefined,
                   stealable: stealMode && selectable,
                   disabled: !selectable,
                 };
@@ -505,7 +679,9 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
               selectedCell={selectedCell}
               onSelect={setSelectedCell}
               animateClaim={false}
+              duel
             />
+            <span className="sr-only" role="status">{told}</span>
 
             <AnimatePresence initial={false}>
               {terminal && (
@@ -557,6 +733,8 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
             </Button>
           </GameFrame.InputRow>
           {/* The secondary action has its own line (Rule 4.8), so the field keeps room for its text on a phone. */}
+          <div className="ttt-second">
+          <MoveClock seconds={mpSecondsLeft} />
           <button
             type="button"
             className={`ttt-steal${stealMode ? " is-on" : ""}`}
@@ -569,6 +747,7 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
           >
             Steal <span className="tnum"><SwapText swapKey={myStealsLeft}>x{myStealsLeft}</SwapText></span>
           </button>
+          </div>
         </GameFrame.Action>
 
         <SubmitGuessPopup show={showPopup} text={popUpInfo.Text} color={popUpInfo.Color} popKey={popKey} />

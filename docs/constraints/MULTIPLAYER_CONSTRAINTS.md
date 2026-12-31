@@ -115,8 +115,14 @@ header comment) **and** get a renderer that takes `turn`/`onTurnAction` from `Re
 Adding it to only one side makes `dealRound` fall through to `fetchRound`.
 
 Tic-Tac-Toe online scores are win 300, loss 45, played-out draw (full or stuck board) 180, and
-idle draw (`TTT_IDLE_TURNS_DRAW` timeouts in a row) 0 (owner, 2026-12-22). Imposter's
-`finalizeImposter` is idempotent per round (`room.turn.finalized`), so a new caller cannot settle twice.
+idle draw (`TTT_IDLE_TURNS_DRAW` timeouts in a row) 0 (owner, 2026-12-22). `state.starterUid` plays X.
+
+The duel is played in the open (relay feature `duelMoves`; the page sends `select` only then). `turnAction
+{ type: "select", cell: 0-8 | null, steal }` answers the sender nothing, ever, and changes no turn, clock or idle count; the
+other player gets `turnPick { code, cell | null }`. A wrong name sends the other player `turnMiss { code, cell }`, never the name
+(the sender has its `turnReject`). A `turnState` clears the pick. The stand-in does the same: square, answer, or a miss and a pass.
+
+Imposter's `finalizeImposter` is idempotent per round (`room.turn.finalized`), so a new caller cannot settle twice.
 
 ```js
 ❌ hypothetical: "wordduel" logic added to turnGames.js init() but not to TURN_GAMES
@@ -136,7 +142,7 @@ Client to server: `identify` (`{ token, code? }` or `{ guest: { key, name }, cod
 `cancelProposal`, `leaveMatch`. Server to client pairs are
 feature-scoped, not a mechanical `<stem>Error`: `matchFound`/`matchError`, `roundData`/
 `roundDataError`, `friendRoomCreated`+`friendRoomJoined`/`friendError`+`friendJoinError`,
-`turnState`/`turnReject`; friend rooms also announce `matchStopped`, `memberLeft` and `memberJoined` (someone took a seat between two games); multi-step flows share a stem (`proposalPending|Received|Progress|
+`turnState`/`turnReject` (plus `turnPick`, `turnMiss`, MP-3); friend rooms also announce `matchStopped`, `memberLeft` and `memberJoined` (someone took a seat between two games); multi-step flows share a stem (`proposalPending|Received|Progress|
 Declined|Cancelled|Timeout`). Payload conventions (dominant): every room-scoped emit is
 `{ code, ... }` with `code` a **number** (client sends `codeRef.current`; server `rooms` Map is
 keyed by integer); any `Game` sent over the wire goes through `serializeGame()` in
@@ -556,8 +562,10 @@ notify("error", "Could not send the request.");
 - Every intro is one layout (Stefan, 2026-12-30): the players' cards, then the game with its level above the name, then the bar
   that runs out until the round starts. A new matchup shows the players alone first; the game and its bar come `PLAYERS_FIRST_MS`
   (1.3 s) into the 3.2 s (`VS_INTRO_MS`, `INTRO_MS` in `standin.js`), in room kept from the start, and until then the page's title is
-  "Play online" (owner, 2026-12-31). Games 2 and on of a series, and an intro with a level to choose, show it at once.
-  So does a game this player asked for (home Play 1v1, a game's page, Pick a game): it is named from the search on, title included (owner, 2026-12-31).
+  "Play online" (owner, 2026-12-31). Only a random game and the first game of a series wait like that; an intro with a level to
+  choose shows it at once, and so does every game known beforehand (home Play 1v1, a game's page, Pick a game, Change game, a
+  planned room, a challenge): it is named from the search on, title included (owner, 2026-12-31).
+- Games 2 and on of a series have no intro: the standings stay up until the round's data is in, then the board (owner, 2026-12-31).
 - Between two games of a series: every player's name and points, and only the very next game. The list of games comes at the end.
 - In a series every score on a result or waiting screen is out of 100, like the standings (`counts` in a standings row,
   `seriesMax` with the round). The end is titled "Series"; the way out of a running one is "Leave series" (rooms: Stop series).
@@ -613,6 +621,9 @@ notify("error", "Could not send the request.");
   reveal a game already waits for is not added on top. The board shows every answer (Wordle: the word) and your points, no input.
 - The score and the time go to the relay at once. What the relay sends meanwhile (result, rematch, opponent left, stop) waits for the
   end of the hold; a new round, a closed room and leaving win at once. A reload skips the hold.
+- The clock stops in its place with your last answer; no points beside it. After the 2 s comes your score screen while the others
+  play. When the last one finishes there, "Finished" stands `FINISHED_SHOWN_MS` (1.5 s) before the result; if they were done
+  already, the board goes straight to the result (owner, 2026-12-31).
 - `SERIES_HOLD_MS` on the relay (11 s) holds the board, the result and the standings: change them together.
 
 ---

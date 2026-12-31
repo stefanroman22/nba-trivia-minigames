@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import "../../styles/Multiplayer.css";
-import { playerKey, useMultiplayer, type LevelPick } from "../../context/MultiplayerContext";
+import { followsStandings, playerKey, useMultiplayer, type LevelPick } from "../../context/MultiplayerContext";
 import { useRoomGuard } from "../../hooks/useRoomGuard";
 import { useModal } from "../../context/ModalContext";
 import { BoardHoldContext } from "../../context/BoardHoldContext";
@@ -72,7 +72,7 @@ function fmtElapsed(ms: number): string {
 
 /** The full online-match experience, driven entirely by the multiplayer store. */
 export default function OnlineMatch() {
-  const { mp, submitScore, holdBoard, dropBoard, sendTurnAction, proposeAgain, respondProposal, cancelProposal, leaveMatch, findMatch, findAnyMatch, stopMatch, restartRoom, proposeSwitch, proposeRandom, proposeSeries, setLevel, canSeries, canRoom, self } = useMultiplayer();
+  const { mp, submitScore, holdBoard, sendTurnAction, proposeAgain, respondProposal, cancelProposal, leaveMatch, findMatch, findAnyMatch, stopMatch, restartRoom, proposeSwitch, proposeRandom, proposeSeries, setLevel, canSeries, canRoom, self } = useMultiplayer();
   const { confirmLeave } = useRoomGuard();
   // The way out of a live match or room asks first too (Stefan, 2026-12-30); one that is over just closes.
   const leave = () => void confirmLeave();
@@ -86,7 +86,9 @@ export default function OnlineMatch() {
   // The match's board is its own chunk: fetch it while the search / VS card is on screen (and again for a
   // switched game), so the round never waits on it.
   const matchGameId = mp.game?.id;
-  useEffect(() => { void preloadGameRenderer(matchGameId); }, [matchGameId]);
+  // The next game of a series too, while its standings show.
+  const nextGameId = mp.series && !mp.series.done ? mp.series.games[mp.series.at]?.id : undefined;
+  useEffect(() => { void preloadGameRenderer(matchGameId); void preloadGameRenderer(nextGameId); }, [matchGameId, nextGameId]);
   useEffect(() => {
     if (mp.phase === "playing") {
       startRef.current = Date.now();
@@ -109,7 +111,8 @@ export default function OnlineMatch() {
     const id = window.setTimeout(() => setStandingsUp(true), Math.max(0, left));
     return () => window.clearTimeout(id);
   }, [phase, series]);
-  const screen = mp.phase === "idle" || mp.phase === "lobby" ? null : `${mp.phase}:${mp.game?.id ?? ""}${standingsUp ? ":standings" : ""}`;
+  const standings = series && ((phase === "results" && standingsUp) || (phase === "intro" && followsStandings(series)));
+  const screen = mp.phase === "idle" || mp.phase === "lobby" ? null : standings ? `standings:${series.at}` : `${mp.phase}:${mp.game?.id ?? ""}`;
   useStageInView(omRef, screen, mp.phase === "playing");
   // The finished board, its clock and the players come into view once, for the wait on it.
   const barRef = useRef<HTMLDivElement>(null);
@@ -144,7 +147,7 @@ export default function OnlineMatch() {
   });
   const pickSeries = () => open("matchOptions", { title: "Play series", room: isFriend, onPick: nextSeries });
   // One press must not end a series for everyone, at any moment of it: this one asks, like leaving does.
-  const stopSeries = () => void showConfirm("It ends for everyone. Games already finished keep their points.", "Stop the series?", "Stop series", "Stay", true, true)
+  const stopSeries = () => void showConfirm("It ends for everyone. Games already finished keep their points.", "Stop the series?", "Stop series", "Stay", phase !== "playing", true)
     .then((ok) => { if (ok) stopMatch(); });
   const stop = seriesOn ? stopSeries : stopMatch;
   // Friend rooms: the host can switch everyone to another game mid-round (no handshake) or stop the
@@ -203,6 +206,9 @@ export default function OnlineMatch() {
     <AutoHeight className="om-options">
       <div className="om-options-in">
         <AnimatePresence initial={false}>
+          {standings && mp.error && (
+            <motion.p key="error" role="alert" className="om-introline" variants={fadeIn} initial="hidden" animate="visible" exit="exit">{mp.error}</motion.p>
+          )}
           {choosing && (changePill || seriesPill) && (
             <motion.div key="next" className="om-pills" variants={fadeIn} initial="hidden" animate="visible" exit="exit">{changePill}{seriesPill}</motion.div>
           )}
@@ -234,6 +240,21 @@ export default function OnlineMatch() {
           </AnimatePresence>
         </AutoHeight>
         <button className="om-btn om-btn--ghost" onClick={leaveMatch} style={{ marginTop: 6 }}>Cancel</button>
+      </motion.div>
+    );
+  } else if (standings) {
+    // Until the next round is in, also when it is slow or fails to load (its way out is under it).
+    body = (
+      <motion.div key="series" {...swap} className="om-stage om-stage--results">
+        {series.done
+          ? <ResultHeadline outcome={series.outcome} series />
+          : <span className="om-eyebrow">{standingsText(series.games.length - playedIn(series))}</span>}
+        {series.done && series.outcome !== "tie" && series.you.points === series.them.points && (
+          <p className="om-time-note">{series.you.wins === series.them.wins ? "Same points, faster time wins" : "Same points, more games won"}</p>
+        )}
+        <SeriesBoard series={series} opponent={mp.opponents[0]?.username || "Opponent"} />
+        {series.done && resultActions}
+        {options}
       </motion.div>
     );
   } else if (mp.phase === "intro") {
@@ -281,11 +302,11 @@ export default function OnlineMatch() {
   } else if (mp.phase === "playing") {
     body = (
       <motion.div key="playing" {...swap} className="om-stage om-stage--play">
-        {/* The finished board stays until everyone has finished, and takes no more input. */}
+        {/* The finished board stays to be read, and takes no more input (BOARD_HOLD_MS). */}
         <div className={`om-board${mp.hold ? " is-held" : ""}`}>
         {mp.gameData || mp.turnState ? (
           // A renderer that throws is replaced by a short notice; the match controls below still lead out.
-          <ErrorBoundary inline onCrash={dropBoard}>
+          <ErrorBoundary inline>
           <BoardHoldContext.Provider value={holdBoard}>
           {renderGame({
             gameId: mp.game?.id,
@@ -308,7 +329,8 @@ export default function OnlineMatch() {
         )}
         </div>
         <div className="om-playbar" ref={barRef}>
-          <span className="om-time"><SessionTimer startedAt={playStartedAt} stoppedAt={mp.hold?.stoppedAt} /></span>
+          {/* Time decides nothing in the duel. */}
+          {mp.game?.id !== "tictactoe" && <span className="om-time"><SessionTimer startedAt={playStartedAt} stoppedAt={mp.hold?.stoppedAt} /></span>}
           {mp.opponents.map((o, i) => (
             <OpponentChip key={playerKey(o) || i} name={o.username || "Player"} photo={o.profile_photo} state={chipStateOf(mp, o)} />
           ))}
@@ -317,7 +339,6 @@ export default function OnlineMatch() {
       </motion.div>
     );
   } else if (mp.phase === "waiting") {
-    // Only where there is no board to stay on: back from a reload, or the board broke.
     body = (
       <motion.div key="waiting" {...swap} className="om-stage">
         <div className="om-playbar">
@@ -339,20 +360,6 @@ export default function OnlineMatch() {
             </>
           ) : leavePill}
         </div>
-      </motion.div>
-    );
-  } else if (mp.phase === "results" && series && standingsUp) {
-    body = (
-      <motion.div key="series" {...swap} className="om-stage om-stage--results">
-        {series.done
-          ? <ResultHeadline outcome={series.outcome} series />
-          : <span className="om-eyebrow">{standingsText(series.games.length - playedIn(series))}</span>}
-        {series.done && series.outcome !== "tie" && series.you.points === series.them.points && (
-          <p className="om-time-note">{series.you.wins === series.them.wins ? "Same points, faster time wins" : "Same points, more games won"}</p>
-        )}
-        <SeriesBoard series={series} opponent={mp.opponents[0]?.username || "Opponent"} />
-        {series.done && resultActions}
-        {options}
       </motion.div>
     );
   } else if (mp.phase === "results") {

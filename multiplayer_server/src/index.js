@@ -649,6 +649,8 @@ const standinRelay = {
   accept: (room, uid) => registerAccept(room, uid),
   legalMoves: turnGames.legalMoves,
   play: (room, uid, move) => turnGames.handleAction(room, uid, move, turnHelpers),
+  pick: (room, uid, cell, steal) => turnGames.handleAction(room, uid, { type: "select", cell, steal }, turnHelpers),
+  miss: (room, uid, cell) => turnGames.tellMiss(room, uid, cell, turnHelpers),
   pass: (room) => turnGames.passTurn(room, turnHelpers),
   floorMs: (gameId) => minFinishMs(gameId),
 };
@@ -1242,7 +1244,7 @@ io.on("connection", (socket) => {
   //    flushes what it buffered while offline (a final score, a turn) BEFORE our identify, and
   //    the server would drop them as anonymous. A socket that never identifies: the hold times out.
   // What this server can do beyond the first version, for a site that may be newer or older than it is.
-  socket.emit("relayInfo", { features: ["anyGame", "level", "series", "challenge", "rooms"] });
+  socket.emit("relayInfo", { features: ["anyGame", "level", "series", "challenge", "rooms", "duelMoves"] });
   const eventWindows = new Map();
   let held = [];
   let identSettled = false;
