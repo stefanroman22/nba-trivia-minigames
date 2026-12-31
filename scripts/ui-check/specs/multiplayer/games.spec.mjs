@@ -67,8 +67,22 @@ function watchDuel() {
 function watchPhoto() {
   window.__mpPhoto = null;
   const tick = () => {
-    const r = document.querySelector('.stage-inner .om-stage--play .wordle-photo')?.getBoundingClientRect();
-    if (r?.width && r.width * r.height >= (window.__mpPhoto?.w ?? 0) * (window.__mpPhoto?.h ?? 0)) window.__mpPhoto = { w: Math.round(r.width), h: Math.round(r.height), whole: r.top >= 0 && r.bottom <= innerHeight };
+    const r = document.querySelector('.stage-inner .om-stage--play .wordle-photo:not(.player-photo-pending)')?.getBoundingClientRect(); // pending: its place is there, unseen
+    if (r?.width && r.width * r.height >= (window.__mpPhoto?.w ?? 0) * (window.__mpPhoto?.h ?? 0)) window.__mpPhoto = { w: r.width, h: r.height, whole: r.top >= -1 && r.bottom <= innerHeight + 1 };
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
+/** In-page, per frame: a message drawn while Career Path's answer is on the board (from 0.3 s on: the one before may still fade). */
+function watchLastMiss() {
+  const w = (window.__mpLastMiss = { answer: null, said: null });
+  const tick = () => {
+    const play = document.querySelector('.stage-inner .om-stage--play');
+    if (play?.querySelector('.cp-reveal-name')) {
+      w.answer ??= performance.now();
+      const line = play.querySelector('.gf-feedback');
+      if (line && performance.now() - w.answer > 300 && +getComputedStyle(line).opacity > 0.1) w.said = line.textContent.trim();
+    }
     requestAnimationFrame(tick);
   };
   tick();
@@ -118,11 +132,17 @@ for (const g of ONLINE) {
         want = { host: { outcome: 'win', score: TTT_SCORES.win }, joiner: { outcome: 'loss', score: TTT_SCORES.loss }, times: false };
       } else {
         if (g.id === 'wordle') for (const p of [host, joiner]) await p.page.evaluate(watchPhoto);
+        if (g.id === 'career-path') await joiner.page.evaluate(watchLastMiss);
         const { h, j } = await playBoth(pair, adapter, { host: 'perfect', joiner: joinerScenario });
         expect(h.expected, 'the host\'s perfect round must outscore the joiner\'s').toBeGreaterThan(j.expected);
         if (g.id === 'wordle') for (const p of [host, joiner]) {
           const at = await p.page.evaluate(() => window.__mpPhoto);
-          if (!at || at.w < 60 || at.h < 40 || !at.whole) p.audit.violation('answer-photo', { selector: '.wordle-photo', measured: at ? `${at.w}×${at.h}px${at.whole ? '' : ', partly off the screen'}` : 'no photo of the player on the finished board', expected: 'his photo (or its stand-in) in the keyboard\'s place, at least 60×40px and whole on the screen' });
+          if (!at || at.w < 60 || at.h < 40 || !at.whole) p.audit.violation('answer-photo', { selector: '.wordle-photo', measured: at ? `${Math.round(at.w)}×${Math.round(at.h)}px${at.whole ? '' : ', partly off the screen'}` : 'no photo of the player on the finished board', expected: 'his photo (or its stand-in) in the keyboard\'s place, at least 60×40px and whole on the screen' });
+        }
+        if (g.id === 'career-path') {
+          const last = await joiner.page.evaluate(() => window.__mpLastMiss);
+          expect(last.answer, 'the answer came on the board after the last miss').not.toBeNull();
+          if (last.said) joiner.audit.violation('feedback-drawn', { selector: '.gf-feedback', measured: `"${last.said}" under the name of the answer`, expected: 'nothing: after the last miss the message is only spoken (Rule 6.4)' });
         }
         want = { host: { outcome: 'win', score: h.expected }, joiner: { outcome: 'loss', score: j.expected } };
       }
