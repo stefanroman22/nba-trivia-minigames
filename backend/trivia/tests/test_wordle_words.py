@@ -1,5 +1,5 @@
 """Wordle's words (trivia/data_static/wordle_names.json), how they repeat, and the clue
-(POST /trivia/wordle/clue/ { word, guesses } -> {} | { clue } | { clue?, name })."""
+(POST /trivia/wordle/clue/ { word, guesses } -> {} | { clue } | { clue?, name, person_id })."""
 import datetime
 import re
 import unicodedata
@@ -99,9 +99,9 @@ class ClueTests(TestCase):
         self.assertEqual(self.ask("maxey", ["ABOUT", "HOUSE", "MIGHT"]), {"clue": "76ers, since 2020"})
 
     def test_the_name_comes_when_the_game_is_over(self):
-        self.assertEqual(self.ask("MAXEY", ["maxey"]), {"name": "Tyrese Maxey"})
+        self.assertEqual(self.ask("MAXEY", ["maxey"]), {"name": "Tyrese Maxey", "person_id": 1630178})
         lost = self.ask("MAXEY", ["ABOUT"] * 5)
-        self.assertEqual(lost, {"clue": "76ers, since 2020", "name": "Tyrese Maxey"})
+        self.assertEqual(lost, {"clue": "76ers, since 2020", "name": "Tyrese Maxey", "person_id": 1630178})
 
     def test_a_word_outside_the_list_or_a_broken_body_gives_nothing(self):
         self.assertEqual(self.ask("SKOOG", ["ABOUT"] * 5), {})

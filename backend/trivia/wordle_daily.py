@@ -70,7 +70,7 @@ def candidate_words() -> list[str]:
 
 def clue_for(word: str, guesses: list[str]) -> dict:
     """What a player who made `guesses` at `word` may know about it: {} at first, `clue` after
-    CLUE_AFTER_MISSES wrong ones, `name` once solved or out of guesses."""
+    CLUE_AFTER_MISSES wrong ones, `name` and `person_id` (his photo) once solved or out of guesses."""
     row = _names().get(word)
     if row is None:  # a word stored before this list existed
         return {}
@@ -79,6 +79,7 @@ def clue_for(word: str, guesses: list[str]) -> dict:
         known["clue"] = row["clue"]
     if word in guesses or len(guesses) >= MAX_GUESSES:
         known["name"] = row["name"]
+        known["person_id"] = row["person_id"]
     return known
 
 
