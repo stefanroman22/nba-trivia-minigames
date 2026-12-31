@@ -77,25 +77,46 @@ function introInPage() {
   return {
     eyebrow: txt(s.querySelector('.om-eyebrow')),
     line: txt(s.querySelector('.om-introline')),
-    game: txt(s.querySelector('.om-intro-game .sb-next-name')),
-    level: txt(s.querySelector('.om-intro-game .sb-level')),
+    // A game nobody knew rolls in (GameReel): it has a name, and its level, only once it has landed.
+    game: txt(s.querySelector('.om-intro-game .sb-next-name, .om-intro-game .reel.is-landed .sr-only')),
+    level: txt(s.querySelector('.om-intro-game .sb-next-lvl:not(.is-off) .sb-level')),
     label: txt(s.querySelector('.om-intro-game .sb-next-lbl')),
     cards: [...s.querySelectorAll('.om-matchup .om-pc')].map((c) => ({ side: txt(c.querySelector('.om-pc-side')), name: txt(c.querySelector('.om-pc-name')), tag: txt(c.querySelector('.om-pc-tag')) })),
   };
 }
 
+/** In-page: how far the strip of names of a rolling game (GameReel) is, in px; null when none rolls. */
+export function reelSpot(reel) {
+  const strip = reel && reel.matches('.is-roll') && reel.querySelector('.reel-strip');
+  return strip ? Math.round(new DOMMatrixReadOnly(getComputedStyle(strip).transform).m42) : null;
+}
+/** In-page: the name that stands in the middle of the reel's window. */
+export function reelName(reel) {
+  if (!reel) return null;
+  const w = reel.querySelector('.reel-in').getBoundingClientRect(), mid = w.top + w.height / 2;
+  const hit = [...reel.querySelectorAll('.reel-name')].find((n) => { const r = n.getBoundingClientRect(); return r.top < mid && r.bottom > mid; });
+  return hit ? hit.textContent.trim() : null;
+}
+/** Names went by: the strip was seen on several places, starting well before its end. */
+export const itRolled = (spots) => spots.length >= 3 && Math.max(...spots) - Math.min(...spots) > 100;
+
 /**
  * Record the sequence of screens one player passes through (a rAF loop in the page; survives client-side route
  * changes, not reloads), and a snapshot of the VS intro on the first frame it is complete (two cards): the intro lasts
- * 2.9 s and may be over before the test could look at it. readStateLog → [{ state, t }] (t in ms since start,
+ * 3.2 s (4.6 s when the game rolls in) and may be over before the test could look at it. readStateLog → [{ state, t }] (t in ms since start,
  * consecutive duplicates collapsed); readIntro → { eyebrow, line, game, level, label, cards: [{ side, name, tag }], t, title,
  * gameAt, gameTitle, bar } | null: `t` is when the players came with the page's title then, `gameAt` when the game came in under
- * them (its own title then; `bar` = how much of the countdown was left, 0 to 1).
+ * them, `landedAt` when it was known: at once, or for a random game once its name had rolled in (`rolled`; `early`: its level or
+ * its line showed before that; `namedAt`: the page's title changed; `spots`: where the strip of names was seen; `seen`: the name that
+ * stands in the window at the end). `game`, `level`, `gameTitle` (the page's title) and `bar` (how much of the countdown was left, 0 to
+ * 1) are read then.
  */
 export async function startStateLog(page) {
   await page.evaluate(`(() => {
     const read = ${mpStateInPage.toString()};
     const intro = ${introInPage.toString()};
+    const spot = ${reelSpot.toString()};
+    const inWindow = ${reelName.toString()};
     const title = () => (document.querySelector('.stage-title h1')?.textContent || '').trim();
     const log = (window.__mpLog = { rows: [], intro: null, t0: performance.now(), stop: false });
     const tick = () => {
@@ -104,13 +125,22 @@ export async function startStateLog(page) {
       if (!last || last.state !== s) log.rows.push({ state: s, t: Math.round(performance.now() - log.t0) });
       if (s === 'intro' && !log.intro) {
         const snap = intro();
-        if (snap && snap.cards.length === 2 && snap.cards.every((c) => c.name)) log.intro = { ...snap, t: Math.round(performance.now() - log.t0), title: title(), gameAt: null };
+        if (snap && snap.cards.length === 2 && snap.cards.every((c) => c.name)) log.intro = { ...snap, t: Math.round(performance.now() - log.t0), title: title(), gameAt: null, landedAt: null, namedAt: null, spots: [], seen: null, early: false };
       }
-      if (s === 'intro' && log.intro && log.intro.gameAt === null) {
+      if (log.intro && log.intro.namedAt === null && title() !== log.intro.title) log.intro.namedAt = Math.round(performance.now() - log.t0);
+      if (s === 'intro' && log.intro && log.intro.landedAt === null) {
         const g = [...document.querySelectorAll('.stage-inner .om-intro-game')].pop();
         if (g && getComputedStyle(g).visibility !== 'hidden') {
-          const bar = g.querySelector('.sb-bar'), left = bar && bar.querySelector('i');
-          Object.assign(log.intro, { gameAt: Math.round(performance.now() - log.t0), gameTitle: title(), bar: left ? left.getBoundingClientRect().width / bar.getBoundingClientRect().width : null });
+          const at = Math.round(performance.now() - log.t0);
+          log.intro.gameAt ??= at;
+          if (g.querySelector('.reel:not(.is-landed)')) {
+            const y = spot(g.querySelector('.reel'));
+            if (y !== null && !log.intro.spots.includes(y)) log.intro.spots.push(y);
+            log.intro.early ||= [...g.querySelectorAll('.sb-next-lvl, .sb-next-line')].some((e) => !e.classList.contains('is-off'));
+          } else {
+            const bar = g.querySelector('.sb-bar'), left = bar && bar.querySelector('i'), now = intro();
+            Object.assign(log.intro, { landedAt: at, seen: inWindow(g.querySelector('.reel')), game: now.game, level: now.level, gameTitle: title(), bar: left ? left.getBoundingClientRect().width / bar.getBoundingClientRect().width : null });
+          }
         }
       }
       if (!log.stop) requestAnimationFrame(tick);
@@ -679,7 +709,12 @@ export async function checkResults(pair, want) {
       if (mine.tag !== you.tag || mine.score !== you.score || mine.time !== you.time) bad(`own card ${JSON.stringify(you)} vs the ${other}'s view ${JSON.stringify(mine)}`, 'the same player (#id), score and time on both screens');
     }
     // Play times break equal scores; a turn duel's scores come from the board (no times are submitted): want.times false.
-    if (want.times !== false && (!you.time || !opp.time || !/^\d+:\d\d$/.test(you.time))) bad(`play times "${you.time}" / "${opp.time}"`, 'm:ss under both cards');
+    if (want.times !== false && (!you.time || !opp.time || !/^\d+:\d\d(\.\d)?$/.test(you.time))) bad(`play times "${you.time}" / "${opp.time}"`, 'm:ss under both cards');
+    // Two times in the same second read alike: then, and only then, both show tenths.
+    if (want.times !== false && you.time && opp.time) {
+      const [a, b] = [you.time, opp.time].map((t) => t.split('.'));
+      if ((a[0] === b[0]) !== (a.length === 2) || a.length !== b.length) bad(`play times "${you.time}" / "${opp.time}"`, 'tenths on both when the whole seconds are equal, else m:ss');
+    }
     const winCard = w.outcome === 'win' ? you : w.outcome === 'loss' ? opp : null;
     if (winCard && !(winCard.win && winCard.crown)) bad(`winner card is-win=${winCard.win} crown=${winCard.crown}`, 'the winner\'s card ringed with a crown');
     if (w.outcome === 'tie' && !(you.tie && opp.tie)) bad('draw without both cards marked is-tie', 'both cards is-tie');
@@ -689,6 +724,17 @@ export async function checkResults(pair, want) {
     if (!wantNote && r.timeNote) bad(`time note "${r.timeNote}" with scores ${you.score} / ${opp.score}`, 'no time note unless equal scores were split by time');
   }
   return read;
+}
+
+/** The opponent left after the game: the result stays, the player is told, and the way on is a new opponent (nobody is left to play
+ *  again with). */
+export async function resultStays(p, gone) {
+  await expect(L(p.page, 'multiplayer.resultsFindNew'), `${p.label}: the way on once ${gone} has left`).toBeVisible({ timeout: 10_000 });
+  expect(await waitNotice(p, /left\.$/, { timeout: 5000 })).toBe(`${gone} left.`);
+  expect(await mpState(p.page), `${p.label}: the result stays on the screen`).toBe('results');
+  await expect(L(p.page, 'multiplayer.headline')).toBeVisible();
+  for (const key of ['playAgain', 'resultsChangeGame', 'resultsSeries', 'prompt']) await expect(L(p.page, `multiplayer.${key}`), `${p.label}: no ${key} without an opponent`).toHaveCount(0);
+  await expect(L(p.page, 'multiplayer.exitGameLink')).toBeVisible();
 }
 
 /** See answers → the answer review modal (score line) → closed with its X; the modal leaves with an exit animation. */

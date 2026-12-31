@@ -68,10 +68,20 @@ function skillLine(p?: { rank?: string | number; points?: string | number } | nu
   return bits.length ? bits.join(" · ") : null;
 }
 
-/** 83900 -> "1:23" (m:ss, whole seconds like the clock on the board) for the results time lines. */
-function fmtElapsed(ms: number): string {
+/** 83900 -> "1:23" (m:ss, whole seconds like the clock on the board) for the results time lines; "1:23.9" with tenths. */
+function fmtElapsed(ms: number, tenths = false): string {
+  if (tenths) {
+    const t = Math.max(0, Math.floor(ms / 100));
+    return `${Math.floor(t / 600)}:${String(Math.floor(t / 10) % 60).padStart(2, "0")}.${t % 10}`;
+  }
   const s = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Two times that read the same in whole seconds: then the screen shows tenths, so the faster one can be seen. */
+function sameSecond(rows?: { elapsedMs?: number | null }[] | null): boolean {
+  const secs = (rows ?? []).filter((r) => r.elapsedMs != null).map((r) => Math.floor((r.elapsedMs as number) / 1000));
+  return new Set(secs).size < secs.length;
 }
 
 /** The full online-match experience, driven entirely by the multiplayer store. */
@@ -80,7 +90,13 @@ export default function OnlineMatch() {
   const { confirmLeave } = useRoomGuard();
   // The way out of a live match or room asks first too (Stefan, 2026-12-30); one that is over just closes.
   const leave = () => void confirmLeave();
-  const { open } = useModal();
+  const { open, close, kind } = useModal();
+  // A request from the opponent must be seen: a window opened over the result would hide it.
+  const asked = mp.proposal?.role === "theirs";
+  useEffect(() => {
+    if (asked && (kind === "answerReview" || kind === "gamePicker" || kind === "matchOptions")) close();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a request comes in, not when a window opens under one
+  }, [asked]);
 
   // Wall-clock start of the current round, re-armed on every transition INTO
   // "playing" (a matchRestart re-enters playing, so rematches re-arm too).
@@ -162,17 +178,23 @@ export default function OnlineMatch() {
   const nextRandom = isFriend ? () => restartRoom(undefined, { any: true }) : proposeRandom;
   const nextSeries = (count: SeriesLength, level: SeriesLevel) => (isFriend ? restartRoom(undefined, { series: { games: count, level } }) : proposeSeries(count, level));
   const seriesOn = Boolean(series && !series.done);
+  // A round that is being played is not thrown away at one press, for everyone: the host is asked first.
+  const live = mp.phase === "intro" || mp.phase === "playing" || mp.phase === "waiting";
+  const askHost = (title: string, confirm: string, then: () => void) => {
+    if (!(isHost && live)) return then();
+    void showConfirm("The round ends for everyone.", title, confirm, "Stay", true, true).then((ok) => { if (ok) then(); });
+  };
   const pickGame = () => open("gamePicker", {
     currentId: mp.game?.id,
     seated: mp.roomSize,
-    onPick: (g: Game) => (isFriend ? restartRoom(g) : proposeSwitch(g)),
-    onRandom: more ? nextRandom : undefined,
+    onPick: (g: Game) => (isFriend ? askHost(`Switch to ${g.name}?`, "Switch", () => restartRoom(g)) : proposeSwitch(g)),
+    onRandom: more ? () => (isFriend ? askHost("Switch to a random game?", "Switch", nextRandom) : nextRandom()) : undefined,
   });
   const pickSeries = () => open("matchOptions", { title: "Play series", room: isFriend, onPick: nextSeries });
   // One press must not end a series for everyone, at any moment of it: this one asks, like leaving does.
   const stopSeries = () => void showConfirm("It ends for everyone. Games already finished keep their points.", "Stop the series?", "Stop series", "Stay", phase !== "playing", true)
     .then((ok) => { if (ok) stopMatch(); });
-  const stop = seriesOn ? stopSeries : stopMatch;
+  const stop = seriesOn ? stopSeries : () => askHost("Stop the match?", "Stop match", stopMatch);
   // Friend rooms: the host can switch everyone to another game mid-round (no handshake) or stop the
   // match (everyone back to the lobby); a guest leaves the room. One line of quiet links while the round
   // is on (intro, playing); once you're done the same actions are pills.
@@ -199,7 +221,16 @@ export default function OnlineMatch() {
 
   // After a random game the first button is the next random one (owner, 2026-12-29).
   const randomAgain = more && mp.random && !series;
-  const resultActions = (
+  const findNew = () => (wasAny.current ? findAnyMatch() : findMatch(mp.game as Game, mp.level ?? undefined));
+  // The opponent left after the game: the result stays, and the way on is a new opponent.
+  const oppGone = mp.phase === "results" && mp.ended !== null;
+  const resultActions = oppGone ? (
+    <div className="om-result-actions">
+      <div className="om-actions">
+        <button className="om-btn om-btn--primary" onClick={findNew}>Find new match</button>
+      </div>
+    </div>
+  ) : (
     <ResultActions
       mp={mp}
       isFriend={isFriend}
@@ -212,11 +243,11 @@ export default function OnlineMatch() {
   );
   // The other ways to go on, for whoever may choose. Between two games of a room on Play online there is also a seat
   // for one more friend.
-  const changePill = (!isFriend || isHost) && !mp.proposal && (
+  const changePill = (!isFriend || isHost) && !mp.proposal && !oppGone && (
     <button type="button" className="om-pill" onClick={pickGame}>Change game</button>
   );
   const roomInvite = isFriend && canRoom && <RoomInvite code={mp.code} seated={mp.roomSize} />;
-  const seriesPill = more && !mp.proposal && (
+  const seriesPill = more && !mp.proposal && !oppGone && (
     <button type="button" className="om-pill" onClick={pickSeries}>
       Play series
     </button>
@@ -315,6 +346,12 @@ export default function OnlineMatch() {
               )}
               {mp.error && (
                 <motion.div key="intro-exit" variants={swapVariants} initial="hidden" animate="visible" exit="exit">
+                  {/* "Please try again" needs a way to: a new search for the same game. A room's host has Change game below. */}
+                  {!isFriend && mp.game && (
+                    <div className="om-result-actions">
+                      <button className="om-btn om-btn--primary" onClick={findNew}>Find new match</button>
+                    </div>
+                  )}
                   {ExitLink}
                 </motion.div>
               )}
@@ -413,11 +450,19 @@ export default function OnlineMatch() {
         <div className="om-ended-icon">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
         </div>
-        <h3 className="font-display om-ended-title">Match ended</h3>
-        <p className="om-ended-msg">{mp.ended?.message || "Your opponent left the match."}</p>
+        <h3 className="font-display om-ended-title">{seriesOn ? "Series ended" : "Match ended"}</h3>
+        <p className="om-ended-msg">{seriesOn ? `${mp.opponents[0]?.username || "Your opponent"} left the series.` : mp.ended?.message || "Your opponent left the match."}</p>
+        {/* What the player had when it ended: the standings of a series, or the score of a round they had finished. */}
+        {seriesOn && series ? <SeriesBoard series={series} opponent={mp.opponents[0]?.username || "Opponent"} over />
+          : mp.yourScore != null && (
+            <div className="om-yourscore">
+              <span className="om-yourscore-lbl">Your score</span>
+              <span className="om-yourscore-num tnum font-display">{mp.yourScore}</span>
+            </div>
+          )}
         {mp.game && mp.roomType !== "friend" && (
           <div className="om-result-actions">
-            <button className="om-btn om-btn--primary" onClick={() => (wasAny.current ? findAnyMatch() : findMatch(mp.game as Game, mp.level ?? undefined))}>Find new match</button>
+            <button className="om-btn om-btn--primary" onClick={findNew}>Find new match</button>
           </div>
         )}
         <div className="om-pills is-quiet">
@@ -472,7 +517,7 @@ function Matchup({ mp, showScores = false }: { mp: Mp; showScores?: boolean }) {
     mp.standings?.find((r) => (p?.id ? r.id === p.id : p?.username != null && r.username === p.username));
   const timeOf = (p?: { id?: string | null; username?: string } | null) => {
     const ms = showScores ? rowOf(p)?.elapsedMs : null;
-    return ms != null ? fmtElapsed(ms) : null;
+    return ms != null ? fmtElapsed(ms, sameSecond(mp.standings)) : null;
   };
 
   // Rooms of 3+ (not used by the 2-player friend rooms, kept for flexibility):
@@ -567,7 +612,7 @@ function Standings({ mp }: { mp: Mp }) {
             )}
             {!isYou && <FriendButton player={row} iconOnly />}
             <span className="om-st-end">
-              {row.elapsedMs != null && <span className="om-st-time tnum">{fmtElapsed(row.elapsedMs)}</span>}
+              {row.elapsedMs != null && <span className="om-st-time tnum">{fmtElapsed(row.elapsedMs, sameSecond(mp.standings))}</span>}
               <span className="om-st-score tnum"><AnimatedNumber value={row.counts ?? row.score} /></span>
             </span>
           </motion.div>

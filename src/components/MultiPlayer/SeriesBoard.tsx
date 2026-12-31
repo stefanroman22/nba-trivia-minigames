@@ -28,10 +28,11 @@ export function NextGame({ label, name, level, until = null, reel, lineWaits = f
 /** The standings of a series: every player's points, best first, and the game that comes next. The games after that stay
  *  unknown (Stefan, 2026-12-30); at the end the list shows them all with their results. `reelAt`: when the next
  *  game rolls in (null: it is already known, after a reload). */
-export default function SeriesBoard({ series, opponent, reelAt }: { series: LiveSeries; opponent: string; reelAt: number | null }) {
+export default function SeriesBoard({ series, opponent, reelAt = null, over = false }: { series: LiveSeries; opponent: string; reelAt?: number | null; over?: boolean }) {
   const reel = useReel(reelAt);
   const { self } = useMultiplayer();
-  const next = series.done ? null : series.games[series.at];
+  // `over`: a series that ended early has no next game.
+  const next = series.done || over ? null : series.games[series.at];
   const pair: SeriesRow[] = [{ ...series.you, you: true }, { ...series.them, username: opponent, you: false }];
   const rows = series.table ?? pair.sort((a, b) => b.points - a.points);
   const ahead = rows.length > 1 && rows[0].points > rows[1].points;
