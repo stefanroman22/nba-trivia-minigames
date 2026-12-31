@@ -35,7 +35,7 @@ type Who = (typeof WHO)[number]["key"];
 /** Play online, all of it on this page: who you play and what, a private room, the search and every match.
  *  `address`: its query, with the game (and level) of the page this was opened from. */
 export default function OnlineSetup({ address = null }: { address?: Parameters<typeof askFrom>[0] }) {
-  const { mp, self, guest: visitor, guestRefused, findMatch, findAnyMatch, findSeries, createFriendRoom } = useMultiplayer();
+  const { mp, resuming, self, guest: visitor, guestRefused, findMatch, findAnyMatch, findSeries, createFriendRoom } = useMultiplayer();
   const { open } = useModal();
   const auth = useAuthStatus();
   // This part hydrates after the app around it, which may know by then who is here and which room they are in: the
@@ -75,6 +75,8 @@ export default function OnlineSetup({ address = null }: { address?: Parameters<t
     // Once the game picker has given its history entry back: written on that one, it would be an extra Back.
     navHistory.whenSettled(() => window.history.replaceState(null, "", askPath(next)));
   };
+  // A match or room that is coming back after a reload: nothing to choose until it is here.
+  const returning = hydrated && resuming && mp.phase === "idle";
   const lobby = hydrated && mp.phase === "lobby" ? mp.lobby : null;
   const online = hydrated && mp.phase !== "idle" && !lobby;
   // Once in, the link's code is used up: it must not come back filled in after the room has closed.
@@ -108,8 +110,10 @@ export default function OnlineSetup({ address = null }: { address?: Parameters<t
           )}
         </AnimatePresence>
       </div>
-      <Stage phaseKey={online ? "online" : lobby ? "lobby" : "setup"}>
-        {online ? (
+      <Stage phaseKey={online || returning ? "online" : lobby ? "lobby" : "setup"}>
+        {returning ? (
+          <CourtLoader label="Loading the game..." scale={0.8} />
+        ) : online ? (
           <ErrorBoundary inline onRetry={OnlineMatch.preload}>
             <OnlineMatch fallback={<CourtLoader label="Loading the game..." scale={0.8} />} />
           </ErrorBoundary>
@@ -153,7 +157,7 @@ export default function OnlineSetup({ address = null }: { address?: Parameters<t
       {/* A second way to play, apart from the first; gone once either has started. */}
       <AutoHeight>
         <AnimatePresence initial={false}>
-          {!online && !lobby && !loggedOut && (
+          {!online && !lobby && !loggedOut && !returning && (
             <motion.div key="rooms" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
               <RoomEntry key={invite} invite={invite} onCreate={() => createFriendRoom()} />
             </motion.div>

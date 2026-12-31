@@ -65,6 +65,8 @@ const HIDDEN_LET_GO_MS = 60_000;
 // the relay's lobby grace (LOBBY_GRACE_MS, 5 min, MP-7) reconnects so resumeMatch can bring them back.
 const RESUME_KEY = "mp:resumeAt";
 const RESUME_FRESH_MS = 6 * 60 * 1000;
+/** How long a page waits for the room it may come back to before it shows its start screen. */
+const RESUME_SHOWN_MS = 2500;
 
 function stampResumeMarker(): void {
   try { localStorage.setItem(RESUME_KEY, String(Date.now())); } catch { /* storage unavailable */ }
@@ -638,6 +640,8 @@ interface MultiplayerContextValue {
   friendsOnline: () => Promise<{ online: string[]; busy: string[] } | null>;
   /** The game server knows levels, random games and series (one from before them does not). */
   canSeries: boolean;
+  /** Just reloaded with a room or match still open, and it is not back yet. */
+  resuming: boolean;
   cancelFind: () => void;
   /** The game server's private rooms can play a random game or a series, and take friends between two games. */
   canRoom: boolean;
@@ -912,6 +916,17 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   // ---- Resume marker: stamped while a room or match is live (and when the page is hidden or
   //      unloaded), cleared when the player returns to idle. Initial state is idle, so only a
   //      return from a live phase clears it: a reload mid-match keeps it for the reconnect. ----
+  // Back from a reload with a room or match still open: until the game server brings it back (or a moment has passed
+  // without one), Play online shows a loader, not its start screen with a second Play button.
+  const [resuming, setResuming] = useState(false);
+  useLayoutEffect(() => {
+    if (!resumeMarkerLeftMs()) return;
+    setResuming(true);
+    const id = window.setTimeout(() => setResuming(false), RESUME_SHOWN_MS);
+    return () => window.clearTimeout(id);
+  }, []);
+  if (resuming && mp.phase !== "idle") setResuming(false);
+
   const prevPhaseRef = useRef<Phase>(mp.phase);
   useEffect(() => {
     const prev = prevPhaseRef.current;
@@ -1509,11 +1524,11 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   const canRoom = features.includes("rooms");
   const duelMoves = features.includes("duelMoves");
   const value = useMemo<MultiplayerContextValue>(() => ({
-    mp, self, movingTo, guest, setGuestName, guestNameProblem, guestRefused, findAnyMatch, findSeries, challenges, sendChallenge, cancelChallenge, answerChallenge, clearChallengeNote, friendsOnline, canSeries, canRoom, duelMoves, proposeRandom, setLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame,
+    mp, resuming, self, movingTo, guest, setGuestName, guestNameProblem, guestRefused, findAnyMatch, findSeries, challenges, sendChallenge, cancelChallenge, answerChallenge, clearChallengeNote, friendsOnline, canSeries, canRoom, duelMoves, proposeRandom, setLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame,
     startRoom, stopMatch, restartRoom,
     resetFriendJoinError, submitScore, holdBoard, sendTurnAction, proposeAgain, proposeSwitch,
     respondProposal, cancelProposal, leaveMatch, reportProgress, clearNotice, friendLinks, addFriend,
-  }), [mp, self, movingTo, guest, setGuestName, guestNameProblem, guestRefused, findAnyMatch, findSeries, challenges, sendChallenge, cancelChallenge, answerChallenge, clearChallengeNote, friendsOnline, canSeries, canRoom, duelMoves, proposeRandom, setLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame, startRoom, stopMatch, restartRoom, resetFriendJoinError, submitScore, holdBoard, sendTurnAction, proposeAgain, proposeSwitch, respondProposal, cancelProposal, leaveMatch, reportProgress, clearNotice, friendLinks, addFriend]);
+  }), [mp, resuming, self, movingTo, guest, setGuestName, guestNameProblem, guestRefused, findAnyMatch, findSeries, challenges, sendChallenge, cancelChallenge, answerChallenge, clearChallengeNote, friendsOnline, canSeries, canRoom, duelMoves, proposeRandom, setLevel, proposeSeries, findMatch, cancelFind, createFriendRoom, joinFriendRoom, changeFriendGame, startRoom, stopMatch, restartRoom, resetFriendJoinError, submitScore, holdBoard, sendTurnAction, proposeAgain, proposeSwitch, respondProposal, cancelProposal, leaveMatch, reportProgress, clearNotice, friendLinks, addFriend]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
