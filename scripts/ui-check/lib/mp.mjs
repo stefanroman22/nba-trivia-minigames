@@ -464,6 +464,7 @@ export const shotBoth = (pair, name) => both(pair, (p) => p.audit.shot(name));
  *  leaves it where the button was, over whatever slides in there. A button under it is lifted 2 px (Button.tsx whileHover), which
  *  no finger does, and its touch area then covers part of the one above it. */
 export const layoutBoth = (pair) => both(pair, async (p) => {
+  await p.page.locator(NOTICE).first().waitFor({ state: 'detached', timeout: 5000 }).catch(() => {}); // a passing message lies over the page (MP-18): scan what stays
   await p.page.mouse.move(0, 0);
   await p.page.waitForTimeout(300);
   await p.audit.layout({ scope: 'section.stage-col' });

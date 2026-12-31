@@ -11,7 +11,7 @@ import { gameById } from '../../lib/guest.mjs';
 import { adapterFor } from '../../games/index.mjs';
 import {
   answerLeave, both, checkResults, createRoom, finishBoth, joinRoom, layoutBoth, leaveBy, lobbyCode, mpState, noticeMovesNothing, onlineWith, openMore, openPair,
-  pickGame, planGame, readIntro, readResults, readStateLog, releasePair, shotBoth, startMatch, startRoom, startStateLog, stateTrail, waitNotice, waitState,
+  pickGame, planGame, readIntro, readStateLog, releasePair, shotBoth, startMatch, startRoom, startStateLog, stateTrail, waitNotice, waitState,
 } from '../../lib/mp.mjs';
 import { TTT_SCORES, lossScenario, playBoth, playDuel } from '../../lib/mp-play.mjs';
 
@@ -265,19 +265,23 @@ test.describe('pair A', () => {
       // What the round can pay at most comes with it; a score then counts out of 100 (a duel is even, whatever it pays).
       const max = host.cap.frames('roundData', { dir: 'in' }).pop()?.seriesMax;
       const counts = (score) => Math.min(100, Math.round((100 * score) / max));
+      // A game's own result gives way to the standings by itself after 3.5 s: its scores are noted as they stand on the screen.
+      await both(pair, (p) => p.page.evaluate(() => {
+        const rec = (window.__scores = { last: null, stop: false });
+        const tick = () => {
+          const cards = [...document.querySelectorAll('.om-stage--results .om-matchup .om-pc .om-pc-score')].map((e) => Number(e.textContent));
+          if (cards.length) rec.last = cards;
+          if (!rec.stop) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }));
       const want = await playDrawn(pair, game, `game${n}-`, counts);
       const duel = want.host.outcome === 'tie';
       if (!duel) expect(max, 'the round says what it can pay').toBeGreaterThan(0);
-      // First the game's own result, then by itself the standings. Both stay up for a few seconds only: both screens are read at
-      // the same moment, once the numbers have counted up.
+      // Then the standings, for a few seconds only: both screens are read at the same moment, once the numbers have counted up.
       const atOnce = (fn) => Promise.all([host, joiner].map(fn));
-      const [rh, rj] = await atOnce(async (p) => { await waitState(p, 'results'); await p.page.waitForTimeout(1100); return readResults(p.page); });
-      const shown = [rh, rj].map((r) => r?.cards.map((c) => Number(c.score)));
-      if (!duel) expect(shown, 'each score out of 100, the same on both screens').toEqual([[counts(want.host.score), counts(want.joiner.score)], [counts(want.joiner.score), counts(want.host.score)]]);
-      else expect(shown[0][0], 'a drawn duel counts the same for both').toBe(shown[0][1]);
-      results.push(shown[0]);
+      await atOnce((p) => expect(p.page.locator('.om-stage--results .sb')).toBeVisible({ timeout: 30_000 }));
       const [h, j] = await atOnce(async (p) => {
-        await expect(p.page.locator('.om-stage--results .sb')).toBeVisible({ timeout: 30_000 });
         await p.page.waitForTimeout(900);
         return p.page.evaluate(() => {
           const rows = [...document.querySelectorAll('.sb-table .sb-row')].map((r) => ({ you: !!r.querySelector('.om-st-you'), points: Number(r.querySelector('.sb-pts').innerText) }));
@@ -286,6 +290,10 @@ test.describe('pair A', () => {
         });
       });
       await atOnce((p) => p.audit.shot(`standings-${n}`));
+      const shown = await atOnce((p) => p.page.evaluate(() => { window.__scores.stop = true; return window.__scores.last; }));
+      if (!duel) expect(shown, 'each score out of 100, the same on both screens').toEqual([[counts(want.host.score), counts(want.joiner.score)], [counts(want.joiner.score), counts(want.host.score)]]);
+      else expect(shown, 'a drawn duel counts the same for both, on both screens').toEqual([[shown[0]?.[0], shown[0]?.[0]], [shown[0]?.[0], shown[0]?.[0]]]);
+      results.push(shown[0]);
       expect([h.rows, j.rows], 'both players are in the standings').toEqual([2, 2]);
       expect([j.them, j.you], 'both screens show the same totals').toEqual([h.you, h.them]);
       expect([h.best, j.best], 'the leader first').toEqual([Math.max(h.you, h.them), Math.max(h.you, h.them)]);
