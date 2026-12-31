@@ -21,9 +21,10 @@ export function NextGame({ label, name, level, until = null }: { label?: string;
 
 /** The standings of a series: every player's points, best first, and the game that comes next. The games after that stay
  *  unknown (Stefan, 2026-12-30); at the end the list shows them all with their results. */
-export default function SeriesBoard({ series, opponent }: { series: LiveSeries; opponent: string }) {
+export default function SeriesBoard({ series, opponent, over = false }: { series: LiveSeries; opponent: string; over?: boolean }) {
   const { self } = useMultiplayer();
-  const next = series.done ? null : series.games[series.at];
+  // `over`: a series that ended early has no next game.
+  const next = series.done || over ? null : series.games[series.at];
   const pair: SeriesRow[] = [{ ...series.you, you: true }, { ...series.them, username: opponent, you: false }];
   const rows = series.table ?? pair.sort((a, b) => b.points - a.points);
   const ahead = rows.length > 1 && rows[0].points > rows[1].points;
