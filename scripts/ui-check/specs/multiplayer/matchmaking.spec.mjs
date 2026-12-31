@@ -44,6 +44,14 @@ test('[MP-MATCH-01] Play online on a game\'s page opens Play online with that ga
   await layoutBoth(pair);
   await shotBoth(pair, 'host-searching');
 
+  // Who is on each card of the first intro frame with both: the name's title holds the player's id, the line under it their points.
+  await both(pair, (p) => p.page.evaluate(() => {
+    const tick = () => {
+      const cards = [...document.querySelectorAll('.om-stage .om-matchup .om-pc')].map((c) => ({ id: /#\w+$/.exec(c.querySelector('.om-pc-name')?.title || '')?.[0] || null, points: c.querySelector('.om-pc-tag')?.textContent.trim() || null }));
+      if (cards.length === 2) window.__mpWho = cards; else requestAnimationFrame(tick);
+    };
+    tick();
+  }));
   // The joiner presses Play 1v1 on the same game: matched at once; both through the VS intro to playing.
   const t0 = Date.now();
   await motionBoth(pair, 'joiner Play 1v1 → match found', async () => {
@@ -77,11 +85,13 @@ test('[MP-MATCH-01] Play online on a game\'s page opens Play online with that ga
     p.audit.metrics.push({ kind: 'note', label: 'intro snapshot at', value: snap.t, unit: 'ms', route: p.audit.route });
   });
   // No masking (no age rules since 2026-10-26.2; testuser1/2 never gave an age): each stranger's card carries the
-  // same permanent #id the other player sees on their own "You" card.
+  // same permanent #id the other player sees on their own "You" card, and the same total points.
   for (const [p, other] of [[host, joiner], [joiner, host]]) {
-    const mine = intros.get(p), theirs = intros.get(other);
-    if (!mine || !theirs || !mine.cards[1] || !theirs.cards[0]) continue;
-    if (!mine.cards[1].tag || mine.cards[1].tag !== theirs.cards[0].tag) p.audit.violation('masking', { selector: '.om-matchup .om-pc-tag', measured: `the opponent card shows ${mine.cards[1].tag ? `#id ${mine.cards[1].tag}` : 'no player ID'}, the opponent's own card ${theirs.cards[0].tag || 'none'}`, expected: 'the opponent\'s permanent #id (the relay masks nobody)' });
+    if (!intros.get(p) || !intros.get(other)) continue; // no intro at all is reported above
+    const [mine, theirs] = await Promise.all([p, other].map((q) => q.page.evaluate(() => window.__mpWho || null)));
+    expect(mine && theirs, 'both cards were read on both screens').toBeTruthy();
+    if (!mine[1].id || mine[1].id !== theirs[0].id) p.audit.violation('masking', { selector: '.om-matchup .om-pc-name', measured: `the opponent card's title holds ${mine[1].id || 'no player ID'}, the opponent's own card ${theirs[0].id || 'none'}`, expected: 'the opponent\'s permanent #id (the relay masks nobody)' });
+    if (!/^[\d,]+ pts$/.test(mine[1].points || '') || mine[1].points !== theirs[0].points) p.audit.violation('intro', { selector: '.om-matchup .om-pc-tag', measured: `the opponent card says "${mine[1].points}", the opponent's own card "${theirs[0].points}"`, expected: 'the opponent\'s total points ("740 pts"), the same on both screens' });
   }
   await both(pair, (p) => waitState(p, 'playing', 30_000));
   await both(pair, async (p) => {
