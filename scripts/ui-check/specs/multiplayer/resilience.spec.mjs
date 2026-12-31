@@ -5,7 +5,7 @@ import { test, expect, L } from '../../lib/fixtures.mjs';
 import { realUserAgent } from '../../lib/game-driver.mjs';
 import { gameById } from '../../lib/guest.mjs';
 import {
-  STAGE_BOX, both, finishBoth, layoutBoth, motionBoth, openPair, recordClasses, recordTexts, releasePair, resumedChip, roomWithBoth, shotBoth, shownName, startMatch, startRoom,
+  NOTICE, STAGE_BOX, both, finishBoth, layoutBoth, leaveBy, lobbyCode, motionBoth, onlineWith, openPair, recordClasses, recordTexts, releasePair, resumedChip, roomWithBoth, shotBoth, shownName, startMatch, startRoom,
   waitNotice, waitState,
 } from '../../lib/mp.mjs';
 
@@ -15,19 +15,18 @@ test.afterEach(async () => { await releasePair(); });
 const SW = gameById('series-winner');
 const GRACE_MS = 30_000;
 const CHIP = '.stage-inner .om-stage .om-playbar .om-chip';
-const NOTICE = '.stage-inner .om .om-notice';
 const text = (loc) => loc.first().textContent({ timeout: 3000 }).then((t) => (t || '').replace(/\s+/g, ' ').trim(), () => null);
 
 test('[MP-RES-01] the host leaves a 1v1 mid-game → the joiner sees "Match ended" / "Your opponent left the match." with Find new match / Close game; a reload mid-match resumes within the grace window; a friend-room host\'s Stop match takes both back to the lobby', async ({ mp }) => {
   test.setTimeout(360_000);
-  const pair = await openPair(mp, SW.path);
+  const pair = await openPair(mp, onlineWith(SW));
   const { host, joiner } = pair;
 
   // 1. 1v1, the host exits mid-game (the only leave control a 1v1 player has: "Close game").
   await startMatch(pair);
   await shotBoth(pair, 'playing');
-  await motionBoth(pair, 'host Close game mid-match', async () => {
-    await L(host.page, 'multiplayer.exitGameLink').click();
+  await motionBoth(pair, 'host Close game mid-match, after the question', async () => {
+    await leaveBy(host, 'multiplayer.exitGameLink', 'Leave the match?');
     await waitState(host, 'idle');
     await waitState(joiner, 'ended', 10_000);
   }, STAGE_BOX);
@@ -68,15 +67,16 @@ test('[MP-RES-01] the host leaves a 1v1 mid-game → the joiner sees "Match ende
     if (label !== 'Playing') host.audit.violation('resume', { selector: '.om-chip-state', measured: `"${label}"`, expected: 'Playing after the reconnect' });
   }, { tail: 300 });
   joiner.audit.metrics.push({ kind: 'timing', label: 'reload → back on the playing screen', value: resumeMs, unit: 'ms', budget: GRACE_MS, route: joiner.audit.route });
-  if (!notices.texts.includes(`${jName} disconnected. Trying to reconnect...`)) host.audit.violation('resume', { selector: '.om-notice', measured: `notices ${JSON.stringify(notices.texts)}`, expected: `"${jName} disconnected. Trying to reconnect..."` });
-  if (!notices.texts.includes(`${jName} reconnected.`)) host.audit.violation('resume', { selector: '.om-notice', measured: `notices ${JSON.stringify(notices.texts)}`, expected: `"${jName} reconnected."` });
+  if (!notices.texts.includes(`${jName} disconnected. Trying to reconnect...`)) host.audit.violation('resume', { selector: NOTICE, measured: `notices ${JSON.stringify(notices.texts)}`, expected: `"${jName} disconnected. Trying to reconnect..."` });
+  if (!notices.texts.includes(`${jName} reconnected.`)) host.audit.violation('resume', { selector: NOTICE, measured: `notices ${JSON.stringify(notices.texts)}`, expected: `"${jName} reconnected."` });
   const resumed = joiner.cap.frames('resumeMatch', { dir: 'in' }).pop();
   if (!resumed || resumed.code !== code || resumed.phase !== 'playing') joiner.audit.violation('resume', { selector: 'resumeMatch', measured: JSON.stringify(resumed && { code: resumed.code, phase: resumed.phase }), expected: `the same match (${code}) resumed in playing` });
   await both(pair, async (p) => {
     expect(await waitState(p, 'playing')).toBe('playing');
-    expect(await text(L(p.page, 'multiplayer.stageTitleChip'))).toBe('ONLINE 1V1');
+    expect(await text(L(p.page, 'multiplayer.stageGameName'))).toBe(SW.name);
+    expect(new URL(p.page.url()).pathname).toBe('/online');
   });
-  // The in-play notice sits under the stage in the flow (OnlineMatch NoticeSlot, MP-18) and leaves after 3.2 s: scan
+  // The message lies over the top of the page (MP-18) and leaves after 3.2 s: scan
   // the resting screen, once it has gone. A notice that never leaves, or an Close game that stays covered, fails here.
   await expect(host.page.locator(NOTICE), 'the "reconnected." notice leaves by itself').toHaveCount(0, { timeout: 6000 });
   await expect(L(host.page, 'multiplayer.exitGameLink')).toBeVisible();
@@ -84,27 +84,27 @@ test('[MP-RES-01] the host leaves a 1v1 mid-game → the joiner sees "Match ende
   await layoutBoth(pair);
   await shotBoth(pair, 'resumed');
   // Leave: the host exits, the joiner exits "Match ended".
-  await L(host.page, 'multiplayer.exitGameLink').click();
+  await leaveBy(host, 'multiplayer.exitGameLink', 'Leave the match?');
   await waitState(joiner, 'ended', 10_000);
   await L(joiner.page, 'multiplayer.endedExit').click();
   await both(pair, (p) => waitState(p, 'idle'));
 
   // 3. Friend room: the host's Stop match mid-game → both back in the lobby (same code), the joiner told
   // "The host ended the match.", the host can start again.
-  const room = await roomWithBoth(pair);
+  const room = await roomWithBoth(pair, SW);
   await startRoom(pair);
   await motionBoth(pair, 'host Stop match', async () => {
     await L(host.page, 'multiplayer.stopMatch').click();
     await both(pair, (p) => waitState(p, 'lobby', 10_000));
-  }, ['.stage-shell', '.stage-inner', 'aside.game-aside .mp-panel']);
-  const stopped = await waitNotice(joiner, /ended the match/, { where: 'card' });
-  if (stopped !== 'The host ended the match.') joiner.audit.violation('notice', { selector: '.mp-panel .mp-hint', measured: `"${stopped}"`, expected: '"The host ended the match."' });
+  }, STAGE_BOX);
+  const stopped = await waitNotice(joiner, /ended the match/);
+  if (stopped !== 'The host ended the match.') joiner.audit.violation('notice', { selector: NOTICE, measured: `"${stopped}"`, expected: '"The host ended the match."' });
   await both(pair, async (p) => {
-    const tiles = (await L(p.page, 'multiplayer.lobbyCode').innerText()).replace(/\D/g, '');
-    if (tiles !== room) p.audit.violation('lobby', { selector: '.fp-tiles', measured: `code ${tiles}`, expected: `the same room ${room}` });
+    const again = p === host ? await lobbyCode(p) : String(p.cap.frames('friendLobbyUpdate', { dir: 'in' }).pop()?.code);
+    if (again !== room) p.audit.violation('lobby', { selector: '.on-lobby', measured: `code ${again}`, expected: `the same room ${room}` });
     await expect(L(p.page, 'multiplayer.seats')).toHaveCount(2);
   });
-  await expect(L(host.page, 'multiplayer.startBtn')).toBeVisible();
+  await expect(L(host.page, 'multiplayer.roomStart')).toBeVisible();
   await layoutBoth(pair);
   await shotBoth(pair, 'stopped');
   await finishBoth(pair);

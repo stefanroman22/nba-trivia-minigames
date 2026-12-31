@@ -4,13 +4,13 @@ import { test, expect, L } from '../../lib/fixtures.mjs';
 import { nextNeeds, realUserAgent, scanLongest } from '../../lib/game-driver.mjs';
 import { gameById } from '../../lib/guest.mjs';
 import { adapterFor } from '../../games/index.mjs';
-import { both, checkResults, createRoom, finishBoth, joinRoom, layoutBoth, openPair, releasePair, reviewRoundTrip, shotBoth, waitState } from '../../lib/mp.mjs';
+import { both, checkResults, createRoom, finishBoth, joinRoom, layoutBoth, openPair, planGame, releasePair, reviewRoundTrip, shotBoth, waitState } from '../../lib/mp.mjs';
 import { onlineNeeds, playBoth } from '../../lib/mp-play.mjs';
 
 test.use({ userAgent: realUserAgent });
 test.afterEach(async () => { await releasePair(); });
 
-const CARD = 'aside.game-aside ';
+const CARD = '.stage-inner .on-lobby ';
 
 /** The longest user names the sign-up form accepts (20 letters), on both players of a screen for a moment. The zero-width
  *  spaces stand where PlayerName puts its <wbr>: the scan writes one text node. */
@@ -22,26 +22,29 @@ const long = async (p, names, scope) => { if (!(await scanLongest(p.audit, names
 test('[MP-LOOK-01] friend room from code to results: what each player needs next is on the screen, every screen laid out well', async ({ mp }) => {
   test.setTimeout(300_000);
   const g = gameById('name-logo'), adapter = adapterFor(g.id);
-  const pair = await openPair(mp, g.path);
+  const pair = await openPair(mp, '/online');
   const { host, joiner } = pair;
 
   const code = await createRoom(host);
-  await host.page.waitForTimeout(900); // the card's own scroll and its height glide
-  await host.audit.inView('after Generate code', [
-    { selector: `${CARD}.fp-code-row .fp-tiles`, what: 'the room code' },
-    { selector: `${CARD}.fp-actions--row button`, what: 'Start game' },
-    { selector: `${CARD}.fp-body button.btn-ghost`, what: 'Close room' },
+  await host.page.waitForTimeout(900); // the stage's height glide
+  await host.audit.inView('after Create room', [
+    { selector: `${CARD}.on-go > button.btn-primary`, what: 'Send link' },
+    { selector: `${CARD}.on-code-copy`, what: 'the room code' },
+    { selector: `${CARD}.on-foot button.btn-ghost`, what: 'Close room' },
   ]);
   await joinRoom(joiner, code);
   await expect(L(host.page, 'multiplayer.seats')).toHaveCount(2);
   await joiner.page.waitForTimeout(900);
   await joiner.audit.inView('after joining the room', [{ selector: `${CARD}.fp-seats`, what: 'the list of players' }]);
+  await planGame(pair, g);
+  await host.page.waitForTimeout(600);
+  await host.audit.inView('with a friend in the room', [{ selector: `${CARD}.on-plan`, what: 'the game that is planned' }, { selector: `${CARD}.on-go > button.btn-primary`, what: 'Start' }]);
   await layoutBoth(pair);
   await both(pair, (p) => p.audit.scrollCover());
   await shotBoth(pair, 'lobby');
-  await both(pair, (p) => long(p, LONG.seats, 'aside.game-aside'));
+  await both(pair, (p) => long(p, LONG.seats, '.stage-inner'));
 
-  await L(host.page, 'multiplayer.startBtn').click();
+  await L(host.page, 'multiplayer.roomStart').click();
   pair.type = 'friend';
   // "Match found" stays for a few seconds: scan it with long names once its cards are in, on both at once.
   await Promise.all([host, joiner].map(async (p) => {

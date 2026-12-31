@@ -201,6 +201,15 @@ export function textBoxes(root, { inView = false } = {}) {
   return out;
 }
 
+/** The floating Play online button (.po) is the one part that may lie over the page (owner, 2026-12-31; UI-26), as long as
+ * scrolling on frees what is under it: at the end of the page, or inside a window, it counts like anything else. */
+export function scrollsFree(hit, el) {
+  const de = document.documentElement;
+  if (!hit.closest('.po') || window.scrollY + de.clientHeight >= de.scrollHeight - 1) return false;
+  for (let p = el; p && p !== document.body; p = p.parentElement) if (/fixed|sticky/.test(getComputedStyle(p).position)) return false;
+  return true;
+}
+
 /**
  * What is covered on the screen right now: a control with part of its face under something unrelated (`covered-part`, 2 of
  * 15 points or more), a line of text under an opaque box (`text-covered`). Not reported: what scrolls under a full-width
@@ -213,7 +222,7 @@ export function coverScan({ roots, texts, ignored = () => false, layersOnly = fa
   const dialog = topDialog();
   const out = [];
   const allowed = (hit, el, x, y) => {
-    if (!hit || hit === el || el.contains(hit) || hit.contains(el) || ignored(hit)) return true;
+    if (!hit || hit === el || el.contains(hit) || hit.contains(el) || ignored(hit) || scrollsFree(hit, el)) return true;
     if (el.labels && [...el.labels].some((l) => l.contains(hit))) return true;
     if (hit.closest('[role="listbox"], [role="menu"], [role="tooltip"], datalist')) return true;
     const layer = layerOf(hit);
@@ -281,7 +290,7 @@ export function coverScan({ roots, texts, ignored = () => false, layersOnly = fa
   return out;
 }
 
-export const HELPERS = [cssPath, isShown, clipInfo, layerOf, interactiveSelector, isInlineInText, autoWatch, effectiveOpacity, alphaOf, paints, topDialog, textBoxes, coverScan];
+export const HELPERS = [cssPath, isShown, clipInfo, layerOf, interactiveSelector, isInlineInText, autoWatch, effectiveOpacity, alphaOf, paints, topDialog, textBoxes, scrollsFree, coverScan];
 
 /** Build a page.evaluate expression that runs `fn(arg)` with the helpers in scope. */
 export function inPage(fn, arg) {
@@ -461,7 +470,7 @@ export function layoutScan({ scope = null, ignore = [], rules = null, touch = fa
       if (right - left < 1 || bottom - top < 1) continue; // not in the viewport
       const cx = (left + right) / 2, cy = (top + bottom) / 2;
       const hit = document.elementFromPoint(cx, cy);
-      if (!hit || hit === el || el.contains(hit) || hit.contains(el)) continue;
+      if (!hit || hit === el || el.contains(hit) || hit.contains(el) || scrollsFree(hit, el)) continue;
       if (el.labels && [...el.labels].some((l) => l === hit || l.contains(hit))) continue;
       const layer = layerOf(hit);
       if (layer && !layer.contains(el)) {

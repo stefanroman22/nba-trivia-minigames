@@ -139,7 +139,7 @@ test('[TS-ONLINE-01] two test players log in, play a private-room match to the e
     await stage('tell the player who stays that the other one left', async () => {
       if (!(await ensureIdle(joiner))) throw new Error('the joiner could not leave the room');
       await waitState(host, 'lobby', 10_000);
-      if (!(await waitNotice(host, /left, so the match ended/, { where: 'card' }))) throw new Error('the host was not told that the joiner left');
+      if (!(await waitNotice(host, /left, so the match ended/))) throw new Error('the host was not told that the joiner left');
     });
     await stage('leave the room and log out', async () => {
       if (!(await ensureIdle(host))) throw new Error('the host could not leave the room');

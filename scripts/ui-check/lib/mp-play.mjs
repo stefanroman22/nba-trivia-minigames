@@ -14,7 +14,7 @@ import { L } from './pagemap.mjs';
 import { TTT_ONLINE } from '../../../src/utils/gameScoring.ts';
 import { checkTurns, expectedScore, newCtx, planFor, playTurns, waitOver } from './game-driver.mjs';
 import { framePool } from './mp-pool.mjs';
-import { STAGE_BOX, checkWaiting, demoteMpLoaf, sleep, waitState } from './mp.mjs';
+import { NOTICE, STAGE_BOX, checkWaiting, demoteMpLoaf, sleep, waitState } from './mp.mjs';
 
 /** The popup span of SubmitGuessPopup's inline fallback (no FeedbackSlotContext online). */
 export const ONLINE_FEEDBACK = '.stage-inner .om-stage--play div[style*="pointer-events: none"] > span.font-accent';
@@ -101,6 +101,7 @@ export async function playOnline(p, adapter, scenario, { tag = '' } = {}) {
   await p.page.waitForTimeout(900); // the playing screen's entrance (OnlineMatch swap 0.34 s) and the renderer's first round
   await p.audit.layout({ scope: 'section.stage-col' });
   await p.audit.shot(`${tag}playing`);
+  await p.page.evaluate(watchHold);
   let result = { turns: [], over: false };
   const plan = planFor(adapter, scenario);
   const added = await p.audit.motion(async () => {
@@ -120,15 +121,57 @@ export async function playOnline(p, adapter, scenario, { tag = '' } = {}) {
 
 /**
  * A whole round of a non-turn game: the host plays it to the end first (then the waiting screen is checked), then the
- * joiner. → { h, j } (each playOnline's result; `expected` is the score the answers should give).
+ * joiner. `counts` (a series): what a score is shown as while the host waits. → { h, j } (each playOnline's result; `expected`
+ * is the score the answers should give).
  */
-export async function playBoth(pair, adapter, { host = 'perfect', joiner = lossScenario(adapter), tag = '' } = {}) {
+export async function playBoth(pair, adapter, { host = 'perfect', joiner = lossScenario(adapter), tag = '', counts = (score) => score } = {}) {
   const h = await playOnline(pair.host, adapter, host, { tag });
   await waitDone(pair.host);
-  await checkWaiting(pair, h.expected, { tag });
+  await checkHold(pair.host, adapter, h, tag);
+  await checkWaiting(pair, counts(h.expected), { tag });
   const j = await playOnline(pair.joiner, adapter, joiner, { tag });
   await waitDone(pair.joiner);
+  await checkHold(pair.joiner, adapter, j, tag);
   return { h, j };
+}
+
+/** How long the finished board stays before any score screen (MP-23, src/utils/onlineWire.ts), and the floor asserted here (a
+ *  first frame may be late on a busy machine). */
+const BOARD_HOLD_MS = 2000;
+const HOLD_FLOOR_MS = 1600;
+
+/** In-page: record the finished board on every frame while it is held: how long, the points it names and Wordle's missed word. */
+function watchHold() {
+  if (window.__mpHold) window.__mpHold.stop = true;
+  const h = (window.__mpHold = { first: null, last: null, points: null, word: null, stop: false });
+  const tick = () => {
+    const board = document.querySelector('.stage-inner .om-stage--play .om-board.is-held');
+    if (board) {
+      const now = performance.now();
+      if (h.first === null) h.first = now;
+      h.last = now;
+      const final = board.querySelector('.scorepanel-num'), bar = document.querySelector('.stage-inner .om-stage--play .om-points');
+      const points = final ? final.dataset.final : bar ? bar.textContent : null;
+      if (points !== null) h.points = Number(points.replace(/[^\d]/g, ''));
+      const tiles = [...board.querySelectorAll('.wordle-word .tile')];
+      if (tiles.length) h.word = tiles.map((t) => t.textContent.trim()).join('');
+    } else if (h.first !== null) h.stop = true;
+    if (!h.stop) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+/** After a player's last answer the board stayed to be read, with the points it was worth, and in Wordle the missed word (MP-23). */
+async function checkHold(p, adapter, { expected, turns, ctx }, tag) {
+  const h = await p.page.evaluate(() => window.__mpHold || null);
+  const ms = h && h.first !== null ? Math.round(h.last - h.first) : 0;
+  p.audit.metrics.push({ kind: 'note', label: `${tag}finished board on screen`, value: ms, unit: 'ms', route: p.audit.route });
+  const bad = (selector, measured, want) => p.audit.violation('board-hold', { selector, measured, expected: want });
+  if (ms < HOLD_FLOOR_MS) bad('.om-board', ms ? `the finished board stayed ${ms} ms` : 'the score screen came straight after the last answer', `about ${BOARD_HOLD_MS} ms on the board, at least ${HOLD_FLOOR_MS}`);
+  if (!ms) return;
+  if (expected !== null && h.points !== expected) bad('.om-board', h.points === null ? 'no points with the finished board' : `${h.points} points with the finished board`, `${expected}, what the answers gave`);
+  // Only Wordle's board does not show the answer by itself.
+  if (adapter.id === 'wordle' && !turns.some((t) => t.correct) && h.word !== ctx.state.solution) bad('.wordle-word', h.word ? `"${h.word}" in the tiles` : 'the missed word is not spelled out', `"${ctx.state.solution}" with the points`);
 }
 
 /** The relay's Tic-Tac-Toe duel scores (multiplayer_server/src/turnGames.js TTT_WIN_SCORE / TTT_LOSS_SCORE / TTT_DRAW_SCORE). */
@@ -143,8 +186,8 @@ export const TTT_TURN_MS = 25_000;
  *          no play times on either side → the relay's rankRoom calls it a tie.
  */
 export const DUEL_SCRIPTS = {
-  win: { host: [0, 1, 2], joiner: ['miss', 'miss', 'miss'], banners: ['You win!', 'Opponent wins'] },
-  draw: { host: [0, 2, 3, 7, 8], joiner: [1, 4, 5, 6], banners: ['Draw!', 'Draw!'] },
+  win: { host: [0, 1, 2], joiner: ['miss', 'miss', 'miss'], banners: ['You win!', 'Opponent wins'], points: { host: TTT_ONLINE.win, joiner: TTT_ONLINE.loss } },
+  draw: { host: [0, 2, 3, 7, 8], joiner: [1, 4, 5, 6], banners: ['Draw!', 'Draw!'], points: { host: TTT_ONLINE.draw, joiner: TTT_ONLINE.draw } },
 };
 
 /**
@@ -204,19 +247,19 @@ export async function playDuel(pair, adapter, { script = 'win' } = {}) {
       } else {
         // The relay refuses the move (turnReject → warn notice); the turn stays until the clock passes it.
         const t0 = Date.now();
-        const rejected = await p.page.waitForFunction((name) => [...document.querySelectorAll('.stage-inner .om .om-notice')].some((n) => n.textContent.includes(`${name} doesn't fit`)), m.name, { timeout: 8000 }).then(() => true, () => false);
-        if (!rejected) p.audit.violation('turn-reject', { selector: '.om-notice', measured: `no "${m.name} doesn't fit that square." notice after the miss`, expected: 'the refused move is explained (turnReject → warn notice)' });
+        const rejected = await p.page.waitForFunction(({ sel, name }) => [...document.querySelectorAll(sel)].some((n) => n.textContent.includes(`${name} doesn't fit`)), { sel: NOTICE, name: m.name }, { timeout: 8000 }).then(() => true, () => false);
+        if (!rejected) p.audit.violation('turn-reject', { selector: NOTICE, measured: `no "${m.name} doesn't fit that square." notice after the miss`, expected: 'the refused move is explained (turnReject → warn notice)' });
         else {
-          // In play the notice sits under the stage in the flow (OnlineMatch NoticeSlot, MP-18): it must not hide the turn label or the clock while it shows.
-          const cover = await p.page.evaluate(() => {
-            const n = [...document.querySelectorAll('.stage-inner .om .om-notice')].pop();
+          // The message lies over the page at its top (Notifications.tsx, MP-18): with the board in view it must not hide the turn label or the clock.
+          const cover = await p.page.evaluate((sel) => {
+            const n = [...document.querySelectorAll(sel)].pop();
             const r = (el) => (el ? el.getBoundingClientRect() : null);
             const nb = r(n);
             const hit = ['.ttt-clock', '.ttt-turn'].map((s) => [s, r(document.querySelector(`.stage-inner .om-stage--play ${s}`))])
               .filter(([, b]) => nb && b && b.width && nb.left < b.right && nb.right > b.left && nb.top < b.bottom && nb.bottom > b.top);
             return hit.map(([s]) => s);
-          });
-          if (cover.length) p.audit.violation('notice-covers', { selector: '.om-notice', measured: `the "${m.name} doesn't fit" notice covers ${cover.join(' and ')} while the turn clock runs`, expected: 'a notice never hides the turn label or the clock' });
+          }, NOTICE);
+          if (cover.length) p.audit.violation('notice-covers', { selector: NOTICE, measured: `the "${m.name} doesn't fit" notice covers ${cover.join(' and ')} while the turn clock runs`, expected: 'a notice never hides the turn label or the clock' });
           if (moves.filter((x) => x.kind === 'miss').length === 1) await p.audit.shot('rejected');
         }
         const other = who === 'host' ? pair.joiner : pair.host;
@@ -226,12 +269,13 @@ export async function playDuel(pair, adapter, { script = 'win' } = {}) {
         if (!passed) p.audit.violation('turn-pass', { selector: '.ttt-turn', measured: `the ${other.label} still waits ${Math.round(ms / 1000)} s after the ${who}'s turn began`, expected: `a turn passes when its ${TTT_TURN_MS / 1000} s clock runs out` });
       }
     }
-    // The results follow the deciding move once the relay's TTT_END_HOLD_MS (1.8 s) board hold is over; the banner was recorded per frame.
+    // The results follow the deciding move once the relay's TTT_END_HOLD_MS and the board's own hold are over; the banner was recorded per frame.
     await Promise.all([pair.host, pair.joiner].map((p) => waitState(p, 'results', 15_000).catch(() => null)));
     await Promise.all([pair.host, pair.joiner].map((p) => p.audit.shot('final-board')));
   };
   // The decided board's banner on both pages, per animation frame: its text and how long it stayed visible.
   await Promise.all([pair.host, pair.joiner].map((p) => p.page.evaluate(watchBanner)));
+  await Promise.all([pair.host, pair.joiner].map((p) => p.page.evaluate(watchHold)));
   // Both pages sampled for snap / CLS while the duel runs (loaf demoted: two browsers at once).
   const outer = await pair.host.audit.motion(async () => {
     const inner = await pair.joiner.audit.motion(run, { watch: STAGE_BOX, settleMs: 400 });
@@ -239,22 +283,22 @@ export async function playDuel(pair, adapter, { script = 'win' } = {}) {
   }, { watch: STAGE_BOX, settleMs: 400 });
   demoteMpLoaf(pair.host.audit, outer);
   const seen = await Promise.all([pair.host, pair.joiner].map((p) => p.page.evaluate(() => { const b = window.__mpBanner || {}; b.stop = true; return { texts: b.texts || [], ms: b.first == null ? 0 : Math.round(b.last - b.first) }; }).catch(() => ({ texts: [], ms: 0 }))));
+  for (const role of ['host', 'joiner']) await checkHold(pair[role], adapter, { expected: plan.points[role], turns: [], ctx: sides[role].ctx }, '');
   banners = seen.map((x) => x.texts[0] || null);
   [pair.host, pair.joiner].forEach((p, i) => {
     p.audit.metrics.push({ kind: 'timing', label: 'decided board (banner) on screen', value: seen[i].ms, unit: 'ms', budget: BANNER_HOLD_MS, route: p.audit.route });
     if (!seen[i].texts.length) p.audit.violation('duel-banner', { selector: '.ttt-banner', measured: `"${plan.banners[i]}" was never on screen: the results replaced the board in the frame the duel was decided`, expected: `the decided board held about ${TTT_BANNER_MS / 1000} s (TicTacToe.tsx), at least ${BANNER_HOLD_MS} ms` });
     else if (!seen[i].texts.includes(plan.banners[i])) p.audit.violation('duel', { selector: '.ttt-banner', measured: `${p.label} banner ${JSON.stringify(seen[i].texts)}`, expected: `"${plan.banners[i]}" (${script})` });
-    // TicTacToe.tsx holds the banner and hands its score back after 1.8 s ("Terminal state: hold the banner"), and the
-    // relay settles the duel after the same TTT_END_HOLD_MS board hold; a shorter banner means that hold was cut.
+    // The relay settles the duel after its own 1.8 s (TTT_END_HOLD_MS); the board's hold (MP-23) outlasts it.
     else if (seen[i].ms < BANNER_HOLD_MS) p.audit.violation('duel-banner', { selector: '.ttt-banner', measured: `"${plan.banners[i]}" and the decided board were on screen ${seen[i].ms} ms before the results replaced them`, expected: `the decided board held about ${TTT_BANNER_MS / 1000} s (TicTacToe.tsx), at least ${BANNER_HOLD_MS} ms` });
   });
   for (const s of Object.values(sides)) if (s.ctx.state.sources) s.ctx.audit.metrics.push({ kind: 'note', label: 'answer source', value: JSON.stringify(s.ctx.state.sources), unit: '', route: s.ctx.audit.route });
   return { moves, passes };
 }
 
-/** TicTacToe.tsx's intended hold of the decided board (the delay before it hands its score to the match), and the floor this suite asserts. */
-const TTT_BANNER_MS = 1800;
-const BANNER_HOLD_MS = 1000;
+/** The decided board stays as long as any finished board (MP-23); the floor is the same. */
+const TTT_BANNER_MS = BOARD_HOLD_MS;
+const BANNER_HOLD_MS = HOLD_FLOOR_MS;
 
 /** In-page: record `.ttt-banner` in the playing screen on every frame (texts seen, first / last visible time) until stopped. */
 function watchBanner() {
