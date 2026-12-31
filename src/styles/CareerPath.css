@@ -195,16 +195,17 @@
 }
 .cp-reveal-label { font-size: 11px; color: var(--muted); letter-spacing: 0.4px; }
 .cp-reveal-name { font-size: clamp(18px, 2.6dvh, 24px); color: var(--text); }
-/* On the live board the photo takes the height the text leaves (a name on two lines gets a smaller photo), up to 280px
-   wide. It is sized from the pane, so it never makes the rail-tall cell higher. A sideways phone has no height to spare:
-   there it keeps the size above. */
+/* On the live board the photo takes the height the text leaves (a name on two lines gets a smaller photo), up to 320px
+   wide. It is sized from the pane, so it never makes the rail-tall cell higher. The paddings make the space you see
+   the same above the photo and below the name (owner, 2026-12-31): the text's own line box adds about 8px under the
+   letters. A sideways phone has no height to spare: there it keeps the size above. */
 @media (min-height: 481px) {
-  .cp-stage .cp-answer { --air: 16px; padding-block: var(--air); }
+  .cp-stage .cp-answer { padding-block: 8px 0; }
   .cp-stage .cp-answer-photo {
     flex: 1 1 0;
     min-height: 0;
     width: 100%;
-    max-height: calc(min(280px, 80cqw) * 760 / 1040);
+    max-height: calc(min(320px, 94cqw) * 760 / 1040);
     container-type: size;
     display: grid;
     place-items: center;
@@ -212,12 +213,11 @@
   .cp-stage .cp-reveal-photo,
   .cp-stage .cp-reveal-fallback { width: calc(100cqh * 1040 / 760); }
   /* An online match shows no buttons here, so the answer also covers the answer row's empty slot under the board
-     (.endseq, 46px) and nothing resizes. The paddings even out what lies outside the pane: --gf-gap above it, the
-     stage's 10px below it. */
+     (.endseq, 46px) and the stage's 10px gap, down to the clock and the opponent, and nothing resizes. */
   .om-stage--play .cp-stage .cp-answer {
-    margin-bottom: calc(-46px - var(--gf-gap));
-    padding-top: calc(var(--air) + 5px - var(--gf-gap) / 2);
-    padding-bottom: calc(var(--air) - 5px + var(--gf-gap) / 2);
+    gap: 14px;
+    margin-bottom: calc(-56px - var(--gf-gap));
+    padding-block: 5px 4px;
   }
 }
 
