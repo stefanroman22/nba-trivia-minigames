@@ -6,7 +6,7 @@ import { test, expect, L } from '../../lib/fixtures.mjs';
 import { realUserAgent } from '../../lib/game-driver.mjs';
 import { gameById } from '../../lib/guest.mjs';
 import { adapterFor } from '../../games/index.mjs';
-import { NOTICE, both, finishBoth, onlineWith, optionsShown, openPair, releasePair, shotBoth, shownName, startMatch, waitNotice, waitState } from '../../lib/mp.mjs';
+import { NOTICE, both, finishBoth, onlineWith, optionsShown, resultStays, openPair, releasePair, shotBoth, shownName, startMatch, waitNotice, waitState } from '../../lib/mp.mjs';
 import { playBoth } from '../../lib/mp-play.mjs';
 
 test.use({ userAgent: realUserAgent });
@@ -54,8 +54,8 @@ test('[MP-TIMEOUT-01] @slow the relay\'s 30 s limits, for real: a lone search en
   await shotBoth(pair, 'no-response');
   await optionsShown(host);
   await L(host.page, 'multiplayer.exitGameLink').click({ timeout: 10_000 });
-  await waitState(joiner, 'ended', 10_000);
-  await L(joiner.page, 'multiplayer.endedExit').click();
+  await resultStays(joiner, host.username);
+  await L(joiner.page, 'multiplayer.exitGameLink').click();
   await both(pair, (p) => waitState(p, 'idle'));
 
   // 3. Reconnect grace: the joiner's tab goes away mid-match; the host sees "<joiner> disconnected. Trying to reconnect...",

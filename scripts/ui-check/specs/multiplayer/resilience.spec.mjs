@@ -52,6 +52,27 @@ test('[MP-RES-01] the host leaves a 1v1 mid-game → the joiner sees "Match ende
     // label: the label is a mode=wait SwapText, so a short offline window may never paint "Reconnecting".
     const chip = await recordClasses(host.page, CHIP, async () => {
       const t0 = Date.now();
+      // Every screen the joiner is shown from the reload on: the choices, or a loader until the match is back.
+      await joiner.page.addInitScript(() => {
+        const log = (window.__back = []);
+        const tick = () => {
+          const inner = document.querySelector('.stage-inner');
+          const s = !inner ? null : inner.querySelector('.on-setup') ? 'choices' : /Loading the game/.test(inner.textContent) || inner.querySelector('[aria-label^="Loading the game"]') ? 'loader' : 'match';
+          if (s && log[log.length - 1]?.s !== s) log.push({ s, at: Date.now() });
+          requestAnimationFrame(tick);
+        };
+        tick();
+      });
+      // The game server's answer is held for a moment, so that what stands there until then is seen on a fast machine too.
+      await joiner.page.routeWebSocket(/\/socket\.io\//, (ws) => {
+        const server = ws.connectToServer();
+        let until = 0;
+        server.onMessage((m) => {
+          if (/"resumeMatch"/.test(String(m))) until = Date.now() + 900;
+          const wait = until - Date.now();
+          if (wait > 0) setTimeout(() => ws.send(m), wait); else ws.send(m);
+        });
+      });
       await joiner.page.reload({ waitUntil: 'domcontentloaded' });
       await expect(L(joiner.page, 'multiplayer.gameRoot')).toBeVisible({ timeout: GRACE_MS });
       resumeMs = Date.now() - t0;
@@ -71,6 +92,10 @@ test('[MP-RES-01] the host leaves a 1v1 mid-game → the joiner sees "Match ende
   if (!notices.texts.includes(`${jName} reconnected.`)) host.audit.violation('resume', { selector: NOTICE, measured: `notices ${JSON.stringify(notices.texts)}`, expected: `"${jName} reconnected."` });
   const resumed = joiner.cap.frames('resumeMatch', { dir: 'in' }).pop();
   if (!resumed || resumed.code !== code || resumed.phase !== 'playing') joiner.audit.violation('resume', { selector: 'resumeMatch', measured: JSON.stringify(resumed && { code: resumed.code, phase: resumed.phase }), expected: `the same match (${code}) resumed in playing` });
+  // The loader stands there before the game server has answered, and Play does not come back after it (the app gives up after 2.5 s).
+  const back = await joiner.page.evaluate(() => window.__back), backAt = joiner.cap.events().filter((e) => e.dir === 'in' && e.event === 'resumeMatch').pop()?.at;
+  const loaderAt = back.findIndex((b) => b.s === 'loader');
+  if (loaderAt < 0 || back[loaderAt].at > backAt || back.slice(loaderAt).some((b) => b.s === 'choices' && b.at - back[loaderAt].at < 2000)) joiner.audit.violation('resume', { selector: '.stage-inner', measured: `after the reload: ${back.map((b) => `${b.s} (${b.at - backAt} ms)`).join(', ')}, 0 being the game server's answer`, expected: 'a loader until the match is back, not the choices with a second Play button' });
   await both(pair, async (p) => {
     expect(await waitState(p, 'playing')).toBe('playing');
     expect(await text(L(p.page, 'multiplayer.stageGameName'))).toBe(SW.name);
