@@ -1,0 +1,43 @@
+name: Saved copy of the game data
+description: Serves the published game data from this machine, so the checks do not ask the real host for every file (scripts/check-core/data-mirror.mjs)
+inputs:
+  save:
+    description: "'true': keep what was new for the next runs (one job per run)"
+    default: "false"
+runs:
+  using: composite
+  steps:
+    # The newest copy any branch of this repository saved. None, or an unreadable one: everything is fetched, once.
+    - name: Get the saved copy
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        dir="$RUNNER_TEMP/game-data"; mkdir -p "$dir"
+        id="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=game-data-copy&per_page=100" --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_repository_id == .workflow_run.repository_id)] | sort_by(.created_at) | last | .id // empty' || true)"
+        if [ -n "$id" ] && gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/game-data.zip"; then
+          unzip -qo "$RUNNER_TEMP/game-data.zip" -d "$RUNNER_TEMP" && tar -xzf "$RUNNER_TEMP/game-data.tgz" -C "$dir" || echo "::warning::the saved game data could not be read"
+        fi
+    - name: Fetch only what is new
+      id: fill
+      shell: bash
+      run: node scripts/check-core/data-mirror.mjs fill --dir "$RUNNER_TEMP/game-data"
+    - name: Pack it for the next runs
+      if: inputs.save == 'true' && steps.fill.outputs.new != '0'
+      shell: bash
+      run: tar -czf "$RUNNER_TEMP/game-data.tgz" -C "$RUNNER_TEMP/game-data" .
+    - uses: actions/upload-artifact@v4
+      if: inputs.save == 'true' && steps.fill.outputs.new != '0'
+      with:
+        name: game-data-copy
+        path: ${{ runner.temp }}/game-data.tgz
+        retention-days: 90
+        overwrite: true
+    - name: Serve it here
+      shell: bash
+      run: |
+        set -euo pipefail
+        nohup node scripts/check-core/data-mirror.mjs serve --dir "$RUNNER_TEMP/game-data" --port 8399 > "$RUNNER_TEMP/game-data.log" 2>&1 &
+        curl -fsS --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null http://localhost:8399/manifest.json
+        echo "UI_CHECK_DATA_BASE=http://localhost:8399" >> "$GITHUB_ENV" # the site and the relay of the checks (check-core/lib/stack.mjs)

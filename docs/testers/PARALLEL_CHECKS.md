@@ -53,6 +53,22 @@ It files no ticket. The Sunday run (`checks-weekly.yml`) is separate and complet
 - The digests and logs are kept for 7 days as `lane-<id>`. No screenshots: the repository is public.
 - "Re-run failed jobs" repeats only the lanes that failed, then the summary.
 
+## Game data
+
+The checks open a fresh browser per test, so against the real game data host a full run cost thousands of requests, and
+those count against the hosting plan (1,000,000 in 30 days; passed on 2026-12-31). So every machine serves a saved copy of the
+published data itself (`.github/actions/game-data`, `scripts/check-core/data-mirror.mjs`), also in the daily smoke and the
+Sunday run. The copy is kept between runs as the artifact `game-data-copy` (90 days). A run asks the real host for the
+manifest, once per machine, and for the files a publish changed. The host down: the saved copy counts.
+
+On your own machine, or in a cloud session, start it before a check run that builds the site:
+
+```
+node scripts/check-core/data-mirror.mjs fill --dir /tmp/game-data
+node scripts/check-core/data-mirror.mjs serve --dir /tmp/game-data &
+export UI_CHECK_DATA_BASE=http://localhost:8399
+```
+
 ## On your own machine
 
 ```

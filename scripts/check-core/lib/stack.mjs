@@ -289,7 +289,7 @@ function prodBuildEnv(ports, repo) {
     VITE_SOCKET_URL: `http://localhost:${ports.socket}`,
     NBA_DEV_ENV_SKIP: '1',
   });
-  // A copy of the public game data to build against: the real host's bot protection turns away some of a checker's requests.
+  // A copy of the public game data to build against (scripts/check-core/data-mirror.mjs): the relay below reads the same one.
   if (process.env.UI_CHECK_DATA_BASE) env.VITE_DATA_BASE = process.env.UI_CHECK_DATA_BASE;
   const files = BUILD_ENV_FILES.map((f) => parseEnvFile(f, repo));
   const resolved = {};
@@ -459,7 +459,7 @@ function startDjango(port, webPort, relayKey, repo, ports) {
 export function relayDataEnv(repo = appRepo()) {
   const files = BUILD_ENV_FILES.map((f) => parseEnvFile(f, repo));
   const pick = (k) => process.env[k] || files.find((f) => k in f)?.[k] || '';
-  return { DATA_PUBLIC_BASE: process.env.DATA_PUBLIC_BASE || pick('VITE_DATA_BASE'), QUESTIONS_PUBLIC_BASE: process.env.QUESTIONS_PUBLIC_BASE || pick('VITE_QUESTIONS_BASE') };
+  return { DATA_PUBLIC_BASE: process.env.DATA_PUBLIC_BASE || process.env.UI_CHECK_DATA_BASE || pick('VITE_DATA_BASE'), QUESTIONS_PUBLIC_BASE: process.env.QUESTIONS_PUBLIC_BASE || pick('VITE_QUESTIONS_BASE') };
 }
 
 /** The socket server with the env scripts/dev.mjs passes, on the given ports, plus the data hosts and the relay key.

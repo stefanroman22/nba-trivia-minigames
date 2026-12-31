@@ -71,6 +71,7 @@ jobs:
     timeout-minutes: 350
     permissions:
       contents: write # the state store branch only
+      actions: read # the saved game data (.github/actions/game-data)
     concurrency:
       group: checks-weekly-${{ github.event_name == 'push' && 'checks-state-test' || inputs.state_branch || 'checks-state' }}
       cancel-in-progress: false
@@ -127,6 +128,10 @@ jobs:
           backend/.venv/bin/pip install -q --upgrade pip
           backend/.venv/bin/pip install -q -r "$RUNNER_TEMP/requirements-main.txt"
           node node_modules/playwright-core/cli.js install --with-deps chromium
+      - uses: ./.github/actions/game-data
+        if: steps.plan.outputs.run == 'true'
+        with:
+          save: "true"
       - name: Claude Code for the triage / judges (Max subscription token, no API key)
         id: claude
         if: steps.plan.outputs.run == 'true' && steps.knobs.outputs.agents == 'on'
