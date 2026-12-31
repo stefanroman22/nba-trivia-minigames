@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 interface SessionTimerProps {
   /** Epoch ms the session started; defaults to when the timer mounted. */
   startedAt?: number;
+  /** The round is over: the time stands still, while the pill is up to be read. */
+  stopped?: boolean;
 }
 
 /**
@@ -10,14 +12,15 @@ interface SessionTimerProps {
  * ticking every second. Mounted over the stage while a game is in progress so
  * the player always knows how long the session has run.
  */
-export default function SessionTimer({ startedAt }: SessionTimerProps) {
+export default function SessionTimer({ startedAt, stopped = false }: SessionTimerProps) {
   const mountedAtRef = useRef(Date.now());
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
+    if (stopped) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [stopped]);
 
   const start = startedAt ?? mountedAtRef.current;
   const totalSec = Math.max(0, Math.floor((now - start) / 1000));

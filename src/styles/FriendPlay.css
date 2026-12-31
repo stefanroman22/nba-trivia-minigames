@@ -98,6 +98,7 @@
     content: ""; position: absolute; width: auto; height: auto; transform: none;
   }
   .mp-panel .btn-sm::after { inset: -4px -1px; }              /* 38 -> 44: 3px above and below */
+  .mp-panel .mp-back { margin-bottom: 3px; }                  /* clear of the button under it */
   .mp-panel .mp-back::after { inset: -11px; }                 /* 24 -> 44 */
   /* Grows up into the card's padding, not down. */
   .mp-panel .info-btn::after { inset: -15px -8px -1px; }      /* 30 -> 44 */

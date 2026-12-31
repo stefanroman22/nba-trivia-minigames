@@ -20,6 +20,7 @@ import { keyboardFocus } from "../utils/keyboardFocus";
 import type { PlayerIndexEntry, OnGameEnd } from "../types/types";
 import type { AnswerReview } from "../types/review";
 import "../styles/PackFive.css";
+import { useAnswersShown } from "../context/BoardHoldContext";
 
 export interface PackFiveProps {
   gameInfo: PlayerIndexEntry[];
@@ -105,6 +106,7 @@ export default function PackFive({ gameInfo, onGameEnd }: PackFiveProps) {
   const [showPopup, setShowPopup] = useState(false);
   const [popup, setPopup] = useState({ Text: "", Color: "" });
   const reduce = useReducedMotion();
+  const answersShown = useAnswersShown();
 
   // Refs mirror the score/miss counters so a delayed finish() reads live values,
   // and guard onGameEnd to fire exactly once.
@@ -187,6 +189,7 @@ export default function PackFive({ gameInfo, onGameEnd }: PackFiveProps) {
     sendGuessLog();
     const final = POINTS * correctRef.current + (reachedEnd ? COMPLETION_BONUS : 0);
     const review: AnswerReview = { game: "pack-five", turns: [...turnsRef.current] };
+    answersShown?.(final);
     later(() => onGameEnd?.(final, { review }), END_DELAY);
   };
 

@@ -88,8 +88,8 @@ export default function OnlineSetup({ address = null }: { address?: Parameters<t
     OnlineMatch.preload().catch(() => undefined);
     void preloadGameRenderer(nextGameId);
   }, [active, nextGameId]);
-  // While one is played, the page is that game's.
-  const game = online && mp.phase !== "searching" ? mp.game : null;
+  // While one is played, the page is that game's: from the moment the match shows it.
+  const game = online && mp.phase !== "searching" && mp.gameShown ? mp.game : null;
   // The end of a series is about the series, not about the game it happened to end on.
   const seriesOver = mp.phase === "results" && Boolean(mp.series?.done);
   const title = seriesOver ? "Series" : game?.name ?? (!lobby ? "Play online" : lobby.hostUid === self?.id ? "Your room" : "Your friend's room");

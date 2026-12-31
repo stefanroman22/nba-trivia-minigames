@@ -272,19 +272,14 @@
 }
 /* Shell-owned slot the game feedback popups portal into: exactly the gap between the game and the leave link
    (18px, then --pw-gap), its message centred in it. Takes no layout space (absolute + pointer-events:none) and
-   covers neither neighbour. The container gives a long message its size (.gf-feedback, ui.css). */
+   covers neither neighbour. On its rail it sticks to the bottom of what the player sees when the gap is not on screen
+   (ui.css .feedback-rail). The container gives a long message its size (.gf-feedback, ui.css). */
 .feedback-slot {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 18px;
   height: var(--pw-gap);
   display: flex;
   align-items: center;
   justify-content: center;
   container-type: inline-size;
-  pointer-events: none;
-  z-index: 5;
 }
 /* In-place game over: the ScorePanel buttons take this spot, so a popup still mid-life
    (e.g. "Correct! +60" on the last square lives 1400 ms) must be gone first. 0.08s stays under

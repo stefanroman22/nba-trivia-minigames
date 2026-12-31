@@ -2,7 +2,8 @@ import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type CSS
 import { AnimatePresence, motion } from "framer-motion";
 import { useReducedMotionSafe } from "../hooks/useReducedMotionSafe";
 import { durations, easing } from "../motion/tokens";
-import { LIST_GAP, showFieldAboveKeyboard, visibleBand } from "../utils/bringIntoView";
+import { liftAboveKeyboard } from "../utils/answerKeyboard";
+import { LIST_GAP, visibleBand } from "../utils/bringIntoView";
 
 interface AutocompleteInputProps {
   placeholder?: string;
@@ -144,12 +145,12 @@ export default function AutocompleteInput({
     };
   }, [open, localSuggestions]);
 
-  // The answer is in and shows on the board: the phone's keyboard makes room for it (GameFrame brings the game back).
+  // The answer is in and shows on the board: the phone's keyboard makes room for it (the row goes back under it).
   const letGo = locked || boardFirst;
   useEffect(() => { if (letGo && isCoarse()) inputRef.current?.blur(); }, [letGo]);
 
-  // The keyboard opening shrinks what the player sees after the focus: keep the field just above it.
-  useEffect(() => (inputRef.current ? showFieldAboveKeyboard(inputRef.current) : undefined), []);
+  // The keyboard moves the answer row, never the page.
+  useEffect(() => (inputRef.current ? liftAboveKeyboard(inputRef.current) : undefined), []);
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const inputValue = e.target.value;

@@ -23,6 +23,7 @@ import type { FanFavoritesQuestion, OnGameEnd, OnScore } from "../types/types";
 import { useReportScore } from "../hooks/useReportScore";
 import type { AnswerReview } from "../types/review";
 import "../styles/FanFavorites.css";
+import { useAnswersShown } from "../context/BoardHoldContext";
 
 interface FanFavoritesProps {
   gameInfo: FanFavoritesQuestion[];
@@ -74,6 +75,7 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose, onScore }: Fa
   // (Close game) still hands the points to the shell (flushPendingEnd, on unmount).
   const pendingEndRef = useRef<(() => void) | null>(null);
   const reduce = useReducedMotion();
+  const answersShown = useAnswersShown();
   const { shareLabel, share } = useShareButton();
 
   const question = gameInfo && gameInfo.length > 0 ? gameInfo[0] : null;
@@ -214,8 +216,12 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose, onScore }: Fa
         setFinished(true);
         sendGuessLog();
         // Win → in-place: submission fades out, a loader shows, then the score
-        // + Play again fade in (same sequence as the loss).
-        setBottomPhase("loader");
+        // + Play again fade in (same sequence as the loss). Online the score comes at once.
+        if (answersShown) {
+          setEndState({ score: FAN_FAVORITES_MAX });
+          setBottomPhase("score");
+          answersShown();
+        } else setBottomPhase("loader");
         const end = () => onGameEnd?.(FAN_FAVORITES_MAX, { inPlace: true, review: reviewOf(nextRevealed) });
         // Solo only (the shell passes onClose; an online match does not): online, leaving
         // the match or the host's restart must not submit a round that is gone.
@@ -255,7 +261,12 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose, onScore }: Fa
       toReveal.forEach((slot, i) => {
         later(() => setLostReveal((prev) => ({ ...prev, [slot]: true })), 260 + i * 260);
       });
-      // …then the score + Play again fade in once they've all shown.
+      // …then the score + Play again fade in once they've all shown (online with the last one).
+      if (answersShown) later(() => {
+        setEndState({ score: finalScore });
+        setBottomPhase("score");
+        answersShown();
+      }, toReveal.length * 260);
       const end = () => onGameEnd?.(finalScore, { inPlace: true, review: reviewOf(revealed) });
       // Solo only, as in the win path above.
       pendingEndRef.current = onClose ? end : null;

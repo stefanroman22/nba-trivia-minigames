@@ -171,6 +171,9 @@
 .wk.is-ended { opacity: 0; visibility: hidden; transition: opacity 0.16s ease, visibility 0s linear 0.16s; }
 .wk-end { align-self: center; min-width: 0; display: flex; justify-content: center; pointer-events: none; }
 .wk-end .endseq-slot > * { pointer-events: auto; }
+/* Online, a missed word: its tiles over the points, smaller than the board's, in the keyboard's place. */
+.wordle-word { margin-bottom: 10px; }
+.wordle-word .tile { --tile: min(36px, calc((100vw - 97px) / var(--letters, 5))); font-size: 20px; border-radius: 8px; }
 
 /* A thumb gets 44px of height on every touch screen (Rule 4.10); ten keys in a row cannot be 44px wide. */
 @media (pointer: coarse) {

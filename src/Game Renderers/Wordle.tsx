@@ -14,6 +14,7 @@ import { WORDLE_MAX_GUESSES as MAX_GUESSES, wordlePoints } from '../utils/gameSc
 import { clearDailyBoard, updateDailyGuesses } from '../utils/dailyResume';
 import { wordTried } from '../utils/repeatGuess';
 import { fetchWordleClue, type WordleClue } from '../utils/wordleDaily';
+import { useAnswersShown } from "../context/BoardHoldContext";
 
 /** The server gives the clue from this many misses on (backend/trivia/wordle_daily.py CLUE_AFTER_MISSES). */
 const CLUE_AFTER_MISSES = 3;
@@ -109,6 +110,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
   // Every guess, sent to the guess log on game end / unmount; timed from when the puzzle is shown.
   const [guessLog] = useState(() => createGuessLogger("wordle"));
   const reduce = useReducedMotion();
+  const answersShown = useAnswersShown();
   const startRef = useRef(Date.now());
   // The decided result while the end beat runs (row flip, loader): leaving in that window
   // (Close game) still hands the points to the shell (flushPendingEnd, on unmount).
@@ -178,16 +180,21 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
     if (reduce) sayCorrect();
     endTimerRef.current = setTimeout(() => {
       if (!reduce) sayCorrect();
-      setBottomPhase("loader");
+      if (answersShown) {
+        // Online the word and the points come at once: they have the board's hold to be read.
+        setEndState({ score: points, won, played });
+        setBottomPhase("score");
+        answersShown();
+      } else setBottomPhase("loader");
       endTimerRef.current = setTimeout(() => {
         pendingEndRef.current = null;
         end();
         setEndState({ score: points, won, played });
-        setFeedback(null);
+        if (!answersShown) setFeedback(null);
         setBottomPhase("score");
       }, LOADER_MS);
     }, rowLandedMs(solution.length));
-  }, [onGameEnd, onClose, solution, guessLog, day, reduce, showFeedback]);
+  }, [onGameEnd, onClose, solution, guessLog, day, reduce, showFeedback, answersShown]);
 
   // Initialize solution (guarded against empty payloads)
   useEffect(() => {
@@ -380,6 +387,9 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
           phase={bottomPhase}
           input={null}
           score={
+            <>
+            {/* Online the board only stands for a moment: a missed word is spelled out in the tiles. */}
+            {answersShown && endState && !endState.won && <div className="wordle-word" aria-hidden="true"><Line guess={solution} solution={solution} isSubmitted settled /></div>}
             <ScorePanel
               score={endState?.score ?? 0}
               outOf={wordlePoints(0, !!multiplayer)}
@@ -388,6 +398,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
               shareLabel={shareLabel}
               streak={!!day}
             />
+            </>
           }
         />
       </div>
