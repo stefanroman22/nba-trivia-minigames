@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-30T23:11:21.718Z",
+  "updatedAt": "2026-12-31T01:06:48.693Z",
   "divisions": {
     "checks": [
       {
@@ -1241,6 +1241,25 @@
     ],
     "team": [
       {
+        "id": "team-20261231T0106Z",
+        "division": "team",
+        "name": "team-run",
+        "startedAt": "2026-12-31T01:06:00.000Z",
+        "finishedAt": "2026-12-31T01:06:48.000Z",
+        "status": "skipped",
+        "summary": "Nothing to do: the pipelines are paused (owner, 2026-12-25).",
+        "counts": {
+          "shipped": 0,
+          "held": 0,
+          "failed": 0,
+          "leftTodo": null
+        },
+        "items": [],
+        "needsOwner": 21,
+        "url": null,
+        "notes": []
+      },
+      {
         "id": "team-20261230T0906Z",
         "division": "team",
         "name": "team-run",
@@ -2155,36 +2174,6 @@
           }
         ],
         "needsOwner": 5,
-        "url": null,
-        "notes": []
-      },
-      {
-        "id": "team-20261223T0106Z",
-        "division": "team",
-        "name": "team-run",
-        "startedAt": "2026-12-23T01:06:00.000Z",
-        "finishedAt": "2026-12-23T02:32:00.000Z",
-        "status": "partial",
-        "summary": "0 shipped, 1 held for the owner (Difficulty T1, migration 0022), 1 released unfinished (daily guest streak: out of run time after review found 2 majors), 32 left in To Do.",
-        "counts": {
-          "shipped": 0,
-          "held": 1,
-          "failed": 0,
-          "leftTodo": 32
-        },
-        "items": [
-          {
-            "title": "Difficulty T1: record the level of every finished game",
-            "result": "held",
-            "ref": "t-20261207-difficulty-t1-record-the-level-of-every"
-          },
-          {
-            "title": "Daily streak for guests too (released unfinished, out of run time)",
-            "result": "held",
-            "ref": "t-20261209-daily-streak-for-guests-too-with-a"
-          }
-        ],
-        "needsOwner": 4,
         "url": null,
         "notes": []
       }
