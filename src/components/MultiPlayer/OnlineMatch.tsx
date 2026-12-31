@@ -76,7 +76,13 @@ export default function OnlineMatch() {
   const { confirmLeave } = useRoomGuard();
   // The way out of a live match or room asks first too (Stefan, 2026-12-30); one that is over just closes.
   const leave = () => void confirmLeave();
-  const { open } = useModal();
+  const { open, close, kind } = useModal();
+  // A request from the opponent must be seen: a window opened over the result would hide it.
+  const asked = mp.proposal?.role === "theirs";
+  useEffect(() => {
+    if (asked && (kind === "answerReview" || kind === "gamePicker" || kind === "matchOptions")) close();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a request comes in, not when a window opens under one
+  }, [asked]);
 
   // Wall-clock start of the current round, re-armed on every transition INTO
   // "playing" (a matchRestart re-enters playing, so rematches re-arm too).
