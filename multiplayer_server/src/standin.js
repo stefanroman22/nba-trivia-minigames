@@ -52,6 +52,7 @@ const SETTINGS = {
 
 const FORM_TTL_MS = 15 * 60000;
 const INTRO_MS = 3200; // the VS card on the player's screen; nobody plays before it is over
+const RANDOM_REEL_MS = 1400; // that much longer for a random game or the first of a series: its name rolls in (GAME_REEL_MS on the site)
 // Tests only: divides every wait.
 const SPEED = Math.max(1, Number(process.env.STANDIN_SPEED) || 1);
 
@@ -190,7 +191,7 @@ function on(room, uid, event, payload, relay) {
   if (!room) return;
   const person = room.members.find((m) => m !== uid);
   // From the second game of a series on, the standings lead straight into the game (no intro).
-  const introEnds = (room.dealtAt || 0) + (room.series?.at > 0 ? 0 : INTRO_MS / SPEED);
+  const introEnds = (room.dealtAt || 0) + (room.series?.at > 0 ? 0 : (INTRO_MS + (room.series || room.randomFor.length ? RANDOM_REEL_MS : 0)) / SPEED);
   if (event === "roundData") {
     const plan = drawRound(room.gameId, room.gameData, winShareFor(person));
     const from = Math.max(room.roundAt, introEnds);

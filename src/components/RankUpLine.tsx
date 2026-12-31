@@ -4,7 +4,7 @@ import { useSelector } from "react-redux";
 import type { RootState } from "../store";
 import AutoHeight from "./motion/AutoHeight";
 import { fadeIn } from "../motion/variants";
-import { keepEndInView } from "../utils/bringIntoView";
+import { bringEndIntoView } from "../utils/bringIntoView";
 import { RANK_COLORS, rankUpText } from "../utils/ranks";
 
 /**
@@ -35,7 +35,7 @@ export default function RankUpLine() {
     };
   }, []);
   useEffect(() => {
-    if ((shown || streak) && slotRef.current && !scrolled.current) return keepEndInView(slotRef.current);
+    if ((shown || streak) && slotRef.current && !scrolled.current) return bringEndIntoView(slotRef.current);
   }, [shown, streak]);
 
   return (
