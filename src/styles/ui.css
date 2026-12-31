@@ -546,6 +546,9 @@
 }
 .feedback-rail--inline { bottom: -8px; }
 .feedback-rail > * { position: sticky; bottom: var(--kb, 0px); flex: none; width: 100%; }
+/* Beside an answer row the line keeps its own place under it: stuck to the screen's edge it could lie on the field, the button
+   or Wordle's keys. The page brings the two into view together (bringMessageIntoView). */
+:root:not([data-kb]) :is(.playing-wrap, .gf):has(.gf-inputrow, .wk) .feedback-rail > * { position: static; }
 .feedback-rail .gf-feedback { background: var(--surface); box-shadow: 0 0 0 3px var(--surface); border-radius: 4px; }
 .feedback-inline {
   height: calc(var(--gf-gap, 20px) + 8px);

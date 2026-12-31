@@ -6,7 +6,7 @@
 // browser has nothing to scroll. Elsewhere (Safari, older Android) the height is read from the visual viewport, and the
 // row is lifted on the press itself, before the browser looks whether the field is covered.
 import { durations, easing } from "../motion/tokens";
-import { clearBoardOf } from "./bringIntoView";
+import { bringMessageIntoView, clearBoardOf } from "./bringIntoView";
 
 /** The page glides up when the lifted answer row covers the board. false: it never moves for the keyboard. */
 const KEYBOARD_GLIDE = true;
@@ -83,7 +83,8 @@ export function liftAboveKeyboard(field: HTMLElement): () => void {
   const glide = () => {
     clearTimeout(wait);
     if (height === 0) {
-      back?.();
+      if (back) back();
+      else if (looked) bringMessageIntoView(row);
       back = null;
       looked = false;
     } else if (KEYBOARD_GLIDE && !looked) {

@@ -110,7 +110,10 @@ export function resultMust(shell: Element, fallback?: HTMLElement): Must | undef
   const panel = shell.querySelector<HTMLElement>(RESULT) ?? fallback;
   if (!panel) return undefined;
   const bottom = layoutBottom(panel);
-  return { bottom, with: bottom + MARGIN };
+  // A score at the top of the game (Career Path) stays on screen with the buttons when the two fit.
+  const game = shell.querySelector<HTMLElement>(".gf");
+  const room = game ? restView() - navHeight() - (bottom - layoutTop(game)) : -1;
+  return { bottom, with: bottom + (room < 0 ? MARGIN : Math.min(MARGIN, room / 2)) };
 }
 
 /** Smooth; at once under reduced motion ("instant" names it: "auto" would follow the page's scroll-behavior, unset now, UI-25). */
@@ -149,8 +152,26 @@ export function clearBoardOf(row: HTMLElement): (() => void) | null {
   return () => {
     const y = window.scrollY;
     const gliding = performance.now() - start < GLIDE_MS && y >= from - 1 && y <= goal + 1;
-    if (gliding || Math.abs(y - goal) <= 2) scrollToY(from);
+    if (gliding || Math.abs(y - goal) <= 2) scrollToY(withMessage(row, from));
   };
+}
+
+/** Where a game takes its answer: the row with the field, or Wordle's own keys. */
+const ANSWER_ROW = ".gf-inputrow, .wk";
+/** `y`, moved down just enough that the answer row and the message showing under it are both on screen. */
+function withMessage(inGame: Element, y: number): number {
+  const game = inGame.closest(".playing-wrap, .om-stage--play");
+  const row = game?.querySelector<HTMLElement>(ANSWER_ROW);
+  const rail = game?.querySelector<HTMLElement>(".feedback-rail");
+  const line = rail?.firstElementChild;
+  if (!row || !rail || !(line instanceof HTMLElement) || !line.querySelector(".gf-feedback")) return y;
+  return Math.max(y, layoutBottom(rail) + TIGHT - window.innerHeight);
+}
+
+/** A message came in under the answer row, below the screen: the least scroll that shows both. Not with the keyboard up: the
+ *  row and its line stand above that. */
+export function bringMessageIntoView(line: Element) {
+  if (keyboardPx() === 0) scrollToY(withMessage(line, window.scrollY));
 }
 
 /**
@@ -193,7 +214,7 @@ export function bringGameIntoView(frame: Element): () => void {
   const shell = frame.closest<HTMLElement>(".stage-shell");
   if (!shell || frame.closest("[data-untouched]")) return () => {};
   return whenSettled(shell, () => {
-    const row = restView() < LOW_SCREEN ? frame.querySelector<HTMLElement>(".gf-inputrow") : null;
+    const row = restView() < LOW_SCREEN ? frame.querySelector<HTMLElement>(ANSWER_ROW) : null;
     // The rail, not the line in it: that may be stuck to the screen's edge.
     const line = shell.querySelector<HTMLElement>(".feedback-rail");
     const bottom = row ? layoutBottom(row) : 0;
