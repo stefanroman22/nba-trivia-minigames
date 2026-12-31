@@ -64,10 +64,20 @@ function skillLine(p?: { rank?: string | number; points?: string | number } | nu
   return bits.length ? bits.join(" · ") : null;
 }
 
-/** 83900 -> "1:23" (m:ss, whole seconds like the clock on the board) for the results time lines. */
-function fmtElapsed(ms: number): string {
+/** 83900 -> "1:23" (m:ss, whole seconds like the clock on the board) for the results time lines; "1:23.9" with tenths. */
+function fmtElapsed(ms: number, tenths = false): string {
+  if (tenths) {
+    const t = Math.max(0, Math.floor(ms / 100));
+    return `${Math.floor(t / 600)}:${String(Math.floor(t / 10) % 60).padStart(2, "0")}.${t % 10}`;
+  }
   const s = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Two times that read the same in whole seconds: then the screen shows tenths, so the faster one can be seen. */
+function sameSecond(rows?: { elapsedMs?: number | null }[] | null): boolean {
+  const secs = (rows ?? []).filter((r) => r.elapsedMs != null).map((r) => Math.floor((r.elapsedMs as number) / 1000));
+  return new Set(secs).size < secs.length;
 }
 
 /** The full online-match experience, driven entirely by the multiplayer store. */
@@ -477,7 +487,7 @@ function Matchup({ mp, showScores = false }: { mp: Mp; showScores?: boolean }) {
     mp.standings?.find((r) => (p?.id ? r.id === p.id : p?.username != null && r.username === p.username));
   const timeOf = (p?: { id?: string | null; username?: string } | null) => {
     const ms = showScores ? rowOf(p)?.elapsedMs : null;
-    return ms != null ? fmtElapsed(ms) : null;
+    return ms != null ? fmtElapsed(ms, sameSecond(mp.standings)) : null;
   };
 
   // Rooms of 3+ (not used by the 2-player friend rooms, kept for flexibility):
@@ -572,7 +582,7 @@ function Standings({ mp }: { mp: Mp }) {
             )}
             {!isYou && <FriendButton player={row} iconOnly />}
             <span className="om-st-end">
-              {row.elapsedMs != null && <span className="om-st-time tnum">{fmtElapsed(row.elapsedMs)}</span>}
+              {row.elapsedMs != null && <span className="om-st-time tnum">{fmtElapsed(row.elapsedMs, sameSecond(mp.standings))}</span>}
               <span className="om-st-score tnum"><AnimatedNumber value={row.counts ?? row.score} /></span>
             </span>
           </motion.div>
