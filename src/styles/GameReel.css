@@ -1,0 +1,35 @@
+/* A random game made known (src/components/motion/GameReel.tsx). Only the strip moves, by transform. */
+.reel {
+  --reel-h: 36px;
+  position: relative; display: inline-block; max-width: 100%;
+  border: 1px solid var(--line2); border-radius: 999px; background: var(--surface2);
+  font-size: 18px; color: var(--text);
+  transition: border-color 0.3s ease;
+}
+.reel.is-landed { border-color: var(--brand); }
+.reel-in {
+  display: block; height: var(--reel-h); padding: 0 20px; overflow: hidden;
+  -webkit-mask-image: linear-gradient(transparent, #000 28%, #000 72%, transparent);
+  mask-image: linear-gradient(transparent, #000 28%, #000 72%, transparent);
+}
+/* Every name, unseen: they give the pill its width. */
+.reel-size { display: block; height: 0; overflow: hidden; visibility: hidden; white-space: nowrap; }
+.reel-strip { display: block; transform: translateY(calc(var(--reel-n) * -1 * var(--reel-h))); }
+.is-wait .reel-strip { transform: none; }
+.is-roll .reel-strip { animation: reelRoll var(--reel-ms) both; will-change: transform; }
+.reel-name { display: block; height: var(--reel-h); line-height: var(--reel-h); text-align: center; white-space: nowrap; }
+/* A moment on the first name, then quick, then slower and slower, a hair past the last name and back. */
+@keyframes reelRoll {
+  0%, 10% { transform: none; animation-timing-function: cubic-bezier(0.3, 0.4, 0.6, 1); }
+  88% { transform: translateY(calc(var(--reel-n) * -1 * var(--reel-h) - 3px)); animation-timing-function: ease-in-out; }
+  100% { transform: translateY(calc(var(--reel-n) * -1 * var(--reel-h))); }
+}
+
+@media (max-width: 360px) {
+  .reel { font-size: 16px; }
+  .reel-in { padding-inline: 14px; }
+}
+
+/* What comes with the landed name: its level above it and, before a round, its line under it, in room kept for them. */
+.sb-next-lvl, .sb-next-line { display: grid; transition: opacity 0.2s ease; }
+.sb-next-lvl.is-off, .sb-next-line.is-off { opacity: 0; visibility: hidden; }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
+import { glideLeft, layoutTop, restingY, resultMust } from "../../utils/bringIntoView";
 
 // Bringing online play into view (MP-17): the stage when a new screen of a match begins (the round's own board is
 // GameFrame's, src/utils/bringIntoView.ts), and the Multiplayer card when the code entry opens in it. The screens swap
@@ -10,8 +11,6 @@ const NAV_H = 64;
 const DESKTOP_QUERY = "(min-width: 1200px)";
 /** Space left around what is brought into view, when there is that much to spare. */
 const ROOM = 10;
-/** Space above a stage that doesn't fit: its border and the title's gap stay visible. */
-const STAGE_GAP = 16;
 /** The swap (0.34 s out, then in) and the height glide (0.3 s) are over well within this. */
 const SETTLE_MS = 1200;
 /** Never steer longer than this, even if the page is still moving. */
@@ -25,19 +24,6 @@ const scrolls = (e: Event) => e.type === "wheel" || e.type === "touchmove";
 
 const isDesktop = () => window.matchMedia(DESKTOP_QUERY).matches;
 
-/** Layout position on the page (offsetTop chain, as sectionTop does): a box that is still sliding or
- *  scaling in reports where it will end up. */
-function layoutTop(el: HTMLElement): number {
-  let top = 0;
-  for (let node: HTMLElement | null = el; node; node = node.offsetParent as HTMLElement | null) top += node.offsetTop;
-  return top;
-}
-
-/** How far an AutoHeight box still has to glide: its content already has the final height. */
-function glideLeft(box: Element | null | undefined): number {
-  const inner = box?.firstElementChild;
-  return box instanceof HTMLElement && inner instanceof HTMLElement ? inner.offsetHeight - box.offsetHeight : 0;
-}
 /** The stage's shell, plus the match screen inside it (.om-body), which the shell follows. */
 const stageGlideLeft = (root: Element | null | undefined) =>
   glideLeft(root?.querySelector(".stage-inner")?.parentElement?.parentElement) + glideLeft(root?.querySelector(".om-body"));
@@ -56,24 +42,8 @@ function withFocusedField(box: HTMLElement, y: number): number {
   return Math.min(Math.max(y, top + field.offsetHeight + ROOM - viewHeight()), top - NAV_H - ROOM);
 }
 
-/** The scroll position with the stage's title just under the nav. */
-function titleAtTop(root: Element | null, room = ROOM): number {
-  const title = root?.querySelector<HTMLElement>(".stage-title");
-  return title ? layoutTop(title) - NAV_H - room : 0;
-}
-
-/** Where the page should be for the stage, seen from scroll position `from` (`from` itself = leave it). */
-function stageTarget(shell: HTMLElement, from: number): number {
-  const column = shell.closest(".stage-col");
-  const top = layoutTop(shell);
-  const bottom = top + shell.offsetHeight + stageGlideLeft(column);
-  const view = viewHeight();
-  if (top >= from + NAV_H - 1 && (isDesktop() || bottom <= from + view + 1)) return from;
-  const start = titleAtTop(column, 0);
-  const spare = view - (bottom - start);
-  const y = spare >= 0 ? start - Math.min(ROOM, spare / 2) : top - NAV_H - STAGE_GAP;
-  return withFocusedField(shell, y);
-}
+/** Where the page should be for the stage: where every game's card rests (Rule 4.9), so the screens of a match share one place. */
+const stageTarget = (shell: HTMLElement) => withFocusedField(shell, restingY(shell, resultMust(shell)));
 
 /** Where the page should be for the Multiplayer card. `keepEnd`: a card that doesn't fit shows its end (the actions), not its top. */
 function cardTarget(card: HTMLElement, glide: Element | null, from: number, keepEnd: boolean): number {
@@ -161,14 +131,14 @@ function steer(target: (from: number) => number, onEnd?: () => void): () => void
 
 /**
  * Brings the online stage into view whenever `stage` changes to a new screen (null = none), first mount included.
- * `omRef` is the `.om` box. `board`: this screen is the round itself, which `GameFrame` brings into view (Rule 4.9:
- * the answer row before the board's top), so the page is left alone here.
+ * `omRef` is the `.om` box. `board`: this screen is the round itself, which `GameFrame` brings into view by the same
+ * rule once its board is in, so the page is left alone here.
  */
 export function useStageInView(omRef: RefObject<HTMLElement | null>, stage: string | null, board: boolean) {
   useEffect(() => {
     const shell = omRef.current?.closest<HTMLElement>(".stage-shell");
     if (!stage || board || !shell) return;
-    return steer((from) => stageTarget(shell, from));
+    return steer(() => stageTarget(shell));
   }, [omRef, stage, board]);
 }
 

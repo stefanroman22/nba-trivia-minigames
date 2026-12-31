@@ -152,7 +152,7 @@ export default function AutocompleteInput({
   const letGo = locked || boardFirst;
   useEffect(() => { if (letGo && isCoarse()) inputRef.current?.blur(); }, [letGo]);
 
-  // The keyboard moves the answer row, never the page.
+  // The keyboard moves the answer row, and the page only where that row would cover the board.
   useEffect(() => (inputRef.current ? liftAboveKeyboard(inputRef.current) : undefined), []);
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
