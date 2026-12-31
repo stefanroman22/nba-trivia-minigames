@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-31T11:32:54.140Z",
+  "updatedAt": "2026-12-31T11:32:57.664Z",
   "divisions": {
     "checks": [
       {
@@ -2173,6 +2173,101 @@
       }
     ],
     "testers": [
+      {
+        "id": "testers-20261231T1105Z",
+        "division": "testers",
+        "name": "smoke-daily",
+        "startedAt": "2026-12-31T11:05:17.067Z",
+        "finishedAt": "2026-12-31T11:32:57.186Z",
+        "status": "ok",
+        "summary": "The daily smoke test found 15 failing checks: 15 already have a ticket.",
+        "counts": {
+          "failing": 15,
+          "filed": 0,
+          "known": 15,
+          "passingAgain": 0
+        },
+        "items": [
+          {
+            "title": "LC-PAGES-01",
+            "result": "failed",
+            "ref": "t-20261229-check-bug-lc-pages-01-lc-live-01-page"
+          },
+          {
+            "title": "AC-LOGIN-01",
+            "result": "failed",
+            "ref": "t-20261226-check-bug-gm-starting-five-perfect-gm"
+          },
+          {
+            "title": "AC-PROFILE-01",
+            "result": "failed",
+            "ref": "t-20261226-check-bug-gm-starting-five-perfect-gm"
+          },
+          {
+            "title": "GM-career-path-perfect",
+            "result": "failed",
+            "ref": "t-20261226-check-bug-gm-starting-five-perfect-gm"
+          },
+          {
+            "title": "GM-contexto-perfect",
+            "result": "failed",
+            "ref": "t-20261226-check-bug-gm-starting-five-perfect-gm"
+          },
+          {
+            "title": "GM-fan-favorites-perfect",
+            "result": "failed",
+            "ref": "t-20261226-check-bug-gm-starting-five-perfect-gm"
+          },
+          {
+            "title": "GM-guess-mvps-perfect",
+            "result": "failed",
+            "ref": "t-20261226-check-bug-gm-starting-five-perfect-gm"
+          },
+          {
+            "title": "GM-name-logo-perfect",
+            "result": "failed",
+            "ref": "t-20261226-check-bug-gm-starting-five-perfect-gm"
+          },
+          {
+            "title": "GM-series-winner-perfect",
+            "result": "failed",
+            "ref": "t-20261226-check-bug-gm-starting-five-perfect-gm"
+          },
+          {
+            "title": "GM-starting-five-perfect",
+            "result": "failed",
+            "ref": "t-20261226-check-bug-gm-starting-five-perfect-gm"
+          },
+          {
+            "title": "GM-tictactoe-perfect",
+            "result": "failed",
+            "ref": "t-20261226-check-bug-gm-starting-five-perfect-gm"
+          },
+          {
+            "title": "GM-who-are-ya-perfect",
+            "result": "failed",
+            "ref": "t-20261226-check-bug-gm-starting-five-perfect-gm"
+          },
+          {
+            "title": "GM-who-would-win-perfect",
+            "result": "failed",
+            "ref": "t-20261226-check-bug-gm-starting-five-perfect-gm"
+          },
+          {
+            "title": "GM-wordle-perfect",
+            "result": "failed",
+            "ref": "t-20261226-check-bug-gm-starting-five-perfect-gm"
+          },
+          {
+            "title": "MP-RESULT-01",
+            "result": "failed",
+            "ref": "t-20261229-check-bug-mp-result-01-results-spec"
+          }
+        ],
+        "needsOwner": 0,
+        "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/52953054721",
+        "notes": []
+      },
       {
         "id": "testers-20261230T1051Z",
         "division": "testers",
