@@ -30,7 +30,7 @@
     {"name": "Guess the Award Winner", "parts": ["game:guess-mvps"], "checks": ["GM-<game>-<scenario>"], "tests": ["scripts/ui-check/games/guess-mvps.mjs"]},
     {"name": "Starting Five", "parts": ["game:starting-five"], "checks": ["GM-<game>-<scenario>"], "tests": ["scripts/ui-check/games/starting-five.mjs"]},
     {"name": "Wordle", "parts": ["game:wordle", "api:/trivia/wordle/", "api:/trivia/wordle/daily-status/", "api:/trivia/wordle/daily-play/", "api:/trivia/wordle/clue/"], "files": ["src/utils/repeatGuess.ts"], "checks": ["GM-<game>-<scenario>", "GM-wordle-share", "GM-streak-*", "GM-KEYS-01", "LC-GAMEDATA-04"], "tests": ["scripts/ui-check/games/wordle.mjs", "backend/trivia/tests/test_wordle_words.py"]},
-    {"name": "Fan Favorites", "parts": ["game:fan-favorites"], "checks": ["GM-<game>-<scenario>"], "tests": ["scripts/ui-check/games/fan-favorites.mjs"]},
+    {"name": "Fan Favorites", "parts": ["game:fan-favorites"], "checks": ["GM-<game>-<scenario>", "GM-ALSO-01"], "tests": ["scripts/ui-check/games/fan-favorites.mjs"]},
     {"name": "Career Path", "parts": ["game:career-path"], "checks": ["GM-<game>-<scenario>"], "tests": ["scripts/ui-check/games/career-path.mjs"]},
     {"name": "Who Are Ya", "parts": ["game:who-are-ya"], "files": ["src/utils/whoAreYa.ts"], "checks": ["GM-<game>-<scenario>"], "tests": ["scripts/ui-check/games/who-are-ya.mjs", "scripts/test-who-are-ya.mjs"]},
     {"name": "LeContexto", "parts": ["game:contexto", "api:/trivia/contexto/daily-status/", "api:/trivia/contexto/daily-play/"], "files": ["src/utils/contextoHint.ts"], "checks": ["GM-<game>-<scenario>", "GM-contexto-share"], "tests": ["scripts/ui-check/games/contexto.mjs", "backend/trivia/tests/test_daily_gate.py", "scripts/test-contexto-hint.mjs"]},
