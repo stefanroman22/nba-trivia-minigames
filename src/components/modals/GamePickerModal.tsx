@@ -31,14 +31,16 @@ export default function GamePickerModal({ solo = false, currentId, seated = 0, o
           const current = g.id === currentId;
           const tooSmall = seated > max;
           const played = solo && daily.card(g.id).locked;
-          const note = current ? "Playing now" : tooSmall ? `${max} players only` : played ? "played today" : friend || !g.maxPoints ? g.tag : `up to ${g.maxPoints.toLocaleString("en-US")} pts`;
+          // Play again keeps the level, so the game being played stays pickable where it has levels: its level is asked again.
+          const relevel = current && !solo && !friend && Boolean(g.difficulties);
+          const note = relevel ? "Change level" : current ? "Playing now" : tooSmall ? `${max} players only` : played ? "played today" : friend || !g.maxPoints ? g.tag : `up to ${g.maxPoints.toLocaleString("en-US")} pts`;
           return (
             <button
               key={g.id}
               type="button"
               className={`gp-item${current ? " is-current" : ""}`}
               aria-current={current ? "true" : undefined}
-              disabled={current || tooSmall || played}
+              disabled={(current && !relevel) || tooSmall || played}
               onClick={() => { onClose(); onPick(g); }}
             >
               <span className="gp-thumb" style={{ backgroundImage: g.backgroundImage }} aria-hidden="true" />

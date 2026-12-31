@@ -1155,8 +1155,10 @@ function registerAccept(room, byUid) {
   // A random game is drawn now, so neither player knows it before the other has said yes.
   // Its level is random too, so nobody picks one.
   if (random) room.level = randomLevel();
+  // Play again is the same game on the same level, at once (owner, 2026-12-30: the same settings again). Only a
+  // changed game opens the level choice.
   restartRound(room, random ? gameFor(...peopleIn(room)) : prop.game, prop.type,
-    { pickBy: !random && players.get(prop.fromUid)?.caps ? prop.fromUid : null });
+    { pickBy: prop.type === "switch" && players.get(prop.fromUid)?.caps ? prop.fromUid : null });
 }
 
 /** A friend lobby that never fills evaporates, freeing its code for reuse. */
