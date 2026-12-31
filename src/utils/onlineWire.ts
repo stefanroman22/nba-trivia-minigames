@@ -2,7 +2,7 @@
 // src/context/MultiplayerContext.tsx is its only caller. No imports: scripts/test-online-wire.mjs loads it in node.
 
 /** How long the players' cards show before a round. */
-export const VS_INTRO_MS = 2900;
+export const VS_INTRO_MS = 3200;
 /** Of those, how long they show alone when the match is new: then their game comes in under them (Stefan, 2026-12-30).
  *  About a second after the cards, which first wait for the search screen to leave. */
 export const PLAYERS_FIRST_MS = 1300;
