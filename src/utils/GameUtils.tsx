@@ -701,8 +701,7 @@ export const games: Game[] = [
     description: "A new game is currently in development.",
     intro: "Something new is in the works.",
     rules: [
-      { n: "1", t: "New games drop regularly." },
-      { n: "2", t: "Log in to be notified first." },
+      { n: "1", t: "Log in to be notified first." },
     ],
     instruction: `
       <div class="text-center italic">

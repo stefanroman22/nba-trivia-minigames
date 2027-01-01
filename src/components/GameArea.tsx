@@ -1003,7 +1003,7 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, defa
 
   const stagePill = series && stage !== "standings"
     ? `GAME ${Math.min(series.plan.length, series.results.length + (endedInPlace || showResult ? 0 : 1))} OF ${series.plan.length}`
-    : shown?.tag;
+    : undefined;
 
   // .game-layout is the grid from 820px up (.game-grid is display: contents there), so the How to play
   // row (children) sits in the stage's own column.
@@ -1070,7 +1070,7 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, defa
       <section className="stage-col" ref={stageColRef}>
         <div className="stage-title">
           {embedded
-            ? <h2 className="font-display stage-name">{game?.name}</h2>
+            ? <><h2 className="font-display stage-name">{game?.name}</h2><Button size="sm" variant="secondary" href="/all-games">See all games</Button></>
             : <StageHeading name={shown?.name} pill={stagePill} onInfo={() => shown && open("instructions", { game: shown, onPlay: stage === "idle" && !dailyLocked && !dailyPending ? handleStart : undefined })} />}
         </div>
 

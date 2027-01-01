@@ -39,9 +39,11 @@ export function followRow(list: HTMLElement, index: number, reduce: boolean): ()
     const top = row.offsetTop;
     const goal = Math.max(Math.min(list.scrollTop, top), top + row.offsetHeight - list.clientHeight);
     const left = goal - list.scrollTop;
-    if (left !== 0) list.scrollTop = reduce || Math.abs(left) < 1 ? goal : goal - left * Math.exp(-(now - last) / 60);
+    const over = now - start >= GLIDE_MS;
+    // scrollTop is whole pixels on some screens: the last small steps would round away, so they go at once.
+    if (left !== 0) list.scrollTop = reduce || over || Math.abs(left) < 3 ? goal : goal - left * Math.exp(-(now - last) / 60);
     last = now;
-    if (now - start < GLIDE_MS) raf = requestAnimationFrame(tick);
+    if (!over) raf = requestAnimationFrame(tick);
   };
   tick();
   return stop;

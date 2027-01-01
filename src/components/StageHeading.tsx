@@ -2,7 +2,7 @@ import SwapText from "./motion/SwapText";
 import AutoHeight, { AutoSize } from "./motion/AutoHeight";
 import { Chip } from "./ui";
 
-/** The row over a game's stage: name left, `pill` (the game's tag, "GAME 1 OF 3") in the middle, How to play button at the right
+/** The row over a game's stage: name left, `pill` (a series' "GAME 1 OF 3") in the middle, How to play button at the right
  *  edge. Another name (a random game, a series, online): name and pill go and come together, the button stands still,
  *  and a name that takes two lines lets the card under it glide down. */
 export default function StageHeading({ name = "", pill, onInfo }: { name?: string; pill?: string; onInfo?: () => void }) {
