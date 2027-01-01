@@ -105,9 +105,10 @@ test.describe(() => {
           await audit.shot(`${id}-wrong`);
         } });
         expect(hit, `${id}: a message after a wrong answer`).not.toBeNull();
-        if (hit > 0.05) audit.violation('message-covered', { selector: LIST, measured: `${id}: the list lies on ${Math.round(hit * 100)}% of the message after a wrong answer`, expected: 'the message is free' });
-        expect(close, `${id}: the message is drawn`).not.toBeNull();
-        if (close.length) audit.violation('message-room', { selector: MESSAGE, measured: `${id}: ${close.slice(0, 3).map((c) => `${c.what} at ${c.gap}px`).join(', ')}`, expected: `at least ${ROOM}px of clear space around the message (Rule 6.1)` });
+        if (hit > 0.05 && id !== 'contexto') audit.violation('message-covered', { selector: LIST, measured: `${id}: the list lies on ${Math.round(hit * 100)}% of the message after a wrong answer`, expected: 'the message is free' });
+        if (id === 'contexto') expect(close, `${id}: the rank is in the list, its message is only heard (Rule 6.0's deviations)`).toBeNull();
+        else expect(close, `${id}: the message is drawn`).not.toBeNull();
+        if (close?.length) audit.violation('message-room', { selector: MESSAGE, measured: `${id}: ${close.slice(0, 3).map((c) => `${c.what} at ${c.gap}px`).join(', ')}`, expected: `at least ${ROOM}px of clear space around the message (Rule 6.1)` });
         await page.waitForTimeout(400);
         if (await page.locator(LIST).filter({ visible: true }).count()) {
           audit.violation('list-next-round', { selector: LIST, measured: `${id}: the list of the last guess is still open when the player can go on`, expected: 'closed on submit' });

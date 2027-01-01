@@ -48,7 +48,7 @@ function watchRow(name) {
     if (row) {
       const a = list.getBoundingClientRect(), b = row.getBoundingClientRect(), t = Math.round(performance.now() - start);
       if (w.tops.length < 12) w.tops.push([t, Math.round(list.scrollTop), Math.round(b.top - a.top), Math.round(b.height), Math.round(a.height)]);
-      if (b.height > 20 && b.top >= a.top - 3 && b.bottom <= a.bottom + 3) { w.ms = t; return; }
+      if (b.height >= (parseFloat(getComputedStyle(list).getPropertyValue('--list-row')) || 44) - 1 && b.top >= a.top - 3 && b.bottom <= a.bottom + 3) { w.ms = t; return; }
     }
     w.raf = requestAnimationFrame(look);
   };
@@ -60,6 +60,7 @@ function watchRow(name) {
  * wherever its rank puts it, is whole in the list with its rank in the rank's colour (it stays there 1.5 s, hooks/useGlideList.ts followRow).
  */
 async function checkList(page, ctx, guess, rank) {
+  if (!ctx.audit) return; // played by a check of something else
   const st = ctx.state, bad = (measured, expected) => ctx.audit.violation('guess-list', { selector: '.cx-list', measured: `${measured} after guess ${st.guesses}`, expected });
   const inView = await page.waitForFunction(() => window.__cxSeen.ms !== null, null, { timeout: 1500, polling: 100 }).then(() => true, () => false);
   if (!inView) bad(`"${guess}" was never whole in the list (${await page.evaluate(() => JSON.stringify(window.__cxSeen))})`, 'the newest guess in sight');
@@ -80,6 +81,7 @@ async function checkList(page, ctx, guess, rank) {
   if (was && now.h - was.h > now.step + 1) bad(`the list grew ${now.h - was.h}px`, `one row (${Math.round(now.step)}px) at most`);
   if (was?.full && now.h !== was.h) bad(`the full list went from ${was.h} to ${now.h}px`, 'a full list keeps its height and scrolls inside');
   if (st.guesses > 7 && !now.full) bad(`${st.guesses} rows and nothing to scroll`, 'at most 7 rows at once, the rest scrolls inside');
+  if (now.full && !was?.full) await ctx.audit.inView('with a full guess list', [{ selector: '.playing-wrap .gf-inputrow input', what: 'the answer field' }, { selector: '.playing-wrap .gf-inputrow button', what: 'the submit button' }], { typing: true });
 }
 
 export default {
@@ -171,6 +173,8 @@ export default {
 
   /** Give up: the popup names the secret in the bad colour, then the end sequence runs. */
   async giveUp(page, ctx) {
+    const top = await page.waitForFunction(() => document.querySelector('.playing-wrap .cx-list').scrollTop < 1, null, { timeout: 3000 }).then(() => true, () => false);
+    if (!top && ctx.audit) ctx.audit.violation('guess-list', { selector: '.cx-list', measured: 'still scrolled down 3 s after the last guess', expected: 'back at its top, the best guesses' });
     await pressGiveUp(page, ctx, ctx.state.q.secret.full_name);
   },
 

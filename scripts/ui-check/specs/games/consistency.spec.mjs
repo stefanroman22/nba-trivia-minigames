@@ -19,6 +19,23 @@ const WIDTHS = ['phone-390', 'desktop-1366'];
 const HEARD = new Set(['contexto']);
 const dropMessage = (parts) => { for (const k of Object.keys(parts)) if (k.startsWith('wrong: message')) delete parts[k]; };
 
+/** The row over the stage: the name left, the pill in the middle without a dot, How to play at the right edge. → what is wrong */
+const titleRow = (wide) => {
+  const row = document.querySelector('.stage-title').getBoundingClientRect(), at = (q) => document.querySelector(`.stage-title ${q}`)?.getBoundingClientRect();
+  const name = at('h1'), pill = at('.chip'), info = at('.info-btn'), bad = [];
+  if (!name || !pill || !info) return ['the name, the pill or the How to play button is missing'];
+  if (Math.abs(name.left - row.left) > 1) bad.push(`the name starts ${Math.round(name.left - row.left)}px from the left`);
+  if (Math.abs(row.right - info.right) > 1) bad.push(`How to play stands ${Math.round(row.right - info.right)}px from the right edge`);
+  const off = Math.round((pill.left + pill.right - row.left - row.right) / 2);
+  const text = document.createRange();
+  text.selectNodeContents(document.querySelector('.stage-title h1'));
+  const after = pill.left - text.getBoundingClientRect().right; // a name longer than half the row pushes it along
+  if (Math.abs(off) > (wide ? 2 : 24) && !(wide && off > 0 && after <= 10)) bad.push(`the pill stands ${off}px from the middle`);
+  if (pill.left < name.left + 8 || pill.right > info.left) bad.push('the pill lies on the name or the button');
+  if (document.querySelector('.stage-title .chip .dot')) bad.push('the pill has a dot');
+  return bad;
+};
+
 test.describe(() => {
   test.skip(({ vpId }) => !WIDTHS.includes(vpId), 'one phone and one computer size: the parts scale the same way in between');
   test('[GM-SAME-01] the same part is the same in every game: title, status row, answer field, submit, message, end', async ({ browser, audit, vp, userAgent, baseURL }) => {
@@ -40,6 +57,8 @@ test.describe(() => {
           await page.evaluate(() => document.fonts.ready);
           await page.waitForFunction(() => /\S/.test((document.querySelector('.stage-col .idle button.btn-primary') || {}).innerText || ''), null, { timeout: 8000 }).catch(() => {}); // a daily game first asks whether today's is played
           await measure('idle');
+          const title = await page.evaluate(titleRow, vp.id === 'desktop-1366');
+          if (title.length) audit.violation('title-row', { selector: '.stage-title', measured: `${g.id}: ${title.join(', ')}`, expected: 'name left, pill in the middle (at most 24px off on a phone, right after a name longer than half the row on a computer), How to play right' });
           await startGame(page);
           if (adapter.ready) await adapter.ready(page);
           await measure('playing');
