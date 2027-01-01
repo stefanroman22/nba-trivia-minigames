@@ -35,7 +35,7 @@ on:
 
 permissions:
   contents: read
-  actions: read # the verdict of an earlier run
+  actions: read # the verdict of an earlier run, the saved game data
 
 concurrency:
   group: checks-parallel-${{ github.workflow }}-${{ github.ref }} # called: its caller's name, so a run by hand never cancels a release
@@ -91,6 +91,9 @@ jobs:
           ref: ${{ inputs.sha || github.sha }}
           persist-credentials: false
       - uses: ./.github/actions/check-machine
+      - uses: ./.github/actions/game-data # before the build: the site is built to read this copy
+        with:
+          save: "true"
       - name: Build the site, then reach the backend
         run: node scripts/check-parallel/run.mjs lane reach --home "$RUNNER_TEMP/lane"
       # The lanes use the same ports, so this build is theirs too (its stamp says so): the site is built once.
@@ -128,6 +131,7 @@ jobs:
           ref: ${{ inputs.sha || github.sha }}
           persist-credentials: false
       - uses: ./.github/actions/check-machine
+      - uses: ./.github/actions/game-data
       - uses: actions/download-artifact@v4
         with:
           name: site
