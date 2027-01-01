@@ -158,12 +158,12 @@ export function clearBoardOf(row: HTMLElement): (() => void) | null {
 
 /** Where a game takes its answer: the row with the field, or Wordle's own keys. */
 const ANSWER_ROW = ".gf-inputrow, .wk";
-/** `y`, moved down just enough that the message showing under the game is on screen. */
+/** `y`, moved down just enough that the message under the game is on screen, or its place when the list shows it (IN_LIST). */
 function withMessage(inGame: Element, y: number): number {
   const game = inGame.closest(".playing-wrap, .om-stage--play");
   const rail = game?.querySelector<HTMLElement>(".feedback-rail");
   const line = rail?.firstElementChild;
-  if (!rail || !(line instanceof HTMLElement) || !line.querySelector(".gf-feedback")) return y;
+  if (!rail || !(line instanceof HTMLElement) || !line.querySelector(".gf-feedback, .gf-feedback-heard.is-followed")) return y;
   return Math.max(y, layoutBottom(rail) + TIGHT - window.innerHeight);
 }
 

@@ -132,7 +132,7 @@ the only one.
 
 ```
 section.stage-col
-├── div.stage-title          h1 game name · info button · tag chip
+├── div.stage-title          h1 name left · pill (tag, GAME 1 OF 3; no dot) in the middle · info button right (`StageHeading`)
 └── div.stage-shell          border, radius 16px, overflow visible (dropdowns escape)
       ├── div.stage-dots     decorative
       └── AutoHeight         the shell's height glides to its content (Rule 3.2)
@@ -568,7 +568,7 @@ Every message comes from `FEEDBACK` in `src/constants/messages.ts`; a game never
 | Right | `correct(points)` → `Correct! +60`; Fan Favorites `fansSaid(count)` → `+34 fans said it!` (a find names its fans, not points); a right answer left off its board (8 at most) shows `Right, but not a top answer` in `var(--muted)` and costs no heart | `ON_BOARD`: not drawn, screen readers only |
 | Answer revealed | `was(name)` → `It was X`; `wasThe(team)` → `It was the X` | `var(--bad)` |
 | Wrong, answer still hidden | `notInLineup`, `notOnBoard`, `notHim`, `notAFit` ("Not …") | `var(--bad)` |
-| Hint asked for (LeContexto) | `hint(name, rank)` → `Hint: X #25` | `var(--brand)` |
+| Hint asked for (LeContexto) | `hint(name, rank)` → `Hint: X #25` | `IN_LIST`: not drawn, screen readers only; the new row shows it |
 | No-op | `alreadyTried` (a wrong answer again), `alreadyFound` (a right one again), `notFound` (nobody we know) | `var(--muted)` |
 
 **A right answer has no message on screen (owner, 2026-12-31).** The answer shows on the board (or, in Guess the Award
@@ -917,7 +917,7 @@ Deliberate and reviewed — do not "fix" these. A game may break a rule only wit
 | Heatmap, Contexto, TicTacToe, Who Are Ya, Connections, Wordle, Starting Five, Fan Favorites | no progress bar | 5.0 | no linear progression, or the board, rows or lives already are the progress | ≤ 2026-10 |
 | Connections, Heatmap, Contexto, Wordle, Who Are Ya, Career Path, TicTacToe, Bingo, SuperDraft, Imposter | no `ROUND n/total` label | 0 | these games have no rounds | ≤ 2026-10 |
 | SuperDraft | correct copy is not `Correct! +N` | 6.0 | no per-answer points exist, so `+N` would be false | ≤ 2026-10 |
-| Contexto | a miss shows its rank (`#214`) in a rank colour instead of a "Not …" message | 6.0 | the rank is the clue the game is played on | 2026-12-25 |
+| Contexto | a miss has no message on screen: its row in the list shows the rank, screen readers hear it (`IN_LIST`), and Give up stays where it is | 6.0 | the rank is the clue the game is played on, and it stands in the list already (owner, 2027-01-01) | 2027-01-01 |
 | Bingo | keeps `Dabbed!` | 6.0 | scoring is terminal-only; there is no per-dab constant | ≤ 2026-10 |
 | Who Would Win | no per-matchup popup; points (more with the crowd than against, 0 for Skip) show in the Score slot and the split bar | 6.1 | there is no right answer to flash; the crowd split is the feedback | 2026-10 |
 | Who Would Win | taller than a short phone; the page scrolls, the board never scrolls inside | 1.1 | two cards with their split cannot be squeezed further (Rule 1.2) | 2026-12-25 |
