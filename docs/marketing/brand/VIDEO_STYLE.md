@@ -63,3 +63,12 @@ A cloud session without his PC asks to connect it, or installs the public guide 
 - No player photos and no club logos, not even altered ones: names and our own team badges only.
 - No survey numbers from Fan Favorites as if they were a real poll.
 - Only claims that are true on the live site that day.
+
+## Quiz questions in a video (owner, 2027-01-01)
+- The headline says what to do: "Name the player", and under it for which team. The viewer never has to guess that.
+- A hint goes into the headline, and the clock leaves enough time to think after it (about 9 seconds).
+- A clock runs from the start of a question. When parts appear one by one, it starts only after all of them are shown.
+- The game details always show the date, and that it is the Finals when it is, with the game number for a lineup.
+- A career path shows the years at every team.
+- After the last question: a screen with "Challenge a friend now", never an empty one. From there to the end music only, no voice
+  and no effects.
