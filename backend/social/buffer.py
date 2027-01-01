@@ -16,11 +16,12 @@ UPLOAD_WAIT = 20  # seconds Buffer may take to fetch a video before it answers "
 SERVICES = {"tiktok": "tiktok", "instagram": "instagram", "youtube": "shorts", "facebook": "facebook",
             "twitter": "x", "linkedin": "linkedin"}
 # Buffer's free plan does not put these online by itself (YouTube: refused on 2027-01-01, Buffer calls it temporary).
-# They are posted by hand, and what Buffer holds of them is left alone. Take one out when Buffer posts it again.
+# They are posted by hand, and a draft Buffer holds of them is left alone. Buffer still counts their numbers once they
+# are online. Take one out when Buffer posts it again.
 BY_HAND = {"shorts"}
 YOUTUBE_SPORTS = "17"
 UNSURE = ("UnexpectedError", "RestProxyError")  # something broke on Buffer's side, maybe after it was done
-CHANNELS_KEY = "social:buffer:channels:2"
+CHANNELS_KEY = "social:buffer:channels:3"
 
 
 class BufferError(Exception):
@@ -86,6 +87,11 @@ def _graphql(query, variables=None, partial=False):
 # ---------------------------------------------------------------------------
 def channels(fresh=False):
     """{platform: {"id", "org", "name", "ok"}} of the accounts Buffer can post to; one per platform."""
+    return {p: c for p, c in accounts(fresh).items() if p not in BY_HAND}
+
+
+def accounts(fresh=False):
+    """The same for every account connected in Buffer, also those it only reads."""
     if not ready():
         return {}
     known = None if fresh else cache.get(CHANNELS_KEY)
@@ -99,7 +105,7 @@ def channels(fresh=False):
         for c in rows:
             platform = SERVICES.get(c["service"])
             ok = not (c["isDisconnected"] or c["isLocked"])
-            if platform and platform not in BY_HAND and (platform not in found or (ok and not found[platform]["ok"])):
+            if platform and (platform not in found or (ok and not found[platform]["ok"])):
                 found[platform] = {"id": c["id"], "org": org["id"], "name": c["name"], "ok": ok}
     cache.set(CHANNELS_KEY, found, 60 * 60)
     return found

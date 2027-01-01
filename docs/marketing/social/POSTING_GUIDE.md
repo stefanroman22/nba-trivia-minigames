@@ -11,8 +11,8 @@ Review it every three months, or when a platform changes a rule.
 | Use it for | Reach | Reach and saves | Reach | The founder's story, not players |
 | Main post | Video | Reel, then carousel | Video | Text with an image, or a document |
 | Video length to start | 15 to 30 s | 20 to 45 s | 15 to 35 s | 30 to 60 s, only as proof |
-| Posts a week | 3 to 5 | 3 to 5 | 2 to 4 | 2 to 3 |
-| First times to test (New York) | Tue to Thu 16:00, Sat 17:00 | Tue to Thu 12:00 and 18:00 | Fri 16:00 and 18:00 | Tue to Thu 11:00 and 16:00 |
+| Posts a week | 3 | 3, the same videos | 3, the same videos | 2 to 3 |
+| When (New York) | Tue, Thu, Sat 12:00 | the same | the same | Tue to Thu 11:00 and 16:00 |
 | Hashtags | 3 to 5, the maximum is 5 | up to 5, the maximum is 5 | 0 to 2 | 0 to 3 |
 | Post text (`POST_TEXT.md`) | up to 40 characters | 50 to 100 characters | title of 21 to 40 characters | 300 to 600 characters with a video or image |
 | Link | profile, if the app allows it | profile | profile | plain address in the text, own image |
@@ -32,8 +32,10 @@ Social says to avoid weekends and favours Tuesday to Thursday afternoon. For Ins
 are Buffer's Wednesday hours. For Shorts, Buffer finds Friday 16:00 and 18:00. For Facebook, Buffer (14 million posts) finds 08:00 to 10:00 best,
 Sprout Social 12:00 to 20:00. For X, Buffer (8.7 million) finds 09:00 to 11:00, Sprout 12:00 to 18:00. Reddit's comes from 6,600 top posts in 22
 communities, none of them about sport.
-So the times above are starting points. Post in two fixed slots, compare after about 10 posts in each, and keep the better one. The video
-itself matters more than the hour.
+Against the same account's other videos, the hour changes little: in 32,657 TikTok videos every block of 3 hours was within 4% of normal
+([SocialFetch](https://www.socialfetch.dev/blog/best-time-to-post-on-tiktok), no accounts under 1,000 followers), and YouTube says the time is not known to
+matter in the long run. So we do not test the hour (2027-01-01). **One slot for all three apps: Tuesday, Thursday and Saturday 12:00 New York, 18:00 in
+Amsterdam.** Everyone in the US is awake, and the owner can upload the Short and answer comments the same evening. (our choice)
 
 ## Every video
 - The question is on screen in the first frame. No logo first. (our choice; TikTok's ad advice says the point within 3 s)
@@ -41,7 +43,7 @@ itself matters more than the hour.
 - One idea a screen, lines of 3 to 6 words. Headline 80 to 120 px, other text 55 to 70 px, never under 40 px. (our choice)
 - Contrast at least 4.5 to 1, 3 to 1 for large text. (rule, WCAG)
 - It must make sense without sound. Do not quote "85% watch without sound": that is a Facebook number from 2016.
-- 1080 by 1920, MP4 H.264, 30 frames a second.
+- 1080 by 1920, MP4 H.264, 30 or 60 frames a second.
 - One request at the end: "comment your answer" for reach, or the address for visits. Never both.
 
 ### What the apps cover
@@ -78,8 +80,15 @@ A separate agent looks at every frame and caption, lists each claim, demo questi
 the code. A wrong or doubtful claim is corrected before the owner sees the final version.
 
 ## How we learn
-- Change one thing at a time: the opening, the length or the time. Judge after 8 to 10 posts for each variant and compare medians.
-- Watch, in this order: how many swipe away in the first 3 seconds, how much is watched, sends and shares, comments, visits to the site.
+- One test at a time, never the hour. Every test post is marked A or B in the admin panel (Social, open the post). 10 posts of each, decided
+  by the middle number of views at day 7, per app. 2 times as many or more: "probably". 1.5 to 2 times: "leaning". Less: no difference
+  seen. Even with no real difference, a gap of 2 times shows up 1 time in 7.
+- **Running from January 2027: A, one question in about 20 seconds, against B, three questions in about 40 seconds.** Same look, same slot, by turns.
+- Each app shows its own first number: Instagram who left in the first 3 seconds, YouTube who stayed to watch and how much was viewed, TikTok
+  how many watched in full. Only the apps show these. The owner types them in the panel about a week after a post.
+- The panel saves the other numbers every day and holds each post against the middle one of the ten before it. Under 5 posts there is no normal.
+- Every Friday evening a team of agents goes over all posts and reports to the owner (2027-01-01): better, worse or too early to say, and at most three
+  changes. What the owner accepts is written here. What the owner refuses does not come back without new numbers.
 - Normal at the start: a few hundred views. The median TikTok in Buffer's study gets about 500; a new channel's first Short about 1,400.
 - Answer every comment, also a day later.
 

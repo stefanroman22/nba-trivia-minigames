@@ -108,6 +108,7 @@
 .so-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .so-card-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 13px; line-height: 1.4; }
 .so-card-name { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.so-version { display: inline-block; min-width: 18px; margin-left: 8px; padding: 0 4px; border: 1px solid var(--line2); border-radius: 6px; color: var(--muted); font-size: 11px; font-weight: 700; line-height: 16px; text-align: center; vertical-align: 1.5px; }
 .so-card-meta { color: var(--muted); }
 .so-card-line { display: flex; gap: 6px; overflow-wrap: anywhere; }
 .so-card-line .so-mark { margin-top: 1.5px; }
@@ -255,13 +256,19 @@ textarea.so-text { min-height: 96px; field-sizing: content; }
 .so-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .so-open { text-decoration: none; }
 .so-quiets { display: flex; gap: 4px 20px; flex-wrap: wrap; }
-.so-foot { padding-top: 12px; border-top: 1px solid var(--line); }
+.so-test-pick { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; }
+/* A rare choice: grey, so it never looks like the next thing to do. */
+.so-test-pick .so-views { --seg-thumb-bg: var(--line2); padding: 3px; }
+.so-test-pick .so-view { height: 32px; padding: 0 12px; }
+.so-test-pick .so-view.is-active { color: var(--text); }
+.so-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 20px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--line); }
 
 /* ---- Windows ---- */
 .so-dialog { display: flex; flex-direction: column; gap: 16px; }
 .so-dialog p { margin: 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .so-dialog-actions { display: flex; gap: 10px; }
 .so-numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.so-numbers > :only-child { grid-column: 1 / -1; }
 .so-dialog-list { display: flex; flex-direction: column; margin: -6px 0; }
 
 /* ---- Post or schedule ---- */
@@ -378,6 +385,7 @@ textarea.so-text { min-height: 96px; field-sizing: content; }
 .so-charts { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 10px; }
 .so-charts.is-one { grid-template-columns: minmax(0, 1fr); }
 .so-table-box { overflow: hidden; }
+.so-table-head { padding: 14px 16px 6px; }
 .so-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .so-table th { padding: 11px 12px; color: var(--muted); font-size: 12px; font-weight: 700; text-align: left; white-space: nowrap; }
 .so-table td { padding: 10px 12px; border-top: 1px solid var(--line); vertical-align: middle; }
@@ -389,6 +397,8 @@ textarea.so-text { min-height: 96px; field-sizing: content; }
 .so-cell-post > svg { display: inline-block; flex: none; margin-right: 12px; color: var(--muted); vertical-align: middle; }
 .so-cell-names { white-space: normal; vertical-align: middle; max-width: calc(100% - 34px); display: inline-flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .so-cell-title { padding: 0; border: none; background: none; color: var(--text); font: inherit; font-weight: 700; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.so-cell-side > span { display: block; }
+.so-cell-says { font-weight: 700; }
 .so-cell-date { color: var(--muted); white-space: nowrap; }
 .so-cell-none { color: var(--muted); text-align: right; }
 .so-link { display: inline-block; padding: 3px 0; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
@@ -413,6 +423,13 @@ textarea.so-text { min-height: 96px; field-sizing: content; }
   .so-table .so-cell-none { grid-column: 1 / 4; text-align: left; }
   .so-table .so-cell-act { grid-column: 1 / -1; }
   .so-table .so-cell-none + .so-cell-act { grid-column: 4 / -1; }
+  .so-table .so-cell-says { grid-column: 4 / -1; align-self: end; }
+  /* A dash on a line of its own says nothing: the numbers above it have the dash. */
+  .so-table .so-cell-says.is-none { display: none; }
+  .so-table.so-test tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .so-test .so-cell-post, .so-test .so-cell-says { grid-column: 1 / -1; }
+  .so-test td.so-cell-says { text-align: left; }
+  .so-cell-side::before { content: attr(data-label); font-weight: 700; }
   .so-table .so-cell-act:empty { display: none; }
 }
 @media (max-width: 640px) {
@@ -441,6 +458,9 @@ textarea.so-text { min-height: 96px; field-sizing: content; }
   .so-table .so-cell-post { grid-column: 1 / 3; }
   .so-table .so-cell-date, .so-table .so-cell-act, .so-table .so-cell-none + .so-cell-act { grid-column: 3; }
   .so-table .so-cell-none { grid-column: 1 / 3; }
+  .so-table .so-cell-says { grid-column: 1 / -1; }
+  .so-table td.so-cell-says { text-align: left; }
+  .so-table-head { padding: 14px 12px 6px; }
 }
 
 /* On a touch screen everything pressed is at least 44 high (UI-28, UI-36). */

@@ -27,6 +27,8 @@ class SocialPost(models.Model):
     source_poster = models.CharField(max_length=500, blank=True)
     # Deleted in the panel while the posting service still lists it: kept out of sight, so it is not read in again.
     hidden = models.BooleanField(default=False)
+    # Which side of the running test this post is on; empty = not part of it.
+    version = models.CharField(max_length=1, blank=True, choices=[("A", "A"), ("B", "B")])
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -59,6 +61,8 @@ class SocialVariant(models.Model):
     # The file at the posting service while it is not part of a post yet, and the media_key it was made from.
     asset_id = models.CharField(max_length=100, blank=True)
     asset_key = models.CharField(max_length=200, blank=True)
+    # Percentages only the app itself shows, typed in once, about a week after posting: {"day": ..., "skip": 31}.
+    by_hand = models.JSONField(default=dict, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

@@ -158,13 +158,16 @@ platform, and statistics computed from daily running totals. The browser uploads
 Supabase bucket with a signed address, and plays it from one that expires. A post goes online in one
 of two ways. "Planned" means that the owner posts it by hand. "Scheduled" means that Buffer has it and posts it at its
 time (`backend/social/buffer.py` talks to Buffer, `scheduling.py` decides), only for accounts connected in Buffer. Buffer's free plan
-does not put YouTube online since January 2027, so that one is posted by hand (`BY_HAND` in `buffer.py`).
+does not put YouTube online since January 2027, so that one is posted by hand (`BY_HAND` in `buffer.py`); Buffer still counts it, and the
+post finds its place by its link or its words (`_posted_by_hand` in `reading.py`).
 The panel hands it over per platform or for several at once, at a time or right away, also a draft made in Buffer. Each
 platform is its own request that goes on when its window is closed (`sendVariant` in `socialApi.ts`).
 `sync/`, called when the tab opens, reads Buffer's list of posts (`social/reading.py`, at most once in 10 minutes, one
-request per 50 posts; the free plan allows 3,000 a month): what went online, its numbers, and posts made in Buffer
+request per 50 posts; the free plan allows 3,000 a month), and so does `/api/cron/social/` once a day on Vercel's schedule
+(`backend/vercel.json`), because Buffer only goes back 31 days: what went online, its numbers, and posts made in Buffer
 itself. Those become posts here too, grouped by their file, which plays from Buffer's own public address. A count a
-platform does not give is stored as missing and shown as a dash, never as 0.
+platform does not give is stored as missing and shown as a dash, never as 0. `social/compare.py` holds each post against the middle
+of our posts before it at the same age, and reads the running A/B test.
 
 ### Player identity (built for millions of accounts)
 - Every account gets a **permanent 6-character public ID** (e.g. `#K7F3QD`) generated from

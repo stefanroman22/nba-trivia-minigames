@@ -7,12 +7,14 @@ from django.conf.urls.static import static
 
 from backend.health import health_view
 from backend.noindex import robots_txt
+from social.api import daily as social_daily
 
 urlpatterns = [
     path('robots.txt', robots_txt, name='robots-txt'),
     path('api/health/', health_view, name='health'),
     path('admin/', admin.site.urls),
     path('api/admin/social/', include('social.urls')),
+    path('api/cron/social/', social_daily, name='cron-social'),
     path('api/admin/', include('trivia.admin_urls')),
     path('api/', include('users.urls')),
     path('trivia/', include('trivia.urls')),

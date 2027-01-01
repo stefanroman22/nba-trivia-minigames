@@ -109,7 +109,9 @@ def _file(row):
     file = next(iter(row.get("assets") or []), None) or {}
     source, length = _https(file.get("source")), (file.get("video") or {}).get("durationMs")
     kind = SocialPost.TEXT if not file else SocialPost.IMAGE if (file.get("mimeType") or "").startswith("image/") else SocialPost.VIDEO
-    return {"service_key": (file.get("id") or source)[:200], "source_url": source, "source_poster": _https(file.get("thumbnail")),
+    # A video put online outside Buffer: the address is its page, not a file to play.
+    page = bool(source) and source == _https(row.get("externalLink"))
+    return {"service_key": (file.get("id") or source)[:200], "source_url": "" if page else source, "source_poster": _https(file.get("thumbnail")),
             "kind": kind, "duration_s": length / 1000 if length else None}
 
 
@@ -189,6 +191,51 @@ def _https(url):
     return url if isinstance(url, str) and url.startswith("https://") and len(url) <= 500 else ""
 
 
+def _link(url):
+    """What names a post in its address, so two spellings of one address are the same."""
+    short = re.search(r"(?:/shorts/|[?&]v=|youtu\.be/)([\w-]{11})", url or "")
+    return short.group(1) if short else (url or "").split("?")[0].rstrip("/")
+
+
+def _posted_by_hand(platform, row):
+    """A post someone put online in the app itself, that the panel already has: known by its link, or by its words."""
+    if row["status"] != "sent":
+        return None
+    link, (said, title) = _link(row.get("externalLink")), ((row.get("text") or "").strip(), ((row.get("metadata") or {}).get("title") or "").strip())
+    spots = S.objects.filter(platform=platform, external_id="", post__hidden=False).exclude(status__in=(S.SCHEDULED, S.FAILED))
+    for variant in spots.select_related("post").order_by("-post_id"):
+        text, named = words(variant)
+        same_words = bool(variant.text) and (title == named if platform == "shorts" else text == said)
+        if (link and link == _link(variant.url)) or (same_words and variant.status != S.POSTED):
+            return variant
+    return None
+
+
+def _join(variant, row):
+    """The numbers of a post that was put online by hand come from Buffer from here on. Its words stay as they are."""
+    sent = parse_datetime(row.get("sentAt") or "") or timezone.now()
+    S.objects.filter(pk=variant.pk, external_id="").update(
+        external_id=row["id"], status=S.POSTED, error="", posted_at=sent, url=_https(row.get("externalLink")) or variant.url, updated_at=timezone.now())
+    variant.refresh_from_db()
+
+
+def _undouble(variant, row):
+    """A video put online by hand was taken in as a post of its own before its place was known. It goes there now."""
+    alone = SocialPost.objects.filter(pk=variant.post_id, hidden=False, media_key="", service_key=_https(row.get("externalLink"))).exclude(service_key="")
+    if not alone.exists() or variant.post.variants.exclude(pk=variant.pk).filter(Q(status__in=(S.POSTED, S.SCHEDULED)) | ~Q(external_id="")).exists():
+        return variant
+    with transaction.atomic():
+        place = _posted_by_hand(variant.platform, row)
+        if place is None or place.post_id >= variant.post_id:
+            return variant
+        S.objects.filter(pk=variant.pk).update(external_id="")
+        _join(place, row)
+        kept = set(place.metrics.values_list("day", flat=True))
+        variant.metrics.exclude(day__in=kept).update(variant=place)
+        alone.update(hidden=True)
+    return place
+
+
 def _take_in(platform, row):
     """Gives a post from Buffer its place in the panel. Returns (its variant, the new SocialPost or None)."""
     lost = _ours(platform, row)
@@ -196,6 +243,10 @@ def _take_in(platform, row):
         S.objects.filter(pk=lost.pk, external_id="").update(external_id=row["id"], error="")
         lost.external_id = row["id"]
         return lost, None
+    known = _posted_by_hand(platform, row)
+    if known:
+        _join(known, row)
+        return known, None
     file = _file(row)
     key = file["service_key"]
     spot = S.objects.filter(post__service_key=key, post__hidden=False, platform=platform, external_id="").order_by("post_id").first() if key else None
@@ -263,7 +314,7 @@ def sync(force=False):
         return False
     changed = _let_go()
     orgs, platform_of = {}, {}
-    for platform, channel in buffer.channels().items():
+    for platform, channel in buffer.accounts().items():
         orgs.setdefault(channel["org"], []).append(channel["id"])
         platform_of[channel["id"]] = platform
     rows = [r for org, ids in orgs.items() for r in buffer.listing(org, ids)]
@@ -271,9 +322,12 @@ def sync(force=False):
     new_posts = []
     for row in rows:
         platform = platform_of.get(row.get("channelId"))
-        if platform is None or row["id"] in old:
+        if platform is None or row["id"] in old or (platform in buffer.BY_HAND and row["status"] != "sent"):
             continue
-        variant = S.objects.filter(external_id=row["id"]).first()
+        variant = S.objects.filter(external_id=row["id"]).select_related("post").first()
+        if variant and row["status"] == "sent":
+            placed = _undouble(variant, row)
+            variant, changed = placed, changed or placed.pk != variant.pk
         if variant is None:
             try:
                 with transaction.atomic():

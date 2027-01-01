@@ -20,9 +20,9 @@ RULES = {
 }
 # First times to test (docs/marketing/social/POSTING_GUIDE.md): weekdays with Monday = 0, New York time.
 TIMES = {
-    "tiktok": [((1, 2, 3), "16:00"), ((5,), "17:00")],
-    "instagram": [((1, 2, 3), "12:00"), ((1, 2, 3), "18:00")],
-    "shorts": [((4,), "16:00"), ((4,), "18:00")],
+    "tiktok": [((1, 3, 5), "12:00")],
+    "instagram": [((1, 3, 5), "12:00")],
+    "shorts": [((1, 3, 5), "12:00")],
     "facebook": [((1, 2, 3), "09:00")],
     "x": [((1, 2, 3), "10:00")],
     "linkedin": [((1, 2, 3), "11:00"), ((1, 2, 3), "16:00")],

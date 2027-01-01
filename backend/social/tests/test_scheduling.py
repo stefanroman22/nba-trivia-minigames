@@ -5,6 +5,7 @@ import requests
 from django.core.cache import cache
 from django.test import override_settings
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from social import buffer, reading, scheduling
 from social.models import SocialMetric, SocialPost, SocialVariant
@@ -520,3 +521,71 @@ class OnlyByHandTests(Rows):
         self.sync(*rows)
         self.assertEqual((self.of("shorts").status, SocialPost.objects.count()), ("posted", 1))
         self.assertEqual(self.buffer.count("deletePost"), 0)
+
+    def online(self, views=7, **more):
+        """A Short put online in YouTube itself: Buffer lists it with its page for a file."""
+        link, at = "https://www.youtube.com/shorts/LcGjssilq2M", timezone.now() - datetime.timedelta(hours=2)
+        return self.row("youtube", "sent", **{"id": "n1", "text": reading.SITE_LINE, "metadata": {"title": CAPTION}, "dueAt": at.isoformat(),
+                                             "sentAt": at.isoformat(), "externalLink": link, "metricsUpdatedAt": timezone.now().isoformat(),
+                                             "assets": [{"id": None, "mimeType": "video/mp4", "source": link, "thumbnail": "https://i.test/p"}],
+                                             "metrics": [{"type": "views", "value": views}], **more})
+
+    def check_online(self, views):
+        v = self.of_post(1, "shorts")
+        self.assertEqual((v.status, v.external_id, v.text, v.url), ("posted", "n1", CAPTION, "https://www.youtube.com/shorts/LcGjssilq2M"))
+        self.assertEqual([m.views for m in v.metrics.all()], [views])
+        self.assertEqual(len(self.api.get(BASE + "posts/").data["posts"]), 1)
+
+    def of_post(self, number, platform):
+        return SocialPost.objects.order_by("id")[number - 1].variants.get(platform=platform)
+
+    def test_a_short_put_online_by_hand_finds_its_post_and_is_counted(self):
+        with self.free:
+            self.sync(*self.launch("draft"))
+            self.assertTrue(self.sync(*self.launch("draft"), self.online()))
+            self.check_online(7)
+            self.assertTrue(self.sync(*self.launch("draft"), self.online(views=9)))
+            self.check_online(9)
+            self.assertFalse(self.sync(*self.launch("draft"), self.online(views=9)))
+
+    def test_one_marked_with_its_link_is_found_by_that_link(self):
+        with self.free:
+            self.sync(*self.launch("draft"))
+            v = self.of("shorts")
+            self.patch(v.id, {"status": "posted", "url": "https://youtube.com/watch?v=LcGjssilq2M"})
+            self.sync(*self.launch("draft"), self.online(metadata={"title": "Another title"}))
+            self.check_online(7)
+
+    def test_one_taken_in_twice_becomes_one_post_again(self):
+        rows = self.launch("draft")
+        self.sync(*rows)
+        self.sync(*rows, self.online())
+        self.assertEqual(SocialPost.objects.count(), 2)
+        self.assertEqual(self.of_post(2, "shorts").post.source_url, "")
+        with self.free:
+            self.assertTrue(self.sync(*rows, self.online(views=8)))
+            self.check_online(8)
+            self.assertFalse(self.sync(*rows, self.online(views=8)))
+        self.assertEqual(SocialPost.objects.filter(hidden=True).count(), 1)
+
+
+@override_settings(BUFFER_API_KEY="secret")
+class DailyTests(Rows):
+    URL = "/api/cron/social/"
+
+    def test_it_looks_once_a_day_and_says_nothing(self):
+        guest = APIClient()
+        cache.clear()
+        self.buffer.rows = [self.row()]
+        for _ in range(2):
+            res = guest.get(self.URL)
+            self.assertEqual((res.status_code, res.data), (204, None))
+            cache.delete("social:buffer:sync")
+        self.assertEqual((self.buffer.count("posts("), SocialPost.objects.count()), (1, 1))
+
+    def test_a_day_that_failed_can_be_tried_again(self):
+        cache.clear()
+        with mock.patch("social.reading.sync", side_effect=buffer.BufferError("no")), self.assertLogs("social.api", "WARNING"):
+            self.assertEqual(APIClient().get(self.URL).status_code, 503)
+        self.assertEqual(APIClient().get(self.URL).status_code, 204)
+        self.assertEqual(self.buffer.count("posts("), 1)

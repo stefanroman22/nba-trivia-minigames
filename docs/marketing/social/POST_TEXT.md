@@ -67,6 +67,8 @@ Right after a post is online, our own account writes the first comment and pins 
 - **Facebook, X (as a reply), LinkedIn:** `Play now, free: https://swishquest.com` This one can be clicked.
 - **Reddit:** only when someone asks for the link.
 
+YouTube lets a channel pin a comment only after it unlocked advanced features. Until then the comment stands unpinned.
+
 Typed by hand: Buffer adds first comments only on its paid plans. Every post handed to the owner comes with this line, ready to paste.
 
 ## Check
@@ -75,7 +77,7 @@ rest is read by eye. The rules live in `backend/social/text_rules.py`; the admin
 every claim against the code or the live site. The format is in the script's first lines.
 
 ## Learn
-After 8 to 10 posts on one platform, change one thing (length, or question against statement) and compare medians. Our own numbers beat this page.
+Text changes little, so it gets no test of its own for now (`POSTING_GUIDE.md`, How we learn). Our own numbers beat this page.
 
 ## Sources
 [Virlo](https://virlo.ai/data/tiktok-captions) (Oct to Nov 2026, same follower size and age),

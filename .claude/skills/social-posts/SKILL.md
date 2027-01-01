@@ -65,7 +65,5 @@ Also a task on its own: "write the text for this post".
 - Nothing here may cost money or paid credits without Stefan's yes with the amount.
 
 ## Learn
-- Two weeks after a post, read views, average watch time and comments per video. Compare formats, not single posts.
-- Keep the format that holds viewers longest, drop the weakest, change one thing at a time. The results go in the
-  shared folder, never in the repository.
+- The weekly report (Friday evening) and the running A/B test: `POSTING_GUIDE.md`, How we learn. Mark every test post A or B in the panel.
 - The test is players, not views: finished guest games and new accounts in the weeks with posts against the weeks before.

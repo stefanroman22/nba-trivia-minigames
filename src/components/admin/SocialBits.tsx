@@ -8,7 +8,7 @@ import { useBackToClose } from "../../hooks/useBackToClose";
 import { useReducedMotionSafe } from "../../hooks/useReducedMotionSafe";
 import { errorIn, fadeIn, reducedFade } from "../../motion/variants";
 import Field from "../ui/Field";
-import { BUFFER_URL, type Mark, type Platform, type PlatformRule } from "./socialApi";
+import { BUFFER_URL, type Mark, type Platform, type PlatformRule, type Version } from "./socialApi";
 import { fmtDay, fmtHome, fromWall, suggestTimes, toWall, type Wall } from "./socialCore";
 
 const PLATFORM_SHAPE: Record<Platform, ReactNode> = {
@@ -70,6 +70,11 @@ export function MarkIcon({ mark, size = 16 }: { mark: Mark; size?: number }) {
       {MARK_SHAPE[mark]}
     </svg>
   );
+}
+
+/** Which side of the test a post is on, beside its name. */
+export function VersionMark({ version }: { version?: Version }) {
+  return version ? <span className="so-version"><span className="sr-only">, test version </span>{version}</span> : null;
 }
 
 export function OpenBuffer({ className, label = "Open Buffer" }: { className: string; label?: string }) {

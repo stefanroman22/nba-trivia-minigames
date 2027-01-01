@@ -13,7 +13,8 @@ A cloud session without his PC asks to connect it, or installs the public guide 
 2. Agree with the owner what appears in the video.
 3. Show a still of every frame, made from the real app. He approves each one.
    A separate agent first checks every fact in the frames, demo questions too (owner, 2026-12-28).
-4. Animate only after every frame is approved.
+4. Animate only after every frame is approved. A series in one look (the test videos, from January 2027) needs that once: after it
+   he approves each finished video, not every frame (owner, 2027-01-01).
 5. A second agent reviews the video against the guide and this page before he sees it.
 6. He approves the video. Publishing needs his separate yes.
 7. Feedback that helps any video goes in `owner-video-rules`; feedback about Swish Quest goes here.
