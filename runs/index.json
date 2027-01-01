@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-31T23:02:06.670Z",
+  "updatedAt": "2027-01-01T01:06:37.071Z",
   "divisions": {
     "checks": [
       {
@@ -1257,6 +1257,25 @@
     ],
     "team": [
       {
+        "id": "team-20270101T0106Z",
+        "division": "team",
+        "name": "team-run",
+        "startedAt": "2027-01-01T01:06:22.000Z",
+        "finishedAt": "2027-01-01T01:06:36.000Z",
+        "status": "skipped",
+        "summary": "Nothing to do.",
+        "counts": {
+          "shipped": 0,
+          "held": 0,
+          "failed": 0,
+          "leftTodo": 0
+        },
+        "items": [],
+        "needsOwner": 21,
+        "url": null,
+        "notes": []
+      },
+      {
         "id": "team-20261231T0906Z",
         "division": "team",
         "name": "team-run",
@@ -2151,41 +2170,6 @@
             "text": "Vercel 'Deployment rate limited, retry in 24 hours' since about 13:52 UTC on 2026-12-23: the dev backend did not redeploy for 5766eefa or anything after it. A later push or a manual redeploy is needed once the limit resets."
           }
         ]
-      },
-      {
-        "id": "team-20261223T1210Z-5",
-        "division": "team",
-        "name": "team-run",
-        "startedAt": "2026-12-23T12:10:00.000Z",
-        "finishedAt": "2026-12-23T14:38:26.000Z",
-        "status": "ok",
-        "summary": "2 shipped, 1 held for the owner, 21 left in To Do (tab SEO 2, three tickets only).",
-        "counts": {
-          "shipped": 2,
-          "held": 1,
-          "failed": 0,
-          "leftTodo": 21
-        },
-        "items": [
-          {
-            "title": "\"Share result\" on every game's end screen",
-            "result": "shipped",
-            "ref": "t-20261215-marketing-share-result-on-every-game-s"
-          },
-          {
-            "title": "Competitor finder: full search of the web and both app stores",
-            "result": "shipped",
-            "ref": "t-20261222-competitor-finder-full-search-of-the"
-          },
-          {
-            "title": "Instagram Reels: weekly drafts rendered from code templates",
-            "result": "held",
-            "ref": "t-20261208-instagram-reels-weekly-drafts-rendered"
-          }
-        ],
-        "needsOwner": 1,
-        "url": null,
-        "notes": []
       }
     ],
     "testers": [
