@@ -11,6 +11,8 @@ interface EndSequenceProps {
   phase: EndSequencePhase;
   /** The submission container (input + confirm) shown during play. */
   input: ReactNode;
+  /** Quiet buttons on one line under it (Give up, a hint; Rule 4.8). Their row keeps its place through the end. */
+  quiet?: ReactNode;
   /** The final score + Play again content, shown once the score settles. */
   score: ReactNode;
   loaderLabel?: string;
@@ -37,9 +39,9 @@ function ScoreSlot({ children }: { children: ReactNode }) {
  * guarantees the previous phase fully fades out before the next fades in — the
  * standard end-state structure across these games.
  */
-export default function EndSequence({ phase, input, score, loaderLabel = "Calculating score…" }: EndSequenceProps) {
+export default function EndSequence({ phase, input, quiet, score, loaderLabel = "Calculating score…" }: EndSequenceProps) {
   return (
-    <div className="endseq">
+    <div className={`endseq${quiet ? " has-quiet" : ""}`}>
       {/* Mounted on the result itself (a rounds game, see its board swap): it still fades in. */}
       <AnimatePresence mode="wait" initial={phase === "score"}>
         {phase === "input" && (
@@ -51,6 +53,7 @@ export default function EndSequence({ phase, input, score, loaderLabel = "Calcul
             transition={{ duration: 0.12, ease: "easeInOut" }}
           >
             {input}
+            {quiet && <div className="gf-quiet">{quiet}</div>}
           </motion.div>
         )}
         {phase === "loader" && (

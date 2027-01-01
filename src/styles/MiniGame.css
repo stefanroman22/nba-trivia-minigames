@@ -110,7 +110,13 @@
 
 /* ===== Stage column ===== */
 .stage-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.stage-title { display: flex; align-items: center; gap: 11px; }
+.stage-title { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+/* The info button follows the title's last word, also on a second line: the two are one text (no-break space between). */
+/* The title can change while a match is on screen and nothing under it may move: .stage-title is as tall as the button from
+   the start, and the longest name ("Guess the Series Winner") stays on one line beside it down to 320px. */
+.stage-heading { min-width: 0; font-size: clamp(min(19px, 5.5vw), 2.6vw, 26px); line-height: 1.25; text-wrap: balance; }
+.stage-heading h1 { display: inline; font-size: inherit; line-height: inherit; }
+.stage-heading .info-btn { display: inline-flex; vertical-align: middle; position: relative; top: -2px; margin: -8px 0 -8px 5px; }
 /* Looks small, takes a 44x44 press on touch: it is in the shared list of ui.css ("Touch targets", UI-28). */
 .info-btn {
   position: relative;
@@ -265,6 +271,12 @@
    list existed before and silently drifted out of sync, which is how games ended
    up with 100–230px of dead space above Exit. One source of truth: the prop. */
 .playing-wrap:has(> .gf:not(.gf--fill)) { --pw-gap: 28px; }
+/* Quiet buttons end the game (EndSequence `quiet`): one small gap to the leave link, and the message has their row. The
+   result has the usual distance again. */
+.playing-wrap:has(.has-quiet):not(:has(.endseq-score)) { --pw-gap: var(--gap-tight); }
+.playing-wrap:has(.has-quiet) .feedback-rail { bottom: calc(18px + var(--gap-tight)); }
+.playing-wrap:has(.has-quiet) .feedback-slot { height: var(--quiet-h); padding-top: 0; }
+.playing-wrap:has(.has-quiet) .exit-link { --hit-up: 5px; }
 /* Sideways phones (Rule 1.2): no height budget, the game grows and the page scrolls. */
 @media (max-height: 480px) {
   .playing-wrap { height: auto; max-height: none; }

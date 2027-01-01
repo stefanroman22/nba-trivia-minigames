@@ -26,6 +26,7 @@ import { setSoloRunSaver } from '../utils/soloRun';
 import { flushSeenToServer, markPeekedSeen, markSeen, syncSeenFromServer } from '../utils/seen';
 import { BACKEND_ORIGIN } from '../configurations/backend';
 import SwapText from './motion/SwapText';
+import StageHeading from './StageHeading';
 import LevelTag from './LevelTag';
 import { levelName, type SeriesLength } from '../utils/seriesView';
 import AutoHeight, { AutoSize } from './motion/AutoHeight';
@@ -1074,12 +1075,7 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, defa
         <div className="stage-title">
           {embedded
             ? <h2 className="font-display stage-name">{game?.name}</h2>
-            : <h1 className="font-display" style={{ fontSize: "clamp(19px,2.6vw,26px)" }}>{random ? <SwapText>{shown?.name}</SwapText> : shown?.name}</h1>}
-          {!embedded && (
-            <button className="info-btn" aria-label="How to play" onClick={() => shown && open("instructions", { game: shown, onPlay: stage === "idle" && !dailyLocked && !dailyPending ? handleStart : undefined })}>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg>
-            </button>
-          )}
+            : <StageHeading name={shown?.name} swaps={random} onInfo={() => shown && open("instructions", { game: shown, onPlay: stage === "idle" && !dailyLocked && !dailyPending ? handleStart : undefined })} />}
           {!embedded && <AutoSize axis="width" style={{ marginLeft: "auto" }}>{stageChip}</AutoSize>}
         </div>
 

@@ -63,7 +63,7 @@ export const HOW_TO_PLAY: Record<string, { example: string; points: string; tip:
     example:
       "Say you guess a player who is 27 and wears number 10. His age comes back as close, with an arrow up, so the mystery player is 28 or 29. His number is not close and has an arrow down, so you want 4 or lower. Conference, division, team, position and draft year are compared too.",
     points:
-      `There is one player to find and you have eight guesses. A right first guess is worth ${WHO_ARE_YA_MAX} points, and every wrong guess before the answer takes off ${WHO_ARE_YA_COST}. The eighth guess can still earn ${whoAreYaScore(7)}. If that one is wrong too, you score 0.`,
+      `There is one player to find and you have eight guesses. A right first guess is worth ${WHO_ARE_YA_MAX} points, and every wrong guess before the answer takes off ${WHO_ARE_YA_COST}. The eighth guess can still earn ${whoAreYaScore(7)}. If that one is wrong too, or you give up, you score 0.`,
     tip: "Close means within 2 years for age, 5 for the jersey number and 3 for the draft year. The photo starts very blurred and is fully sharp after seven misses.",
   },
   tictactoe: {

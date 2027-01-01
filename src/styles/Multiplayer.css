@@ -41,6 +41,8 @@
    height, and the status row keeps the score's when a game takes it out. */
 .om-stage--play .endseq-slot:has(.spinner-ring) { height: 46px; }
 .om-stage--play .gf-status { min-height: 25px; }
+/* Under quiet buttons (Give up) the same small gap as above them. */
+.om-stage--play .gf:has(.has-quiet) { margin-bottom: calc(var(--gap-tight) - 10px); }
 
 /* The players, then their game under them: it grows downwards only, so the cards stay where they are. */
 .om-stage--intro { justify-content: flex-start; min-height: auto; }
@@ -402,6 +404,7 @@
 }
 .om-board { width: 100%; }
 .om-board.is-held { pointer-events: none; }
+.om-board.is-held :is(.cp-toggle, .cp-rail.is-active) { pointer-events: auto; } /* Career Path: to the whole career, swiped along, and back */
 /* As high as the players' chips make the bar. */
 .om-time { display: inline-flex; align-self: stretch; }
 .om-chip {

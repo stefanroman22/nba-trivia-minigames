@@ -1,9 +1,5 @@
 /* ===== The Online page: who you play and what, in a game's stage ===== */
 .on-page .stage-col { width: 100%; max-width: 640px; margin-inline: auto; }
-/* The title changes while a match is on screen and nothing under it may move: as tall as its info button from the start,
-   and the longest name ("Guess the Series Winner") stays on one line beside it down to 320px. */
-.on-page .stage-title { min-height: 30px; }
-.on-title { font-size: clamp(min(19px, 5.5vw), 2.6vw, 26px); }
 .on-setup { display: flex; flex-direction: column; gap: 16px; width: min(400px, 100%); }
 /* Every choice is a boxed switch with a sliding pill, as wide as its words and centered. Three weights: who you play
    (orange), which game (light pill), and a series' settings (the same, smaller). */

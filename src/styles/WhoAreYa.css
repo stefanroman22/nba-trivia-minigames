@@ -12,7 +12,6 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: clamp(8px, 1.4svh, 14px);
 }
 .waya-board,
 .waya-feed { container: waya / inline-size; }
@@ -72,40 +71,26 @@
   position: relative;
 }
 
-/* ===== Trail: reveal card + guess list in one box =====
-   One line before the first guess, then --waya-shown whole rows (guesses + reveal card),
-   gliding one row taller each time up to --waya-rows; past that the list scrolls inside.
-   A new row opens at the same pace (waya-row-in), so nothing jumps and no row is cut in half. */
+/* ===== Trail: reveal card + guess list in one box (.glide-list, ui.css) ===== */
+.waya-board { --waya-gap: clamp(8px, 1.4svh, 14px); gap: var(--waya-gap); }
 .waya-trail {
-  --waya-row: 100px;
+  --list-row: 100px;
   --waya-rows: 2;
-  --waya-row-gap: 6px;
-  --waya-glide: 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-  flex: none;
-  height: calc(min(var(--waya-shown), var(--waya-rows)) * (var(--waya-row) + var(--waya-row-gap)) - var(--waya-row-gap));
-  transition: height var(--waya-glide);
+  --list-max: calc(var(--waya-rows) * (var(--list-row) + var(--list-gap)) - var(--list-gap));
+  --list-start: 9px; /* the letters themselves */
+  --list-above: var(--waya-gap);
   display: flex;
   flex-direction: column;
 }
 @media (min-height: 900px) { .waya-trail { --waya-rows: 3; } }
 @container waya (min-width: 460px) {
-  .waya-trail { --waya-row: 68px; --waya-rows: 3; }
+  .waya-trail { --list-row: 68px; --waya-rows: 3; }
   @media (min-height: 800px) { .waya-trail { --waya-rows: 4; } }
-}
-.waya-trail.is-empty { height: 32px; }
-.waya-trail .waya-row { overflow: hidden; animation: waya-row-in var(--waya-glide); }
-@keyframes waya-row-in {
-  from { height: 0; margin-bottom: calc(-1 * var(--waya-row-gap)); padding-block: 0; opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .waya-trail { transition: none; }
-  .waya-trail .waya-row { animation: none; }
 }
 .waya-reveal-slot { flex: none; }
 .waya-trail > .waya-feed { flex: 1 1 0; min-height: 0; }
-.waya-trail .waya-row,
-.waya-trail .waya-reveal { height: var(--waya-row); }
-.waya-reveal-wrap { padding-bottom: var(--waya-row-gap); }
+.waya-trail .waya-reveal { height: var(--list-row); }
+.waya-reveal-wrap { padding-bottom: var(--list-gap); }
 
 /* ===== Reveal card ===== */
 .waya-reveal {
@@ -140,9 +125,10 @@
   overflow-anchor: none;
   scrollbar-width: thin;
 }
+.waya-trail.is-empty > .waya-feed { overflow: visible; }
 .waya-feed-empty {
   position: absolute;
-  inset: 0;
+  inset: -3px 0 -4px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -150,6 +136,7 @@
   padding: 0 12px;
   text-align: center;
   font-size: 0.8rem;
+  line-height: 16px;
   color: var(--muted);
 }
 .waya-row {
@@ -215,7 +202,8 @@
   .waya-photo-card { flex: 0 0 38%; }
   .waya-photo, .waya-silhouette { flex: 1 1 0; height: auto; min-height: 0; }
   .waya-photo-meta { position: static; justify-content: center; }
-  .waya-trail { flex: 1 1 0; min-width: 0; --waya-row: 88px; --waya-rows: 2; }
+  /* No growing here: the photo beside it is as tall as it is. */
+  .waya-trail, .waya-trail.is-empty { flex: 1 1 0; min-width: 0; --list-row: 88px; height: calc(2 * var(--list-row) + var(--list-gap)); margin-block: 0; }
   .waya-trail .waya-row { gap: 3px; padding-block: 3px; }
   .waya-trail .waya-chip { height: 28px; }
 }

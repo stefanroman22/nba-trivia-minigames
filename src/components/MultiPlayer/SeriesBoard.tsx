@@ -10,8 +10,8 @@ import type { SeriesRow } from "../../utils/seriesView";
 import type { Difficulty } from "../../types/types";
 
 /** The game about to be played: under the players' cards, and under the standings the time left until it starts.
- *  `reel`: this game is news, so it rolls in; its level comes with it, and with `lineWaits` the line only starts then. */
-export function NextGame({ label, name, level, until = null, reel, lineWaits = false }: { label?: string; name: string; level: Difficulty | null; until?: number | null; reel?: ReelStage; lineWaits?: boolean }) {
+ *  `reel`: this game is news, so it rolls in; its level comes with it, and the line, there from the start, only runs then. */
+export function NextGame({ label, name, level, until = null, reel }: { label?: string; name: string; level: Difficulty | null; until?: number | null; reel?: ReelStage }) {
   const rolling = reel !== undefined && reel !== "landed";
   return (
     <div className="sb-next" role="status">
@@ -19,7 +19,7 @@ export function NextGame({ label, name, level, until = null, reel, lineWaits = f
       {level && <span className={`sb-next-lvl${rolling ? " is-off" : ""}`}><LevelTag level={level} /></span>}
       {reel ? <GameReel name={name} stage={reel} /> : <span className="sb-next-name font-display">{name}</span>}
       {until !== null && (
-        <span className={`sb-next-line${lineWaits && rolling ? " is-off" : ""}`}><CountdownBar key={`${until}${lineWaits && rolling}`} until={until} /></span>
+        <span className={`sb-next-line${reel === "wait" ? " is-off" : ""}`}><CountdownBar key={`${until}${rolling}`} until={until} waits={rolling} /></span>
       )}
     </div>
   );

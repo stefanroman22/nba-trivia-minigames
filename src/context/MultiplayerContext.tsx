@@ -32,7 +32,7 @@ import { getAccessToken, refreshSession } from "../utils/Api";
 import { BAN_CODE, reportBan } from "../utils/ban";
 import { GUEST_NAME_RULES, guestDisplayName, isGuestName, readGuest, setGuestName as keepGuestName, storeGuest } from "../utils/guestIdentity";
 import { addGuestPoints, readGuestPoints } from "../utils/guestPoints";
-import { BOARD_HOLD_MS, FINISHED_SHOWN_MS, GAME_REEL_MS, PLAYERS_FIRST_MS, VS_INTRO_MS, rebaseTurnClock, withPhoto } from "../utils/onlineWire";
+import { BOARD_HOLD_MS, FINISHED_SHOWN_MS, REEL_MS, PLAYERS_FIRST_MS, GAME_REEL_MS, VS_INTRO_MS, rebaseTurnClock, withPhoto } from "../utils/onlineWire";
 import { askLeaveRoom, leaveCopy } from "../utils/roomLeave";
 import { navHistory } from "../utils/navHistory";
 import { isAccessTokenExpired } from "../utils/session";
@@ -672,7 +672,7 @@ interface MultiplayerContextValue {
   /** review: the round's answer snapshot (the renderer's onGameEnd opts), kept client-side for See answers. */
   submitScore: (score: number, startedAt: number, review?: AnswerReview) => void;
   /** The last answer stands on the board (BoardHoldContext): the clock stops and its reading time starts. */
-  holdBoard: () => void;
+  holdBoard: (ms?: number, readOn?: boolean) => void;
   /** Turn-engine games: send a player action to the authoritative server. */
   sendTurnAction: (action: unknown) => void;
   proposeAgain: () => void;
@@ -767,12 +767,19 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   const pause = useCallback((ms: number) => {
     holdRef.current = { timer: window.setTimeout(releaseHold, ms), queue: [], result: false };
   }, [releaseHold]);
-  const holdBoard = useCallback((ms = BOARD_HOLD_MS) => {
+  const holdBoard = useCallback((ms = BOARD_HOLD_MS, readOn = false) => {
+    if (readOn) {
+      const hold = holdRef.current;
+      if (!hold || !mpRef.current.hold || mpRef.current.series) return;
+      window.clearTimeout(hold.timer);
+      hold.timer = window.setTimeout(releaseHold, ms);
+      return;
+    }
     if (heldAtRef.current || mpRef.current.phase !== "playing") return;
     heldAtRef.current = Date.now();
     pause(ms);
     dispatch({ t: "HOLD", stoppedAt: heldAtRef.current });
-  }, [pause]);
+  }, [pause, releaseHold]);
   /** Every score is in. On the waiting screen whoever was still playing is seen to finish first. */
   const resultIn = useCallback((players: PlayerInfo[]) => {
     const { phase, oppStatus } = mpRef.current;
@@ -1261,9 +1268,9 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   // ---- A new match: its game comes in under the players a moment after them, and is known once its reel has landed. ----
   useEffect(() => {
     if (mp.phase !== "intro" || mp.gameShown) return;
-    const id = setTimeout(() => dispatch({ t: "GAME_SHOWN" }), Math.max(0, mp.introUntil - (VS_INTRO_MS - PLAYERS_FIRST_MS) - Date.now()));
+    const id = setTimeout(() => dispatch({ t: "GAME_SHOWN" }), Math.max(0, (mp.reelAt ?? 0) + REEL_MS - Date.now()));
     return () => clearTimeout(id);
-  }, [mp.phase, mp.gameShown, mp.introUntil]);
+  }, [mp.phase, mp.gameShown, mp.reelAt]);
 
   // ---- Auto-clear transient info/warn/points notices. ----
   useEffect(() => {
