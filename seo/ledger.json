@@ -1,6 +1,6 @@
 {
   "dataAsOf": {
-    "audit": "2026-12-26T11:12:55.970Z",
+    "audit": "2027-01-01T11:00:11.223Z",
     "gsc": "2026-12-21T11:34:19.032Z",
     "indexnow": null
   },
@@ -9,7 +9,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261226-1112-seo",
+        "runId": "20270101-1100-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -57,7 +57,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261226-1112-seo",
+        "runId": "20270101-1100-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -105,7 +105,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261226-1112-seo",
+        "runId": "20270101-1100-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -153,7 +153,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261226-1112-seo",
+        "runId": "20270101-1100-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -201,7 +201,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261226-1112-seo",
+        "runId": "20270101-1100-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -249,7 +249,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261226-1112-seo",
+        "runId": "20270101-1100-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -297,7 +297,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261226-1112-seo",
+        "runId": "20270101-1100-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -345,7 +345,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261226-1112-seo",
+        "runId": "20270101-1100-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -393,7 +393,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261226-1112-seo",
+        "runId": "20270101-1100-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -441,7 +441,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261226-1112-seo",
+        "runId": "20270101-1100-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -489,7 +489,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261226-1112-seo",
+        "runId": "20270101-1100-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -537,7 +537,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261226-1112-seo",
+        "runId": "20270101-1100-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -590,7 +590,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261226-1112-seo",
+        "runId": "20270101-1100-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -638,7 +638,7 @@
       "inSitemap": true,
       "expectNoindex": false,
       "audit": {
-        "runId": "20261226-1112-seo",
+        "runId": "20270101-1100-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -686,7 +686,7 @@
       "inSitemap": false,
       "expectNoindex": true,
       "audit": {
-        "runId": "20261226-1112-seo",
+        "runId": "20270101-1100-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -739,7 +739,7 @@
       "inSitemap": false,
       "expectNoindex": true,
       "audit": {
-        "runId": "20261226-1112-seo",
+        "runId": "20270101-1100-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -792,7 +792,7 @@
       "inSitemap": false,
       "expectNoindex": true,
       "audit": {
-        "runId": "20261226-1112-seo",
+        "runId": "20270101-1100-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -845,7 +845,7 @@
       "inSitemap": false,
       "expectNoindex": true,
       "audit": {
-        "runId": "20261226-1112-seo",
+        "runId": "20270101-1100-seo",
         "pass": [
           "IX-01",
           "IX-02",
@@ -898,7 +898,111 @@
       "inSitemap": false,
       "expectNoindex": true,
       "audit": {
-        "runId": "20261226-1112-seo",
+        "runId": "20270101-1100-seo",
+        "pass": [
+          "IX-01",
+          "IX-02",
+          "IX-03",
+          "IX-04",
+          "IX-05",
+          "IX-06",
+          "IX-07",
+          "IX-08",
+          "IX-09",
+          "IX-10",
+          "IX-11",
+          "IX-12"
+        ],
+        "fail": []
+      },
+      "gsc": null,
+      "requests": [],
+      "indexnow": null,
+      "decision": null
+    },
+    "https://swishquest.com/all-games": {
+      "inSitemap": true,
+      "expectNoindex": false,
+      "audit": {
+        "runId": "20270101-1100-seo",
+        "pass": [
+          "IX-01",
+          "IX-02",
+          "IX-03",
+          "IX-04",
+          "IX-05",
+          "IX-06",
+          "IX-07",
+          "IX-08",
+          "IX-09",
+          "IX-10",
+          "IX-11",
+          "IX-12"
+        ],
+        "fail": []
+      },
+      "gsc": null,
+      "requests": [],
+      "indexnow": null,
+      "decision": null
+    },
+    "https://swishquest.com/random-game": {
+      "inSitemap": true,
+      "expectNoindex": false,
+      "audit": {
+        "runId": "20270101-1100-seo",
+        "pass": [
+          "IX-01",
+          "IX-02",
+          "IX-03",
+          "IX-04",
+          "IX-05",
+          "IX-06",
+          "IX-07",
+          "IX-08",
+          "IX-09",
+          "IX-10",
+          "IX-11",
+          "IX-12"
+        ],
+        "fail": []
+      },
+      "gsc": null,
+      "requests": [],
+      "indexnow": null,
+      "decision": null
+    },
+    "https://swishquest.com/leaderboard": {
+      "inSitemap": false,
+      "expectNoindex": true,
+      "audit": {
+        "runId": "20270101-1100-seo",
+        "pass": [
+          "IX-01",
+          "IX-02",
+          "IX-03",
+          "IX-04",
+          "IX-05",
+          "IX-06",
+          "IX-07",
+          "IX-08",
+          "IX-09",
+          "IX-10",
+          "IX-11",
+          "IX-12"
+        ],
+        "fail": []
+      },
+      "gsc": null,
+      "requests": [],
+      "indexnow": null,
+      "decision": null
+    },
+    "https://swishquest.com/online": {
+      "inSitemap": false,
+      "expectNoindex": true,
+      "audit": {
+        "runId": "20270101-1100-seo",
         "pass": [
           "IX-01",
           "IX-02",
