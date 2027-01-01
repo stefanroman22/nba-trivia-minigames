@@ -75,3 +75,9 @@ A cloud session without his PC asks to connect it, or installs the public guide 
   counts down, asks "Did you get it?", sends them to a friend and ends with the address. No stretch with music alone.
 - The last screen is always the launch video's: an orange part of the screen becomes the ball, it flies into the hoop, the logo
   moves up, then the words. Under "Swish Quest" a quiz video says "NBA trivia games" instead of "is live".
+
+## Cover (owner, 2027-01-01)
+- Every video gets its own cover about what it asks: one short question in big letters, one strong picture of it, never the answer.
+- 1080 by 1920 (2160 by 3840 for YouTube). Everything that matters between 240 and 1680 px: the profile grids cut the rest off.
+- Buffer takes no cover image, only a frame of the video. So the posted file ends with the cover for 0.2 seconds and the post's
+  thumbnail points at it. On YouTube the cover image is uploaded by hand in YouTube Studio on a computer.
