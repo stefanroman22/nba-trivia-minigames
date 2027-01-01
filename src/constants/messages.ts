@@ -7,6 +7,9 @@ export const LEAVE_MATCH_FIRST = "Leave this match first.";
 /** The `color` of a right answer's message: it is not drawn. The board shows the answer and the orange score its points
  *  (Rule 6.0); only screen readers hear the words. */
 export const ON_BOARD = "on-board";
+/** The same for LeContexto's ranks (a guess, a hint): the new row in the list shows it. The page still goes along with the growing
+ *  list, so what stands under the field stays on screen (Rule 4.9). */
+export const IN_LIST = "in-list";
 
 /** Every in-game message (GAME_DESIGN_CONSTRAINTS Rule 6.0). Right: `correct` (Fan Favorites: `fansSaid`); an answer revealed: `was` / `wasThe`;
  *  wrong with the answer still hidden: "Not …"; no-ops: the last three. No full stops. */
