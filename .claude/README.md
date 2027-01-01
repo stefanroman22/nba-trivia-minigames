@@ -50,6 +50,8 @@ changing an agent's effort means editing its file.
   when a check failed (`docs/logic-check/README.md`)
 - `feature-advisor` — answers Stefan's product questions from research on player behaviour (opus / high); advises
   only, writes only `docs/product/player-research.md`
+- `game-gap-finder`, `game-gap-designer` — review one game in every way it can be played and propose the fixes, through the
+  `game-gap-finder` skill (analysis opus / high; fixes for complex findings on fable, the others on opus); change no app code
 - verify gate — `scripts/team/verify.mjs` (lint / typecheck / build / Django tests; no agent)
 
 `model` in `.claude/settings.json` (`fable`) is the model of an interactive session in this repo, the

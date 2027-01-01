@@ -103,3 +103,6 @@ test-site-out/
 scripts/game-cards/out/
 scripts/game-cards/sources/candidates/
 scripts/game-cards/.env
+
+# Game gap finder runs (the repository is public: reports stay on this machine)
+.game-gaps/
