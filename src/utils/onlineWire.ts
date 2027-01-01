@@ -5,9 +5,13 @@
 export const VS_INTRO_MS = 3200;
 /** Of those, how long they show alone when the match is new: then their game comes in under them (Stefan, 2026-12-30).
  *  About a second after the cards, which first wait for the search screen to leave. */
-export const PLAYERS_FIRST_MS = 1300;
-/** A random game, or the first of a series, rolls in after the players (GameReel). That much longer do the cards show:
- *  the line under the game starts when it has landed. `RANDOM_REEL_MS` in the relay's standin.js is the same. */
+export const PLAYERS_FIRST_MS = 1100;
+/** A random game, or the first of a series, rolls in after the players (GameReel): its box and the line under it build
+ *  themselves and stand still, then the names roll and the last one stays. Only then does the line run out. */
+export const REEL_BUILD_MS = 400;
+export const REEL_ROLL_MS = 1200;
+export const REEL_MS = REEL_BUILD_MS + REEL_ROLL_MS;
+/** That much longer do the cards show for such a game. `RANDOM_REEL_MS` in the relay's standin.js is the same. */
 export const GAME_REEL_MS = 1400;
 /** How long a finished board stays up with its answers, before the waiting screen or the result. */
 export const BOARD_HOLD_MS = 2000;

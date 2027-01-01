@@ -561,10 +561,11 @@ notify("error", "Could not send the request.");
 - A new online game needs a line in `onlineGames.js` (`test/levels.test.js` fails otherwise) and in `SETTINGS.games`.
 - Every intro is one layout (Stefan, 2026-12-30): the players' cards, then the game with its level above the name, then the bar
   that runs out until the round starts. A new matchup shows the players alone first; the game and its bar come `PLAYERS_FIRST_MS`
-  (1.3 s) into the 3.2 s (`VS_INTRO_MS`, `INTRO_MS` in `standin.js`), in room kept from the start, and until then the page's title is
+  (1.1 s) into the 3.2 s (`VS_INTRO_MS`, `INTRO_MS` in `standin.js`), in room kept from the start, and until then the page's title is
   "Play online" (owner, 2026-12-31). Only a random game and the first game of a series wait like that,
-  and their name rolls in (`GameReel`, `GAME_REEL_MS` 1.4 s; `RANDOM_REEL_MS` in `standin.js`): level, title and bar come when it has
-  landed, so that intro is 4.6 s. The next game under a series' standings rolls in once too, not after a reload; an intro with a level to
+  and their name rolls in (`GameReel`): box and bar build themselves from the middle (`REEL_BUILD_MS` 0.4 s) and stand still, the
+  names roll (`REEL_ROLL_MS` 1.2 s), and only when one stays do level and title come and does the full bar start to run (owner,
+  2027-01-01). That intro is 4.6 s: `GAME_REEL_MS` 1.4 s more, the same as `RANDOM_REEL_MS` in `standin.js`. The next game under a series' standings rolls in once too, not after a reload; an intro with a level to
   choose shows it at once, and so does every game known beforehand (home Play 1v1, a game's page, Pick a game, Change game, a
   planned room, a challenge): it is named from the search on, title included (owner, 2026-12-31).
 - A match card reads name, total points ("740 pts"), You / Opponent (owner, 2026-12-31). A guest's total comes from their own tab
@@ -627,6 +628,8 @@ notify("error", "Could not send the request.");
   reveal a game already waits for is not added on top. The board shows every answer (Wordle: the word) and your points, no input.
 - The score and the time go to the relay at once. What the relay sends meanwhile (result, rematch, opponent left, stop) waits for the
   end of the hold; a new round, a closed room and leaving win at once. A reload skips the hold.
+- Career Path's toggle (answer, whole career) works on the finished board: each press keeps it 4 s more (`TURNED_READ_MS`), except in a
+  series, where the relay keeps the pace. The career can be swiped; the rest of that board stays locked.
 - The clock stops in its place with your last answer; no points beside it. After the 2 s comes your score screen while the others
   play. When the last one finishes there, "Finished" stands `FINISHED_SHOWN_MS` (1.5 s) before the result; if they were done
   already, the board goes straight to the result (owner, 2026-12-31).

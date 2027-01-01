@@ -1,26 +1,34 @@
-/* A random game made known (src/components/motion/GameReel.tsx). Only the strip moves, by transform. */
+/* A random game made known (src/components/motion/GameReel.tsx). Nothing around it moves: the pill is a layer of its own
+   that grows from the middle, and only the strip moves, by transform. */
 .reel {
   --reel-h: 36px;
   position: relative; display: inline-block; max-width: 100%;
-  border: 1px solid var(--line2); border-radius: 999px; background: var(--surface2);
+  border: 1px solid transparent;
   font-size: 18px; color: var(--text);
-  transition: border-color 0.3s ease;
 }
-.reel.is-landed { border-color: var(--brand); }
+.reel::before {
+  content: ""; position: absolute; inset: -1px;
+  border: 1px solid var(--line2); border-radius: 999px; background: var(--surface2);
+  transition: inset var(--reel-build) cubic-bezier(0.4, 0, 0.2, 1), opacity calc(var(--reel-build) * 0.6) ease-out, border-color 0.3s ease;
+}
+.reel.is-wait::before { inset: -1px calc(50% - var(--reel-h) / 2); opacity: 0; transition: none; }
+.reel.is-landed::before { border-color: var(--brand); }
+.reel-strip, .reel .reel-in > .reel-name { transition: opacity 0.25s ease; }
+.is-wait .reel-strip, .is-build .reel-strip { opacity: 0; }
 .reel-in {
-  display: block; height: var(--reel-h); padding: 0 20px; overflow: hidden;
+  position: relative; display: block; height: var(--reel-h); padding: 0 20px; overflow: hidden;
   -webkit-mask-image: linear-gradient(transparent, #000 28%, #000 72%, transparent);
   mask-image: linear-gradient(transparent, #000 28%, #000 72%, transparent);
 }
 /* Every name, unseen: they give the pill its width. */
 .reel-size { display: block; height: 0; overflow: hidden; visibility: hidden; white-space: nowrap; }
 .reel-strip { display: block; transform: translateY(calc(var(--reel-n) * -1 * var(--reel-h))); }
-.is-wait .reel-strip { transform: none; }
+.is-wait .reel-strip, .is-build .reel-strip { transform: none; }
 .is-roll .reel-strip { animation: reelRoll var(--reel-ms) both; will-change: transform; }
 .reel-name { display: block; height: var(--reel-h); line-height: var(--reel-h); text-align: center; white-space: nowrap; }
-/* A moment on the first name, then quick, then slower and slower, a hair past the last name and back. */
+/* Softly off the first name, then quick, then slower and slower, a hair past the last name and back. */
 @keyframes reelRoll {
-  0%, 10% { transform: none; animation-timing-function: cubic-bezier(0.3, 0.4, 0.6, 1); }
+  0%, 8% { transform: none; animation-timing-function: cubic-bezier(0.4, 0.2, 0.5, 1); }
   88% { transform: translateY(calc(var(--reel-n) * -1 * var(--reel-h) - 3px)); animation-timing-function: ease-in-out; }
   100% { transform: translateY(calc(var(--reel-n) * -1 * var(--reel-h))); }
 }
@@ -30,6 +38,14 @@
   .reel-in { padding-inline: 14px; }
 }
 
-/* What comes with the landed name: its level above it and, before a round, its line under it, in room kept for them. */
-.sb-next-lvl, .sb-next-line { display: grid; transition: opacity 0.2s ease; }
-.sb-next-lvl.is-off, .sb-next-line.is-off { opacity: 0; visibility: hidden; }
+/* What comes with the game: its level above it once it has landed, and the line under it, which builds itself along with the
+   box and stands full until then. Their room is kept. */
+.sb-next-lvl { display: grid; transition: opacity 0.2s ease; }
+.sb-next-lvl.is-off { opacity: 0; visibility: hidden; }
+.sb-next-line { display: grid; justify-items: center; }
+.sb-next-line .sb-bar { transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.24s ease-out; }
+.sb-next-line.is-off .sb-bar { opacity: 0; transform: scaleX(0.1); transition: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .reel::before, .sb-next-line .sb-bar { transition: none; }
+}

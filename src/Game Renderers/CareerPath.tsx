@@ -19,9 +19,9 @@ import { CAREER_PATH_MAX, careerPathScore } from "../utils/gameScoring";
 import { FEEDBACK, PLACEHOLDER, ON_BOARD } from "../constants/messages";
 import { guessShareText } from "../utils/shareResult";
 import { useShareButton } from "../hooks/useShareButton";
+import { useAnswersShown } from "../context/BoardHoldContext";
 import type { PlayerIndexEntry, PlayerTeamStint, OnGameEnd, CareerPathQuestion } from "../types/types";
 import "../styles/CareerPath.css";
-import { useAnswersShown } from "../context/BoardHoldContext";
 
 export interface CareerPathProps {
   gameInfo: (CareerPathQuestion | PlayerIndexEntry)[];
@@ -35,6 +35,8 @@ export interface CareerPathProps {
 
 /** Which pane the end-of-game stage shows: the card rail or the name + headshot. */
 type View = "career" | "answer";
+/** Online: how long the board stays after the toggle is pressed, so the whole career can be read. */
+const TURNED_READ_MS = 4000;
 
 interface GuessEntry {
   question_id: string;
@@ -277,13 +279,13 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
         : undefined,
     });
     setEndState({ score, won });
-    // Online the board only stands for a moment: a loss shows who it was too.
-    setView(won || answersShown ? "answer" : "career");
+    setView("answer"); // found or not, solo or online (owner, 2027-01-01); the toggle leads back to the cards
     setBottomPhase("score");
   };
 
   const toggleView = () => {
     if (!player) return;
+    answersShown?.(TURNED_READ_MS, true);
     if (view === "answer") {
       setView("career");
       revealRest();
@@ -359,8 +361,8 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
       {/* Eyebrow during play; the career/answer toggle at the end (same 22px box) */}
       <GameFrame.Prompt
         eyebrow={
-          <SwapText swapKey={ended && !answersShown ? "toggle" : "eyebrow"}>
-            {ended && !answersShown ? toggle : <span className="cp-eyebrow">One career, card by card</span>}
+          <SwapText swapKey={ended ? "toggle" : "eyebrow"}>
+            {ended ? toggle : <span className="cp-eyebrow">One career, card by card</span>}
           </SwapText>
         }
       />
@@ -422,7 +424,7 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
           })}
         </motion.div>
 
-        {/* The answer: name + headshot (default on a win, behind the toggle on a loss).
+        {/* The answer: name + headshot (the default at every end; the toggle leads to the career).
             Its children mount only once the game ends, so the name isn't in the DOM and the
             headshot isn't requested during play; the stage height comes from the rail pane.
             `initial` flips to "hidden" at the end so children mounting then start hidden and
@@ -478,9 +480,9 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
       />
       </GameFrame.Action>
 
-      {/* Online the answer comes in at once: "Not him" right under his name would read as said of him (Rule 6.4),
+      {/* The answer comes in at once: "Not him" right under his name would read as said of him (Rule 6.4),
           so after the last miss it is only spoken. */}
-      <SubmitGuessPopup show={showPointsAnimation} text={popUpInfo.Text} color={answersShown && phase === "lost" ? ON_BOARD : popUpInfo.Color} popKey={popKey} />
+      <SubmitGuessPopup show={showPointsAnimation} text={popUpInfo.Text} color={phase === "lost" ? ON_BOARD : popUpInfo.Color} popKey={popKey} />
     </GameFrame>
   );
 }

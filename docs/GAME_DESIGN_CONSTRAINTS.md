@@ -296,7 +296,7 @@ it in dead space with `Close game` pushed to the bottom.
 | Distance | Value | Owned by |
 |---|---|---|
 | Stage top → first component | `--stage-pad` | `.stage-inner` padding |
-| Game bottom → `Close game` | 28 px (content) / 12 px (fill) | `.playing-wrap` gap (`--pw-gap`) |
+| Game bottom → `Close game` | 28 px (content) / 12 px (fill, and under quiet buttons, Rule 4.8) | `.playing-wrap` gap (`--pw-gap`) |
 | `Close game` (or last component) → stage bottom | `--stage-pad` | `.stage-inner` padding |
 
 `--stage-pad` is **30 px** at ≥ 820 px wide, `clamp(14px, 2.6vw, 30px)` below, and 14 px under 480 px of height (`ui.css`). It is
@@ -422,8 +422,11 @@ and what stands inside a part is centred on that part.
 
 ### RULE 4.8 — The input row: the field is centred, the button hangs beside it
 The answer field is centred on the frame. Its submit button hangs to the field's right and is never
-counted when centring. One submit button per row: a secondary action (Give up) goes on its own centred
-line below the row (Contexto, Heatmap). Always `GameFrame.InputRow`, never a hand-built row: it renders the first
+counted when centring. One submit button per row: a secondary action (Give up, a hint) goes on its own centred
+line below the row: `EndSequence`'s `quiet`, with `<GiveUp>` (Contexto, Who Are Ya; Heatmap still has its own). **One small gap, `--gap-tight`
+(12 px, `ui.css`), stands above and below that line and around a start line above the field**, equal as painted (owner,
+2027-01-01). A start text is as tall as its letters: no room kept empty for guesses to come. Give up ends the game with 0
+points through the same path as running out of guesses, online too. Always `GameFrame.InputRow`, never a hand-built row: it renders the first
 child as the field and the rest as actions, in a 3-column grid whose side columns are both as wide as the actions.
 A game with several answers on screen still has one row, under the board (Starting Five).
 TicTacToe's online duel follows it too: the move clock (pressed: "Time to make a move") and Steal share the line below, two 44 px
@@ -589,7 +592,8 @@ Per-guess feedback is `<SubmitGuessPopup show text color />`, a direct child of 
 the empty gap above `Close game`, so it has zero layout footprint. **It never touches or covers anything drawn** (owner, 2026-12-31): at
 least 4 px of clear space to everything around it, as painted: the field with its focus ring, a button with its glow, the board,
 the keys, the clock and players online, the links, the keyboard. The gap is 28 px for that (ring 4, air 4, line 16, air 4), solo,
-online, sideways and above the keyboard (`--kb-line`); it fades without a slide, and a long message steps down from 14 px to
+online, sideways and above the keyboard (`--kb-line`). Under quiet buttons (Rule 4.8) the gap is 12 px, so there the message takes
+their row: they fade out for its 1.5 s, cannot be pressed meanwhile, and nothing moves. It fades without a slide, and a long message steps down from 14 px to
 11 px on its one line: keep every text short enough for that at 320 px. It is always in view (Rule 4.9). Never
 build a per-game popup and never reserve an in-flow row for the message. End-of-game panels are
 covered by Rule 7.3, not this rule.
@@ -605,6 +609,11 @@ Transient content reserves its space up front and costs zero pixels. Techniques,
 2. keep the node mounted and swap its content, reserving the line with a non-breaking space;
 3. `min-height` / `min-width` sized to the longest state;
 4. `position: absolute` inside a parent that already reserves the space.
+
+The one list that may grow is a guess list in `.glide-list` (`ui.css`, `useGlideList`): Who Are Ya and LeContexto (owner, 2026-12-31 and
+2027-01-01). Start line, then a row taller per guess in 0.35 s up to `--list-max` (Who Are Ya 2 to 4 rows, LeContexto 3 to 7 by
+screen height), then it scrolls inside, so the field never leaves the screen. Sideways Who Are Ya keeps one height: its photo
+stands beside the list.
 
 Never conditionally mount an in-flow node, toggle `display: none`, or change line count between states.
 
@@ -904,7 +913,7 @@ Deliberate and reviewed — do not "fix" these. A game may break a rule only wit
 |---|---|---|---|---|
 | Who Are Ya | the guess list is one line before the first guess, then glides one row taller per guess until it is full (`.waya-trail`, `growsPerTurn` in its ui-check adapter) | 6.2 | owner: no big empty space before an answer is given | 2026-12-31 |
 | Starting Five | root `max-width: 720px` (`.gf:has(.s5-cards)`) | 0 | the five-card lineup wraps below ~720 px | ≤ 2026-10 |
-| Contexto | `.endseq` min-height 100 px, 106 px on touch (`.gf:has(.cx-list)`) | 6.2 | its Give up + input row is taller than the default end slot | ≤ 2026-10 |
+| Contexto | at the end `.endseq` is 150 px, 156 px on touch, and the list gives up one row (`.is-short`) | 6.2 | two rows of buttons under the score | ≤ 2026-10 |
 | Heatmap, Contexto, TicTacToe, Who Are Ya, Connections, Wordle, Starting Five, Fan Favorites | no progress bar | 5.0 | no linear progression, or the board, rows or lives already are the progress | ≤ 2026-10 |
 | Connections, Heatmap, Contexto, Wordle, Who Are Ya, Career Path, TicTacToe, Bingo, SuperDraft, Imposter | no `ROUND n/total` label | 0 | these games have no rounds | ≤ 2026-10 |
 | SuperDraft | correct copy is not `Correct! +N` | 6.0 | no per-answer points exist, so `+N` would be false | ≤ 2026-10 |
@@ -916,7 +925,7 @@ Deliberate and reviewed — do not "fix" these. A game may break a rule only wit
 | TicTacToe | solo pays per cell by level, and a cleared board one cell extra (`TTT_POINTS`, `tttScore`); online pays the relay's fixed win / draw / loss (`TTT_ONLINE`) | 9.1 | a round total for a cleared board; owner-set per level | 2026-12-23 |
 | Contexto | `pointsPerCorrect` is the cost per guess past the tenth, not a per-answer reward; solving never pays less than the floor | 9.1 | one open-ended solve; owner-set scale (`contextoScore` in `src/utils/gameScoring.ts`) | 2026-10-20 |
 | Starting Five, Who Are Ya, TicTacToe, Contexto | a perfect game above the 100–200 aim (Tic-Tac-Toe on Hard only) | 9.1 | owner-set values, progression spec §1 "Amended 2026-10-18" | 2026-10-20 |
-| Career Path | no `loader` beat (`input → score`); result line in `Status`, career/answer toggle in `Prompt`, actions alone in `Action` | 7.3 | the reveal is player-driven, so nothing is calculated; the owner's bound is that no button waits more than 400 ms; every slot keeps its play-time height (Rule 6.2) | 2026-10 |
+| Career Path | no `loader` beat (`input → score`); result line in `Status`, career/answer toggle in `Prompt`, actions alone in `Action` | 7.3 | the answer shows first at every end, found or not, and the toggle leads to the whole career (owner, 2027-01-01), so nothing is calculated; the owner's bound is that no button waits more than 400 ms; every slot keeps its play-time height (Rule 6.2) | 2026-10 |
 | Heatmap | `.endseq` min-height 100 px (`.gf:has(.hm-controls)`); Give up on its own line under the input row | 6.2, 4.8 | its Give up + input row is taller than the default end slot; same pattern as Contexto | 2026-10 |
 | NBA Grid | `.endseq` min-height 70 px, 127 px up to 480 px wide (`.gf:has(.ng-board)`) | 6.2 | its hint and input dock share one height; on phones the stage is as tall in play as at the end, so the page below it settles where it was | 2026-12-25 |
 | SuperDraft | bespoke `.sd-result` panel | 8.1 | it has a Share action with no shared equivalent; it ends in place, so there is one end screen | ≤ 2026-10 |

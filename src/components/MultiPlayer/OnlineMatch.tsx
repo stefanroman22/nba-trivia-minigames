@@ -321,11 +321,10 @@ export default function OnlineMatch() {
         <div className="om-intro">
           <Matchup mp={mp} />
           {mp.game && (
-            // Its room is there from the start: nothing moves when it comes in. Its bar starts full once the game is known.
+            // Its room is there from the start: nothing moves when it comes in. Its bar runs once the game is known.
             <motion.div className="om-intro-game" initial={false} animate={reel === "wait" ? "hidden" : "visible"} variants={fadeIn} style={{ visibility: reel === "wait" ? "hidden" : "visible" }}>
               <NextGame
                 reel={mp.reelAt === null ? undefined : reel}
-                lineWaits
                 label={series ? `Game ${series.at + 1} of ${series.games.length}` : undefined}
                 name={mp.game.name}
                 level={mp.levelPick?.mine ? null : mp.level}

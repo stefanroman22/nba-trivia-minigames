@@ -13,16 +13,18 @@
 // precomputed ranking. Names are resolved against the shared names list
 // (useNames / buildNameLookup). Spec:
 // docs/superpowers/specs/2026-09-10-questions-store-design.md §10.3.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import AutocompleteInput from "../components/AutoCompleteInput";
 import EndSequence, { type EndSequencePhase } from "../components/EndSequence";
+import GiveUp from "../components/GiveUp";
 import ScorePanel from "../components/ScorePanel";
 import SubmitGuessPopup from "../components/SubmitGuessPopUp";
 import { Button, GameFrame, Spinner } from "../components/ui";
 import PlayerPhoto from "../components/ui/PlayerPhoto";
 import { BACKEND_ORIGIN } from "../configurations/backend";
 import { FEEDBACK, PLACEHOLDER, ON_BOARD } from "../constants/messages";
+import { followRow, useGlideList } from "../hooks/useGlideList";
 import { useNames } from "../hooks/useNames";
 import { apiFetch } from "../utils/Api";
 import { normalizeAnswer } from "../utils/answerMatch";
@@ -311,8 +313,6 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
     setRows((prev) => [...prev, { pid, name, rank, hint: true }].sort((a, b) => a.rank - b.rank));
     saveBoard(day, [...guessedIds, pid], hinted);
     flash(FEEDBACK.hint(name, rank), "var(--brand)");
-    // The hint is the new best, so it lands at the top of a list the player may have scrolled.
-    listRef.current?.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
   };
 
   const handleGuess = (raw: string) => {
@@ -361,6 +361,18 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
     endOnce(0, false, rows);
   };
 
+  const revealed = won || gaveUp;
+  useGlideList(listRef, rows.length + Number(revealed));
+  // The newest guess stands where its rank puts it: in a list that is full, the list follows it there.
+  const newest = [...guessedIds].at(-1);
+  const at = rows.findIndex((r) => r.pid === newest);
+  const fresh = newest !== undefined && !restoredIds.has(newest);
+  useLayoutEffect(() => {
+    if (fresh && at >= 0 && listRef.current) return followRow(listRef.current, at, !!reduce);
+    // Once per guess: where the others stand does not move the list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newest]);
+
   // Loading, then the unplayable-round state. Once the shared names list has
   // resolved (or failed) and there is still no secret, ranking or name, the
   // round can't be played: an error in the frame (Rule 0), no spinner.
@@ -382,7 +394,6 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
   const restoredGuesses = [...restoredIds].filter((id) => !hintIds.has(id)).length;
   const barWidth = (rank: number) =>
     `${Math.max(5, Math.round(100 * (1 - (rank - 1) / Math.max(1, poolSize - 1))))}%`;
-  const revealed = won || gaveUp;
 
   return (
     <GameFrame>
@@ -415,11 +426,14 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
         <span className="cx-row-rank tnum">#1</span>
       </div>
 
-      <div className={`cx-list${revealed && !multiplayer ? " is-short" : ""}`} ref={listRef}>
-        {/* One presence for both states, so the empty prompt fades out as the first row enters.
-            popLayout pops the exiting prompt out of flow (over the positioned .cx-list), so the first
-            row mounts in its final place; rows have no exit, so popLayout doesn't change them.
-            The prompt is only for a round in progress: once the round is solved or given up it fades. */}
+      {/* As tall as its prompt, then a row taller per guess up to a few rows (.glide-list, ui.css); after that it scrolls. */}
+      <div
+        className={`cx-list glide-list${rows.length === 0 ? " is-empty" : ""}${revealed && !multiplayer ? " is-short" : ""}`}
+        style={{ "--list-shown": Math.max(1, rows.length) } as CSSProperties}
+        ref={listRef}
+      >
+        {/* The prompt fades out of the flow (popLayout) as the first row opens in its place. It is only for a round in
+            progress: once the round is solved or given up it fades. */}
         <AnimatePresence mode="popLayout" initial={false}>
           {rows.length === 0 && !revealed && !restorePending && (
             <motion.div key="empty" className="cx-empty" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
@@ -427,30 +441,24 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
               <p className="cx-empty-sub">#1 is the secret. Green is close, red is cold.</p>
             </motion.div>
           )}
-            {rows.map((r) => {
-              const color = rankColor(r.rank);
-              return (
-                <motion.div
-                  key={r.pid}
-                  layout={!reduce}
-                  // A row restored from the saved board is already there: only a new guess enters.
-                  initial={reduce || restoredIds.has(r.pid) ? false : { opacity: 0, y: -6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.25 }}
-                  className={`cx-row is-${color}${r.rank === 1 ? " is-win" : ""}`}
-                >
-                  <span className="cx-row-name font-display">
-                    {r.name}
-                    {r.hint && <span className="cx-hint-tag"> HINT</span>}
-                  </span>
-                  <span className="cx-bar-track">
-                    <span className="cx-bar-fill" style={{ width: barWidth(r.rank) }} />
-                  </span>
-                  <span className="cx-row-rank tnum">#{r.rank}</span>
-                </motion.div>
-              );
-            })}
         </AnimatePresence>
+        {/* A new row opens from nothing where its rank puts it, so the others slide apart. A row restored from the saved
+            board is already there. */}
+        {rows.map((r) => (
+          <div
+            key={r.pid}
+            className={`cx-row glide-row is-${rankColor(r.rank)}${r.rank === 1 ? " is-win" : ""}${restoredIds.has(r.pid) ? " is-restored" : ""}`}
+          >
+            <span className="cx-row-name font-display">
+              {r.name}
+              {r.hint && <span className="cx-hint-tag"> HINT</span>}
+            </span>
+            <span className="cx-bar-track">
+              <span className="cx-bar-fill" style={{ width: barWidth(r.rank) }} />
+            </span>
+            <span className="cx-row-rank tnum">#{r.rank}</span>
+          </div>
+        ))}
       </div>
       </GameFrame.Board>
 
@@ -459,31 +467,32 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
         <EndSequence
           phase={bottomPhase}
           input={
-            <div className="cx-controls">
-              <GameFrame.InputRow>
-                <AutocompleteInput
-                  placeholder={PLACEHOLDER.player}
-                  value={guess}
-                  setValue={setGuess}
-                  suggestions={suggestions}
-                  onSubmit={(v) => handleGuess(v)}
-                  maxResults={8}
-                  locked={revealed}
-                />
-                <Button
-                  size="md"
-                  aria-label="Confirm guess"
-                  onClick={() => handleGuess(guess)}
-                  softDisabled={won || gaveUp || guess.trim() === ""}
-                >
-                  Confirm
-                </Button>
-              </GameFrame.InputRow>
-
+            <GameFrame.InputRow>
+              <AutocompleteInput
+                placeholder={PLACEHOLDER.player}
+                value={guess}
+                setValue={setGuess}
+                suggestions={suggestions}
+                onSubmit={(v) => handleGuess(v)}
+                maxResults={8}
+                locked={revealed}
+              />
+              <Button
+                size="md"
+                aria-label="Confirm guess"
+                onClick={() => handleGuess(guess)}
+                softDisabled={won || gaveUp || guess.trim() === ""}
+              >
+                Confirm
+              </Button>
+            </GameFrame.InputRow>
+          }
+          quiet={
+            <>
               {day && (
                 <button
                   type="button"
-                  className="cx-giveup cx-hint"
+                  className="gf-giveup cx-giveup cx-hint"
                   onClick={handleHint}
                   aria-disabled={revealed || hintWait > 0 || undefined}
                 >
@@ -492,15 +501,8 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
                     : hintCost > 0 ? `Hint (−${hintCost} pts)` : "Hint (free)"}
                 </button>
               )}
-              <button
-                type="button"
-                className="cx-giveup"
-                onClick={handleGiveUp}
-                aria-disabled={won || gaveUp || undefined}
-              >
-                Give up
-              </button>
-            </div>
+              <GiveUp onClick={handleGiveUp} over={revealed} />
+            </>
           }
           score={
             <ScorePanel

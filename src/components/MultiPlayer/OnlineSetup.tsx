@@ -13,6 +13,7 @@ import { Button, CourtLoader, Stage } from "../ui";
 import AutoHeight from "../motion/AutoHeight";
 import SegmentedTabs from "../motion/SegmentedTabs";
 import SwapText from "../motion/SwapText";
+import StageHeading from "../StageHeading";
 import { preloadable } from "../../utils/preloadable";
 import ErrorBoundary from "../ErrorBoundary";
 import FriendChallengeList from "./FriendChallengeList";
@@ -101,14 +102,7 @@ export default function OnlineSetup({ address = null }: { address?: Parameters<t
   return (
     <section className="stage-col">
       <div className="stage-title">
-        <h1 className="font-display on-title"><SwapText>{title}</SwapText></h1>
-        <AnimatePresence initial={false}>
-          {game && !seriesOver && (
-            <motion.button key="how" type="button" className="info-btn" aria-label="How to play" onClick={() => open("instructions", { game })} variants={fadeIn} initial="hidden" animate="visible" exit="exit">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg>
-            </motion.button>
-          )}
-        </AnimatePresence>
+        <StageHeading name={title} swaps onInfo={game && !seriesOver ? () => open("instructions", { game }) : undefined} />
       </div>
       <Stage phaseKey={online || returning ? "online" : lobby ? "lobby" : "setup"}>
         {returning ? (

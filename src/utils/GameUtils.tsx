@@ -475,7 +475,7 @@ export const games: Game[] = [
     intro: "Blur, clues, deduction. Unmask the mystery player in as few guesses as you can.",
     rules: [
       { n: "1", t: "Guess any player. Attributes come back green (exact) or yellow (close)." },
-      { n: "2", t: "Every miss sharpens the photo. 8 guesses max." },
+      { n: "2", t: "Every miss sharpens the photo. 8 guesses max. Give up, and you score 0." },
       { n: "3", t: `Solve early: ${WHO_ARE_YA_MAX} points minus ${WHO_ARE_YA_COST} per wrong guess.` },
     ],
     instruction: `

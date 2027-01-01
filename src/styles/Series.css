@@ -37,6 +37,7 @@
 .sb-next-name { font-size: 18px; color: var(--text); }
 .sb-bar { width: 160px; height: 3px; margin-top: 6px; border-radius: 2px; background: var(--line2); overflow: hidden; }
 .sb-bar i { display: block; height: 100%; background: var(--brand); transform-origin: left; animation: sbRunOut linear forwards; }
+.sb-next .sb-bar i { animation-timing-function: cubic-bezier(0.25, 0.1, 0.9, 0.9); } /* sets off softly */
 @keyframes sbRunOut { to { transform: scaleX(0); } }
 
 /* The level of the round about to start, on the VS screen */

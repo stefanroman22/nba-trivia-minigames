@@ -281,6 +281,60 @@
 .endseq { width: 100%; display: flex; justify-content: center; min-height: 46px; }
 .endseq-slot { width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 
+/* Quiet buttons under the answer row (EndSequence `quiet`: Give up, a hint), one small gap under the field and one above
+   what follows (Rule 4.8). The row keeps its place until the result, and what replaces the answer row stands in that row's
+   place. The game's message has their place for its moment (Rule 6.1): they fade for it and nothing moves. */
+:root { --gap-tight: 12px; --quiet-h: 34px; }
+.gf-quiet { display: flex; justify-content: center; gap: 8px; width: 100%; height: var(--quiet-h); margin-top: var(--gap-tight); transition: opacity 0.2s ease; }
+.endseq.has-quiet { min-height: calc(46px + var(--gap-tight) + var(--quiet-h)); }
+.endseq.has-quiet .endseq-slot:has(.spinner-ring), .om-stage--play .endseq.has-quiet .endseq-slot { align-self: flex-start; min-height: 46px; }
+.playing-wrap:has(.feedback-slot .gf-feedback) .gf-quiet, .gf:has(.feedback-inline .gf-feedback) .gf-quiet,
+:root[data-kb] .gf-quiet { opacity: 0; pointer-events: none; transition-duration: 0.08s; }
+/* A quiet pill with a 44px-tall press (::after, Rule 4.10). */
+.gf-giveup {
+  position: relative;
+  flex: none;
+  height: 100%;
+  padding: 0 18px;
+  font: inherit;
+  font-size: 0.82rem;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line2);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+.gf-giveup::after { content: ""; position: absolute; inset: -6px -1px; }
+@media (hover: hover) { .gf-giveup:hover:not([aria-disabled="true"]) { color: var(--bad); border-color: var(--bad); } }
+.gf-giveup:active:not([aria-disabled="true"]) { color: var(--bad); border-color: var(--bad); }
+.gf-giveup:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.gf-giveup[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+
+/* A guess list that is as tall as what it holds (Who Are Ya, LeContexto): its start line, then a row taller per guess up to
+   --list-max, past which it scrolls inside. Box and new row open at one pace, so nothing jumps and no row is cut. The game
+   sets --list-row, --list-max, --list-shown, and for the start line its height (--list-start) and the gap its board has above
+   the list (--list-above). */
+.glide-list {
+  --list-gap: 6px;
+  --list-glide: 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  flex: none;
+  height: min(var(--list-shown) * (var(--list-row) + var(--list-gap)) - var(--list-gap), var(--list-max));
+  transition: height var(--list-glide), margin var(--list-glide);
+}
+/* The start line has --gap-tight above and below it, whatever the board's own gaps are. */
+.glide-list.is-empty { height: var(--list-start); margin-block: calc(var(--gap-tight) - var(--list-above)) calc(var(--gap-tight) - var(--gf-gap)); }
+.glide-row { overflow: hidden; }
+.glide-list .glide-row { height: var(--list-row); animation: glide-row-in var(--list-glide); }
+.glide-list .glide-row.is-restored { animation: none; }
+@keyframes glide-row-in {
+  from { height: 0; min-height: 0; margin-bottom: calc(-1 * var(--list-gap)); padding-block: 0; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glide-list { transition: none; }
+  .glide-list .glide-row { animation: none; }
+}
+
 /* Compact brand-orange ring spinner (Spinner.tsx) — faint orange track, solid
    orange arc, reusing the shared `spin` keyframe. */
 .spinner-ring {
@@ -561,6 +615,10 @@
 /* In the flow the line adds no height; sideways, where the gaps are small, what its 28px still lack. */
 .feedback-room { width: 100%; height: 0; }
 @media (max-height: 480px) { .feedback-room { height: 12px; } }
+/* Under a game with quiet buttons the message needs no room of its own: it has their row. */
+.gf:has(.has-quiet) > .feedback-room { height: 0; margin-top: calc(-1 * var(--gf-gap)); }
+.gf:has(.has-quiet) .feedback-rail--inline { bottom: 0; }
+.gf:has(.has-quiet) .feedback-inline { height: var(--quiet-h); padding-top: 0; }
 .feedback-inline {
   height: 28px;
   padding-top: 5px;     /* the focus ring of the field above */
