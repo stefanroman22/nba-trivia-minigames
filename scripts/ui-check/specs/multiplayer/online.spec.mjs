@@ -386,11 +386,12 @@ test.describe('pair A', () => {
       if (n < 3) await atOnce((p) => p.page.locator(landed).waitFor({ state: 'attached', timeout: 5000 }));
       const names = await atOnce((p) => p.page.evaluate(`((reel) => [reel?.querySelector('.sr-only')?.textContent ?? null, (${reelName.toString()})(reel)])(document.querySelector('.om-stage--results .reel.is-landed'))`));
       await atOnce((p) => p.audit.shot(`standings-${n}`));
+      if (n < 3) await atOnce((p) => p.page.waitForFunction(() => window.__scores.ran !== null && window.__scores.ran < 0.95, null, { timeout: 2000 }).catch(() => {})); // the bar sets off softly
       const recs = await atOnce((p) => p.page.evaluate(() => { window.__scores.stop = true; return window.__scores; }));
       const shown = recs.map((r) => r.last);
       if (n < 3) for (const r of recs) {
         expect(r.bar, 'the bar under the standings stands full while the names roll').toBeGreaterThan(0.98);
-        expect(r.ran, 'and runs once the game is known').toBeLessThan(0.98);
+        expect(r.ran, 'and runs once the game is known').toBeLessThan(0.95);
       }
       expect(recs.map((r) => itRolled(r.spots)), 'the next game rolls in on both screens, except after the last').toEqual([n < 3, n < 3]);
       expect(names.flat(), 'the same next game on both screens, standing in the window').toEqual(Array(4).fill(names[0][0]));
