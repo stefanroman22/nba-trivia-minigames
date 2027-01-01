@@ -34,7 +34,7 @@ export const FILES = {
   'LC-LIVE-02': [['backend/backend/health.py', '/api/health/']],
   'LC-LIVE-03': [['src/utils/gameData.ts', 'the client of the v3 data host'], ['backend/trivia/data_pipeline/publish_v3.py', 'publishes the v3 data']],
   'LC-LIVE-04': [['backend/users/leaderboard.py', 'the board rows, rank and total'], ['backend/users/views.py', 'get_users']],
-  'LC-LIVE-05': [['src/components/LogInSignUp.tsx', 'GoogleOAuthProvider clientId']],
+  'LC-LIVE-05': [['src/configurations/backend.tsx', 'GOOGLE_CLIENT_ID']],
   'LC-LIVE-06': [['multiplayer_server/src/index.js', 'the relay (deployed on Railway — owner parks relay deploys)']],
   'LC-LIVE-07': [['next.config.ts', 'rendering/caching of the routes']],
 };
