@@ -33,7 +33,7 @@ Also a task on its own: "write the text for this post".
    already used is `/mnt/project-files/marketing/social/ledger.json`.
 2. Run `python3 scripts/marketing/social/make.py --week <iso-week> --count 4 --out <folder> --ledger <ledger>`.
    It writes the MP4s, the covers and `videos.json` (caption, hashtags, answer, posting time).
-3. Look at each video: its cover and one frame at the reveal. Reject one with cut-off text, an obscure question, or two
+3. Look at each video: its cover beside a frame of it (rules: "Cover" in `VIDEO_STYLE.md`) and one frame at the reveal. Reject one with cut-off text, an obscure question, or two
    defensible answers. To replace it, leave the rejected item in the ledger and make a new week folder with `--count 1`.
 4. Replace the template caption: write each video's text with the task above. Never give away the answer.
 5. Write one LinkedIn post (below).

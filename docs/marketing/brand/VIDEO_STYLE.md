@@ -78,6 +78,15 @@ A cloud session without his PC asks to connect it, or installs the public guide 
 
 ## Cover (owner, 2027-01-01)
 - Every video gets its own cover about what it asks: one short question in big letters, one strong picture of it, never the answer.
+- **Related to the video:** the question, names, teams and year on the cover are the ones in that video. Someone who taps it sees
+  that same question. Nothing on it that the video does not show or ask.
+- **Same look as the video:** the same ground with the orange tint at the top, Russo One in white with one part in `--brand`, the
+  same cards, team badges, player figures and orange question mark. Flat, no photos or club logos, green and red only for answers
+  (so not on a cover).
+- **Made for a small picture:** two lines of about 186px, at most six words, one thing to look at. Check it at 124px wide.
+- **One series, not copies:** the headline stays in the same place and size on every cover, so the profile looks like one set. The
+  picture under it changes with the question.
+- Before it is shown: put it beside a frame of the video. Same theme, same question, answer not given away.
 - 1080 by 1920 (2160 by 3840 for YouTube). Everything that matters between 240 and 1680 px: the profile grids cut the rest off.
 - Buffer takes no cover image, only a frame of the video. So the posted file ends with the cover for 0.2 seconds and the post's
   thumbnail points at it. On YouTube the cover image is uploaded by hand in YouTube Studio on a computer.
