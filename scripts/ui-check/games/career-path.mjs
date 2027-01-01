@@ -47,6 +47,17 @@ export default {
   latencyPlan: (t) => t === 1, // a miss, then the right name (a right first guess would end the game after one sample)
   timerMs: null,
   pointsPerCorrect: null, // varies: the answer result carries `points`
+  feedback: {
+    selector: '.feedback-slot > *',
+    // The ordinary copy, but after the last miss the answer stands on the board at once, so "Not him" is only spoken (Rule 6.4).
+    copy: (t, r, colors) => {
+      const want = t.correct ? `Correct! +${t.points}` : 'Not him';
+      const problems = r.text === want ? [] : [`"${r.text}" instead of "${want}"`];
+      if (!t.correct && t.meta.last && r.drawn) problems.push('"Not him" is drawn right under his name');
+      if (!t.correct && !t.meta.last && (!r.drawn || r.color !== colors.bad)) problems.push(`${r.drawn ? r.color : 'not drawn'} instead of var(--bad) ${colors.bad}`);
+      return problems;
+    },
+  },
   scenarios: {
     perfect: true, // right first guess → 200
     wrong: true, // a miss per card until the last guess → 0
@@ -105,37 +116,46 @@ export default {
     await typeAndConfirm(page, guess, { confirm: L(page, 'games.confirmGuess') });
     const next = await nextTurn(page, keyOf, st.key, shellIsOver);
     st.key = next.key;
-    return { over: next.over, truth: right ? player.full_name : null, correct: right, points };
+    return { over: next.over, truth: right ? player.full_name : null, correct: right, points, meta: { last: next.over } };
   },
 
   isOver: shellIsOver,
 
-  /** In place: a win shows the player's name (answer pane); a loss has every card face-up and the name behind "See the answer". */
-  async endReveal(page, ctx, turns) {
+  /** In place, found or not: the player's name first; "See full career" turns to the rail with every card face-up, and back. */
+  async endReveal(page, ctx) {
     const problems = [];
     const { player, stints } = ctx.state;
-    const won = turns.some((t) => t.correct);
-    const rail = await readRail(page);
-    if (rail.filter((c) => c.up).length !== stints && !won) problems.push(`${rail.filter((c) => c.up).length} of ${stints} career cards face-up after the loss`);
-    const nameVisible = () => page.evaluate(() => {
-      const e = document.querySelector('.playing-wrap .cp-reveal-name');
-      const pane = e && e.closest('.cp-answer');
-      return e ? { text: e.textContent.trim(), visible: e.getBoundingClientRect().height > 0 && !!pane && getComputedStyle(pane).visibility !== 'hidden' && +getComputedStyle(pane).opacity > 0.5 } : null;
+    const toggle = page.locator('.playing-wrap .cp-toggle');
+    const read = () => page.evaluate(() => {
+      const seen = (e) => {
+        if (!e || e.getBoundingClientRect().height <= 0 || getComputedStyle(e).visibility === 'hidden') return false;
+        let o = 1;
+        for (let n = e; n; n = n.parentElement) o *= +getComputedStyle(n).opacity;
+        return o > 0.5;
+      };
+      const name = document.querySelector('.playing-wrap .cp-reveal-name');
+      return { name: name?.textContent.trim() ?? null, named: seen(name), rail: seen(document.querySelector('.playing-wrap .cp-rail')), toggle: document.querySelector('.playing-wrap .cp-toggle')?.innerText.trim() ?? null };
     });
-    let shown = await nameVisible();
-    if (!won) {
-      // Loss: the answer is one click away ("See the answer" toggle).
-      const toggle = page.locator('.playing-wrap .cp-toggle');
-      if (!(await toggle.isVisible({ timeout: 1000 }).catch(() => false))) problems.push('no "See the answer" toggle after the loss');
-      else {
-        await toggle.click();
-        await page.waitForTimeout(700);
-        shown = await nameVisible();
-      }
-    }
-    if (!shown) problems.push('the player\'s name is not in the end state');
-    else if (!shown.visible) problems.push(`the player's name "${shown.text}" is not visible`);
-    else if (normAnswer(shown.text) !== normAnswer(player.full_name)) problems.push(`the end state names "${shown.text}", the player was ${player.full_name}`);
+    const answer = (s, when) => {
+      if (!s.named) problems.push(`the player's name ${s.name ? `"${s.name}" is not visible` : 'is missing'} ${when}`);
+      else if (normAnswer(s.name) !== normAnswer(player.full_name)) problems.push(`the end state names "${s.name}", the player was ${player.full_name}`);
+      if (s.toggle !== 'See full career') problems.push(`the toggle reads "${s.toggle}" ${when}, expected "See full career"`);
+    };
+    const first = await read();
+    answer(first, 'at the end');
+    if (first.rail) problems.push('the career cards still show under the answer');
+    if (!first.toggle) return problems;
+    await toggle.click();
+    await page.waitForTimeout(700);
+    const facing = async () => (await readRail(page)).filter((c) => c.up).length;
+    for (let i = 0; i < 12 && (await facing()) < stints; i++) await page.waitForTimeout(250); // the rest turn over one by one
+    const career = await read(), up = await facing();
+    if (!career.rail || career.named) problems.push(`"See full career" shows ${career.named ? 'the answer still' : 'no career cards'}`);
+    if (up !== stints) problems.push(`${up} of ${stints} career cards face-up in the full career`);
+    if (career.toggle !== 'See the answer') problems.push(`the toggle reads "${career.toggle}" over the career, expected "See the answer"`);
+    await toggle.click();
+    await page.waitForTimeout(700);
+    answer(await read(), 'after turning back');
     return problems;
   },
 };

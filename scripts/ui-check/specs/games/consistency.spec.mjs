@@ -8,11 +8,33 @@ import { newCtx, playTurns, realUserAgent, startGame, waitOver } from '../../lib
 import { capture } from '../../lib/capture.mjs';
 import { fiberReader } from '../../lib/fiber.mjs';
 import { contextOptions } from '../../lib/viewports.mjs';
-import { missingParts, oddOnes, partsInPage, pointsIn } from '../../lib/consistency.mjs';
+import { missingParts, oddOnes, partsInPage, pointsIn, WITHOUT_PART } from '../../lib/consistency.mjs';
 
 // Logged out, a browser context per game: a guest's daily Wordle and Contexto are keyed by a fresh device id.
 test.use({ persona: 'guest', userAgent: realUserAgent });
 const WIDTHS = ['phone-390', 'desktop-1366'];
+
+/** Games whose wrong answer has no message on screen (Rule 6.0's deviations): LeContexto's rank stands in the list, its words are only
+ *  heard, so they have no look to compare. games/contexto.mjs fails when they are drawn after all. */
+const HEARD = new Set(['contexto']);
+const dropMessage = (parts) => { for (const k of Object.keys(parts)) if (k.startsWith('wrong: message')) delete parts[k]; };
+
+/** The row over the stage: the name left, the pill in the middle without a dot, How to play at the right edge. → what is wrong */
+const titleRow = (wide) => {
+  const row = document.querySelector('.stage-title').getBoundingClientRect(), at = (q) => document.querySelector(`.stage-title ${q}`)?.getBoundingClientRect();
+  const name = at('h1'), pill = at('.chip'), info = at('.info-btn'), bad = [];
+  if (!name || !pill || !info) return ['the name, the pill or the How to play button is missing'];
+  if (Math.abs(name.left - row.left) > 1) bad.push(`the name starts ${Math.round(name.left - row.left)}px from the left`);
+  if (Math.abs(row.right - info.right) > 1) bad.push(`How to play stands ${Math.round(row.right - info.right)}px from the right edge`);
+  const off = Math.round((pill.left + pill.right - row.left - row.right) / 2);
+  const text = document.createRange();
+  text.selectNodeContents(document.querySelector('.stage-title h1'));
+  const after = pill.left - text.getBoundingClientRect().right; // a name longer than half the row pushes it along
+  if (Math.abs(off) > (wide ? 2 : 24) && !(wide && off > 0 && after <= 10)) bad.push(`the pill stands ${off}px from the middle`);
+  if (after < 0 || pill.right > info.left) bad.push('the pill lies on the name or the button');
+  if (document.querySelector('.stage-title .chip .dot')) bad.push('the pill has a dot');
+  return bad;
+};
 
 test.describe(() => {
   test.skip(({ vpId }) => !WIDTHS.includes(vpId), 'one phone and one computer size: the parts scale the same way in between');
@@ -35,12 +57,14 @@ test.describe(() => {
           await page.evaluate(() => document.fonts.ready);
           await page.waitForFunction(() => /\S/.test((document.querySelector('.stage-col .idle button.btn-primary') || {}).innerText || ''), null, { timeout: 8000 }).catch(() => {}); // a daily game first asks whether today's is played
           await measure('idle');
+          const title = await page.evaluate(titleRow, vp.id === 'desktop-1366');
+          if (title.length) audit.violation('title-row', { selector: '.stage-title', measured: `${g.id}: ${title.join(', ')}`, expected: 'name left, pill in the middle (at most 24px off on a phone, right after a name longer than half the row on a computer), How to play right' });
           await startGame(page);
           if (adapter.ready) await adapter.ready(page);
           await measure('playing');
           const ctx = newCtx({ cap, fiber, vp, audit: null }, 'partial');
           const misses = adapter.partialMisses ?? (adapter.lives ? Math.max(1, adapter.lives - 1) : 1);
-          const { turns } = await playTurns(page, adapter, ctx, { plan: (t) => t >= misses, onFirstFeedback: async (right) => { if (!right) { await page.waitForTimeout(250); await measure('wrong'); } } });
+          const { turns } = await playTurns(page, adapter, ctx, { plan: (t) => t >= misses, onFirstFeedback: async (right) => { if (!right) { await page.waitForTimeout(250); await measure('wrong'); if (HEARD.has(g.id)) dropMessage(parts); } } });
           const right = turns.filter((t) => t.correct).map((t) => pointsIn(t.feedback && t.feedback.text)).find(Boolean);
           const colour = turns.filter((t) => t.correct && t.feedback && /\+\d/.test(t.feedback.text || '')).map((t) => t.feedback.color).find(Boolean);
           if (colour) parts['right answer: message colour'] = colour;
@@ -57,7 +81,8 @@ test.describe(() => {
       }
     };
     await Promise.all([work(), work(), work()]);
-    for (const m of missingParts(rows.filter((r) => !failed.has(r.id)))) audit.violation('inconsistent', { selector: m.part, measured: `${m.games.join(', ')}: not there`, expected: 'every game has it (EVERY_GAME, lib/consistency.mjs)' });
+    const without = [...WITHOUT_PART, ...[...HEARD].map((game) => ({ game, part: 'wrong: message text size' }))];
+    for (const m of missingParts(rows.filter((r) => !failed.has(r.id)), { without })) audit.violation('inconsistent', { selector: m.part, measured: `${m.games.join(', ')}: not there`, expected: 'every game has it (EVERY_GAME, lib/consistency.mjs)' });
     for (const o of oddOnes(rows)) {
       audit.violation('inconsistent', { selector: o.part, measured: `${o.games.join(', ')}: ${JSON.stringify(o.value)}`, expected: `${JSON.stringify(o.standard)}, as in ${o.share}` });
     }

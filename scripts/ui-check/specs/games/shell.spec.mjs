@@ -11,6 +11,8 @@ import { GAMES_LOCAL_LOAD, realUserAgent, startGame } from '../../lib/game-drive
 
 test.use({ persona: 'guest', userAgent: realUserAgent });
 
+const QUIET = new Set(['contexto', 'who-are-ya']);
+
 test('[GM-SHELL-01] every visible game keeps the shell contract while playing', async ({ page, audit }) => {
   test.setTimeout(420_000);
   for (const g of playableGames()) {
@@ -27,7 +29,10 @@ test('[GM-SHELL-01] every visible game keeps the shell contract while playing', 
         audit.violation('shell-contract', { selector: '.playing-wrap', measured: `${g.id}: .stage-inner / .playing-wrap / .exit-link missing`, expected: 'the playing shell is mounted' });
         return;
       }
-      for (const f of shellFailures(row)) {
+      // Rule 4.2: 28px to Close game, 12px in a fill game and under quiet buttons (Rule 4.8), which only these two games have.
+      const quiet = await page.evaluate(() => !!document.querySelector('.playing-wrap .has-quiet'));
+      if (quiet !== QUIET.has(g.id)) audit.violation('shell-contract', { selector: `${g.id} .has-quiet`, measured: `${g.id}: ${quiet ? '' : 'no '}quiet buttons under the field`, expected: `quiet buttons (Give up) in ${[...QUIET].join(' and ')} only (Rule 4.8)` });
+      for (const f of shellFailures(quiet ? { ...row, isContent: false } : row)) {
         if (f.endsWith(' off centre — Rule 4.7')) audit.violation('off-centre', { selector: `${g.id} .gf`, measured: f, expected: 'every component centred on the game frame: box within 1.5px, text ink within 2px (Rule 4.7)' });
         else audit.violation('shell-contract', { selector: `${g.id} .playing-wrap > :first-child`, measured: f, expected: 'GAME_DESIGN_CONSTRAINTS Rule 0 / 4.1 / 4.2 / 4.2a / 1.2' });
       }
