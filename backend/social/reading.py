@@ -211,6 +211,10 @@ def _take_in(platform, row):
     return spot, post
 
 
+# Platforms we do not post on for now. Their text is filled in, so turning one on is one click.
+OFF = ("facebook", "x")
+
+
 def _fit(text, limit):
     """The whole sentences that fit, or the text as it is when not even the first one does."""
     short = text
@@ -221,7 +225,8 @@ def _fit(text, limit):
 
 def _fill_by_hand(post):
     """One text goes to every platform (owner, 2026-12-30): those posted by hand, such as Facebook and X, get it too.
-    LinkedIn is off for now and Reddit has its own rules, so those two are skipped until someone turns them on."""
+    Facebook, X and LinkedIn are off for now (owner, 2027-01-01) and Reddit has its own rules, so those are skipped
+    until someone turns them on."""
     by_platform = {v.platform: v for v in post.variants.all()}
     base = next((by_platform[p] for p in ("tiktok", "instagram", "shorts") if by_platform[p].text), None)
     for platform in ("facebook", "x", *buffer.BY_HAND):
@@ -229,6 +234,8 @@ def _fill_by_hand(post):
         if base and not v.text and not v.external_id:
             v.text = _fit(base.text.replace(" (link in bio)", ""), RULES[platform][1])
             v.hashtags = base.hashtags[:{"x": 1, "shorts": 2}.get(platform, 0)]
+            if platform in OFF:
+                v.status = S.SKIPPED
             v.save()
     post.variants.filter(platform__in=("linkedin", "reddit"), text="", external_id="").update(status=S.SKIPPED)
 

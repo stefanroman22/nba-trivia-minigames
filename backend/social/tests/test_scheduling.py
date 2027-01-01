@@ -330,8 +330,9 @@ class PostsFromBufferTests(Rows):
         self.assertEqual((got["tiktok"]["status"], got["tiktok"]["text"], got["tiktok"]["hashtags"]), ("scheduled", CAPTION, ["#NBA", "#hoops"]))
         self.assertEqual((got["shorts"]["text"], got["shorts"]["hashtags"]), (CAPTION, ["#NBA"]))
         self.assertIsNotNone(got["instagram"]["planned_at"])
-        # By hand: the same text, not planned yet. LinkedIn and Reddit are off.
-        self.assertEqual((got["x"]["status"], got["x"]["text"], got["x"]["hashtags"]), ("draft", CAPTION, ["#NBA"]))
+        # Off for now: Facebook and X have the same text ready, LinkedIn and Reddit have none.
+        self.assertEqual((got["x"]["status"], got["x"]["text"], got["x"]["hashtags"]), ("skipped", CAPTION, ["#NBA"]))
+        self.assertEqual(got["facebook"]["status"], "skipped")
         self.assertEqual((got["facebook"]["text"], got["facebook"]["hashtags"]), (CAPTION, []))
         self.assertEqual((got["linkedin"]["status"], got["reddit"]["status"]), ("skipped", "skipped"))
         self.assertFalse(self.sync(*self.launch_again(post)))
