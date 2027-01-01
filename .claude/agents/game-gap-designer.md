@@ -24,12 +24,11 @@ not, or a rule of Stefan's explains it, say so in `reject` with the reason; that
 
 ## The picture after
 The picture must be the running app with the change in it. Two ways:
-1. Build it in a throwaway worktree (`git worktree add <run dir>/wt HEAD`, link `node_modules`), run the site from there on
-   another port, and take the same screen. Use this for anything with behaviour, and check that the fix works.
+1. Build it in the throwaway copy the brief gives you, with its own servers, and take the same screen. Use this for anything with behaviour, and check that the fix works.
 2. Change the text or style in the open page (`page.evaluate`, `page.addStyleTag`) for a wording or spacing fix.
-Same size, same crop, same question as the picture before, so only the change differs. When neither is possible, or the fix
+Say "first picture", "second picture" in `afterNote`: the report puts them under each other. Same size, same crop, same question as the picture before, so only the change differs. When neither is possible, or the fix
 is not visible, leave `after` empty and say in `afterNote` what the player would notice. Look at every picture yourself.
-Remove the worktree when done; keep a built fix as `patches/<id>.patch`.
+Keep a built fix as `patches/<id>.patch`.
 
 ## Write `fixes-<name>.json`
 `{ "fixes": [{ "id": "G01", "fix": "what changes, in plain language", "how": "where in the code, for the builder",

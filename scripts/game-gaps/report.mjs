@@ -97,9 +97,9 @@ for (const f of kept) cards.push(await card(f));
 await browser.close();
 
 const list = (items) => `<ul>${items.map((i) => `<li>${esc(typeof i === 'string' ? i : JSON.stringify(i))}</li>`).join('')}</ul>`;
-const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(review.name ?? review.game)}: gaps and fixes</title><style>
-:root{color-scheme:light dark;--bg:#f6f5f2;--card:#fff;--ink:#1c1b19;--soft:#65615a;--line:#dedad2;--accent:#b8480f;--high:#b3261e;--medium:#8a5a00;--low:#4b5f4f}
-@media (prefers-color-scheme:dark){:root{--bg:#141517;--card:#1e2023;--ink:#eeece7;--soft:#a5a29b;--line:#34373b;--accent:#ff9557;--high:#ff8a80;--medium:#f0bd5b;--low:#a3c2a8}}
+const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(review.name ?? review.game)}: gaps and fixes</title><meta name="claude:search" content="Review report of one trivia game: a table of findings, then each finding with a screenshot of the game now and after the proposed fix, and a list of what was checked."><style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f5f2,#141517);--card:light-dark(#fff,#1e2023);--ink:light-dark(#1c1b19,#eeece7);--soft:light-dark(#65615a,#a5a29b);--line:light-dark(#dedad2,#34373b);--accent:light-dark(#b8480f,#ff9557);--high:light-dark(#b3261e,#ff8a80);--medium:light-dark(#8a5a00,#f0bd5b);--low:light-dark(#4b5f4f,#a3c2a8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:820px;margin:0 auto;padding:24px 16px 64px}
 h1{font-size:26px;line-height:1.2;margin:0 0 8px}h2{font-size:20px;margin:40px 0 12px}h3{font-size:18px;line-height:1.3;margin:4px 0}p{margin:8px 0}a{color:inherit}
 article{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0;scroll-margin-top:12px}.meta,.ways,.code,figcaption,.sub{color:var(--soft);font-size:14px}.meta{margin:0}.ways{margin:0 0 8px}

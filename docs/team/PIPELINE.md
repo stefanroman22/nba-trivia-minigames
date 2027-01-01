@@ -377,6 +377,8 @@ first attempt costs, not how long the task is. The orchestrator passes every mod
 | `stefan`: owner review, triage, direction question | **opus** | high | Judgment on evidence, screenshots included. |
 | `stefan`: weekly direction review (`owner-direction`) | **fable** | high | Open-ended, once a week. |
 | `feature-advisor`: product questions | **opus** | high | Judgment on thin evidence; only when Stefan asks, never in the pipeline. |
+| `game-gap-finder`: review of one game | **opus** | high | Stefan, 2027-01-01. Only when he asks, never in the pipeline. |
+| `game-gap-designer`: the fixes it proposes | **fable** for complex findings, **opus** for the rest | high | Stefan, 2027-01-01. The `game-gap-finder` skill passes the model per spawn. |
 | Marketing team | **sonnet** analysis · **opus** the weekly judgment · **fable** strategy | medium (strategy high) | `docs/marketing/README.md`. |
 | Testers | scripts; one driving session on **sonnet** per new failure (`--agent-model haiku` allowed, nothing larger); the UI judges it spawns are **opus**, the Logic triage **sonnet** | low | A green day and a failure that already has a ticket use no model. Smoke tickets are ordinary check tickets (`Target = main`); its runs live in `.ui-check/smoke`. `docs/testers/README.md`. |
 | UI judges (`ui-check-*`) | **opus** | medium | They judge screenshots, wherever they are spawned (a manual run, the weekly check run, the smoke). |

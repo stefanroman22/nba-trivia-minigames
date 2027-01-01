@@ -38,6 +38,8 @@ export async function openPlayer({ name, account = null, size = '390x844', out =
     await ensureAccounts();
     await seedContext(context, base, (await mintTokens([account]))[account]);
   }
+  // Next's own dev button is not part of the site.
+  await context.addInitScript(() => { const s = new CSSStyleSheet(); s.replaceSync('nextjs-portal { display: none !important; }'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; });
   const page = await context.newPage();
   const cap = capture(page), problems = [];
   page.on('pageerror', (e) => problems.push(`page error: ${e.message.slice(0, 200)}`));

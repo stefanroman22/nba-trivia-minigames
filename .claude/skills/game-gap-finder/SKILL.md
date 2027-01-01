@@ -20,8 +20,10 @@ One game in, one report out. Findings are proposals: nothing in the game changes
    preferences. Without it the agent reports things he already decided.
 3. **Analyse.** Spawn the finder with the run dir. When it is back, read `findings.json` and check the high ones yourself: open the
    picture, follow the steps or read the code. Take out what does not hold.
-4. **Fix.** Spawn the two designers, each with its own ids and its own `fixes-<name>.json`. If one group is empty, skip it.
-   They can run together when neither needs the other's ports; give the second one its own (`stack.mjs --web 5273`).
+4. **Fix.** Spawn the two designers, each with its own ids and its own `fixes-<name>.json`; skip an empty group. They can run together when
+   each has its own copy and servers: `git worktree add --detach <run dir>/wt-<name> HEAD`, copy `node_modules`, `multiplayer_server/node_modules`
+   and `public/data` into it (`cp -al` is quick; a link breaks `next dev`), then `stack.mjs start --web 5273 --django 8100 --socket 4100 --repo <copy>`.
+   Tell them the ports, and to run scripts with `BASE=http://localhost:5273 UI_CHECK_REPO=<copy>`. Afterwards stop the servers and remove the copies.
 5. **Report.** `node scripts/game-gaps/report.mjs <run dir>` checks the files and writes `report.html`: one file with the pictures
    in it, made for a phone. Open it at 390 px and look at every picture pair: same screen, the change visible, nothing cut off.
 6. **Hand over.** Give him the report and, in the message, the few findings that matter most with your advice on which to do
