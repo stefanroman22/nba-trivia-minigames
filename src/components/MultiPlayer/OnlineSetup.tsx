@@ -102,7 +102,7 @@ export default function OnlineSetup({ address = null }: { address?: Parameters<t
   return (
     <section className="stage-col">
       <div className="stage-title">
-        <StageHeading name={title} swaps onInfo={game && !seriesOver ? () => open("instructions", { game }) : undefined} />
+        <StageHeading name={title} onInfo={game && !seriesOver ? () => open("instructions", { game }) : undefined} />
       </div>
       <Stage phaseKey={online || returning ? "online" : lobby ? "lobby" : "setup"}>
         {returning ? (

@@ -29,7 +29,7 @@ import SwapText from './motion/SwapText';
 import StageHeading from './StageHeading';
 import LevelTag from './LevelTag';
 import { levelName, type SeriesLength } from '../utils/seriesView';
-import AutoHeight, { AutoSize } from './motion/AutoHeight';
+import AutoHeight from './motion/AutoHeight';
 import DifficultySwitch from './DifficultySwitch';
 import DailyStreakLine from './DailyStreakLine';
 import { useDailyStreak } from '../hooks/useDailyStreak';
@@ -1001,13 +1001,9 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, defa
     }
   };
 
-  const stageChip = (
-    <Chip variant="brand" dot>
-      <SwapText>
-        {series && stage !== "standings" ? `GAME ${Math.min(series.plan.length, series.results.length + (endedInPlace || showResult ? 0 : 1))} OF ${series.plan.length}` : shown?.tag}
-      </SwapText>
-    </Chip>
-  );
+  const stagePill = series && stage !== "standings"
+    ? `GAME ${Math.min(series.plan.length, series.results.length + (endedInPlace || showResult ? 0 : 1))} OF ${series.plan.length}`
+    : shown?.tag;
 
   // .game-layout is the grid from 820px up (.game-grid is display: contents there), so the How to play
   // row (children) sits in the stage's own column.
@@ -1075,8 +1071,7 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, defa
         <div className="stage-title">
           {embedded
             ? <h2 className="font-display stage-name">{game?.name}</h2>
-            : <StageHeading name={shown?.name} swaps={random} onInfo={() => shown && open("instructions", { game: shown, onPlay: stage === "idle" && !dailyLocked && !dailyPending ? handleStart : undefined })} />}
-          {!embedded && <AutoSize axis="width" style={{ marginLeft: "auto" }}>{stageChip}</AutoSize>}
+            : <StageHeading name={shown?.name} pill={stagePill} onInfo={() => shown && open("instructions", { game: shown, onPlay: stage === "idle" && !dailyLocked && !dailyPending ? handleStart : undefined })} />}
         </div>
 
         <Stage phaseKey={stage}>{renderStage()}</Stage>

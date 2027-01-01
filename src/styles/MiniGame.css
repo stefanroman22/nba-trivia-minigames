@@ -111,12 +111,18 @@
 /* ===== Stage column ===== */
 .stage-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .stage-title { display: flex; align-items: center; gap: 8px; min-height: 30px; }
-/* The info button follows the title's last word, also on a second line: the two are one text (no-break space between). */
-/* The title can change while a match is on screen and nothing under it may move: .stage-title is as tall as the button from
-   the start, and the longest name ("Guess the Series Winner") stays on one line beside it down to 320px. */
-.stage-heading { min-width: 0; font-size: clamp(min(19px, 5.5vw), 2.6vw, 26px); line-height: 1.25; text-wrap: balance; }
-.stage-heading h1 { display: inline; font-size: inherit; line-height: inherit; }
-.stage-heading .info-btn { display: inline-flex; vertical-align: middle; position: relative; top: -2px; margin: -8px 0 -8px 5px; }
+/* Name left, pill in the middle, info button at the right edge (it stands on the last 30px of the third column, outside the part
+   that fades). The pill is in the exact middle from about 430px up; on a narrower phone the name's column keeps 7.5em, half the
+   longest name ("Guess the / Series Winner"), and the pill starts right after it: the same place for every game. Two lines at most. */
+.stage-heading { position: relative; flex: 1; min-width: 0; font-size: clamp(min(19px, 5.5vw), 2.6vw, 26px); line-height: 1.2; }
+.stage-heading-swap { width: 100%; vertical-align: top; }
+.stage-heading-row { display: grid; grid-template-columns: minmax(7.5em, 1fr) auto minmax(30px, 1fr); align-items: center; column-gap: 8px; min-height: 30px; }
+@media (min-width: 700px) { .stage-heading-row { grid-template-columns: minmax(max-content, 1fr) auto minmax(30px, 1fr); } } /* room for every name on one line */
+.stage-heading h1 { min-width: 0; margin: 0; font-size: inherit; line-height: inherit; text-wrap: balance; }
+.stage-heading h1:only-child { grid-column: 1 / -1; padding-right: 38px; } /* no pill (online) */
+.stage-heading-pill { line-height: 0; }
+.stage-heading-pill .chip { padding: 5px 10px; line-height: 16px; vertical-align: middle; }
+.stage-heading .info-btn { position: absolute; right: 0; top: calc(50% - 15px); }
 /* Looks small, takes a 44x44 press on touch: it is in the shared list of ui.css ("Touch targets", UI-28). */
 .info-btn {
   position: relative;

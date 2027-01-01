@@ -23,7 +23,7 @@ import SubmitGuessPopup from "../components/SubmitGuessPopUp";
 import { Button, GameFrame, Spinner } from "../components/ui";
 import PlayerPhoto from "../components/ui/PlayerPhoto";
 import { BACKEND_ORIGIN } from "../configurations/backend";
-import { FEEDBACK, PLACEHOLDER, ON_BOARD } from "../constants/messages";
+import { FEEDBACK, PLACEHOLDER, IN_LIST, ON_BOARD } from "../constants/messages";
 import { followRow, useGlideList } from "../hooks/useGlideList";
 import { useNames } from "../hooks/useNames";
 import { apiFetch } from "../utils/Api";
@@ -312,7 +312,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
     setGuessedIds((prev) => new Set(prev).add(pid));
     setRows((prev) => [...prev, { pid, name, rank, hint: true }].sort((a, b) => a.rank - b.rank));
     saveBoard(day, [...guessedIds, pid], hinted);
-    flash(FEEDBACK.hint(name, rank), "var(--brand)");
+    flash(FEEDBACK.hint(name, rank), IN_LIST);
   };
 
   const handleGuess = (raw: string) => {
@@ -349,7 +349,7 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
       sendGuessLog();
       endOnce(finalScore, true, [...rows, { pid, name, rank }].sort((a, b) => a.rank - b.rank));
     } else {
-      flash(`#${rank}`, rank <= 25 ? "var(--good)" : rank <= 100 ? "var(--brand)" : "var(--bad)");
+      flash(`#${rank}`, IN_LIST);
     }
   };
 

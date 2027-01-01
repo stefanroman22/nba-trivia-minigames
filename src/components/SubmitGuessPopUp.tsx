@@ -4,13 +4,13 @@ import { AnimatePresence, motion } from "framer-motion";
 import { durations } from "../motion/tokens";
 import { FeedbackSlotContext } from "../context/FeedbackSlotContext";
 import { bringMessageIntoView } from "../utils/bringIntoView";
-import { ON_BOARD } from "../constants/messages";
+import { IN_LIST, ON_BOARD } from "../constants/messages";
 
 interface SubmitGuessPopupProps {
   /** controls mount/unmount so the exit animation actually plays */
   show: boolean;
   text: string;
-  /** A colour token, or `ON_BOARD` for a right answer: heard, not drawn. */
+  /** A colour token, or `ON_BOARD` (a right answer) or `IN_LIST` (a rank in LeContexto): heard, not drawn. */
   color: string;
   /** Optional per-message id: a new value re-mounts the line so a second message while the first
       is still showing enters again (and replaces it) instead of only swapping its text. */
@@ -32,15 +32,16 @@ interface SubmitGuessPopupProps {
  */
 const SubmitGuessPopup = ({ show, text, color, popKey }: SubmitGuessPopupProps) => {
   const slot = useContext(FeedbackSlotContext);
-  const heard = color === ON_BOARD; // spoken only: nothing to bring into view
+  const follows = color !== ON_BOARD; // a right answer brings nothing into view: the end does
+  const heard = !follows || color === IN_LIST; // spoken only
   const inline = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const line = slot ?? inline.current;
-    if (show && !heard && line) return bringMessageIntoView(line);
-  }, [show, heard, text, popKey, slot]);
+    if (show && follows && line) return bringMessageIntoView(line);
+  }, [show, follows, text, popKey, slot]);
 
   const content = heard ? (
-    show && <span key={popKey} className="font-accent gf-feedback-heard">{text}</span>
+    show && <span key={popKey} className={`font-accent gf-feedback-heard${follows ? " is-followed" : ""}`}>{text}</span>
   ) : (
     <AnimatePresence mode="wait">
       {show && (
