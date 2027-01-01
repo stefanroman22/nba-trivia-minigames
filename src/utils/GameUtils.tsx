@@ -104,9 +104,9 @@ export const games: Game[] = [
     id: "tictactoe",
     name: "NBA Tic-Tac-Toe",
     tag: "DUEL",
-    seoTitle: "NBA Tic-Tac-Toe: Basketball Grid Game",
-    description: "A more complex tic-tac-toe game.",
-    seoDescription: "Basketball tic-tac-toe: name an NBA player who fits each row and column. Fill the board solo or get three in a row online. Free, no sign-up to play solo.",
+    seoTitle: "NBA Tic-Tac-Toe Grid: Solo or 1v1 Online",
+    description: "Fill the 3x3 grid: name an NBA player who fits both the row and the column. Solo or 1v1 online.",
+    seoDescription: "Basketball tic-tac-toe on a 3x3 grid: name an NBA player who fits each row and column. Fill the board solo or duel 1v1 online. Free, no sign-up needed.",
     intro: "Tic-tac-toe where every cell is an NBA riddle. Fill the board solo, or duel someone online.",
     rules: [
       { n: "1", t: "Pick a cell, then name a player who fits its row + column. Each player once." },
@@ -207,8 +207,8 @@ export const games: Game[] = [
     name: "Guess the Award Winner",
     seoTitle: "NBA MVP Quiz: Guess the Award Winners",
     tag: "LEGENDS",
-    description: "MVP, top rookie, best defender. Who won?",
-    seoDescription: `Name the NBA MVP, Finals MVP or other award winner for each season shown. Five seasons, ${ANSWER_POINTS["guess-mvps"]} points per correct answer. A free NBA awards trivia quiz.`,
+    description: "MVP, Finals MVP, best defender, top rookie, sixth man. Who won?",
+    seoDescription: "Name the NBA award winner for each season shown: MVP, Finals MVP, Defensive Player, Rookie or Sixth Man. Five questions, free to play.",
     intro: "Legends collect the hardware. Recall who took each award, season by season.",
     rules: [
       { n: "1", t: "A season and an award: MVP, Finals MVP, Defensive Player, Rookie or Sixth Man." },
@@ -272,8 +272,8 @@ export const games: Game[] = [
     id: "wordle",
     name: "NBA Wordle",
     tag: "DAILY",
-    description: "Guess the NBA player using Wordle rules.",
-    seoDescription: "NBA Wordle: guess the mystery NBA player's name in five tries with Wordle-style green and yellow letter hints. A new puzzle every day, free to play.",
+    description: "Guess the NBA player's last name in five tries. A new name every day.",
+    seoDescription: "NBA Wordle: guess the mystery NBA player's name in five tries with Wordle-style green and orange letter hints. A new puzzle every day, free to play.",
     intro: "The classic word game for hoops fans.",
     rules: [
       { n: "1", t: "Green = right letter & spot, yellow = wrong spot, gray = not in name." },
@@ -469,9 +469,11 @@ export const games: Game[] = [
   {
     id: "who-are-ya",
     name: "Who Are Ya?",
+    heading: "Guess the NBA Player: Who Are Ya?",
+    seoTitle: "Guess the NBA Player: Who Are Ya?",
     tag: "MYSTERY",
-    description: "Find the player with hints and a blurred image.",
-    seoDescription: "Guess the mystery NBA player from a blurred photo and attribute hints that turn green or yellow as you get close. Eight guesses. A free NBA quiz.",
+    description: "Guess the NBA player from a blurred photo and hints.",
+    seoDescription: "Guess the mystery NBA player from a blurred photo and attribute hints that turn green or orange as you get close. Eight guesses. A free NBA quiz.",
     intro: "Blur, clues, deduction. Unmask the mystery player in as few guesses as you can.",
     rules: [
       { n: "1", t: "Guess any player. Attributes come back green (exact) or yellow (close)." },
@@ -535,7 +537,8 @@ export const games: Game[] = [
     name: "LeContexto",
     seoTitle: "NBA Contexto: Guess the Secret Player",
     tag: "DAILY",
-    description: "Every guess brings you closer to the truth.",
+    description: "Guess the secret NBA player. Every guess shows how close you are.",
+    idleNote: "A new secret player every day.",
     seoDescription: "LeContexto: guess the secret NBA player and get a similarity rank for every guess, from franchise, era, position, draft and stats. Free to play.",
     intro: "No fail state, just a similarity radar. Home in on the secret player.",
     rules: [

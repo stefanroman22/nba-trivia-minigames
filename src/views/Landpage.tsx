@@ -14,6 +14,7 @@ import Leaderboard from "../components/Leaderboard";
 import { StreakDays } from "../components/DailyStreakLine";
 import Reveal from "../components/motion/Reveal";
 import GamesGrid from "../components/GamesGrid";
+import { DAILY_NOTE } from "../utils/wordleDaily";
 import QuickPlay from "../components/QuickPlay";
 import AdSlot from "../components/ads/AdSlot";
 import AutoHeight from "../components/motion/AutoHeight";
@@ -160,7 +161,7 @@ const Landpage = ({ notice, renderedDay }: { notice?: ReactNode; renderedDay: st
         </section>
 
         {/* ===== GAMES GRID ===== */}
-        <GamesGrid id="games-grid" title="Pick a game" subtitle="Jump straight in." />
+        <GamesGrid id="games-grid" title="Pick a game" subtitle={`Jump straight in. ${DAILY_NOTE}`} />
 
         {/* Ad slot between two sections, the games and the feedback band (renders nothing while ads are off),
             RULE 10.1: AdSlot owns the 150 px clearance from the tiles above and the band below. */}

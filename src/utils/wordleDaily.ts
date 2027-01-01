@@ -21,6 +21,9 @@ export const DAILY_COPY: Record<DailyLockGame, { short: string; puzzle: string; 
   contexto: { short: "Contexto", puzzle: "secret player", full: "LeContexto", todays: "LeContexto" },
 };
 
+/** The line over the game cards (home and All games). */
+export const DAILY_NOTE = `${DAILY_COPY.wordle.full} and ${DAILY_COPY.contexto.full} have a new puzzle every day.`;
+
 // A stable per-browser id, independent of the login token: it lives under its
 // own localStorage key so logging out (which only clears the auth tokens)
 // never resets it — that's what stops "log out, replay from the same

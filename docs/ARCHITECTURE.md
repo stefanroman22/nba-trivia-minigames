@@ -70,7 +70,7 @@ ships or its blurb changes). Full design/build history: [docs/games/MASTER_PLAN.
 | **Name the NBA Club** | Identify a team from its logo |
 | **Guess the Award Winner** | Name who won an award (MVP, Finals MVP, Defensive Player, Rookie, Sixth Man) in a season |
 | **Fill in the Starting 5** | Name the starting lineup of the winning team from a random game |
-| **NBA Wordle** | Guess an NBA player using Wordle rules |
+| **NBA Wordle** | Guess an NBA player's last name in five tries, a new one every day |
 | **Fan Favorites** | Guess what 100 fans answered — find every answer on the board |
 | **The Heatmap** | Claim hexes by naming players who fit a criterion and its neighbours |
 | **NBA Connections** | 16 players hide 4 secret groups of 4 — find every link |

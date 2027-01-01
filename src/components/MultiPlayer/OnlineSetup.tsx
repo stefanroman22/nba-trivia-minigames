@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useModal } from "../../context/ModalContext";
 import { useMultiplayer } from "../../context/MultiplayerContext";
@@ -34,8 +34,9 @@ const WHO = [{ key: "anyone", label: "Random player" }, { key: "friend", label: 
 type Who = (typeof WHO)[number]["key"];
 
 /** Play online, all of it on this page: who you play and what, a private room, the search and every match.
- *  `address`: its query, with the game (and level) of the page this was opened from. */
-export default function OnlineSetup({ address = null }: { address?: Parameters<typeof askFrom>[0] }) {
+ *  `address`: its query, with the game (and level) of the page this was opened from.
+ *  `children`: how it works, shown with the choices. */
+export default function OnlineSetup({ address = null, children }: { address?: Parameters<typeof askFrom>[0]; children?: ReactNode }) {
   const { mp, resuming, self, guest: visitor, guestRefused, findMatch, findAnyMatch, findSeries, createFriendRoom } = useMultiplayer();
   const { open } = useModal();
   const auth = useAuthStatus();
@@ -95,7 +96,7 @@ export default function OnlineSetup({ address = null }: { address?: Parameters<t
   const game = online && mp.gameShown ? mp.game : null;
   // The end of a series is about the series, not about the game it happened to end on.
   const seriesOver = mp.phase === "results" && Boolean(mp.series?.done);
-  const title = seriesOver ? "Series" : game?.name ?? (!lobby ? "Play online" : lobby.hostUid === self?.id ? "Your room" : "Your friend's room");
+  const title = seriesOver ? "Series" : game?.name ?? (!lobby ? (online || returning ? "Play online" : "Play NBA trivia online") : lobby.hostUid === self?.id ? "Your room" : "Your friend's room");
   const loggedOut = guest && guestRefused;
   const challenging = who === "friend" && auth === "player";
 
@@ -154,6 +155,7 @@ export default function OnlineSetup({ address = null }: { address?: Parameters<t
           {!online && !lobby && !loggedOut && !returning && (
             <motion.div key="rooms" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
               <RoomEntry key={invite} invite={invite} onCreate={() => createFriendRoom()} />
+              {children}
             </motion.div>
           )}
         </AnimatePresence>

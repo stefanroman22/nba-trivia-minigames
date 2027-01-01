@@ -33,7 +33,7 @@ test('[G-LAYOUT-01] @live @sizes every public route and each game idle screen la
       }
       // NoPageFound has two variants (Soon / 404); each page must say its own title, not the other's.
       if (r.heading) await expect(L(page, r.heading)).toBeVisible();
-      if (r.game) await expect(L(page, 'guest.gameTitle')).toHaveText(r.game.name);
+      if (r.game) await expect(L(page, 'guest.gameTitle')).toHaveText(r.game.heading);
       await audit.layout();
       await audit.shot(`idle-${slugOf(r.path)}`);
       await audit.console({ allow: r.path === '/definitely-not-a-route' ? [...LOCAL_LOAD, ...EXPECTED_404] : LOCAL_LOAD });

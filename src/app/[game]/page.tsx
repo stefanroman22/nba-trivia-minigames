@@ -3,6 +3,7 @@ import { preload } from "react-dom";
 import { games, visibleGames, backgroundUrl } from "../../utils/GameUtils";
 import MiniGame from "../../views/Trivia/MiniGame";
 import HowToPlay from "../../components/HowToPlay";
+import PlayNext from "../../components/PlayNext";
 import JsonLd from "../../components/JsonLd";
 import AdsLoader from "../../components/AdsLoader";
 import { ADS_ENABLED, ADSENSE_PUB_ID } from "../../configurations/ads";
@@ -65,7 +66,7 @@ export default async function GamePage({ params }: { params: Promise<{ game: str
   return (
     <>
       <JsonLd data={gameJsonLd} />
-      <MiniGame><HowToPlay game={entry} /></MiniGame>
+      <MiniGame><div className="game-below"><PlayNext gameId={entry.id} /><HowToPlay game={entry} /></div></MiniGame>
       {/* The AdSense tag, on the pages with ad slots only; nothing at all while ads are off. */}
       {ADS_ENABLED && ADSENSE_PUB_ID ? <AdsLoader pubId={ADSENSE_PUB_ID} /> : null}
     </>

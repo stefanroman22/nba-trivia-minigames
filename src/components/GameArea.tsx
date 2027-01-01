@@ -43,7 +43,7 @@ import { beforeDailyReset, findDailyBoard, loadDailyBoard, saveDailyBoard, type 
 import { NEXT_GAME_ID, clearStart, requestSeries, requestStart, seriesRequested, startRequested, type SeriesAsk } from '../utils/nextGame';
 import { keepBest, planSeries, recordGame, seriesDone, seriesTotal, swapNext, type SoloSeries } from '../utils/soloSeries';
 import { randomLevel } from '../utils/randomLevel';
-import { dailyRecheckDelay } from '../utils/dailyCountdown';
+import { dailyCountdownText, dailyRecheckDelay } from '../utils/dailyCountdown';
 import ErrorBoundary from './ErrorBoundary';
 import { Stage, CourtLoader, Button, Chip } from './ui';
 import { FeedbackSlotContext } from '../context/FeedbackSlotContext';
@@ -774,6 +774,8 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, defa
   // A resumable day is not locked: the same Play button (same slot and key) resumes the saved board.
   const dailyLocked = isDailyLockGame(gameId) && !!dailyStatus?.locked && !resumeBoard;
   const dailyPending = isDailyLockGame(gameId) && dailyStatus === undefined;
+  const nextPuzzleIn = !dailyLocked && dailyStatus ? dailyCountdownText("puzzle", dailyStatus.nextResetAt) : null;
+  const countsDown = isDailyLockGame(gameId) && stage === "idle" && !!dailyStatus;
 
   // A daily run in progress (its play is already recorded; the board is saved after each guess and can be
   // finished today): Close game below says so first, and the browser warns before a reload or closing the tab.
@@ -799,10 +801,10 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, defa
   // Tick the countdown copy once a minute while it's actually shown — the
   // deadline itself lives on the server response, this just forces a re-render.
   useEffect(() => {
-    if (!dailyLocked) return;
+    if (!countsDown) return;
     const id = setInterval(() => forceCountdownTick((n) => n + 1), 60_000);
     return () => clearInterval(id);
-  }, [dailyLocked]);
+  }, [countsDown]);
 
   // "Report a problem" (shell-owned, both end paths): the questions this game dealt, if any carry an id.
   const reportRounds = reviewRounds(review);
@@ -839,6 +841,20 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, defa
             <div className="idle-head">
               <p className="idle-name font-display">{shown?.name}</p>
               <p style={{ fontSize: 14, color: "var(--muted)", lineHeight: 1.5 }}>{shown?.description}</p>
+              {game?.idleNote && !random && <p className="idle-note">{game.idleNote}</p>}
+              {/* Today's puzzle is still open: when the next one comes. Its line is held from the first render (no time in
+                  the server HTML); a day already played says it in the Play slot below, and this one glides away. */}
+              {isDailyLockGame(gameId) && !random && (
+                <AutoHeight>
+                  <AnimatePresence initial={false}>
+                    {!dailyLocked && (
+                      <motion.p key="next" className="idle-countdown" variants={fadeIn} initial="hidden" animate="visible" exit="exit">
+                        <SwapText swapKey={nextPuzzleIn ? "on" : "off"}>{nextPuzzleIn ?? "\u00a0"}</SwapText>
+                      </motion.p>
+                    )}
+                  </AnimatePresence>
+                </AutoHeight>
+              )}
             </div>
             <div className="idle-chips">
               <Chip>{random ? `${playableGames.length} games` : game?.roundsLabel ?? "5 rounds"}</Chip>
@@ -1071,7 +1087,7 @@ function GameArea({ gameId: pageId, onPickGame, children, embedded = false, defa
         <div className="stage-title">
           {embedded
             ? <><h2 className="font-display stage-name">{game?.name}</h2><Button size="sm" variant="secondary" href="/all-games">See all games</Button></>
-            : <StageHeading name={shown?.name} pill={stagePill} onInfo={() => shown && open("instructions", { game: shown, onPlay: stage === "idle" && !dailyLocked && !dailyPending ? handleStart : undefined })} />}
+            : <StageHeading name={(!random && shownGame?.heading) || shown?.name} pill={stagePill} onInfo={() => shown && open("instructions", { game: shown, onPlay: stage === "idle" && !dailyLocked && !dailyPending ? handleStart : undefined })} />}
         </div>
 
         <Stage phaseKey={stage}>{renderStage()}</Stage>

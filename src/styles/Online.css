@@ -108,3 +108,11 @@
 @media (hover: hover) { .on-code-copy:hover { color: var(--brand); } }
 .on-code-copy:active { color: var(--brand); }
 .on-code-copy.is-copied { color: var(--good); }
+
+/* How it works, under the ways to play (OnlineGuide.tsx). */
+.on-guide { padding: 24px 4px 0; font-size: 14px; line-height: 1.55; color: var(--muted); }
+.on-guide p { margin: 0 0 10px; }
+.on-guide h2 { margin: 20px 0 8px; font-size: 16px; font-weight: 700; line-height: 1.3; color: var(--text); }
+.on-guide strong { color: var(--text); }
+.on-guide ul { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.on-guide a { color: var(--brand2); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }

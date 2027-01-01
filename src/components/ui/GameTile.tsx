@@ -13,6 +13,8 @@ interface GameTileProps {
   pointLabel?: string;
   /** Most points a play can earn; shown as an "up to N pts" chip top right. Omit (or 0) for no chip. */
   maxPoints?: number;
+  /** A "Daily" chip top left: the game has one puzzle a day. */
+  daily?: boolean;
   cta?: string;
   onClick?: () => void;
   /** Renders the tile as a real link to this path (crawlable, opens in a new tab with a modified
@@ -37,6 +39,7 @@ export default function GameTile({
   description,
   backgroundImage,
   maxPoints = 0,
+  daily = false,
   cta = "Play now",
   onClick,
   href,
@@ -95,6 +98,7 @@ export default function GameTile({
         />
       )}
       <div className="gtile-scrim" />
+      {daily && <Chip className="gtile-daily">Daily</Chip>}
       {maxPoints > 0 && (
         <Chip className="gtile-pts">up to <span className="tnum gtile-pts-num">{maxPoints.toLocaleString("en-US")}</span> pts</Chip>
       )}

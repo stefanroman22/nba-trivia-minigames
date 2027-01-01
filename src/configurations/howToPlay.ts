@@ -77,7 +77,7 @@ export const HOW_TO_PLAY: Record<string, { example: string; points: string; tip:
     example:
       "Say your first guess comes back as #840 in red, which is far off. The next one is #61 in orange, so you are getting closer. You try one of his teammates and see #8 in green. A few names later you hit #1, and that is the secret player.",
     points:
-      `On your own there is one secret player per day. Find him within ten guesses and you get the maximum, ${CONTEXTO_MAX} points. From the eleventh guess on, each one takes off ${CONTEXTO_COST}. A hint shows you a closer player and takes off ${CONTEXTO_HINT_COST}. Still, finding him never pays less than ${CONTEXTO_MIN}. You can guess as often as you like. Give up, and you score 0.`,
+      `On your own there is one secret player per day. The next one comes at midnight, Paris time. Find him within ten guesses and you get the maximum, ${CONTEXTO_MAX} points. From the eleventh guess on, each one takes off ${CONTEXTO_COST}. A hint shows you a closer player and takes off ${CONTEXTO_HINT_COST}. Still, finding him never pays less than ${CONTEXTO_MIN}. You can guess as often as you like. Give up, and you score 0.`,
     tip: "Ranks up to 25 are green and ranks up to 100 are orange. Sharing a team in the same seasons counts most, so follow a green guess with his teammates.",
   },
   "who-would-win": {
