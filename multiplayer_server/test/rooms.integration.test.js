@@ -709,11 +709,11 @@ test("a turn game that finishes loading after a newer deal leaves that deal alon
   await wait(3200 - (Date.now() - t0)); // past RESTART_MIN_MS since the first deal
   const fresh = next(dan, "turnState");
   dan.emit("startRoomNow", { code: snap.code });
-  await fresh;
+  const [onTurn] = byTurn((await fresh).state, ["Dan", dan], ["Eve", eve]); // who starts is drawn
   assert.equal(await arrives(dan, "turnState", 1800), false, "the stale deal broadcast its board");
   // The live deal still owns the room: a bad move is refused (not silently dropped for want of turn state).
-  const reject = next(dan, "turnReject");
-  dan.emit("turnAction", { code: snap.code, action: { type: "claim", cell: 99, playerName: "Kobe Bryant" } });
+  const reject = next(onTurn, "turnReject");
+  onTurn.emit("turnAction", { code: snap.code, action: { type: "claim", cell: 99, playerName: "Kobe Bryant" } });
   assert.match((await reject).message, /square/);
   dan.emit("leaveMatch", {});
 });
@@ -905,6 +905,12 @@ test("switching away from a live Imposter game mid-round starts the new game for
   lee.emit("leaveMatch", {});
 });
 
+/** The two players of a duel as [on turn, waiting]: who starts is drawn, so a test reads it from the first board. */
+const byTurn = (state, ...seats) => {
+  const on = seats.findIndex(([name]) => USERS[tok(name)].id === state.turnUid);
+  assert.notEqual(on, -1, "the board names nobody on turn");
+  return [seats[on][1], seats[1 - on][1], seats[on][0]];
+};
 /** Play a duel's first four moves (`first` on 0 and 1, `second` on 3 and 4); `first` then wins with cell 2. */
 async function fourMoves(first, second, code) {
   const moves = [[first, 0], [second, 3], [first, 1], [second, 4]];
@@ -927,31 +933,31 @@ test("a decided Tic-Tac-Toe duel shows its final board for the client's 1.8 s ho
   await join(lee, snap.code);
   const boards = [next(kim, "turnState"), next(lee, "turnState")];
   kim.emit("startRoomNow", { code: snap.code });
-  await Promise.all(boards);
-  await fourMoves(kim, lee, snap.code);
+  const [first, second, firstName] = byTurn((await Promise.all(boards))[0].state, ["Kim", kim], ["Lee", lee]);
+  await fourMoves(first, second, snap.code);
 
-  const board = finalBoard(lee);
-  const result = next(lee, "matchResult", 5000).then((r) => ({ r, at: Date.now() }));
-  kim.emit("turnAction", { code: snap.code, action: { type: "claim", cell: 2, playerName: TTT_NAMES[4] } });
+  const board = finalBoard(second);
+  const result = next(second, "matchResult", 5000).then((r) => ({ r, at: Date.now() }));
+  first.emit("turnAction", { code: snap.code, action: { type: "claim", cell: 2, playerName: TTT_NAMES[4] } });
   const [fb, res] = await Promise.all([board, result]);
-  assert.equal(fb.state.winnerUid, USERS[tok("Kim")].id, "the loser got the winning board");
+  assert.equal(fb.state.winnerUid, USERS[tok(firstName)].id, "the loser got the winning board");
   assert.equal(res.r.outcome, "loss");
   assert.ok(res.at - fb.at >= 1600, `the results replaced the final board after ${res.at - fb.at} ms`);
   kim.emit("leaveMatch", {});
 });
 
 test("leaving during the final-board hold settles the duel first; no rematch before the result; a 1v1 credits it", async () => {
-  const mo = await player("Mo");
-  const ned = await player("Ned");
-  mo.emit("findMatch", { game: { id: "tictactoe" } });
-  await next(mo, "searching");
-  const found = next(mo, "matchFound");
-  const boards = [next(mo, "turnState"), next(ned, "turnState")];
-  ned.emit("findMatch", { game: { id: "tictactoe" } });
+  const early = await player("Mo");
+  const late = await player("Ned");
+  early.emit("findMatch", { game: { id: "tictactoe" } });
+  await next(early, "searching");
+  const found = next(early, "matchFound");
+  const boards = [next(early, "turnState"), next(late, "turnState")];
+  late.emit("findMatch", { game: { id: "tictactoe" } });
   const { code } = await found;
-  await Promise.all(boards);
+  const [mo, ned] = byTurn((await Promise.all(boards))[0].state, ["Mo", early], ["Ned", late]); // mo: whoever moves first
   const from = credits.length;
-  await fourMoves(mo, ned, code); // Mo waited, so Mo is the host and moves first
+  await fourMoves(mo, ned, code);
 
   const board = finalBoard(ned);
   mo.emit("turnAction", { code, action: { type: "claim", cell: 2, playerName: TTT_NAMES[4] } });
@@ -973,6 +979,61 @@ test("leaving during the final-board hold settles the duel first; no rematch bef
   const posted = credits.slice(from).filter((c) => c.game === "tictactoe");
   assert.equal(posted.length, 1);
   assert.deepEqual(posted[0].results.map((x) => x.score).sort((a, b) => a - b), [45, 300]);
+});
+
+test("leaving a running 1v1 Tic-Tac-Toe duel loses it: the player who stayed gets the win, its result, then opponentLeft", async () => {
+  const early = await player("Mo");
+  const late = await player("Ned");
+  early.emit("findMatch", { game: { id: "tictactoe" } });
+  await next(early, "searching");
+  const found = next(early, "matchFound");
+  const boards = [next(early, "turnState"), next(late, "turnState")];
+  late.emit("findMatch", { game: { id: "tictactoe" } });
+  const { code } = await found;
+  const [first, second, firstName] = byTurn((await Promise.all(boards))[0].state, ["Mo", early], ["Ned", late]);
+  const from = credits.length;
+  const moved = next(second, "turnState");
+  first.emit("turnAction", { code, action: { type: "claim", cell: 0, playerName: TTT_NAMES[0] } });
+  await moved;
+
+  const order = [];
+  second.on("turnState", (d) => d.state.forfeitUid && order.push("board"));
+  second.on("matchResult", () => order.push("matchResult"));
+  const left = next(second, "opponentLeft").then((d) => { order.push("opponentLeft"); return d; });
+  const result = next(second, "matchResult");
+  first.emit("leaveMatch", { code });
+  const [r, gone] = await Promise.all([result, left]);
+  assert.deepEqual([r.outcome, r.yourScore, r.opponentScore, r.forfeit], ["win", 300, 0, true]);
+  assert.deepEqual([gone.forfeit, gone.message], [true, "Your opponent left, so you win."]);
+  assert.deepEqual(order, ["board", "matchResult", "opponentLeft"]);
+  await wait(300);
+  const posted = credits.slice(from).filter((c) => c.game === "tictactoe");
+  assert.equal(posted.length, 1);
+  assert.deepEqual(posted[0].results.map((x) => x.score).sort((a, b) => a - b), [0, 300]);
+  assert.equal(posted[0].results.find((x) => x.score === 0).public_id, USERS[tok(firstName)].id, "the leaver was paid");
+});
+
+test("a dropped player keeps the turn in a Tic-Tac-Toe duel and plays on after coming back", async () => {
+  const kim = await player("Kim");
+  const lee = await player("Lee");
+  const snap = await createRoom(kim, "tictactoe", 2);
+  await join(lee, snap.code);
+  const boards = [next(kim, "turnState"), next(lee, "turnState")];
+  kim.emit("startRoomNow", { code: snap.code });
+  const state = (await Promise.all(boards))[0].state;
+  const [on, off, onName] = byTurn(state, ["Kim", kim], ["Lee", lee]);
+  const passed = arrives(off, "turnState", 250);
+  on.close();
+  assert.equal(await passed, false, "the turn was passed when the player dropped");
+  const back = await connect();
+  const resumed = next(back, "turnState");
+  back.emit("identify", { token: tok(onName) });
+  assert.equal((await resumed).state.turnUid, state.turnUid);
+  const moved = next(off, "turnState");
+  back.emit("turnAction", { code: snap.code, action: { type: "claim", cell: 4, playerName: TTT_NAMES[0] } });
+  assert.equal((await moved).state.board[4].ownerUid, state.turnUid);
+  kim.emit("leaveMatch", {});
+  back.emit("leaveMatch", {});
 });
 
 test("an event naming a room the relay does not know (it restarted) answers roomLeft; closed rooms and seated players stay quiet", async () => {

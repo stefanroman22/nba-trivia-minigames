@@ -204,12 +204,24 @@ const NAME_SUFFIX = /\s+(jr|sr|ii|iii|iv|v)\.?$/i;
 /** The name without a trailing generational suffix ("Bobby Portis Jr." → "Bobby Portis"), or null when it has none. */
 const withoutSuffix = (name: string) => (NAME_SUFFIX.test(name) ? name.replace(NAME_SUFFIX, "") : null);
 
+/** Folded to plain letters, to tell a nickname from the same name without its accents. */
+const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** How well known a player probably is, lowest first. The list holds no fame of its own; the nearest it has is a nickname or
+ *  second name somebody wrote down (Kobe, KD, Dr. J), then how high he was drafted. */
+function fameRank(n: NamesEntry): number {
+  if (n.aliases.some((a) => plain(a) !== plain(n.full_name))) return 0;
+  return n.draft?.pick ?? 1000;
+}
+
 /**
  * Typed name → players. Several players can share a name (two Eddie Johnsons): `toIds` gives every one, so a game that
  * knows which ids it accepts (Tic-Tac-Toe's cell) can pick the right one; `toId` keeps the first, as before. A name
  * typed without its suffix ("Bobby Portis") falls back to the players whose name only differs by it, after every
  * exact full name or alias, so "Gary Payton" stays Gary Payton and not Gary Payton II; a suffix the player's name
  * does not carry ("Mike Conley Jr") falls back to the name without it. Names compare by nameKey.
+ * `suggestions` comes best known first; players who share a name are told apart by their birth year
+ * ("Eddie Johnson (born 1959)"), and that text means only that player.
  */
 export function buildNameLookup(names: NamesEntry[]) {
   const exact = new Map<string, number[]>();
@@ -230,6 +242,10 @@ export function buildNameLookup(names: NamesEntry[]) {
       if (bare) add(loose, nameKey(bare), n.id);
     }
   }
+  const sharing = new Map<string, number>();
+  for (const n of names) sharing.set(n.full_name, (sharing.get(n.full_name) ?? 0) + 1);
+  const shown = (n: NamesEntry) => ((sharing.get(n.full_name) ?? 0) > 1 && n.birth_year ? `${n.full_name} (born ${n.birth_year})` : n.full_name);
+  for (const n of names) add(exact, nameKey(shown(n)), n.id);
   const toIds = (guess: string): number[] => {
     const key = nameKey(guess);
     const out: number[] = [];
@@ -248,7 +264,9 @@ export function buildNameLookup(names: NamesEntry[]) {
     return bare ? [...(exact.get(nameKey(bare)) ?? [])] : [];
   };
   return {
-    suggestions: names.map((n) => n.full_name),
+    suggestions: names.map((n) => ({ n, rank: fameRank(n) })).sort((a, b) => a.rank - b.rank).map(({ n }) => shown(n)),
+    /** Suggestion → the player's other names (KD, Shaq, Dr. J), so typing one suggests him. */
+    nicknames: new Map(names.filter((n) => n.aliases.length > 0).map((n) => [shown(n), n.aliases] as const)),
     toId: (guess: string) => toIds(guess)[0] ?? null,
     toIds,
     resolveIds,

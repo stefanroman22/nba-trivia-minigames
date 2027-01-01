@@ -37,6 +37,9 @@
    game → opponent-chip → exit spacing tight (~10px) for every game. */
 .om-stage--play { justify-content: flex-start; gap: 10px; min-height: auto; }
 .om-stage--play .om-exit { margin-top: calc(0px - var(--om-exit-up)); }
+/* Tic-Tac-Toe's decided board: the players and the way out fade, their room stays. */
+.om-stage--play > :not(.om-board) { transition: opacity 0.2s ease, visibility 0s; }
+.om-stage--play.is-decided > :not(.om-board) { opacity: 0; visibility: hidden; transition: opacity 0.2s ease, visibility 0s 0.2s; }
 /* The clock and the players under the board stand still when the round ends: the short loader keeps the answer row's
    height, and the status row keeps the score's when a game takes it out. */
 .om-stage--play .endseq-slot:has(.spinner-ring) { height: 46px; }

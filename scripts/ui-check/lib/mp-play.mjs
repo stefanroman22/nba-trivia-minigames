@@ -235,13 +235,14 @@ export const TTT_TURN_MS = 25_000;
 /**
  * Duel scripts: the cells each side claims, in order ('miss' = a refused move whose turn passes on the 25 s clock).
  *   win  — the host claims the top row (0, 1, 2); the joiner only misses → host three in a row.
- *   draw — both claim, filling the board without a line:   X O X / X O O / O X X   (host X = 0 2 3 7 8, joiner O = 1 4 5 6;
+ *   draw — both claim, filling the board without a line:   X O X / X O O / O X X   (who moves first, X = 0 2 3 7 8, the other
+ *          one, O = 1 4 5 6: the relay draws who starts a room's first duel, so the script goes by turn order, not by seat;
  *          no row, column or diagonal is one player's, so no subset of it is either) → a full board, equal scores (180),
  *          no play times on either side → the relay's rankRoom calls it a tie.
  */
 export const DUEL_SCRIPTS = {
   win: { host: [0, 1, 2], joiner: ['miss', 'miss', 'miss'], banners: ['You win!', 'Opponent wins'], points: { host: TTT_ONLINE.win, joiner: TTT_ONLINE.loss } },
-  draw: { host: [0, 2, 3, 7, 8], joiner: [1, 4, 5, 6], banners: ['Draw!', 'Draw!'], points: { host: TTT_ONLINE.draw, joiner: TTT_ONLINE.draw } },
+  draw: { first: [0, 2, 3, 7, 8], second: [1, 4, 5, 6], banners: ['Draw!', 'Draw!'], points: { host: TTT_ONLINE.draw, joiner: TTT_ONLINE.draw } },
 };
 
 /**
@@ -263,6 +264,7 @@ export async function playDuel(pair, adapter, { script = 'win', tag = '' } = {})
   }
   await checkMoveClock(pair.host);
   const moves = [], passes = [], next = { host: 0, joiner: 0 };
+  let starter = null; // who moved first (drawn by the relay)
   let banners = [null, null];
   // Decided: a banner (or already the results) on EITHER page.
   const ended = async () => {
@@ -283,7 +285,8 @@ export async function playDuel(pair, adapter, { script = 'win', tag = '' } = {})
         if (await ended()) break;
         throw new Error('tictactoe duel: neither player shows YOUR TURN');
       }
-      const step = plan[who][next[who]++];
+      starter ??= who;
+      const step = plan[plan.first ? (who === starter ? 'first' : 'second') : who][next[who]++];
       if (step === undefined) throw new Error(`tictactoe duel (${script}): the ${who} has no move left in the script`);
       const p = pair[who], { pg, ctx } = sides[who];
       const other = who === 'host' ? pair.joiner : pair.host;

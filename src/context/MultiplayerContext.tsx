@@ -45,6 +45,8 @@ import type { ProposalDetails, SeriesLength, SeriesLevel, SeriesView } from "../
 import type { Difficulty, Game, GameData, PlayerInfo } from "../types/types";
 import type { AnswerReview } from "../types/review";
 import { turnReview } from "../utils/turnReview";
+import { duelDecided, duelOutcome } from "../utils/tttBoard";
+import { TTT_ONLINE } from "../utils/gameScoring";
 
 /** Who "you" are in a turn game's review (the matchResult handler reads it from `self`). */
 type ReviewSelf = { uid: string; name: string; photo?: string | null };
@@ -103,6 +105,7 @@ function seatWanted({ signedIn, guest, pathname, phase, pending, resumable }: {
 
 type Phase = "idle" | "searching" | "lobby" | "intro" | "playing" | "waiting" | "results" | "ended";
 type Outcome = "win" | "loss" | "tie";
+type Ending = "forfeit" | "noResult";
 type NoticeKind = "info" | "warn" | "error" | "points";
 type RoomType = "match" | "friend";
 
@@ -210,6 +213,8 @@ export interface MpState {
   opponentScore: number | null;
   standings: Standing[] | null;
   outcome: Outcome | null;
+  /** A Tic-Tac-Toe duel that did not end on the board: the opponent left it (a win), or nobody played (no result). */
+  ending: Ending | null;
   proposal: Proposal | null;
   ended: { reason: string; message: string } | null;
   notice: Notice | null;
@@ -224,7 +229,7 @@ const initial: MpState = {
   phase: "idle", code: null, game: null, any: false, level: null, levelPick: null, random: false, series: null, roomType: null, roomSize: 2, role: null,
   queueInfo: null, opponents: [], oppStatus: {}, lobby: null, friendPending: null,
   friendJoinError: null, gameData: null, turnState: null, turnPick: null, turnMiss: null, introElapsed: false, introUntil: 0, gameShown: false, reelAt: null, hold: null, yourScore: null, seriesMax: null, review: null,
-  opponentScore: null, standings: null, outcome: null, proposal: null, ended: null,
+  opponentScore: null, standings: null, outcome: null, ending: null, proposal: null, ended: null,
   notice: null, stopped: null, error: null,
 };
 
@@ -257,7 +262,7 @@ type Action =
   | { t: "ROUND_ERROR"; message: string }
   | { t: "INTRO_ELAPSED" }
   | { t: "SUBMITTED"; score: number; review?: AnswerReview }
-  | { t: "MATCH_RESULT"; yourScore: number; opponentScore: number; outcome: Outcome; standings: Standing[] | null; series: LiveSeries | null; self?: ReviewSelf }
+  | { t: "MATCH_RESULT"; yourScore: number; opponentScore: number; outcome: Outcome; ending: Ending | null; standings: Standing[] | null; series: LiveSeries | null; self?: ReviewSelf }
   | { t: "MATCH_RESTART"; game?: Game; level: Difficulty | null; levelPick: LevelPick | null; random: boolean; series: LiveSeries | null; message?: string; introUntil: number; players?: PlayerInfo[] }
   | { t: "FRIEND_CREATE" }
   | { t: "FRIEND_JOIN" }
@@ -271,7 +276,7 @@ type Action =
   | { t: "OPP_FINISHED"; id?: string | null; username?: string }
   | { t: "OPP_DISCONNECTED"; id?: string | null; username?: string }
   | { t: "OPP_RECONNECTED"; id?: string | null; username?: string }
-  | { t: "OPP_LEFT"; message: string }
+  | { t: "OPP_LEFT"; message: string; forfeit: boolean }
   | { t: "ROOM_LEFT"; message: string }
   | { t: "MATCH_STOPPED"; message: string }
   | { t: "MEMBER_JOINED"; player: PlayerInfo; message: string }
@@ -309,6 +314,9 @@ interface ResumeSnapshot {
   series?: LiveSeries | null;
   seriesMax?: number | null;
 }
+
+/** A match is on screen: what the relay still sends about one that was just left is not for this page any more. */
+const inMatch = (s: MpState) => s.phase !== "idle" && s.phase !== "searching" && s.phase !== "lobby";
 
 const firstOppName = (s: MpState) => s.opponents[0]?.username || "Opponent";
 
@@ -376,6 +384,7 @@ function reducer(state: MpState, a: Action): MpState {
       return { ...state, gameData: a.gameData, seriesMax: a.seriesMax ?? null, game: a.game ?? state.game, levelPick: null, error: null, ...(play ? PLAY : null) };
     }
     case "TURN_STATE": {
+      if (!inMatch(state)) return state;
       // Turn games never get a roundData (relay sends turnState instead), so
       // the first turnState is their "round is ready" signal — mirror ROUND_DATA.
       const play = state.phase === "intro" && state.introElapsed && a.state != null;
@@ -414,8 +423,10 @@ function reducer(state: MpState, a: Action): MpState {
     case "ALL_FINISHED":
       return { ...state, oppStatus: allDone(state.oppStatus) };
     case "MATCH_RESULT":
+      // A result sent as this player left: the match is no longer on screen.
+      if (!inMatch(state)) return state;
       return {
-        ...state, phase: "results", hold: null, yourScore: a.yourScore, opponentScore: a.opponentScore, outcome: a.outcome, standings: a.standings, series: a.series,
+        ...state, phase: "results", hold: null, yourScore: a.yourScore, opponentScore: a.opponentScore, outcome: a.outcome, ending: a.ending, standings: a.standings, series: a.series,
         // A turn game's relay settles without a submit (Tic-Tac-Toe after its TTT_END_HOLD_MS board hold,
         // Imposter at once), so the result can land before the renderer's delayed end call (which carries
         // the review) fires: build that round's review from the final state.
@@ -427,7 +438,7 @@ function reducer(state: MpState, a: Action): MpState {
         game: a.game ?? state.game, level: a.level, levelPick: a.levelPick, random: a.random,
         // The standings that stay up keep their run-out line.
         series: a.series && followsStandings(a.series) ? { ...a.series, nextAt: state.series?.nextAt ?? 0 } : a.series,
-        yourScore: null, review: followsStandings(a.series) ? state.review : null, opponentScore: null, outcome: null, standings: null, proposal: null,
+        yourScore: null, review: followsStandings(a.series) ? state.review : null, opponentScore: null, outcome: null, ending: null, standings: null, proposal: null,
         // A guest whose round the host switched mid-play is told why the game changed under them.
         notice: a.message ? { kind: "info", text: a.message } : state.notice?.kind === "points" ? null : state.notice,
         ended: null, oppStatus: freshStatus(state.opponents), error: null,
@@ -511,7 +522,11 @@ function reducer(state: MpState, a: Action): MpState {
       // A game that is over keeps its result on screen (a 1v1, or a finished series): only the ways to go on change.
       if (state.phase === "results" && state.roomType !== "friend" && (!state.series || state.series.done)) {
         if (state.ended) return state;
-        return { ...state, proposal: null, ended: { reason: "left", message: a.message }, notice: { kind: "info", text: `${firstOppName(state)} left.` } };
+        return {
+          ...state, proposal: null, ended: { reason: "left", message: a.message },
+          // A duel won because they left says so on the result.
+          notice: a.forfeit ? state.notice : { kind: "info", text: `${firstOppName(state)} left.` },
+        };
       }
       return { ...state, phase: "ended", hold: null, proposal: null, ended: { reason: "left", message: a.message } };
     case "ROOM_LEFT":
@@ -793,6 +808,8 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   // starts every match, 1v1 or friend room. A rematch (matchRestart) or a resume keeps it: same two clocks, and
   // an earlier, faster sample is what corrects a state delivered late. A reload starts empty.
   const clockOffsetRef = useRef<number | null>(null);
+  // Tic-Tac-Toe: whose turn the last state gave.
+  const lastTurnUid = useRef<string | null>(null);
 
   // ---- Identity: (re)announce ourselves on every connect so the server can
   //      resume an in-flight match. The relay trusts only the access token: it
@@ -1079,6 +1096,13 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
         const turn = rebaseTurnClock(d?.state ?? null, clockOffsetRef.current);
         clockOffsetRef.current = turn.offset;
         dispatch({ t: "TURN_STATE", state: turn.state });
+        // Tic-Tac-Toe: this player's clock ran out. Said once, as the turn goes over (a state sent again says nothing).
+        const { turnUid, timedOutUid, winnerUid, draw } = (turn.state ?? {}) as { turnUid?: string; timedOutUid?: string | null; winnerUid?: string | null; draw?: boolean };
+        const me = playerKey(selfRef.current);
+        if (timedOutUid === me && lastTurnUid.current === me && turnUid !== me && !winnerUid && !draw) {
+          dispatch({ t: "NOTICE", notice: { kind: "warn", text: "Time's up. Your turn passed." } });
+        }
+        lastTurnUid.current = turnUid ?? null;
       },
       turnPick: (d: { code: number; cell: number | null }) => {
         if (d?.code === codeRef.current) dispatch({ t: "TURN_PICK", cell: d.cell ?? null });
@@ -1095,9 +1119,9 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
         setGuestSelf({ id: d.id, username: d.username, guest: true });
         dispatch({ t: "RENAMED", id: d.id, username: d.username });
       },
-      matchResult: (d: { yourScore: number; opponentScore: number; outcome: Outcome; standings?: Standing[]; series?: SeriesView | null }) => {
+      matchResult: (d: { yourScore: number; opponentScore: number; outcome: Outcome; standings?: Standing[]; series?: SeriesView | null; noResult?: boolean; forfeit?: boolean }) => {
         const result: Action = {
-          t: "MATCH_RESULT", yourScore: d.yourScore, opponentScore: d.opponentScore, outcome: d.outcome, standings: d.standings?.map(photo) ?? null, series: liveSeries(d.series),
+          t: "MATCH_RESULT", yourScore: d.yourScore, opponentScore: d.opponentScore, outcome: d.outcome, ending: d.noResult ? "noResult" : d.forfeit ? "forfeit" : null, standings: d.standings?.map(photo) ?? null, series: liveSeries(d.series),
           self: selfRef.current
             ? { uid: playerKey(selfRef.current), name: selfRef.current.username || "You", photo: selfRef.current.profile_photo }
             : undefined,
@@ -1153,7 +1177,7 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
       opponentFinished: (d: { id?: string | null; username?: string } = {}) => dispatch({ t: "OPP_FINISHED", id: d?.id, username: d?.username }),
       opponentDisconnected: (d: { id?: string | null; username?: string } = {}) => dispatch({ t: "OPP_DISCONNECTED", id: d?.id, username: d?.username }),
       opponentReconnected: (d: { id?: string | null; username?: string } = {}) => dispatch({ t: "OPP_RECONNECTED", id: d?.id, username: d?.username }),
-      opponentLeft: (d: { message: string }) => afterHold(() => dispatch({ t: "OPP_LEFT", message: d?.message || "Your opponent left." })),
+      opponentLeft: (d: { message: string; forfeit?: boolean }) => afterHold(() => dispatch({ t: "OPP_LEFT", message: d?.message || "Your opponent left.", forfeit: d?.forfeit === true })),
       roomLeft: (d: { message?: string } = {}) => {
         releaseHold();
         dispatch({ t: "ROOM_LEFT", message: d?.message || "You were away too long and left the room." });
@@ -1462,10 +1486,17 @@ export function MultiplayerProvider({ children }: { children: ReactNode }) {
   // Set while leaving the page asks first (below); the page is free the moment the room is left.
   const unguardRef = useRef<(() => void) | null>(null);
   const leaveMatch = useCallback(() => {
+    const resultIsIn = holdRef.current?.result === true;
     releaseHold(); // points that came in meanwhile still count
     unguardRef.current?.();
     actionSeq.current++;
     closedRef.current = codeRef.current;
+    const { roomType, phase, game, turnState } = mpRef.current;
+    // A guest leaving while the decided board stands: their points count, and the connection may be gone before the result.
+    if (selfRef.current?.guest && !resultIsIn && roomType === "match" && phase === "playing" && game?.id === "tictactoe" && duelDecided(turnState)) {
+      const outcome = duelOutcome(turnState, playerKey(selfRef.current));
+      if (outcome) addGuestPoints(TTT_ONLINE[outcome]);
+    }
     socket.emit("leaveMatch", { code: codeRef.current });
     dispatch({ t: "RESET" });
   }, [releaseHold]);

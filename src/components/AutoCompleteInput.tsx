@@ -27,6 +27,14 @@ interface AutocompleteInputProps {
   // Cap the dropdown (prefix matches first) — needed for large pools like the
   // ~5k player list. Omitted = show every match (existing behavior).
   maxResults?: number;
+  /** `suggestions` comes best known first (buildNameLookup): that order decides among equal matches, and a surname
+      counts as much as a first name ("jordan" finds Michael Jordan first). */
+  ranked?: boolean;
+  /** With `ranked`: a suggestion's other names (buildNameLookup's `nicknames`). Typing one ("KD") suggests that player. */
+  nicknames?: ReadonlyMap<string, readonly string[]>;
+  /** What on the board the next answer is for (the picked square), or null: with a mouse the cursor goes to the field when it
+      changes, so the name is typed straight on. Never on touch, where that would open the keyboard. */
+  focusOn?: number | null;
 }
 
 /** Where the open list goes and how tall it may be. */
@@ -36,6 +44,17 @@ interface Placement { side: "down" | "up"; maxHeight: number }
 const OPTION = { coarse: 44, fine: 42 };
 /** The list opens down when it has this much room there (or all it needs). */
 const ENOUGH = 200;
+
+/** How well a name matches, best first: the whole name, the start of any of its words, somewhere inside. */
+function matchTier(name: string, key: string, q: string): number {
+  if (key === q) return 0;
+  let at = 0;
+  for (const word of name.split(/[\s-]+/)) {
+    if (key.startsWith(q, at)) return 1;
+    at += compact(word).length;
+  }
+  return 2;
+}
 
 /** Lowercase, accent-free, letters and digits only ("Karl-Anthony Towns" → "karlanthonytowns"). */
 const compact = (s: string) =>
@@ -71,6 +90,9 @@ export default function AutocompleteInput({
   customStyleInput,
   customStyleSuggestion,
   maxResults,
+  ranked = false,
+  nicknames,
+  focusOn = null,
 }: AutocompleteInputProps) {
   const [localSuggestions, setSuggestionList] = useState<string[]>([]);
   // Keyboard-highlighted option (-1 = none); DOM focus stays in the input (aria-activedescendant).
@@ -98,8 +120,8 @@ export default function AutocompleteInput({
   // Each suggestion's compact key, computed once per list instead of on every keystroke: with the ~5k player
   // list the per-input normalisation alone was a > 100 ms long animation frame on phones.
   const keyed = useMemo(
-    () => (suggestions || []).filter((s) => typeof s === "string").map((s) => ({ s, k: compact(s) })),
-    [suggestions]
+    () => (suggestions || []).filter((s) => typeof s === "string").map((s) => ({ s, k: compact(s), a: (nicknames?.get(s) ?? []).map(compact) })),
+    [suggestions, nicknames]
   );
 
   // Keep the highlighted option visible inside the scrollable list (the list alone, never the page).
@@ -164,6 +186,8 @@ export default function AutocompleteInput({
     field.disabled = disabled;
   }, [disabled]);
 
+  useEffect(() => { if (focusOn !== null && !isCoarse()) inputRef.current?.focus({ preventScroll: true }); }, [focusOn]);
+
   // The keyboard moves the answer row, and the page only where that row would cover the board.
   useEffect(() => (inputRef.current ? liftAboveKeyboard(inputRef.current) : undefined), []);
 
@@ -174,8 +198,14 @@ export default function AutocompleteInput({
     // Filter suggestions based on input (guard against non-string entries). Compared without accents, spaces and
     // punctuation, so "jokic" finds "Nikola Jokić" and "karl anthony" finds "Karl-Anthony Towns".
     const q = inputValue.trim().length >= 2 ? compact(inputValue) : "";
-    const matches = q ? keyed.filter((e) => e.k.includes(q)) : [];
-    if (maxResults && maxResults > 0) {
+    const nick = (e: (typeof keyed)[number]) => ranked && e.a.some((x) => x.startsWith(q));
+    let matches = q ? keyed.filter((e) => e.k.includes(q) || nick(e)) : [];
+    if (ranked) {
+      const tiers: (typeof keyed)[] = [[], [], []];
+      // A nickname typed whole is as good as the whole name, its start as good as the start of a word.
+      matches.forEach((e) => tiers[Math.min(e.k.includes(q) ? matchTier(e.s, e.k, q) : 2, e.a.includes(q) ? 0 : nick(e) ? 1 : 2)].push(e));
+      matches = tiers.flat();
+    } else if (maxResults && maxResults > 0) {
       // Prefer prefix matches, then shorter (closer) names, then cap — keeps
       // the dropdown tight and relevant for large pools.
       matches.sort((a, b) => {

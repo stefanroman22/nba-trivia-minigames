@@ -66,6 +66,7 @@ const TTT_WIN_SCORE = 300;       // a finished duel: win / loss / draw (the game
 const TTT_LOSS_SCORE = 45;
 const TTT_DRAW_SCORE = 180;
 const TTT_IDLE_DRAW_SCORE = 0;   // owner, 2026-12-22: a draw nobody played for pays nothing
+const TTT_FORFEIT_SCORE = 0;     // owner, 2027-01-01: who leaves a running duel loses it and gets nothing
 
 // Friend-room sizing per game: how many players a room may hold. The host picks a size within these
 // bounds (index.js createFriendRoom / setRoomSize); the default lets 2-4 friends in. Turn games have
@@ -184,13 +185,8 @@ function onDisconnect(room, uid, helpers) {
   if (!t) return;
   const s = t.state;
   if (t.game === "tictactoe") {
-    if (s.winnerUid || s.draw) return;
-    if (s.turnUid === uid) {
-      s.turnUid = nextMember(room, uid);
-      s.deadlineTs = Date.now() + TTT_TURN_MS;
-      armTurnTimer(room, helpers);
-      broadcastTurnState(room, helpers);
-    }
+    // A dropped player keeps the turn (owner, 2027-01-01): a reload or a short loss of connection is no
+    // move. The turn clock runs on and passes the turn as for anyone who is there and does not answer.
     return;
   }
   // imposter: only auto-advance the step actually blocked on this player.
@@ -229,15 +225,23 @@ function tttWinner(board) {
 async function initTTT(room, helpers, isCurrent) {
   const [question, names] = await Promise.all([questions.deal("tictactoe", room.level), questions.loadNames()]);
   if (!isCurrent()) return;
+  // Who moves first (owner, 2027-01-01): by chance in a room's first duel, after that the loser of the
+  // duel before (after a draw: whoever did not start it). endTTT and forfeit leave it in room.tttNextStarter.
+  const starterUid = room.members.includes(room.tttNextStarter)
+    ? room.tttNextStarter
+    : room.members[Math.floor(Math.random() * room.members.length)];
   const state = {
     board: Array(9).fill(null),
     criteria: { rows: question.rows, cols: question.cols },
-    starterUid: room.members[0], // plays X
-    turnUid: room.members[0],
+    starterUid, // plays X
+    turnUid: starterUid,
     deadlineTs: Date.now() + TTT_TURN_MS,
     stealsLeft: Object.fromEntries(room.members.map((m) => [m, TTT_STEALS])),
     winnerUid: null,
     draw: false,
+    timedOutUid: null, // whose clock ran out on the turn before this one (null after a move)
+    idle: false,       // the draw of a duel nobody played (TTT_IDLE_TURNS_DRAW): no result, no points
+    forfeitUid: null,  // who left the running duel; winnerUid is the other player
   };
   room.turn = { game: "tictactoe", state, valid: question.valid, lookup: lookupFor(names), trustClient: false };
   armTurnTimer(room, helpers);
@@ -270,15 +274,17 @@ function tttTimeout(room, helpers) {
   t.idleTurns = (t.idleTurns || 0) + 1;
   if (t.idleTurns >= TTT_IDLE_TURNS_DRAW) {
     s.draw = true;
+    s.idle = true;
     endTTT(room, helpers, TTT_IDLE_DRAW_SCORE);
     return;
   }
-  passTurn(room, helpers);
+  passTurn(room, helpers, s.turnUid);
 }
 
-/** The turn goes to the other player without a move. */
-function passTurn(room, helpers) {
+/** The turn goes to the other player without a move. `timedOutUid`: the player whose clock ran out. */
+function passTurn(room, helpers, timedOutUid = null) {
   const s = room.turn.state;
+  s.timedOutUid = timedOutUid;
   s.turnUid = nextMember(room, s.turnUid);
   s.deadlineTs = Date.now() + TTT_TURN_MS;
   armTurnTimer(room, helpers);
@@ -375,6 +381,7 @@ function handleTTT(room, uid, action, helpers) {
   s.board[cell] = { ownerUid: uid, playerName: displayName, playerId: id };
   if (action.type === "steal") s.stealsLeft[uid] -= 1;
   t.idleTurns = 0;
+  s.timedOutUid = null;
 
   const winner = tttWinner(s.board);
   if (winner) {
@@ -394,9 +401,28 @@ function handleTTT(room, uid, action, helpers) {
   }
 }
 
+/** `uid` left a running duel (index.js removeMember, a 1v1 match): the other player wins it, at once and
+ *  without a final-board hold, since the room closes behind the leaver. True when it ended the duel. */
+function forfeit(room, uid, helpers) {
+  const t = room.turn;
+  if (!t || t.game !== "tictactoe" || room.members.length !== 2 || !room.members.includes(uid)) return false;
+  const s = t.state;
+  if (s.winnerUid || s.draw) return false;
+  clearTimers(room);
+  s.winnerUid = nextMember(room, uid);
+  s.forfeitUid = uid;
+  room.scores[s.winnerUid] = TTT_WIN_SCORE;
+  room.scores[uid] = TTT_FORFEIT_SCORE;
+  room.tttNextStarter = uid;
+  broadcastTurnState(room, helpers);
+  helpers.settleMatch(room);
+  return true;
+}
+
 function endTTT(room, helpers, drawScore = TTT_DRAW_SCORE) {
   clearTimers(room);
   const s = room.turn.state;
+  room.tttNextStarter = nextMember(room, s.winnerUid || s.starterUid); // the loser; after a draw, the other one
   if (s.draw) {
     room.members.forEach((m) => { room.scores[m] = drawScore; });
   } else {
@@ -649,6 +675,7 @@ module.exports = {
   resumeFor,
   clearTimers,
   legalMoves,
+  forfeit,
   passTurn,
   tellMiss,
   // test seams (used by scripts/sim_turngames.js — no network in the sim)

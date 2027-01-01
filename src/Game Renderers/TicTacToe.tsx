@@ -21,7 +21,7 @@ import { errorShake, popIn, reducedFade } from "../motion/variants";
 import { TTT_CELLS, tttScore } from "../utils/gameScoring";
 import { boardShareText } from "../utils/shareResult";
 import { widestPart } from "../utils/nameFit";
-import { markOf, wonLines, type Mark } from "../utils/tttBoard";
+import { duelDecided, idleWhy, markOf, wonLines, type Mark } from "../utils/tttBoard";
 import { FEEDBACK, PLACEHOLDER, ON_BOARD } from "../constants/messages";
 import { useShareButton } from "../hooks/useShareButton";
 import "../styles/TicTacToe.css";
@@ -47,6 +47,12 @@ export interface TttTurnState {
   stealsLeft: Record<string, number>;
   winnerUid: string | null;
   draw: boolean;
+  /** Whose clock ran out on the turn before this state; null after a move (MultiplayerContext says so to that player). */
+  timedOutUid?: string | null;
+  /** The draw that ends a duel nobody played: no result, no points. */
+  idle?: boolean;
+  /** Who left the running duel; `winnerUid` is the other player. */
+  forfeitUid?: string | null;
 }
 
 /** A player's move (client emits, server validates and re-broadcasts); `select` only shows the other player the square. */
@@ -295,6 +301,12 @@ function CellName({ name }: { name: string }) {
   );
 }
 
+/** A row or column heading: like a name, its type steps down only when its widest word would not fit. */
+function CritLabel({ label }: { label: string }) {
+  const { em, letters } = widestPart(label);
+  return <span className="ttt-crit-text" style={{ "--ttt-em": em, "--ttt-letters": letters } as CSSProperties}>{label}</span>;
+}
+
 /** The single 3x3 criteria grid shared by solo and duel, so the two modes cannot drift.
  *  Empty cells show an orange "?" (aria-hidden; the button's aria-label carries the meaning).
  *  A group of plain toggle buttons (no grid role: there is no arrow-key navigation); the picked
@@ -305,11 +317,11 @@ export function TttBoard({ ariaLabel, rows, cols, cell, selectedCell, onSelect, 
     <div className={`ttt-grid${locked ? " is-locked" : ""}`} role="group" aria-label={ariaLabel}>
       <span className="ttt-corner" aria-hidden="true" />
       {cols.map((c, i) => (
-        <span key={`c${i}`} className="ttt-crit ttt-crit--col">{c.label}</span>
+        <span key={`c${i}`} className="ttt-crit ttt-crit--col"><CritLabel label={c.label} /></span>
       ))}
       {rows.map((r, ri) => (
         <div key={`r${ri}`} className="ttt-rowgroup">
-          <span className="ttt-crit ttt-crit--row">{r.label}</span>
+          <span className="ttt-crit ttt-crit--row"><CritLabel label={r.label} /></span>
           {[0, 1, 2].map((ci) => {
             const index = ri * 3 + ci;
             const { name, mine, theirs, stealable, revealed, mark, picked, missed, disabled } = cell(index);
@@ -374,6 +386,7 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
   const [popUpInfo, setPopUpInfo] = useState({ Text: "", Color: "" });
   const [popKey, setPopKey] = useState(0);
   const popTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sentShownRef = useRef(false); // duel: the message on screen is "Sent…"
   const [now, setNow] = useState(() => Date.now());
   // Solo end (Rule 7.3, in place): the final board stays; the input row swaps to the score panel.
   const [bottomPhase, setBottomPhase] = useState<EndSequencePhase>("input");
@@ -472,12 +485,20 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
   const suggestions = useMemo(() => lookup?.suggestions ?? [], [lookup]);
 
   const flashPopup = (text: string, color: string) => {
+    sentShownRef.current = false;
     setPopUpInfo({ Text: text, Color: color });
     setPopKey((k) => k + 1); // every answer enters again (Rule 6.1)
     setShowPopup(true);
     // One hide timer: a newer answer restarts the 1.4 s window instead of being hidden by the older timer.
     if (popTimerRef.current) clearTimeout(popTimerRef.current);
     popTimerRef.current = setTimeout(() => setShowPopup(false), 1400);
+  };
+
+  // The relay has judged the name: "Sent…" goes, so it never stands beside what the relay says.
+  const clearSent = () => {
+    if (!sentShownRef.current) return;
+    sentShownRef.current = false;
+    setShowPopup(false);
   };
 
   // ---------- SOLO ----------
@@ -597,6 +618,7 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
     setStealMode(false);
     setGuess("");
     sentCellRef.current = null;
+    clearSent();
   }, [isMultiplayer, mpState?.turnUid, mpState?.board]);
 
   // The opponent sees the square you are on. Nothing goes out when it is not your turn, or to a relay that can't pass it on.
@@ -618,6 +640,7 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
   useEffect(() => {
     if (!isMultiplayer || !turnMiss || turnMiss.n === missSeenRef.current) return;
     missSeenRef.current = turnMiss.n;
+    if (turnMiss.cell === null) clearSent();
     const cell = turnMiss.cell ?? sentCellRef.current;
     if (cell === null) return;
     setMissed({ cell, n: turnMiss.n, mine: turnMiss.cell === null });
@@ -630,6 +653,7 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
   useEffect(() => {
     if (!isMultiplayer || !terminal || endedRef.current) return;
     endedRef.current = true;
+    if (mpState?.forfeitUid) return; // the opponent left: the result is here already, no board to read first
     const hold = mpState?.draw ? DRAW_HOLD_MS : WIN_HOLD_MS;
     answersShown?.(hold + RESULT_LATE_MS);
     // The final board is the duel's answer review (both players finish at once, so nothing leaks).
@@ -665,6 +689,7 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
     sentCellRef.current = selectedCell;
     onTurnAction?.(action);
     flashPopup("Sent…", "var(--muted)");
+    sentShownRef.current = true;
   };
 
   // ===================== RENDER =====================
@@ -673,6 +698,7 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
   if (isMultiplayer) {
     if (!mpState || !mpBoard) return <Spinner label="Waiting for the match…" />;
     const winnerIsMe = mpState.winnerUid === selfUid;
+    const decided = duelDecided(mpState);
     const squareName = (i: number) => `${mpBoard.rows[Math.floor(i / 3)].label} and ${mpBoard.cols[i % 3].label}`;
     const picked = !myTurn && !terminal ? turnPick : null;
     // What the opponent does, for who can't see it (your own moves and "no"s are announced already).
@@ -693,7 +719,7 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
             </GameFrame.Label>
           }
           center={levelTag}
-          right={<GameFrame.Score value={myCells} label="CELLS" />}
+          right={<GameFrame.Score value={myCells} label="SQUARES" />}
         />
 
         <GameFrame.Board>
@@ -725,28 +751,12 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
               won={mpState.winnerUid === null ? undefined : wonLines((i) => mpState.board[i]?.ownerUid === mpState.winnerUid)}
             />
             <span className="sr-only" role="status">{told}</span>
-
-            <AnimatePresence initial={false}>
-              {terminal && (
-                <motion.div
-                  key="banner"
-                  className={`ttt-banner${mpState.draw ? "" : winnerIsMe ? " is-win" : " is-loss"}`}
-                  role="status"
-                  variants={popIn}
-                  initial="hidden"
-                  animate="visible"
-                  exit="exit"
-                >
-                  <span className="font-display">
-                    {mpState.draw ? "Draw!" : winnerIsMe ? "You win!" : "Opponent wins"}
-                  </span>
-                </motion.div>
-              )}
-            </AnimatePresence>
           </div>
         </GameFrame.Board>
 
         <GameFrame.Action>
+          {/* Decided: what could be pressed fades, and who won stands in its place, so the card keeps its height (Rule 6.2). */}
+          <div className={`ttt-act${decided ? " is-over" : ""}`}>
           <GameFrame.InputRow>
             <AutocompleteInput
               placeholder={
@@ -754,7 +764,7 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
                   ? "Waiting…"
                   : selectedCell == null
                     ? stealMode
-                      ? "Pick a cell to steal…"
+                      ? PLACEHOLDER.pickSteal
                       : PLACEHOLDER.pickSquare
                     : PLACEHOLDER.player
               }
@@ -763,6 +773,9 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
               suggestions={suggestions}
               onSubmit={handleMpSubmit}
               maxResults={8}
+              ranked
+              nicknames={lookup?.nicknames}
+              focusOn={selectedCell}
               locked={!myTurn}
               disabled={!myTurn}
               boardFirst={selectedCell == null}
@@ -792,6 +805,25 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
           >
             Steal <span className="tnum"><SwapText swapKey={myStealsLeft}>x{myStealsLeft}</SwapText></span>
           </button>
+          </div>
+          <AnimatePresence initial={false}>
+            {decided && (
+              <motion.div
+                key="banner"
+                className={`ttt-banner${mpState.draw ? "" : winnerIsMe ? " is-win" : " is-loss"}`}
+                role="status"
+                variants={popIn}
+                initial="hidden"
+                animate="visible"
+                exit="exit"
+              >
+                <span className="font-display">
+                  {mpState.idle ? "No result" : mpState.draw ? "Draw!" : winnerIsMe ? "You win!" : "Opponent wins"}
+                </span>
+                {mpState.idle && <span className="ttt-banner-why">{idleWhy(mpState)}</span>}
+              </motion.div>
+            )}
+          </AnimatePresence>
           </div>
         </GameFrame.Action>
 
@@ -871,6 +903,9 @@ function TicTacToe({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose
                 suggestions={suggestions}
                 onSubmit={handleSoloSubmit}
                 maxResults={8}
+                ranked
+                nicknames={lookup?.nicknames}
+                focusOn={selectedCell}
                 locked={finished}
                 boardFirst={selectedCell == null}
               />

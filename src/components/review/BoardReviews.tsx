@@ -257,7 +257,7 @@ export function BingoReview({ review }: { review: Of<"bingo"> }) {
 
 /** NBA Tic-Tac-Toe: the final duel board (your cells and theirs). */
 export function TicTacToeReview({ review }: { review: Of<"tictactoe"> }) {
-  const result = review.result === "draw" ? "It ended in a draw" : review.result === "win" ? "You won the board" : "Your opponent won the board";
+  const result = review.result === "none" ? "No result" : review.result === "draw" ? "It ended in a draw" : review.result === "win" ? "You won the board" : "Your opponent won the board";
   const duel = review.cells.some((c) => c.mark);
   return (
     <>
@@ -275,7 +275,7 @@ export function TicTacToeReview({ review }: { review: Of<"tictactoe"> }) {
           onSelect={() => {}}
           animateClaim={false}
           duel={duel}
-          won={duel && review.result !== "draw" ? wonLines((i) => !!review.cells[i]?.name && review.cells[i].mine === (review.result === "win")) : undefined}
+          won={duel && (review.result === "win" || review.result === "loss") ? wonLines((i) => !!review.cells[i]?.name && review.cells[i].mine === (review.result === "win")) : undefined}
         />
       </div>
     </>

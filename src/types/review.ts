@@ -58,7 +58,8 @@ export type AnswerReview =
       cols: Criterion[];
       /** `mark`: online, whose X or O holds the square. */
       cells: { name: string | null; mine: boolean; mark?: "x" | "o" }[];
-      result: "win" | "loss" | "draw";
+      /** "none": a duel that ended because nobody played. */
+      result: "win" | "loss" | "draw" | "none";
     }
   | { game: "who-would-win"; rounds: { qid: string; a: string; b: string; pick: "a" | "b" | null }[] }
   | { game: "bingo"; cells: { label: string; claimedBy: string | null; example: string | null }[] }

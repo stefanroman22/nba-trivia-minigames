@@ -464,6 +464,8 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
               suggestions={suggestions}
               onSubmit={handleGuessSubmit}
               maxResults={8}
+              ranked
+              nicknames={lookup?.nicknames}
               locked={ended}
             />
             <Button

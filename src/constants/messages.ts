@@ -45,4 +45,6 @@ export const PLACEHOLDER = {
   answer: "Name an answer…",
   /** Tic-Tac-Toe while no square is chosen. */
   pickSquare: "Pick a square…",
+  /** The same once Steal is on. */
+  pickSteal: "Pick a square to steal…",
 } as const;

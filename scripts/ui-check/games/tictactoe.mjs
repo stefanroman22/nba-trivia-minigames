@@ -235,7 +235,7 @@ export default {
 
   /**
    * Online duel (the multiplayer suite, lib/mp-play.mjs playDuel). Not the solo board: OnlineMatch renders TicTacToe with
-   * `multiplayer` and the relay owns the game (multiplayer_server/src/turnGames.js): turns alternate, host first, 25 s per
+   * `multiplayer` and the relay owns the game (multiplayer_server/src/turnGames.js): turns alternate, the first drawn by the relay, 25 s per
    * turn (a turn that runs out passes to the other player), 3 steals each, three cells in a line win (300 vs 45; a full
    * board without a line is a draw, 180 each). The board shows only the criteria labels; the cells' valid players come
    * from the published question with the same labels (ctx.pool('tictactoe'), lib/mp-pool.mjs), names resolve through

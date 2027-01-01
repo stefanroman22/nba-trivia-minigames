@@ -137,6 +137,7 @@ function makeRoom(code, members, gameId) {
     phase: "intro",
     turn: null,
     turnTimer: null,
+    tttNextStarter: members[0], // a real room draws its first starter; the sims script their moves
     _last: {}, // uid -> last turnState state (test-only capture)
   };
 }
@@ -489,11 +490,77 @@ async function simImposterOnce() {
   return caughtOk && settledOnceA && oneStateEach && scoredOnceA && survivedOk;
 }
 
+// =============================================================== FAIR DUELS
+// Owner, 2027-01-01:
+//   1. the first starter is drawn, after that the loser of the duel before starts (after a draw: the other one);
+//   2. a dropped player keeps the turn, the clock alone passes it, and the state names whose clock ran out;
+//   3. the idle draw is marked as no result;
+//   4. who leaves a running duel loses it: the other player wins at once, the leaver gets nothing.
+async function simTTTFair() {
+  line("\n================ TIC-TAC-TOE (fair duels) ================");
+  const seen = new Set();
+  for (let i = 0; i < 40; i++) {
+    const r = makeRoom(900000 + i, ["Ann", "Ben"], "tictactoe");
+    delete r.tttNextStarter;
+    await turnGames.init(r, makeHelpers(r));
+    seen.add(r.turn.state.starterUid);
+    turnGames.clearTimers(r);
+  }
+  const drawn = seen.size === 2;
+  line(`a room's first starter is drawn (both seen in 40 rooms): ${drawn ? "PASS" : "FAIL"}`);
+
+  const room = makeRoom(910000, ["Cat", "Dov"], "tictactoe");
+  const h = makeHelpers(room);
+  await turnGames.init(room, h);
+  const s = room.turn.state;
+  turnGames.onDisconnect(room, "Cat", h);
+  const keptTurn = s.turnUid === "Cat";
+  turnGames._test.onTimeout(room, h);
+  const named = s.turnUid === "Dov" && s.timedOutUid === "Cat";
+  turnGames.handleAction(room, "Dov", { type: "claim", cell: 3, playerName: "Magic Johnson" }, h);
+  const cleared = s.timedOutUid === null && s.turnUid === "Cat";
+  line(`a dropped player keeps the turn: ${keptTurn ? "PASS" : "FAIL"}   the clock passes it and names them: ${named ? "PASS" : "FAIL"}   a move clears it: ${cleared ? "PASS" : "FAIL"}`);
+
+  settled = null;
+  const left = turnGames.forfeit(room, "Cat", h);
+  const forfeited = left && s.winnerUid === "Dov" && s.forfeitUid === "Cat" && room.scores.Dov === 300 && room.scores.Cat === 0
+    && settled?.find((x) => x.uid === "Dov")?.outcome === "win" && room._last.Dov?.forfeitUid === "Cat";
+  const onlyOnce = turnGames.forfeit(room, "Dov", h) === false;
+  line(`leaving a running duel loses it, 300 to 0, settled at once: ${forfeited ? "PASS" : "FAIL"}   a decided duel is not forfeited: ${onlyOnce ? "PASS" : "FAIL"}`);
+  room.turn = null;
+  await turnGames.init(room, h);
+  const leaverStarts = room.turn.state.starterUid === "Cat";
+  turnGames.clearTimers(room);
+
+  const again = makeRoom(920000, ["Eli", "Flo"], "tictactoe");
+  const h2 = makeHelpers(again);
+  await turnGames.init(again, h2);
+  const names = { 0: "Kobe Bryant", 1: "Tim Duncan", 2: "Dirk Nowitzki", 3: "Magic Johnson", 5: "Larry Bird" };
+  for (const [uid, cell] of [["Eli", 0], ["Flo", 3], ["Eli", 1], ["Flo", 5], ["Eli", 2]]) {
+    turnGames.handleAction(again, uid, { type: "claim", cell, playerName: names[cell] }, h2);
+  }
+  const won = again.turn.state.winnerUid === "Eli";
+  turnGames.clearTimers(again);
+  again.turn = null;
+  await turnGames.init(again, h2);
+  const loserStarts = won && again.turn.state.starterUid === "Flo";
+  for (let i = 0; i < 4; i++) turnGames._test.onTimeout(again, h2);
+  const idle = again.turn.state.draw === true && again.turn.state.idle === true;
+  turnGames.clearTimers(again);
+  again.turn = null;
+  await turnGames.init(again, h2);
+  const afterDraw = again.turn.state.starterUid === "Eli"; // Flo started the draw
+  turnGames.clearTimers(again);
+  line(`the loser starts the next duel: ${loserStarts && leaverStarts ? "PASS" : "FAIL"}   after a draw the other one: ${afterDraw ? "PASS" : "FAIL"}   the idle draw is marked: ${idle ? "PASS" : "FAIL"}`);
+  return drawn && keptTurn && named && cleared && forfeited && onlyOnce && leaverStarts && loserStarts && idle && afterDraw;
+}
+
 (async () => {
   const tttWin = await simTicTacToe();
   const validationOk = await simTTTValidation();
   const namesOk = await simTTTNames();
   const stalemateOk = await simTTTStalemate();
+  const fairOk = await simTTTFair();
   const impDone = await simImposter();
   const impOnce = await simImposterOnce();
   line("\n================ RESULT ================");
@@ -502,7 +569,8 @@ async function simImposterOnce() {
   line(`Id-lookup validation (all 3)     : ${validationOk ? "PASS" : "FAIL"}`);
   line(`Exact names first                : ${namesOk ? "PASS" : "FAIL"}`);
   line(`Stalemates end in a draw         : ${stalemateOk ? "PASS" : "FAIL"}`);
+  line(`Fair duels (starter, drop, leave) : ${fairOk ? "PASS" : "FAIL"}`);
   line(`Imposter reached reveal          : ${impDone ? "PASS" : "FAIL"}`);
   line(`Imposter finalized once          : ${impOnce ? "PASS" : "FAIL"}`);
-  process.exit(tttWin && holdOk && validationOk && namesOk && stalemateOk && impDone && impOnce ? 0 : 1);
+  process.exit(tttWin && holdOk && validationOk && namesOk && stalemateOk && fairOk && impDone && impOnce ? 0 : 1);
 })();

@@ -22,7 +22,7 @@ export function tttReview(s: TttTurnState, selfUid: string): AnswerReview {
     rows: s.criteria.rows,
     cols: s.criteria.cols,
     cells: s.board.map((c) => ({ name: c?.playerName ?? null, mine: c?.ownerUid === selfUid, ...(c && { mark: markOf(s, c.ownerUid) }) })),
-    result: s.draw ? "draw" : s.winnerUid === selfUid ? "win" : "loss",
+    result: s.idle ? "none" : s.draw ? "draw" : s.winnerUid === selfUid ? "win" : "loss",
   };
 }
 

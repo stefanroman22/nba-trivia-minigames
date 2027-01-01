@@ -105,22 +105,22 @@ export const games: Game[] = [
     name: "NBA Tic-Tac-Toe",
     tag: "DUEL",
     seoTitle: "NBA Tic-Tac-Toe: Basketball Grid Game",
-    description: "A more complex tic-tac-toe game.",
+    description: "Name a player who fits both the row and the column.",
     seoDescription: "Basketball tic-tac-toe: name an NBA player who fits each row and column. Fill the board solo or get three in a row online. Free, no sign-up to play solo.",
-    intro: "Tic-tac-toe where every cell is an NBA riddle. Fill the board solo, or duel someone online.",
+    intro: "Tic-tac-toe where every square is an NBA riddle. Fill the board solo, or duel someone online.",
     rules: [
-      { n: "1", t: "Pick a cell, then name a player who fits its row + column. Each player once." },
-      { n: "2", t: `Fill all ${TTT_CELLS} cells in 3 minutes. A cell pays ${byLevel(TTT_POINTS)}. A full board pays one cell extra, up to ${tttScore(TTT_CELLS, TTT_POINTS.hard)}.` },
-      { n: "3", t: "Online it's a duel: 25s turns, 3 steals each, three in a row wins." },
+      { n: "1", t: "Pick a square, then name a player who fits its row + column. Each player once." },
+      { n: "2", t: `Fill all ${TTT_CELLS} squares in 3 minutes. A square pays ${byLevel(TTT_POINTS)}. A full board pays one square extra, up to ${tttScore(TTT_CELLS, TTT_POINTS.hard)}.` },
+      { n: "3", t: "Online it's a duel: 25s a turn, three in a row wins. You have 3 steals: take a square your opponent holds by naming a different player who fits it." },
     ],
     instruction: `
       <div class="space-y-2">
-        <p>Tic-tac-toe where every cell is an NBA riddle. Fill the board before the clock runs out.</p>
+        <p>Tic-tac-toe where every square is an NBA riddle. Fill the board before the clock runs out.</p>
         <ul class="list-disc pl-5 text-sm text-left">
-          <li><strong>Goal:</strong> Fill all 9 cells by naming a valid player for each; a player counts once.</li>
+          <li><strong>Goal:</strong> Fill all 9 squares by naming a valid player for each; a player counts once.</li>
           <li><strong>Clock:</strong> 3 minutes for the board.</li>
-          <li><strong>Reward:</strong> A cell pays ${byLevel(TTT_POINTS)}. A full board pays one cell extra, up to ${tttScore(TTT_CELLS, TTT_POINTS.hard)} points.</li>
-          <li><strong>Online:</strong> a duel. 25s turns, 3 steals each, three in a row wins.</li>
+          <li><strong>Reward:</strong> A square pays ${byLevel(TTT_POINTS)}. A full board pays one square extra, up to ${tttScore(TTT_CELLS, TTT_POINTS.hard)} points.</li>
+          <li><strong>Online:</strong> a duel. 25s a turn, three in a row wins. You have 3 steals: take a square your opponent holds by naming a different player who fits it.</li>
         </ul>
         <p class="text-xs italic mt-2">Press 'Play' to begin the challenge!</p>
       </div>

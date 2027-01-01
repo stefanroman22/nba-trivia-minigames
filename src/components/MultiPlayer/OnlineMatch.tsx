@@ -29,6 +29,7 @@ import { DIFFICULTY_LEVELS } from "../../hooks/useDifficulty";
 import { SERIES_RESULT_MS, outOf100, playedIn, proposalText, sentText, standingsText, type SeriesLength, type SeriesLevel } from "../../utils/seriesView";
 import AnimatedNumber from "../motion/AnimatedNumber";
 import { useStageInView } from "./useInView";
+import { duelDecided, duelIdle, idleWhy } from "../../utils/tttBoard";
 import { bringEndIntoView } from "../../utils/bringIntoView";
 import RoomInvite from "./RoomInvite";
 import defaultAvatar from "../../assets/default.png";
@@ -251,6 +252,8 @@ export default function OnlineMatch() {
     </button>
   );
 
+  // Tic-Tac-Toe: a duel nobody played (also back from a reload, where only its board says so).
+  const noResult = mp.ending === "noResult" || (mp.game?.id === "tictactoe" && duelIdle(mp.turnState));
   const choosing = !series || (series.done && standingsUp);
   // Under the way on, always in the same two rows (Stefan, 2026-12-30): what to play next, and quieter, the rest. While
   // a series runs only the second, the same on a game's result and on the standings, so nothing changes under a finger.
@@ -359,7 +362,8 @@ export default function OnlineMatch() {
     );
   } else if (mp.phase === "playing") {
     body = (
-      <motion.div key="playing" {...swap} className="om-stage om-stage--play">
+      // A decided duel shows its board and who won, nothing to press: the rest fades out in its place (owner, 2027-01-01).
+      <motion.div key="playing" {...swap} className={`om-stage om-stage--play${mp.game?.id === "tictactoe" && duelDecided(mp.turnState) ? " is-decided" : ""}`}>
         {/* The finished board stays to be read, and takes no more input (BOARD_HOLD_MS). */}
         <div className={`om-board${mp.hold ? " is-held" : ""}`}>
         {mp.gameData || mp.turnState ? (
@@ -429,7 +433,10 @@ export default function OnlineMatch() {
     body = (
       <motion.div key="results" {...swap} className="om-stage om-stage--results">
         {series && <span className="om-eyebrow">{`Game ${playedIn(series)} of ${series.games.length}`}</span>}
-        <ResultHeadline outcome={mp.outcome} />
+        <ResultHeadline outcome={mp.outcome} noResult={noResult} />
+        {(noResult || mp.ending === "forfeit") && (
+          <p className="om-ended-msg">{noResult ? idleWhy(mp.turnState) : "Your opponent left, so you win."}</p>
+        )}
         <RankUpLine />
         {timeBrokeTie && <p className="om-time-note">Same score, faster time wins</p>}
         {mp.roomSize > 2 && mp.standings ? (
@@ -621,7 +628,7 @@ function Standings({ mp }: { mp: Mp }) {
   );
 }
 
-function ResultHeadline({ outcome, series = false }: { outcome: "win" | "loss" | "tie" | null; series?: boolean }) {
+function ResultHeadline({ outcome, series = false, noResult = false }: { outcome: "win" | "loss" | "tie" | null; series?: boolean; noResult?: boolean }) {
   const map = series ? {
     win: { text: "You win the series!", cls: "is-win" },
     loss: { text: "You lost the series", cls: "is-loss" },
@@ -629,7 +636,7 @@ function ResultHeadline({ outcome, series = false }: { outcome: "win" | "loss" |
   } as const : {
     win: { text: "You win!", cls: "is-win" },
     loss: { text: "You lost", cls: "is-loss" },
-    tie: { text: "It's a draw", cls: "is-tie" },
+    tie: { text: noResult ? "No result" : "It's a draw", cls: "is-tie" },
   } as const;
   const r = outcome ? map[outcome] : null;
   if (!r) return null;

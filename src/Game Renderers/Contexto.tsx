@@ -475,6 +475,8 @@ export default function Contexto({ gameInfo, onGameEnd, onClose, day, resumeGues
                 suggestions={suggestions}
                 onSubmit={(v) => handleGuess(v)}
                 maxResults={8}
+                ranked
+                nicknames={lookup?.nicknames}
                 locked={revealed}
               />
               <Button

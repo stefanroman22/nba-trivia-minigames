@@ -1,4 +1,5 @@
 import { showConfirm } from "./Alerts";
+import { duelDecided } from "./tttBoard";
 
 /** What is known of the room or match on screen (MultiplayerContext's `mp` fits). */
 interface Room {
@@ -7,11 +8,14 @@ interface Room {
   role: string | null;
   lobby?: { hostUid?: string | null } | null;
   series?: { done?: boolean } | null;
+  game?: { id: string } | null;
+  turnState?: unknown;
 }
 type Self = { id?: string | null; username?: string | null } | null | undefined;
 
 /** What leaving means for this player right now (title, message, confirm label); null when it ends nothing: a
- *  search, a match that is over ("Match ended", or a 1v1's result with no series behind it), or no room at all. */
+ *  search, a match that is over ("Match ended", a 1v1's result with no series behind it, or a decided Tic-Tac-Toe board,
+ *  whose points are in), or no room at all. */
 export function leaveCopy(room: Room, self: Self) {
   const { phase } = room;
   if (phase === "idle" || phase === "searching" || phase === "ended") return null;
@@ -33,6 +37,10 @@ export function leaveCopy(room: Room, self: Self) {
   }
   if (phase === "results") return null;
   if (phase === "waiting") return { title: "Leave the match?", message: "Your opponent is still playing. Leaving ends the match.", confirm: "Leave match" };
+  if (room.game?.id === "tictactoe" && room.turnState) {
+    if (duelDecided(room.turnState)) return null;
+    return { title: "Leave the match?", message: "You lose the game and get no points.", confirm: "Leave match" };
+  }
   return { title: "Leave the match?", message: "It ends for both of you, and you get no points for it.", confirm: "Leave match" };
 }
 

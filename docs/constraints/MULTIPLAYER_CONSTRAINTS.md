@@ -635,6 +635,16 @@ notify("error", "Could not send the request.");
   already, the board goes straight to the result (owner, 2026-12-31).
 - A won Tic-Tac-Toe board draws a line through the three (`wonLines` in `tttBoard.ts`, 0.5 s, after the last X or O) and stays
   2.7 s, so the line stands about 1.5 s. A draw has none. The page does not scroll away from it. "See answers" keeps the line.
+- While that decided board stands there is nothing to press (owner, 2027-01-01): field, clock, Steal, the players and the way out fade in
+  their place (`.ttt-act.is-over`, `.is-decided`), the banner takes the field's place, the card keeps its height. Leaving the page then asks
+  nothing; what the relay still sends is dropped (`inMatch`), and a guest's points are added as they leave.
+- Fair duels (owner, 2027-01-01; `turnGames.js`): who moves first is drawn in a room's first duel, after that the loser of the duel before
+  starts (after a draw, whoever did not start it; `room.tttNextStarter`). A dropped player keeps the turn: only the 25 s clock passes it,
+  and the state names whose clock ran out (`timedOutUid`, "Time's up. Your turn passed."). Leaving a running 1v1 duel, or staying away
+  past the grace, loses it (`forfeit`): 300 to the player who stayed, 0 to the leaver, `matchResult { forfeit }` before `opponentLeft`.
+  A friend room pays nothing and returns to its lobby, as before.
+- A duel the opponent left (`forfeitUid`) skips the hold: the result is there at once, "Your opponent left, so you win." A duel nobody
+  played (`idle`, `noResult`) says "No result", never a draw.
 - `SERIES_HOLD_MS` on the relay (11 s) holds the board, the result and the standings: change them together.
 
 ---

@@ -890,14 +890,14 @@ round that is over.
 ### RULE 11.6 — Two boards keep their shape at every size (owner, 2026-12-25)
 - **Tic-Tac-Toe always has an x axis and a y axis:** column names on top, team names in a column on the left, a 4-column
   grid, solo, online and in the answer review. Team names never move above or inside their row. Both axes have one look
-  (`var(--text)`, bold, 10 to 12 px).
+  (`var(--text)`, bold, 12 px; one whose widest word does not fit steps down, to 10 px at the least).
 - **Wordle's keyboard is always below the tiles**, never beside them. The board has as many boxes a row as the word has
   letters (5 or 6), and one line above the tiles that is always there: `Clue after 3 misses`, the clue, then the player's
   full name at the end. It never adds or removes a row (Rule 6.2).
 
 They give way in size only, never in layout. Tic-Tac-Toe on a phone: the board takes the card's side padding down to 3 or 4 px, the left
-column is as wide as its widest text, type steps down to 10 px and wraps between words, squares stay at least 44 px high
-and wide. Wordle on a phone held sideways: 36 px keys as wide as the frame, and tiles that take the height that is left (`Wordle.css`).
+column is 21% of the screen (72 to 90 px), names and headings are 12 px and wrap between words (owner, 2027-01-01; down to 10 px only
+where a word is wider than its box: "Timberwolves", "International" at 320 px), squares stay at least 44 px high and wide. Wordle on a phone held sideways: 36 px keys as wide as the frame, and tiles that take the height that is left (`Wordle.css`).
 
 **Why:** "we should always have x axis an y axis", "keep keyboard below the container always".
 **Check:** at 320×568, 390×664, 844×390 and 667×375: each `.ttt-crit--row` ends left of its squares and no word has two client
@@ -922,6 +922,7 @@ Deliberate and reviewed — do not "fix" these. A game may break a rule only wit
 | Who Would Win | no per-matchup popup; points (more with the crowd than against, 0 for Skip) show in the Score slot and the split bar | 6.1 | there is no right answer to flash; the crowd split is the feedback | 2026-10 |
 | Who Would Win | taller than a short phone; the page scrolls, the board never scrolls inside | 1.1 | two cards with their split cannot be squeezed further (Rule 1.2) | 2026-12-25 |
 | TicTacToe | up to 480 px wide the board reaches 10 or 11 px into the card's side padding (`.gf .ttt-grid`) | 0, 4.5 | the left column and three squares need the width to keep every word whole (Rule 11.6) | 2026-12-25 |
+| TicTacToe | the duel on a phone held sideways: field, arrow, clock and Steal on one line as wide as the board (`.ttt-act`), the field not on the centre line | 4.8 | all of it fits in 360 px of height | 2027-01-01 |
 | TicTacToe | solo pays per cell by level, and a cleared board one cell extra (`TTT_POINTS`, `tttScore`); online pays the relay's fixed win / draw / loss (`TTT_ONLINE`) | 9.1 | a round total for a cleared board; owner-set per level | 2026-12-23 |
 | Contexto | `pointsPerCorrect` is the cost per guess past the tenth, not a per-answer reward; solving never pays less than the floor | 9.1 | one open-ended solve; owner-set scale (`contextoScore` in `src/utils/gameScoring.ts`) | 2026-10-20 |
 | Starting Five, Who Are Ya, TicTacToe, Contexto | a perfect game above the 100–200 aim (Tic-Tac-Toe on Hard only) | 9.1 | owner-set values, progression spec §1 "Amended 2026-10-18" | 2026-10-20 |

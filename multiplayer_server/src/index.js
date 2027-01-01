@@ -625,6 +625,9 @@ function settleMatch(room) {
       outcome: row.outcome,
       standings: standingsFor(room, row.uid),
       series: seriesView(room, row.uid),
+      // Tic-Tac-Toe: a duel nobody played (no result, no points), or one the opponent left.
+      ...(room.turn?.state?.idle && { noResult: true }),
+      ...(room.turn?.state?.forfeitUid && { forfeit: true }),
     });
   });
 }
@@ -796,6 +799,9 @@ function removeMember(room, uid, why) {
   // A decided turn game still showing its final board: its result goes out first, as it would have
   // if the player had left from the results (and a 1v1's credits with it).
   settleHeld(room);
+  // Leaving a running 1v1 duel loses it (owner, 2027-01-01): the player who stayed gets the win and its
+  // result before the room closes. Not in a friend room (no points there; it returns to its lobby).
+  const forfeited = room.type === "match" && room.phase === "playing" && !!room.turn && turnGames.forfeit(room, uid, turnHelpers);
   const name = nameOf(uid);
   const shownId = new Map(othersOf(room, uid).map((m) => [m, publicIdOf(uid, m)]));
   if (room.type !== "friend" || room.members[0] === uid) {
@@ -804,8 +810,9 @@ function removeMember(room, uid, why) {
     } else {
       // A friend room's host leaving (or timing out) closes the room in every phase.
       const message = room.type === "friend" ? "The host closed the room."
-        : room.members.length > 2 ? `${name} left, so the match ended.` : "Your opponent left the match.";
-      othersOf(room, uid).forEach((m) => toUid(m, "opponentLeft", { message }));
+        : room.members.length > 2 ? `${name} left, so the match ended.`
+          : forfeited ? "Your opponent left, so you win." : "Your opponent left the match.";
+      othersOf(room, uid).forEach((m) => toUid(m, "opponentLeft", { message, ...(forfeited && { forfeit: true }) }));
     }
     destroyRoom(room, why);
     return;

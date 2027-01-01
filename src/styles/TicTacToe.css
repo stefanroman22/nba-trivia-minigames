@@ -3,7 +3,7 @@
    only styles the board. Do not re-add a .ttt-wrap/.ttt-head here. Both render
    trees (solo + duel) use the same GameFrame slots so the modes cannot diverge.
 
-   Board stack: the grid, plus the duel's terminal banner underneath it. */
+   Board stack: the grid. The duel's banner stands in the action row's place (.ttt-act). */
 .ttt-board {
   width: 100%;
   display: flex;
@@ -33,6 +33,11 @@
 .ttt-turn-in { display: inline-flex !important; align-items: center; gap: 5px; vertical-align: middle; }
 .ttt-turn .ttt-mark { width: 12px; height: 12px; }
 .ttt-mark { display: block; flex: none; overflow: visible; }
+
+/* The duel's answer row with the line under it. Decided: both fade, and the banner takes their place. */
+.ttt-act { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.ttt-act > :not(.ttt-banner) { transition: opacity 0.2s ease, visibility 0s; }
+.ttt-act.is-over > :not(.ttt-banner) { opacity: 0; visibility: hidden; transition: opacity 0.2s ease, visibility 0s 0.2s; }
 
 /* The duel's second line: the time for this move, then Steal, two pills of one height. */
 .ttt-second { display: flex; justify-content: center; gap: 8px; }
@@ -100,10 +105,10 @@
    NOT flex:1 — the 3x3 is a fixed-size, non-scrolling board, so this is a
    content game (Rule 4.1) and the rows carry their own dvh-scaled height
    instead of stretching into whatever is left of the stage.
-   --ttt-crit-fs is the label font, the same for both axes. It follows the width alone: every whole word of a label
-   must fit its column ("International" is 6.1 x the font, "Timberwolves" 6.5 x). */
+   --ttt-crit-fs is the label font, the same for both axes: 12px at every width (owner, 2027-01-01). Only a label whose
+   widest word would not fit its box steps down (.ttt-crit-text). */
 .ttt-grid {
-  --ttt-crit-fs: clamp(10px, 2.85vw, 12px);
+  --ttt-crit-fs: 12px;
   display: grid;
   grid-template-columns: clamp(76px, 22vw, 96px) repeat(3, minmax(0, 1fr));
   /* Header row = the two-line criteria label height (Rule 4.4); cell tracks are minmax(0, …) so a
@@ -135,7 +140,14 @@
   line-height: 1.15;
   color: var(--text);
   text-wrap: balance;
-  overflow-wrap: break-word; /* a last resort: every known label fits word by word */
+  container-type: inline-size;
+}
+/* --ttt-em is a few percent generous (nameFit.ts), so 0.96 of it is the word as drawn. */
+.ttt-crit-text {
+  min-width: 0;
+  max-width: 100%;
+  font-size: clamp(10px, calc(100cqi / (var(--ttt-em, 1) * 0.96)), var(--ttt-crit-fs));
+  letter-spacing: min(0px, calc((100cqi - var(--ttt-em, 1) * 9.6px) / var(--ttt-letters, 1)));
 }
 .ttt-crit--col {
   min-height: 34px;
@@ -203,13 +215,13 @@
 }
 .ttt-held > .ttt-mark { flex: 0 1 34px; min-height: 0; width: auto; aspect-ratio: 1; }
 .ttt-held-name { flex: none; min-width: 0; max-width: 100%; }
-.ttt-cell.is-duel .ttt-cell-name { --ttt-name-max: 11px; line-height: 1.1; text-wrap: balance; }
+.ttt-cell.is-duel .ttt-cell-name { --ttt-name-max: 12px; line-height: 1.1; text-wrap: balance; }
 .ttt-cell.is-duel .ttt-cell-last { display: inline; }
-/* The lowest squares upright: a few pixels more, so a mark still stands over a name of three lines. */
-@media (max-height: 599px) and (max-width: 480px) {
-  .ttt-grid:has(> * > .is-duel) { grid-template-rows: minmax(max(34px, calc(var(--ttt-crit-fs) * 2.3 + 10px)), auto) repeat(3, minmax(0, 54px)); }
+/* Phones upright: never under 58px and closely set, so a mark still stands over a name of three 12px lines. */
+@media (max-width: 480px) {
+  .ttt-grid:has(> * > .is-duel) { grid-template-rows: minmax(max(34px, calc(var(--ttt-crit-fs) * 2.3 + 10px)), auto) repeat(3, minmax(0, clamp(58px, 9dvh, 88px))); }
   .ttt-held { inset-block: 2px; gap: 1px; }
-  .ttt-held > .ttt-mark { min-height: 16px; }
+  .ttt-held > .ttt-mark { min-height: 13px; }
   .ttt-cell.is-duel .ttt-cell-name { line-height: 1.05; }
 }
 .ttt-cell.is-mine .ttt-mark { color: #fff; }
@@ -294,12 +306,12 @@
 .ttt-cell.is-off-line .ttt-held { filter: opacity(0.45); transition: filter 0.3s ease 0.4s; }
 
 /* A block, so its own line height counts (as an inline span the parent's 1.5 set the lines apart). The size follows
-   the square's width, and steps down, to 10px, when the name's widest part (--ttt-em) would not fit it with 1px of air on
+   the square's width, 12px at the least, and steps down, to 10px, when the name's widest part (--ttt-em) would not fit it with 1px of air on
    each side. Where 10px is still too wide (a dozen surnames, at 320px) that line's letters move closer. A name breaks at
    spaces and hyphens, never inside a word. */
 .ttt-cell-name {
   display: block;
-  font-size: max(10px, min(13cqi, var(--ttt-name-max, 13px), calc((100cqi - 2px) / var(--ttt-em, 1))));
+  font-size: max(10px, min(max(12px, 13cqi), var(--ttt-name-max, 13px), calc((100cqi - 2px) / var(--ttt-em, 1))));
   font-weight: 700;
   line-height: 1.15;
   text-align: center;
@@ -319,6 +331,14 @@
   .ttt-held > .ttt-mark { flex: none; width: 24px; }
   .ttt-held-name { flex: 0 1 auto; }
 }
+/* ...and the duel's clock and Steal stand on the answer row: field, arrow, clock, Steal in one line as wide as the board. */
+@media (max-height: 480px) and (min-width: 520px) {
+  .ttt-act { flex-direction: row; gap: 8px; }
+  .ttt-act > .gf-inputrow { flex: 1; width: auto; min-width: 0; grid-template-columns: minmax(0, 1fr) auto; }
+  .ttt-act > .gf-inputrow > :first-child { grid-column: 1; max-width: none; }
+  .ttt-act > .gf-inputrow > .gf-inputrow-actions { grid-column: 2; }
+  .ttt-second { flex: none; }
+}
 /* SwapText's wrapper inside a cell: never wider than the cell. */
 .ttt-cell-swap {
   min-width: 0;
@@ -335,10 +355,14 @@
   pointer-events: none;
 }
 
-/* Winner banner (reserves no space until terminal — appears above the input) */
+/* Who won: over the faded answer row, so it takes no room of its own. */
 .ttt-banner {
+  position: absolute;
+  inset: 0 0 auto;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
   padding: 8px 12px;
   border-radius: var(--radius);
   background: var(--surface2);
@@ -346,6 +370,7 @@
   font-size: clamp(15px, 2.4dvh, 19px);
   color: var(--text);
 }
+.ttt-banner-why { font-size: 13px; line-height: 1.3; color: var(--muted); text-align: center; }
 .ttt-banner.is-win {
   border-color: var(--good);
   color: var(--good);
@@ -370,28 +395,25 @@
 .ttt-state-msg { font-size: 0.85rem; color: var(--muted); }
 
 /* Phones: the same grid, x axis on top and y axis on the left (owner, 2026-12-25). The board takes the card's side
-   padding, down to 4px, and the label column is as wide as its widest text: "Oklahoma City" (6.95 x the font), from
-   350px down "Timberwolves" (6.5 x). What is left goes to the squares: a 10px "International" fits at 320px. */
+   padding, down to 4px. The label column and the squares share the width so that "Timberwolves" on the left and
+   "International" on top stand at 12px, or as near to it as 320px allows. */
 @media (max-width: 480px) {
   .ttt-grid {
-    grid-template-columns: calc(var(--ttt-crit-fs) * 6.95 + 4px) repeat(3, minmax(0, 1fr));
+    grid-template-columns: clamp(72px, 21vw, 90px) repeat(3, minmax(0, 1fr));
     gap: clamp(3px, 1vw, 5px);
   }
   .gf .ttt-grid {
     width: auto;
     margin-inline: calc(4px - var(--stage-pad));
   }
-  .ttt-crit { padding: 3px 4px; }
-  .ttt-crit--row { padding-inline: 1px; }
+  .ttt-crit { padding: 3px 1px; }
   .ttt-cell { padding: 0; }
   .ttt-cell.is-theirs { padding: 1px; outline-offset: -2px; }
 }
 @media (max-width: 350px) {
   .ttt-grid {
-    grid-template-columns: calc(var(--ttt-crit-fs) * 6.5 + 4px) repeat(3, minmax(0, 1fr));
     gap: 3px;
   }
   .gf .ttt-grid { margin-inline: calc(3px - var(--stage-pad)); }
-  .ttt-crit { padding-inline: 1px; }
   .ttt-cell.is-theirs { padding: 0; outline-width: 1px; outline-offset: 0; } /* the inner line moves into the gap */
 }

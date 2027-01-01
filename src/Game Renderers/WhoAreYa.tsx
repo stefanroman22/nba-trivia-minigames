@@ -422,6 +422,8 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplayer }: Wh
                 suggestions={suggestions}
                 onSubmit={handleGuessSubmit}
                 maxResults={8}
+                ranked
+                nicknames={lookup?.nicknames}
                 locked={finished}
               />
               <Button size="md" aria-label="Confirm guess" onClick={handleGuessSubmit}
