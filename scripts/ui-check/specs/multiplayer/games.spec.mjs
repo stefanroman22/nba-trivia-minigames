@@ -73,10 +73,11 @@ function watchPhoto() {
   };
   tick();
 }
-/** In-page, per frame: a message drawn while Career Path's answer is on the board (from 0.3 s on: the one before may still fade). One
- *  second in, "See full career" is pressed: the whole career then stays up long enough to read (`read`, ms; `up` of `cards` turned over). */
-function watchLastMiss() {
-  const w = (window.__mpLastMiss = { answer: null, said: null, pressed: null, read: 0, up: 0, cards: 0 });
+/** In-page, per frame: a message drawn while Career Path's answer is on the board (from 0.3 s on: the one before may still fade). With
+ *  `press`, "See full career" is pressed one second in, if a tap there would reach it: every card turns over and stays up long enough to
+ *  read (`read`, ms; `up` of `cards`, `before`: turned over at the press). */
+function watchAnswer(press) {
+  const w = (window.__mpLastMiss = { answer: null, said: null, pressed: null, before: 0, read: 0, up: 0, cards: 0 });
   const tick = () => {
     const play = document.querySelector('.stage-inner .om-stage--play');
     if (play?.querySelector('.cp-reveal-name')) {
@@ -84,7 +85,10 @@ function watchLastMiss() {
       const line = play.querySelector('.gf-feedback');
       if (line && performance.now() - w.answer > 300 && +getComputedStyle(line).opacity > 0.1) w.said = line.textContent.trim();
       const toggle = play.querySelector('.cp-toggle');
-      if (w.pressed === null && toggle && performance.now() - w.answer > 1000) { w.pressed = performance.now(); toggle.click(); }
+      if (press && w.pressed === null && toggle && performance.now() - w.answer > 1000) {
+        const r = toggle.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        if (hit && toggle.contains(hit)) { w.before = play.querySelectorAll('.cp-flip.is-flipped').length; w.pressed = performance.now(); toggle.click(); }
+      }
       const rail = play.querySelector('.cp-rail.is-active');
       if (rail && w.pressed !== null && getComputedStyle(play).opacity === '1') {
         w.read = Math.round(performance.now() - w.pressed);
@@ -141,7 +145,7 @@ for (const g of ONLINE) {
         want = { host: { outcome: 'win', score: TTT_SCORES.win }, joiner: { outcome: 'loss', score: TTT_SCORES.loss }, times: false };
       } else {
         if (g.id === 'wordle') for (const p of [host, joiner]) await p.page.evaluate(watchPhoto);
-        if (g.id === 'career-path') await joiner.page.evaluate(watchLastMiss);
+        if (g.id === 'career-path') { await host.page.evaluate(watchAnswer, true); await joiner.page.evaluate(watchAnswer, false); }
         const { h, j } = await playBoth(pair, adapter, { host: 'perfect', joiner: joinerScenario });
         expect(h.expected, 'the host\'s perfect round must outscore the joiner\'s').toBeGreaterThan(j.expected);
         if (g.id === 'wordle') for (const p of [host, joiner]) {
@@ -152,7 +156,8 @@ for (const g of ONLINE) {
           const last = await joiner.page.evaluate(() => window.__mpLastMiss);
           expect(last.answer, 'the answer came on the board after the last miss').not.toBeNull();
           if (last.said) joiner.audit.violation('feedback-drawn', { selector: '.gf-feedback', measured: `"${last.said}" under the name of the answer`, expected: 'nothing: after the last miss the message is only spoken (Rule 6.4)' });
-          if (last.read < 3500 || !last.cards || last.up !== last.cards) joiner.audit.violation('career-read', { selector: '.cp-toggle', measured: last.pressed === null ? 'no toggle on the finished board' : `${last.up} of ${last.cards} cards turned over, up for ${last.read} ms after the press`, expected: '"See full career" turns every card over and keeps the board about 4 s' });
+          const read = await host.page.evaluate(() => window.__mpLastMiss);
+          if (read.read < 3500 || !read.cards || read.up !== read.cards) host.audit.violation('career-read', { selector: '.cp-toggle', measured: read.pressed === null ? 'no toggle that can be pressed on the finished board' : `${read.up} of ${read.cards} cards turned over (${read.before} before the press), up for ${read.read} ms after it`, expected: '"See full career" turns every card over and keeps the board about 4 s' });
         }
         want = { host: { outcome: 'win', score: h.expected }, joiner: { outcome: 'loss', score: j.expected } };
       }

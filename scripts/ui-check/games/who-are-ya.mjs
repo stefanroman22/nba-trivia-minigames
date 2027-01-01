@@ -160,7 +160,7 @@ export default {
     const problems = [];
     const m = ctx.state.mystery;
     const won = turns.some((t) => t.correct);
-    const points = await scoreProblem(page, this.expectedScore(turns));
+    const points = await scoreProblem(page, ctx, this.expectedScore(turns));
     if (points) problems.push(points);
     const card = await page.evaluate(() => {
       const e = document.querySelector('.playing-wrap .waya-reveal');

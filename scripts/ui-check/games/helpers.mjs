@@ -337,6 +337,7 @@ export async function capNames(ctx) {
 
 /** Presses Give up (components/GiveUp.tsx) and checks the message that follows: "It was <name>" in the bad colour (Rule 6.0). */
 export async function pressGiveUp(page, ctx, name) {
+  page.on('request', (r) => { if (r.method() === 'POST' && /\/log-session\/?$/.test(new URL(r.url()).pathname)) ctx.state.sent = r.postDataJSON()?.score; });
   await L(page, 'games.cxGiveUp').click();
   const pop = await page.waitForFunction((name) => {
     const el = [...document.querySelectorAll('.feedback-slot > *')].find((e) => e.getBoundingClientRect().height > 0);
@@ -347,8 +348,10 @@ export async function pressGiveUp(page, ctx, name) {
   if (pop.text !== `It was ${name}` || pop.color !== bad) ctx.audit.violation('feedback-copy', { selector: '.feedback-slot > *', measured: `"${pop.text}" in ${pop.color} after Give up`, expected: `"It was ${name}" in var(--bad) ${bad}` });
 }
 
-/** The settled points at the end, for the ends the driver does not count itself (`giveup`, `daily-lock`): a problem, or null. */
-export async function scoreProblem(page, want) {
+/** The settled points at the end, shown and (after pressGiveUp) sent, for the ends the driver does not count itself (`giveup`,
+ *  `daily-lock`): a problem, or null. */
+export async function scoreProblem(page, ctx, want) {
+  if (ctx.state.sent !== undefined && ctx.state.sent !== want) return `${ctx.state.sent} points were sent, expected ${want}`;
   const got = await page.evaluate(() => document.querySelector('.playing-wrap .scorepanel-num')?.textContent.replace(/[^\d]/g, '') ?? null);
   return got === String(want) ? null : `the end shows ${got ?? 'no'} points, expected ${want}`;
 }

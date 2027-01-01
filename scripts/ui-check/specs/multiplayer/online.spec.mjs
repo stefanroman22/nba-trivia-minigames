@@ -51,7 +51,7 @@ async function sameGameHere(pair) {
 
 /** In-page, per frame: what stands around a random game's box before its name has landed, and its bar from then on. */
 function watchBox() {
-  const w = (window.__mpBox = { built: false, level: false, bar: null, ran: null });
+  const w = (window.__mpBox = { sizes: [], level: false, bar: null, ran: null });
   const ratio = (g) => { const b = g.querySelector('.sb-bar')?.getBoundingClientRect(); return b && b.width > 20 ? g.querySelector('.sb-bar i').getBoundingClientRect().width / b.width : null; };
   const tick = () => {
     if (window.__mpBox !== w) return;
@@ -59,7 +59,8 @@ function watchBox() {
     if (g && getComputedStyle(g).visibility !== 'hidden') {
       const r = ratio(g), level = g.querySelector('.sb-next-lvl');
       if (g.querySelector('.reel:not(.is-landed)')) {
-        w.built ||= !!g.querySelector('.reel.is-build');
+        const size = parseFloat(getComputedStyle(g.querySelector('.reel'), '::before').width);
+        if (size) w.sizes.push(size);
         w.level ||= !!level && getComputedStyle(level).visibility !== 'hidden' && +getComputedStyle(level).opacity > 0.05;
         if (r !== null) w.bar = Math.min(w.bar ?? 1, r);
       } else if (r !== null) w.ran = Math.min(w.ran ?? 1, r);
@@ -82,7 +83,7 @@ async function playersFirst(p, intro, name) {
   expect(itRolled(intro.spots), `${p.label}: names roll by (${intro.spots})`).toBe(true);
   expect(intro.seen, `${p.label}: the last one stands still in the window`).toBe(name);
   const box = await p.page.evaluate(() => window.__mpBox);
-  expect(box.built, `${p.label}: its box builds itself first`).toBe(true);
+  expect(Math.max(...box.sizes) - Math.min(...box.sizes), `${p.label}: its box builds itself from the middle`).toBeGreaterThan(40);
   expect(box.level, `${p.label}: no level before it has landed`).toBe(false);
   expect(box.bar, `${p.label}: the bar is there, and full, before it has landed`).toBeGreaterThan(0.98);
   expect(box.ran, `${p.label}: then it runs out`).toBeLessThan(0.5);
@@ -351,12 +352,17 @@ test.describe('pair A', () => {
       // A game's own result gives way to the standings by itself after 3.5 s: its scores are noted as they stand on the screen.
       await both(pair, (p) => p.page.evaluate(`(() => {
         const spot = ${reelSpot.toString()};
-        const rec = (window.__scores = { last: null, spots: [], stop: false });
+        const rec = (window.__scores = { last: null, spots: [], bar: null, ran: null, stop: false });
         const tick = () => {
           const cards = [...document.querySelectorAll('.om-stage--results .om-matchup .om-pc .om-pc-score')].map((e) => Number(e.textContent));
           if (cards.length) rec.last = cards;
           const y = spot(document.querySelector('.om-stage--results .reel'));
           if (y !== null && !rec.spots.includes(y)) rec.spots.push(y);
+          const reel = document.querySelector('.om-stage--results .reel'), bar = document.querySelector('.om-stage--results .sb-next-line:not(.is-off) .sb-bar')?.getBoundingClientRect();
+          if (reel && bar?.width > 20) {
+            const key = reel.classList.contains('is-landed') ? 'ran' : 'bar';
+            rec[key] = Math.min(rec[key] ?? 1, document.querySelector('.om-stage--results .sb-bar i').getBoundingClientRect().width / bar.width);
+          }
           if (!rec.stop) requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
@@ -382,6 +388,10 @@ test.describe('pair A', () => {
       await atOnce((p) => p.audit.shot(`standings-${n}`));
       const recs = await atOnce((p) => p.page.evaluate(() => { window.__scores.stop = true; return window.__scores; }));
       const shown = recs.map((r) => r.last);
+      if (n < 3) for (const r of recs) {
+        expect(r.bar, 'the bar under the standings stands full while the names roll').toBeGreaterThan(0.98);
+        expect(r.ran, 'and runs once the game is known').toBeLessThan(0.98);
+      }
       expect(recs.map((r) => itRolled(r.spots)), 'the next game rolls in on both screens, except after the last').toEqual([n < 3, n < 3]);
       expect(names.flat(), 'the same next game on both screens, standing in the window').toEqual(Array(4).fill(names[0][0]));
       if (!duel) expect(shown, 'each score out of 100, the same on both screens').toEqual([[counts(want.host.score), counts(want.joiner.score)], [counts(want.joiner.score), counts(want.host.score)]]);

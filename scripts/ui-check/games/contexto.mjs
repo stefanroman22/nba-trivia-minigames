@@ -38,14 +38,51 @@ const readState = (page) => page.evaluate(() => {
 
 const isQuestion = (b) => b && typeof b === 'object' && !Array.isArray(b) && b.game === 'contexto' && b.secret && Array.isArray(b.ranking);
 
+/** In the page, from before the guess: when its row first stood whole in the list (`ms`; 3px over the edge is whole: on a screen with
+ *  one dot per pixel followRow's last steps round away). `tops`: time, scroll, row top, row height, list height per frame. */
+function watchRow(name) {
+  cancelAnimationFrame(window.__cxSeen?.raf);
+  const w = (window.__cxSeen = { ms: null, tops: [], raf: 0 }), start = performance.now();
+  const look = () => {
+    const list = document.querySelector('.playing-wrap .cx-list'), row = list && [...list.querySelectorAll('.cx-row')].find((r) => r.querySelector('.cx-row-name')?.textContent.trim() === name);
+    if (row) {
+      const a = list.getBoundingClientRect(), b = row.getBoundingClientRect(), t = Math.round(performance.now() - start);
+      if (w.tops.length < 12) w.tops.push([t, Math.round(list.scrollTop), Math.round(b.top - a.top), Math.round(b.height), Math.round(a.height)]);
+      if (b.height > 20 && b.top >= a.top - 3 && b.bottom <= a.bottom + 3) { w.ms = t; return; }
+    }
+    w.raf = requestAnimationFrame(look);
+  };
+  look();
+}
+
+/**
+ * The guess list after a miss: at most one row taller than before, no taller once it is full (then it scrolls inside), and the new row,
+ * wherever its rank puts it, is whole in the list (it stays there 1.5 s, hooks/useGlideList.ts followRow).
+ */
+async function checkList(page, ctx, guess) {
+  const st = ctx.state, bad = (measured, expected) => ctx.audit.violation('guess-list', { selector: '.cx-list', measured: `${measured} after guess ${st.guesses}`, expected });
+  const inView = await page.waitForFunction(() => window.__cxSeen.ms !== null, null, { timeout: 1500, polling: 100 }).then(() => true, () => false);
+  if (!inView) bad(`"${guess}" was never whole in the list (${await page.evaluate(() => JSON.stringify(window.__cxSeen))})`, 'the newest guess in sight');
+  await page.waitForTimeout(450); // the row has opened
+  const now = await page.evaluate(() => {
+    const list = document.querySelector('.playing-wrap .cx-list'), [a, b] = [...list.querySelectorAll('.cx-row')].map((r) => r.getBoundingClientRect());
+    return { h: list.clientHeight, full: list.scrollHeight > list.clientHeight + 2, step: b ? b.top - a.top : a.height };
+  });
+  const was = st.list;
+  st.list = now;
+  if (was && now.h - was.h > now.step + 1) bad(`the list grew ${now.h - was.h}px`, `one row (${Math.round(now.step)}px) at most`);
+  if (was?.full && now.h !== was.h) bad(`the full list went from ${was.h} to ${now.h}px`, 'a full list keeps its height and scrolls inside');
+  if (st.guesses > 7 && !now.full) bad(`${st.guesses} rows and nothing to scroll`, 'at most 7 rows at once, the rest scrolls inside');
+}
+
 export default {
   id: 'contexto',
   path: '/contexto',
-  growsPerTurn: true, // the guess list opens one row per guess until it is full (accepted deviation from Rule 6.2)
+  growsPerTurn: true, // the guess list opens one row per guess until it is full (accepted deviation from Rule 6.2; checkList: no more than that)
   online: true,
   lives: null,
   partialMisses: 3, // three misses (one per rank colour), then the secret
-  giveUpAfter: 4, // `giveup`: four misses on the board, then Give up
+  giveUpAfter: 9, // `giveup`: more misses than the list shows at once (3 to 7 rows), then Give up
   latencyPlan: (t) => t === 2, // two misses, then the secret (played to the end)
   timerMs: null,
   pointsPerCorrect: null,
@@ -65,13 +102,13 @@ export default {
   },
   scenarios: {
     perfect: true, // the secret on the first guess → 350
-    wrong: 'every miss is only a rank and the game never ends on its own: the only loss path is Give up, driven by `giveup` (four misses, then Give up)',
+    wrong: 'every miss is only a rank and the game never ends on its own: the only loss path is Give up, driven by `giveup` (nine misses, then Give up)',
     partial: true, // three misses (rank colours good / brand / bad), then the secret → 350
     timeout: 'no clock in Contexto',
-    giveup: true, // four misses, then Give up: the secret is revealed (Rule 7.3), 0 points
-    'daily-lock': true, // after a finished play (four misses, Give up): reload → countdown note, no Play, rail item disabled
+    giveup: true, // nine misses, then Give up: the secret is revealed (Rule 7.3), 0 points
+    'daily-lock': true, // after a finished play (nine misses, Give up): reload → countdown note, no Play, rail item disabled
   },
-  labels: { giveup: 'four misses, then give up (the secret is revealed)', partial: 'three misses, then the secret' },
+  labels: { giveup: 'nine misses, then give up (the secret is revealed)', partial: 'three misses, then the secret' },
 
   expectedScore(turns) {
     return turns.some((t) => t.correct) ? contextoScore(turns.length) : 0;
@@ -116,9 +153,11 @@ export default {
       rank = pick[1];
     }
     st.guesses++;
+    await page.evaluate(watchRow, guess);
     await typeAndConfirm(page, guess, { confirm: L(page, 'games.cxSubmit') });
     const next = await nextTurn(page, keyOf, st.key, shellIsOver, { timeout: 20_000 });
     st.key = next.key;
+    if (!next.over) await checkList(page, ctx, guess);
     return correct
       ? { over: next.over, truth: `Correct! +${contextoScore(st.guesses)}`, meta: { bucket: 'good' } }
       : { over: next.over, truth: `#${rank}`, meta: { bucket: bucket(rank) } };
@@ -136,7 +175,7 @@ export default {
     const problems = [];
     const { secret } = ctx.state.q;
     const won = turns.some((t) => t.correct);
-    const points = await scoreProblem(page, this.expectedScore(turns));
+    const points = await scoreProblem(page, ctx, this.expectedScore(turns));
     if (points) problems.push(points);
     const end = await page.evaluate(() => {
       const card = document.querySelector('.playing-wrap .cx-reveal');

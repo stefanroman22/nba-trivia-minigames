@@ -143,6 +143,7 @@ export default {
     };
     const first = await read();
     answer(first, 'at the end');
+    if (first.rail) problems.push('the career cards still show under the answer');
     if (!first.toggle) return problems;
     await toggle.click();
     await page.waitForTimeout(700);
