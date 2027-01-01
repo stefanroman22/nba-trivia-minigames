@@ -57,13 +57,20 @@ function watchRow(name) {
 
 /**
  * The guess list after a miss: at most one row taller than before, no taller once it is full (then it scrolls inside), and the new row,
- * wherever its rank puts it, is whole in the list (it stays there 1.5 s, hooks/useGlideList.ts followRow).
+ * wherever its rank puts it, is whole in the list with its rank in the rank's colour (it stays there 1.5 s, hooks/useGlideList.ts followRow).
  */
-async function checkList(page, ctx, guess) {
+async function checkList(page, ctx, guess, rank) {
   const st = ctx.state, bad = (measured, expected) => ctx.audit.violation('guess-list', { selector: '.cx-list', measured: `${measured} after guess ${st.guesses}`, expected });
   const inView = await page.waitForFunction(() => window.__cxSeen.ms !== null, null, { timeout: 1500, polling: 100 }).then(() => true, () => false);
   if (!inView) bad(`"${guess}" was never whole in the list (${await page.evaluate(() => JSON.stringify(window.__cxSeen))})`, 'the newest guess in sight');
   await page.waitForTimeout(450); // the row has opened
+  const row = await page.evaluate(([name, token]) => {
+    const r = [...document.querySelectorAll('.playing-wrap .cx-row')].find((e) => e.querySelector('.cx-row-name')?.textContent.trim() === name), num = r?.querySelector('.cx-row-rank');
+    const probe = document.body.appendChild(Object.assign(document.createElement('i'), { style: `color: var(--${token})` })), want = getComputedStyle(probe).color;
+    probe.remove();
+    return { text: num?.textContent.trim() ?? null, colour: num && getComputedStyle(num).color, want };
+  }, [guess, bucket(rank)]);
+  if (row.text !== `#${rank}` || row.colour !== row.want) bad(`"${guess}" stands there with ${row.text} in ${row.colour}`, `#${rank} in var(--${bucket(rank)}) ${row.want}`);
   const now = await page.evaluate(() => {
     const list = document.querySelector('.playing-wrap .cx-list'), [a, b] = [...list.querySelectorAll('.cx-row')].map((r) => r.getBoundingClientRect());
     return { h: list.clientHeight, full: list.scrollHeight > list.clientHeight + 2, step: b ? b.top - a.top : a.height };
@@ -91,14 +98,11 @@ export default {
   freshAccount: true, // every scenario is its own account + fresh device id (once-per-day gate)
   feedback: {
     selector: '.feedback-slot > *',
-    // (turn, record, colours) → problems. `truth` of a miss is `#<rank>`, of the solve `Correct! +<score>`; `meta.bucket` its colour.
-    copy: (t, r, colors) => {
-      const problems = [];
-      if (r.text !== t.truth) problems.push(`"${r.text}" instead of "${t.truth}"`);
-      const want = colors[t.meta.bucket];
-      if (!t.correct && r.color !== want) problems.push(`${r.color} instead of var(--${t.meta.bucket}) ${want}`);
-      return problems;
-    },
+    // `truth` of a miss is `#<rank>`, of the solve `Correct! +<score>`. Both are only heard: a miss shows its rank in its row (checkList).
+    copy: (t, r) => [
+      ...(r.text === t.truth ? [] : [`"${r.text}" instead of "${t.truth}"`]),
+      ...(!t.correct && r.drawn ? [`"${r.text}" is drawn under the field, where the row in the list shows it already`] : []),
+    ],
   },
   scenarios: {
     perfect: true, // the secret on the first guess → 350
@@ -157,7 +161,7 @@ export default {
     await typeAndConfirm(page, guess, { confirm: L(page, 'games.cxSubmit') });
     const next = await nextTurn(page, keyOf, st.key, shellIsOver, { timeout: 20_000 });
     st.key = next.key;
-    if (!next.over) await checkList(page, ctx, guess);
+    if (!next.over) await checkList(page, ctx, guess, rank);
     return correct
       ? { over: next.over, truth: `Correct! +${contextoScore(st.guesses)}`, meta: { bucket: 'good' } }
       : { over: next.over, truth: `#${rank}`, meta: { bucket: bucket(rank) } };
