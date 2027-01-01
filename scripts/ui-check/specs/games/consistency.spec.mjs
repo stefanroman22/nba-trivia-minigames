@@ -35,17 +35,21 @@ test.describe(() => {
         page.on('response', (r) => { if (r.status() === 429) limited = `HTTP 429 on ${new URL(r.url()).pathname}: too many plays from here in one hour; `; });
         const adapter = adapterFor(g.id), parts = {};
         const measure = async (state) => Object.assign(parts, await page.evaluate(partsInPage, state));
+        const titled = async (state) => {
+          const title = await page.evaluate(titleRow, { series: false, wide: vp.id === 'desktop-1366' });
+          if (title.length) audit.violation('title-row', { selector: '.stage-title', measured: `${g.id}, ${state}: ${title.join(', ')}`, expected: 'name left, How to play right, no pill between them outside a series' });
+        };
         try {
           await page.goto(g.path, { waitUntil: 'domcontentloaded' });
           await page.waitForSelector('.stage-col .idle', { timeout: 20_000 });
           await page.evaluate(() => document.fonts.ready);
           await page.waitForFunction(() => /\S/.test((document.querySelector('.stage-col .idle button.btn-primary') || {}).innerText || ''), null, { timeout: 8000 }).catch(() => {}); // a daily game first asks whether today's is played
           await measure('idle');
-          const title = await page.evaluate(titleRow, { series: false, wide: vp.id === 'desktop-1366' });
-          if (title.length) audit.violation('title-row', { selector: '.stage-title', measured: `${g.id}: ${title.join(', ')}`, expected: 'name left, How to play right, no pill between them outside a series' });
+          await titled('idle');
           await startGame(page);
           if (adapter.ready) await adapter.ready(page);
           await measure('playing');
+          await titled('playing');
           const ctx = newCtx({ cap, fiber, vp, audit: null }, 'partial');
           const misses = adapter.partialMisses ?? (adapter.lives ? Math.max(1, adapter.lives - 1) : 1);
           const { turns } = await playTurns(page, adapter, ctx, { plan: (t) => t >= misses, onFirstFeedback: async (right) => { if (!right) { await page.waitForTimeout(250); await measure('wrong'); if (HEARD.has(g.id)) dropMessage(parts); } } });

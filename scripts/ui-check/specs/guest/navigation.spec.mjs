@@ -151,6 +151,8 @@ test('[G-NAV-05] the hero opens every game on /all-games; the game under the her
     await all.scrollIntoViewIfNeeded();
     await expect(all).toHaveAttribute('href', '/all-games');
     const [row, name, link] = await Promise.all([title, title.locator('h2'), all].map((l) => l.boundingBox()));
+    expect(Math.abs(name.x - row.x), 'the name at the left edge').toBeLessThan(1.5);
+    await expect(title.locator('.info-btn'), 'no info button').toHaveCount(0);
     expect(Math.abs(row.x + row.width - link.x - link.width), 'at the right edge').toBeLessThan(1.5);
     expect(name.x + name.width, 'clear of the name').toBeLessThanOrEqual(link.x);
     expect(Math.abs(name.y + name.height / 2 - link.y - link.height / 2), 'beside the name').toBeLessThan(4);
