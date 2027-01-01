@@ -1,1 +1,0 @@
-apply --file ops/payloads/2026-12-22-connections-one-solution.json
