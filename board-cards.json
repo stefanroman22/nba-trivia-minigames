@@ -172,12 +172,12 @@
   },
   "lc-live|/|LC-LIVE-05": {
     "key": "3850f44ffe0b",
-    "card": "t-20261207-logic-check-lc-live-05-fails-on-the",
+    "card": "t-20270101-logic-check-regression-lc-live-05-fails",
     "status": "To Do",
-    "decision": "create",
-    "run": "20261207-0859-logic",
-    "at": "2026-12-07T09:00:02.680Z",
-    "id": "UIC-20261207-0859-logic-001"
+    "decision": "regression",
+    "run": "20270101-0940-logic",
+    "at": "2027-01-01T09:40:59.776Z",
+    "id": "UIC-20270101-0940-logic-001"
   },
   "check-bug|spec|waya-silhouette-none-list": {
     "key": "97688a29bf3c",
