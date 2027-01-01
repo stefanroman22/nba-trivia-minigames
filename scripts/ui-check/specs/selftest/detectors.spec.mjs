@@ -211,6 +211,11 @@ test('[ST-CENTRE] off-centre fires on a field pushed aside by its buttons, score
     '.scorepanel-line', '.scorepanel-actions', '.gf-inputrow input', '.gf-board > div.card', '.gf-action div.scorepanel']));
   expect(good.centre.some((c) => c.what.includes('ghost'))).toBe(false); // effective opacity 0.03: skipped
   expect(shellFailures({ id: 'fixture', ...good }).filter((f) => f.endsWith(' off centre — Rule 4.7'))).toEqual([]);
+  // Close game stands 28px under a content game, 12px under a fill game and under quiet buttons (Rule 4.2): the other distance fails.
+  const exitFails = (row) => shellFailures({ id: 'fixture', ...good, ...row }).filter((f) => f.includes('game→exit')).length;
+  for (const [row, right, wrong] of [[{ isContent: true, quiet: false }, 28, 12], [{ isContent: true, quiet: true }, 12, 28], [{ isContent: false, quiet: false }, 12, 28]]) {
+    expect([exitFails({ ...row, gameToExit: right }), exitFails({ ...row, gameToExit: wrong })]).toEqual([0, 1]);
+  }
   await checkEndCentre(audit, fake);
 
   // Two parts beside each other on a low screen (up to 480 px, Rule 1.2) are one block: centred together they pass, the pair pushed aside or a line off the centre

@@ -32,6 +32,7 @@ export function measureInPage() {
     // Derived from what the game declared via <GameFrame fill> — there is no
     // is-content class any more (see MiniGame.css).
     isContent: !!root.classList.contains('gf') && !root.classList.contains('gf--fill'),
+    quiet: !!wrap.querySelector('.has-quiet'), // Give up under the field (Rule 4.8)
     usesGameFrame: root.classList.contains('gf'),
     // Shell contract (Rule 4.2) — must be identical in every game.
     shellTop: +(r(root).top - r(inner).top).toFixed(1),
@@ -173,9 +174,9 @@ export function shellFailures(x) {
   if (!near(x.shellTop, TOP)) failures.push(`${x.id}: top offset ${x.shellTop} ≠ stage padding ${TOP}${x.shellTop < 0 ? ' — NEGATIVE: content is spilling above the shell border' : ''}`);
   if (!near(x.exitToBottom, TOP)) failures.push(`${x.id}: exit→bottom ${x.exitToBottom} ≠ stage padding ${TOP}`);
   if (x.rootGap !== '20px') failures.push(`${x.id}: root gap ${x.rootGap} ≠ 20px — games must not override GameFrame's rhythm`);
-  // Game→Exit must match the game's own family: content 28px, fill 12px.
-  const expectExit = x.isContent ? 28 : 12;
-  if (!near(x.gameToExit, expectExit)) failures.push(`${x.id}: game→exit ${x.gameToExit} ≠ ${expectExit} (${x.isContent ? 'content' : 'fill'} family)`);
+  // Game→Exit must match the game's own family: content 28px, fill 12px, and 12px under quiet buttons (Rule 4.2).
+  const expectExit = x.isContent && !x.quiet ? 28 : 12;
+  if (!near(x.gameToExit, expectExit)) failures.push(`${x.id}: game→exit ${x.gameToExit} ≠ ${expectExit} (${x.quiet ? 'under quiet buttons' : x.isContent ? 'content family' : 'fill family'})`);
   if (!x.shellContainsGame) failures.push(`${x.id}: game renders OUTSIDE the shell border`);
   const s = x.status;
   if (s && s.slots.length === 1) {
