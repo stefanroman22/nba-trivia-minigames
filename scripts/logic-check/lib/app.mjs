@@ -2,7 +2,7 @@
 // harness checkout on GitHub Actions, which runs on main): public routes, the deployed origins the build bakes in
 // (.env.production: VITE_BACKEND_URL, VITE_SOCKET_URL, VITE_DATA_BASE, VITE_QUESTIONS_BASE), the Google client id, and
 // which pool games the manifest-v3 data host serves. No TS import: plain text parsing, like ui-check's games-catalog.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { appRepo } from '../../ui-check/lib/stack.mjs';
 import { visibleGames } from '../../ui-check/lib/games-catalog.mjs';
@@ -44,13 +44,14 @@ export function publicRoutes() {
 }
 
 const CLIENT_ID = /\b(\d{6,}-[a-z0-9]{8,}\.apps\.googleusercontent\.com)\b/;
-/** The Google OAuth client id the app ships (GoogleOAuthProvider clientId in src/), or null. */
+/** The Google OAuth client id the app ships (anywhere in src/, so moving it does not blind LC-LIVE-05), or null. */
 export function googleClientId(repo = appRepo()) {
-  for (const rel of ['src/components/LogInSignUp.tsx', 'src/app/providers.tsx', '.env.production']) {
-    const m = CLIENT_ID.exec(read(rel, repo) || '');
+  const src = path.join(repo, 'src');
+  for (const f of existsSync(src) ? readdirSync(src, { recursive: true }).filter((n) => /\.tsx?$/.test(n)).sort() : []) {
+    const m = CLIENT_ID.exec(read(path.join('src', f), repo) || '');
     if (m) return m[1];
   }
-  return null;
+  return CLIENT_ID.exec(read('.env.production', repo) || '')?.[1] ?? null;
 }
 
 /** The pool games the manifest-v3 data host publishes (src/utils/gameData.ts POOL_GAMES); others read /data/<key>.json. */
