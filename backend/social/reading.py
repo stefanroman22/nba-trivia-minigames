@@ -15,7 +15,7 @@ from django.utils.dateparse import parse_datetime
 
 from social import buffer
 from social.models import SocialMetric, SocialPost, SocialVariant
-from social.text_rules import PLATFORMS
+from social.text_rules import PLATFORMS, RULES
 
 TZ = ZoneInfo("America/New_York")
 SYNC_SECONDS = 10 * 60
@@ -211,16 +211,24 @@ def _take_in(platform, row):
     return spot, post
 
 
+def _fit(text, limit):
+    """The whole sentences that fit, or the text as it is when not even the first one does."""
+    short = text
+    while len(short) > limit and (ends := [m.end() for m in re.finditer(r"[.!?](?=\s)", short)]):
+        short = short[:ends[-1]]
+    return short if len(short) <= limit else text
+
+
 def _fill_by_hand(post):
-    """One text goes to every platform (owner, 2026-12-30): Facebook and X, posted by hand, get it too.
+    """One text goes to every platform (owner, 2026-12-30): those posted by hand, such as Facebook and X, get it too.
     LinkedIn is off for now and Reddit has its own rules, so those two are skipped until someone turns them on."""
     by_platform = {v.platform: v for v in post.variants.all()}
     base = next((by_platform[p] for p in ("tiktok", "instagram", "shorts") if by_platform[p].text), None)
-    for platform in ("facebook", "x"):
+    for platform in ("facebook", "x", *buffer.BY_HAND):
         v = by_platform[platform]
         if base and not v.text and not v.external_id:
-            v.text = base.text.replace(" (link in bio)", "")
-            v.hashtags = base.hashtags[:1] if platform == "x" else []
+            v.text = _fit(base.text.replace(" (link in bio)", ""), RULES[platform][1])
+            v.hashtags = base.hashtags[:{"x": 1, "shorts": 2}.get(platform, 0)]
             v.save()
     post.variants.filter(platform__in=("linkedin", "reddit"), text="", external_id="").update(status=S.SKIPPED)
 
@@ -232,17 +240,28 @@ def look_at_due(post):
             read_one(variant)
 
 
+def _let_go():
+    """A draft Buffer can't put online is the owner's: its words stay, and that draft is never looked at again."""
+    drafts = S.objects.select_for_update(of=("self",)).filter(platform__in=buffer.BY_HAND, status=S.DRAFT).exclude(external_id="")
+    with transaction.atomic():
+        for variant in (found := list(drafts)):
+            variant.forget_service()
+            variant.save()
+    return bool(found)
+
+
 def sync(force=False):
     """Reads what Buffer has. True when something changed here."""
     if not buffer.ready() or not (cache.add("social:buffer:sync", 1, SYNC_SECONDS) or force):
         return False
+    changed = _let_go()
     orgs, platform_of = {}, {}
     for platform, channel in buffer.channels().items():
         orgs.setdefault(channel["org"], []).append(channel["id"])
         platform_of[channel["id"]] = platform
     rows = [r for org, ids in orgs.items() for r in buffer.listing(org, ids)]
     old = {i for ids in S.objects.exclude(past_ids=[]).values_list("past_ids", flat=True) for i in ids}
-    changed, new_posts = False, []
+    new_posts = []
     for row in rows:
         platform = platform_of.get(row.get("channelId"))
         if platform is None or row["id"] in old:

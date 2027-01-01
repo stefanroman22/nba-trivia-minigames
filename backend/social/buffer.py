@@ -15,9 +15,12 @@ TIMEOUT = 10
 UPLOAD_WAIT = 20  # seconds Buffer may take to fetch a video before it answers "processing"
 SERVICES = {"tiktok": "tiktok", "instagram": "instagram", "youtube": "shorts", "facebook": "facebook",
             "twitter": "x", "linkedin": "linkedin"}
+# Buffer's free plan does not put these online by itself (YouTube: refused on 2027-01-01, Buffer calls it temporary).
+# They are posted by hand, and what Buffer holds of them is left alone. Take one out when Buffer posts it again.
+BY_HAND = {"shorts"}
 YOUTUBE_SPORTS = "17"
 UNSURE = ("UnexpectedError", "RestProxyError")  # something broke on Buffer's side, maybe after it was done
-CHANNELS_KEY = "social:buffer:channels"
+CHANNELS_KEY = "social:buffer:channels:2"
 
 
 class BufferError(Exception):
@@ -82,7 +85,7 @@ def _graphql(query, variables=None, partial=False):
 #  Accounts
 # ---------------------------------------------------------------------------
 def channels(fresh=False):
-    """{platform: {"id", "org", "name", "ok"}} of the accounts connected in Buffer; one per platform."""
+    """{platform: {"id", "org", "name", "ok"}} of the accounts Buffer can post to; one per platform."""
     if not ready():
         return {}
     known = None if fresh else cache.get(CHANNELS_KEY)
@@ -96,7 +99,7 @@ def channels(fresh=False):
         for c in rows:
             platform = SERVICES.get(c["service"])
             ok = not (c["isDisconnected"] or c["isLocked"])
-            if platform and (platform not in found or (ok and not found[platform]["ok"])):
+            if platform and platform not in BY_HAND and (platform not in found or (ok and not found[platform]["ok"])):
                 found[platform] = {"id": c["id"], "org": org["id"], "name": c["name"], "ok": ok}
     cache.set(CHANNELS_KEY, found, 60 * 60)
     return found

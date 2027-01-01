@@ -73,7 +73,8 @@ class BufferBase(Base):
         super().setUp()
         cache.clear()
         self.buffer = FakeBuffer()
-        for p in (mock.patch("requests.post", self.buffer),
+        # Everything Buffer can do, whatever its plan allows today. OnlyByHandTests has the real list.
+        for p in (mock.patch("requests.post", self.buffer), mock.patch("social.buffer.BY_HAND", set()),
                   mock.patch("social.media.view_urls", lambda keys, request: {k: URL for k in keys if k})):
             p.start()
             self.addCleanup(p.stop)
@@ -293,10 +294,7 @@ class SchedulingTests(BufferBase):
 CAPTION = "Swish Quest is live! Challenge a friend online! Play now at swishquest.com"
 
 
-@override_settings(BUFFER_API_KEY="secret")
-class PostsFromBufferTests(BufferBase):
-    """Posts made in Buffer itself. Buffer is only read: nothing is created or deleted there."""
-
+class Rows(BufferBase):
     def row(self, service="tiktok", status="scheduled", **more):
         due = (timezone.now() + datetime.timedelta(hours=3)).replace(microsecond=0)
         return {"id": f"x-{service}", "channelId": f"c-{service}", "status": status, "text": CAPTION + " #NBA #hoops",
@@ -316,6 +314,11 @@ class PostsFromBufferTests(BufferBase):
 
     def of(self, platform):
         return SocialVariant.objects.get(platform=platform)
+
+
+@override_settings(BUFFER_API_KEY="secret")
+class PostsFromBufferTests(Rows):
+    """Posts made in Buffer itself. Buffer is only read: nothing is created or deleted there."""
 
     def test_one_file_is_one_post_with_every_platform(self):
         self.assertTrue(self.sync(*self.launch()))
@@ -472,3 +475,47 @@ class PostsFromBufferTests(BufferBase):
         self.sync(self.row(assets=[], text="Only words"), self.row("pinterest"))
         post = SocialPost.objects.get()
         self.assertEqual((post.kind, post.title, post.source_url), ("text", "Only words", ""))
+
+
+@override_settings(BUFFER_API_KEY="secret")
+class OnlyByHandTests(Rows):
+    """A platform Buffer does not put online on our plan: the owner posts it, whatever Buffer still holds of it."""
+
+    def setUp(self):
+        super().setUp()
+        self.free = mock.patch("social.buffer.BY_HAND", {"shorts"})
+
+    def test_it_is_not_offered_and_gets_the_text(self):
+        with self.free:
+            self.sync(*self.launch("draft"))
+            data = self.api.get(BASE + "posts/").data
+            v = self.of("shorts")
+            self.assertEqual([c["platform"] for c in data["connected"]], ["tiktok", "instagram"])
+            self.assertEqual((v.status, v.external_id, v.text, v.hashtags), ("draft", "", CAPTION, ["#NBA", "#hoops"]))
+            self.assertEqual(self.press(v.id, now=True).status_code, 400)
+        self.assertEqual((self.buffer.count("editPost"), self.buffer.count("createPost")), (0, 0))
+
+    def test_a_title_that_is_too_long_loses_its_last_sentence(self):
+        words = "Swish Quest is live! Challenge a friend online in multiple NBA trivia games!"
+        with self.free:
+            self.sync(self.row(text=words + " Play now for free at swishquest.com. #NBA"))
+        self.assertEqual(self.of("shorts").text, words)
+        self.assertEqual(self.of("facebook").text, words + " Play now for free at swishquest.com.")
+
+    def test_a_draft_taken_in_before_is_the_owners_now(self):
+        rows = self.launch("draft")
+        self.sync(*rows)
+        self.assertEqual(self.of("shorts").external_id, "x-youtube")
+        with self.free:
+            self.assertTrue(self.sync(*rows))
+            v = self.of("shorts")
+            self.assertEqual((v.status, v.external_id, v.text, v.hashtags), ("draft", "", CAPTION, ["#NBA"]))
+            self.assertEqual(self.of("tiktok").external_id, "x-tiktok")
+            self.assertEqual(self.patch(v.id, {"status": "posted", "url": "https://youtube.com/shorts/1"}).status_code, 200)
+            self.sync(*rows)
+            self.assertEqual(self.of("shorts").status, "posted")
+            self.assertEqual(self.api.put(f"{BASE}variants/{v.id}/metrics/", {"views": 5}, format="json").status_code, 200)
+        # Buffer posts it again one day: the old draft still does not come back.
+        self.sync(*rows)
+        self.assertEqual((self.of("shorts").status, SocialPost.objects.count()), ("posted", 1))
+        self.assertEqual(self.buffer.count("deletePost"), 0)

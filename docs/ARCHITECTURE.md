@@ -157,7 +157,8 @@ copy kept for a day), 3 s and 1 MB per file; the URL comes only from `TEAM_STATE
 platform, and statistics computed from daily running totals. The browser uploads a video straight to a private
 Supabase bucket with a signed address, and plays it from one that expires. A post goes online in one
 of two ways. "Planned" means that the owner posts it by hand. "Scheduled" means that Buffer has it and posts it at its
-time (`backend/social/buffer.py` talks to Buffer, `scheduling.py` decides), only for accounts connected in Buffer.
+time (`backend/social/buffer.py` talks to Buffer, `scheduling.py` decides), only for accounts connected in Buffer. Buffer's free plan
+does not put YouTube online since January 2027, so that one is posted by hand (`BY_HAND` in `buffer.py`).
 The panel hands it over per platform or for several at once, at a time or right away, also a draft made in Buffer. Each
 platform is its own request that goes on when its window is closed (`sendVariant` in `socialApi.ts`).
 `sync/`, called when the tab opens, reads Buffer's list of posts (`social/reading.py`, at most once in 10 minutes, one
