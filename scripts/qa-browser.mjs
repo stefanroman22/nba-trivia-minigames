@@ -83,7 +83,7 @@ export async function openApp(page, base, urlPath = '/') {
  * Mirrors the flow scripts/ui-audit.mjs uses, including the ~2s loader hold.
  */
 export async function startGame(page) {
-  const play = page.locator('button.btn.btn-primary.btn-lg');
+  const play = page.locator('.stage-col .idle button.btn.btn-primary.btn-lg');
   await play.waitFor({ timeout: 15000 });
   await play.click();
   await page.waitForSelector('.playing-wrap', { timeout: 30000 });

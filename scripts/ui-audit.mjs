@@ -22,6 +22,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { launchBrowser } from './qa-browser.mjs';
 import { measureInPage, shellFailures } from './lib/game-shell.mjs';
+import { visibleGames } from './ui-check/lib/games-catalog.mjs';
 
 const args = Object.fromEntries(
   process.argv.slice(2).join(' ').split('--').filter(Boolean)
@@ -71,7 +72,7 @@ async function run() {
     try {
       await page.goto(BASE + urlPath, { waitUntil: 'domcontentloaded' });
       // Idle screen → press Play.
-      const play = page.locator('button.btn.btn-primary.btn-lg');
+      const play = page.locator('.stage-col .idle button.btn.btn-primary.btn-lg');
       await play.waitFor({ timeout: 15000 });
       await play.click();
       // handleStart holds the loader ~2s, then data resolves.
@@ -101,7 +102,16 @@ async function run() {
 
   // ---- Assertions. These fail the run so a regression can't pass unnoticed. ----
   const live = results.filter((x) => !x.error && x.mounted);
-  const failures = live.flatMap(shellFailures);
+  // A visible game that could not be opened, started or measured is a failure too: a run that measured nothing proves nothing.
+  const visible = new Set(visibleGames().map((g) => g.id).filter((id) => id !== 'coming-soon'));
+  const unlisted = [...visible].filter((id) => (!only || only.includes(id)) && !GAMES.some(([g]) => g === id));
+  const unmeasured = results.filter((x) => x.error || !x.mounted);
+  const failures = [
+    ...live.flatMap(shellFailures),
+    ...unlisted.map((id) => `${id}: NOT MEASURED, FAIL: add it to GAMES in scripts/ui-audit.mjs`),
+    ...unmeasured.filter((x) => visible.has(x.id)).map((x) => `${x.id}: NOT MEASURED, FAIL: ${x.error || 'the playing shell is not there'}`),
+  ];
+  for (const x of unmeasured) if (!visible.has(x.id)) console.log(`· ${x.id}: hidden from players, not measured`);
 
   if (failures.length) {
     console.log(`\n✗ ${failures.length} assertion failure(s):`);
