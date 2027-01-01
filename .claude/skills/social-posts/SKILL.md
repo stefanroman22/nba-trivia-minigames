@@ -33,7 +33,7 @@ Also a task on its own: "write the text for this post".
    already used is `/mnt/project-files/marketing/social/ledger.json`.
 2. Run `python3 scripts/marketing/social/make.py --week <iso-week> --count 4 --out <folder> --ledger <ledger>`.
    It writes the MP4s, the covers and `videos.json` (caption, hashtags, answer, posting time).
-3. Look at each video: its cover and one frame at the reveal. Reject one with cut-off text, an obscure question, or two
+3. Look at each video: its cover beside a frame of it (rules: "Cover" in `VIDEO_STYLE.md`) and one frame at the reveal. Reject one with cut-off text, an obscure question, or two
    defensible answers. To replace it, leave the rejected item in the ledger and make a new week folder with `--count 1`.
 4. Replace the template caption: write each video's text with the task above. Never give away the answer.
 5. Write one LinkedIn post (below).
@@ -58,12 +58,12 @@ Also a task on its own: "write the text for this post".
   (`canPublish` true), upload each video, make one draft per video with both destinations, publish with its posting time.
   TikTok's privacy, comments and music confirmation are Stefan's answers: ask once, never fill them in yourself.
 - **LinkedIn:** vidIQ cannot post there. Stefan pastes the text and uses LinkedIn's own scheduler.
+- **First comment:** give Stefan the "Play now" line of each platform with the post (`POST_TEXT.md`, First comment). Stefan
+  types and pins it right after the post is online.
 - If an account is not connected, stop at the drafts and say which one is missing. Never create an account, never type a
   password.
 - Nothing here may cost money or paid credits without Stefan's yes with the amount.
 
 ## Learn
-- Two weeks after a post, read views, average watch time and comments per video. Compare formats, not single posts.
-- Keep the format that holds viewers longest, drop the weakest, change one thing at a time. The results go in the
-  shared folder, never in the repository.
+- The weekly report (Friday evening) and the running A/B test: `POSTING_GUIDE.md`, How we learn. Mark every test post A or B in the panel.
 - The test is players, not views: finished guest games and new accounts in the weeks with posts against the weeks before.

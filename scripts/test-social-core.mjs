@@ -143,4 +143,19 @@ assert.equal(after(posted, "done"), "Online");
 assert.equal(after(scheduled, "done"), "Scheduled for Wed 30 Dec, 16:00 (22:00 in Amsterdam)");
 assert.equal(after({ status: "failed", error: "Too long" }, "done"), "Failed: Too long !");
 assert.equal(after(drafted, "refused", "Buffer refused: no"), "Failed: no !");
+
+// A typed percentage. Empty takes it off.
+assert.deepEqual(["31", "31.5", " 31% ", "31,5 %", "0", "", "100"].map((x) => c.parsePercent(x)), [31, 31.5, 31, 31.5, 0, null, 100]);
+assert.deepEqual(["abc", "-3", "%", "101", "1.234", "3 1"].map((x) => c.parsePercent(x)), [NaN, NaN, NaN, NaN, NaN, NaN]);
+assert.equal(c.parsePercent("112", 1000), 112);
+assert.deepEqual(c.percentLines("shorts", { day: "2026-12-29", viewed: 81.5, stayed: 0 }), ["Stayed to watch: 0%", "Percent viewed: 81.5%"]);
+assert.deepEqual([c.percentLines("tiktok", {}), c.percentLines("linkedin", { full: 3 })], [[], []]);
+
+// A post against our normal, and why not.
+const vs = (week, normal, times, posted = "2026-12-01") => { const r = c.againstNormal({ week, normal, times }, posted, "2026-12-29"); return r.text ?? r.why; };
+assert.deepEqual([vs(800, 400, 2), vs(50, 400, 0.1), vs(800, null, null), vs(8, 0, null), vs(null, 400, null), vs(null, 400, null, "2026-12-23")],
+  ["2.0x normal", "0.1x normal", "no normal yet", "normal is 0", "no numbers of day 7", "too early"]);
+assert.deepEqual(["2026-12-28", "2026-12-27"].map((d) => c.whyNoViews(2, d, "2026-12-29")), ["too early", "no numbers of day 2"]);
+assert.deepEqual([["running", null], ["same", null], ["leaning", "A"], ["probably", "B"]].map(([state, better]) => c.testWords({ state, better }, 10)),
+  ["No answer before 10 posts each.", "No difference seen.", "Leaning to A.", "Probably B."]);
 console.log("social core ok");

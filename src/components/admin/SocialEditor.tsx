@@ -15,7 +15,7 @@ import { BackButton, FilePick, KindGlyph, KindLine } from "./SocialPosts";
 import type { UploadState } from "./SocialTab";
 import {
   ACCEPT, MARK_LABEL, METRICS, METRIC_LABEL, PLATFORM_LABEL, deletePost, fileProblem, forgetSend, messageOf, sendVariant, takeBackVariant,
-  updatePost, updateVariant, type Account, type Platform, type PlatformRule, type SocialData, type SocialPost, type Variant, type VariantPatch,
+  updatePost, updateVariant, type Account, type Platform, type PlatformRule, type SocialData, type SocialPost, type Variant, type VariantPatch, type Version,
 } from "./socialApi";
 import {
   LEAD_MS, composeText, countChars, fmtBoth, fmtDay, fmtMoment, fromWall, isBeingPosted, isBufferDraft, isWritable, markOf, offersOf, parseTags, readMoment, suits, toWall,
@@ -145,6 +145,55 @@ function Title({ post, onPost }: { post: SocialPost; onPost: (p: SocialPost) => 
           <button type="button" className="so-quiet" onClick={() => { setValue(post.title); setEditing(true); }}>Rename</button>
         </div>
       )}
+      <ErrorLine text={error} />
+    </div>
+  );
+}
+
+const VERSIONS: { key: Version; label: string }[] = [{ key: "", label: "None" }, { key: "A", label: "A" }, { key: "B", label: "B" }];
+
+/** Which side of the running test this post is on. Saved at once. */
+function TestVersion({ post, onPost }: { post: SocialPost; onPost: (p: SocialPost) => void }) {
+  const [next, setNext] = useState<Version | null>(null);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!done) return;
+    const t = window.setTimeout(() => setDone(false), 1800);
+    return () => window.clearTimeout(t);
+  }, [done]);
+
+  const save = async (version: Version) => {
+    if (next !== null || version === post.version) return;
+    setNext(version);
+    setDone(false);
+    setError(null);
+    try {
+      onPost(await updatePost(post.id, { version }));
+      setDone(true);
+    } catch (e) {
+      setError(messageOf(e));
+    } finally {
+      setNext(null);
+    }
+  };
+
+  return (
+    <div>
+      <div className="so-test-pick">
+        <span className="so-help">Test version</span>
+        <SegmentedTabs
+          kind="radio"
+          options={VERSIONS}
+          value={next ?? post.version}
+          onChange={(x) => void save(x)}
+          className="so-views"
+          itemClassName="so-view"
+          thumbRadius={8}
+          aria-label="Test version"
+        />
+        <span className="so-help" role="status"><SwapText>{next !== null ? "Saving…" : done ? "Saved" : ""}</SwapText></span>
+      </div>
       <ErrorLine text={error} />
     </div>
   );
@@ -740,11 +789,10 @@ export default function SocialEditor({
               </motion.div>
             </AnimatePresence>
           </AutoHeight>
-          {canDelete && (
-            <div className="so-foot">
-              <button type="button" className="so-quiet is-bad" onClick={() => { setDeleteError(null); setAsking(true); }}>Delete post</button>
-            </div>
-          )}
+          <div className="so-foot">
+            <TestVersion post={post} onPost={onPost} />
+            {canDelete && <button type="button" className="so-quiet is-bad" onClick={() => { setDeleteError(null); setAsking(true); }}>Delete post</button>}
+          </div>
         </div>
       </article>
       <Dialog open={asking} title="Delete post" onClose={() => !deleting && setAsking(false)}>

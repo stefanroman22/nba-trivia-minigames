@@ -4,5 +4,6 @@
     "deploymentEnabled": { "**": false, "main": true, "dev": true }
   },
   "buildCommand": "python manage.py migrate --noinput && python manage.py createcachetable && python manage.py collectstatic --noinput && python manage.py seed_test_site && (python manage.py flushexpiredtokens || true)",
-  "regions": ["fra1"]
+  "regions": ["fra1"],
+  "crons": [{ "path": "/api/cron/social/", "schedule": "0 9 * * *" }]
 }

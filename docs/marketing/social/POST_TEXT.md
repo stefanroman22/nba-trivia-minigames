@@ -60,13 +60,24 @@ Never that you can play alone, and never how many games there are.
 Never: "Thrilled to", "tag a friend", "elevate", "unleash", "seamless", "Excited to announce", "Hey guys", "Let's dive in", "game changer", "Did you know", "Not just X, but Y", "comment YES", "play alone", rows of emoji, long dashes,
 the number of games, player counts, a real opponent promised, or anything that sounds as if the NBA is behind it.
 
+## First comment, on every post (owner, 2027-01-01)
+Right after a post is online, our own account writes the first comment and pins it where the app allows that. Same line every time:
+- **TikTok, Instagram, YouTube Shorts:** `Play now, free: swishquest.com. Challenge a friend!` An address in a comment can't be
+  clicked there, so keep it short enough to remember. On Instagram, `(link in bio)` may follow the address.
+- **Facebook, X (as a reply), LinkedIn:** `Play now, free: https://swishquest.com` This one can be clicked.
+- **Reddit:** only when someone asks for the link.
+
+YouTube lets a channel pin a comment only after it unlocked advanced features. Until then the comment stands unpinned.
+
+Typed by hand: Buffer adds first comments only on its paid plans. Every post handed to the owner comes with this line, ready to paste.
+
 ## Check
 `python3 scripts/marketing/social/check_text.py <folder>/texts.json` checks length, hashtags and banned words; the
 rest is read by eye. The rules live in `backend/social/text_rules.py`; the admin panel (`/admin`, Social) checks with the same ones. A separate agent then checks
 every claim against the code or the live site. The format is in the script's first lines.
 
 ## Learn
-After 8 to 10 posts on one platform, change one thing (length, or question against statement) and compare medians. Our own numbers beat this page.
+Text changes little, so it gets no test of its own for now (`POSTING_GUIDE.md`, How we learn). Our own numbers beat this page.
 
 ## Sources
 [Virlo](https://virlo.ai/data/tiktok-captions) (Oct to Nov 2026, same follower size and age),

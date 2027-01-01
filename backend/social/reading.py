@@ -15,7 +15,7 @@ from django.utils.dateparse import parse_datetime
 
 from social import buffer
 from social.models import SocialMetric, SocialPost, SocialVariant
-from social.text_rules import PLATFORMS
+from social.text_rules import PLATFORMS, RULES
 
 TZ = ZoneInfo("America/New_York")
 SYNC_SECONDS = 10 * 60
@@ -109,7 +109,9 @@ def _file(row):
     file = next(iter(row.get("assets") or []), None) or {}
     source, length = _https(file.get("source")), (file.get("video") or {}).get("durationMs")
     kind = SocialPost.TEXT if not file else SocialPost.IMAGE if (file.get("mimeType") or "").startswith("image/") else SocialPost.VIDEO
-    return {"service_key": (file.get("id") or source)[:200], "source_url": source, "source_poster": _https(file.get("thumbnail")),
+    # A video put online outside Buffer: the address is its page, not a file to play.
+    page = bool(source) and source == _https(row.get("externalLink"))
+    return {"service_key": (file.get("id") or source)[:200], "source_url": "" if page else source, "source_poster": _https(file.get("thumbnail")),
             "kind": kind, "duration_s": length / 1000 if length else None}
 
 
@@ -189,6 +191,51 @@ def _https(url):
     return url if isinstance(url, str) and url.startswith("https://") and len(url) <= 500 else ""
 
 
+def _link(url):
+    """What names a post in its address, so two spellings of one address are the same."""
+    short = re.search(r"(?:/shorts/|[?&]v=|youtu\.be/)([\w-]{11})", url or "")
+    return short.group(1) if short else (url or "").split("?")[0].rstrip("/")
+
+
+def _posted_by_hand(platform, row):
+    """A post someone put online in the app itself, that the panel already has: known by its link, or by its words."""
+    if row["status"] != "sent":
+        return None
+    link, (said, title) = _link(row.get("externalLink")), ((row.get("text") or "").strip(), ((row.get("metadata") or {}).get("title") or "").strip())
+    spots = S.objects.filter(platform=platform, external_id="", post__hidden=False).exclude(status__in=(S.SCHEDULED, S.FAILED))
+    for variant in spots.select_related("post").order_by("-post_id"):
+        text, named = words(variant)
+        same_words = bool(variant.text) and (title == named if platform == "shorts" else text == said)
+        if (link and link == _link(variant.url)) or (same_words and variant.status != S.POSTED):
+            return variant
+    return None
+
+
+def _join(variant, row):
+    """The numbers of a post that was put online by hand come from Buffer from here on. Its words stay as they are."""
+    sent = parse_datetime(row.get("sentAt") or "") or timezone.now()
+    S.objects.filter(pk=variant.pk, external_id="").update(
+        external_id=row["id"], status=S.POSTED, error="", posted_at=sent, url=_https(row.get("externalLink")) or variant.url, updated_at=timezone.now())
+    variant.refresh_from_db()
+
+
+def _undouble(variant, row):
+    """A video put online by hand was taken in as a post of its own before its place was known. It goes there now."""
+    alone = SocialPost.objects.filter(pk=variant.post_id, hidden=False, media_key="", service_key=_https(row.get("externalLink"))).exclude(service_key="")
+    if not alone.exists() or variant.post.variants.exclude(pk=variant.pk).filter(Q(status__in=(S.POSTED, S.SCHEDULED)) | ~Q(external_id="")).exists():
+        return variant
+    with transaction.atomic():
+        place = _posted_by_hand(variant.platform, row)
+        if place is None or place.post_id >= variant.post_id:
+            return variant
+        S.objects.filter(pk=variant.pk).update(external_id="")
+        _join(place, row)
+        kept = set(place.metrics.values_list("day", flat=True))
+        variant.metrics.exclude(day__in=kept).update(variant=place)
+        alone.update(hidden=True)
+    return place
+
+
 def _take_in(platform, row):
     """Gives a post from Buffer its place in the panel. Returns (its variant, the new SocialPost or None)."""
     lost = _ours(platform, row)
@@ -196,6 +243,10 @@ def _take_in(platform, row):
         S.objects.filter(pk=lost.pk, external_id="").update(external_id=row["id"], error="")
         lost.external_id = row["id"]
         return lost, None
+    known = _posted_by_hand(platform, row)
+    if known:
+        _join(known, row)
+        return known, None
     file = _file(row)
     key = file["service_key"]
     spot = S.objects.filter(post__service_key=key, post__hidden=False, platform=platform, external_id="").order_by("post_id").first() if key else None
@@ -211,16 +262,31 @@ def _take_in(platform, row):
     return spot, post
 
 
+# Platforms we do not post on for now. Their text is filled in, so turning one on is one click.
+OFF = ("facebook", "x")
+
+
+def _fit(text, limit):
+    """The whole sentences that fit, or the text as it is when not even the first one does."""
+    short = text
+    while len(short) > limit and (ends := [m.end() for m in re.finditer(r"[.!?](?=\s)", short)]):
+        short = short[:ends[-1]]
+    return short if len(short) <= limit else text
+
+
 def _fill_by_hand(post):
-    """One text goes to every platform (owner, 2026-12-30): Facebook and X, posted by hand, get it too.
-    LinkedIn is off for now and Reddit has its own rules, so those two are skipped until someone turns them on."""
+    """One text goes to every platform (owner, 2026-12-30): those posted by hand, such as Facebook and X, get it too.
+    Facebook, X and LinkedIn are off for now (owner, 2027-01-01) and Reddit has its own rules, so those are skipped
+    until someone turns them on."""
     by_platform = {v.platform: v for v in post.variants.all()}
     base = next((by_platform[p] for p in ("tiktok", "instagram", "shorts") if by_platform[p].text), None)
-    for platform in ("facebook", "x"):
+    for platform in ("facebook", "x", *buffer.BY_HAND):
         v = by_platform[platform]
         if base and not v.text and not v.external_id:
-            v.text = base.text.replace(" (link in bio)", "")
-            v.hashtags = base.hashtags[:1] if platform == "x" else []
+            v.text = _fit(base.text.replace(" (link in bio)", ""), RULES[platform][1])
+            v.hashtags = base.hashtags[:{"x": 1, "shorts": 2}.get(platform, 0)]
+            if platform in OFF:
+                v.status = S.SKIPPED
             v.save()
     post.variants.filter(platform__in=("linkedin", "reddit"), text="", external_id="").update(status=S.SKIPPED)
 
@@ -232,22 +298,36 @@ def look_at_due(post):
             read_one(variant)
 
 
+def _let_go():
+    """A draft Buffer can't put online is the owner's: its words stay, and that draft is never looked at again."""
+    drafts = S.objects.select_for_update(of=("self",)).filter(platform__in=buffer.BY_HAND, status=S.DRAFT).exclude(external_id="")
+    with transaction.atomic():
+        for variant in (found := list(drafts)):
+            variant.forget_service()
+            variant.save()
+    return bool(found)
+
+
 def sync(force=False):
     """Reads what Buffer has. True when something changed here."""
     if not buffer.ready() or not (cache.add("social:buffer:sync", 1, SYNC_SECONDS) or force):
         return False
+    changed = _let_go()
     orgs, platform_of = {}, {}
-    for platform, channel in buffer.channels().items():
+    for platform, channel in buffer.accounts().items():
         orgs.setdefault(channel["org"], []).append(channel["id"])
         platform_of[channel["id"]] = platform
     rows = [r for org, ids in orgs.items() for r in buffer.listing(org, ids)]
     old = {i for ids in S.objects.exclude(past_ids=[]).values_list("past_ids", flat=True) for i in ids}
-    changed, new_posts = False, []
+    new_posts = []
     for row in rows:
         platform = platform_of.get(row.get("channelId"))
-        if platform is None or row["id"] in old:
+        if platform is None or row["id"] in old or (platform in buffer.BY_HAND and row["status"] != "sent"):
             continue
-        variant = S.objects.filter(external_id=row["id"]).first()
+        variant = S.objects.filter(external_id=row["id"]).select_related("post").first()
+        if variant and row["status"] == "sent":
+            placed = _undouble(variant, row)
+            variant, changed = placed, changed or placed.pk != variant.pk
         if variant is None:
             try:
                 with transaction.atomic():

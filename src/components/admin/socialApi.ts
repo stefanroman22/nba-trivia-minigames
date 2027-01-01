@@ -25,6 +25,11 @@ export const PLATFORM_LABEL: Record<Platform, string> = {
 export const BUFFER_URL = "https://publish.buffer.com";
 export const KIND_LABEL: Record<SocialKind, string> = { video: "Video", image: "Image", text: "Text" };
 
+/** Which side of the running test a post is on. Empty: not part of it. */
+export type Version = "" | "A" | "B";
+/** Percentages only the platform's own app shows, by name (HAND in socialCore.ts), and the day they were typed. */
+export type ByHand = { day?: string } & { [name: string]: number | string | undefined };
+
 export type Variant = {
   id: number;
   platform: Platform;
@@ -42,12 +47,14 @@ export type Variant = {
   in_buffer: boolean;
   /** `watch_s`: the average time watched, in seconds. */
   metrics: ({ day: string; reach?: number | null; watch_s?: number | null } & Counts) | null;
+  by_hand: ByHand;
 };
 
 export type SocialPost = {
   id: number;
   title: string;
   kind: SocialKind;
+  version: Version;
   duration_s: number | null;
   created_at: string;
   has_media: boolean;
@@ -92,6 +99,18 @@ export type StatsRow = Counts & {
   measured: boolean;
   in_buffer: boolean;
 };
+/** A post against our own normal: views at day 2 and 7, and the middle of our posts before it on that platform. */
+export type CompareRow = {
+  variant_id: number;
+  version: Version;
+  early: number | null;
+  week: number | null;
+  normal: number | null;
+  times: number | null;
+  by_hand: ByHand;
+};
+type TestSide = { posts: number; views: number | null };
+export type TestRow = { platform: Platform; A: TestSide; B: TestSide; state: "running" | "same" | "leaning" | "probably"; better: "A" | "B" | null };
 export type SocialStats = {
   posts: number;
   totals: Numbers;
@@ -99,6 +118,8 @@ export type SocialStats = {
   platforms: ({ platform: Platform; posts: number } & Numbers)[];
   rows: StatsRow[];
   updated_at: string | null;
+  /** About every post that is online, whatever the period. */
+  compare: { rows: CompareRow[]; test: TestRow[]; per_side: number; enough: number };
 };
 
 /** A status as the panel shows it (markOf in socialCore.ts). */
@@ -138,7 +159,7 @@ export const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Some
 
 export const fetchSocial = (signal?: AbortSignal) => call<SocialData>("posts/", signal ? { signal } : {});
 export const createPost = (body: { title: string; kind: SocialKind; variants?: unknown }) => post("posts/", send("POST", body));
-export const updatePost = (id: number, body: { title?: string; media_key?: string; poster_key?: string; duration_s?: number }) =>
+export const updatePost = (id: number, body: { title?: string; version?: Version; media_key?: string; poster_key?: string; duration_s?: number }) =>
   post(`posts/${id}/`, send("PATCH", body));
 export const deletePost = (id: number) => call<void>(`posts/${id}/`, { method: "DELETE" });
 
@@ -150,6 +171,7 @@ export type VariantPatch = {
   posted_at?: string;
   status?: SocialStatus;
   url?: string;
+  by_hand?: Record<string, number | null>;
 };
 export const updateVariant = (id: number, body: VariantPatch) => post(`variants/${id}/`, send("PATCH", body));
 
@@ -278,7 +300,9 @@ export const syncSocial = () => call<{ changed: boolean }>("sync/", send("POST",
 
 export const saveNumbers = (id: number, body: { day: string } & Numbers) => post(`variants/${id}/metrics/`, send("PUT", body));
 export const fetchSocialStats = (period: StatsPeriod, platform: string, signal?: AbortSignal) =>
-  call<SocialStats>(`stats/?${new URLSearchParams({ period, platform })}`, signal ? { signal } : {});
+  call<SocialStats>(`stats/?${new URLSearchParams({ period, platform })}`, signal ? { signal } : {})
+    // During a release the page can be live a moment before the server that sends `compare`.
+    .then((r) => ({ ...r, compare: r.compare ?? { rows: [], test: [], per_side: 10, enough: 5 } }));
 
 /* ------------------------------------------------------------------ */
 /*  Files                                                              */

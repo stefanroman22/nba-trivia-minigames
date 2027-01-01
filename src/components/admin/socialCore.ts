@@ -3,7 +3,7 @@
  * the text as it is copied, and what stands where: posted, scheduled, or waiting for the owner.
  * Pure on purpose, so `npm run test:social-core` can check the clock changes.
  */
-import type { Account, Mark, Platform, Send, SocialPost, Variant } from "./socialApi";
+import type { Account, ByHand, CompareRow, Mark, Platform, Send, SocialPost, TestRow, Variant } from "./socialApi";
 
 export const ZONE = "America/New_York";
 /** Where the owner lives: shown beside a chosen time, never typed. */
@@ -143,6 +143,39 @@ export function parseCount(raw: string): number | null {
   if (!plain) return 0;
   return /^\d{1,10}$/.test(plain) ? Number(plain) : null;
 }
+
+/** A typed percentage: "31", "31.5", "31,5" and "31%". "" is null (taken off), anything else is NaN. */
+export function parsePercent(raw: string, max = 100): number | null {
+  const plain = raw.trim().replace(/\s*%$/, "").replace(",", ".");
+  if (!raw.trim()) return null;
+  return /^\d{1,4}(\.\d{1,2})?$/.test(plain) && Number(plain) <= max ? Number(plain) : NaN;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Statistics: a post against our own normal                          */
+/* ------------------------------------------------------------------ */
+/** The percentages only the platform's own app shows, and where. The same names as BY_HAND in backend/social/api.py. */
+export const HAND: Partial<Record<Platform, { where: string; numbers: { name: string; label: string; max?: number }[] }>> = {
+  instagram: { where: "In the app: the Reel, View insights.", numbers: [{ name: "skip", label: "Left in 3 s" }] },
+  // A Short that plays again counts on: more than 100% viewed is possible.
+  shorts: { where: "In YouTube Studio: the Short, Analytics.", numbers: [{ name: "stayed", label: "Stayed to watch" }, { name: "viewed", label: "Percent viewed", max: 1000 }] },
+  tiktok: { where: "In the app: the video, Analytics.", numbers: [{ name: "full", label: "Watched in full" }] },
+};
+/** "Left in 3 s: 31%", for each one that was typed in. */
+export const percentLines = (platform: Platform, typed: ByHand) =>
+  (HAND[platform]?.numbers ?? []).flatMap(({ name, label }) => (typeof typed[name] === "number" ? [`${label}: ${typed[name]}%`] : []));
+
+/** Why there are no views at `day` days after posting. The same days as EARLY and WEEK in backend/social/compare.py. */
+export const whyNoViews = (day: 2 | 7, posted: string, today: string) =>
+  (utc(today).getTime() - utc(posted).getTime()) / 86_400_000 < day ? "too early" : `no numbers of day ${day}`;
+/** "2.0x normal", or why it can't be said. */
+export function againstNormal(r: Pick<CompareRow, "week" | "normal" | "times">, posted: string, today: string): { text: string | null; why: string } {
+  if (r.times !== null) return { text: `${r.times.toFixed(1)}x normal`, why: "" };
+  return { text: null, why: r.week === null ? whyNoViews(7, posted, today) : r.normal === null ? "no normal yet" : "normal is 0" };
+}
+/** What the test says, in one sentence. */
+export const testWords = ({ state, better }: Pick<TestRow, "state" | "better">, perSide: number) =>
+  state === "running" ? `No answer before ${perSide} posts each.` : state === "same" ? "No difference seen." : state === "leaning" ? `Leaning to ${better}.` : `Probably ${better}.`;
 
 /* ------------------------------------------------------------------ */
 /*  Where a post stands                                                */

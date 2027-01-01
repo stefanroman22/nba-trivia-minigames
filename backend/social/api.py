@@ -2,37 +2,41 @@
 
     GET    posts/                    every post with its texts, times and check results, and what is connected
     POST   posts/                    a new post: {title, kind, variants: {tiktok: {text, hashtags}, ...}}
-    PATCH  posts/<id>/               title, media_key, poster_key, duration_s
+    PATCH  posts/<id>/               title, version (A, B or empty), media_key, poster_key, duration_s
     DELETE posts/<id>/               only while nothing of it was posted or handed to the posting service
     POST   posts/<id>/upload/        a one-time address for a file: {content_type, size}
-    PATCH  variants/<id>/            text, title, hashtags, planned_at, status, url
+    PATCH  variants/<id>/            text, title, hashtags, planned_at, status, url, by_hand (percentages of a post online)
     PUT    variants/<id>/metrics/    the totals of one day, typed in by hand
     POST   posts/<id>/check/         what became of the parts whose time has come (asked after "Post now")
     POST   variants/<id>/schedule/   hands a post to the posting service: {now: true} puts it online at once,
                                      {planned_at} at that time, {} at the time it was planned for
     POST   variants/<id>/take-back/  takes it back, so it can be changed
     POST   sync/                     reads from the posting service its posts (also those made there) and how they do
-    GET    stats/                    totals, per platform, per day and per post
+    GET    stats/                    totals, per platform, per day and per post, and each post against our normal
+    GET    /api/cron/social/         the daily look at the numbers, called by Vercel's schedule (backend/vercel.json)
 
-Everything here REQUIRES is_staff (IsAdminUser): drafts are private. Only schedule/ leads to a post online
+Everything under /api/admin/ REQUIRES is_staff (IsAdminUser): drafts are private. The daily look answers nothing. Only schedule/ leads to a post online
 (social/scheduling.py), and only when an admin presses it.
 Days are New York days: the players are in the US (owner, 2026-12-29).
 """
 import datetime
+import logging
 import math
 import os
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
+from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
-from rest_framework.decorators import api_view, parser_classes, permission_classes
+from rest_framework.decorators import api_view, authentication_classes, parser_classes, permission_classes
 from rest_framework.parsers import BaseParser
-from rest_framework.permissions import IsAdminUser
+from rest_framework.permissions import AllowAny, IsAdminUser
 from rest_framework.response import Response
 
 from social import buffer, media, reading, scheduling
+from social.compare import compare
 from social.models import SocialMetric, SocialPost, SocialVariant
 from social.text_rules import LINKEDIN_ALONE, PLATFORMS, RULES, TIMES, TITLE_AIM, TITLE_LIMIT, check
 
@@ -41,6 +45,10 @@ METRICS = SocialMetric.FIELDS
 MAX_COUNT = 2_000_000_000
 # What the panel itself may set. "scheduled" and "failed" belong to the posting service.
 MANUAL_STATUSES = {SocialVariant.DRAFT, SocialVariant.PLANNED, SocialVariant.POSTED, SocialVariant.SKIPPED}
+# Percentages that only the app itself shows, per platform: left in the first 3 seconds; stayed to watch and how much
+# of it was watched; watched to the end.
+BY_HAND = {"instagram": ("skip",), "shorts": ("stayed", "viewed"), "tiktok": ("full",)}
+DAILY_SECONDS = 20 * 60 * 60
 LOCKED = {SocialVariant.SCHEDULED, SocialVariant.POSTED}
 
 
@@ -110,6 +118,19 @@ def _url(value):
     return value
 
 
+def _percentages(variant, value):
+    """{"day", name: percentage} of the ones given. An empty one is taken off."""
+    names = BY_HAND.get(variant.platform, ())
+    if not isinstance(value, dict) or set(value) - set(names):
+        raise Invalid("These numbers do not belong to this platform.")
+    if variant.status != SocialVariant.POSTED:
+        raise Invalid("Numbers can only be added to a post that is online.")
+    kept = {n: p for n, p in {**variant.by_hand, **value}.items() if n in names and p is not None}
+    if any(isinstance(p, bool) or not isinstance(p, (int, float)) or not 0 <= p <= 1000 for p in kept.values()):
+        raise Invalid("Type a percentage, for example 31.")
+    return {**kept, "day": _today().isoformat()} if kept else {}
+
+
 def _write_words(variant, data):
     if "text" in data:
         variant.text = _text(data["text"], 5000, "The text")
@@ -138,14 +159,14 @@ def _variant_json(v):
         "url": v.url, "error": v.error, "errors": errors, "notes": notes,
         # Buffer has this post: it posts it or posted it, or holds a draft of it that only Buffer can change.
         "in_buffer": bool(v.external_id),
-        "metrics": _metric_json(latest[-1]) if latest else None,
+        "metrics": _metric_json(latest[-1]) if latest else None, "by_hand": v.by_hand,
     }
 
 
 def _post_json(post, urls):
     variants = sorted(post.variants.all(), key=lambda v: PLATFORMS.index(v.platform))
     return {
-        "id": post.id, "title": post.title, "kind": post.kind, "duration_s": post.duration_s,
+        "id": post.id, "title": post.title, "kind": post.kind, "version": post.version, "duration_s": post.duration_s,
         "created_at": _iso(post.created_at), "has_media": bool(post.media_key or post.source_url),
         # A file added here goes before the one Buffer has.
         "media_url": urls.get(post.media_key) if post.media_key else post.source_url or None,
@@ -275,6 +296,10 @@ def post_detail(request, pk):
         post.title = _text(data["title"], 120, "The title")
         if not post.title:
             raise Invalid("Give the post a name.")
+    if "version" in data:
+        if data["version"] not in ("", "A", "B"):
+            raise Invalid("A version is A, B or none.")
+        post.version = data["version"]
     if "media_key" in data and post.variants.filter(status=SocialVariant.SCHEDULED).exists():
         raise Invalid("Part of this post is scheduled with this file. Take it back first.")
     for field in ("media_key", "poster_key"):
@@ -360,6 +385,8 @@ def variant_detail(request, pk):
             variant.planned_at = _moment(data["planned_at"], "The time")
         if "url" in data:
             variant.url = _url(data["url"])
+        if "by_hand" in data:
+            variant.by_hand = _percentages(variant, data["by_hand"])
         if target == SocialVariant.PLANNED:
             if variant.planned_at is None:
                 raise Invalid("Choose a day and a time first.")
@@ -419,6 +446,22 @@ def sync(request):
     return Response({"changed": reading.sync()})
 
 
+@api_view(["GET"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def daily(request):
+    """Saves the numbers of the day, also when nobody opens the tab: Buffer's free plan only goes back 31 days.
+    Anyone can call this address, so it says nothing and works once a day, whoever calls."""
+    if buffer.ready() and cache.add("social:daily", 1, DAILY_SECONDS):
+        try:
+            reading.sync()
+        except buffer.BufferError as exc:
+            cache.delete("social:daily")  # sync() itself still waits 10 minutes before it asks Buffer again
+            logging.getLogger(__name__).warning("The daily look at the social numbers failed: %s", exc)
+            return Response(status=503)
+    return Response(status=204)
+
+
 @api_view(["PUT"])
 @permission_classes([IsAdminUser])
 @_guard
@@ -473,9 +516,8 @@ def stats(request):
         raise Invalid("Unknown filter.")
     today = _today()
     start = today - datetime.timedelta(days=PERIODS[period] - 1) if PERIODS[period] else None
-    variants = SocialVariant.objects.filter(status=SocialVariant.POSTED).select_related("post").prefetch_related("metrics")
-    if platform:
-        variants = variants.filter(platform=platform)
+    online = list(SocialVariant.objects.filter(status=SocialVariant.POSTED).select_related("post").prefetch_related("metrics"))
+    variants = [v for v in online if not platform or v.platform == platform]
 
     totals, by_day, by_platform, rows = _zero(), {}, {}, []
     posted_in_period, last_update = 0, None
@@ -507,4 +549,5 @@ def stats(request):
         "period": period, "platform": platform, "posts": posted_in_period, "totals": totals, "days": days,
         "platforms": sorted(by_platform.values(), key=lambda g: PLATFORMS.index(g["platform"])),
         "rows": sorted(rows, key=lambda r: (-(r["views"] or 0), r["title"], r["platform"])), "updated_at": _iso(last_update),
+        "compare": compare(variants),
     })

@@ -5,7 +5,7 @@ import SegmentedTabs from "../motion/SegmentedTabs";
 import SwapText from "../motion/SwapText";
 import { hasUnsaved, type SocialDraft } from "../../hooks/useSocialDrafts";
 import type { UploadState } from "./SocialTab";
-import { ErrorLine, MarkIcon, Reveal } from "./SocialBits";
+import { ErrorLine, MarkIcon, Reveal, VersionMark } from "./SocialBits";
 import {
   ACCEPT, KIND_LABEL, PLATFORM_LABEL, createPost, fileProblem, messageOf, type Account, type SocialKind, type SocialPost,
 } from "./socialApi";
@@ -61,7 +61,7 @@ export function PostList({ posts, connected, now, drafts, uploads, onOpen, onNew
                     {picture ? <img src={picture} alt="" /> : <KindGlyph kind={p.kind} />}
                   </span>
                   <span className="so-card-text">
-                    <span className="so-card-name">{p.title}</span>
+                    <span className="so-card-name">{p.title}<VersionMark version={p.version} /></span>
                     <span className="so-card-meta"><KindLine post={p} /></span>
                     {stateLines(p, connected, now).map((l) => (
                       <span key={l.text} className={`so-card-line is-${l.mark}`}>
