@@ -1,14 +1,5 @@
 {
-  "blocks": [
-    {
-      "service": "auth",
-      "by": "LC-LIVE-05",
-      "finding": "UIC-20270101-0940-logic-001",
-      "card": "t-20270101-logic-check-regression-lc-live-05-fails",
-      "runId": "20270101-0940-logic",
-      "since": "2027-01-01T09:41:02.803Z"
-    }
-  ],
+  "blocks": [],
   "deferred": [],
   "resolved": [
     {
@@ -20,6 +11,17 @@
       "since": "2026-12-07T09:00:04.753Z",
       "resolvedAt": "2026-12-07T09:16:01.469Z",
       "commit": "26faebeda7db7fc8c4fd89075684674f1258f1a6",
+      "how": "fix on main"
+    },
+    {
+      "service": "auth",
+      "by": "LC-LIVE-05",
+      "finding": "UIC-20270101-0940-logic-001",
+      "card": "t-20270101-logic-check-regression-lc-live-05-fails",
+      "runId": "20270101-0940-logic",
+      "since": "2027-01-01T09:41:02.803Z",
+      "resolvedAt": "2027-01-01T11:01:10.921Z",
+      "commit": "7efa63be60c37f1130c7f28ce343cea3f1616ca0",
       "how": "fix on main"
     }
   ]
