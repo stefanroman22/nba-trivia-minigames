@@ -1,7 +1,7 @@
 ---
 id: "t-20270101-logic-check-regression-lc-live-05-fails"
 title: "[logic-check] Regression: LC-LIVE-05 fails on the live site: google src/components/LogInSignUp.tsx GoogleOAuthProvider clientId on /: no client id found"
-status: "To Do"
+status: "Done"
 priority: "P1"
 category: "CI/CD"
 difficulty: "standard"
@@ -14,8 +14,8 @@ branch: ""
 commit: "7efa63be60c37f1130c7f28ce343cea3f1616ca0"
 model: ""
 createdAt: "2027-01-01T09:41:00.996Z"
-updatedAt: "2027-01-01T11:00:13.538Z"
-doneAt: ""
+updatedAt: "2027-01-01T11:00:17.344Z"
+doneAt: "2027-01-01T11:00:17.344Z"
 ---
 Logic check run 20270101-0940-logic (prod build · code .@3ad8d60) found 1 open finding(s) that share files or acceptance checks, so they are fixed together by backend-engine. Target: main.
 Regression: these came back after https://github.com/stefanroman22/nba-trivia-minigames/blob/team-state/tickets/t-20261207-logic-check-lc-live-05-fails-on-the.md (Done, commit 26faebe on origin/main).
