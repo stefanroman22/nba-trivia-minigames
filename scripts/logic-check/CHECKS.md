@@ -48,7 +48,7 @@ layout, motion or styling (that is UI check, `scripts/ui-check/CHECKS.md`); the 
 
 The live suite reads the app's facts from its checkout (`lib/app.mjs`): routes and games from `src/utils/GameUtils.tsx`,
 origins from `.env.production` (`VITE_BACKEND_URL`, `VITE_SOCKET_URL`, `VITE_DATA_BASE`, `VITE_QUESTIONS_BASE`), the
-Google client id from `src/components/LogInSignUp.tsx`. Every request goes through the `api` fixture's guard: a
+Google client id from wherever `src/` names it. Every request goes through the `api` fixture's guard: a
 request other than GET/HEAD to a remote origin is refused before it leaves the machine and is a `live-write`
 violation; `run.mjs` prints `live requests: N GET/HEAD · M refused write(s)` and fails on any write. A browser context
 opened by a check (`lc.page(page)`) is guarded like `ui-check --live` (non-GET aborted, websockets refused).

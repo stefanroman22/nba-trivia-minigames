@@ -206,7 +206,7 @@ test('[LC-LIVE-05] Google sign-in: the GIS script loads, the shipped client id i
     lc.violation('google', { route, selector: `GET ${GIS_SCRIPT}`, measured: gis.error ? short(gis.error.message) : `HTTP ${gis.status}, ${gis.headers['content-type']}, ${gis.text.length} bytes`, expected: '200 JavaScript (the Google Identity Services client)' });
   }
   const clientId = googleClientId();
-  if (!clientId) lc.violation('google', { route, selector: 'src/components/LogInSignUp.tsx GoogleOAuthProvider clientId', measured: 'no client id found', expected: 'a <digits>-<id>.apps.googleusercontent.com client id' });
+  if (!clientId) lc.violation('google', { route, selector: 'src/ GOOGLE_CLIENT_ID', measured: 'no client id found', expected: 'a <digits>-<id>.apps.googleusercontent.com client id' });
   else {
     // Shipped: the id is in the landing page's JS, either in a chunk the page loads or in one of the chunks those
     // name (the sign-in modal is loaded on demand: ModalHost imports LogInSignUp lazily, so its chunk is one step away).
