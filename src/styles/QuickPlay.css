@@ -63,6 +63,7 @@ html[data-player] .pitch-guests { display: none; }
 .home-game .stage-shell { border: 0; border-radius: 0 0 16px 16px; background: none; box-shadow: none; }
 .home-game .stage-dots { display: none; }
 .home-game .stage-inner { --stage-pad: var(--qp-pad); padding-top: 18px; }
+.home-game .stage-title .btn { flex: none; margin-left: auto; white-space: nowrap; }
 .stage-name { font-size: clamp(15px, 4.2vw, 19px); line-height: 1.15; text-wrap: balance; }
 
 /* The space a game takes, reserved before it is there, so nothing below it ever moves: first by the card (.is-waiting,

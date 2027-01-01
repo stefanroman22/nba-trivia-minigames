@@ -132,7 +132,7 @@ the only one.
 
 ```
 section.stage-col
-├── div.stage-title          h1 name left · pill (tag, GAME 1 OF 3; no dot) in the middle · info button right (`StageHeading`)
+├── div.stage-title          h1 name left · in a series the pill GAME 1 OF 3 (no dot) in the middle, otherwise none (owner, 2027-01-01) · info button right (`StageHeading`)
 └── div.stage-shell          border, radius 16px, overflow visible (dropdowns escape)
       ├── div.stage-dots     decorative
       └── AutoHeight         the shell's height glides to its content (Rule 3.2)

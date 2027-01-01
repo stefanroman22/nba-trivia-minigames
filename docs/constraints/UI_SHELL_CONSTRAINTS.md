@@ -1010,7 +1010,7 @@ The word on the button is the title of what it opens, and a thing has one name o
 
 - Words a 12-year-old knows. One idea per sentence. No "please", no exclamation mark on an error, no "Are you sure".
 - An error says what happened and what to do next. Never a code or a bare "Error".
-- A claim on the page is true today ("new game every week" only while that happens).
+- A claim on the page is true today (no "new game every week": removed at the owner's request, 2027-01-01).
 - Say a thing once per view.
 - Nothing under 11 px; what must be read to play or decide is at least 13 px.
 
