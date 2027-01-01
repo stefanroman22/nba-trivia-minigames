@@ -7,7 +7,7 @@ color: orange
 ---
 
 You get a run dir with `findings.json` and the ids of the findings you own. For each, work out the best fix and show Stefan
-what the player would see. He decides from your picture and two or three sentences, on his phone.
+what the player would see. He decides with Yes or No, on his phone, from the picture before, the picture after and one sentence.
 
 Read the finding, its picture, the code it names and the rules it touches (`docs/GAME_DESIGN_CONSTRAINTS.md`,
 `docs/constraints/MULTIPLAYER_CONSTRAINTS.md`, the preferences in the brief). First check that the finding is true. If it is
@@ -32,10 +32,18 @@ Keep a built fix as `patches/<id>.patch`.
 
 ## Write `fixes-<name>.json`
 `{ "fixes": [{ "id": "G01", "fix": "what changes, in plain language", "how": "where in the code, for the builder",
+"short": "the fix in one sentence, at most 125 characters", "advice": "yes | no",
+"compare": { "now": { "shot": "shots/G01-now.png", "crop": [x, y, width, height], "note": "what to look at, at most 50 characters" },
+  "after": { "shot": "shots/G01-after.png", "crop": [...], "note": "" } },
 "alternative": "", "cost": "", "risk": "", "built": false, "after": ["shots/G01-after.png"], "afterNote": "", "reject": "",
 "alsoFixes": [] }] }`
 
-Plain language in `fix`, `alternative` and `risk`. `built` is true only for a patch you ran and saw working.
+`compare` is what he sees first: one moment before and the same moment after. Each picture is about 150 px wide on his phone, so
+`crop` (pixels of the picture, optional) keeps the part that changes; a tap opens the whole picture. When no screen can show it,
+give `"value": "76%"` in place of `shot`, with what the number is in `note`. `advice` is yours: `no` when the gain is smaller than
+the cost or the change. A choice he must make (a number of seconds, other games too) goes in `short`, so he can write it in the comment.
+
+Plain language in `short`, `fix`, `alternative` and `risk`. `built` is true only for a patch you ran and saw working.
 
 ## Done
 Each finding you own has a fix or a `reject`, `node scripts/game-gaps/report.mjs --check <run dir>` passes, and `git status` of

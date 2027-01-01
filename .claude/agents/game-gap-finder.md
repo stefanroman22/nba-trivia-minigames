@@ -48,7 +48,7 @@ A fault in the local setup is not a finding.
 ## 4. Write `findings.json`
 `{ "game", "commit", "findings": [...], "fine": ["what you checked that works"], "notTried": ["what and why"] }`, each finding:
 ```
-{ "id": "G01", "title": "what the player runs into, one plain sentence",
+{ "id": "G01", "title": "what is wrong, at most 60 characters", "impact": "what it costs the player, at most 110",
   "kind": "logic | fairness | connection | text | ui | improvement",
   "severity": "high | medium | low",      high: wrong result, lost points, stuck or misled player
   "ways": ["solo", ...], "proof": "played | computed | read", "status": "new | known | built-not-live",
@@ -60,7 +60,11 @@ of playing, or has real alternatives with a trade-off. Otherwise false. It decid
 `now` is a picture of the moment it goes wrong, 390 px wide at scale 2, cropped to what matters when the screen is long.
 When only time shows it, a small mp4 (width 540, under 400 KB). Text findings: the screen with that text.
 
-Plain language, for someone who does not read code: no file names, ids or terms like "state" in `title`, `seen` and `why`.
+Stefan sees only `title`, `impact` and the pictures at first; the rest is folded under Details. So `title` and `impact` must be
+enough to decide on: "Reloading restarts an online match" / "Anyone can win every match: reload, and answer the same series again."
+Cut every word that can go; no second problem in one finding. Write `seen` and `why` in two sentences at most.
+
+Plain language, for someone who does not read code: no file names, ids or terms like "state" in `title`, `impact`, `seen` and `why`.
 Never put a real person's data, a password or an email address in the run dir.
 
 ## Done
