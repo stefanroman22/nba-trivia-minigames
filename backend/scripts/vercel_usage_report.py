@@ -7,7 +7,10 @@ library only, read-only: it only GETs the public manifest/files and Vercel's dep
 
 What it CAN measure:
   * the live manifest version and publish time (DATA_PUBLIC_BASE/manifest.json)
-  * the bytes of the live published set, raw and as served gzip'd, per game
+  * the bytes of the live published set, raw and as served gzip'd, per game. The host counts every
+    request against the plan's monthly limit and the set is about 5,100 files, so the workflow passes
+    --files-from: a saved copy (.github/actions/game-data) that asks the host only for files it
+    has not seen. Their names carry their own hash, so a saved file is the published one.
   * deployments of the data project in the last N days
     (GET /v7/deployments, https://vercel.com/docs/rest-api/deployments/list-deployments)
 
@@ -90,17 +93,21 @@ def question_files(base, index_path, get=http_get):
     return [f"{index['game']}/{qid}.{sha}.json" for qid, sha in index["files"].items()]
 
 
-def file_size(base, path, get=http_get):
-    """(raw bytes, bytes as served with gzip) of one published file."""
+def file_size(base, path, get=http_get, copy=False):
+    """(raw bytes, bytes as served with gzip) of one published file.
+
+    ``copy``: ``base`` is a saved copy, which serves the bytes plain, so they are gzip'd here.
+    """
     status, headers, body = get(f"{base}/{urllib.parse.quote(path)}", {"Accept-Encoding": "gzip"})
     if status != 200:
         raise OSError(f"{path}: HTTP {status}")
     encoding = {k.lower(): v for k, v in headers.items()}.get("content-encoding", "")
-    raw = gzip.decompress(body) if "gzip" in encoding else body
-    return len(raw), len(body)
+    if "gzip" in encoding:
+        return len(gzip.decompress(body)), len(body)
+    return len(body), len(gzip.compress(body)) if copy else len(body)
 
 
-def published_bytes(base, manifest, get=http_get):
+def published_bytes(base, manifest, get=http_get, copy=False):
     """Totals and per-game sizes of the live published set; failed files are listed."""
     games, failed = {}, []
     for game, paths in sorted(manifest_files(manifest).items()):
@@ -112,7 +119,7 @@ def published_bytes(base, manifest, get=http_get):
                 failed.append(f"{index}: question files not listed ({e})")
         raw = served = 0
         with concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS) as pool:
-            sizes = [pool.submit(file_size, base, path, get) for path in paths]
+            sizes = [pool.submit(file_size, base, path, get, copy) for path in paths]
             for future in sizes:  # in path order, so `failed` reads the same as before
                 try:
                     r, s = future.result()
@@ -198,15 +205,18 @@ def format_message(base, days, manifest=None, manifest_error=None, sizes=None,
     return "\n".join(lines)
 
 
-def gather(base, token, project_id, team_id, days, now_ms, get=http_get):
-    """Every section of the report; each one degrades to an error note instead of failing."""
+def gather(base, token, project_id, team_id, days, now_ms, get=http_get, files_from=None):
+    """Every section of the report; each one degrades to an error note instead of failing.
+
+    ``files_from``: a saved copy of the published files to measure instead of asking ``base`` for each.
+    """
     manifest = manifest_error = sizes = deploys = deploys_error = None
     try:
         status, _, body = get(f"{base}/manifest.json?usage={now_ms // 1000}", {"Cache-Control": "no-cache"})
         if status != 200:
             raise OSError(f"HTTP {status}")
         manifest = json.loads(body)
-        sizes = published_bytes(base, manifest, get)
+        sizes = published_bytes(files_from or base, manifest, get, copy=bool(files_from))
     except (OSError, ValueError) as e:
         manifest_error = str(e)
     if token and project_id:
@@ -266,6 +276,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base", default=os.environ.get("DATA_PUBLIC_BASE", ""),
                         help="Public base URL of the data host (default $DATA_PUBLIC_BASE)")
+    parser.add_argument("--files-from", default="",
+                        help="Base URL of a saved copy of the published files: sizes are measured there, "
+                             "the manifest still comes from --base")
     parser.add_argument("--days", type=int, default=7)
     parser.add_argument("--out", default=None, help="Write the Markdown report here (also printed)")
     parser.add_argument("--record", default=None, help="Write the run record (JSON: status, summary, counts) here")
@@ -277,7 +290,7 @@ def main(argv=None):
     parts = gather(
         base, os.environ.get("VERCEL_TOKEN", ""),
         os.environ.get("VERCEL_DATA_PROJECT_ID", ""), os.environ.get("VERCEL_ORG_ID", ""),
-        args.days, int(time.time() * 1000), get=http_get)
+        args.days, int(time.time() * 1000), get=http_get, files_from=args.files_from.rstrip("/") or None)
     message = format_message(base, args.days, **parts)
     print(message)
     if args.out:
