@@ -334,3 +334,24 @@ export async function capNames(ctx) {
   }
   return best;
 }
+
+/** Presses Give up (components/GiveUp.tsx) and checks the message that follows: "It was <name>" in the bad colour (Rule 6.0). */
+export async function pressGiveUp(page, ctx, name) {
+  page.on('request', (r) => { if (r.method() === 'POST' && /\/log-session\/?$/.test(new URL(r.url()).pathname)) ctx.state.sent = r.postDataJSON()?.score; });
+  await L(page, 'games.cxGiveUp').click();
+  const pop = await page.waitForFunction((name) => {
+    const el = [...document.querySelectorAll('.feedback-slot > *')].find((e) => e.getBoundingClientRect().height > 0);
+    return el && (el.textContent || '').includes(name) ? { text: el.textContent.replace(/\s+/g, ' ').trim(), color: getComputedStyle(el).color } : false;
+  }, name, { timeout: 5000 }).then((h) => h.jsonValue(), () => null);
+  if (!pop) return ctx.audit.violation('feedback-missing', { selector: '.feedback-slot > *', measured: 'no "It was <name>" popup after Give up', expected: 'Give up states the answer (Rule 6.0)' });
+  const bad = await page.evaluate(() => { const s = document.createElement('span'); s.style.color = 'var(--bad)'; document.body.appendChild(s); const c = getComputedStyle(s).color; s.remove(); return c; });
+  if (pop.text !== `It was ${name}` || pop.color !== bad) ctx.audit.violation('feedback-copy', { selector: '.feedback-slot > *', measured: `"${pop.text}" in ${pop.color} after Give up`, expected: `"It was ${name}" in var(--bad) ${bad}` });
+}
+
+/** The settled points at the end, shown and (after pressGiveUp) sent, for the ends the driver does not count itself (`giveup`,
+ *  `daily-lock`): a problem, or null. */
+export async function scoreProblem(page, ctx, want) {
+  if (ctx.state.sent !== undefined && ctx.state.sent !== want) return `${ctx.state.sent} points were sent, expected ${want}`;
+  const got = await page.evaluate(() => document.querySelector('.playing-wrap .scorepanel-num')?.textContent.replace(/[^\d]/g, '') ?? null);
+  return got === String(want) ? null : `the end shows ${got ?? 'no'} points, expected ${want}`;
+}

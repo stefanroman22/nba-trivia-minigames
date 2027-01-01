@@ -23,7 +23,7 @@
 // name, so a miss can not turn into the secret or a namesake); never repeated.
 import { contextoScore } from '../../../src/utils/gameScoring.ts';
 import { L } from '../lib/pagemap.mjs';
-import { answerFrom, capNames, fiberRound, lookupIds, nextTurn, normAnswer, payloads, pickGuessId, shellIsOver, typeAndConfirm } from './helpers.mjs';
+import { answerFrom, capNames, fiberRound, lookupIds, nextTurn, normAnswer, payloads, pickGuessId, pressGiveUp, scoreProblem, shellIsOver, typeAndConfirm } from './helpers.mjs';
 
 const bucket = (rank) => (rank <= 25 ? 'good' : rank <= 100 ? 'brand' : 'bad');
 /** Ranks the misses aim for (clamped to the pool): one per colour bucket first. */
@@ -38,13 +38,60 @@ const readState = (page) => page.evaluate(() => {
 
 const isQuestion = (b) => b && typeof b === 'object' && !Array.isArray(b) && b.game === 'contexto' && b.secret && Array.isArray(b.ranking);
 
+/** In the page, from before the guess: when its row first stood whole in the list (`ms`; 3px over the edge is whole: on a screen with
+ *  one dot per pixel followRow's last steps round away). `tops`: time, scroll, row top, row height, list height per frame. */
+function watchRow(name) {
+  cancelAnimationFrame(window.__cxSeen?.raf);
+  const w = (window.__cxSeen = { ms: null, tops: [], raf: 0 }), start = performance.now();
+  const look = () => {
+    const list = document.querySelector('.playing-wrap .cx-list'), row = list && [...list.querySelectorAll('.cx-row')].find((r) => r.querySelector('.cx-row-name')?.textContent.trim() === name);
+    if (row) {
+      const a = list.getBoundingClientRect(), b = row.getBoundingClientRect(), t = Math.round(performance.now() - start);
+      if (w.tops.length < 12) w.tops.push([t, Math.round(list.scrollTop), Math.round(b.top - a.top), Math.round(b.height), Math.round(a.height)]);
+      if (b.height >= (parseFloat(getComputedStyle(list).getPropertyValue('--list-row')) || 44) - 1 && b.top >= a.top - 3 && b.bottom <= a.bottom + 3) { w.ms = t; return; }
+    }
+    w.raf = requestAnimationFrame(look);
+  };
+  look();
+}
+
+/**
+ * The guess list after a miss: at most one row taller than before, no taller once it is full (then it scrolls inside), and the new row,
+ * wherever its rank puts it, is whole in the list with its rank in the rank's colour (it stays there 1.5 s, hooks/useGlideList.ts followRow).
+ */
+async function checkList(page, ctx, guess, rank) {
+  if (!ctx.audit) return; // played by a check of something else
+  const st = ctx.state, bad = (measured, expected) => ctx.audit.violation('guess-list', { selector: '.cx-list', measured: `${measured} after guess ${st.guesses}`, expected });
+  const inView = await page.waitForFunction(() => window.__cxSeen.ms !== null, null, { timeout: 1500, polling: 100 }).then(() => true, () => false);
+  if (!inView) bad(`"${guess}" was never whole in the list (${await page.evaluate(() => JSON.stringify(window.__cxSeen))})`, 'the newest guess in sight');
+  await page.waitForTimeout(450); // the row has opened
+  const row = await page.evaluate(([name, token]) => {
+    const r = [...document.querySelectorAll('.playing-wrap .cx-row')].find((e) => e.querySelector('.cx-row-name')?.textContent.trim() === name), num = r?.querySelector('.cx-row-rank');
+    const probe = document.body.appendChild(Object.assign(document.createElement('i'), { style: `color: var(--${token})` })), want = getComputedStyle(probe).color;
+    probe.remove();
+    return { text: num?.textContent.trim() ?? null, colour: num && getComputedStyle(num).color, want };
+  }, [guess, bucket(rank)]);
+  if (row.text !== `#${rank}` || row.colour !== row.want) bad(`"${guess}" stands there with ${row.text} in ${row.colour}`, `#${rank} in var(--${bucket(rank)}) ${row.want}`);
+  const now = await page.evaluate(() => {
+    const list = document.querySelector('.playing-wrap .cx-list'), [a, b] = [...list.querySelectorAll('.cx-row')].map((r) => r.getBoundingClientRect());
+    return { h: list.clientHeight, full: list.scrollHeight > list.clientHeight + 2, step: b ? b.top - a.top : a.height };
+  });
+  const was = st.list;
+  st.list = now;
+  if (was && now.h - was.h > now.step + 1) bad(`the list grew ${now.h - was.h}px`, `one row (${Math.round(now.step)}px) at most`);
+  if (was?.full && now.h !== was.h) bad(`the full list went from ${was.h} to ${now.h}px`, 'a full list keeps its height and scrolls inside');
+  if (st.guesses > 7 && !now.full) bad(`${st.guesses} rows and nothing to scroll`, 'at most 7 rows at once, the rest scrolls inside');
+  if (now.full && !was?.full) await ctx.audit.inView('with a full guess list', [{ selector: '.gf-inputrow input', what: 'the answer field' }, { selector: '.gf-inputrow button', what: 'the submit button' }], { typing: true });
+}
+
 export default {
   id: 'contexto',
   path: '/contexto',
+  growsPerTurn: true, // the guess list opens one row per guess until it is full (accepted deviation from Rule 6.2; checkList: no more than that)
   online: true,
   lives: null,
   partialMisses: 3, // three misses (one per rank colour), then the secret
-  giveUpAfter: 4, // `giveup`: four misses on the board, then Give up
+  giveUpAfter: 9, // `giveup`: more misses than the list shows at once (3 to 7 rows), then Give up
   latencyPlan: (t) => t === 2, // two misses, then the secret (played to the end)
   timerMs: null,
   pointsPerCorrect: null,
@@ -53,24 +100,21 @@ export default {
   freshAccount: true, // every scenario is its own account + fresh device id (once-per-day gate)
   feedback: {
     selector: '.feedback-slot > *',
-    // (turn, record, colours) → problems. `truth` of a miss is `#<rank>`, of the solve `Correct! +<score>`; `meta.bucket` its colour.
-    copy: (t, r, colors) => {
-      const problems = [];
-      if (r.text !== t.truth) problems.push(`"${r.text}" instead of "${t.truth}"`);
-      const want = colors[t.meta.bucket];
-      if (!t.correct && r.color !== want) problems.push(`${r.color} instead of var(--${t.meta.bucket}) ${want}`);
-      return problems;
-    },
+    // `truth` of a miss is `#<rank>`, of the solve `Correct! +<score>`. Both are only heard: a miss shows its rank in its row (checkList).
+    copy: (t, r) => [
+      ...(r.text === t.truth ? [] : [`"${r.text}" instead of "${t.truth}"`]),
+      ...(!t.correct && r.drawn ? [`"${r.text}" is drawn under the field, where the row in the list shows it already`] : []),
+    ],
   },
   scenarios: {
     perfect: true, // the secret on the first guess → 350
-    wrong: 'every miss is only a rank and the game never ends on its own: the only loss path is Give up, driven by `giveup` (four misses, then Give up)',
+    wrong: 'every miss is only a rank and the game never ends on its own: the only loss path is Give up, driven by `giveup` (nine misses, then Give up)',
     partial: true, // three misses (rank colours good / brand / bad), then the secret → 350
     timeout: 'no clock in Contexto',
-    giveup: true, // four misses, then Give up: the secret is revealed (Rule 7.3), 0 points
-    'daily-lock': true, // after a finished play (four misses, Give up): reload → countdown note, no Play, rail item disabled
+    giveup: true, // nine misses, then Give up: the secret is revealed (Rule 7.3), 0 points
+    'daily-lock': true, // after a finished play (nine misses, Give up): reload → countdown note, no Play, rail item disabled
   },
-  labels: { giveup: 'four misses, then give up (the secret is revealed)', partial: 'three misses, then the secret' },
+  labels: { giveup: 'nine misses, then give up (the secret is revealed)', partial: 'three misses, then the secret' },
 
   expectedScore(turns) {
     return turns.some((t) => t.correct) ? contextoScore(turns.length) : 0;
@@ -115,9 +159,11 @@ export default {
       rank = pick[1];
     }
     st.guesses++;
+    await page.evaluate(watchRow, guess);
     await typeAndConfirm(page, guess, { confirm: L(page, 'games.cxSubmit') });
     const next = await nextTurn(page, keyOf, st.key, shellIsOver, { timeout: 20_000 });
     st.key = next.key;
+    if (!next.over) await checkList(page, ctx, guess, rank);
     return correct
       ? { over: next.over, truth: `Correct! +${contextoScore(st.guesses)}`, meta: { bucket: 'good' } }
       : { over: next.over, truth: `#${rank}`, meta: { bucket: bucket(rank) } };
@@ -127,17 +173,9 @@ export default {
 
   /** Give up: the popup names the secret in the bad colour, then the end sequence runs. */
   async giveUp(page, ctx) {
-    await L(page, 'games.cxGiveUp').click();
-    const secret = ctx.state.q.secret.full_name;
-    const pop = await page.waitForFunction((name) => {
-      const el = [...document.querySelectorAll('.feedback-slot > *')].find((e) => e.getBoundingClientRect().height > 0);
-      return el && (el.textContent || '').includes(name) ? { text: el.textContent.replace(/\s+/g, ' ').trim(), color: getComputedStyle(el).color } : false;
-    }, secret, { timeout: 5000 }).then((h) => h.jsonValue(), () => null);
-    if (!pop) ctx.audit.violation('feedback-missing', { selector: '.feedback-slot > *', measured: 'no "It was <name>" popup after Give up', expected: 'Give up states the answer (Rule 6.0)' });
-    else {
-      const bad = await page.evaluate(() => { const s = document.createElement('span'); s.style.color = 'var(--bad)'; document.body.appendChild(s); const c = getComputedStyle(s).color; s.remove(); return c; });
-      if (pop.text !== `It was ${secret}` || pop.color !== bad) ctx.audit.violation('feedback-copy', { selector: '.feedback-slot > *', measured: `"${pop.text}" in ${pop.color} after Give up`, expected: `"It was ${secret}" in var(--bad) ${bad}` });
-    }
+    const top = await page.waitForFunction(() => document.querySelector('.playing-wrap .cx-list').scrollTop < 1, null, { timeout: 3000 }).then(() => true, () => false);
+    if (!top && ctx.audit) ctx.audit.violation('guess-list', { selector: '.cx-list', measured: 'still scrolled down 3 s after the last guess', expected: 'back at its top, the best guesses' });
+    await pressGiveUp(page, ctx, ctx.state.q.secret.full_name);
   },
 
   /** In place: the secret card names the player (visible), the guess list stays (one row per guess), no Play again. */
@@ -145,6 +183,8 @@ export default {
     const problems = [];
     const { secret } = ctx.state.q;
     const won = turns.some((t) => t.correct);
+    const points = await scoreProblem(page, ctx, this.expectedScore(turns));
+    if (points) problems.push(points);
     const end = await page.evaluate(() => {
       const card = document.querySelector('.playing-wrap .cx-reveal');
       const name = card && card.querySelector('.cx-row-name');
