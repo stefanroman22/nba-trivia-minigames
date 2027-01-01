@@ -247,6 +247,10 @@ export interface Game {
   id: string;
   name: string;
   description: string;
+  /** A second line under `description` on the game's own idle screen only. */
+  idleNote?: string;
+  /** The h1 of the game's own page, when it says more than the name (its search phrase); falls back to `name`. */
+  heading?: string;
   /** 120-160 character search description (meta description, llms.txt); falls back to `description`. */
   seoDescription?: string;
   /** Search-result title (page title, Open Graph, Twitter), starting with the game's keyword-map primary phrase; falls back to `name`. The root template appends ` | Swish Quest`. */

@@ -430,6 +430,8 @@ html[data-player] .guest-panel { visibility: hidden; }
      is 2.4em so it shrinks with the font and rows stay aligned. */
   @media (max-width: 340px) { .games-grid3 .gtile h3 { font-size: 13.5px; letter-spacing: -0.005em; } }
   .games-grid3 .gtile p { display: none; }
+  /* No room for two chips side by side: "Daily" goes under the points, clear of the title's slot. */
+  .games-grid3 .gtile-daily { top: 43px; left: auto; right: 12px; padding-block: 2px; }
   /* A played daily tile is disabled, so its CTA drops the arrow: the longest label, "Next Contexto in 23h 59m"
      (132px), then fits one line at 360px: the 129px-wide tile body plus 4px of its side padding. */
   .games-grid3 .gtile-cta--muted { letter-spacing: -0.015em; margin-right: -4px; font-size: 11px; }

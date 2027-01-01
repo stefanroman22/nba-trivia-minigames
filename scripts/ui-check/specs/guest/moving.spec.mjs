@@ -90,7 +90,7 @@ test('[G-MOVE-02] @sizes Back and Forward return to where you were on the page',
   const spots = { '/': await y(page) };
   await tileFor(page, g).click();
   await expect(page).toHaveURL(new RegExp(`${g.path}$`));
-  await expect(L(page, 'guest.gameTitle')).toHaveText(g.name);
+  await expect(L(page, 'guest.gameTitle')).toHaveText(g.heading);
   await page.waitForTimeout(900);
   await show(page, footerLink(page, '/privacy'));
   spots[g.path] = await y(page);

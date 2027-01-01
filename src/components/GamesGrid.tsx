@@ -81,6 +81,7 @@ export default function GamesGrid({ title, subtitle, id, page = false }: GamesGr
                 backgroundImage={game.backgroundImage}
                 tag={game.tag}
                 maxPoints={game.maxPoints}
+                daily={isDailyLockGame(game.id)}
                 cta={game.id === "coming-soon" ? "Coming soon" : playedLabel ?? "Play now"}
                 dimmed={dailyPlayed}
                 ctaTone={dailyPlayed ? "muted" : "default"}

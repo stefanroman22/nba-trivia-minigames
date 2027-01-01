@@ -35,7 +35,7 @@ test('[G-PERF-01] @perf @live cold load performance of / and a game, and route-c
   // page, so the budget (1000ms in prod) is not eaten by CDP round trips. The dev server compiles routes
   // on demand, so in dev the check only records.
   const budget = IS_PROD() ? 1000 : 8000;
-  const onGame = (g) => `location.pathname === '${g.path}' && !!document.querySelector('section.stage-col .idle') && document.querySelector('section.stage-col h1')?.textContent === ${JSON.stringify(g.name)} && +getComputedStyle(document.querySelector('#root > div')).opacity > 0.05`;
+  const onGame = (g) => `location.pathname === '${g.path}' && !!document.querySelector('section.stage-col .idle') && document.querySelector('section.stage-col h1')?.textContent === ${JSON.stringify(g.heading)} && +getComputedStyle(document.querySelector('#root > div')).opacity > 0.05`;
 
   await audit.goto('/', { waitFor: '#games-grid .gtile' });
   const tile = tileFor(page, first);

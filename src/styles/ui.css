@@ -182,10 +182,12 @@
 .gtile-name { font-size: clamp(16px, 7.6cqi, 18px); color: #fff; }
 .gtile-desc { font-size: 12.5px; line-height: 1.4; min-height: 2.8em; color: rgba(255,255,255,.78); }
 /* Max-points chip, top right: the idle screen's "up to N pts" chip, on a dark backing (see-through only with blur, UI-26) so it reads over any photo. */
-.gtile-pts { position: absolute; top: 12px; right: 12px; z-index: 3; color: #fff; border-color: rgba(255,255,255,.22); background: rgba(16,16,16,.86); }
+.gtile-pts, .gtile-daily { position: absolute; top: 12px; z-index: 3; color: #fff; border-color: rgba(255,255,255,.22); background: rgba(16,16,16,.86); }
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .gtile-pts { background: rgba(16,16,16,.62); backdrop-filter: blur(6px); }
+  .gtile-pts, .gtile-daily { background: rgba(16,16,16,.62); backdrop-filter: blur(6px); }
 }
+.gtile-pts { right: 12px; }
+.gtile-daily { left: 12px; }
 .gtile-pts-num { color: var(--brand2); font-weight: 700; margin-left: 2px; }
 .gtile-cta { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.5px; color: var(--brand2); transition: gap 0.25s ease, color 0.2s var(--ease-out); }
 /* One line in every state, at a fixed line box (12px x the inherited 1.5), so

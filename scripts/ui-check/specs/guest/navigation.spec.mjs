@@ -318,7 +318,7 @@ test('[G-NAV-02] @live footer links (Games, Terms, Privacy, Contact) work', asyn
     await link.scrollIntoViewIfNeeded();
     await link.click();
     await expect(page).toHaveURL(new RegExp(`${opened.path}$`));
-    await expect(L(page, 'guest.gameTitle')).toHaveText(opened.name);
+    await expect(L(page, 'guest.gameTitle')).toHaveText(opened.heading);
   });
   await test.step('Terms', async () => {
     await audit.goto('/', { waitFor: '#games-grid .gtile' });
@@ -372,7 +372,7 @@ test('[G-NAV-03] game rail (desktop) or chips (mobile) switch games with the pag
         return;
       }
       const frames = await recordFrames(page, '#root > div', async () => { await target.click(); await expect(page).toHaveURL(new RegExp(`${g.path}$`)); }, { tail: 900 });
-      await expect(L(page, 'guest.gameTitle')).toHaveText(g.name);
+      await expect(L(page, 'guest.gameTitle')).toHaveText(g.heading);
       const ops = frames.filter((f) => f.present).map((f) => f.o);
       if (Math.min(...ops) > 0.9) fadeProblems.push({ rule: 'no-fade', g, measured: `opacity never below ${Math.min(...ops).toFixed(2)} during the switch` });
       if (ops[ops.length - 1] < 0.99) fadeProblems.push({ rule: 'fade-stuck', g, measured: `opacity ${ops[ops.length - 1].toFixed(2)} 0.9s after the URL changed` });
@@ -434,7 +434,7 @@ test('[G-NAV-04] landing grid: search filters instantly, clearing restores, ever
       await expect(tile).toHaveAttribute('href', g.path);
       await tile.click();
       await expect(page).toHaveURL(new RegExp(`${g.path}$`));
-      await expect(L(page, 'guest.gameTitle')).toHaveText(g.name);
+      await expect(L(page, 'guest.gameTitle')).toHaveText(g.heading ?? g.name);
       await page.goBack();
       await expect(tiles.first()).toBeVisible();
     });
