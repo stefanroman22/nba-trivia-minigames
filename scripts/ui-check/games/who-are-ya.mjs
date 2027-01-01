@@ -20,7 +20,7 @@
 import { whoAreYaScore } from '../../../src/utils/gameScoring.ts';
 import { isRunnerNetworkFailure } from '../lib/fixtures.mjs';
 import { L } from '../lib/pagemap.mjs';
-import { answerFrom, capNames, capQuestions, fiberRound, lookupIds, nextTurn, normAnswer, pickGuessId, shellIsOver, typeAndConfirm } from './helpers.mjs';
+import { answerFrom, capNames, capQuestions, fiberRound, lookupIds, nextTurn, normAnswer, pickGuessId, pressGiveUp, scoreProblem, shellIsOver, typeAndConfirm } from './helpers.mjs';
 
 const MAX_GUESSES = 8;
 const NBA_HEADSHOT = /^\/headshots\/nba\/latest\/\d+x\d+\/(\d+)\.png$/;
@@ -84,6 +84,7 @@ export default {
   online: true,
   lives: MAX_GUESSES, // 8 guesses: partial = 7 would end the game on the 8th, so partialMisses says how many to spend
   partialMisses: 2,
+  giveUpAfter: 2, // `giveup`: two misses on the board, then Give up
   latencyPlan: (t) => t === 2, // two misses, then the right player
   timerMs: null,
   pointsPerCorrect: null, // varies: the answer result carries `points`
@@ -92,7 +93,7 @@ export default {
     wrong: true, // eight misses → the mystery is revealed, 0 points
     partial: true, // two misses, then the right player
     timeout: 'no clock in Who Are Ya',
-    giveup: 'Who Are Ya has no give-up control (only Close game, which abandons without an end state)',
+    giveup: true, // two misses, then Give up: the mystery is revealed, 0 points
     'daily-lock': 'not a daily game (any number of plays per day)',
   },
 
@@ -148,12 +149,19 @@ export default {
 
   isOver: shellIsOver,
 
+  /** Give up: the same end as running out of guesses, with the name in the message. */
+  async giveUp(page, ctx) {
+    await pressGiveUp(page, ctx, ctx.state.mystery.full_name);
+  },
+
   /** In place: the reveal card names the mystery, the photo is sharp (or the silhouette, when the mystery has no free
    *  photo or the runner's network blocked its headshot), one feedback row per guess (the right one marked). */
   async endReveal(page, ctx, turns) {
     const problems = [];
     const m = ctx.state.mystery;
     const won = turns.some((t) => t.correct);
+    const points = await scoreProblem(page, this.expectedScore(turns));
+    if (points) problems.push(points);
     const card = await page.evaluate(() => {
       const e = document.querySelector('.playing-wrap .waya-reveal');
       const img = document.querySelector('.playing-wrap .waya-photo');

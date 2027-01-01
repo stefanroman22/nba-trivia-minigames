@@ -23,7 +23,7 @@
 // name, so a miss can not turn into the secret or a namesake); never repeated.
 import { contextoScore } from '../../../src/utils/gameScoring.ts';
 import { L } from '../lib/pagemap.mjs';
-import { answerFrom, capNames, fiberRound, lookupIds, nextTurn, normAnswer, payloads, pickGuessId, shellIsOver, typeAndConfirm } from './helpers.mjs';
+import { answerFrom, capNames, fiberRound, lookupIds, nextTurn, normAnswer, payloads, pickGuessId, pressGiveUp, scoreProblem, shellIsOver, typeAndConfirm } from './helpers.mjs';
 
 const bucket = (rank) => (rank <= 25 ? 'good' : rank <= 100 ? 'brand' : 'bad');
 /** Ranks the misses aim for (clamped to the pool): one per colour bucket first. */
@@ -41,6 +41,7 @@ const isQuestion = (b) => b && typeof b === 'object' && !Array.isArray(b) && b.g
 export default {
   id: 'contexto',
   path: '/contexto',
+  growsPerTurn: true, // the guess list opens one row per guess until it is full (accepted deviation from Rule 6.2)
   online: true,
   lives: null,
   partialMisses: 3, // three misses (one per rank colour), then the secret
@@ -127,17 +128,7 @@ export default {
 
   /** Give up: the popup names the secret in the bad colour, then the end sequence runs. */
   async giveUp(page, ctx) {
-    await L(page, 'games.cxGiveUp').click();
-    const secret = ctx.state.q.secret.full_name;
-    const pop = await page.waitForFunction((name) => {
-      const el = [...document.querySelectorAll('.feedback-slot > *')].find((e) => e.getBoundingClientRect().height > 0);
-      return el && (el.textContent || '').includes(name) ? { text: el.textContent.replace(/\s+/g, ' ').trim(), color: getComputedStyle(el).color } : false;
-    }, secret, { timeout: 5000 }).then((h) => h.jsonValue(), () => null);
-    if (!pop) ctx.audit.violation('feedback-missing', { selector: '.feedback-slot > *', measured: 'no "It was <name>" popup after Give up', expected: 'Give up states the answer (Rule 6.0)' });
-    else {
-      const bad = await page.evaluate(() => { const s = document.createElement('span'); s.style.color = 'var(--bad)'; document.body.appendChild(s); const c = getComputedStyle(s).color; s.remove(); return c; });
-      if (pop.text !== `It was ${secret}` || pop.color !== bad) ctx.audit.violation('feedback-copy', { selector: '.feedback-slot > *', measured: `"${pop.text}" in ${pop.color} after Give up`, expected: `"It was ${secret}" in var(--bad) ${bad}` });
-    }
+    await pressGiveUp(page, ctx, ctx.state.q.secret.full_name);
   },
 
   /** In place: the secret card names the player (visible), the guess list stays (one row per guess), no Play again. */
@@ -145,6 +136,8 @@ export default {
     const problems = [];
     const { secret } = ctx.state.q;
     const won = turns.some((t) => t.correct);
+    const points = await scoreProblem(page, this.expectedScore(turns));
+    if (points) problems.push(points);
     const end = await page.evaluate(() => {
       const card = document.querySelector('.playing-wrap .cx-reveal');
       const name = card && card.querySelector('.cx-row-name');

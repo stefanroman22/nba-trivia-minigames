@@ -73,15 +73,24 @@ function watchPhoto() {
   };
   tick();
 }
-/** In-page, per frame: a message drawn while Career Path's answer is on the board (from 0.3 s on: the one before may still fade). */
+/** In-page, per frame: a message drawn while Career Path's answer is on the board (from 0.3 s on: the one before may still fade). One
+ *  second in, "See full career" is pressed: the whole career then stays up long enough to read (`read`, ms; `up` of `cards` turned over). */
 function watchLastMiss() {
-  const w = (window.__mpLastMiss = { answer: null, said: null });
+  const w = (window.__mpLastMiss = { answer: null, said: null, pressed: null, read: 0, up: 0, cards: 0 });
   const tick = () => {
     const play = document.querySelector('.stage-inner .om-stage--play');
     if (play?.querySelector('.cp-reveal-name')) {
       w.answer ??= performance.now();
       const line = play.querySelector('.gf-feedback');
       if (line && performance.now() - w.answer > 300 && +getComputedStyle(line).opacity > 0.1) w.said = line.textContent.trim();
+      const toggle = play.querySelector('.cp-toggle');
+      if (w.pressed === null && toggle && performance.now() - w.answer > 1000) { w.pressed = performance.now(); toggle.click(); }
+      const rail = play.querySelector('.cp-rail.is-active');
+      if (rail && w.pressed !== null && getComputedStyle(play).opacity === '1') {
+        w.read = Math.round(performance.now() - w.pressed);
+        w.cards = rail.querySelectorAll('.cp-card').length;
+        w.up = Math.max(w.up, rail.querySelectorAll('.cp-flip.is-flipped').length);
+      }
     }
     requestAnimationFrame(tick);
   };
@@ -143,6 +152,7 @@ for (const g of ONLINE) {
           const last = await joiner.page.evaluate(() => window.__mpLastMiss);
           expect(last.answer, 'the answer came on the board after the last miss').not.toBeNull();
           if (last.said) joiner.audit.violation('feedback-drawn', { selector: '.gf-feedback', measured: `"${last.said}" under the name of the answer`, expected: 'nothing: after the last miss the message is only spoken (Rule 6.4)' });
+          if (last.read < 3500 || !last.cards || last.up !== last.cards) joiner.audit.violation('career-read', { selector: '.cp-toggle', measured: last.pressed === null ? 'no toggle on the finished board' : `${last.up} of ${last.cards} cards turned over, up for ${last.read} ms after the press`, expected: '"See full career" turns every card over and keeps the board about 4 s' });
         }
         want = { host: { outcome: 'win', score: h.expected }, joiner: { outcome: 'loss', score: j.expected } };
       }

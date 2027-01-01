@@ -49,19 +49,45 @@ async function sameGameHere(pair) {
   return game;
 }
 
-/** What is played is news to these players: they come alone, under the title "Play online"; about 1.3 s later names roll by, and 1.4 s
- *  after that the game stands there, with its level, its full bar and its name in the title only then (MP-21). */
-function playersFirst(p, intro, name) {
+/** In-page, per frame: what stands around a random game's box before its name has landed, and its bar from then on. */
+function watchBox() {
+  const w = (window.__mpBox = { built: false, level: false, bar: null, ran: null });
+  const ratio = (g) => { const b = g.querySelector('.sb-bar')?.getBoundingClientRect(); return b && b.width > 20 ? g.querySelector('.sb-bar i').getBoundingClientRect().width / b.width : null; };
+  const tick = () => {
+    if (window.__mpBox !== w) return;
+    const g = [...document.querySelectorAll('.stage-inner .om-intro-game')].pop();
+    if (g && getComputedStyle(g).visibility !== 'hidden') {
+      const r = ratio(g), level = g.querySelector('.sb-next-lvl');
+      if (g.querySelector('.reel:not(.is-landed)')) {
+        w.built ||= !!g.querySelector('.reel.is-build');
+        w.level ||= !!level && getComputedStyle(level).visibility !== 'hidden' && +getComputedStyle(level).opacity > 0.05;
+        if (r !== null) w.bar = Math.min(w.bar ?? 1, r);
+      } else if (r !== null) w.ran = Math.min(w.ran ?? 1, r);
+    }
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
+const watchMatch = async (p) => { await startStateLog(p.page); await p.page.evaluate(watchBox); };
+
+/** What is played is news to these players: they come alone, under the title "Play online"; about 1.1 s later its box and its bar build
+ *  themselves, names roll by, and only once the game stands there come its level and its name in the title, and does the bar start to
+ *  run (MP-21). */
+async function playersFirst(p, intro, name) {
   expect(intro, `${p.label}: "Match found" was seen`).toBeTruthy();
   expect(intro.gameAt, `${p.label}: the game came into view`).not.toBeNull();
   const after = intro.gameAt - intro.t;
   expect(after, `${p.label}: the players alone first`).toBeGreaterThan(100); // shown at once it is 0; a busy machine sees the players late
-  expect(after, `${p.label}: the game about 1.3 s later`).toBeLessThan(2300);
+  expect(after, `${p.label}: the game about 1.1 s later`).toBeLessThan(2300);
   expect(itRolled(intro.spots), `${p.label}: names roll by (${intro.spots})`).toBe(true);
   expect(intro.seen, `${p.label}: the last one stands still in the window`).toBe(name);
-  expect(intro.early, `${p.label}: no level and no bar before it has landed`).toBe(false);
-  expect(intro.landedAt - intro.gameAt, `${p.label}: it lands about 1.4 s after that`).toBeGreaterThan(400);
-  expect(intro.landedAt - intro.gameAt, `${p.label}: it lands about 1.4 s after that`).toBeLessThan(2600);
+  const box = await p.page.evaluate(() => window.__mpBox);
+  expect(box.built, `${p.label}: its box builds itself first`).toBe(true);
+  expect(box.level, `${p.label}: no level before it has landed`).toBe(false);
+  expect(box.bar, `${p.label}: the bar is there, and full, before it has landed`).toBeGreaterThan(0.98);
+  expect(box.ran, `${p.label}: then it runs out`).toBeLessThan(0.5);
+  expect(intro.landedAt - intro.gameAt, `${p.label}: it lands about 1.6 s after that`).toBeGreaterThan(400);
+  expect(intro.landedAt - intro.gameAt, `${p.label}: it lands about 1.6 s after that`).toBeLessThan(2600);
   expect(intro.game, `${p.label}: on the game that is played`).toBe(name);
   if (intro.namedAt !== null) expect(intro.namedAt - intro.landedAt, `${p.label}: the page's title does not give it away earlier`).toBeGreaterThan(-150);
   expect(intro.bar, `${p.label}: its bar starts full`).toBeGreaterThan(0.75);
@@ -199,7 +225,7 @@ test.describe('pair A', () => {
     const pair = await openPair(mp, ONLINE);
     const { host, joiner } = pair;
     await both(pair, (p) => expect(L(p.page, 'multiplayer.onlineSwitch').filter({ hasText: 'Random' })).toHaveAttribute('aria-checked', 'true'));
-    await both(pair, (p) => startStateLog(p.page));
+    await both(pair, (p) => watchMatch(p));
     await L(host.page, 'multiplayer.onlinePlay').click();
     await waitState(host, 'searching');
     await expect(title(host), 'nothing to name yet').toHaveText('Play online');
@@ -213,7 +239,7 @@ test.describe('pair A', () => {
     await expect(again).toBeVisible();
     await layoutBoth(pair);
     await shotBoth(pair, 'results');
-    await both(pair, (p) => startStateLog(p.page));
+    await both(pair, (p) => watchMatch(p));
     await again.click();
     await L(joiner.page, 'multiplayer.accept').click({ timeout: 10_000 });
     await both(pair, (p) => waitState(p, ['intro', 'playing'], 15_000));
@@ -289,7 +315,7 @@ test.describe('pair A', () => {
     const send = host.page.locator('.modal-panel button', { hasText: 'Ask your opponent' });
     await host.page.waitForTimeout(400);
     await host.audit.layout({ scope: '.modal-panel' });
-    await both(pair, (p) => startStateLog(p.page));
+    await both(pair, (p) => watchMatch(p));
     await send.click();
     await L(joiner.page, 'multiplayer.accept').click({ timeout: 10_000 });
 
@@ -307,7 +333,7 @@ test.describe('pair A', () => {
           expect(intro?.eyebrow, `${p.label}: a series`).toBe('Series, 3 games');
           expect(intro?.label, `${p.label}: which game of it this is`).toBe('Game 1 of 3');
           expect([announced, game.name], `${p.label}: the game`).toContain(intro.game); // two names only when it was replaced
-          playersFirst(p, intro, intro.game);
+          await playersFirst(p, intro, intro.game);
         } else {
           // The standings named this game and lead straight into it: no players' cards in between (MP-21).
           expect(intro, `${p.label}: no intro before game ${n}`).toBeNull();
@@ -444,7 +470,7 @@ test.describe('pair A', () => {
       await expect(L(p.page, 'multiplayer.onlineLevel').filter({ hasText: 'Easy' })).toHaveAttribute('aria-checked', 'true');
       expect((await L(p.page, 'multiplayer.onlinePlay').innerText()).trim()).toBe('Play series');
       await p.page.waitForTimeout(600);
-      await startStateLog(p.page);
+      await watchMatch(p);
     });
     await layoutBoth(pair);
     await shotBoth(pair, 'series-choice');
@@ -453,7 +479,7 @@ test.describe('pair A', () => {
     await both(pair, async (p) => {
       const intro = await readIntro(p.page);
       expect([intro?.eyebrow, intro?.label, intro?.game], p.label).toEqual(['Series, 3 games', 'Game 1 of 3', game.name]);
-      playersFirst(p, intro, game.name);
+      await playersFirst(p, intro, game.name);
       expect(intro.level, `${p.label}: on the level that was asked for (${game.name})`).toBe(WITH_LEVELS.includes(game.id) ? 'Easy' : null);
     });
 
