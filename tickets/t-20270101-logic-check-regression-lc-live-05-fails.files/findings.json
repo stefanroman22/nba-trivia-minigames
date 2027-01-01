@@ -1,0 +1,72 @@
+{
+  "checker": "logic",
+  "runId": "20270101-0940-logic",
+  "mode": "prod",
+  "ref": ".",
+  "head": "3ad8d604f2214e5727f68c46b5fe324927b6dd35",
+  "source": "logic-check fp:3850f44ffe0b ids:UIC-20270101-0940-logic-001 run:20270101-0940-logic",
+  "generatedAt": "2027-01-01T09:41:00.496Z",
+  "findings": [
+    {
+      "checker": "logic",
+      "rule": "lc-live",
+      "title": "LC-LIVE-05 fails on the live site: google src/components/LogInSignUp.tsx GoogleOAuthProvider clientId on /: no client id found",
+      "severity": "major",
+      "category": "live",
+      "owner": "ci",
+      "suite": "live",
+      "persona": "guest",
+      "where": {
+        "route": "/",
+        "viewports": [
+          "api"
+        ],
+        "selector": "LC-LIVE-05",
+        "env": [
+          "live"
+        ]
+      },
+      "current": "google src/components/LogInSignUp.tsx GoogleOAuthProvider clientId on /: no client id found",
+      "expected": "a <digits>-<id>.apps.googleusercontent.com client id",
+      "evidence": {
+        "checkId": "LC-LIVE-05",
+        "metrics": [],
+        "shots": []
+      },
+      "files": [
+        {
+          "path": "src/components/LogInSignUp.tsx",
+          "why": "GoogleOAuthProvider clientId"
+        },
+        {
+          "path": "scripts/logic-check/specs/live/live.spec.mjs",
+          "why": "the probe (LC-LIVE-05); the cause is the live deploy, its config or its data"
+        }
+      ],
+      "fix": {
+        "change": [
+          "Find why the live site fails LC-LIVE-05 (deploy, config or published data), fix it on main, and confirm with `node scripts/logic-check/run.mjs --suite live --only LC-LIVE-05` after the deploy."
+        ]
+      },
+      "acceptance": {
+        "criteria": [
+          "LC-LIVE-05 passes on the live site (confirmed by the live cron after promotion)"
+        ],
+        "checks": [
+          {
+            "lc": "LC-LIVE-05",
+            "projects": [
+              "live"
+            ]
+          }
+        ]
+      },
+      "fingerprint": "lc-live|/|LC-LIVE-05",
+      "id": "UIC-20270101-0940-logic-001",
+      "status": "open",
+      "validatedAt": "2027-01-01T09:40:59.734Z",
+      "validatedHash": "e7e4c6a62d7b",
+      "validatedMode": "prod"
+    }
+  ]
+}

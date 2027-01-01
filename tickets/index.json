@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2027-01-01T09:40:22.942Z",
+  "updatedAt": "2027-01-01T09:41:00.996Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1348,6 +1348,25 @@
       "model": "",
       "createdAt": "2026-12-29T11:42:56.521Z",
       "updatedAt": "2026-12-29T11:42:56.521Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20270101-logic-check-regression-lc-live-05-fails",
+      "title": "[logic-check] Regression: LC-LIVE-05 fails on the live site: google src/components/LogInSignUp.tsx GoogleOAuthProvider clientId on /: no client id found",
+      "status": "To Do",
+      "priority": "P1",
+      "category": "CI/CD",
+      "difficulty": "standard",
+      "target": "main",
+      "source": "logic-check fp:3850f44ffe0b ids:UIC-20270101-0940-logic-001 run:20270101-0940-logic",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2027-01-01T09:41:00.996Z",
+      "updatedAt": "2027-01-01T09:41:00.996Z",
       "doneAt": ""
     },
     {
