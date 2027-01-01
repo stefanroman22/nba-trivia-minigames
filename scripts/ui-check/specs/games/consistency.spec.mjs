@@ -8,11 +8,16 @@ import { newCtx, playTurns, realUserAgent, startGame, waitOver } from '../../lib
 import { capture } from '../../lib/capture.mjs';
 import { fiberReader } from '../../lib/fiber.mjs';
 import { contextOptions } from '../../lib/viewports.mjs';
-import { missingParts, oddOnes, partsInPage, pointsIn } from '../../lib/consistency.mjs';
+import { missingParts, oddOnes, partsInPage, pointsIn, WITHOUT_PART } from '../../lib/consistency.mjs';
 
 // Logged out, a browser context per game: a guest's daily Wordle and Contexto are keyed by a fresh device id.
 test.use({ persona: 'guest', userAgent: realUserAgent });
 const WIDTHS = ['phone-390', 'desktop-1366'];
+
+/** Games whose wrong answer has no message on screen (Rule 6.0's deviations): LeContexto's rank stands in the list, its words are only
+ *  heard, so they have no look to compare. games/contexto.mjs fails when they are drawn after all. */
+const HEARD = new Set(['contexto']);
+const dropMessage = (parts) => { for (const k of Object.keys(parts)) if (k.startsWith('wrong: message')) delete parts[k]; };
 
 test.describe(() => {
   test.skip(({ vpId }) => !WIDTHS.includes(vpId), 'one phone and one computer size: the parts scale the same way in between');
@@ -40,7 +45,7 @@ test.describe(() => {
           await measure('playing');
           const ctx = newCtx({ cap, fiber, vp, audit: null }, 'partial');
           const misses = adapter.partialMisses ?? (adapter.lives ? Math.max(1, adapter.lives - 1) : 1);
-          const { turns } = await playTurns(page, adapter, ctx, { plan: (t) => t >= misses, onFirstFeedback: async (right) => { if (!right) { await page.waitForTimeout(250); await measure('wrong'); } } });
+          const { turns } = await playTurns(page, adapter, ctx, { plan: (t) => t >= misses, onFirstFeedback: async (right) => { if (!right) { await page.waitForTimeout(250); await measure('wrong'); if (HEARD.has(g.id)) dropMessage(parts); } } });
           const right = turns.filter((t) => t.correct).map((t) => pointsIn(t.feedback && t.feedback.text)).find(Boolean);
           const colour = turns.filter((t) => t.correct && t.feedback && /\+\d/.test(t.feedback.text || '')).map((t) => t.feedback.color).find(Boolean);
           if (colour) parts['right answer: message colour'] = colour;
@@ -57,7 +62,8 @@ test.describe(() => {
       }
     };
     await Promise.all([work(), work(), work()]);
-    for (const m of missingParts(rows.filter((r) => !failed.has(r.id)))) audit.violation('inconsistent', { selector: m.part, measured: `${m.games.join(', ')}: not there`, expected: 'every game has it (EVERY_GAME, lib/consistency.mjs)' });
+    const without = [...WITHOUT_PART, ...[...HEARD].map((game) => ({ game, part: 'wrong: message text size' }))];
+    for (const m of missingParts(rows.filter((r) => !failed.has(r.id)), { without })) audit.violation('inconsistent', { selector: m.part, measured: `${m.games.join(', ')}: not there`, expected: 'every game has it (EVERY_GAME, lib/consistency.mjs)' });
     for (const o of oddOnes(rows)) {
       audit.violation('inconsistent', { selector: o.part, measured: `${o.games.join(', ')}: ${JSON.stringify(o.value)}`, expected: `${JSON.stringify(o.standard)}, as in ${o.share}` });
     }
