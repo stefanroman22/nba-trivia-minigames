@@ -81,7 +81,7 @@ async function checkList(page, ctx, guess, rank) {
   if (was && now.h - was.h > now.step + 1) bad(`the list grew ${now.h - was.h}px`, `one row (${Math.round(now.step)}px) at most`);
   if (was?.full && now.h !== was.h) bad(`the full list went from ${was.h} to ${now.h}px`, 'a full list keeps its height and scrolls inside');
   if (st.guesses > 7 && !now.full) bad(`${st.guesses} rows and nothing to scroll`, 'at most 7 rows at once, the rest scrolls inside');
-  if (now.full && !was?.full) await ctx.audit.inView('with a full guess list', [{ selector: '.playing-wrap .gf-inputrow input', what: 'the answer field' }, { selector: '.playing-wrap .gf-inputrow button', what: 'the submit button' }], { typing: true });
+  if (now.full && !was?.full) await ctx.audit.inView('with a full guess list', [{ selector: '.gf-inputrow input', what: 'the answer field' }, { selector: '.gf-inputrow button', what: 'the submit button' }], { typing: true });
 }
 
 export default {

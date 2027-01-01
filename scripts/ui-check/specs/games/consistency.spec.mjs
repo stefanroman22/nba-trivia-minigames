@@ -31,7 +31,7 @@ const titleRow = (wide) => {
   text.selectNodeContents(document.querySelector('.stage-title h1'));
   const after = pill.left - text.getBoundingClientRect().right; // a name longer than half the row pushes it along
   if (Math.abs(off) > (wide ? 2 : 24) && !(wide && off > 0 && after <= 10)) bad.push(`the pill stands ${off}px from the middle`);
-  if (pill.left < name.left + 8 || pill.right > info.left) bad.push('the pill lies on the name or the button');
+  if (after < 0 || pill.right > info.left) bad.push('the pill lies on the name or the button');
   if (document.querySelector('.stage-title .chip .dot')) bad.push('the pill has a dot');
   return bad;
 };
