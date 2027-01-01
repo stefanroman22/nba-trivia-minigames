@@ -8,6 +8,7 @@ import { newCtx, playTurns, realUserAgent, startGame, waitOver } from '../../lib
 import { capture } from '../../lib/capture.mjs';
 import { fiberReader } from '../../lib/fiber.mjs';
 import { contextOptions } from '../../lib/viewports.mjs';
+import { titleRow } from '../../games/helpers.mjs';
 import { missingParts, oddOnes, partsInPage, pointsIn, WITHOUT_PART } from '../../lib/consistency.mjs';
 
 // Logged out, a browser context per game: a guest's daily Wordle and Contexto are keyed by a fresh device id.
@@ -18,23 +19,6 @@ const WIDTHS = ['phone-390', 'desktop-1366'];
  *  heard, so they have no look to compare. games/contexto.mjs fails when they are drawn after all. */
 const HEARD = new Set(['contexto']);
 const dropMessage = (parts) => { for (const k of Object.keys(parts)) if (k.startsWith('wrong: message')) delete parts[k]; };
-
-/** The row over the stage: the name left, the pill in the middle without a dot, How to play at the right edge. → what is wrong */
-const titleRow = (wide) => {
-  const row = document.querySelector('.stage-title').getBoundingClientRect(), at = (q) => document.querySelector(`.stage-title ${q}`)?.getBoundingClientRect();
-  const name = at('h1'), pill = at('.chip'), info = at('.info-btn'), bad = [];
-  if (!name || !pill || !info) return ['the name, the pill or the How to play button is missing'];
-  if (Math.abs(name.left - row.left) > 1) bad.push(`the name starts ${Math.round(name.left - row.left)}px from the left`);
-  if (Math.abs(row.right - info.right) > 1) bad.push(`How to play stands ${Math.round(row.right - info.right)}px from the right edge`);
-  const off = Math.round((pill.left + pill.right - row.left - row.right) / 2);
-  const text = document.createRange();
-  text.selectNodeContents(document.querySelector('.stage-title h1'));
-  const after = pill.left - text.getBoundingClientRect().right; // a name longer than half the row pushes it along
-  if (Math.abs(off) > (wide ? 2 : 24) && !(wide && off > 0 && after <= 10)) bad.push(`the pill stands ${off}px from the middle`);
-  if (after < 0 || pill.right > info.left) bad.push('the pill lies on the name or the button');
-  if (document.querySelector('.stage-title .chip .dot')) bad.push('the pill has a dot');
-  return bad;
-};
 
 test.describe(() => {
   test.skip(({ vpId }) => !WIDTHS.includes(vpId), 'one phone and one computer size: the parts scale the same way in between');
@@ -51,17 +35,21 @@ test.describe(() => {
         page.on('response', (r) => { if (r.status() === 429) limited = `HTTP 429 on ${new URL(r.url()).pathname}: too many plays from here in one hour; `; });
         const adapter = adapterFor(g.id), parts = {};
         const measure = async (state) => Object.assign(parts, await page.evaluate(partsInPage, state));
+        const titled = async (state) => {
+          const title = await page.evaluate(titleRow, { series: false, wide: vp.id === 'desktop-1366' });
+          if (title.length) audit.violation('title-row', { selector: '.stage-title', measured: `${g.id}, ${state}: ${title.join(', ')}`, expected: 'name left, How to play right, no pill between them outside a series' });
+        };
         try {
           await page.goto(g.path, { waitUntil: 'domcontentloaded' });
           await page.waitForSelector('.stage-col .idle', { timeout: 20_000 });
           await page.evaluate(() => document.fonts.ready);
           await page.waitForFunction(() => /\S/.test((document.querySelector('.stage-col .idle button.btn-primary') || {}).innerText || ''), null, { timeout: 8000 }).catch(() => {}); // a daily game first asks whether today's is played
           await measure('idle');
-          const title = await page.evaluate(titleRow, vp.id === 'desktop-1366');
-          if (title.length) audit.violation('title-row', { selector: '.stage-title', measured: `${g.id}: ${title.join(', ')}`, expected: 'name left, pill in the middle (at most 24px off on a phone, right after a name longer than half the row on a computer), How to play right' });
+          await titled('idle');
           await startGame(page);
           if (adapter.ready) await adapter.ready(page);
           await measure('playing');
+          await titled('playing');
           const ctx = newCtx({ cap, fiber, vp, audit: null }, 'partial');
           const misses = adapter.partialMisses ?? (adapter.lives ? Math.max(1, adapter.lives - 1) : 1);
           const { turns } = await playTurns(page, adapter, ctx, { plan: (t) => t >= misses, onFirstFeedback: async (right) => { if (!right) { await page.waitForTimeout(250); await measure('wrong'); if (HEARD.has(g.id)) dropMessage(parts); } } });

@@ -5,6 +5,7 @@ import { CORE } from '../../lib/viewports.mjs';
 import { L } from '../../lib/pagemap.mjs';
 import { playableGames } from '../../lib/guest.mjs';
 import { adapterFor } from '../../games/index.mjs';
+import { titleRow } from '../../games/helpers.mjs';
 import { GAMES_LOCAL_LOAD, newCtx, planFor, playTurns, realUserAgent, startGame, waitOver } from '../../lib/game-driver.mjs';
 
 test.use({ userAgent: realUserAgent });
@@ -51,6 +52,7 @@ test('[GM-SERIES-01] a series played alone: three different games, the points ad
       await page.locator('.playing-wrap').waitFor({ timeout: 30_000 });
       await expect(page.locator('.scorepanel-actions')).toHaveCount(0); // the game before is gone
       await page.waitForTimeout(1200);
+      expect(await page.evaluate(titleRow, { series: true, wide: vp.width >= 700 }), 'the row over the stage: name, GAME n OF 3 in the middle, How to play').toEqual([]);
       const name = (await page.locator('.stage-title h1').innerText()).trim();
       const game = playableGames().find((g) => g.name.toLowerCase() === name.toLowerCase());
       expect(game, `"${name}" is a game of the catalogue`).toBeTruthy();

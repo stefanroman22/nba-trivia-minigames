@@ -355,3 +355,27 @@ export async function scoreProblem(page, ctx, want) {
   const got = await page.evaluate(() => document.querySelector('.playing-wrap .scorepanel-num')?.textContent.replace(/[^\d]/g, '') ?? null);
   return got === String(want) ? null : `the end shows ${got ?? 'no'} points, expected ${want}`;
 }
+
+/**
+ * In the page: the row over the stage, its name left and How to play at the right edge. `series`: between them GAME 1 OF 3, in the
+ * middle and without a dot (up to 24px off on a phone; on a `wide` screen right after a name longer than half the row); no pill otherwise
+ * (GAME_DESIGN, the stage). → what is wrong
+ */
+export const titleRow = ({ series, wide }) => {
+  const row = document.querySelector('.stage-title').getBoundingClientRect(), at = (q) => document.querySelector(`.stage-title ${q}`)?.getBoundingClientRect();
+  const name = at('h1'), pill = at('.chip'), info = at('.info-btn'), bad = [];
+  if (!name || !info) return ['the name or the How to play button is missing'];
+  const text = document.createRange();
+  text.selectNodeContents(document.querySelector('.stage-title h1'));
+  const end = text.getBoundingClientRect().right;
+  if (Math.abs(name.left - row.left) > 1) bad.push(`the name starts ${Math.round(name.left - row.left)}px from the left`);
+  if (Math.abs(row.right - info.right) > 1) bad.push(`How to play stands ${Math.round(row.right - info.right)}px from the right edge`);
+  if (end > info.left) bad.push('the name runs under the How to play button');
+  if (!series) return pill ? [...bad, `a pill "${document.querySelector('.stage-title .chip').textContent}"`] : bad;
+  if (!pill) return [...bad, 'no pill'];
+  const off = Math.round((pill.left + pill.right - row.left - row.right) / 2), after = pill.left - end;
+  if (Math.abs(off) > (wide ? 2 : 24) && !(wide && off > 0 && after <= 10)) bad.push(`the pill stands ${off}px from the middle`);
+  if (after < 0 || pill.right > info.left) bad.push('the pill lies on the name or the button');
+  if (document.querySelector('.stage-title .chip .dot')) bad.push('the pill has a dot');
+  return bad;
+};

@@ -145,6 +145,18 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
 test('[G-NAV-05] the hero opens every game on /all-games; the game under the hero plays; the leaderboard and log-in sit below', async ({ page, audit }) => {
   test.setTimeout(120_000);
   await audit.goto('/', { waitFor: '#games-grid .gtile' });
+  await expect(page.locator('.hero-badge')).toHaveText('FREE · NO SIGN-UP NEEDED');
+  await test.step('the card of the game under the hero: its name left, See all games right, on one line', async () => {
+    const title = page.locator('#quick-play .stage-title'), all = title.getByRole('link', { name: 'See all games', exact: true });
+    await all.scrollIntoViewIfNeeded();
+    await expect(all).toHaveAttribute('href', '/all-games');
+    const [row, name, link] = await Promise.all([title, title.locator('h2'), all].map((l) => l.boundingBox()));
+    expect(Math.abs(name.x - row.x), 'the name at the left edge').toBeLessThan(1.5);
+    await expect(title.locator('.info-btn'), 'no info button').toHaveCount(0);
+    expect(Math.abs(row.x + row.width - link.x - link.width), 'at the right edge').toBeLessThan(1.5);
+    expect(name.x + name.width, 'clear of the name').toBeLessThanOrEqual(link.x);
+    expect(Math.abs(name.y + name.height / 2 - link.y - link.height / 2), 'beside the name').toBeLessThan(4);
+  });
   await test.step('a dealt board on Easy: it scrolls nothing, plays, closes, and offers no other game', async () => {
     await L(page, 'guest.quickPlay').scrollIntoViewIfNeeded();
     await expect(L(page, 'guest.quickPlayPicks')).toHaveCount(2, { timeout: 20_000 });

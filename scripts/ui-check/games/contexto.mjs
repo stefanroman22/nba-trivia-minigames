@@ -38,8 +38,7 @@ const readState = (page) => page.evaluate(() => {
 
 const isQuestion = (b) => b && typeof b === 'object' && !Array.isArray(b) && b.game === 'contexto' && b.secret && Array.isArray(b.ranking);
 
-/** In the page, from before the guess: when its row first stood whole in the list (`ms`; 3px over the edge is whole: on a screen with
- *  one dot per pixel followRow's last steps round away). `tops`: time, scroll, row top, row height, list height per frame. */
+/** In the page, from before the guess: when its row first stood whole in the list (`ms`). `tops`: time, scroll, row top, row height, list height per frame. */
 function watchRow(name) {
   cancelAnimationFrame(window.__cxSeen?.raf);
   const w = (window.__cxSeen = { ms: null, tops: [], raf: 0 }), start = performance.now();
@@ -48,7 +47,7 @@ function watchRow(name) {
     if (row) {
       const a = list.getBoundingClientRect(), b = row.getBoundingClientRect(), t = Math.round(performance.now() - start);
       if (w.tops.length < 12) w.tops.push([t, Math.round(list.scrollTop), Math.round(b.top - a.top), Math.round(b.height), Math.round(a.height)]);
-      if (b.height >= (parseFloat(getComputedStyle(list).getPropertyValue('--list-row')) || 44) - 1 && b.top >= a.top - 3 && b.bottom <= a.bottom + 3) { w.ms = t; return; }
+      if (b.height >= (parseFloat(getComputedStyle(list).getPropertyValue('--list-row')) || 44) - 1 && b.top >= a.top - 1 && b.bottom <= a.bottom + 1) { w.ms = t; return; }
     }
     w.raf = requestAnimationFrame(look);
   };
