@@ -70,5 +70,8 @@ A cloud session without his PC asks to connect it, or installs the public guide 
 - A clock runs from the start of a question. When parts appear one by one, it starts only after all of them are shown.
 - The game details always show the date, and that it is the Finals when it is, with the game number for a lineup.
 - A career path shows the years at every team.
-- After the last question: a screen with "Challenge a friend now", never an empty one. From there to the end music only, no voice
-  and no effects.
+- After the last question: a screen with "Challenge a friend now", never an empty one.
+- The voice keeps talking to the viewer through the whole video, also after the hint and on the last screens: it dares them,
+  counts down, asks "Did you get it?", sends them to a friend and ends with the address. No stretch with music alone.
+- The last screen is always the launch video's: an orange part of the screen becomes the ball, it flies into the hoop, the logo
+  moves up, then the words. Under "Swish Quest" a quiz video says "NBA trivia games" instead of "is live".
