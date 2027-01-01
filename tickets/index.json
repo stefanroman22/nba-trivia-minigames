@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2027-01-01T11:17:50.597Z",
+  "updatedAt": "2027-01-01T18:54:07.120Z",
   "tickets": [
     {
       "id": "t-20261207-performance-cache-public-api-responses",
@@ -1348,6 +1348,25 @@
       "model": "",
       "createdAt": "2026-12-29T11:42:56.521Z",
       "updatedAt": "2026-12-29T11:42:56.521Z",
+      "doneAt": ""
+    },
+    {
+      "id": "t-20270101-security-weekly-scan-2027-01-01-5-new-2",
+      "title": "[security] Weekly scan 2027-01-01: 5 new (2 high, 2 medium, 1 low)",
+      "status": "To Do",
+      "priority": "P0",
+      "category": "fullstack",
+      "difficulty": "",
+      "target": "dev",
+      "source": "security-check fp:936dd37528a5b668,c457b1b7f1989376,71c33b8a1244bcc0,69d19eeab93a8e4e,e7a573914737104b run:gh-53183215758",
+      "needsOwner": false,
+      "paused": false,
+      "attempts": 0,
+      "branch": "",
+      "commit": "",
+      "model": "",
+      "createdAt": "2027-01-01T18:54:07.120Z",
+      "updatedAt": "2027-01-01T18:54:07.120Z",
       "doneAt": ""
     },
     {
