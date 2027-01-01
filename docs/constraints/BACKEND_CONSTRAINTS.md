@@ -394,6 +394,8 @@ tables that need inspection are added to `DB_SOURCES` in `admin_api.py`, not to 
 
 Any count of players, plays, time or answers (panel, roll-ups, marketing) leaves out admin accounts with
 `users.counted.COUNTED_USERS` / `COUNTED_ROWS`, never by naming an account or an email (owner, 2026-12-28).
+The global and weekly boards, the home page top 5 and the ladder leave them out through `leaderboard._ranked()`
+(owner, 2027-01-01); their points, profile and the friends board keep them.
 
 ```python
 ❌ WRONG — an admin endpoint relying on the frontend's flag

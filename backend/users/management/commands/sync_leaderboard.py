@@ -12,7 +12,7 @@ class Command(BaseCommand):
             raise CommandError("REDIS_URL is not set; nothing to sync.")
         mapping = {
             u.public_id: u.points
-            # Only accounts that may appear on the board (leaderboard._ranked: banned ones are hidden).
+            # Only accounts that may appear on the board (leaderboard._ranked: no banned or admin ones).
             for u in leaderboard._ranked().only("public_id", "points")
         }
         r.delete(leaderboard.ZKEY)
