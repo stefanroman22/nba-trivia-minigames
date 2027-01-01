@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2027-01-01T09:06:41.086Z",
+  "updatedAt": "2027-01-01T09:34:53.229Z",
   "divisions": {
     "checks": [
       {
@@ -2157,6 +2157,36 @@
       }
     ],
     "testers": [
+      {
+        "id": "testers-20270101T0934Z",
+        "division": "testers",
+        "name": "release-gate",
+        "startedAt": "2027-01-01T09:34:53.229Z",
+        "finishedAt": "2027-01-01T09:34:53.229Z",
+        "status": "ok",
+        "summary": "The release gate passed 3ad8d60: 872 tests passed, 2 only on the second try, and the test players could play on the test site.",
+        "counts": {
+          "passed": 872,
+          "failing": 0,
+          "flaky": 2,
+          "notChecked": 0
+        },
+        "items": [
+          {
+            "title": "AC-LOOK-01: passed only on the second try",
+            "result": "passed",
+            "ref": ""
+          },
+          {
+            "title": "SRC-game-server: passed only on the second try",
+            "result": "passed",
+            "ref": ""
+          }
+        ],
+        "needsOwner": 0,
+        "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/53117287818",
+        "notes": []
+      },
       {
         "id": "testers-20261231T1105Z",
         "division": "testers",
