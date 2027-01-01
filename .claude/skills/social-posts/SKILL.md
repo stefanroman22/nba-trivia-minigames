@@ -58,6 +58,8 @@ Also a task on its own: "write the text for this post".
   (`canPublish` true), upload each video, make one draft per video with both destinations, publish with its posting time.
   TikTok's privacy, comments and music confirmation are Stefan's answers: ask once, never fill them in yourself.
 - **LinkedIn:** vidIQ cannot post there. Stefan pastes the text and uses LinkedIn's own scheduler.
+- **First comment:** give Stefan the "Play now" line of each platform with the post (`POST_TEXT.md`, First comment). Stefan
+  types and pins it right after the post is online.
 - If an account is not connected, stop at the drafts and say which one is missing. Never create an account, never type a
   password.
 - Nothing here may cost money or paid credits without Stefan's yes with the amount.

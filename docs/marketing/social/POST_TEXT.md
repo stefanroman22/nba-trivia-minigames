@@ -60,6 +60,15 @@ Never that you can play alone, and never how many games there are.
 Never: "Thrilled to", "tag a friend", "elevate", "unleash", "seamless", "Excited to announce", "Hey guys", "Let's dive in", "game changer", "Did you know", "Not just X, but Y", "comment YES", "play alone", rows of emoji, long dashes,
 the number of games, player counts, a real opponent promised, or anything that sounds as if the NBA is behind it.
 
+## First comment, on every post (owner, 2027-01-01)
+Right after a post is online, our own account writes the first comment and pins it where the app allows that. Same line every time:
+- **TikTok, Instagram, YouTube Shorts:** `Play now, free: swishquest.com. Challenge a friend!` An address in a comment can't be
+  clicked there, so keep it short enough to remember. On Instagram, `(link in bio)` may follow the address.
+- **Facebook, X (as a reply), LinkedIn:** `Play now, free: https://swishquest.com` This one can be clicked.
+- **Reddit:** only when someone asks for the link.
+
+Typed by hand: Buffer adds first comments only on its paid plans. Every post handed to the owner comes with this line, ready to paste.
+
 ## Check
 `python3 scripts/marketing/social/check_text.py <folder>/texts.json` checks length, hashtags and banned words; the
 rest is read by eye. The rules live in `backend/social/text_rules.py`; the admin panel (`/admin`, Social) checks with the same ones. A separate agent then checks
