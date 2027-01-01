@@ -3,7 +3,7 @@
 `distribution()` is the expensive part — a cache miss costs 7 queries (one COUNT, one GROUP BY over the public
 players, five OFFSET queries for the percentile thresholds) — and is cached for LADDER_TTL under LADDER_CACHE_KEY.
 The key carries a hash of users.ranks.LADDER, so a gate change can never serve stale gates (dev and prod share one
-cache); bump its version by hand only when the shape of the payload changes. A cache outage behaves as a miss. The
+cache); bump its version by hand only when the shape of the payload or who is counted changes. A cache outage behaves as a miss. The
 `you` block is per request (one rank_of query) and never cached.
 """
 import hashlib
@@ -18,7 +18,7 @@ from users import leaderboard, ranks
 logger = logging.getLogger(__name__)
 
 PERCENTILES = (1, 5, 10, 25, 50)
-LADDER_CACHE_KEY = f"ladder:v1:{hashlib.md5(repr(ranks.LADDER).encode()).hexdigest()[:8]}"
+LADDER_CACHE_KEY = f"ladder:v2:{hashlib.md5(repr(ranks.LADDER).encode()).hexdigest()[:8]}"
 LADDER_TTL = 600  # seconds
 RANK_NAMES = ranks.RANK_NAMES
 
@@ -54,7 +54,7 @@ def _compute():
 
 
 def distribution():
-    """Cached rank counts + percentile thresholds for the public population (adult, not banned)."""
+    """Cached rank counts + percentile thresholds for the ranked population (leaderboard._ranked: not banned, not an admin)."""
     try:
         data = cache.get(LADDER_CACHE_KEY)
     except Exception as exc:
@@ -70,7 +70,7 @@ def distribution():
 
 
 def you_block(user, dist):
-    """Where `user` stands against the public population. Works for accounts outside it (banned)."""
+    """Where `user` stands against the public population. Works for accounts outside it (banned, admin)."""
     total = dist["total_players"]
     position = leaderboard.rank_of(user)
     if position is None:

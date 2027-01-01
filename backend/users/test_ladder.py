@@ -76,7 +76,7 @@ class DistributionTests(TestCase):
 
     def test_cache_key_follows_the_ladder(self):
         digest = hashlib.md5(repr(ranks.LADDER).encode()).hexdigest()[:8]
-        self.assertEqual(ladder.LADDER_CACHE_KEY, f"ladder:v1:{digest}")
+        self.assertEqual(ladder.LADDER_CACHE_KEY, f"ladder:v2:{digest}")
 
     def test_teens_and_unknown_ages_count_like_everyone(self):
         _player(90, 50_000, "GOAT", age_group="teen")

@@ -13,6 +13,10 @@ Banned accounts (users.strikes) are hidden, not deleted: every Postgres path fil
 `remove()` drops them from the ZSET at ban time and `record_score` never re-adds them; an unban
 re-records the score, so the row comes back with its points.
 
+Admin accounts (`is_staff`) have no place on the global board, the weekly board or the ladder (owner,
+2027-01-01): they test the live app, and every player below them moves up. Their points, rank title and
+profile work as usual, and they stay on the friends board.
+
 Two reads every landing-page visit makes are cached for BOARD_CACHE_TTL in Django's cache (the
 settings.py tiers, as users/friends_cache.py; a cache failure is a miss): the guest global board
 (`guest_top`) and this week's board (`weekly_board`, whose per-player total stays live). Rows may
@@ -27,6 +31,8 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import transaction
 
+from users.counted import COUNTED_USERS
+
 User = get_user_model()
 logger = logging.getLogger(__name__)
 
@@ -37,17 +43,17 @@ _last_drift_warning = float("-inf")
 
 
 def _ranked():
-    """Every account that may appear on a board: every account except banned ones, which are hidden
-    (users.strikes). Age plays no part (no age rules at all since the owner decision of 2026-10-11,
+    """Every account that has a place on the global and weekly boards: every account except banned ones,
+    which are hidden (users.strikes), and admin ones (see the module docstring). Age plays no part (no age rules at all since the owner decision of 2026-10-11,
     users.consent)."""
-    return User.objects.filter(banned_at__isnull=True)
+    return User.objects.filter(COUNTED_USERS, banned_at__isnull=True)
 
 
 # Seconds a cached board may lag (S-08). Keys are versioned like users:friends-overview:v1, apart from
 # DRF's throttle_<scope>_<ident> counters in the same cache.
 BOARD_CACHE_TTL = 60
-GUEST_TOP_KEY = "users:leaderboard-guest-top:v1:{n}"
-WEEKLY_KEY = "users:leaderboard-weekly:v1:{week}"
+GUEST_TOP_KEY = "users:leaderboard-guest-top:v2:{n}"
+WEEKLY_KEY = "users:leaderboard-weekly:v2:{week}"
 GUEST_TOP_N = 100
 
 
@@ -123,7 +129,8 @@ def _row(public_id, username, rank, points, photo_version):
 
 
 def _is_ranked(user):
-    return not getattr(user, "banned_at", None)
+    """`_ranked()` for one account already in hand."""
+    return not getattr(user, "banned_at", None) and not user.is_staff
 
 
 def _postgres_top(n):
@@ -174,16 +181,20 @@ def total():
 
 
 def record_score(user):
-    """Upsert a user's score into the ZSET (no-op without Redis, and for a banned account)."""
+    """Upsert a user's score into the ZSET (no-op without Redis). An account without a place on the board
+    is taken out instead, so a member left from before it became an admin does not keep the ZSET drifted."""
     r = _redis()
-    if r is None or getattr(user, "banned_at", None):
+    if r is None:
+        return
+    if not _is_ranked(user):
+        r.zrem(ZKEY, user.public_id)
         return
     r.zadd(ZKEY, {user.public_id: user.points})
 
 
 def remove(user):
     """Drop a user from the ZSET (no-op without Redis) and from the cached boards. Called when an account is
-    banned or deleted."""
+    banned, deleted or made an admin."""
     _drop_cached_boards()
     r = _redis()
     if r is None:
@@ -192,7 +203,7 @@ def remove(user):
 
 
 def restore(user):
-    """Put an unbanned account back: re-record its score in the ZSET and drop the cached boards, so the
+    """Put an unbanned account, or one that is no longer an admin, back: re-record its score in the ZSET and drop the cached boards, so the
     weekly and guest boards show it at once. The drop waits for the caller's commit: a board read before
     it would cache the player as still banned for another BOARD_CACHE_TTL. It is registered first, so a
     Redis failure in record_score cannot skip it (outside a transaction it runs right here)."""
@@ -219,7 +230,7 @@ def friends_board(user):
     friend_ids = {hi if lo == user.pk else lo for lo, hi in pairs}
     ids = list(friend_ids) + [user.pk]
 
-    # Banned accounts are hidden, as on every board.
+    # Banned accounts are hidden, as on every board. Admin accounts stay: friends chose each other.
     rows = list(
         User.objects.filter(banned_at__isnull=True, pk__in=ids)
         .order_by("-points")
@@ -276,7 +287,7 @@ def weekly_board(user=None):
     account's summed GameSession.awarded. Postgres only — the window is small and resets weekly, so the
     ZSET's advantage doesn't apply. The rows and the count come from a snapshot cached BOARD_CACHE_TTL;
     the signed-in player's own total is read live (one indexed query) and ranked against it. `my_rank`
-    is None and `my_points` 0 for a guest or a player with nothing this week."""
+    is None and `my_points` 0 for a guest, an admin or a player with nothing this week."""
     from django.db.models import Sum
 
     from trivia.awarding import week_start_utc

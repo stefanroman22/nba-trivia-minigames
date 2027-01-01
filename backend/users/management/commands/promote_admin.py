@@ -1,6 +1,8 @@
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 
+from users import leaderboard
+
 User = get_user_model()
 
 
@@ -29,6 +31,8 @@ class Command(BaseCommand):
         user.is_staff = grant
         user.is_superuser = grant
         user.save(update_fields=["is_staff", "is_superuser"])
+        # An admin has no place on the boards (users.leaderboard).
+        (leaderboard.remove if grant else leaderboard.restore)(user)
 
         verb = "promoted to admin" if grant else "demoted from admin"
         self.stdout.write(self.style.SUCCESS(f"{user} ({user.email}) {verb}."))
