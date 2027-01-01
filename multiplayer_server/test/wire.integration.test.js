@@ -14,7 +14,7 @@ const PHOTO_FIELDS = {
   Bob: { profile_photo: PHOTO, photo_version: 3 },
   Cat: { profile_photo: PHOTO }, // a Django from before `photo_version`
 };
-const NAMES = ["Ann", "Bob", "Cat", "Dan", "Eve", "Gus", "Hank", "Ivy"];
+const NAMES = ["Ann", "Bob", "Cat", "Dan", "Eve", "Gus", "Hank", "Ivy", "Jay", "Kim"];
 const tok = (name) => `tok-${name}-`.padEnd(40, "x");
 const idOf = (name) => name.toUpperCase().padEnd(6, "0");
 const USERS = Object.fromEntries(NAMES.map((n, i) => [tok(n), {
@@ -69,7 +69,7 @@ test.before(async () => {
       ...process.env, PORT: String(serverPort), API_BASE_URL: `http://127.0.0.1:${backendPort}`,
       CORS_ORIGINS: "http://localhost:5173", DATA_PUBLIC_BASE: "", QUESTIONS_PUBLIC_BASE: `http://127.0.0.1:${backendPort}`,
       MULTIPLAYER_SHARED_SECRET: "relay-key", LOBBY_GRACE_MS: "300", GRACE_MS: "300",
-      MIN_FINISH_SCALE: "0", ALLOW_HIDDEN_GAMES: "imposter",
+      STANDIN: "off", MIN_FINISH_SCALE: "0", ALLOW_HIDDEN_GAMES: "imposter",
     },
     stdio: ["ignore", "pipe", "inherit"],
   });
@@ -200,6 +200,63 @@ test("a Tic-Tac-Toe duel: every turn state carries the time left, and no message
     assert.ok(!raw.includes('"profile_photo"'), `${event} carries profile_photo`);
   }
   ann.emit("leaveMatch", { code });
+});
+
+test("a duel is played in the open: the other player sees the picked square and a wrong answer, never its name", async () => {
+  const jay = await player("Jay");
+  const kim = await player("Kim");
+  const { code } = await createRoom(jay, "tictactoe", 2);
+  await join(kim, code);
+  const dealt = [next(jay, "turnState"), next(kim, "turnState")];
+  jay.emit("startRoomNow", { code });
+  const [{ state }] = await Promise.all(dealt);
+  assert.equal(state.starterUid, state.turnUid);
+  const [on, off] = state.turnUid === idOf("Jay") ? [jay, kim] : [kim, jay];
+  const act = (s, action) => s.emit("turnAction", { code, action });
+  const since = async (run) => {
+    const marks = [on, off].map((s) => s.seen.length);
+    await run();
+    await wait(120);
+    return [on, off].map((s, i) => s.seen.slice(marks[i]).map((m) => [m.event, m.payload]));
+  };
+
+  assert.deepEqual(await since(() => act(on, { type: "select", cell: 4, steal: false })), [[], [["turnPick", { code, cell: 4 }]]]);
+  assert.deepEqual(await since(() => act(on, { type: "select", cell: null })), [[], [["turnPick", { code, cell: null }]]]);
+  // Nothing at all: the same again, not their turn, no such square, nothing there to steal.
+  assert.deepEqual(await since(() => {
+    act(on, { type: "select", cell: null });
+    act(off, { type: "select", cell: 3 });
+    for (const cell of [9, -1, 1.5, "4", {}, true]) act(on, { type: "select", cell });
+    act(on, { type: "select", cell: 4, steal: true });
+  }), [[], []]);
+
+  await since(() => act(on, { type: "select", cell: 4 }));
+  const [mine, theirs] = await since(() => act(on, { type: "claim", cell: 4, playerName: "Nobody Special" }));
+  assert.deepEqual(mine, [["turnReject", { message: "Nobody Special doesn't fit that square." }]]);
+  assert.deepEqual(theirs, [["turnMiss", { code, cell: 4 }]]);
+
+  // Right: the turn state as ever, to both, on the clock of a new turn.
+  const [a, b] = await since(() => act(on, { type: "claim", cell: 4, playerName: TTT_NAMES[0] }));
+  assert.deepEqual([a, b].map((l) => l.map(([e]) => e)), [["turnState"], ["turnState"]]);
+  const after = b[0][1].state;
+  assert.deepEqual([after.board[4].playerName, after.board[4].ownerUid, after.turnUid !== state.turnUid], [TTT_NAMES[0], state.turnUid, true]);
+
+  // Already on the board is wrong too, and a taken square can only be picked to steal it.
+  act(off, { type: "select", cell: 4 });
+  const [seen] = await since(() => act(off, { type: "claim", cell: 0, playerName: TTT_NAMES[0] }));
+  assert.deepEqual(seen, [["turnMiss", { code, cell: 0 }]]);
+  assert.deepEqual((await since(() => act(off, { type: "select", cell: 4, steal: true })))[0], [["turnPick", { code, cell: 4 }]]);
+  // Steal mode is left: the square is let go for the other player too. Without `steal`, a taken square is no pick at all.
+  assert.deepEqual((await since(() => act(off, { type: "select", cell: null, steal: false })))[0], [["turnPick", { code, cell: null }]]);
+  assert.deepEqual((await since(() => act(off, { type: "select", cell: 4, steal: false })))[0], []);
+  // Only the player on turn can act, whatever their page lets them press.
+  const [early, unseen] = await since(() => {
+    for (const type of ["claim", "steal"]) act(on, { type, cell: 4, playerName: TTT_NAMES[1] });
+    act(on, { type: "select", cell: 4, steal: true });
+  });
+  assert.deepEqual(early, [1, 2].map(() => ["turnReject", { message: "It isn't your turn." }]));
+  assert.deepEqual(unseen, []);
+  jay.emit("leaveMatch", { code });
 });
 
 test("lobby members carry photo_version: 1 for a photo of unknown version (old Django), 0 for no photo", async () => {

@@ -1,30 +1,30 @@
 import { useCallback } from "react";
-import { useSelector } from "react-redux";
-import type { RootState } from "../store";
 import { useMultiplayer } from "../context/MultiplayerContext";
-import { askLeaveRoom, isRoomHost } from "../utils/roomLeave";
-import { confirmLeaveDailyRun } from "../utils/wordleDaily";
+import { askLeaveRoom, leaveCopy } from "../utils/roomLeave";
+import { showConfirm } from "../utils/Alerts";
 
 /**
  * One rule for every control that would take the player away from a live room or match (game rail,
- * phone game strip, Games link, the logo, Play 1v1): ask first, with copy that fits their role, and
- * leave only on "yes". Searching and the "Match ended" screen just leave, no question. Outside a
- * room, a daily solo run in progress asks too (leaving it uses up the day).
+ * phone game strip, Games link, the logo, Play with a friend): ask first, with copy that says what ends, and
+ * leave only on "yes". A search, "Match ended" and the result of a single 1v1 just leave, no question. A solo
+ * game never asks: its points are saved, a daily game's board too (GameArea).
  */
 export function useRoomGuard() {
-  const { mp, leaveMatch } = useMultiplayer();
-  const { user } = useSelector((state: RootState) => state.user);
-  const inRoom = mp.phase !== "idle" && mp.phase !== "searching" && mp.phase !== "ended";
-  const isHost = isRoomHost({ phase: mp.phase, roomType: mp.roomType, role: mp.role, hostUid: mp.lobby?.hostUid }, user);
+  const { mp, self, leaveMatch } = useMultiplayer();
 
   const confirmLeave = useCallback(async (): Promise<boolean> => {
-    // No room or match: a daily solo run in progress (Wordle, Contexto) still asks, since leaving uses up the day.
-    if (mp.phase === "idle") return confirmLeaveDailyRun();
-    if (mp.phase === "searching" || mp.phase === "ended") { leaveMatch(); return true; }
-    const ok = await askLeaveRoom(mp.phase, mp.roomType, isHost);
+    if (mp.phase === "idle") return true;
+    const ok = await askLeaveRoom(mp, self);
     if (ok) leaveMatch();
     return ok;
-  }, [mp.phase, mp.roomType, isHost, leaveMatch]);
+  }, [mp, self, leaveMatch]);
 
-  return { inRoom, isHost, confirmLeave };
+  /** Logging in makes the visitor another player, which leaves the room or match: say so before the form opens. */
+  const confirmLogin = useCallback(async (): Promise<boolean> => {
+    if (!leaveCopy(mp, self)) return true;
+    const what = mp.phase === "lobby" || (mp.phase === "results" && mp.roomType === "friend") ? "room" : mp.series && !mp.series.done ? "series" : "match";
+    return showConfirm(`Logging in takes you out of this ${what}.`, "Log in now?", "Log in", "Stay", true, true);
+  }, [mp, self]);
+
+  return { confirmLeave, confirmLogin };
 }

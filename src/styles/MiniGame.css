@@ -10,16 +10,6 @@
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
 }
-/* Stacked layout: useHoldHeightAfterRoom pins a min-height after a room/match ends and gives it back
-   on the next tap: the hook sets min-height to the content height so the whole glide is visible,
-   inside that tap's input window. align-content: start because a grid container with spare
-   min-height stretches its auto rows, which would push the stage and aside down. */
-@media (max-width: 819px) {
-  .game-grid { align-content: start; min-height: 0; transition: min-height 0.3s var(--ease-out); } /* 0.3s = durations.slow (motion/tokens.ts) */
-}
-@media (prefers-reduced-motion: reduce) {
-  .game-grid { transition: none; }
-}
 @media (min-width: 820px) {
   .game-layout {
     display: grid;
@@ -36,7 +26,7 @@
   .game-aside { grid-area: 3 / 1 / auto / -1; flex-direction: row; }
 }
 @media (min-width: 1200px) {
-  /* 1fr: an aside taller than the stage (an open room) lengthens the last row, not the gap under the stage. */
+  /* 1fr: an aside taller than the stage lengthens the last row, not the gap under the stage. */
   .game-layout { grid-template-columns: 260px minmax(0, 1fr) 290px; grid-template-rows: auto 1fr; }
   .game-aside { grid-area: 1 / 3 / span 2; flex-direction: column; position: sticky; top: 84px; }
 }
@@ -109,14 +99,14 @@
 .rail-item:active:not(:disabled), .rail-chip:active:not(:disabled) { border-color: var(--brand); }
 .rail-item.is-active { border-color: var(--brand); background: var(--brand-soft); }
 .rail-item:disabled { cursor: not-allowed; opacity: 0.55; }
+/* Random game stands above the scrolling list, in line with its items (.rail-list has 2px on each side). */
+.rail > .rail-item { flex: none; width: calc(100% - 4px); margin: 0 2px; }
 .rail-thumb { width: 40px; height: 40px; border-radius: 9px; background-size: cover; background-position: center; flex: none; }
 .rail-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
 .rail-name { font-weight: 700; font-size: 13.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rail-sub { font-size: 11px; color: var(--muted); white-space: nowrap; line-height: 16px; }
 /* Played Wordle: same grey, desaturated photo as the landing tile. */
 .rail-item.is-played .rail-thumb { filter: grayscale(1) brightness(0.6); }
-/* Locked while a game, room or match is live: still pressable (the press explains or asks), just dimmed. */
-.rail-chip.is-locked, .rail-item.is-locked { opacity: 0.45; }
 
 /* ===== Stage column ===== */
 .stage-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -163,7 +153,7 @@
    picture must not resize while the browser's bars slide. A game with the level switch needs ~100px more. */
 @media (max-height: 760px) and (max-width: 819px) {
   .idle { --idle-rest: 484px; --idle-gap: 12px; }
-  .idle:has(.idle-diff-wrap) { --idle-rest: 560px; }
+  .idle:has(.idle-diff-wrap), .idle:has(.idle-next) { --idle-rest: 560px; }
   .idle-thumb { width: min(340px, 82vw, calc(clamp(84px, 100svh - var(--idle-rest), 191px) * 16 / 9)); }
 }
 @media (max-height: 699px) and (min-width: 820px) {
@@ -174,7 +164,7 @@
   .game-page { padding-top: 12px; }
   .game-grid, .stage-col { gap: 12px; }
   .idle { --idle-rest: 444px; --idle-gap: 10px; }
-  .idle:has(.idle-diff-wrap) { --idle-rest: 508px; }
+  .idle:has(.idle-diff-wrap), .idle:has(.idle-next) { --idle-rest: 508px; }
   .idle-thumb { width: calc(clamp(56px, 100svh - var(--idle-rest), 191px) * 16 / 9); }
 }
 @media (max-height: 480px) {
@@ -186,6 +176,7 @@
   .idle-about { flex: 1 1 0; min-width: 0; max-width: 340px; }
   .idle-go { flex: 0 0 180px; width: auto; }
   .idle:has(.idle-diff-wrap) .idle-go { flex-basis: 236px; }
+  .idle:has(.idle-next) .idle-go { flex-basis: 250px; }
   .stage-inner:has(.idle) { min-height: 0; }
   .idle-name { font-size: 19px; }
   .idle .idle-diff-pays { font-size: 13px; } /* one line in 236px at every level */
@@ -235,7 +226,11 @@
 /* What the picked level pays (games whose levels pay differently), one reserved line under the switch. */
 .idle-diff-pays { margin: 10px 0 0; min-height: 20px; font-size: 13.5px; line-height: 20px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
 .idle-diff-pays.is-pending { visibility: hidden; }
+/* A friend's shared round: in the switch's place, since the round already has its level. */
+.idle-friend { font-size: 15px; line-height: 22px; font-weight: 600; text-align: center; color: var(--text); text-wrap: balance; }
 
+/* A daily game already played today: "Next: <game>" under the countdown and the streak. */
+.idle-next { margin-top: 14px; }
 .idle-room-note { font-size: 13px; color: var(--muted); max-width: 320px; line-height: 1.5; }
 /* Holds the Play button's height (.btn-lg, 52px) so Play <-> room note / Wordle lock cross-fade
    without moving anything above it. */
@@ -273,23 +268,17 @@
 /* Sideways phones (Rule 1.2): no height budget, the game grows and the page scrolls. */
 @media (max-height: 480px) {
   .playing-wrap { height: auto; max-height: none; }
-  .playing-wrap:has(> .gf:not(.gf--fill)) { --pw-gap: 22px; }
 }
 /* Shell-owned slot the game feedback popups portal into: exactly the gap between the game and the leave link
-   (18px, then --pw-gap), its message centred in it. Takes no layout space (absolute + pointer-events:none) and
-   covers neither neighbour. The container gives a long message its size (.gf-feedback, ui.css). */
+   (18px, then --pw-gap), its message centred under the focus ring of the field above (5px). Takes no layout space
+   (absolute + pointer-events:none) and touches neither neighbour (ui.css .feedback-rail). The container gives a long message its size (.gf-feedback, ui.css). */
 .feedback-slot {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 18px;
   height: var(--pw-gap);
+  padding-top: 5px;
   display: flex;
   align-items: center;
   justify-content: center;
   container-type: inline-size;
-  pointer-events: none;
-  z-index: 5;
 }
 /* In-place game over: the ScorePanel buttons take this spot, so a popup still mid-life
    (e.g. "Correct! +60" on the last square lives 1400 ms) must be gone first. 0.08s stays under
@@ -356,30 +345,18 @@
 /* Aside actions match the stage's Play button: natural width, centred, never full-bleed. */
 .aside-card > .btn { align-self: center; }
 
-/* One merged Multiplayer card now (see MultiplayerPanel) — while a room is
-   open it's highlighted (the border/glow fade in via .aside-card's transition).
-   Below the desktop 3-column layout the room card stays UNDER the game (game tabs,
-   then the full game card, artwork included, then the room), and MultiplayerPanel
-   scrolls the card smoothly into view when the room opens. */
-.game-aside .aside-card.is-room { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand-soft); }
-
-/* ---- MultiplayerPanel: the "Play 1v1" choice vs. FriendPlay's own flow ---- */
+/* ---- MultiplayerPanel: the "Play online" choice vs. FriendPlay's own flow ---- */
 .mp-panel { gap: 12px; }
 /* The card's height glide reaches 11px over its content on every side: while it clips, the back arrow in the corner
    keeps its whole 44px tap area (24px drawn, FriendPlay.css) and a focus ring stays whole. */
 .mp-glide { margin: -11px; }
 .mp-glide > div { padding: 11px; }
 .mp-choice, .mp-friend { display: flex; flex-direction: column; gap: 10px; align-items: center; }
-/* "Close or finish current game first." under the choice buttons, shown on a blocked press. */
-.mp-hint { margin: 0; font-size: 12.5px; text-align: center; }
 .mp-friend { align-items: stretch; }
-/* Play 1v1 / Play with a friend, paired on one row — smaller type so both
+/* Play online / Play with a friend, paired on one row — smaller type so both
    labels sit comfortably without wrapping. */
 .mp-row { display: flex; gap: 8px; width: 100%; }
 .mp-row > .btn { flex: 1; min-width: 0; padding: 0 10px; font-size: 12.5px; }
-/* Cancel (while matchmaking) matches OnlineMatch's own cancel button: a quiet
-   bordered ghost, so it doesn't compete with "Play with a friend" beside it. */
-.mp-row .btn-ghost { border-color: var(--line2); }
 /* Steps back one screen in the multiplayer flow — small, quiet, out of the way.
    Icon only: the arrow is the whole affordance, so it stays square. */
 .mp-back {

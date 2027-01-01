@@ -2,6 +2,7 @@
 // client-side: playerMatches(criteria.ts) against the players-index pool.
 // House patterns per StartingFive/FanFavorites: reset on [gameInfo],
 // timersRef + later()/clearTimers(), onGameEnd exactly once (finishedRef).
+import { ON_BOARD } from "../constants/messages";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import SubmitGuessPopup from "../components/SubmitGuessPopUp";
@@ -15,6 +16,7 @@ import { playerMatches } from "../utils/criteria";
 import type { BingoCard, GameError, OnGameEnd, PlayerIndexEntry } from "../types/types";
 import type { AnswerReview } from "../types/review";
 import "../styles/BingoGame.css";
+import { useAnswersShown } from "../context/BoardHoldContext";
 
 export interface BingoGameProps {
   gameInfo: BingoCard[];
@@ -64,6 +66,7 @@ function BingoGame({ gameInfo, onGameEnd }: BingoGameProps) {
   const startRef = useRef(Date.now());
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const reduce = useReducedMotion();
+  const answersShown = useAnswersShown();
 
   const card = gameInfo && gameInfo.length > 0 ? gameInfo[0] : null;
 
@@ -119,6 +122,7 @@ function BingoGame({ gameInfo, onGameEnd }: BingoGameProps) {
           }),
         }
       : undefined;
+    answersShown?.();
     later(() => onGameEnd?.(score, { review }), 1700);
   };
 
@@ -215,7 +219,7 @@ function BingoGame({ gameInfo, onGameEnd }: BingoGameProps) {
       if (Object.keys(next).length === CELL_COUNT) {
         const dealsUsed = DECK_SIZE - dealsLeftRef.current;
         const score = Math.max(SCORE_FLOOR, MAX_SCORE - OVERAGE_PENALTY * Math.max(0, dealsUsed - PAR_DEALS));
-        endGame(score, `BINGO! +${score}`, "var(--good)");
+        endGame(score, `BINGO! +${score}`, ON_BOARD);
       } else {
         flashPopup("Dabbed!", "var(--good)");
         later(drawNext, 600);

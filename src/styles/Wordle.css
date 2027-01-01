@@ -13,7 +13,7 @@
 
 /* The clue's line above the tiles. Always one line high, so nothing moves when the clue or the name comes (Rule 6.2). */
 .wordle-clue { min-height: 1.4em; font-size: 14px; line-height: 1.4; text-align: center; color: var(--muted); }
-.wordle-clue.is-given { color: var(--text); font-weight: 700; }
+.wordle-clue-given { color: var(--text); font-weight: 700; }
 /* The longest clue (a team left and rejoined) still fits one line at 320px. */
 @media (max-width: 350px) { .wordle-clue { font-size: 12.5px; min-height: 17.5px; } }
 
@@ -171,6 +171,26 @@
 .wk.is-ended { opacity: 0; visibility: hidden; transition: opacity 0.16s ease, visibility 0s linear 0.16s; }
 .wk-end { align-self: center; min-width: 0; display: flex; justify-content: center; pointer-events: none; }
 .wk-end .endseq-slot > * { pointer-events: auto; }
+/* Online the photo and the points fill the keyboard's place, whatever its height, and 17px of the space under it: the
+   photo takes what the rest leaves, with the same 16px over it as under the points. */
+.wk-end--answer { align-self: stretch; contain: size; padding-top: 6px; margin-bottom: -17px; }
+.wk-end--answer :is(.endseq, .endseq-slot, .endseq-score) { height: 100%; min-height: 0; }
+.wk-end--answer .endseq-score { gap: 8px; }
+.wk-end--answer .scorepanel { flex: none; min-height: 0; }
+.wordle-who { flex: 1 1 0; min-height: 0; width: 100%; container-type: size; display: grid; place-items: center; }
+.wordle-photo {
+  display: block;
+  width: calc(100cqh * 1040 / 760);
+  aspect-ratio: 1040 / 760;
+  border-radius: 12px;
+  background: var(--surface3);
+  border: 1px solid var(--line2);
+}
+/* Until it is known who it was: the empty frame, so the space is never bare. */
+.wordle-who .player-photo-pending { visibility: visible; }
+.wordle-who .player-photo-pending > * { visibility: hidden; }
+/* Online, a missed word: its tiles over the points, smaller than the board's, in the keyboard's place. */
+.wordle-word .tile { --tile: min(36px, calc((100vw - 97px) / var(--letters, 5))); font-size: 20px; border-radius: 8px; }
 
 /* A thumb gets 44px of height on every touch screen (Rule 4.10); ten keys in a row cannot be 44px wide. */
 @media (pointer: coarse) {

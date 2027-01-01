@@ -54,10 +54,10 @@ does, where it lives, where it's hosted, and how safe it is.
 
 ### What it does
 - Shows the landing page (with one game playable right under the hero), all games (`/all-games`), the leaderboard
-  (`/leaderboard`), and the login/signup popups.
+  (`/leaderboard`), the Online page (`/online`: 1v1, series, challenge a friend) and the login/signup popups.
 - Renders each minigame and tracks your score during play.
 - Talks to the backend for anything account-related (login, your points, the leaderboard).
-- Keeps a live connection to the multiplayer server while you are signed in (guests hold none), used
+- Keeps a live connection to the multiplayer server while you are signed in (a guest's opens when they press an online button), used
   by **Play Online** and **Play with a friend** (private rooms with a share code).
 
 ### The games available
@@ -153,6 +153,17 @@ backs the Divisions tab: it relays the three index files of the automated divisi
 `docs/team/BOARD.md`) from raw.githubusercontent.com, cached 5 minutes (a failure 30 s, the last good
 copy kept for a day), 3 s and 1 MB per file; the URL comes only from `TEAM_STATE_REPO` /
 `TEAM_STATE_BRANCH`, and a file it cannot read is `null` with `stale: true`, never a 5xx.
+`social/` (the Django app `backend/social/`) backs the Social tab: posts with one text, time and status per
+platform, and statistics computed from daily running totals. The browser uploads a video straight to a private
+Supabase bucket with a signed address, and plays it from one that expires. A post goes online in one
+of two ways. "Planned" means that the owner posts it by hand. "Scheduled" means that Buffer has it and posts it at its
+time (`backend/social/buffer.py` talks to Buffer, `scheduling.py` decides), only for accounts connected in Buffer.
+The panel hands it over per platform or for several at once, at a time or right away, also a draft made in Buffer. Each
+platform is its own request that goes on when its window is closed (`sendVariant` in `socialApi.ts`).
+`sync/`, called when the tab opens, reads Buffer's list of posts (`social/reading.py`, at most once in 10 minutes, one
+request per 50 posts; the free plan allows 3,000 a month): what went online, its numbers, and posts made in Buffer
+itself. Those become posts here too, grouped by their file, which plays from Buffer's own public address. A count a
+platform does not give is stored as missing and shown as a dash, never as 0.
 
 ### Player identity (built for millions of accounts)
 - Every account gets a **permanent 6-character public ID** (e.g. `#K7F3QD`) generated from
@@ -229,8 +240,34 @@ Node host instead.
    past the grace window, the other is told immediately and the match ends. Friend rooms are
    more forgiving (below).
 
+### Playing online without an account
+A visitor picks a name ("Guest4821" if they leave the box empty) and plays 1v1 or in private rooms like anyone
+else, with the standard photo and "Guest" where accounts show their ID. They can change the name between games: not while searching, nor while a game or a series is on (`guestNameLocked`); an opponent on the result screen gets `opponentRenamed`.
+- **Who they are**: a random key in their browser (`sq:guest`); the server turns it into a `guest-…` ID. Nothing is
+  stored on our side, and a login token never falls back to a guest.
+- **Names**: the account rules (3 to 20 letters, digits, underscores), the same word and reserved-name checks, and never
+  the name of an existing account.
+- **Points**: a guest's 1v1 score joins the guest points of that tab, which a sign-up in the same visit carries over. An
+  account earns points against a guest as usual, except against a guest on its own network.
+- **Limits and off switch**: per network address; `GUEST_PLAY=off` on the relay (`docs/DEPLOYMENT.md`).
+
+Rules: `docs/constraints/AUTH_CONSTRAINTS.md` AUTH-8.
+
+### Nobody waiting, any game, and a series
+- One pool of searches: a player asks for one game or for any game, meets the closest rank first and otherwise anyone.
+  When nobody is waiting, the bot **Guest9917** sits down after a second (`docs/product/online-standin.md`).
+- "Any game" draws a random one; where it has levels, 6 of 10 are Easy, 3 Medium, 1 Hard (`onlineGames.js`).
+- After a 1v1 either player can propose: again, another game, a random game, or a **series** of 3, 5 or 10
+  games. The relay holds the series (`series.js`): who won each game, both totals, and the next game, which it starts by
+  itself. Leaving ends it. For a game with levels, whoever asked can
+  set the level for 5 seconds before it is dealt (`setLevel`). Private rooms have none of this.
+- The relay says what it can do on connect (`relayInfo.features`) and the page says it in `identify` (`caps`), so an old page
+  or an old relay simply does not offer it.
+
 ### "Play with a friend" (private rooms)
-Logged-in players can also skip matchmaking and play with a friend:
+Players can also skip matchmaking and play with a friend:
+- **Share link** in the lobby (open or collapsed) copies, and on a phone also opens the share sheet with, `/<game>?room=<code>` on the site's own address (`src/utils/roomInvite.ts`);
+  opening it joins the room, with or without an account.
 - The host presses **Generate code** and gets a **6-digit room code** to share (codes are
   crypto-random, so they can't be guessed in order).
 - The friend presses **Enter code** and types it in. Room size depends on the game: most

@@ -13,8 +13,9 @@
 //     async giveUp(page, ctx)?,  async timeout(page, ctx)?,
 //     // optional extensions read by the driver (defaults in brackets):
 //     pointsPerCorrect,                 // number | null — "Correct! +N" copy and the expected final score [null]
-//     feedback: { selector, copy, afterMs },     // per-answer feedback element, whether Rule 6.0 copy applies, and how long the
+//     feedback: { selector, copy, afterMs, onBoard },     // per-answer feedback element, whether Rule 6.0 copy applies, and how long the
 //                                       //   reveal it must wait for lasts (Wordle's tiles, Rule 11.5) [0]
+//                                       //   onBoard: the answer is shown by the board itself (Who Would Win's picked card), no message to hide
 //                                       //   [{ selector: '.feedback-slot > *', copy: true }]
 //     endsInPlace,                      // [not in scripts/game-result-allowlist.json]
 //     playAgain,                        // false: the end screen legitimately has no Play again (Wordle) [true]
@@ -31,8 +32,6 @@
 //     labels: { <scenario>: 'title' },  // test-title wording per scenario [the generic wording]
 //     latencyPlan,                      // optional (turn) → right?  for GM-LATENCY-<game> [right, wrong, right]
 //     expectedScore(turns, ctx) → number|null,         // [right answers × pointsPerCorrect]
-//     won(scenario, turns) → boolean,   // the play was a win, so the end score line may carry a label (`loss-label`)
-//                                       //   [perfect, or partial ending on a right answer]
 //     async endReveal(page, ctx, turns) → string[],   // problems with the answers shown at the end;
 //                                       //   REQUIRED for a game that ends in place (else `answer-hidden`)
 //   }

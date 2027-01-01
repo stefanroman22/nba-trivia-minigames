@@ -60,6 +60,23 @@ test('[ST-SNAP] snap fires on an instant 100→300px panel, quiet on CSS and rAF
   expect(rulesOf(raf)).not.toContain('snap');
 });
 
+test('[ST-SNAP-STICKY] a sticky panel past the end of its column goes along with a page scroll: no snap; one that jumps is still caught', async ({ page, audit }) => {
+  await open(audit, 'snap-sticky.html');
+  await page.evaluate(() => window.scrollTo(0, 550));
+  const top = () => page.evaluate(() => Math.round(document.querySelector('.panel').getBoundingClientRect().top));
+  const before = await top();
+  expect(before, 'pushed up by the end of its column').toBeLessThan(0);
+  const scrolled = await audit.motion(() => page.evaluate(() => window.scrollTo(0, 450)), { watch: ['.panel'] });
+  expect((await top()) - before, 'the panel did move on the screen').toBe(100);
+  expect(rulesOf(scrolled)).not.toContain('snap');
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const jumped = await audit.motion(() => page.evaluate(() => document.querySelector('.panel').classList.add('moved')), { watch: ['.panel'] });
+  expect(rulesOf(jumped)).toContain('snap');
+  const both = await audit.motion(() => page.evaluate(() => { document.querySelector('.panel').classList.remove('moved'); window.scrollTo(0, 30); }), { watch: ['.panel'] });
+  expect(rulesOf(both), 'also while the page scrolls').toContain('snap');
+});
+
 test('[ST-CLS] cls fires when a block is inserted above content without input', async ({ page, audit }) => {
   await audit.goto(fx('cls-bad.html') + '#manual', { waitFor: 'main' });
   const bad = await audit.motion(() => page.evaluate(() => window.scheduleShift()), { watch: [], settleMs: 900 });
@@ -237,23 +254,27 @@ test('[ST-END-OVERLAY] feedback-over-end fires on a popup animated over the end 
   await audit.done();
 });
 
-test('[ST-LOSS-LABEL] loss-label fires on a score-line label after a loss, quiet on a win and on a loss without one', async ({ audit }) => {
-  const fake = { id: 'fixture' };
+test('[ST-LOSS-LABEL] loss-label fires on any words on the score line, win or loss, quiet on the points alone and on a friend round', async ({ audit }) => {
   await audit.goto(fx('centre.html'), { waitFor: 'main' }); // "Board cleared!" on the score line
-  expect(await checkLossLabel(audit, fake, 'perfect', [{ correct: true }])).toBe('Board cleared!');
-  await checkLossLabel(audit, fake, 'partial', [{ correct: false }, { correct: true }]); // misses first, then finished
-  await checkLossLabel(audit, { id: 'fixture', won: () => true }, 'timeout', []); // the adapter's own won()
-  expect(audit.violations).toEqual([]);
-  await checkLossLabel(audit, fake, 'wrong', [{ correct: false }]);
-  await checkLossLabel(audit, fake, 'giveup', []);
-  await checkLossLabel(audit, fake, 'partial', [{ correct: true }, { correct: false }]); // ended on a miss
+  expect(await checkLossLabel(audit, 'perfect')).toBe('Board cleared!');
+  await checkLossLabel(audit, 'wrong');
   expect(rulesOf(audit.violations)).toEqual(['loss-label']);
-  expect(audit.violations).toHaveLength(3);
-  expect(audit.violations[0].measured).toBe('"Board cleared!" on the end score line after a loss (scenario wrong)');
+  expect(audit.violations).toHaveLength(2);
+  expect(audit.violations[0].measured).toBe('"Board cleared!" on the end score line (scenario perfect)');
   audit.violations.length = 0;
 
-  await audit.goto(fx('centre.html') + '?mode=bad', { waitFor: 'main' }); // no label
-  expect(await checkLossLabel(audit, fake, 'wrong', [])).toBeNull();
+  await audit.goto(fx('centre.html') + '?mode=bad', { waitFor: 'main' }); // the points alone
+  expect(await checkLossLabel(audit, 'perfect')).toBeNull();
+  await audit.page.evaluate(() => document.getElementById('line').prepend('Got it!')); // words without the label class
+  expect(await checkLossLabel(audit, 'perfect')).toBe('Got it!');
+  expect(audit.violations).toHaveLength(1);
+  audit.violations.length = 0;
+
+  await audit.page.evaluate(() => { // a friend's round: its labels stand above each line
+    const pts = '<div class="scorepanel-line"><span class="scorepanel-pts">300 pts</span></div>';
+    document.getElementById('line').outerHTML = `<div class="scorepanel-duel"><div><span class="scorepanel-label">You</span>${pts}</div><div><span class="scorepanel-label">Friend</span>${pts}</div></div>`;
+  });
+  expect(await checkLossLabel(audit, 'perfect')).toBeNull();
   await audit.done();
 });
 

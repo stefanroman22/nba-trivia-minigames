@@ -46,9 +46,10 @@ export function holes(tests, kind, lanes = LANES) {
   });
 }
 
-/** The lanes, each kept to the check ids of a small selection (scripts/release-select); a lane with nothing left is dropped. `narrow`: its function. */
+/** The lanes, each kept to the check ids of a small selection (scripts/release-select); a lane with nothing left is dropped. `narrow`: its function. The small tests always run. */
 export function narrowed(lanes, narrow) {
   return lanes.flatMap((l) => {
+    if (l.small) return [l];
     const n = { ...l, ...(l.logic ? { logic: narrow(l.logic) } : {}), ...(l.ui ? { ui: { ...l.ui, only: narrow(l.ui.only) } } : {}) };
     return n.logic?.length || n.ui?.only.length ? [n] : [];
   });
@@ -88,7 +89,7 @@ export function combine(lanes, files, sha) {
   const rows = lanes.map((l) => {
     const f = file(l);
     const infra = !f ? (started ? 'did not finish' : 'not started, the first check did not pass') : f.sha !== sha ? 'tested another commit' : f.infra;
-    return { id: l.id, title: l.title, minutes: f?.minutes ?? null, passed: f?.passed ?? 0, skipped: f?.skipped ?? 0, failing: f?.failing || [], flaky: f?.flaky || [], infra };
+    return { id: l.id, title: l.title, minutes: f?.minutes ?? null, passed: f?.passed ?? 0, skipped: f?.skipped ?? 0, failing: f?.failing || [], flaky: f?.flaky || [], infra, page: f?.page || '' };
   });
   return { ok: rows.length > 0 && rows.every((r) => !r.infra && !r.failing.length), rows };
 }
@@ -135,5 +136,6 @@ export function markdown({ ok, rows }, { sha, scope, leftOut = [] }) {
   if (leftOut.length) o.push('### Not run: not needed for these changes', ...leftOut.map((t) => `- ${t}`), '');
   o.push('| Part | Result | Passed | Failed | Minutes |', '|---|---|---|---|---|');
   for (const r of rows) o.push(`| ${r.title} | ${r.infra ? 'not finished' : r.failing.length ? 'failed' : 'passed'} | ${r.passed} | ${r.failing.length} | ${r.minutes ?? '-'} |`);
+  for (const r of rows) if (r.page) o.push('', r.page.trim());
   return `${o.join('\n')}\n`;
 }

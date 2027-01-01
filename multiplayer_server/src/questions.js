@@ -19,7 +19,7 @@ function warnOnce(key, message) {
 }
 
 /** The published question, or null to use the store (DATA_PUBLIC_BASE unset = silent). */
-async function publishedQuestion(gameId) {
+async function publishedQuestion(gameId, level) {
   if (!gameData.isConfigured()) return null;
   try {
     const m = await gameData.getManifest();
@@ -27,7 +27,7 @@ async function publishedQuestion(gameId) {
       if (PUBLISHED_GAMES.has(gameId)) warnOnce(gameId, `${gameId}: not published on the data host yet, using the questions store`);
       return null;
     }
-    return await gameData.fetchQuestion(gameId);
+    return await gameData.fetchQuestion(gameId, Math.random, undefined, level);
   } catch (err) {
     warnOnce(gameId, `${gameId}: data host unavailable (${err.message}), using the questions store`);
     return null;
@@ -107,11 +107,11 @@ async function loadQuestion(game, qid) {
 // The pickers are shared with the published path (gameData.js mirrors src/utils/gameData.ts).
 const { pickRandom, pickDaily, PICKERS } = gameData;
 
-/** One question for a game id (a room deals once so every member plays the same one). */
-async function deal(gameId) {
-  const published = await publishedQuestion(gameId);
+/** One question for a game id (a room deals once so every member plays the same one), on `level` when there is one. */
+async function deal(gameId, level = null) {
+  const published = await publishedQuestion(gameId, level);
   if (published) return published;
-  const index = await loadIndex(gameId);
+  const index = gameData.onLevel(await loadIndex(gameId), level);
   if (!index.items.length) throw new Error(`no questions for ${gameId}`);
   const qid = (PICKERS[gameId] || pickRandom)(index);
   return loadQuestion(gameId, qid);
@@ -129,6 +129,7 @@ function nameLookup(names) {
   const exact = new Map();
   const loose = new Map();
   const nameOf = new Map();
+  const infoOf = new Map();
   const add = (m, key, id) => {
     if (!key) return;
     const ids = m.get(key);
@@ -137,6 +138,7 @@ function nameLookup(names) {
   };
   for (const n of names) {
     nameOf.set(n.id, n.full_name);
+    infoOf.set(n.id, n);
     add(exact, nameKey(n.full_name), n.id);
     for (const a of n.aliases || []) add(exact, nameKey(a), n.id);
     for (const s of [n.full_name, ...(n.aliases || [])]) {
@@ -161,7 +163,7 @@ function nameLookup(names) {
     const typed = String(g).trim();
     return NAME_SUFFIX.test(typed) ? [...(exact.get(nameKey(typed.replace(NAME_SUFFIX, ""))) || [])] : [];
   };
-  return { toId: (g) => toIds(g)[0] ?? null, toIds, resolveIds, nameOf: (id) => nameOf.get(id) ?? null };
+  return { toId: (g) => toIds(g)[0] ?? null, toIds, resolveIds, nameOf: (id) => nameOf.get(id) ?? null, infoOf: (id) => infoOf.get(id) ?? null };
 }
 
 function _setForTest(fixture) { testFiles = fixture ? fixture.files : null; manifest = null; files.clear(); warned.clear(); }

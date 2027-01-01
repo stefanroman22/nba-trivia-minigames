@@ -18,6 +18,7 @@ from django.db.models import Count, Sum
 
 from trivia.models import GameDailyStats, GameSession, Question, SeenQuestion
 from trivia.questions import specs
+from users.counted import COUNTED_ROWS
 
 WINDOW_DAYS = 14
 DEFAULT_RUNWAY_DAYS = 90
@@ -48,7 +49,7 @@ def saturation(slug, now):
     (SeenQuestion) at least 70% of its active qids. One grouped count, no per-user loop."""
     active = Question.objects.filter(game=slug, status=Question.STATUS_ACTIVE)
     n_active = active.count()
-    players = (GameSession.objects.filter(game=slug, user__isnull=False,
+    players = (GameSession.objects.filter(COUNTED_ROWS, game=slug, user__isnull=False,
                                           finished_at__gte=now - datetime.timedelta(days=WINDOW_DAYS))
                .values("user_id").distinct())
     n_players = players.count() if n_active else 0

@@ -6,7 +6,7 @@ import { test, expect, L } from '../../lib/fixtures.mjs';
 import { realUserAgent } from '../../lib/game-driver.mjs';
 import { gameById } from '../../lib/guest.mjs';
 import { adapterFor } from '../../games/index.mjs';
-import { both, finishBoth, openPair, releasePair, shotBoth, shownName, startMatch, waitNotice, waitState } from '../../lib/mp.mjs';
+import { NOTICE, both, finishBoth, onlineWith, optionsShown, resultStays, openPair, releasePair, shotBoth, shownName, startMatch, waitNotice, waitState } from '../../lib/mp.mjs';
 import { playBoth } from '../../lib/mp-play.mjs';
 
 test.use({ userAgent: realUserAgent });
@@ -25,17 +25,17 @@ function limit(p, label, ms) {
 
 test('[MP-TIMEOUT-01] @slow the relay\'s 30 s limits, for real: a lone search ends with "No opponent found", an unanswered rematch request with "No response in time.", a dropped opponent with "Match ended" after the grace window', async ({ mp }) => {
   test.setTimeout(420_000);
-  const pair = await openPair(mp, SW.path);
+  const pair = await openPair(mp, onlineWith(SW));
   const { host, joiner } = pair;
 
-  // 1. Matchmaking queue: alone for 30 s → back on the idle card with the reason in the Multiplayer card.
+  // 1. Matchmaking queue: alone for 30 s → back at the choices with the reason at the top of the screen.
   let t0 = Date.now();
-  await L(host.page, 'multiplayer.play1v1').click();
+  await L(host.page, 'multiplayer.onlinePlay').click();
   await waitState(host, 'searching');
   await waitState(host, 'idle', LIMIT_MS + SLACK_MS + 10_000);
   limit(host, 'matchmaking queue timeout', Date.now() - t0);
-  const none = await waitNotice(host, /No opponent found/, { where: 'card', timeout: 3000 });
-  if (none !== 'No opponent found. Please try again.') host.audit.violation('notice', { selector: '.mp-panel .mp-hint', measured: `"${none}"`, expected: '"No opponent found. Please try again."' });
+  const none = await waitNotice(host, /No opponent found/, { timeout: 3000 });
+  if (none !== 'No opponent found. Please try again.') host.audit.violation('notice', { selector: NOTICE, measured: `"${none}"`, expected: '"No opponent found. Please try again."' });
   await shotBoth(pair, 'no-opponent');
 
   // 2. Play-again request nobody answers: after 30 s both are told "No response in time." and the request is gone.
@@ -49,12 +49,13 @@ test('[MP-TIMEOUT-01] @slow the relay\'s 30 s limits, for real: a lone search en
   await both(pair, (p) => expect(L(p.page, 'multiplayer.prompt')).toHaveCount(0, { timeout: LIMIT_MS + SLACK_MS + 10_000 }));
   limit(host, 'play-again proposal timeout', Date.now() - t0);
   const res = await both(pair, (p) => waitNotice(p, /No response in time/, { timeout: 3000 }));
-  res.forEach((n, i) => { if (n !== 'No response in time.') [host, joiner][i].audit.violation('notice', { selector: '.om-notice', measured: `"${n}"`, expected: '"No response in time."' }); });
+  res.forEach((n, i) => { if (n !== 'No response in time.') [host, joiner][i].audit.violation('notice', { selector: NOTICE, measured: `"${n}"`, expected: '"No response in time."' }); });
   await both(pair, (p) => expect(L(p.page, 'multiplayer.playAgain')).toBeVisible());
   await shotBoth(pair, 'no-response');
+  await optionsShown(host);
   await L(host.page, 'multiplayer.exitGameLink').click({ timeout: 10_000 });
-  await waitState(joiner, 'ended', 10_000);
-  await L(joiner.page, 'multiplayer.endedExit').click();
+  await resultStays(joiner, host.username);
+  await L(joiner.page, 'multiplayer.exitGameLink').click();
   await both(pair, (p) => waitState(p, 'idle'));
 
   // 3. Reconnect grace: the joiner's tab goes away mid-match; the host sees "<joiner> disconnected. Trying to reconnect...",
@@ -65,7 +66,7 @@ test('[MP-TIMEOUT-01] @slow the relay\'s 30 s limits, for real: a lone search en
   await joiner.page.close();
   const jName = shownName(joiner, 'match');
   const gone = await waitNotice(host, /disconnected/, { timeout: 15_000 });
-  if (gone !== `${jName} disconnected. Trying to reconnect...`) host.audit.violation('notice', { selector: '.om-notice', measured: `"${gone}"`, expected: `"${jName} disconnected. Trying to reconnect..."` });
+  if (gone !== `${jName} disconnected. Trying to reconnect...`) host.audit.violation('notice', { selector: NOTICE, measured: `"${gone}"`, expected: `"${jName} disconnected. Trying to reconnect..."` });
   await expect(L(host.page, 'multiplayer.playbarChip').first()).toHaveClass(/\bis-offline\b/, { timeout: 5000 }).catch(() => host.audit.violation('grace', { selector: '.om-chip', measured: 'the opponent chip never showed Reconnecting', expected: 'is-offline while the opponent is away' }));
   await host.audit.shot('opponent-away'); // host only from here: the joiner's tab is closed (that is the check)
   await waitState(host, 'ended', LIMIT_MS + SLACK_MS + 20_000);

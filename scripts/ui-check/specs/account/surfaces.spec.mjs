@@ -5,6 +5,7 @@ import { mintTokens } from '../../lib/accounts.mjs';
 import { VIEWPORTS } from '../../lib/viewports.mjs';
 import { LOCAL_LOAD, playableGames, recordFrames, fadeSummary } from '../../lib/guest.mjs';
 import { motionStep, tabSlide, apiCall, clearFriendship, clearFriendshipChecked, isFriend, expectSignedIn } from '../../lib/account.mjs';
+import { noticeMovesNothing } from '../../lib/mp.mjs';
 
 const LANDING = '#account .profile-card';
 
@@ -158,6 +159,23 @@ test('[AC-SURF-02] friend request round trip: a request from testuser2, then the
       await audit.shot('request-incoming');
     });
 
+    await test.step('pending: a Decline that fails is told at the top of the screen, moves nothing, and stays until it is closed', async () => {
+      const refused = '**/api/decline-friend-request/';
+      await page.route(refused, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"Something went wrong."}' }));
+      const said = await noticeMovesNothing({ page, audit }, ['.fr-tabs', '.fr-row', '.profile-card'], async () => {
+        await row().getByRole('button', { name: 'Decline' }).click();
+        await expect(L(page, 'multiplayer.notice')).toHaveCount(1, { timeout: 8000 });
+      }, { tail: 5000 });
+      expect(said.role, 'read out at once').toBe('alert');
+      await expect(L(page, 'multiplayer.notice'), 'still there after five seconds').toHaveCount(1);
+      await expect(row(), 'the request is still there').toBeVisible();
+      await audit.layout({ scope: '.nt' });
+      await audit.shot('action-failed');
+      await L(page, 'multiplayer.noticeClose').click();
+      await expect(L(page, 'multiplayer.notice')).toHaveCount(0, { timeout: 3000 });
+      await page.unroute(refused);
+    });
+
     await test.step('pending: Find shows "Sent you a request"', () => findStatus('Sent you a request', 'find-pending'));
 
     await test.step('seed: the solo account accepts (API)', async () => {
@@ -182,49 +200,56 @@ test('[AC-SURF-02] friend request round trip: a request from testuser2, then the
     });
 
     await test.step('friends: Find shows "Friends"', () => findStatus('Friends', 'find-friend'));
-    await audit.console({ allow: LOCAL_LOAD });
+    await audit.console({ allow: [...LOCAL_LOAD, /decline-friend-request/, /status of 500/] });
   } finally {
     await clearFriendshipChecked(audit, request, session.username, otherId);
   }
   await audit.done();
 });
 
-test('[AC-ONLINE-01] @perf Play Online (1v1) shows the searching screen with Cancel; Cancel returns to the idle card with animation', async ({ page, audit, vp }) => {
+test('[AC-ONLINE-01] @perf Play online on a game\'s page opens Play online with that game; Play 1v1 shows the searching screen with Cancel; Cancel returns to the choices with animation, twice', async ({ page, audit, vp }) => {
   test.setTimeout(180_000);
   // Each viewport searches in a different game, so parallel workers never match each other.
   const games = playableGames().filter((g) => g.online);
   const game = games[Object.keys(VIEWPORTS).indexOf(vp.id) % games.length];
   await audit.goto(game.path, { waitFor: '.stage-col .idle' });
   await expectSignedIn(page);
-  const play = L(page, 'account.mpPlay1v1');
-  await expect(play).toBeVisible();
+  await expect(L(page, 'account.mpPlayOnline')).toBeVisible();
   await expect(L(page, 'account.mpFriendButton')).toBeVisible();
-  await expect(L(page, 'guest.mpLoginBtn')).toHaveCount(0);
   await audit.layout({ scope: 'aside.game-aside' });
   await audit.shot('idle');
+  await L(page, 'account.mpPlayOnline').click();
+  await expect(page).toHaveURL(new RegExp(`/online\\?game=${game.id}`), { timeout: 10_000 });
+  await expect(L(page, 'multiplayer.onlineGameName')).toHaveText(game.name);
+  await expect(L(page, 'guest.mpLoginBtn'), 'signed in: no log-in link').toHaveCount(0);
+  const play = L(page, 'multiplayer.onlinePlay');
+  await expect(play).toBeVisible();
+  await page.waitForTimeout(600);
+  await audit.layout({ scope: '.stage-col' });
+  await audit.shot('picked');
 
-  for (const via of ['stage Cancel', 'side Cancel']) {
+  for (const via of ['Cancel', 'Cancel again']) {
     await test.step(via, async () => {
       await play.click();
       await expect(L(page, 'account.mpSearchingStage')).toBeVisible({ timeout: 15_000 });
       await expect(L(page, 'account.mpSearchingStage')).toContainText('Finding an opponent');
-      await expect(L(page, 'account.mpAsideButton')).toHaveText('Cancel', { useInnerText: true });
+      await expect(L(page, 'account.mpSearchingStage').locator('.sb-next-name')).toHaveText(game.name);
+      await expect(L(page, 'account.mpSearchingCancel')).toHaveText('Cancel');
       await page.waitForTimeout(500);
-      if (via === 'stage Cancel') { await audit.layout({ scope: '.stage-col' }); await audit.shot('searching'); }
+      if (via === 'Cancel') { await audit.layout({ scope: '.stage-col' }); await audit.shot('searching'); }
 
       const frames = await recordFrames(page, '.om-stage--compact', async () => {
         await motionStep(audit, `${via} -> idle`, async () => {
-          if (via === 'stage Cancel') await L(page, 'account.mpSearchingCancel').click();
-          else await L(page, 'account.mpAsideButton').click();
-          await expect(L(page, 'guest.gameIdle')).toBeVisible({ timeout: 10_000 });
-        }, { watch: ['.stage-col', 'aside.game-aside', 'aside.game-aside .mp-panel'], settleMs: 700 });
+          await L(page, 'account.mpSearchingCancel').click();
+          await expect(play).toBeVisible({ timeout: 10_000 });
+        }, { watch: ['.stage-col', '.stage-shell'], settleMs: 700 });
       }, { tail: 400 });
       const fade = fadeSummary(frames);
       if (fade.intermediate < 1 && !fade.blind) audit.violation('snap', { selector: '.om-stage--compact', measured: `${via}: no part-way frame among ${fade.frames} sampled while the searching screen left`, expected: 'an animated exit' });
       await expect(L(page, 'account.mpSearchingStage')).toHaveCount(0);
       await expect(play).toBeVisible();
       await expect(play).toBeEnabled();
-      if (via === 'stage Cancel') await audit.shot('after-cancel');
+      if (via === 'Cancel') await audit.shot('after-cancel');
     });
   }
   await audit.console({ allow: LOCAL_LOAD });

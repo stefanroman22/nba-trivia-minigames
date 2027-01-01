@@ -128,8 +128,8 @@ export async function playWordleDaily(): Promise<FetchResult> {
 }
 
 /** What the server tells about Wordle's word: `clue` (the player's main team and years) after three misses,
- *  `name` (the full name) once the game is over. The server decides which from the guesses. */
-export type WordleClue = { clue?: string; name?: string };
+ *  `name` (the full name) and `person_id` once the game is over. The server decides which from the guesses. */
+export type WordleClue = { clue?: string; name?: string; person_id?: number };
 
 /** Asks for the clue of `word` after `guesses`, solo and online; null when the request fails. */
 export async function fetchWordleClue(word: string, guesses: string[]): Promise<WordleClue | null> {
@@ -221,8 +221,8 @@ export function formatDailyCountdown(nextResetAt: string): string {
 
 // ---- Leaving a daily run ----
 // A daily play is recorded when it starts; the board is saved after each guess (utils/dailyResume.ts) and
-// can be finished today. The game page marks the run here and every way out asks first (useRoomGuard's
-// confirmLeave, the shell's Close game) or lets the browser warn (beforeunload, on the page).
+// can be finished today. The game page marks the run here: Close game asks first, and the browser warns before
+// a reload (beforeunload, on the page). Any other way out just goes.
 let dailyRunInProgress: DailyLockGame | null = null;
 
 /** The game page reports whether a daily run is in progress (null when none is). */
@@ -240,5 +240,6 @@ export function confirmLeaveDailyRun(): Promise<boolean> {
     `Leave today's ${copy.short}?`,
     "Close game",
     "Keep playing",
+    game !== "wordle",
   );
 }

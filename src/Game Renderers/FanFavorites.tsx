@@ -16,16 +16,19 @@ import { nbaCoaches } from "../constants/nbaCoaches";
 import { nbaSeasons } from "../utils/seasons";
 import { FAN_FAVORITES_MAX, fanFavoritesScore } from "../utils/gameScoring";
 import { twoLineEm } from "../utils/nameFit";
-import { FEEDBACK, PLACEHOLDER, WIN_LABEL } from "../constants/messages";
+import { FEEDBACK, PLACEHOLDER, ON_BOARD } from "../constants/messages";
 import { boardShareText } from "../utils/shareResult";
 import { useShareButton } from "../hooks/useShareButton";
-import type { FanFavoritesQuestion, OnGameEnd } from "../types/types";
+import type { FanFavoritesQuestion, OnGameEnd, OnScore } from "../types/types";
+import { useReportScore } from "../hooks/useReportScore";
 import type { AnswerReview } from "../types/review";
 import "../styles/FanFavorites.css";
+import { useAnswersShown } from "../context/BoardHoldContext";
 
 interface FanFavoritesProps {
   gameInfo: FanFavoritesQuestion[];
   onGameEnd: OnGameEnd;
+  onScore?: OnScore;
   onPlayAgain?: () => void;
   onClose?: () => void;
 }
@@ -48,7 +51,7 @@ const LONG_BOARD = 11;
 const surveyDateLabel = (date: string) =>
   new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
-function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavoritesProps) {
+function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose, onScore }: FanFavoritesProps) {
   const [revealed, setRevealed] = useState<Record<number, boolean>>({});
   const [lostReveal, setLostReveal] = useState<Record<number, boolean>>({});
   const [numberLifes, setNumberLifes] = useState(3);
@@ -60,7 +63,7 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
   const popTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // End-state: the board stays in view; the bottom slot fades submission → loader
   // → score (win and loss both play this in-place sequence — see EndSequence).
-  const [endState, setEndState] = useState<{ score: number; win: boolean } | null>(null);
+  const [endState, setEndState] = useState<{ score: number } | null>(null);
   const [bottomPhase, setBottomPhase] = useState<EndSequencePhase>("input");
   // Full ~5k NBA player names, loaded on demand for player-category boards.
   const [playerPool, setPlayerPool] = useState<string[]>([]);
@@ -72,9 +75,11 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
   // (Close game) still hands the points to the shell (flushPendingEnd, on unmount).
   const pendingEndRef = useRef<(() => void) | null>(null);
   const reduce = useReducedMotion();
+  const answersShown = useAnswersShown();
   const { shareLabel, share } = useShareButton();
 
   const question = gameInfo && gameInfo.length > 0 ? gameInfo[0] : null;
+  useReportScore(fanFavoritesScore(Object.values(revealed).filter(Boolean).length, question?.answers.length ?? 0), onScore);
 
   // All delayed work goes through these so an exit/unmount can never fire a
   // stale onGameEnd (or setState) for an abandoned game.
@@ -205,14 +210,18 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
       const nextRevealed = { ...revealed, [idx]: true };
       setRevealed(nextRevealed);
       // No "+N": a find is worth its share of the board (200 / 7 is no whole number). The slot shows the fan count.
-      flashPopup(FEEDBACK.fansSaid(hit.count), "var(--good)");
+      flashPopup(FEEDBACK.fansSaid(hit.count), ON_BOARD);
 
       if (Object.keys(nextRevealed).length === question.answers.length) {
         setFinished(true);
         sendGuessLog();
         // Win → in-place: submission fades out, a loader shows, then the score
-        // + Play again fade in (same sequence as the loss).
-        setBottomPhase("loader");
+        // + Play again fade in (same sequence as the loss). Online the score comes at once.
+        if (answersShown) {
+          setEndState({ score: FAN_FAVORITES_MAX });
+          setBottomPhase("score");
+          answersShown();
+        } else setBottomPhase("loader");
         const end = () => onGameEnd?.(FAN_FAVORITES_MAX, { inPlace: true, review: reviewOf(nextRevealed) });
         // Solo only (the shell passes onClose; an online match does not): online, leaving
         // the match or the host's restart must not submit a round that is gone.
@@ -220,10 +229,23 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
         later(() => {
           pendingEndRef.current = null;
           end();
-          setEndState({ score: FAN_FAVORITES_MAX, win: true });
+          setEndState({ score: FAN_FAVORITES_MAX });
           setBottomPhase("score");
         }, 700);
       }
+      return;
+    }
+
+    // Right, but left off the board (it shows only the most popular answers): no heart lost. Logged as the
+    // right answer it is, so an answer players keep naming can earn its place on the board.
+    const left = matchAnswer(raw, question.also ?? []);
+    if (left >= 0) {
+      const { answer } = question.also![left];
+      if (!wrongTriesRef.current.has(normalizeAnswer(answer))) {
+        wrongTriesRef.current.add(normalizeAnswer(answer));
+        guessLogRef.current.push({ question_id: question.qid, answer, correct: true, elapsed_ms: elapsedMs });
+      }
+      flashPopup(FEEDBACK.notATopAnswer, "var(--muted)");
       return;
     }
 
@@ -252,14 +274,19 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
       toReveal.forEach((slot, i) => {
         later(() => setLostReveal((prev) => ({ ...prev, [slot]: true })), 260 + i * 260);
       });
-      // …then the score + Play again fade in once they've all shown.
+      // …then the score + Play again fade in once they've all shown (online with the last one).
+      if (answersShown) later(() => {
+        setEndState({ score: finalScore });
+        setBottomPhase("score");
+        answersShown();
+      }, toReveal.length * 260);
       const end = () => onGameEnd?.(finalScore, { inPlace: true, review: reviewOf(revealed) });
       // Solo only, as in the win path above.
       pendingEndRef.current = onClose ? end : null;
       later(() => {
         pendingEndRef.current = null;
         end();
-        setEndState({ score: finalScore, win: false });
+        setEndState({ score: finalScore });
         setBottomPhase("score");
       }, 260 + toReveal.length * 260 + 380);
     } else {
@@ -355,8 +382,6 @@ function FanFavorites({ gameInfo, onGameEnd, onPlayAgain, onClose }: FanFavorite
           <ScorePanel
             score={endState?.score ?? 0}
             outOf={FAN_FAVORITES_MAX}
-            label={WIN_LABEL.board}
-            won={endState?.win}
             onPlayAgain={onPlayAgain}
             onClose={onClose}
             onShare={onShare}

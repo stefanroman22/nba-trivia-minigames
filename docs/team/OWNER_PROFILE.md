@@ -261,6 +261,9 @@ Dated owner rulings. A ticket that contradicts one is sent back.
   (owner, 2026-12-25, confirmed the new look)
 - [medium] The main button is centred: "make button play again centred not left"; Share result left of it, Close game right.
   (owner, 2026-12-25, confirmed the new look; `GM-SHARE-ALL` checks it)
+- [high] Buttons show their rank: main ones big in one row, small ones in a row under them, never all on one row, sideways phones
+  included ("the button all on same row is bad so keep that in mind for guidelines"; he wants "hierarchy" and efficient
+  compartments). UI-42, GAME_DESIGN 7.3. (owner, 2026-12-30, rejected five end buttons on one line)
 - [high] "Simple, professional, minimalist and smooth" is the standard he states himself (2026-09-06).
 - [high] Everything centred on one line. Equal spacing. A fixed frame that never jumps.
 - [high] One accent colour; neutral for secondary actions (Skip is not orange).
@@ -329,6 +332,8 @@ All of these are [low] or [medium]. A reviewer should not send work back on them
 - **2026-12-22** [medium] Never build the proposed random no-points round after today's Wordle or Contexto is finished ("No"). (owner, 2026-12-22, t-20261212-a-random-no-points-round-after-today-s)
 - **2026-12-27** [high] A push to dev is quick, so he can look at the UI and logic himself; the checks run when he says to push dev to main. Pass and no visible change: release without asking again. A fix changed the UI: he reviews it first. (owner, 2026-12-27, session)
 - **2026-12-27** [high] A check runs only when it is really needed: online tests are skipped by default when nothing online changed, and after a fix only that check and what the fix can touch run again. (owner, 2026-12-27, session)
+- **2026-12-30** [high] The admin panel needs no extensive UI checks, only whether its functions work. No reason given (owner, 2026-12-30, session)
+- **2026-12-30** [high] Updates of the checks need no approval: he cannot check test code himself. They run before every release and every night (owner, 2026-12-30, session)
 
 ## Open questions
 

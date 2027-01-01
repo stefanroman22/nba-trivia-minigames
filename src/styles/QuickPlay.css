@@ -1,35 +1,81 @@
-/* The home page's playable game (components/QuickPlay): the game page's own area (MiniGame.css) as one section. */
-.quick-play { margin-top: 44px; display: flex; flex-direction: column; gap: 18px; scroll-margin-top: 76px; }
-.quick-play-link { position: relative; font-size: 13px; font-weight: 600; color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
-.quick-play-link::after { content: ""; position: absolute; inset: -13px -8px; } /* a 44px press */
-@media (hover: hover) { .quick-play-link:hover { color: var(--text); } }
-.quick-play-link:active { color: var(--text); }
+/* The home page's playable game (components/HomeGame) and the 1v1 banner around it (QuickPlay, MatchPitch).
+   The game itself is the game page's own area (MiniGame.css), without the list of games. */
 
-/* No How to play row here (a game page's second row): the rail ends with the stage, and the Multiplayer card follows it. */
-@media (min-width: 820px) {
-  .quick-play .rail-cell { grid-area: 1 / 1; }
-  .quick-play .game-aside { grid-area: 2 / 1 / auto / -1; }
+/* ===== The banner: the pitch beside the game; phone and tablet: under it ===== */
+.quick-play {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 44px;
+  scroll-margin-top: 76px;
+  border: 1px solid var(--line2);
+  border-radius: 18px;
+  background: var(--surface);
 }
-@media (min-width: 1200px) {
-  .quick-play .game-layout { grid-template-rows: auto; }
-  .quick-play .game-aside { grid-area: 1 / 3; }
+.quick-play .home-game { order: -1; border: 0; background: none; }
+/* Two halves of a match-up, split on the slant: warm for the player, dark for the game. */
+.quick-play::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(to top, color-mix(in srgb, var(--brand-deep) 40%, transparent), transparent 62%);
+  pointer-events: none;
+}
+.pitch { container: pitch / inline-size; display: flex; flex-direction: column; justify-content: center; gap: 18px; min-width: 0; padding: 6px clamp(16px, 3vw, 28px) clamp(20px, 3vw, 28px); }
+.pitch-head { display: flex; flex-direction: column; gap: 10px; }
+.pitch-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: color-mix(in srgb, var(--brand2) 70%, var(--text)); }
+.pitch-title { font-size: clamp(27px, 7.2vw, 40px); line-height: 1.05; text-wrap: balance; }
+/* A stored session, before React is there (Landpage's PLAYER_SCRIPT). */
+html[data-player] .pitch-guests { display: none; }
+
+.pitch-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+@container pitch (max-width: 419px) {
+  .pitch-actions .btn { flex: 1 1 0; padding-inline: 10px; font-size: 15px; white-space: nowrap; }
+}
+/* The narrowest phones: still next to each other. */
+@container pitch (max-width: 299px) {
+  .pitch-actions { gap: 8px; }
+  .pitch-actions .btn { padding-inline: 6px; font-size: 14px; }
 }
 
-/* The space the area takes, reserved before it is there, so nothing below it ever moves: first by the section
-   (.is-waiting, no chunk yet), then by the loader of the game that deals itself (data-dealing). Measured from the
-   opening game's board; the rest is the strip, the title row, the gaps and the Multiplayer card (shorter for a player). */
-.quick-play { --qp-board: 351px; --qp-pad: clamp(14px, 2.6vw, 30px); --qp-rest: 130px; --qp-aside: 162px; }
-@media (max-width: 469px) { .quick-play { --qp-aside: 181px; } } /* the card's sentence takes two lines */
-@media (max-height: 620px) and (max-width: 819px) { .quick-play { --qp-rest: 123px; } }
-@media (max-width: 411px) { .quick-play { --qp-board: 366px; } } /* cards under 139px: names take a third line (PlayOffSeries.css) */
-@media (max-width: 340px) { .quick-play { --qp-board: 357px; --qp-aside: 171px; } }
-@media (min-width: 820px) { .quick-play { --qp-pad: 30px; --qp-rest: 66px; } }
-@media (min-width: 1200px) { .quick-play { --qp-rest: 48px; --qp-aside: 0px; } }
-@media (max-height: 480px) { .quick-play { --qp-board: 297px; --qp-pad: 14px; } }
-@media (max-height: 480px) and (max-width: 819px) { .quick-play { --qp-rest: 113px; } }
-@media (max-height: 480px) and (min-width: 820px) and (max-width: 1199px) { .quick-play { --qp-rest: 62px; } }
-@media (max-width: 1199px) { .quick-play.is-player { --qp-aside: 118px; } }
-.quick-play-body.is-waiting { display: grid; align-items: center; min-height: calc(var(--qp-board) + 2 * var(--qp-pad) + var(--qp-rest) + var(--qp-aside)); }
-.quick-play-body.is-waiting .quick-play-view { display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.quick-play .game-layout[data-dealing] .stage-inner { min-height: calc(var(--qp-board) + 2 * var(--qp-pad)); max-height: none; }
-.quick-play-note { font-size: 14px; color: var(--muted); text-align: center; }
+@media (min-width: 900px) {
+  .quick-play { grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); align-items: center; gap: clamp(24px, 4vw, 64px); padding: clamp(20px, 2.4vw, 32px); padding-left: clamp(24px, 4vw, 56px); background: var(--bg); }
+  .quick-play::before {
+    background: linear-gradient(115deg, color-mix(in srgb, var(--brand-deep) 72%, var(--bg)), color-mix(in srgb, var(--brand-deep) 16%, var(--bg)) 58%);
+    clip-path: polygon(0 0, 60% 0, 47% 100%, 0 100%);
+  }
+  .quick-play .home-game { order: 0; border: 1px solid var(--line2); background: var(--surface); }
+  .pitch { gap: 24px; padding: 0; }
+  .pitch-head { gap: 14px; }
+  .pitch-title { font-size: clamp(36px, 4.3vw, 62px); line-height: 1.02; }
+}
+
+/* ===== One game in a card: the title row and the stage share it ===== */
+.home-game { position: relative; min-width: 0; border: 1px solid var(--line2); border-radius: 16px; background: var(--surface); }
+.home-game .game-layout { display: block; }
+.home-game .game-grid { display: block; }
+.home-game .stage-col { gap: 0; }
+/* As wide as the game's own frame (ui.css .gf), so the name and the board share their left edge. */
+.home-game .stage-title { width: calc(100% - 2 * var(--qp-pad)); max-width: 560px; min-height: 38px; margin: 16px auto 0; position: relative; z-index: 1; } /* above the stage: the button's 44px tap area reaches into it */
+.home-game .stage-shell { border: 0; border-radius: 0 0 16px 16px; background: none; box-shadow: none; }
+.home-game .stage-dots { display: none; }
+.home-game .stage-inner { --stage-pad: var(--qp-pad); padding-top: 18px; }
+.stage-name { font-size: clamp(15px, 4.2vw, 19px); line-height: 1.15; text-wrap: balance; }
+
+/* The space a game takes, reserved before it is there, so nothing below it ever moves: first by the card (.is-waiting,
+   no chunk yet), then by the loader of the game that deals itself (data-dealing). --qp-board is the game's own height,
+   measured; the rest is the title row and the padding. */
+.home-game { --qp-board: 351px; --qp-pad: clamp(14px, 2.6vw, 30px); --qp-stage: calc(var(--qp-board) + 18px + var(--qp-pad)); }
+@media (max-width: 411px) { .home-game { --qp-board: 367px; } } /* narrow cards: names take a third line (PlayOffSeries.css) */
+@media (min-width: 900px) and (max-width: 973px) { .home-game { --qp-board: 370px; } }
+@media (max-width: 340px) { .home-game { --qp-board: 357px; } }
+@media (max-height: 480px) { .home-game { --qp-board: 303px; } }
+@media (min-width: 820px) { .home-game { --qp-pad: 24px; } }
+@media (max-height: 480px) { .home-game { --qp-pad: 14px; } }
+.home-game.is-waiting { display: grid; align-items: center; min-height: calc(var(--qp-stage) + 54px); }
+.home-game.is-waiting .home-game-view { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.home-game .game-layout[data-dealing] .stage-inner { min-height: var(--qp-stage); max-height: none; }
+.home-game-note { font-size: 14px; color: var(--muted); text-align: center; }

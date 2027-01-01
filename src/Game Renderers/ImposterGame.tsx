@@ -16,16 +16,15 @@
 // (endedRef guard) once the reveal is finalized.
 import { useEffect, useMemo, useRef, useState, type Ref } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useSelector } from "react-redux";
 import AutocompleteInput from "../components/AutoCompleteInput";
 import SubmitGuessPopup from "../components/SubmitGuessPopUp";
 import { Button, GameFrame, ProgressBar, Spinner } from "../components/ui";
 import { playerKey, useMultiplayer } from "../context/MultiplayerContext";
-import type { RootState } from "../store";
 import type { ImposterQuestion, OnGameEnd } from "../types/types";
 import { imposterReview } from "../utils/turnReview";
 import { keyboardFocus } from "../utils/keyboardFocus";
 import "../styles/ImposterGame.css";
+import { useAnswersShown } from "../context/BoardHoldContext";
 
 const CLUE_LIMIT = 30; // matches the server's clue slice
 const STEP_SECONDS = 45; // IMPOSTER_STEP_MS on the server → the deadline bar span
@@ -157,10 +156,10 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction, 
   const isRoom = multiplayer === true;
   const state = (turn ?? null) as ImposterState | null;
   const reduce = useReducedMotion();
+  const answersShown = useAnswersShown();
 
-  const { mp } = useMultiplayer();
-  const user = useSelector((s: RootState) => s.user.user);
-  const selfUid = playerKey(user);
+  const { mp, self } = useMultiplayer();
+  const selfUid = playerKey(self);
 
   const [clueText, setClueText] = useState("");
   const [guessText, setGuessText] = useState("");
@@ -219,8 +218,8 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction, 
     const m = new Map<string, Seat>();
     m.set(selfUid, {
       uid: selfUid,
-      name: user?.username || "You",
-      photo: user?.profile_photo,
+      name: self?.username || "You",
+      photo: self?.profile_photo,
       isSelf: true,
     });
     mp.opponents.forEach((o) => {
@@ -228,7 +227,7 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction, 
       if (!m.has(uid)) m.set(uid, { uid, name: o.username || "Player", photo: o.profile_photo, isSelf: false });
     });
     return m;
-  }, [selfUid, user, mp.opponents]);
+  }, [selfUid, self, mp.opponents]);
 
   const seatOf = (uid: string): Seat =>
     seatByUid.get(uid) ?? { uid, name: "Player", photo: null, isSelf: uid === selfUid };
@@ -243,6 +242,7 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction, 
     const myScore = state?.scores?.[selfUid] ?? 0;
     // Answer review: the reveal as it stands, plus every clue each player gave.
     const review = state ? imposterReview(state, seatOf) : undefined;
+    answersShown?.();
     later(() => onGameEnd?.(myScore, { review }), 700);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRoom, finalized]);
@@ -274,7 +274,7 @@ export default function ImposterGame({ gameInfo, onGameEnd, turn, onTurnAction, 
             <span><strong>Vote</strong> out who you think is bluffing. Caught Imposters get one guess to steal it back.</span>
           </li>
         </ol>
-        <p className="imp-explain-cta">Open “Play Online → Private room” to start a game.</p>
+        <p className="imp-explain-cta">Open Play online and create a room to start a game.</p>
       </div>
         </GameFrame.Board>
         <GameFrame.Action>{null}</GameFrame.Action>

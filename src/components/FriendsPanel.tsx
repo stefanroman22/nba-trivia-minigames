@@ -6,8 +6,8 @@ import SwapText from "./motion/SwapText";
 import { AutoSize } from "./motion/AutoHeight";
 import SegmentedTabs from "./motion/SegmentedTabs";
 import { durations, easing } from "../motion/tokens";
-import { errorIn, reducedFade, swap } from "../motion/variants";
-import { nameNoteSlot } from "../utils/nameCheck";
+import { reducedFade, swap } from "../motion/variants";
+import { clearNote, notify } from "../utils/notify";
 import {
   useFriends,
   searchUsers,
@@ -16,6 +16,9 @@ import {
   type FriendUser,
   type FriendSearchResult,
 } from "../hooks/useFriends";
+
+/** Why an action failed, at the top of the screen; null when a new try starts. */
+const showActionError = (message: string | null) => { if (message) notify("error", message); else clearNote(); };
 
 type Tab = "friends" | "requests" | "find" | "blocked";
 
@@ -91,7 +94,7 @@ export default function FriendsPanel() {
   const withBusy = async (key: string, action: () => Promise<void>) => {
     if (busy.has(key)) return;
     setBusy((s) => new Set(s).add(key));
-    setActionError(null);
+    showActionError(null);
     try {
       await action();
     } catch (e) {
@@ -100,13 +103,6 @@ export default function FriendsPanel() {
       setBusy((s) => { const next = new Set(s); next.delete(key); return next; });
     }
   };
-  // `id` keys the alert, so the same message again still replays its entrance. Null clears it (a new try starts).
-  const [actionError, setActionError] = useState<{ id: number; message: string } | null>(null);
-  const errorSeq = useRef(0);
-  const showActionError = useCallback((message: string | null) => {
-    setActionError(message ? { id: ++errorSeq.current, message } : null);
-  }, []);
-
   // One loading state, owned by each list's own placeholder line: the tabs and
   // the search box render at once, and only the line under the list swaps
   // "Loading…" → its empty copy. The requests/blocked lists come from the
@@ -141,19 +137,6 @@ export default function FriendsPanel() {
         value={tab}
         onChange={setTab}
       />
-
-      {/* Always-mounted slot, as in FeedbackModal: only the clip's height and opacity glide. */}
-      <div className="fr-error-slot">
-        <AnimatePresence initial={false}>
-          {actionError && (
-            <motion.div key="fr-error" className="fr-error-clip" variants={reduce ? reducedFade : nameNoteSlot} initial="hidden" animate="visible" exit={reduce ? "exit" : "hidden"}>
-              <motion.p key={actionError.id} role="alert" className="fr-error" variants={reduce ? reducedFade : errorIn} initial="hidden" animate="visible">
-                {actionError.message}
-              </motion.p>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
 
       {/* One keyed pane per tab: the body cross-fades as the SegmentedTabs thumb slides.
           Opacity/transform only, the modal's height is never animated. */}
@@ -288,6 +271,7 @@ function FriendsTab({
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   // The list ran empty by removing its last row (not by a search): the row closes as the empty line opens.
   const [emptied, setEmptied] = useState(false);
@@ -310,8 +294,11 @@ function FriendsTab({
       rowsQueryRef.current = q;
       setResults((prev) => (append ? [...prev, ...page.results] : page.results));
       setTotal(page.total);
+      setFailed(false);
     } catch {
-      if (q === queryRef.current) onError("Could not load your friends.");
+      if (q !== queryRef.current) return;
+      if (append) onError("Could not load your friends.");
+      else { setResults([]); setFailed(true); }
     } finally {
       if (append) setLoadingMore(false);
       else setLoading(false);
@@ -355,6 +342,8 @@ function FriendsTab({
 
   const line: EmptyState = loading
     ? { key: "loading", text: "Loading your friends…" }
+    : failed
+      ? { key: "error", text: "Could not load your friends." }
     : query.trim()
       ? { key: "no-match", text: "No friends match that search." }
       : { key: "empty", text: "No friends yet — try the Find tab." };

@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useModal } from "../context/ModalContext";
-import { readGuestPoints } from "../utils/guestPoints";
+import { readGuestPoints, SIGNUP_BONUS } from "../utils/guestPoints";
 import Chevron from "./ui/Chevron";
 
-const PERKS = ["Keep the points you score", "Rank progress & a streak on every device", "1v1 online multiplayer"];
+const PERKS = [`${SIGNUP_BONUS} bonus points to start with`, "Rank progress & a streak on every device", "Add friends and compare points"];
 
 /** Logged-out teaser on the home page, prompting sign-in. */
 export default function GuestPanel() {
@@ -18,22 +18,22 @@ export default function GuestPanel() {
       <div aria-hidden="true" className="guest-panel-glow" />
       <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: 9 }}>
         <span className="guest-panel-eyebrow">PLAYING AS GUEST</span>
-        <h3 className="font-display" style={{ fontSize: 21, lineHeight: 1.15 }}>Save your points &amp; challenge friends</h3>
-        <p style={{ fontSize: 13.5, color: "var(--muted)", lineHeight: 1.5 }}>
+        <h2 className="font-display guest-panel-title">Save your points &amp; climb the ranks</h2>
+        <p className="guest-panel-text">
           {guestPoints > 0 ? (
             <>
               You've scored <strong style={{ color: "var(--text)" }} className="tnum">{guestPoints.toLocaleString("en-US")} pts</strong> as a guest.
-              Sign up now to keep them, claim a rank, and play head-to-head online.
+              Sign up now to keep them, claim a rank and build a streak.
             </>
           ) : (
-            "Sign up to keep the points you score, build a streak, and play head-to-head online."
+            "Sign up to keep the points you score, claim a rank and build a streak."
           )}
         </p>
       </div>
 
-      <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: 9 }}>
+      <div className="guest-panel-perks">
         {PERKS.map((perk) => (
-          <div key={perk} style={{ display: "flex", alignItems: "center", gap: 9, fontSize: 13, color: "var(--text)" }}>
+          <div key={perk} style={{ display: "flex", alignItems: "center", gap: 9 }}>
             <span style={{ color: "var(--good)" }}>✓</span> {perk}
           </div>
         ))}

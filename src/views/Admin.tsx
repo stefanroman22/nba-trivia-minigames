@@ -15,6 +15,7 @@ import { levelOfRecord } from "../utils/seriesDifficulty";
 import FeedbackTab from "../components/admin/FeedbackTab";
 import UsersTab from "../components/admin/UsersTab";
 import DivisionsTab from "../components/admin/DivisionsTab";
+import SocialTab from "../components/admin/SocialTab";
 import QuestionLabeler from "../components/admin/QuestionLabeler";
 import GameFacts from "../components/admin/GameFacts";
 import { LevelTag, SeriesLevelTotals } from "../components/admin/SeriesLevels";
@@ -470,7 +471,7 @@ function GamesTab() {
 /* ------------------------------------------------------------------ */
 /*  Page                                                               */
 /* ------------------------------------------------------------------ */
-const ADMIN_TABS = ["games", "feedback", "users", "divisions"] as const;
+const ADMIN_TABS = ["games", "feedback", "users", "divisions", "social"] as const;
 
 function Admin() {
   const navigate = useNavigate();
@@ -560,22 +561,33 @@ function Admin() {
           >
             Divisions
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "social"}
+            tabIndex={tabs.tabIndexFor("social")}
+            className={`admin-tab${tab === "social" ? " is-active" : ""}`}
+            onClick={() => setTab("social")}
+          >
+            Social
+          </button>
         </div>
         {tab === "games" && <GamesTab />}
         {tab === "feedback" && <FeedbackTab onNewCount={setNewFeedback} />}
         {tab === "users" && <UsersTab />}
         {tab === "divisions" && <DivisionsTab />}
+        {tab === "social" && <SocialTab />}
       </>
     );
   }
 
   return (
     <div className="app-shell">
-      <Navigation type="back" />
+      <Navigation />
       <main className="page admin-page">
         <header className="admin-head">
           <h1 className="font-display admin-title">Admin</h1>
-          <p className="admin-sub">Games, data sources, player feedback, players, how they use the site and what the automated teams did.</p>
+          <p className="admin-sub">Games, data sources, player feedback, players, how they use the site, what the automated teams did and social posts.</p>
         </header>
         {content}
       </main>

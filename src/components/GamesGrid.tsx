@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useNavigate } from "../hooks/useNavigate";
-import { visibleGames as games } from "../utils/GameUtils";
+import { playableGames, visibleGames } from "../utils/GameUtils";
+import { RANDOM_CARD } from "../utils/randomGame";
 import AutoHeight from "./motion/AutoHeight";
 import { durations, easing } from "../motion/tokens";
 import { reducedFade, swap } from "../motion/variants";
@@ -12,6 +13,13 @@ import { GameTile, SectionHeader, Field } from "./ui";
 
 // A search result that stays glides to its new place on the same beat as the grid's height (AutoHeight).
 const TILE_MOVE = { layout: { duration: durations.slow, ease: easing.out } };
+
+// Every game, then Random game, then Coming soon.
+const games = [
+  ...playableGames,
+  { ...RANDOM_CARD, maxPoints: 0 },
+  ...visibleGames.filter((g) => !playableGames.includes(g)),
+];
 
 interface GamesGridProps {
   title: string;

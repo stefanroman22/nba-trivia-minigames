@@ -161,7 +161,7 @@ class GameSession(models.Model):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL
     )
     game = models.CharField(max_length=40)
-    mode = models.CharField(max_length=10, default="single")  # single | match | friend
+    mode = models.CharField(max_length=10, default="single")  # single | match | friend | challenge
     score = models.IntegerField(default=0)
     # What actually landed on the account for this play (the score in full, plus any
     # first-game / streak bonus) — trivia.awarding writes it; the weekly board sums it. 0 for guests,

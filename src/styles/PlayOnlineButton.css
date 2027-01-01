@@ -1,0 +1,24 @@
+/* ===== "Play online", floating bottom right (PlayOnlineButton) =====
+   Under the top bar (40), so under every window, menu and message too. */
+.po {
+  position: fixed; z-index: 35; pointer-events: none;
+  right: calc(env(safe-area-inset-right, 0px) + 14px); bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+}
+.po-fade { transition: opacity 0.3s ease, visibility 0.3s; }
+.po-btn { height: 44px; padding: 0 18px; gap: 8px; border-radius: 999px; pointer-events: auto; }
+/* Never over an answer or the keyboard: gone while the game on the home page is on the screen with a run going, and
+   while a text field has the focus. */
+body:has(.home-game[data-on-screen] [data-playing]) .po-fade,
+body:has(:is(input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"]), textarea):focus) .po-fade { opacity: 0; visibility: hidden; }
+/* Its own row at the very end, beside the copyright line: the last links stay free of it. */
+body:has(.po) .site-footer { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 44px); }
+/* A short phone: that row takes the place of the "Games" heading (as in the footer of a phone on its side), so the footer
+   still fits under the bar (SiteFooter.css). */
+@media (max-width: 760px) and (max-height: 620px) {
+  body:has(.po) .site-footer { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 40px); }
+  body:has(.po) .site-footer-head { display: none; }
+}
+/* A phone on its side: the game fills the screen, so it makes way before the first press too. */
+@media (max-height: 480px) {
+  body:has(.home-game[data-on-screen]) .po-fade { opacity: 0; visibility: hidden; }
+}

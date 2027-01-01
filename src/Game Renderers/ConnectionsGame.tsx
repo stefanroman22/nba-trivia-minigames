@@ -1,3 +1,4 @@
+import { ON_BOARD } from "../constants/messages";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import SubmitGuessPopup from "../components/SubmitGuessPopUp";
@@ -9,6 +10,7 @@ import { apiFetch } from "../utils/Api";
 import type { ConnectionsBoard, OnGameEnd } from "../types/types";
 import type { AnswerReview } from "../types/review";
 import "../styles/ConnectionsGame.css";
+import { useAnswersShown } from "../context/BoardHoldContext";
 
 export interface ConnectionsGameProps {
   gameInfo: ConnectionsBoard[];
@@ -86,7 +88,7 @@ function ConnectionsGame({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplaye
   const [popup, setPopup] = useState({ show: false, text: "", color: "" });
   // End in place: the board stays (the reveal is the payoff); the action row fades controls → loader → score.
   const [bottomPhase, setBottomPhase] = useState<EndSequencePhase>("input");
-  const [endState, setEndState] = useState<{ score: number; win: boolean } | null>(null);
+  const [endState, setEndState] = useState<{ score: number } | null>(null);
 
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const guessLogRef = useRef<GuessEntry[]>([]);
@@ -98,6 +100,7 @@ function ConnectionsGame({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplaye
   // Wrong selections already paid for: the same four again cost nothing ("Already tried").
   const wrongTriesRef = useRef<Set<string>>(new Set());
   const reduce = useReducedMotion();
+  const answersShown = useAnswersShown();
 
   const later = (fn: () => void, ms: number) => { timersRef.current.push(setTimeout(fn, ms)); };
   const clearTimers = () => { timersRef.current.forEach(clearTimeout); timersRef.current = []; };
@@ -158,16 +161,19 @@ function ConnectionsGame({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplaye
     endedRef.current = true;
     decidedRef.current = true;
     setFinished(true);
-    setBottomPhase("loader");
+    if (answersShown) {
+      setEndState({ score: POINTS_PER_GROUP * solvedIdx.length });
+      setBottomPhase("score");
+      answersShown();
+    } else setBottomPhase("loader");
     sendGuessLog();
     const review: AnswerReview | undefined = board
       ? { game: "connections", groups: board.groups.map((g, i) => ({ ...g, solved: solvedIdx.includes(i) })) }
       : undefined;
     const finalScore = POINTS_PER_GROUP * solvedIdx.length;
-    const win = !!board && solvedIdx.length === board.groups.length;
     later(() => {
       onGameEnd?.(finalScore, { inPlace: true, review });
-      setEndState({ score: finalScore, win });
+      setEndState({ score: finalScore });
       setBottomPhase("score");
     }, 300);
   };
@@ -206,10 +212,10 @@ function ConnectionsGame({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplaye
       setSelected([]);
       if (nextSolved.length === 4) {
         decidedRef.current = true;
-        flash("Solved! Board cleared", "var(--good)");
+        flash("Solved! Board cleared", ON_BOARD);
         endGame(nextSolved.map((s) => s.idx));
       } else {
-        flash(`Correct! +${POINTS_PER_GROUP}`, "var(--good)");
+        flash(`Correct! +${POINTS_PER_GROUP}`, ON_BOARD);
       }
       return;
     }
@@ -351,8 +357,6 @@ function ConnectionsGame({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplaye
             <ScorePanel
               score={endState?.score ?? 0}
               outOf={POINTS_PER_GROUP * 4}
-              label={endState?.win ? "Board cleared!" : undefined}
-              won={endState?.win}
               onPlayAgain={onPlayAgain}
               onClose={onClose}
             />

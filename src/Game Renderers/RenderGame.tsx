@@ -7,6 +7,7 @@ import { nbaTeams } from "../constants/nbaTeams";
 import type {
   GameData,
   OnGameEnd,
+  OnScore,
   PlayoffSeries,
   NbaTeamLogo,
   MvpSeason,
@@ -86,22 +87,31 @@ interface RenderGameArgs {
   gameData: GameData[];
   pointsPerCorrect?: number;
   onGameEnd: OnGameEnd;
+  /** Single-player only: the points so far of a game that pays per right answer. */
+  onScore?: OnScore;
   /** Single-player only: the in-place end panels' "Play again". */
   onPlayAgain?: () => void;
   /** Closes the game and returns to idle — the in-place end panels' "Close game". */
   onClose?: () => void;
   /** A board that dealt itself (GameArea's dealOnMount): called on its first pick. */
   onFirstPick?: () => void;
+  /** The home page's kept game (utils/keptRound.ts): the answers it resumes from, and every answer from there on. */
+  picks?: string[];
+  onPicks?: (picks: string[]) => void;
   /** Turn-engine games only (tictactoe/imposter/connections, contract #6):
    *  authoritative server state + action sender, wired by OnlineMatch. */
   turn?: unknown;
   onTurnAction?: (a: unknown) => void;
   multiplayer?: boolean;
+  /** Online only, games with levels: the level this match is on, for the status row. */
+  levelTag?: ReactNode;
   /** Solo daily runs only (MiniGame; OnlineMatch passes neither): the Paris day the server claimed
    *  ("YYYY-MM-DD"), for the share text and the saved board (utils/dailyResume.ts), and the saved guesses a
    *  resumed run starts from. */
   day?: string;
   dailyGuesses?: string[];
+  /** A friend's shared round (Series Winner): how many the friend got right, shown beside the player's score. */
+  friendHits?: number;
   /** Shown only if the board mounts before its code chunk is in: the caller's own loader (the shell's
    *  loading-phase loader solo, OnlineMatch's online), so the wait looks like the loading it follows. */
   fallback?: ReactNode;
@@ -112,14 +122,19 @@ export const renderGame = ({
   gameData,
   pointsPerCorrect = 0,
   onGameEnd,
+  onScore,
   onPlayAgain,
   onClose,
   onFirstPick,
+  picks,
+  onPicks,
   turn,
   onTurnAction,
   multiplayer,
+  levelTag,
   day,
   dailyGuesses,
+  friendHits,
   fallback,
 }: RenderGameArgs) => {
   switch (gameId) {
@@ -131,9 +146,14 @@ export const renderGame = ({
           buttonTeamStyle={buttonTeamStyle}
           getContrastColor={getContrastColor}
           onGameEnd={onGameEnd}
+          onScore={onScore}
           onPlayAgain={onPlayAgain}
           onClose={onClose}
           onFirstPick={onFirstPick}
+          picks={picks}
+          onPicks={onPicks}
+          friendHits={friendHits}
+          levelTag={levelTag}
         />
       );
 
@@ -144,6 +164,7 @@ export const renderGame = ({
           seriesList={gameData as NbaTeamLogo[]}
           pointsPerCorrect={pointsPerCorrect}
           onGameEnd={onGameEnd}
+          onScore={onScore}
           onPlayAgain={onPlayAgain}
           onClose={onClose}
           allTeams={nbaTeams}
@@ -157,6 +178,7 @@ export const renderGame = ({
           seasonsList={gameData as MvpSeason[]}
           pointsPerCorrect={pointsPerCorrect}
           onGameEnd={onGameEnd}
+          onScore={onScore}
           onPlayAgain={onPlayAgain}
           onClose={onClose}
         />
@@ -169,6 +191,7 @@ export const renderGame = ({
           gameInfo={gameData as StartingFiveGame[]}
           pointsPerCorrect={pointsPerCorrect}
           onGameEnd={onGameEnd}
+          onScore={onScore}
           onPlayAgain={onPlayAgain}
           onClose={onClose}
         />
@@ -194,6 +217,7 @@ export const renderGame = ({
           fallback={fallback}
           gameInfo={gameData as FanFavoritesQuestion[]}
           onGameEnd={onGameEnd}
+          onScore={onScore}
           onPlayAgain={onPlayAgain}
           onClose={onClose}
         />
@@ -265,11 +289,13 @@ export const renderGame = ({
           gameInfo={gameData as (GridConfig | TicTacToeQuestion)[]}
           pointsPerCorrect={pointsPerCorrect}
           onGameEnd={onGameEnd}
+          onScore={onScore}
           onPlayAgain={onPlayAgain}
           onClose={onClose}
           turn={turn}
           onTurnAction={onTurnAction}
           multiplayer={multiplayer}
+          levelTag={levelTag}
         />
       );
 
@@ -339,6 +365,7 @@ export const renderGame = ({
           fallback={fallback}
           gameInfo={gameData as WwwMatchup[]}
           onGameEnd={onGameEnd}
+          onScore={onScore}
           onPlayAgain={onPlayAgain}
           onClose={onClose}
         />

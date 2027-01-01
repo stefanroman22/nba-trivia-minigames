@@ -107,10 +107,10 @@ So a push to `dev` costs 4 deployments, a push to `main` 3 (one of them cancelle
 - **What still adds up:** pushes to `dev`. 25 of them in 24 hours use the whole day. The team pipeline ships each card
   with its own push (37 on 2026-12-23).
 
-**What a push to `dev` runs:** lint, the secret scan, the SEO page check and the Vercel builds. No UI, Logic or test-site check:
+**What a push to `dev` runs:** lint, the secret scan and the Vercel builds. No SEO, UI, Logic or test-site check:
 the owner looks at it on the test site first (owner, 2026-12-27).
 
-**What a promotion goes through** (`gh workflow run dev-ci.yml --ref dev`, on the owner's word): lint and gitleaks → the
+**What a promotion goes through** (`gh workflow run dev-ci.yml --ref dev`, on the owner's word): lint, gitleaks and the SEO page check → the
 promotion PR → the security gate (may auto-fix `dev`) → a stop when anything under `src/` or `public/` changed since the start →
 the **release gate** on exactly the commit that was scanned → the push to `main`. The release gate is the checks side by side
 (`docs/testers/PARALLEL_CHECKS.md`) for what changed since the live version (`docs/testers/RELEASE_SELECTION.md`), plus the test
@@ -200,6 +200,9 @@ MODERATION_SHARED_SECRET=<same random value as the moderation project>
 # optional: MODERATION_REQUIRED (default true when DATABASE_URL is set), PHOTO_BLOCK_THRESHOLD (0.85), PHOTO_REVIEW_THRESHOLD (0.50)
 # optional: TEAM_STATE_REPO (default stefanroman22/nba-trivia-minigames) and TEAM_STATE_BRANCH (default team-state) — where
 #   GET /api/admin/divisions/ reads the automated divisions' state (public branch, docs/team/BOARD.md). Leave unset.
+# optional: SOCIAL_STORAGE_URL (https://<ref>.supabase.co), SOCIAL_STORAGE_KEY (secret) and SOCIAL_STORAGE_BUCKET (default social-media):
+#   the PRIVATE bucket with the videos of the admin panel's Social tab. Unset = no videos there, the rest of the tab works.
+# optional: BUFFER_API_KEY (secret): scheduled social posts and their numbers. Production only: the test site must not post. Unset = posting by hand.
 ```
 The `SUPABASE_S3_*` / `SUPABASE_STORAGE_BUCKET` / `QUESTIONS_PUBLIC_BASE` set (see `backend/.env.example`) is for the old questions pipeline only (`maintain_questions`, `upload_dataset`: hidden games + the fallback snapshot) — not needed on Vercel, nor by `publish_game_data_v3`.
 `DATA_PUBLIC_BASE` (the static game-data host's public URL) is read only by `manage.py publish_game_data_v3`, which runs in the manual `publish-game-data.yml` workflow (repo variable `vars.DATA_PUBLIC_BASE`) — not needed on Vercel either.
@@ -212,8 +215,17 @@ CORS_ORIGINS=https://swishquest.com,https://www.swishquest.com,https://nba-minig
 DATA_PUBLIC_BASE=https://nba-minigames-data.vercel.app   # game-data host: pool games + published question games (unset = backend endpoints / questions store)
 QUESTIONS_PUBLIC_BASE=https://<project-ref>.supabase.co/storage/v1/object/public/<bucket>   # questions store: hidden games + fallback for the question games
 REDIS_URL=rediss://...                               # optional: enables the Socket.IO adapter
+MULTIPLAYER_SHARED_SECRET=<same random value as Django's>  # 1v1 points, and the name check of guests; unset = no points, and guest names share the public check's limit
+GUEST_PLAY=off                                       # optional: stops play without an account at once (the site then shows "Log in to play online")
+STANDIN=off                                          # optional: no bot (Guest9917) when nobody is waiting; the search then runs 30 s
+STANDIN_WAIT_MS=1000                                 # optional: how long a search waits for a person before the bot sits down
+LEVEL_PICK_MS=5000                                   # optional: how long the level can change before a round starts
+SERIES_HOLD_MS=11000                                 # optional: result and standings between two games of a series
+GUEST_LIVE_PER_ADDRESS=60                            # optional: guests online at the same time from one network address (60 is the default)
 PORT=4000
 ```
+Deploy order for guest play, the bot, random games and series: Django and the site first (a promotion), then the relay. The site works with the older relay: it
+answers a guest with `invalid_token`, and the card falls back to the log-in button.
 
 ### Frontend build (Vercel project env)
 ```
@@ -413,6 +425,8 @@ its job summary.
    set on the Vercel backend project; `migrate` runs in the build. Auth + leaderboard verified live.
 4. **Fix prod multiplayer (Phase 5a) — DONE 2026-10-09:** `multiplayer_server/` runs on Railway (EU West);
    `API_BASE_URL`, `CORS_ORIGINS`, `DATA_PUBLIC_BASE`, `QUESTIONS_PUBLIC_BASE`, `NODE_ENV` set there.
+   `GET /health/games` on the server deals every online game once and names the ones it can't (503): four games can't start
+   when `DATA_PUBLIC_BASE` and `QUESTIONS_PUBLIC_BASE` are both missing. `relay-deploy.yml` asks it after every deploy.
 5. **Scale the leaderboard + realtime (Phase 5b):** set `REDIS_URL` (Upstash) on Django + the
    multiplayer host; run `manage.py sync_leaderboard` once to backfill. Also enables the friends-overview
    cache (`users/friends_cache.py`).
@@ -440,7 +454,7 @@ Design background: `docs/superpowers/specs/2026-08-29-three-environment-strategy
 | | Frontend | Backend | Socket | Database |
 |---|---|---|---|---|
 | **local** | Next `:5173` | local `:8000`, else **prod fallback** | **always local `:4000`** (started by `npm run dev`; never the deployed one) | sqlite (default) or local Postgres |
-| **dev** (the test site, [TEST_SITE.md](TEST_SITE.md)) | `https://dev.swishquest.com` (the dev-branch Vercel URL serves the same build, but a login does not survive a reload there) | `https://api-dev.swishquest.com/api` (project `backend-test`) | none: the production socket refuses this address | schema `swish_test`, made-up players only |
+| **dev** (the test site, [TEST_SITE.md](TEST_SITE.md)) | `https://dev.swishquest.com` (the dev-branch Vercel URL serves the same build, but a login does not survive a reload there) | `https://api-dev.swishquest.com/api` (project `backend-test`) | its own free Vercel project `relay-test` (limits: [TEST_SITE.md](TEST_SITE.md)); never the production socket | schema `swish_test`, made-up players only |
 | **production** | `https://swishquest.com` (the old `nba-minigames.vercel.app` 301-redirects here) | `https://backend-kappa-one-42.vercel.app/api` | production socket | production Supabase |
 
 Since 2026-12-26 `dev` has its own backend and database and never touches real accounts. It costs nothing extra.

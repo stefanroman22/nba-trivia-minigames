@@ -172,7 +172,7 @@ matches, the relay only; see AUTH-7). Both clamp the score with `awarding.clamp_
 `GAME_MAX_POINTS`, online Wordle `MATCH_MAX_POINTS`) and `log_session` records the `GameSession` in the same
 step; it is throttled by `ScoreSubmitRateThrottle` (`score-submit`, 60/hour). The award credits every game point
 in full (no daily cap since 2026-10-20), plus the +100 first-scoring-game bonus and the streak milestones (days
-10/25/50/100/200/500/1000, `STREAK_MILESTONES`); solo Wordle and solo LeContexto (`ONE_SCORING_PLAY_A_DAY`, one puzzle a day) credit only the
+3/5/10/15/30/45/60/90/100/120/200/300/365, `STREAK_MILESTONES`); solo Wordle and solo LeContexto (`ONE_SCORING_PLAY_A_DAY`, one puzzle a day) credit only the
 day's first scoring solo play (a repeat is logged with its score but awards 0 and touches no streak or active day).
 Online match rounds are credited at most `MATCH_CREDITS_PER_HOUR` (60) times per account per rolling hour, counted
 inside `award()`'s transaction; a round past that is recorded with its score and `awarded: 0`. The response is the receipt `{awarded, points, rank, rank_up, progress, streak,
@@ -181,7 +181,7 @@ rejects any `points` field with HTTP 400 (username via JSON, photo via multipart
 `CustomUser.update_rank()` uses `users.ranks.rank_for(points, active_days)`: both the point and the
 active-day gate of a rank must be met (table in `docs/superpowers/specs/2026-10-16-progression-design.md`).
 The frontend never holds rank labels or thresholds and only displays what the backend returned.
-`users.views.apply_guest_points` is the one other write, capped at 1,000, at signup only.
+`users.views.apply_signup_points` is the one other write, at signup only: `SIGNUP_BONUS` (100) plus the guest points, capped at 1,000.
 `userSlice.tsx`'s `updateRank` action is defined but never dispatched (pre-existing dead code; leave it).
 Known ceiling: clamp x throttle caps gain at 60 x the per-game maximum per hour per account, for solo and for
 online rounds separately; server-side re-scoring is not implemented.
@@ -199,7 +199,7 @@ return JsonResponse({'ok': True, **awarding.award(...)})
 
 `log_session` is `AllowAny`: a guest's request has no JWT, `user` is `None`, a `GameSession` row is still
 written, and the response is `awarded: 0, points: 0, rank: None`. `GameArea.tsx` says so ("guests log
-anonymously and are simply awarded nothing") and `GuestPanel.tsx` prompts sign-in. Only `mode == 'single'`
+anonymously and are simply awarded nothing") and the header and the home page's `GuestPanel` prompt sign-in. Only `mode == 'single'`
 awards there; a browser posting `match`/`friend` gets a session logged and 0 points. Random 1v1 matches are
 credited by the relay instead; private friend rooms are never credited (since 2026-10-11: `creditRoom` returns
 for `room.type === "friend"`, so no POST and no `pointsAwarded`). When a 1v1 round settles (or a player leaves
@@ -225,15 +225,15 @@ return JsonResponse({'ok': True, **awarding.award(user, game, mode, score, durat
 
 ## Rule AUTH-8: The multiplayer relay identifies a socket by its verified access token, never by the client's claim
 
-`identify` carries `{ user, token }`, and only the token counts. `multiplayer_server/src/identity.js`
+`identify` carries `{ token }` (an account) or `{ guest: { key, name } }` (a visitor, below), and for an account only the
+token counts. `multiplayer_server/src/identity.js`
 `verifyToken` sends it as `Authorization: Bearer` to Django's `GET /api/me/` (so the same
 `BanAwareJWTAuthentication` gate applies) and caches the verdict per token for `VERIFY_TTL_MS` (60 s). The
 relay keys the player by the **server's** payload (`uid = /me/ user.id`, email stripped), never by
 `user.id` from the socket. 403 `account_banned` → `identifyError { code, message }` and
 `socket.disconnect(true)`; 401/other 4xx → `invalid_token`; network error/5xx → `auth_unavailable` (fails
 closed, not cached). `findMatch`, `createFriendRoom` and `joinFriendRoom` `await socket.identifying` and
-re-check the token before acting. A token-less (old) client is not identified — supporting it would keep
-the id-spoofing hole. The client (`MultiplayerContext.tsx` `identifyNow`) refreshes an expired access
+re-check the token before acting. An identify with neither a token nor a guest key is refused. The client (`MultiplayerContext.tsx` `identifyNow`) refreshes an expired access
 token before emitting. `identity.js` is the only `Authorization` user in `multiplayer_server/src/`. Scores
 and `game` objects sent over the socket are still client-claimed (MP-2): nothing privilege-sensitive
 (awards, account mutation) may trust this channel, and any change to `identify` is `risk: high`.
@@ -249,6 +249,14 @@ socket.identifying = identity.verifyToken(token).then((verdict) => {
   onIdentified(verdict.user);   // uid = the server's user.id
 });
 ```
+
+**Guests (`multiplayer_server/src/guests.js`).** The uid is `guest-` + a hash of the browser's random key, so a guest can
+only be the guest whose key they hold and never an account; the key is a secret: never log it, send it to another player
+or echo it. A message with a token is an account or refused, never a guest. The name goes through Django's
+`/api/check-name/` with `X-Relay-Key` (which skips that endpoint's throttle and also refuses existing account names); if it
+cannot be checked, it is not used. A guest is never credited (AUTH-7), and an account is not credited for a match against a
+guest on its own address (`creditRoom`, `pointsWithheld`). Guests are capped per address (`addressOf`: the leftmost
+`X-Forwarded-For`, IPv6 per /64). Another identity on the same socket gives up the old one's seat first.
 
 ## Rule AUTH-9: Sensitive endpoints are throttled per view, and the cache backend is what makes that real
 

@@ -51,9 +51,11 @@ const REVEAL_MS = 6000;          // reveal screen before the results scoreboard
 const TTT_STEALS = 3;            // steals each player starts with
 // A decided duel's final board (the winning move, the banner) stays on screen this long before the
 // results replace it. The SAME hold as src/Game Renderers/TicTacToe.tsx's online terminal state
-// (`later(() => onGameEnd(...), 1800)`): change both together. Settling in the same tick as the
+// (WIN_HOLD_MS / DRAW_HOLD_MS): change both together. A win needs longer: a line is drawn through
+// the winning three first, then stands 1.5 s. Settling in the same tick as the
 // final board unmounted the board on matchResult, so the loser never saw the move that beat them.
-const TTT_END_HOLD_MS = 1800;
+const TTT_END_HOLD_MS = 2500;
+const TTT_DRAW_HOLD_MS = 1800;
 // Four timeouts in a row (each player let the clock run out twice) end the duel as a draw: nobody is
 // playing, and without this a duel nobody can or will finish passed turns forever. This idle draw pays 0.
 const TTT_IDLE_TURNS_DRAW = 4;
@@ -140,6 +142,7 @@ function wireState(state) {
 function broadcastTurnState(room, helpers) {
   const t = room.turn;
   if (!t) return;
+  t.pick = null; // whatever was picked is settled (Tic-Tac-Toe)
   room.members.forEach((uid) => {
     const state = t.game === "imposter" ? imposterStateFor(room, uid) : t.state;
     helpers.toUid(uid, "turnState", { code: room.code, game: t.game, state: wireState(state) });
@@ -152,6 +155,7 @@ function resumeFor(room, uid, helpers) {
   if (!t) return;
   const state = t.game === "imposter" ? imposterStateFor(room, uid) : t.state;
   helpers.toUid(uid, "turnState", { code: room.code, game: t.game, state: wireState(state) });
+  if (t.pick != null && t.state.turnUid !== uid) helpers.toUid(uid, "turnPick", { code: room.code, cell: t.pick });
 }
 
 // =========================================================================
@@ -223,11 +227,12 @@ function tttWinner(board) {
 }
 
 async function initTTT(room, helpers, isCurrent) {
-  const [question, names] = await Promise.all([questions.deal("tictactoe"), questions.loadNames()]);
+  const [question, names] = await Promise.all([questions.deal("tictactoe", room.level), questions.loadNames()]);
   if (!isCurrent()) return;
   const state = {
     board: Array(9).fill(null),
     criteria: { rows: question.rows, cols: question.cols },
+    starterUid: room.members[0], // plays X
     turnUid: room.members[0],
     deadlineTs: Date.now() + TTT_TURN_MS,
     stealsLeft: Object.fromEntries(room.members.map((m) => [m, TTT_STEALS])),
@@ -239,16 +244,23 @@ async function initTTT(room, helpers, isCurrent) {
   broadcastTurnState(room, helpers);
 }
 
+/** What `uid` could play now: every open square, and every steal, with the players who fit and are not on the board. */
+function legalMoves(room, uid) {
+  const t = room.turn;
+  const s = t.state;
+  const onBoard = new Set(s.board.filter(Boolean).map((occ) => occ.playerId));
+  return s.board.flatMap((occ, cell) => {
+    if (occ && (occ.ownerUid === uid || (s.stealsLeft[uid] || 0) <= 0)) return [];
+    const ids = (t.valid[cell] || []).filter((id) => !onBoard.has(id));
+    return ids.length ? [{ type: occ ? "steal" : "claim", cell, ids }] : [];
+  });
+}
+
 /** True when nobody can move any more: no square has a valid player who is not on the board yet
  *  (a claim needs one on an empty square, a steal one on an opponent's square), so every turn would
  *  only run out the clock. */
 function tttStuck(room) {
-  const t = room.turn;
-  const s = t.state;
-  const onBoard = new Set(s.board.filter(Boolean).map((occ) => occ.playerId));
-  const open = (cell) => (t.valid[cell] || []).some((id) => !onBoard.has(id));
-  return room.members.every((uid) => !s.board.some((occ, cell) =>
-    open(cell) && (!occ || (occ.ownerUid !== uid && (s.stealsLeft[uid] || 0) > 0))));
+  return room.members.every((uid) => legalMoves(room, uid).length === 0);
 }
 
 function tttTimeout(room, helpers) {
@@ -261,16 +273,51 @@ function tttTimeout(room, helpers) {
     endTTT(room, helpers, TTT_IDLE_DRAW_SCORE);
     return;
   }
+  passTurn(room, helpers);
+}
+
+/** The turn goes to the other player without a move. */
+function passTurn(room, helpers) {
+  const s = room.turn.state;
   s.turnUid = nextMember(room, s.turnUid);
   s.deadlineTs = Date.now() + TTT_TURN_MS;
   armTurnTimer(room, helpers);
   broadcastTurnState(room, helpers);
 }
 
+const tellOthers = (room, uid, event, cell, helpers) =>
+  room.members.forEach((m) => { if (m !== uid) helpers.toUid(m, event, { code: room.code, cell }); });
+
+/** The square the player on turn is looking at, shown live to the other one. It is no move: anything that is not
+ *  theirs to pick is dropped without an answer, and the turn, its clock and the idle count stay as they are. */
+function pickTTT(room, uid, action, helpers) {
+  const t = room.turn;
+  const s = t.state;
+  if (uid !== s.turnUid) return;
+  const cell = action.cell ?? null;
+  if (cell !== null) {
+    if (!Number.isInteger(cell) || cell < 0 || cell > 8) return;
+    const existing = s.board[cell];
+    const legal = action.steal === true
+      ? existing && existing.ownerUid !== uid && (s.stealsLeft[uid] || 0) > 0
+      : !existing;
+    if (!legal) return;
+  }
+  if (cell === (t.pick ?? null)) return;
+  t.pick = cell;
+  tellOthers(room, uid, "turnPick", cell, helpers);
+}
+
+/** The other player sees that an answer on `cell` was wrong, never which name it was. */
+function tellMiss(room, uid, cell, helpers) {
+  tellOthers(room, uid, "turnMiss", cell, helpers);
+}
+
 function handleTTT(room, uid, action, helpers) {
   const t = room.turn;
   const s = t.state;
   if (s.winnerUid || s.draw) return; // game already over
+  if (action.type === "select") return pickTTT(room, uid, action, helpers);
   if (uid !== s.turnUid) return helpers.reject(uid, "It isn't your turn.");
 
   const cell = Number(action.cell);
@@ -306,10 +353,12 @@ function handleTTT(room, uid, action, helpers) {
   const onBoard = (x) => s.board.some((occ) => occ && occ.playerId === x);
   const id = fits.find((x) => !onBoard(x)) ?? fits[0] ?? null;
   if (id === null) {
+    tellMiss(room, uid, cell, helpers);
     return helpers.reject(uid, `${name} doesn't fit that square.`);
   }
   const displayName = t.lookup.nameOf(id); // canonicalise (handles aliases / casing)
   if (action.type === "steal" && existing.playerId === id) {
+    tellMiss(room, uid, cell, helpers);
     return helpers.reject(uid, "Name a different player to steal it.");
   }
 
@@ -318,6 +367,7 @@ function handleTTT(room, uid, action, helpers) {
   // other Eddie Johnson is still free. ---
   const usedElsewhere = s.board.some((occ, idx) => idx !== cell && occ && occ.playerId === id);
   if (usedElsewhere) {
+    tellMiss(room, uid, cell, helpers);
     return helpers.reject(uid, `${displayName} is already on the board.`);
   }
 
@@ -365,7 +415,7 @@ function endTTT(room, helpers, drawScore = TTT_DRAW_SCORE) {
     } catch (e) {
       console.error(`[turnGames] settle failed for room ${room.code}:`, e);
     }
-  }, TTT_END_HOLD_MS);
+  }, s.draw ? TTT_DRAW_HOLD_MS : TTT_END_HOLD_MS);
   if (room.turnTimer.unref) room.turnTimer.unref();
 }
 
@@ -598,6 +648,9 @@ module.exports = {
   onDisconnect,
   resumeFor,
   clearTimers,
+  legalMoves,
+  passTurn,
+  tellMiss,
   // test seams (used by scripts/sim_turngames.js — no network in the sim)
   _setQuestionsForTest: questions._setForTest,
   _test: {

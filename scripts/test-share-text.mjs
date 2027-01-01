@@ -16,6 +16,7 @@ import {
   shareUrl,
   wordleShareText,
 } from "../src/utils/shareResult.ts";
+import { friendRoundQuery, readFriendRound } from "../src/utils/friendRound.ts";
 import { WORDLE_MAX_GUESSES } from "../src/utils/gameScoring.ts";
 
 const DAY = "2026-12-09";
@@ -375,4 +376,38 @@ test("phone: a text canShare refuses is copied instead", async () => {
     assert.equal(await shareResult("t"), "copied");
     assert.deepEqual(calls, { shared: [], copied: ["t"], legacy: [] });
   });
+});
+
+const ROUND = [
+  "1946-47-1610610032-1610610036", "1980-81-1610612741-1610612752", "1999-00-1610612747-1610612754",
+  "2015-16-1610612739-1610612744", "2025-26-1610612737-1610612766",
+];
+
+test("a friend's round: the link names the round and the claim, and reads back exactly", () => {
+  const query = friendRoundQuery({ ids: ROUND, hits: 4 });
+  assert.match(query, /^r=[0-9a-z]{30}&b=4$/);
+  assert.deepEqual(readFriendRound(`?s=series-winner&${query}`), { ids: ROUND, hits: 4 });
+  const text = roundsShareText({ game: "series-winner", marks: ["hit", "miss", "hit", "hit", "hit"], round: query });
+  assert.equal(text, `Swish Quest · Guess the Series Winner 4/5\n🟩⬛🟩🟩🟩\n\nhttps://swishquest.com/series-winner?s=series-winner&${query}`);
+});
+
+test("a friend's round: every series in the data can be named, and its id never says who won", () => {
+  const rows = JSON.parse(readFileSync(new URL("../backend/trivia/data/playoff.json", import.meta.url), "utf8"));
+  assert.ok(rows.length > 500);
+  for (let i = 0; i + 5 <= rows.length; i++) {
+    const ids = rows.slice(i, i + 5).map((r) => r.match_id);
+    assert.deepEqual(readFriendRound(friendRoundQuery({ ids, hits: 0 }))?.ids, ids);
+  }
+  for (const r of rows) {
+    const [a, b] = r.match_id.split("-").slice(2);
+    assert.ok(a < b, `${r.match_id}: teams must be in id order, never winner first`);
+  }
+});
+
+test("a friend's round: a damaged or edited link is ignored", () => {
+  const { r } = Object.fromEntries(new URLSearchParams(friendRoundQuery({ ids: ROUND, hits: 4 })));
+  for (const q of ["", "?s=series-winner", `r=${r}`, `r=${r}&b=6`, `r=${r}&b=-1`, `r=${r.slice(1)}&b=4`, `r=${r}0&b=4`,
+    `r=${r.slice(0, 29)}!&b=4`, `r=${r.slice(0, 6).repeat(5)}&b=4`]) assert.equal(readFriendRound(q), null, q);
+  assert.equal(friendRoundQuery({ ids: ROUND.slice(1), hits: 4 }), "");
+  assert.equal(friendRoundQuery({ ids: [...ROUND.slice(1), "nonsense"], hits: 4 }), "");
 });

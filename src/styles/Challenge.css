@@ -1,0 +1,14 @@
+/* ===== Challenges between friends, at the top of every page (ChallengeNotice, in Notifications) ===== */
+.ch-cards { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 8px; }
+.ch-cards:empty { margin-bottom: -8px; } /* no gap above a message on its own */
+.ch-card { display: flex; flex-direction: column; gap: 12px; padding: 14px; overflow: hidden; }
+.ch-cards .nt-card { transition: box-shadow 0.3s ease; }
+.ch-cards:not(:last-child) .nt-card { box-shadow: none; } /* it would dim the message under it */
+.ch-row { display: flex; align-items: center; gap: 12px; }
+.ch-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; margin: 0; font-size: 13px; line-height: 1.35; color: var(--muted); }
+.ch-text strong { font-size: 15px; color: var(--text); overflow-wrap: anywhere; }
+.ch-actions { display: flex; justify-content: center; gap: 10px; }
+.ch-card .btn-sm { flex: none; padding: 0 22px; border-radius: 999px; }
+.ch-card .sb-bar { position: absolute; left: 0; bottom: 0; width: 100%; margin: 0; border-radius: 0; }
+/* The loading screen on the way to a match (MatchVeil): over the page, its windows and menu, under the messages. */
+.mv { position: fixed; z-index: 85; inset: 0; display: grid; place-items: center; padding: 24px; background: var(--bg); text-align: center; }

@@ -30,6 +30,7 @@ export function useAuthStatus(): AuthStatus {
   // and that re-render is what re-reads the token (same-tab writes fire no storage event).
   const { user } = useSelector((state: RootState) => state.user);
   const hasSession = useSyncExternalStore<boolean | null>(subscribeStorage, readHasSession, serverHasSession);
-  if (user || hasSession) return "player";
-  return hasSession === null ? "unknown" : "guest";
+  // First: a part of the page that hydrates late (inside a Suspense) may find `user` already there, its HTML didn't.
+  if (hasSession === null) return "unknown";
+  return user || hasSession ? "player" : "guest";
 }

@@ -9,9 +9,9 @@ name: Dev CI and Promote
 # One uncleared commit on dev (a session PR, a change to an owner-only
 # surface) keeps everything on dev until the owner promotes by hand.
 #
-# A push to dev is for looking at the change on the test site: only lint, the secret scan and (SEO paths) the built-page
-# check run. Everything else runs when the owner says "push dev to main" (owner, 2026-12-27), on exactly that commit:
-# lint + gitleaks → promotion PR → security gate → nothing visible changed since the start (same-ui) → the release gate
+# A push to dev is for looking at the change on the test site: only lint and the secret scan run (owner, 2026-12-28: no SEO
+# check either). Everything else runs when the owner says "push dev to main" (owner, 2026-12-27), on exactly that commit:
+# lint + gitleaks + the built-page SEO check (SEO paths) → promotion PR → security gate → nothing visible changed since the start (same-ui) → the release gate
 # (every check, checks-parallel.yml, and the test players on the test site, test-site.yml) → push to main. Without a pass
 # nothing is pushed, main stays as it is and the owner gets one inbox item. Only the owner can leave the gate out, by hand,
 # with a reason (skip_functional_gate): that goes in the run record, and auto-promote.yml never sets it.
@@ -81,12 +81,12 @@ jobs:
           docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2 \
             detect --source=/repo --no-git --config=/repo/.gitleaks.toml --redact --verbose --exit-code 1
 
-  # The built-page SEO check (docs/seo/README.md "Before dev"), only when an SEO path changed
+  # The built-page SEO check (docs/seo/README.md "Before main"), on a promotion only and only when an SEO path changed
   # (scripts/seo/lib/seo-paths.mjs): the production build is served locally and audited as https://swishquest.com.
-  # IX failures fail the job; on-page (OP) results are warnings in the job summary. Not a promotion prerequisite.
+  # IX failures fail the job; on-page (OP) results are warnings in the job summary. The promotion PR waits for it.
   seo-pages:
     name: SEO built-page check
-    if: github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/ci-test/')
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -99,16 +99,9 @@ jobs:
           cache: npm
       - name: SEO paths changed?
         id: paths
-        env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          base="${PR_BASE:-$BEFORE}"
-          # a new branch (all-zero before) or a before that is gone (force push): the commit before dev's tip
-          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            base=$(git rev-parse origin/dev~1)
-          fi
+          base=$(git merge-base origin/main HEAD) # what main does not have yet
           git diff --name-only "$base" HEAD > "$RUNNER_TEMP/changed.txt"
           seo=$(node --input-type=module -e "import { touchesSeo } from './scripts/seo/lib/seo-paths.mjs'; import { readFileSync } from 'node:fs'; console.log(touchesSeo(readFileSync(process.argv[1], 'utf8').split('\n').filter(Boolean)))" "$RUNNER_TEMP/changed.txt")
           echo "seo=$seo" >> "$GITHUB_OUTPUT"
@@ -174,7 +167,7 @@ jobs:
   # PR mode) scans dev's diff against main and may auto-fix dev, and the push below promotes exactly the scanned commit.
   promote-pr:
     name: Promotion PR dev → main
-    needs: [lint, security]
+    needs: [lint, security, seo-pages]
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:

@@ -1,9 +1,12 @@
-/** The one wording for "you can't start or switch something while a game (or a search) is running":
- *  the game rail's popup, the Multiplayer card and the friend-room screen all show exactly this. */
+/** The home page's Play 1v1 pressed while a match is running. */
 export const GAME_IN_PROGRESS = "Close or finish current game first.";
 
 /** The same press once the match is over but not left yet (its results or "Match ended" are on the stage). */
 export const LEAVE_MATCH_FIRST = "Leave this match first.";
+
+/** The `color` of a right answer's message: it is not drawn. The board shows the answer and the orange score its points
+ *  (Rule 6.0); only screen readers hear the words. */
+export const ON_BOARD = "on-board";
 
 /** Every in-game message (GAME_DESIGN_CONSTRAINTS Rule 6.0). Right: `correct` (Fan Favorites: `fansSaid`); an answer revealed: `was` / `wasThe`;
  *  wrong with the answer still hidden: "Not …"; no-ops: the last three. No full stops. */
@@ -17,6 +20,8 @@ export const FEEDBACK = {
   wasThe: (team: string) => `It was the ${team}`,
   notInLineup: "Not in this lineup",
   notOnBoard: "Not on the board",
+  /** Fan Favorites: a right answer that is not one of the board's top answers; it costs nothing. */
+  notATopAnswer: "Right, but not a top answer",
   notHim: "Not him",
   notAFit: "Not a fit here",
   /** A wrong answer given before. */
@@ -27,14 +32,6 @@ export const FEEDBACK = {
   hint: (name: string, rank: number) => `Hint: ${name} #${rank}`,
   /** The typed name is nobody we know. */
   notFound: "Player not found",
-} as const;
-
-/** The score line's lead-in on a win (Rule 7.1); a loss has none. */
-export const WIN_LABEL = {
-  /** Games with one answer. */
-  answer: "Got it!",
-  /** Games with a board to fill. */
-  board: "Board cleared!",
 } as const;
 
 /** The answer field's placeholders (Rule 4.8). */

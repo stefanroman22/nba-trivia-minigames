@@ -1,4 +1,4 @@
-// Games suite: the daily games' spoiler-free "Share result" (src/utils/shareResult.ts, the ScorePanel row of
+// Games suite: the daily games' spoiler-free "Share" (src/utils/shareResult.ts, the ScorePanel row of
 // src/components/ScorePanel.tsx), one test per game: `[GM-wordle-share]`, `[GM-contexto-share]`. All 7 viewports.
 //
 // Each test arrives the way a friend does, on the shared link `/<game>?s=<game>`: the marker leaves the address bar
@@ -6,8 +6,8 @@
 // plays today's daily game as a brand-new throwaway account (the adapter's `freshAccount`: one play per account and
 // device per Paris day) through the adapter's `partial` plan (Wordle: two misses then the word, so the grid mixes
 // grades; Contexto: three misses then the secret), sees the first scored game's rank-up line under the points, and at the
-// in-place end checks the Share result button: beside Close game in the ScorePanel row, under the score line, inside
-// the stage. Pressing it swaps the label to `Copied!` and back while Close game and Share result keep their boxes, and
+// in-place end checks the Share button: beside Close game in the ScorePanel row, under the score line, inside
+// the stage. Pressing it swaps the label to `Copied!` and back while Close game and Share keep their boxes, and
 // the copied text is exactly the approved format (owner decision D5) with no letter of the word / no part of the
 // secret's name in it.
 //
@@ -33,7 +33,7 @@ import { deleteAccountApi } from '../../lib/account.mjs';
 test.use({ userAgent: realUserAgent });
 
 const ORIGIN = 'https://swishquest.com';
-const SHARE = 'Share result';
+const SHARE = 'Share';
 const COPIED = 'Copied!';
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -149,7 +149,7 @@ async function shareCheck({ page, audit, cap, fiber, vp }, id) {
     const share = L(page, 'games.endShare').first();
     const close = L(page, 'games.endCloseGame').first();
     if (!(await share.isVisible().catch(() => false))) {
-      audit.violation('share-missing', { selector: '.scorepanel-actions', measured: 'no Share result button at the end of the daily game', expected: 'Share result beside Close game (ScorePanel)' });
+      audit.violation('share-missing', { selector: '.scorepanel-actions', measured: 'no Share button at the end of the daily game', expected: 'Share beside Close game (ScorePanel)' });
       await audit.shot('end');
       await audit.done();
       return;
@@ -157,14 +157,16 @@ async function shareCheck({ page, audit, cap, fiber, vp }, id) {
     // Button.tsx whileHover y:-2 is intentional, so measure with the pointer away from both buttons.
     const park = async () => { await page.mouse.move(0, 0); await page.waitForTimeout(300); };
     const geo = async () => page.evaluate(() => {
-      const box = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { top: +b.top.toFixed(1), bottom: +b.bottom.toFixed(1), left: +b.left.toFixed(1), right: +b.right.toFixed(1) }; };
+      // Document coordinates, as in share-all.spec.mjs: Playwright's click may scroll the page, which moves nothing in it.
+      const box = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { top: +(b.top + scrollY).toFixed(1), bottom: +(b.bottom + scrollY).toFixed(1), left: +b.left.toFixed(1), right: +b.right.toFixed(1) }; };
       const row = document.querySelector('.playing-wrap .scorepanel-actions');
       const btns = row ? [...row.querySelectorAll('button')] : [];
       const label = (b) => (b.innerText || '').replace(/\s+/g, ' ').trim();
-      const shareBtn = btns.find((b) => /Share result/.test(b.textContent || ''));
+      const shareBtn = btns.find((b) => /^Share/.test((b.textContent || '').trim()));
       const closeBtn = btns.find((b) => label(b) === 'Close game');
+      const nextBtn = btns.find((b) => label(b) === 'Next game');
       return {
-        share: box(shareBtn), close: box(closeBtn), label: shareBtn ? label(shareBtn) : null,
+        share: box(shareBtn), close: box(closeBtn), next: box(nextBtn), label: shareBtn ? label(shareBtn) : null,
         score: box(document.querySelector('.playing-wrap .scorepanel-line')),
         stage: box(document.querySelector('.stage-inner')), vw: document.documentElement.clientWidth,
       };
@@ -172,10 +174,11 @@ async function shareCheck({ page, audit, cap, fiber, vp }, id) {
     await park();
     const g0 = await geo();
     await audit.shot('end');
-    if (!g0.close) audit.violation('end-buttons', { selector: '.scorepanel-actions', measured: 'no Close game beside Share result', expected: 'Share result and Close game in one row' });
-    else if (Math.abs(g0.share.top - g0.close.top) > 1) audit.violation('share-layout', { selector: '.scorepanel-actions', measured: `Share result top ${g0.share.top}px, Close game top ${g0.close.top}px`, expected: 'both buttons in one row' });
-    if (g0.score && g0.score.bottom > Math.min(g0.share.top, g0.close ? g0.close.top : Infinity) + 0.5) audit.violation('score-not-above', { selector: '.scorepanel-line', measured: `score bottom ${g0.score.bottom}px > buttons top ${g0.share.top}px`, expected: 'score line above the end buttons (Rule 7.0)' });
-    for (const [name, b] of [['Share result', g0.share], ['Close game', g0.close]]) {
+    if (!g0.close) audit.violation('end-buttons', { selector: '.scorepanel-actions', measured: 'no Close game beside Share', expected: 'Share and Close game in one row' });
+    else if (Math.abs(g0.share.top - g0.close.top) > 1) audit.violation('share-layout', { selector: '.scorepanel-actions', measured: `Share top ${g0.share.top}px, Close game top ${g0.close.top}px`, expected: 'both buttons in one row' });
+    if (!g0.next) audit.violation('end-buttons', { selector: '.scorepanel-actions', measured: 'no Next game button at the end of the daily game', expected: 'one other game to play next (Rule 7.3)' });
+    if (g0.score && g0.score.bottom > Math.min(g0.next?.top ?? Infinity, g0.share.top, g0.close ? g0.close.top : Infinity) + 0.5) audit.violation('score-not-above', { selector: '.scorepanel-line', measured: `score bottom ${g0.score.bottom}px > buttons top ${g0.share.top}px`, expected: 'score line above the end buttons (Rule 7.0)' });
+    for (const [name, b] of [['Next', g0.next], ['Share', g0.share], ['Close game', g0.close]]) {
       if (!b || !g0.stage) continue;
       if (b.left < g0.stage.left - 0.5 || b.right > g0.stage.right + 0.5 || b.left < 0 || b.right > g0.vw + 0.5) {
         audit.violation('share-layout', { selector: '.scorepanel-actions', measured: `${name} spans ${b.left}–${b.right}px, stage ${g0.stage.left}–${g0.stage.right}px, viewport ${g0.vw}px`, expected: 'both end buttons inside the stage and the viewport, not clipped' });
@@ -201,7 +204,7 @@ async function shareCheck({ page, audit, cap, fiber, vp }, id) {
     else if (!backSeen) audit.violation('share-label', { selector: '.scorepanel-actions button', measured: `still "${g2.label}" 5 s after the copy`, expected: `back to "${SHARE}"` });
     for (const [when, g] of [['while it reads Copied!', g1], ['after it swaps back', g2]]) {
       if (!same(g0.close, g.close)) audit.violation('share-moved', { selector: '.scorepanel-actions', measured: `Close game ${JSON.stringify(g0.close)} → ${JSON.stringify(g.close)} ${when}`, expected: 'the Share label swap never moves Close game' });
-      if (!same(g0.share, g.share)) audit.violation('share-moved', { selector: '.scorepanel-actions', measured: `Share result ${JSON.stringify(g0.share)} → ${JSON.stringify(g.share)} ${when}`, expected: 'the Share button keeps its box through the label swap' });
+      if (!same(g0.share, g.share)) audit.violation('share-moved', { selector: '.scorepanel-actions', measured: `Share ${JSON.stringify(g0.share)} → ${JSON.stringify(g.share)} ${when}`, expected: 'the Share button keeps its box through the label swap' });
     }
 
     if (desktop) {
@@ -264,14 +267,14 @@ const visible = (id) => playableGames().some((g) => g.id === id);
 
 test.describe(() => {
   test.skip(!visible('wordle') || !adapterFor('wordle'), 'Wordle is not a visible game with an adapter');
-  test('[GM-wordle-share] NBA Wordle: shared link lands clean; Share result copies the spoiler-free grid', async ({ page, audit, cap, fiber, vp }) => {
+  test('[GM-wordle-share] NBA Wordle: shared link lands clean; Share copies the spoiler-free grid', async ({ page, audit, cap, fiber, vp }) => {
     await shareCheck({ page, audit, cap, fiber, vp }, 'wordle');
   });
 });
 
 test.describe(() => {
   test.skip(!visible('contexto') || !adapterFor('contexto'), 'LeContexto is not a visible game with an adapter');
-  test('[GM-contexto-share] LeContexto: shared link lands clean; Share result copies the guess count and closeness bar', async ({ page, audit, cap, fiber, vp }) => {
+  test('[GM-contexto-share] LeContexto: shared link lands clean; Share copies the guess count and closeness bar', async ({ page, audit, cap, fiber, vp }) => {
     await shareCheck({ page, audit, cap, fiber, vp }, 'contexto');
   });
 });

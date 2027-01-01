@@ -5,6 +5,7 @@ import { logout } from "../store/userSlice";
 import { showErrorAlert } from "../utils/Alerts";
 import { BACKEND_URL } from "../configurations/backend";
 import { useModal } from "../context/ModalContext";
+import { saveSoloRun } from "../utils/soloRun";
 
 /** Log out: revoke the refresh token server-side, then clear the session. Used by the header
  *  profile menu, the mobile drawer and the Profile settings page, always through `requestLogOut`
@@ -20,6 +21,7 @@ export function useLogout() {
   const logOut = async () => {
     if (busy.current) return;
     busy.current = true;
+    saveSoloRun(); // while the account is still known here
     const refreshToken = localStorage.getItem("refreshToken");
     localStorage.removeItem("accessToken");
     localStorage.removeItem("refreshToken");

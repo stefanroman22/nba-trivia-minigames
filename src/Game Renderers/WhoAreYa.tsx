@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import AutocompleteInput from "../components/AutoCompleteInput";
 import EndSequence, { type EndSequencePhase } from "../components/EndSequence";
@@ -9,7 +9,7 @@ import PlayerPhoto from "../components/ui/PlayerPhoto";
 import SwapText from "../components/motion/SwapText";
 import AutoHeight from "../components/motion/AutoHeight";
 import { BACKEND_ORIGIN } from "../configurations/backend";
-import { FEEDBACK, PLACEHOLDER, WIN_LABEL } from "../constants/messages";
+import { FEEDBACK, PLACEHOLDER, ON_BOARD } from "../constants/messages";
 import { fadeIn } from "../motion/variants";
 import { apiFetch } from "../utils/Api";
 import { useNames } from "../hooks/useNames";
@@ -22,6 +22,7 @@ import { useShareButton } from "../hooks/useShareButton";
 import type { PlayerIndexEntry, OnGameEnd, WhoAreYaQuestion, NamesEntry } from "../types/types";
 import type { AnswerReview } from "../types/review";
 import "../styles/WhoAreYa.css";
+import { useAnswersShown } from "../context/BoardHoldContext";
 
 export type { ChipState, ChipVal, FeedbackRow } from "../utils/whoAreYa";
 
@@ -134,6 +135,16 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplayer }: Wh
   // A new guess lands on top, also when the player had scrolled the list down.
   useLayoutEffect(() => { feedRef.current?.scrollTo({ top: 0, behavior: "instant" }); }, [rows.length]);
   const reduce = useReducedMotion();
+  // While the trail opens a row taller the stage hugs it (data-gliding, AutoHeight) instead of trailing behind.
+  const trailRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const trail = trailRef.current;
+    if (!trail || !rows.length) return;
+    trail.setAttribute("data-gliding", "");
+    const done = setTimeout(() => trail.removeAttribute("data-gliding"), 400); // past --waya-glide
+    return () => clearTimeout(done);
+  }, [rows.length]);
+  const answersShown = useAnswersShown();
   const { shareLabel, share } = useShareButton();
 
   // All delayed work goes through these so an exit/unmount can never fire a
@@ -156,7 +167,11 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplayer }: Wh
     const end = () => onGameEnd?.(score, { inPlace: true, review });
     // Solo only: online, leaving the match or the host's restart must not submit a round that is gone.
     pendingEndRef.current = multiplayer ? null : end;
-    setBottomPhase("loader");
+    if (answersShown) { // online the score comes with the reveal card
+      setEndState({ score, won: didWin });
+      setBottomPhase("score");
+      answersShown();
+    } else setBottomPhase("loader");
     later(() => {
       pendingEndRef.current = null;
       end();
@@ -258,7 +273,7 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplayer }: Wh
       setFinished(true);
       setWon(true);
       sendGuessLog();
-      flashPopup(FEEDBACK.correct(finalScore), "var(--good)");
+      flashPopup(FEEDBACK.correct(finalScore), ON_BOARD);
       endAfterBeat(finalScore, true, review);
       return;
     }
@@ -334,11 +349,15 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplayer }: Wh
             </div>
           </div>
 
-          {/* Reveal card + feed share one fixed-height box (RULE 6.2): the reveal that
-              mounts on the game-ending guess takes exactly one row's height from the feed
-              (AutoHeight glides it open), so the stage never grows at the end and the feed
-              still shows whole rows. */}
-          <div className="waya-trail">
+          {/* Reveal card + feed share one box between the photo and the input. It starts as one
+              line and glides one row taller per guess until it is full (owner, 2026-12-31; the
+              exception to RULE 6.2 in GAME_DESIGN_CONSTRAINTS); from then on the feed scrolls
+              inside, and the reveal takes one row's height from it. */}
+          <div
+            ref={trailRef}
+            className={`waya-trail${rows.length === 0 ? " is-empty" : ""}`}
+            style={{ "--waya-shown": rows.length + (finished ? 1 : 0) } as CSSProperties}
+          >
             {/* Reveal card (win or fail) */}
             <AutoHeight className="waya-reveal-slot">
               <AnimatePresence>
@@ -358,9 +377,9 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplayer }: Wh
               </AnimatePresence>
             </AutoHeight>
 
-            {/* Feedback rows — newest on top. Always mounted (RULE 6.2): mounting it on the
-                first guess grew the whole stage. It fills .waya-trail and scrolls inside. A muted
-                hint fills the empty band and fades out (popLayout, out of flow) when the first row lands. */}
+            {/* Feedback rows — newest on top, each opening from nothing in step with the trail
+                (waya-row-in in WhoAreYa.css), so the older ones slide down. A muted hint fills the
+                one empty line and fades out (popLayout, out of flow) when the first row lands. */}
             <div ref={feedRef} className="waya-feed" role="log" aria-label="Guess feedback">
               <AnimatePresence initial={false} mode="popLayout">
                 {rows.length === 0 && (
@@ -370,15 +389,9 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplayer }: Wh
                   </motion.p>
                 )}
                 {rows.map((r) => (
-                  <motion.div
-                    key={r.key}
-                    className={`waya-row${r.correct ? " is-correct" : ""}`}
-                    initial={reduce ? false : { opacity: 0, y: -8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.25 }}
-                  >
+                  <div key={r.key} className={`waya-row${r.correct ? " is-correct" : ""}`}>
                     <WayaRowBody row={r} />
-                  </motion.div>
+                  </div>
                 ))}
               </AnimatePresence>
             </div>
@@ -411,8 +424,6 @@ function WhoAreYa({ gameInfo, onGameEnd, onPlayAgain, onClose, multiplayer }: Wh
             <ScorePanel
               score={endState?.score ?? 0}
               outOf={WHO_ARE_YA_MAX}
-              label={endState?.won ? WIN_LABEL.answer : undefined}
-              won={endState?.won}
               onPlayAgain={onPlayAgain}
               onClose={onClose}
               onShare={onShare}

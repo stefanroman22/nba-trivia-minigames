@@ -13,7 +13,7 @@ import { dirname, join } from "node:path";
 import ts from "typescript";
 
 const SRC = new URL("../src/", import.meta.url);
-const FILES = ["utils/Api.tsx", "utils/session.ts", "utils/ban.ts", "configurations/backend.tsx"];
+const FILES = ["utils/Api.tsx", "utils/session.ts", "utils/ban.ts", "utils/uncounted.ts", "configurations/backend.tsx"];
 const out = mkdtempSync(join(tmpdir(), "sq-api-test-"));
 for (const rel of FILES) {
   const source = readFileSync(new URL(rel, SRC), "utf8");

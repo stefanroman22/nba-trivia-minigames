@@ -21,6 +21,8 @@
 // src/utils/gameData.ts; pickDaily stays byte-for-byte the site's (the test scripts compare them),
 // but an online room never deals a daily: PICKERS.contexto is pickContextoOnline (see there).
 
+const { seriesDifficulty } = require("./seriesDifficulty");
+
 const SCHEMA = 3;
 const MANIFEST_TTL_MS = 60_000;
 
@@ -221,10 +223,17 @@ async function fetchGameRows(game, n, rand = Math.random) {
   return SIDE_GAMES.has(game) ? picked.map((r) => randomizeSides(r, rand)) : picked;
 }
 
-/** One room's round for an online game id (see ROUND_GAMES). Throws on any failure. */
-async function deal(gameId, rand = Math.random) {
+/** The playoff series of one level. */
+const seriesOnLevel = (rows, level) => rows.filter((r) => r?.match_id && seriesDifficulty(r) === level);
+
+/** One room's round for an online game id (see ROUND_GAMES), on `level` for Series Winner. Throws on any failure. */
+async function deal(gameId, rand = Math.random, level = null) {
   if (!handles(gameId)) throw new Error(`${gameId} is not a published pool game`);
   const [game, n] = ROUND_GAMES[gameId];
+  if (level && gameId === "series-winner") {
+    const rows = seriesOnLevel(shuffle(await fetchGameRows(game, undefined, rand), rand), level);
+    if (rows.length >= n) return rows.slice(0, n);
+  }
   const rows = await fetchGameRows(game, n, rand);
   if (!rows.length) throw new Error(`no ${game} rows`);
   return rows;
@@ -240,14 +249,14 @@ function warnOnce(key, message) {
  * The round from the published files, or null when index.js should use the backend endpoint
  * instead: not a pool game, DATA_PUBLIC_BASE unset, or the data host failing (logged once).
  */
-async function dealOrNull(gameId) {
+async function dealOrNull(gameId, level = null) {
   if (!handles(gameId)) return null;
   if (!isConfigured()) {
     warnOnce("unset", "DATA_PUBLIC_BASE is not set; pool games use the backend endpoints");
     return null;
   }
   try {
-    return await deal(gameId);
+    return await deal(gameId, Math.random, level);
   } catch (err) {
     warnOnce(gameId, `${gameId}: published data unavailable (${err.message}); using the backend endpoint`);
     return null;
@@ -305,6 +314,14 @@ function pickContextoOnline(index, rand = Math.random, today = utcToday()) {
 }
 const PICKERS = { "career-path": pickWeighted, contexto: (i, rand) => pickContextoOnline(i, rand), imposter: (i) => String(i.items[0][0]) };
 
+/** The index narrowed to one level (as pickQuestion in src/utils/gameData.ts): by its `bands` map, else by item[1].
+ *  An index that has no question of that level is dealt whole. */
+function onLevel(index, level) {
+  if (!level) return index;
+  const items = index.items.filter((it) => (index.bands ? index.bands[String(it[0])] : it[1]) === level);
+  return items.length ? { ...index, items } : index;
+}
+
 function hasQuestions(m, game) {
   const entry = m && m.games && m.games[game];
   return !!entry && entry.kind === "questions" && !!entry.index;
@@ -315,8 +332,8 @@ async function loadIndexFrom(m, game) {
   return cachedJson(m.games[game].index, isPublishedIndex, "a question index");
 }
 
-async function loadQuestionFrom(m, game, rand, qid) {
-  const index = await loadIndexFrom(m, game);
+async function loadQuestionFrom(m, game, rand, qid, level) {
+  const index = onLevel(await loadIndexFrom(m, game), level);
   if (!index.items.length) throw new Error(`no ${game} questions`);
   const pick = qid || (PICKERS[game] || pickRandom)(index, rand);
   const sha = index.files[pick];
@@ -325,16 +342,16 @@ async function loadQuestionFrom(m, game, rand, qid) {
 }
 
 /** One question for a game from the published files (`qid` skips the picker). Throws on any failure. */
-async function fetchQuestion(game, rand = Math.random, qid) {
+async function fetchQuestion(game, rand = Math.random, qid, level = null) {
   const m = await getManifest();
   try {
-    return await loadQuestionFrom(m, game, rand, qid);
+    return await loadQuestionFrom(m, game, rand, qid, level);
   } catch (err) {
     // A manifest up to 60 s old can point at an index a publish just retired: retry once on a fresh one.
     manifest = null;
     const fresh = await getManifest().catch(() => m);
     if (fresh === m || JSON.stringify(fresh.games[game]) === JSON.stringify(m.games[game])) throw err;
-    return loadQuestionFrom(fresh, game, rand, qid);
+    return loadQuestionFrom(fresh, game, rand, qid, level);
   }
 }
 
@@ -360,5 +377,5 @@ function _expireManifestForTest() {
 module.exports = {
   ROUND_GAMES, SIDE_GAMES, isConfigured, handles, getManifest, expand, randomizeSides,
   fetchGameRows, deal, dealOrNull, _resetForTest, _expireManifestForTest,
-  hasQuestions, fetchQuestion, fetchQuestionNames, pickRandom, pickWeighted, pickDaily, pickContextoOnline, hashStr, utcToday, PICKERS,
+  seriesOnLevel, onLevel, hasQuestions, fetchQuestion, fetchQuestionNames, pickRandom, pickWeighted, pickDaily, pickContextoOnline, hashStr, utcToday, PICKERS,
 };

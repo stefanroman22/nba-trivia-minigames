@@ -1,10 +1,10 @@
-import { Children, useEffect, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from "react";
-import { motion } from "framer-motion";
+import { Children, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import AnimatedNumber from "../motion/AnimatedNumber";
 import { useReducedMotionSafe } from "../../hooks/useReducedMotionSafe";
 import { durations, easing } from "../../motion/tokens";
 import { stageEnter } from "../../motion/variants";
-import { bringGameIntoView, showGameAfterKeyboard } from "../../utils/bringIntoView";
+import { bringGameIntoView } from "../../utils/bringIntoView";
 
 /** True when a slot was given nothing renderable. `Children.toArray` already
  *  drops null/undefined/booleans, so an empty result means "nothing to show". */
@@ -62,8 +62,6 @@ function GameFrame({ fill = false, children }: GameFrameProps) {
   }, []);
   // Rule 4.9: a game that just mounted (start, Play again, an online round) is brought into view, once.
   useEffect(() => (ref.current ? bringGameIntoView(ref.current) : undefined), []);
-  // ...and again when the phone keyboard closes after an answer.
-  useEffect(() => (ref.current ? showGameAfterKeyboard(ref.current) : undefined), []);
   return <div ref={ref} className={`gf${fill ? " gf--fill" : ""}`}>{children}</div>;
 }
 
@@ -116,14 +114,56 @@ function Lives({ left, max = 3 }: { left: number; max?: number }) {
   );
 }
 
+/** How long `+20` stands over the middle of the status row (ms). */
+const GAIN_HOLD = 1100;
+
+/** The `+20` of an answer that just paid: over the middle of the status row, where the level label, the hearts or the
+ *  clock step aside for it (ui.css), then gone. The only effect points have (Rule 6.0). The game's own message says it to
+ *  screen readers. */
+function Gain({ value }: { value: number }) {
+  const reduce = useReducedMotionSafe();
+  const last = useRef(value);
+  const [gain, setGain] = useState<{ points: number; key: number } | null>(null);
+  useEffect(() => {
+    const points = value - last.current;
+    last.current = value;
+    if (points > 0) setGain((g) => ({ points, key: (g?.key ?? 0) + 1 }));
+  }, [value]);
+  useEffect(() => {
+    if (!gain) return;
+    const t = setTimeout(() => setGain(null), GAIN_HOLD);
+    return () => clearTimeout(t);
+  }, [gain]);
+  return (
+    <span className="gf-gain-row" aria-hidden="true">
+      <AnimatePresence mode="wait">
+        {gain && (
+          <motion.span
+            key={gain.key}
+            className="gf-gain tnum"
+            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: durations.base, ease: easing.out }}
+          >
+            +{gain.points.toLocaleString("en-US")}
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </span>
+  );
+}
+
 /** The standard `SCORE 120` group — same type, colour and spacing in every game.
- *  The value counts to each new score on `durations.slow` so a live score change never
- *  snaps and never lags the player (AnimatedNumber's 0.9s default is the end-of-game reveal). */
+ *  Points: the number changes at once and `+20` shows (`Gain`), one thing moving, not two. Any other
+ *  number (`GUESSES LEFT`) counts to its new value on `durations.slow`. */
 function Score({ value, label = "SCORE", from }: { value: number; label?: string; /** Start of the count on mount (AnimatedNumber), default 0. */ from?: number }) {
+  const points = label === "SCORE";
   return (
     <span className="gf-score">
       <span className="gf-score-label">{label}</span>
-      <span className="gf-score-value tnum"><AnimatedNumber value={value} duration={durations.slow} from={from} /></span>
+      <span className="gf-score-value tnum">{points ? value.toLocaleString("en-US") : <AnimatedNumber value={value} duration={durations.slow} from={from} />}</span>
+      {points && <Gain value={value} />}
     </span>
   );
 }
@@ -183,9 +223,8 @@ function InputRow({ children }: { children: ReactNode }) {
   const [field, ...actions] = Children.toArray(children);
   const rowRef = useRef<HTMLDivElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
-  // A mouse press on Confirm leaves the focus in the field, so a desktop player types straight on. On touch the
-  // field lets go as usual and the keyboard makes room for the answer.
-  const keepFocus = (e: MouseEvent) => { if (!window.matchMedia("(pointer: coarse)").matches) e.preventDefault(); };
+  // A press on Confirm leaves the focus in the field (onMouseDown below), so the next guess is typed straight on and a
+  // phone's keyboard and page stay put. When the answer shows, AutocompleteInput lets go (`locked`, `boardFirst`).
   useLayoutEffect(() => {
     const row = rowRef.current;
     const box = actionsRef.current;
@@ -200,7 +239,7 @@ function InputRow({ children }: { children: ReactNode }) {
   return (
     <div className="gf-inputrow" ref={rowRef}>
       {field}
-      {actions.length > 0 && <div className="gf-inputrow-actions" ref={actionsRef} onMouseDown={keepFocus}>{actions}</div>}
+      {actions.length > 0 && <div className="gf-inputrow-actions" ref={actionsRef} onMouseDown={(e) => e.preventDefault()}>{actions}</div>}
     </div>
   );
 }

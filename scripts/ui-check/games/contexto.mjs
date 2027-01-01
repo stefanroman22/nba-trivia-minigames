@@ -57,8 +57,8 @@ export default {
     copy: (t, r, colors) => {
       const problems = [];
       if (r.text !== t.truth) problems.push(`"${r.text}" instead of "${t.truth}"`);
-      const want = t.correct ? colors.good : colors[t.meta.bucket];
-      if (r.color !== want) problems.push(`${r.color} instead of var(--${t.correct ? 'good' : t.meta.bucket}) ${want}`);
+      const want = colors[t.meta.bucket];
+      if (!t.correct && r.color !== want) problems.push(`${r.color} instead of var(--${t.meta.bucket}) ${want}`);
       return problems;
     },
   },

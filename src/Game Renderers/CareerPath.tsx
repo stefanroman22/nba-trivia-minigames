@@ -16,11 +16,12 @@ import { useNames } from "../hooks/useNames";
 import { buildNameLookup } from "../utils/questions";
 import { matchAnswer, normalizeAnswer } from "../utils/answerMatch";
 import { CAREER_PATH_MAX, careerPathScore } from "../utils/gameScoring";
-import { FEEDBACK, PLACEHOLDER, WIN_LABEL } from "../constants/messages";
+import { FEEDBACK, PLACEHOLDER, ON_BOARD } from "../constants/messages";
 import { guessShareText } from "../utils/shareResult";
 import { useShareButton } from "../hooks/useShareButton";
 import type { PlayerIndexEntry, PlayerTeamStint, OnGameEnd, CareerPathQuestion } from "../types/types";
 import "../styles/CareerPath.css";
+import { useAnswersShown } from "../context/BoardHoldContext";
 
 export interface CareerPathProps {
   gameInfo: (CareerPathQuestion | PlayerIndexEntry)[];
@@ -86,6 +87,7 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
   const railRef = useRef<HTMLDivElement>(null);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const reduce = useReducedMotion();
+  const answersShown = useAnswersShown();
   const { shareLabel, share } = useShareButton();
 
   // All delayed work goes through these so an exit/unmount can never fire a
@@ -230,7 +232,7 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
       const finalScore = careerPathScore(wrong);
       setPhase("won");
       sendGuessLog();
-      flashPopup(FEEDBACK.correct(finalScore), "var(--good)");
+      flashPopup(FEEDBACK.correct(finalScore), ON_BOARD);
       finish(finalScore, true);
       return;
     }
@@ -275,7 +277,8 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
         : undefined,
     });
     setEndState({ score, won });
-    setView(won ? "answer" : "career");
+    // Online the board only stands for a moment: a loss shows who it was too.
+    setView(won || answersShown ? "answer" : "career");
     setBottomPhase("score");
   };
 
@@ -336,8 +339,6 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
               <ScoreLine
                 score={endState?.score ?? 0}
                 outOf={CAREER_PATH_MAX}
-                label={WIN_LABEL.answer}
-                won={endState?.won}
               />
               <RankUpLine />
             </motion.div>
@@ -358,8 +359,8 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
       {/* Eyebrow during play; the career/answer toggle at the end (same 22px box) */}
       <GameFrame.Prompt
         eyebrow={
-          <SwapText swapKey={ended ? "toggle" : "eyebrow"}>
-            {ended ? toggle : <span className="cp-eyebrow">One career, card by card</span>}
+          <SwapText swapKey={ended && !answersShown ? "toggle" : "eyebrow"}>
+            {ended && !answersShown ? toggle : <span className="cp-eyebrow">One career, card by card</span>}
           </SwapText>
         }
       />
@@ -477,7 +478,9 @@ function CareerPath({ gameInfo, onGameEnd, onPlayAgain, onClose }: CareerPathPro
       />
       </GameFrame.Action>
 
-      <SubmitGuessPopup show={showPointsAnimation} text={popUpInfo.Text} color={popUpInfo.Color} popKey={popKey} />
+      {/* Online the answer comes in at once: "Not him" right under his name would read as said of him (Rule 6.4),
+          so after the last miss it is only spoken. */}
+      <SubmitGuessPopup show={showPointsAnimation} text={popUpInfo.Text} color={answersShown && phase === "lost" ? ON_BOARD : popUpInfo.Color} popKey={popKey} />
     </GameFrame>
   );
 }

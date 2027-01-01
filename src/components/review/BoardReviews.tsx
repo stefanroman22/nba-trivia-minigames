@@ -13,6 +13,7 @@ import { WayaRowBody } from "../../Game Renderers/WhoAreYa";
 import { rankColor } from "../../Game Renderers/Contexto";
 import { ImposterReveal } from "../../Game Renderers/ImposterGame";
 import { longestPart, twoLineEm } from "../../utils/nameFit";
+import { wonLines } from "../../utils/tttBoard";
 import { teamNickname } from "../../utils/teamBadge";
 import { ReviewPick, ReviewRound, ReviewSummary } from "./ReviewParts";
 import type { AnswerReview } from "../../types/review";
@@ -257,6 +258,7 @@ export function BingoReview({ review }: { review: Of<"bingo"> }) {
 /** NBA Tic-Tac-Toe: the final duel board (your cells and theirs). */
 export function TicTacToeReview({ review }: { review: Of<"tictactoe"> }) {
   const result = review.result === "draw" ? "It ended in a draw" : review.result === "win" ? "You won the board" : "Your opponent won the board";
+  const duel = review.cells.some((c) => c.mark);
   return (
     <>
       <ReviewSummary><b>{result}</b> · you hold <span className="tnum">{review.cells.filter((c) => c.mine).length}</span> of <span className="tnum">9</span></ReviewSummary>
@@ -267,11 +269,13 @@ export function TicTacToeReview({ review }: { review: Of<"tictactoe"> }) {
           cols={review.cols}
           cell={(i) => {
             const c = review.cells[i];
-            return { name: c?.name, mine: !!c?.mine, theirs: !!c?.name && !c.mine, disabled: true };
+            return { name: c?.name, mine: !!c?.mine, theirs: !!c?.name && !c.mine, mark: c?.mark, disabled: true };
           }}
           selectedCell={null}
           onSelect={() => {}}
           animateClaim={false}
+          duel={duel}
+          won={duel && review.result !== "draw" ? wonLines((i) => !!review.cells[i]?.name && review.cells[i].mine === (review.result === "win")) : undefined}
         />
       </div>
     </>

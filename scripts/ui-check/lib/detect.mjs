@@ -201,6 +201,15 @@ export function textBoxes(root, { inView = false } = {}) {
   return out;
 }
 
+/** The floating Play online button (.po) is the one part that may lie over the page (owner, 2026-12-31; UI-26), as long as
+ * scrolling on frees what is under it: at the end of the page, or inside a window, it counts like anything else. */
+export function scrollsFree(hit, el) {
+  const de = document.documentElement;
+  if (!hit.closest('.po') || window.scrollY + de.clientHeight >= de.scrollHeight - 1) return false;
+  for (let p = el; p && p !== document.body; p = p.parentElement) if (/fixed|sticky/.test(getComputedStyle(p).position)) return false;
+  return true;
+}
+
 /**
  * What is covered on the screen right now: a control with part of its face under something unrelated (`covered-part`, 2 of
  * 15 points or more), a line of text under an opaque box (`text-covered`). Not reported: what scrolls under a full-width
@@ -213,7 +222,7 @@ export function coverScan({ roots, texts, ignored = () => false, layersOnly = fa
   const dialog = topDialog();
   const out = [];
   const allowed = (hit, el, x, y) => {
-    if (!hit || hit === el || el.contains(hit) || hit.contains(el) || ignored(hit)) return true;
+    if (!hit || hit === el || el.contains(hit) || hit.contains(el) || ignored(hit) || scrollsFree(hit, el)) return true;
     if (el.labels && [...el.labels].some((l) => l.contains(hit))) return true;
     if (hit.closest('[role="listbox"], [role="menu"], [role="tooltip"], datalist')) return true;
     const layer = layerOf(hit);
@@ -281,7 +290,7 @@ export function coverScan({ roots, texts, ignored = () => false, layersOnly = fa
   return out;
 }
 
-export const HELPERS = [cssPath, isShown, clipInfo, layerOf, interactiveSelector, isInlineInText, autoWatch, effectiveOpacity, alphaOf, paints, topDialog, textBoxes, coverScan];
+export const HELPERS = [cssPath, isShown, clipInfo, layerOf, interactiveSelector, isInlineInText, autoWatch, effectiveOpacity, alphaOf, paints, topDialog, textBoxes, scrollsFree, coverScan];
 
 /** Build a page.evaluate expression that runs `fn(arg)` with the helpers in scope. */
 export function inPage(fn, arg) {
@@ -461,7 +470,7 @@ export function layoutScan({ scope = null, ignore = [], rules = null, touch = fa
       if (right - left < 1 || bottom - top < 1) continue; // not in the viewport
       const cx = (left + right) / 2, cy = (top + bottom) / 2;
       const hit = document.elementFromPoint(cx, cy);
-      if (!hit || hit === el || el.contains(hit) || hit.contains(el)) continue;
+      if (!hit || hit === el || el.contains(hit) || hit.contains(el) || scrollsFree(hit, el)) continue;
       if (el.labels && [...el.labels].some((l) => l === hit || l.contains(hit))) continue;
       const layer = layerOf(hit);
       if (layer && !layer.contains(el)) {
@@ -584,14 +593,14 @@ export function snapStart({ watch = 'auto', ignore = [] } = {}) {
   let frame = 0, raf = 0, stopped = false;
   const track = (el) => {
     if (tracks.has(el) || tracks.size >= 40 || isIgnored(el)) return;
-    let viewportPinned = false;
+    let viewportPinned = false, sticky = false;
     const scrollers = [];
     for (let p = el; p && p !== document.documentElement; p = p.parentElement) {
       const cs = getComputedStyle(p);
-      if (cs.position === 'fixed' || cs.position === 'sticky') { viewportPinned = true; break; }
+      if (cs.position === 'fixed' || cs.position === 'sticky') { viewportPinned = true; sticky = cs.position === 'sticky'; break; }
       if (p !== el && /(auto|scroll)/.test(cs.overflowX + cs.overflowY)) scrollers.push(p);
     }
-    tracks.set(el, { el, viewportPinned, scrollers, frames: [] });
+    tracks.set(el, { el, viewportPinned, sticky, scrollers, frames: [] });
   };
   const initial = watch === 'auto' ? autoWatch(ignore) : [];
   initial.forEach(track);
@@ -642,7 +651,7 @@ export function snapStart({ watch = 'auto', ignore = [] } = {}) {
       let anc4 = el;
       for (let i = 0; i < 4 && anc4.parentElement; i++) anc4 = anc4.parentElement;
       const animated = anims.some(({ t, layout }) => t === el || t.contains(el) || (layout && (el.contains(t) || anc4.contains(t))));
-      tr.frames.push({ f: frame, x, y, w: r.width, h: r.height, a: animated });
+      tr.frames.push({ f: frame, x, y, sx: window.scrollX, sy: window.scrollY, w: r.width, h: r.height, a: animated });
       if (tr.frames.length > 600) tr.frames.shift();
     }
     raf = requestAnimationFrame(sample);
@@ -676,6 +685,13 @@ export function snapStart({ watch = 'auto', ignore = [] } = {}) {
           if (b.f !== a.f + 1) continue;
           if ((!a.w && !a.h) || (!b.w && !b.h)) continue; // appear / disappear is not a snap
           const deltas = { y: b.y - a.y, x: b.x - a.x, height: b.h - a.h, width: b.w - a.w };
+          // A sticky box past the end of its column goes along with the page: a step the page scrolled itself is no jump of the box.
+          // One that jumps, moves on the screen and on the page.
+          if (tr.sticky) {
+            const least = (p, q) => (Math.abs(p) < Math.abs(q) ? p : q);
+            deltas.y = least(deltas.y, deltas.y + b.sy - a.sy);
+            deltas.x = least(deltas.x, deltas.x + b.sx - a.sx);
+          }
           const [dim, d] = Object.entries(deltas).sort((p, q) => Math.abs(q[1]) - Math.abs(p[1]))[0];
           if (Math.abs(d) <= 8 || a.a || b.a || styleSpread(b.f)) continue;
           if (!worst || Math.abs(d) > Math.abs(worst.d)) {

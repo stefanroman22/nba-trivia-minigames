@@ -78,7 +78,7 @@ test('[G-PERM-02] @live hidden game slugs and unknown routes answer 404 with the
   await audit.done();
 });
 
-test('[G-PERM-03] @live a guest gets the log-in prompt on /profile and "Log in to play online" on games, and opens no socket', async ({ page, audit }) => {
+test('[G-PERM-03] @live a guest gets the log-in prompt on /profile, both online buttons on every game and a name line on Play online, and opens no socket before a press', async ({ page, audit }) => {
   test.setTimeout(240_000); // visits every online game
   const sockets = [];
   page.on('websocket', (ws) => { if (!/\/_next\//.test(ws.url())) sockets.push(ws.url()); }); // dev-server HMR is not the relay
@@ -100,18 +100,37 @@ test('[G-PERM-03] @live a guest gets the log-in prompt on /profile and "Log in t
     await audit.goto(g.path, { waitFor: '.stage-col .idle' });
     // Positive control first: the multiplayer card itself rendered, so the zero counts below cannot pass on a missing aside.
     await expect(L(page, 'guest.mpAside')).toBeVisible();
-    await expect(L(page, 'guest.mpLoginBtn')).toBeVisible();
-    await expect(L(page, 'guest.mpRow')).toHaveCount(0);
-    await expect(L(page, 'guest.mpPlay1v1Btn')).toHaveCount(0);
-    await expect(L(page, 'guest.mpFriendBtn')).toHaveCount(0);
+    await expect(L(page, 'guest.mpPlayOnlineBtn')).toBeVisible();
+    await expect(L(page, 'guest.mpFriendBtn')).toBeVisible();
+    await expect(L(page, 'guest.mpAside'), 'nobody is sent to a log-in form to play').not.toContainText(/log in|sign (in|up)/i);
   }
   await audit.shot('game-mp-guest');
+  // Who you play as is said where it matters: before a room on the game's page, and on Play online.
+  await L(page, 'guest.mpFriendBtn').click();
+  await expect(page.locator('aside.game-aside .gn-as')).toHaveText(/^Playing as Guest\d{4}$/);
+  await expect(page.locator('aside.game-aside .gn-login')).toBeVisible();
+  await expect(page.locator('aside.game-aside input[name="guest-name"]')).toHaveCount(0);
+  await audit.shot('game-mp-guest-room');
+
+  await audit.goto('/online', { waitFor: '.stage-inner .on-setup' });
+  await expect(L(page, 'guest.mpGuestName')).toHaveText(/^Playing as Guest\d{4}$/);
+  await expect(L(page, 'guest.mpLoginBtn')).toBeVisible();
+  await expect(page.locator('input[name="guest-name"]')).toHaveCount(0);
+  await expect(L(page, 'multiplayer.onlinePlay')).toBeEnabled();
+  await expect(L(page, 'multiplayer.roomCreate')).toBeEnabled();
+  await expect(L(page, 'multiplayer.onlineOpponent'), 'a visitor has no friends here to challenge').toHaveCount(0);
+  await audit.shot('online-guest');
+  await page.getByRole('button', { name: 'Change your name' }).click();
+  await expect(page.getByRole('textbox', { name: 'Your name' })).toBeFocused();
+  await audit.shot('online-guest-name-open');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Change your name' })).toBeFocused();
   await L(page, 'guest.mpLoginBtn').click();
   await expect(L(page, 'guest.modalTitle')).toHaveText('Log in');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(800);
 
-  if (sockets.length || polling.length) audit.violation('guest-socket', { selector: 'socket.io', measured: `${sockets.length} websocket(s), ${polling.length} polling request(s): ${(sockets[0] || polling[0] || '').slice(0, 100)}`, expected: 'a guest never connects to the multiplayer relay' });
+  if (sockets.length || polling.length) audit.violation('guest-socket', { selector: 'socket.io', measured: `${sockets.length} websocket(s), ${polling.length} polling request(s): ${(sockets[0] || polling[0] || '').slice(0, 100)}`, expected: 'a guest connects to the multiplayer relay only after pressing an online button' });
   await audit.console({ allow: LOCAL_LOAD });
   await audit.done();
 });

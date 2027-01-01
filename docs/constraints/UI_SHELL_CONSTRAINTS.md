@@ -45,7 +45,7 @@ global CSS, providers and the `#root` container; each top-level page (`src/views
 
 ✅ RIGHT — every page renders its own shell (Landpage.tsx)
 <div className="app-shell">
-  <Navigation type="full" />
+  <Navigation />
   <main className="page">
     {/* page content */}
   </main>
@@ -65,7 +65,7 @@ to copy for a real page.
 renders the same `<MiniGame />`. `MiniGame` resolves the game from the URL
 (`games.find(g => g.urlPath === pathname)?.id` in `src/views/Trivia/MiniGame.tsx`)
 and hands it to `<GameArea>` (`src/components/GameArea.tsx`), the whole playable area: title row, stage, list of games,
-Multiplayer card. The home page mounts the same `GameArea` under the hero (`QuickPlay.tsx`, `embedded`), so a game works in both.
+Multiplayer card. The home page mounts the same `GameArea` under the hero (`HomeGame.tsx`, `embedded`: no list of games and no Multiplayer card): Series Winner in `QuickPlay.tsx` beside `MatchPitch.tsx` (Play 1v1, See all games). So a game works in both. Below it the sign-up or profile card stands next to the leaderboard, the same `Leaderboard.tsx` as `/leaderboard` (`home`: the top 5 and a link to the page).
 
 ```tsx
 ❌ WRONG — a bespoke page per game
@@ -79,35 +79,25 @@ export default function NewGamePage() { return <NewGameScreen />; }
 Adding a game is a `Game` entry in `src/utils/GameUtils.tsx` — the touchpoints are in
 `GAME_DESIGN_CONSTRAINTS.md` → "Adding a game"; never a new file under `src/views/` or `src/app/`.
 
-## Rule UI-3: `Navigation`'s `type` prop decides scroll-in-place vs navigate-then-scroll
+## Rule UI-3: A place in the menu is its own page, never a section of the home page
 
-`src/components/Navigation.tsx` takes `type?: "full" | "back"`. On `"full"` (the landing page) a nav
-link scrolls the current page; on `"back"` (game pages, legal pages, `Admin.tsx`) the same click navigates
-to `/#<section>`, and the page opens with that section under the header. Both measure with `sectionTop`
-(`src/utils/ScrolllToSection.tsx`): it sums `offsetTop` up the `offsetParent` chain minus the target's
-`scrollMarginTop` (76px: the 64px header + 12), never `scrollIntoView()`, whose rect-based target lands
-short while `src/app/template.tsx`'s enter transform (`scale: 0.98`) runs.
+`src/components/Navigation.tsx` is the same on every page: Games opens `/all-games`, Play online `/online`, Leaderboard
+`/leaderboard` (Stefan, 2026-12-30). Each is a real link through `pageLink(path)`: it marks the current page, asks the leave
+question in a room or match, and a modified click opens a tab. Ranks and Feedback open windows.
 
 ```tsx
-❌ WRONG — game page using type="full", so "Games" tries to scroll a section that
-   doesn't exist on /series-winner
-<Navigation type="full" />
+❌ WRONG — a menu item that scrolls the home page
+<button onClick={() => glideTo(() => sectionTop("games-grid"))} className="nav-link">Games</button>
 
-✅ RIGHT — Navigation.tsx's own go() helper, wired by the `type` prop
-const go = (section: string) => {
-  setDrawer(false);
-  if (type === "full") {
-    scrollToSection(section);
-  } else {
-    navigate(`/#${section}`);
-  }
-};
+✅ RIGHT — Navigation.tsx
+<a {...pageLink("/all-games")} className="nav-link">Games</a>
 ```
 
-A page never scrolls itself to `location.hash` in a mount effect: `PageTransitionContext` places every
-page (UI-25). Any new top-level page must pick `type` explicitly. In-page jumps ("Browse all games") call
-`scrollToSection(id)`. Online play has its own layout-based scroll, for boxes that are still swapping and
-gliding: MULTIPLAYER_CONSTRAINTS MP-17.
+A page never scrolls itself to `location.hash` in a mount effect: `PageTransitionContext` places every page (UI-25), with
+`sectionTop` (`src/utils/ScrolllToSection.tsx`): it sums `offsetTop` up the `offsetParent` chain minus the target's
+`scrollMarginTop` (76px: the 64px header + 12), never `scrollIntoView()`, whose rect-based target lands short while
+`src/app/template.tsx`'s enter transform (`scale: 0.98`) runs. Online play has its own layout-based scroll, for boxes that
+are still swapping and gliding: MULTIPLAYER_CONSTRAINTS MP-17.
 
 ## Rule UI-4: One CSS file per page/feature, imported by its owner; the shared layers are imported once, in `layout.tsx`
 
@@ -235,13 +225,13 @@ Use `wide` (via the `wide` flag set in `ModalHost`, as `ladder` does) rather tha
 panel width. Open from UI with `useModal().open(kind)`; `Navigation.tsx` closes the mobile drawer
 first when it opens a modal.
 
-## Rule UI-9: One-shot system messages use SweetAlert2 via `src/utils/Alerts.tsx`, not a bespoke toast
+## Rule UI-9: One-shot system messages use SweetAlert2 via `src/utils/Alerts.tsx`; passing ones the notification at the top
 
 Errors and one-shot confirmations go through `showErrorAlert` in
 `src/utils/Alerts.tsx`, which lazy-imports `sweetalert2` (kept out of the startup bundle) and style it
-with `swal2-custom-popup` / `swal2-custom-button`. `GameArea.tsx` uses it for `GAME_IN_PROGRESS`
-("Close or finish current game first."). The button says "OK" unless the caller names what it does. An error that has a place on the screen goes there instead (UI-40). Reserve `ModalHost` for in-app content (forms, lists, instructions). There is no toast
-library; the in-game "Correct! +10" line is the shell-owned feedback slot
+with `swal2-custom-popup` / `swal2-custom-button`. `GameArea.tsx` uses it for a score the server refused
+("Your score wasn't saved"). The button says "OK" unless the caller names what it does. An error that has a place on the screen goes there instead (UI-40). Reserve `ModalHost` for in-app content (forms, lists, instructions). There is no toast
+library: a passing message slides in at the top through `notify()` (`Notifications.tsx`, MP-18), a question or a problem that needs an answer uses `Alerts.tsx`; the in-game "Correct! +10" line is the shell-owned feedback slot
 (`GAME_DESIGN_CONSTRAINTS.md` Rule 6.1), not a toast.
 
 Forms inside a modal report their own outcome inline instead: the auth modal (`LogInSignUp.tsx`)
@@ -250,10 +240,10 @@ pane (`SuccessBadge`), never a SweetAlert.
 
 ```tsx
 ❌ WRONG — a one-off error routed through the modal system
-open("error", { message: GAME_IN_PROGRESS });
+open("error", { message: data.error });
 
 ✅ RIGHT — src/components/GameArea.tsx
-showErrorAlert(GAME_IN_PROGRESS, "Game in progress", "Continue playing");
+showErrorAlert(data.error, "Your score wasn't saved");
 ```
 
 The `.swal2-*` overrides live in `src/styles/LandPage.css` (global via `layout.tsx`) even though the
@@ -304,7 +294,8 @@ is live (rendered by `ModalHost` for `login`) and imports `FontAwesomeIcon` (`fa
 
 ## Rule UI-12: Fixed/sticky chrome uses the existing z-index scale — don't pick an arbitrary number
 
-Observed shell scale, low to high: `.nav3` (`Navigation.css`) `40` < `.modal-backdrop` (`Modal.css`) `60` < `.drawer-backdrop` and `.drawer-panel` (`Navigation.css`) `70`. A new
+Observed shell scale, low to high: `.nav3` (`Navigation.css`) `40` < `.modal-backdrop` (`Modal.css`) `60` < `.drawer-backdrop` and `.drawer-panel` (`Navigation.css`) `70` < `.mv` (`Challenge.css`, the loading screen on the way to a match) `85` < `.ch-host` (`Challenge.css`) `90`: a friend's challenge can be answered for a
+minute, so it shows over everything, also an open window. Nothing else goes there. A new
 page-level fixed/sticky element slots into this scale, and is built as UI-26 says. Local stacking inside a card (`.gtile-*` 0–2,
 `.seg-label` 1, `.feedback-slot` 5 in `MiniGame.css`, `.games-search svg` 1) is a separate concern.
 Existing outliers, not to be copied: `EnvBadge.tsx` `9999` (dev-only badge), the confetti layer in
@@ -401,7 +392,7 @@ active-option thumb (a framer-motion `layoutId` span, spring `springs.thumb` fro
 button classes for size/shape (`className`, `itemClassName`, `thumbRadius` matching the button's
 border-radius); the fill and label layering come from `src/styles/SegmentedTabs.css`, so the
 caller's `.is-active` rule must set only the label colour, not a background. Current users:
-`LeaderboardPage.tsx` (`lb-scope`), `FriendsPanel.tsx` (`fr-tabs`),
+`Leaderboard.tsx` (`lb-scope`), `FriendsPanel.tsx` (`fr-tabs`),
 `LogInSignUp.tsx` (`auth-tabs`), `UserProfile.tsx`. Override the thumb colour with `--seg-thumb-bg`
 (default `var(--brand)`).
 
@@ -415,7 +406,7 @@ caller's `.is-active` rule must set only the label colour, not a background. Cur
   ))}
 </div>
 
-✅ RIGHT — src/views/LeaderboardPage.tsx
+✅ RIGHT — src/components/Leaderboard.tsx
 <SegmentedTabs className="lb-scope" itemClassName="lb-scope-btn" options={LEADERBOARD_SCOPES} value={scope} onChange={changeScope} />
 ```
 
@@ -486,6 +477,11 @@ export default function AdminPage() { return <Admin />; }
 all use it, so a hidden game has no tile, no rail entry and a 404 route. Raw `games` is only for
 lookups by id/path where the game is already known (`MiniGame.tsx` resolving the URL, `GameArea.tsx`, the
 `gameCatalog` id checks in `FeedbackModal.tsx`, `FeedbackTab.tsx`, `Admin.tsx`).
+
+**Random game (owner, 2026-12-29)** is a card in every one of these lists: just before Coming soon on the grids, first in the
+rail, the strip and the pickers. On the grids, the rail and the strip it opens its own page, `/random-game`: Play there draws a
+game and a level and plays it in place, and the end offers Random again and Change game first (`RunEndContext`). It draws with
+equal chance among the games that can be played there, never the last one drawn or a daily already played today. It is no game, so it is not in `games`: `RANDOM_CARD` in `src/utils/randomGame.ts`.
 
 ```tsx
 ❌ WRONG — a new picker listing every catalogue entry, hidden ones included
@@ -716,12 +712,14 @@ What a player gets:
   short), until the player's first input. A list that scrolls inside the page and must come back too carries
   `data-keep-scroll="<name>"` (the home games grid on phones); a new visit starts it at its top.
 - **No global smooth scroll.** `html { scroll-behavior: smooth }` animates the browser's own restore and
-  breaks it. A glide is explicit: `scrollToSection(id)` / `glideTo(y)`, instant under reduced motion.
+  breaks it. A glide is explicit: `glideTo(y)`, instant under reduced motion.
 - **Back closes an open window first** and stays on the page. While any window is open there is exactly
   one extra history entry; closing by hand gives it back, so no dead Back step is left. Every new window
   registers: `useBackToClose(open, close)` in a component (`ModalHost`, the drawer), or the `fire` helper
   in `src/utils/Alerts.tsx` for a SweetAlert. A question closed by Back answers "Stay". Menus and dropdowns are
   not windows; `BanNotice` cannot be closed and does not register.
+- **Back on a live online room or match asks first** and stays on the page: `guardPage` keeps the same extra entry while it lasts
+  (MP-6). Leave then really goes back; Stay puts the entry back.
 
 ```tsx
 ❌ WRONG — a window Back does not know: Back changes the page behind it
@@ -758,7 +756,9 @@ Never call `Swal.fire` outside `Alerts.tsx`, `history.pushState` / `history.back
   readable: a blur fades out near its own edge, so a bar's blur sits on a `::before` taller than the bar and clipped back
   to it (`.nav3::before` in `Navigation.css`). Dimming layers (`.modal-backdrop`, the swal container) need no fallback.
   An endless animation on the page (the hero glow) pauses while a window is open: every frame of it re-blurs the screen.
-- **No floating buttons.** Feedback lives in the page: "Feedback" in the nav or menu and the "Share feedback" band on
+- **One floating button: Play online** (owner, 2026-12-31), `PlayOnlineButton.tsx`, bottom right on home, all games, leaderboard and
+  profile. It fades out while the home game is played and while a text field has focus, and the footer leaves room for it at the end of
+  the page. No other one. Feedback lives in the page: "Feedback" in the nav or menu and the "Share feedback" band on
   home. Both open the same form. The footer has no Feedback button (owner, 2026-12-28).
 - **The footer is lower than the screen minus the 64px bar** (504px at 320x568). A taller one pushes the sticky bar out
   at the end of the page, because the bar's container ends where the footer starts. Compact layout: `SiteFooter.css`.
@@ -853,7 +853,7 @@ pressed to almost nothing, a word is never split over two lines, a button's labe
 A sticky or fixed part (rail, bar, button) leaves room for what scrolls past it, at every scroll position, down to the
 last card. The top bar's background is opaque, or blurred in the production build too: check the built CSS, not the source.
 
-A small floating button counts too: give it a place of its own in the page (UI-26).
+A small floating button counts too: give it a place of its own in the page. The Play online button is the one exception (UI-26).
 
 **Check:** `look.mjs` scrolls in steps of 80 px (steps of 80% of a screen missed it) and prints no `sticky-cover` and no
 `see-through-bar`.
@@ -977,8 +977,11 @@ A view (the first screen of a page, a card, a window) has at most one filled ora
 outlined or text. Same action, same look and same words everywhere.
 One orange (owner, 2026-12-27): every main button is `--brand` with `#201005` text, on pages and in windows. `--brand-deep` is for
 selected tabs, not for buttons.
+Buttons of different weight never share one row (owner, 2026-12-30, "very bad UI"): the main ones stand together, big, and the small ones
+get their own row under them, at every size, a phone held sideways included. Too little height? The content above gets lower or the page scrolls.
 
-**Check:** squint at the view: is exactly one thing filled orange? (A selected tab is not a button.)
+**Check:** squint at the view: is exactly one thing filled orange? (A selected tab is not a button.) Are main and small buttons on
+separate rows, also at 844×390?
 
 ## Rule UI-43: The first phone screen shows what to do
 

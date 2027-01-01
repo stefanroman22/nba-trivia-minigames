@@ -1,5 +1,4 @@
 import csv
-import hmac
 import logging
 import os
 import json
@@ -24,6 +23,7 @@ from trivia.models import (
     StartingFiveGame,
     Team,
 )
+from backend.relay_key import is_relay
 from backend.throttles import (
     FeedbackRateThrottle,
     GuessLogRateThrottle,
@@ -40,7 +40,7 @@ from trivia.data_pipeline.starting_five import (
     is_playable_lineup,
     playable_lineups,
 )
-from trivia.utils.fan_favorites import load_seed as load_fan_favorites_seed
+from trivia.utils.fan_favorites import load_seed as load_fan_favorites_seed, published_board
 from trivia.utils.logo_utils import logo
 from trivia.games import HIDDEN_GAMES
 from trivia import wordle_daily
@@ -49,7 +49,7 @@ from trivia import awarding
 logger = logging.getLogger(__name__)
 
 # Games read from the central Supabase store (populated by sync_nba_data). Where a bundled
-# file exists (playoff JSON, starting-five JSON, MVP CSV) an empty table falls back to it;
+# file exists (playoff JSON, starting-five JSON, MVP CSV, team JSON) an empty table falls back to it;
 # otherwise it is a JSON error. Nothing here may import pandas or nba_api: they are not in
 # the web function's requirements.txt (guard: trivia/tests/test_startup.py).
 
@@ -108,6 +108,8 @@ def get_random_nba_teams(request):
              "abbreviation": t.abbreviation, "logo": t.logo or logo(t.team_id)}
             for t in qs
         ]
+        if not pool:  # an empty table (the test site): the bundled list of the 30 teams
+            pool = load_dataset(os.path.join(_game_data_dir(), 'name-logo.json'))
         if not pool:
             return JsonResponse({'error': 'No team data available.'}, status=500)
         return JsonResponse({"series": random.sample(pool, min(5, len(pool)))})
@@ -294,13 +296,13 @@ def contexto_daily_play(request):
 
 
 def _fan_favorites_row(q):
-    return {
+    return published_board({
         'qid': q.qid,
         'prompt': q.prompt,
         'survey_date': q.survey_date,
         'category': q.category,
         'answers': q.answers,
-    }
+    })
 
 
 def get_fan_favorites(request):
@@ -314,7 +316,7 @@ def get_fan_favorites(request):
         seed = load_fan_favorites_seed()
         if not seed:
             return JsonResponse({'error': 'No fan favorites questions available.'}, status=500)
-        return JsonResponse({'series': [random.choice(seed)]})
+        return JsonResponse({'series': [published_board(random.choice(seed))]})
     except Exception:
         logger.exception("get_fan_favorites failed")
         return JsonResponse({'error': 'No fan favorites questions available.'}, status=500)
@@ -417,13 +419,16 @@ def log_session(request):
 
     A game with levels may send `difficulty` (easy | medium | hard); it is stored on the GameSession
     (awarding.normalise_difficulty), anything else as "", and it never changes the points.
+
+    Mode `challenge` is a round opened from a friend's shared result (src/utils/friendRound.ts). It can be
+    replayed knowing the answers, so it is logged and never credited.
     """
     body = request.data or {}
     game = str(body.get('game', ''))[:40]
     if not game:
         return JsonResponse({'error': 'game is required'}, status=400)
     mode = str(body.get('mode', 'single'))
-    mode = mode if mode in ('single', 'match', 'friend') else 'single'
+    mode = mode if mode in ('single', 'match', 'friend', 'challenge') else 'single'
     difficulty = awarding.normalise_difficulty(body.get('difficulty'))
     credited = game in _CREDITED_GAMES
     # Clamped to the game's own ceiling (awarding.GAME_MAX_POINTS), so a forged submission is worth at
@@ -437,7 +442,7 @@ def log_session(request):
     user = request.user if request.user.is_authenticated else None
 
     # Online results are credited by the relay (multiplayer_result), never by the browser (AUTH-7),
-    # and guests have no account to credit: both are logged and awarded nothing.
+    # guests have no account to credit, and a friend's round pays nothing: all are logged and awarded nothing.
     # An unknown or hidden game id is not a play a browser can have finished, so it is logged with
     # score 0 and credited nothing.
     if user is None or mode != 'single' or not credited:
@@ -546,9 +551,7 @@ def multiplayer_result(request):
     The payload may carry a top-level `difficulty` (easy | medium | hard) for the board's level; it is
     normalised like log_session's and stored on each row, "" when absent (the relay sends none yet).
     """
-    secret = settings.MULTIPLAYER_SHARED_SECRET
-    given = request.headers.get('X-Relay-Key', '')
-    if not secret or not hmac.compare_digest(given.encode(), secret.encode()):
+    if not is_relay(request):
         return JsonResponse({'error': 'forbidden'}, status=403)
     body = request.data or {}
     game = str(body.get('game', ''))[:40]

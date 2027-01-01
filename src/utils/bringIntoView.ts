@@ -3,6 +3,7 @@
 //
 // `scrollIntoView` is not used: it knows neither the sticky nav (it parks things under it) nor the on-screen keyboard.
 import { durations } from "../motion/tokens";
+import { keyboardPx } from "./answerKeyboard";
 import { stageEnter } from "../motion/variants";
 
 /** A vertical span in client coordinates (what getBoundingClientRect returns). */
@@ -12,8 +13,14 @@ export interface Span { top: number; bottom: number }
 const MARGIN = 12;
 /** The same air when the game is taller than the band and every pixel shows more of it. */
 const TIGHT = 4;
-/** Room an open suggestion list wants on one side of its field. */
-const LIST_ROOM = 150;
+/** Air between the sticky header and the top of a card that does not fit the screen. */
+const CARD_GAP = 8;
+/** What the lifted answer row paints around itself (ui.css `[data-kb] .gf-action`). */
+const ROW_EDGE = 8;
+/** A smooth scroll of this distance is over well within this. */
+const GLIDE_MS = 700;
+/** Under this height (a phone held sideways) the answer row can start below the screen: then it comes first. */
+const LOW_SCREEN = 480;
 /** Gap between a field and its list. */
 export const LIST_GAP = 8;
 /** How long the layout must hold still before it is measured. */
@@ -26,39 +33,143 @@ const SETTLE_CAP_MS = 1500;
 export function visibleBand(): Span {
   const vv = window.visualViewport;
   const top = vv?.offsetTop ?? 0;
-  const bottom = top + (vv?.height ?? window.innerHeight);
+  // The keyboard either shrinks the visual viewport or lies over the page (answerKeyboard.ts).
+  const bottom = Math.min(top + (vv?.height ?? window.innerHeight), window.innerHeight - keyboardPx());
   const nav = document.querySelector("nav.nav3");
   return { top: nav ? Math.max(top, nav.getBoundingClientRect().bottom) : top, bottom };
 }
 
+/** Something that has to be on the screen: where it ends, and where what comes with it ends (its message line, some air). */
+export interface Must { bottom: number; with: number }
+
 /** Pixels to scroll so `span` sits in `band`: 0 when it is already visible, else the least that shows it. A span
- *  taller than the band aligns its `anchor` edge. */
-export function deltaFor(span: Span, band: Span, anchor: "top" | "bottom"): number {
+ *  taller than the band shows its top. */
+export function deltaFor(span: Span, band: Span): number {
   if (span.top >= band.top - 0.5 && span.bottom <= band.bottom + 0.5) return 0;
   const room = band.bottom - band.top - (span.bottom - span.top);
   const margin = Math.min(MARGIN, Math.max(0, room / 2));
-  const toTop = span.top - (band.top + margin);
-  const toBottom = span.bottom - (band.bottom - margin);
-  if (room < 0) return anchor === "top" ? toTop : toBottom;
-  return span.top < band.top ? toTop : toBottom;
-}
-
-/** Smooth; at once under reduced motion ("instant" names it: "auto" would follow the page's scroll-behavior, unset now, UI-25). */
-function scrollByY(delta: number) {
-  if (Math.abs(delta) < 1) return;
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  window.scrollBy({ top: delta, behavior: reduce ? "instant" : "smooth" });
-}
-
-/** Brings an element (or a span) into the visible band with the least scrolling. No-op when it is visible. */
-export function bringIntoView(target: Element | Span, anchor: "top" | "bottom" = "top") {
-  const span = target instanceof Element ? target.getBoundingClientRect() : target;
-  scrollByY(deltaFor(span, visibleBand(), anchor));
+  return span.top < band.top || room < 0 ? span.top - (band.top + margin) : span.bottom - (band.bottom - margin);
 }
 
 /**
- * Runs `run` once `el` holds still (position in the page, height, page length), so a glide or an entrance is measured
- * at its end. Dropped the moment the player scrolls or types: the page is theirs then. Returns a cancel function.
+ * Where the page rests for a game's card (Rule 4.9), in page coordinates: at the very top when the card fits the
+ * screen from there down to its last control (`bottom`), else with the card's top just under the header and never
+ * further. Only when `must` would be off the screen from there (the answer row sideways, a result's buttons) does the
+ * page go on until `must.with` is on it too.
+ */
+export function restFor(card: Span, view: number, nav: number, must?: Must): number {
+  if (card.bottom <= view) return 0;
+  const top = Math.max(0, card.top - nav - CARD_GAP);
+  return must && must.bottom > top + view ? must.with - view : top;
+}
+
+/** Layout position on the page (offsetTop chain): a box that is still sliding or scaling in reports where it will end up. */
+export function layoutTop(el: HTMLElement): number {
+  let top = 0;
+  for (let node: HTMLElement | null = el; node; node = node.offsetParent as HTMLElement | null) top += node.offsetTop;
+  return top;
+}
+
+/** How far an AutoHeight box still has to glide: its content already has the final height. */
+export function glideLeft(box: Element | null | undefined): number {
+  const inner = box?.firstElementChild;
+  return box instanceof HTMLElement && inner instanceof HTMLElement ? inner.offsetHeight - box.offsetHeight : 0;
+}
+
+const layoutBottom = (el: HTMLElement) => layoutTop(el) + el.offsetHeight;
+/** Where the header ends when it is stuck to the top. */
+const navHeight = () => document.querySelector<HTMLElement>("nav.nav3")?.offsetHeight ?? 0;
+/** The screen as it is with the page at its top: a phone browser's bar is back then, whatever it does now. */
+const restView = () => Math.min(window.innerHeight, document.documentElement.clientHeight);
+
+/** The card on the page once its glides are over: its top, and the end of its last control (its own padding left out). */
+function cardSpan(shell: HTMLElement): Span {
+  const inner = shell.querySelector<HTMLElement>(".stage-inner");
+  const padding = inner ? parseFloat(getComputedStyle(inner).paddingBottom) || 0 : 0;
+  const end = layoutBottom(inner ?? shell) + glideLeft(shell.querySelector(".om-body")) - padding;
+  const controls = [...shell.querySelectorAll<HTMLElement>("button, a[href]")].map(layoutBottom);
+  return { top: layoutTop(shell), bottom: controls.length > 0 ? Math.min(end, Math.max(...controls)) : end };
+}
+
+/** The scroll position with the card's top just under the header. */
+const cardTopY = (shell: HTMLElement) => Math.max(0, layoutTop(shell) - navHeight() - CARD_GAP);
+
+/** `restFor`, measured on a stage's card (`.stage-shell`). */
+export function restingY(shell: HTMLElement, must?: Must): number {
+  const span = cardSpan(shell);
+  const view = restView();
+  // On the home page other content stands around the card: seen whole where it is, it stays there.
+  if (!shell.closest(".game-page") && layoutTop(shell) >= window.scrollY + navHeight() && span.bottom <= window.scrollY + view) return window.scrollY;
+  return restFor(span, view, navHeight(), must);
+}
+
+/** The buttons of a result: solo in place, solo on its own screen, online. */
+const RESULT = ".endseq-score, .scorepanel-actions, .om-result-actions";
+/** A result's buttons with air under them, or `fallback` when this card has none. */
+export function resultMust(shell: Element, fallback?: HTMLElement): Must | undefined {
+  const panel = shell.querySelector<HTMLElement>(RESULT) ?? fallback;
+  if (!panel) return undefined;
+  const bottom = layoutBottom(panel);
+  // A score at the top of the game (Career Path) stays on screen with the buttons when the two fit.
+  const game = shell.querySelector<HTMLElement>(".gf");
+  const room = game ? restView() - navHeight() - (bottom - layoutTop(game)) : -1;
+  return { bottom, with: bottom + (room < 0 ? MARGIN : Math.min(MARGIN, room / 2)) };
+}
+
+/** Smooth; at once under reduced motion ("instant" names it: "auto" would follow the page's scroll-behavior, unset now, UI-25). */
+function scrollToY(y: number) {
+  if (Math.abs(y - window.scrollY) < 1) return;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({ top: y, behavior: reduce ? "instant" : "smooth" });
+}
+
+/** Brings an element into the visible band with the least scrolling. No-op when it is visible. */
+export function bringIntoView(target: Element) {
+  scrollToY(window.scrollY + deltaFor(target.getBoundingClientRect(), visibleBand()));
+}
+
+/** A run is loading in the card: up to its top when the page stands lower, never down. The board that follows decides where
+ *  the page rests, so a tall game does not go up for its loader and down again. */
+export function bringCardTopIntoView(shell: HTMLElement) {
+  scrollToY(Math.min(window.scrollY, cardTopY(shell)));
+}
+
+/**
+ * The phone's keyboard is up and has lifted the answer `row` (answerKeyboard.ts): the page glides up until the board ends above it,
+ * at most to the card's top. Returns the glide back to where it rested, which does nothing once the player has scrolled;
+ * null when the row covers nothing.
+ */
+export function clearBoardOf(row: HTMLElement): (() => void) | null {
+  const shell = row.closest<HTMLElement>(".stage-shell");
+  const board = row.closest(".gf")?.querySelector<HTMLElement>(".gf-board");
+  if (!shell || !board) return null;
+  const from = window.scrollY;
+  const longest = document.documentElement.scrollHeight - window.innerHeight;
+  const goal = Math.min(from + layoutBottom(board) + ROW_EDGE - layoutTop(row), cardTopY(shell), longest);
+  if (goal - from < 1) return null;
+  const start = performance.now();
+  scrollToY(goal);
+  return () => {
+    const y = window.scrollY;
+    const gliding = performance.now() - start < GLIDE_MS && y >= from - 1 && y <= goal + 1;
+    if (gliding || Math.abs(y - goal) <= 2) scrollToY(withMessage(row, from));
+  };
+}
+
+/** Where a game takes its answer: the row with the field, or Wordle's own keys. */
+const ANSWER_ROW = ".gf-inputrow, .wk";
+/** `y`, moved down just enough that the message showing under the game is on screen. */
+function withMessage(inGame: Element, y: number): number {
+  const game = inGame.closest(".playing-wrap, .om-stage--play");
+  const rail = game?.querySelector<HTMLElement>(".feedback-rail");
+  const line = rail?.firstElementChild;
+  if (!rail || !(line instanceof HTMLElement) || !line.querySelector(".gf-feedback")) return y;
+  return Math.max(y, layoutBottom(rail) + TIGHT - window.innerHeight);
+}
+
+/**
+ * Runs `run` once `el` holds still (position in the page, height, page length, the keyboard), so a glide or an entrance is measured
+ * at its end. Dropped the moment the player scrolls, presses or types: the page is theirs then. Returns a cancel function.
  */
 function whenSettled(el: Element, run: () => void, minMs: number): () => void {
   const start = performance.now();
@@ -67,13 +178,13 @@ function whenSettled(el: Element, run: () => void, minMs: number): () => void {
   let raf = 0;
   const stop = () => {
     cancelAnimationFrame(raf);
-    for (const type of ["wheel", "touchmove", "keydown"] as const) window.removeEventListener(type, stop, true);
+    for (const type of ["wheel", "touchmove", "pointerdown", "keydown"] as const) window.removeEventListener(type, stop, true);
   };
   const tick = () => {
     if (!el.isConnected) return stop();
     const r = el.getBoundingClientRect();
     const now = performance.now();
-    const next = [r.top + window.scrollY, r.height, document.documentElement.scrollHeight];
+    const next = [r.top + window.scrollY, r.height, document.documentElement.scrollHeight, keyboardPx()];
     if (last.length === 0 || next.some((v, i) => Math.abs(v - last[i]) > 0.5)) { stillSince = now; last = next; }
     if ((now - start >= minMs && now - stillSince >= STILL_MS) || now - start > SETTLE_CAP_MS) {
       stop();
@@ -82,132 +193,81 @@ function whenSettled(el: Element, run: () => void, minMs: number): () => void {
     }
     raf = requestAnimationFrame(tick);
   };
-  for (const type of ["wheel", "touchmove", "keydown"] as const) window.addEventListener(type, stop, { capture: true, passive: true });
+  for (const type of ["wheel", "touchmove", "pointerdown", "keydown"] as const) window.addEventListener(type, stop, { capture: true, passive: true });
   raf = requestAnimationFrame(tick);
   return stop;
 }
 
-/** The message line that belongs to a frame: the shell's slot, or the popup's own inline line online. */
-const messageLine = (scope: Element) => scope.querySelector(".feedback-slot, .feedback-inline");
+/** The page's next place on its way down from `y` to `goal`, `ms` after the last one: what the board grew meanwhile (`grown`) at
+ *  once, so the answer row holds still, and the rest gliding, nearly there when the message has faded in. */
+export function followY(y: number, goal: number, grown: number, ms: number): number {
+  const at = Math.min(goal, y + Math.max(0, grown));
+  const left = (goal - at) * Math.exp((-4 * ms) / (durations.base * 1000));
+  return left < 1 ? goal : goal - left;
+}
 
 /**
- * A game just mounted (start, Play again, an online round): show all of it when it fits the band. When it does not,
- * the answer row with its message line ends at the band's bottom; a game without an answer row shows its top.
- * An online round counts with what stands under it (timer, opponents, the way out). When only that makes it too
- * tall, it shows from the game's top: the whole game, and as much of the rest as the band takes.
+ * A message came in under the game, below the screen: the page moves the least that shows it. When the guess makes the board
+ * longer (Who Are Ya's new row) the page grows along with it, frame by frame, so the answer row holds still and there is one
+ * movement, not a second scroll once the board has stopped. Only down, and never against the player: a scroll, press or key
+ * ends it, and so does a page that stands higher than it was put. Not with the keyboard up: the row and its line stand above
+ * that. Returns a cancel function.
+ */
+export function bringMessageIntoView(line: HTMLElement): () => void {
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const start = performance.now();
+  let put = window.scrollY; // where the page was left last
+  let place = layoutBottom(line); // where the line stands on the page: it moves while the board grows
+  let last = start;
+  let stillSince = start;
+  let still = 0; // frames without a change: on a slow phone one frame can last longer than STILL_MS
+  let raf = 0;
+  const types = ["wheel", "touchmove", "pointerdown", "keydown"] as const;
+  const stop = () => {
+    cancelAnimationFrame(raf);
+    for (const type of types) window.removeEventListener(type, stop, true);
+  };
+  const tick = () => {
+    const now = performance.now();
+    const y = window.scrollY;
+    if (!line.isConnected || y < put - 1) return stop();
+    const grown = layoutBottom(line) - place;
+    if (grown !== 0) { place += grown; stillSince = now; still = 0; } else still++;
+    if (keyboardPx() === 0) {
+      const goal = withMessage(line, y);
+      if (goal > y) window.scrollTo({ top: reduce ? goal : followY(y, goal, grown, now - last), behavior: "instant" });
+    }
+    put = window.scrollY;
+    last = now;
+    if ((now - start >= 2 * durations.base * 1000 && still >= 3 && now - stillSince >= STILL_MS) || now - start > SETTLE_CAP_MS) return stop();
+    raf = requestAnimationFrame(tick);
+  };
+  for (const type of types) window.addEventListener(type, stop, { capture: true, passive: true });
+  tick();
+  return stop;
+}
+
+/**
+ * A game just mounted (start, Play again, an online round): the page rests where `restFor` says. On a phone held sideways an
+ * answer row that would be off the screen from there ends, with its message line, at the screen's bottom.
  * A board that dealt itself (GameArea's dealOnMount) moves nothing: nobody asked for it.
  */
 export function bringGameIntoView(frame: Element): () => void {
-  if (frame.closest("[data-untouched]")) return () => {};
-  const round = frame.closest(".om-stage--play");
-  const game = round ?? frame.closest(".playing-wrap") ?? frame;
-  return whenSettled(game, () => {
-    const band = visibleBand();
-    const box = game.getBoundingClientRect();
-    const row = frame.querySelector(".gf-inputrow");
-    const whole = round ? frame.getBoundingClientRect() : box;
-    if (whole.height <= band.bottom - band.top || !row) return bringIntoView(box);
-    const rowBox = row.getBoundingClientRect();
-    const line = messageLine(game)?.getBoundingClientRect();
-    scrollByY(Math.max(rowBox.bottom, line?.bottom ?? 0) - (band.bottom - TIGHT));
+  const shell = frame.closest<HTMLElement>(".stage-shell");
+  if (!shell || frame.closest("[data-untouched]")) return () => {};
+  return whenSettled(shell, () => {
+    const row = restView() < LOW_SCREEN ? frame.querySelector<HTMLElement>(ANSWER_ROW) : null;
+    // The rail, not the line in it: that may be stuck to the screen's edge.
+    const line = shell.querySelector<HTMLElement>(".feedback-rail");
+    const bottom = row ? layoutBottom(row) : 0;
+    scrollToY(restingY(shell, row ? { bottom, with: Math.max(bottom, line ? layoutBottom(line) : 0) + TIGHT } : undefined));
   }, stageEnter.duration * 1000);
 }
 
-/**
- * A game ended in place: the whole game when it fits, else the score panel (result and buttons) with as much of the
- * board above it as the band takes.
- */
-export function bringEndIntoView(panel: Element): () => void {
-  return whenSettled(panel, () => {
-    const band = visibleBand();
-    const box = panel.getBoundingClientRect();
-    const game = panel.closest(".playing-wrap, .om-stage--play, .om-stage--results")?.getBoundingClientRect() ?? box;
-    if (game.height <= band.bottom - band.top) return bringIntoView(game);
-    const shown = box.top >= band.top && box.bottom <= band.bottom;
-    // Shown with room to spare under the game while the board is cut above: scrolled too far, come back up.
-    if (shown && (game.top >= band.top || game.bottom >= band.bottom - MARGIN)) return;
-    bringIntoView(game, "bottom");
-  }, durations.base * 1000);
-}
-
-/** A line joined a result that is already shown (RankUpLine): its score panel, or the online results, stays in view. */
-export function keepEndInView(line: Element): () => void {
-  return bringEndIntoView(line.closest(".gf")?.querySelector(".endseq-score") ?? line);
-}
-
-/** A keyboard is at least this tall; the browser's own bars sliding away stay well under it. */
-const KEYBOARD_MIN = 120;
-
-/**
- * The on-screen keyboard went away (an answer was sent): the page still sits where the field needed it, with the
- * board half under the nav. Shows the game again, or its result when it ended meanwhile. Returns an unsubscribe.
- */
-export function showGameAfterKeyboard(frame: Element): () => void {
-  const vv = window.visualViewport;
-  if (!vv) return () => {};
-  let width = vv.width;
-  let low = vv.height;
-  let cancel: (() => void) | undefined;
-  const onResize = () => {
-    // Another width is a turned phone or a resized window, not a keyboard.
-    if (Math.abs(vv.width - width) > 1) low = vv.height;
-    width = vv.width;
-    low = Math.min(low, vv.height);
-    if (vv.height - low < KEYBOARD_MIN) return;
-    low = vv.height;
-    cancel?.();
-    const end = frame.querySelector(".endseq-score");
-    cancel = end ? bringEndIntoView(end) : bringGameIntoView(frame);
-  };
-  vv.addEventListener("resize", onResize);
-  return () => {
-    cancel?.();
-    vv.removeEventListener("resize", onResize);
-  };
-}
-
-/**
- * The focused answer field: visible, with room for its suggestion list on one side (and the message line under it).
- * Picks the side that needs the least scrolling; a band too small for either still shows the field.
- */
-export function bringFieldIntoView(field: Element) {
-  const band = visibleBand();
-  const f = field.getBoundingClientRect();
-  const line = 32;
-  const below = { top: f.top, bottom: f.bottom + LIST_GAP + LIST_ROOM };
-  const above = { top: f.top - LIST_GAP - LIST_ROOM, bottom: f.bottom + line };
-  const fits = (s: Span) => s.bottom - s.top <= band.bottom - band.top;
-  const page = document.documentElement;
-  const reachable = (d: number) => d >= -window.scrollY - 1 && d <= page.scrollHeight - page.clientHeight - window.scrollY + 1;
-  const deltas = [below, above].filter(fits).map((s) => deltaFor(s, band, "top"));
-  const best = deltas.filter(reachable).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
-  scrollByY(best ?? deltaFor({ top: f.top, bottom: f.bottom + line }, band, "top"));
-}
-
-/** A keyboard slides in over several resizes; the last one is this long ago. */
-const KEYBOARD_STILL_MS = 100;
-
-/**
- * The on-screen keyboard came up over a focused answer field: brings the field back in. Only a keyboard counts. The
- * browser's bars sliding, a zoom or a turned phone move nothing, so the page stays the player's. Returns an unsubscribe.
- */
-export function showFieldAboveKeyboard(field: Element): () => void {
-  const vv = window.visualViewport;
-  if (!vv) return () => {};
-  let { width, height, scale } = vv;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const settle = () => {
-    const keyboard = Math.abs(vv.width - width) <= 1 && vv.scale === scale && height - vv.height >= KEYBOARD_MIN;
-    ({ width, height, scale } = vv);
-    if (keyboard && document.activeElement === field) bringFieldIntoView(field);
-  };
-  const onResize = () => {
-    clearTimeout(timer);
-    timer = setTimeout(settle, KEYBOARD_STILL_MS);
-  };
-  vv.addEventListener("resize", onResize);
-  return () => {
-    clearTimeout(timer);
-    vv.removeEventListener("resize", onResize);
-  };
+/** A result, or the bar under a finished online board (`panel`), is in: the same rest, with the result's buttons on screen.
+ *  `swapping`: the stage is still fading the board out, so what stands there now is not the result yet. */
+export function bringEndIntoView(panel: HTMLElement, swapping = false): () => void {
+  const shell = panel.closest<HTMLElement>(".stage-shell");
+  if (!shell) return () => {};
+  return whenSettled(shell, () => scrollToY(restingY(shell, resultMust(shell, panel))), (swapping ? 2 * stageEnter.duration : durations.base) * 1000);
 }

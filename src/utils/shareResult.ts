@@ -45,9 +45,10 @@ export const SHARE_GAME_NAMES: Record<ShareGame, string> = {
 /** The first line's lead: `Swish Quest · <game name>`. */
 const headOf = (game: ShareGame) => `Swish Quest · ${SHARE_GAME_NAMES[game]}`;
 
-/** `https://swishquest.com/<game>?s=<game>`: `?s=` only marks a visitor who came from a share. */
-export function shareUrl(game: ShareGame): string {
-  return `${SHARE_ORIGIN}/${game}?s=${game}`;
+/** `https://swishquest.com/<game>?s=<game>`: `?s=` only marks a visitor who came from a share. `round` (Series
+ *  Winner) is the query that opens the same round for a friend (friendRound.ts). */
+export function shareUrl(game: ShareGame, round = ""): string {
+  return `${SHARE_ORIGIN}/${game}?s=${game}${round ? `&${round}` : ""}`;
 }
 
 /** Per-letter grade of one guess: 'correct' (hit), 'present' (near-miss), 'absent' (miss). The Wordle
@@ -140,7 +141,7 @@ export function contextoShareText({ rows, won, poolSize, day }: ContextoShareInp
 // name, so the text is spoiler-free by construction.
 
 /** Builds the D5 text from a score label and the emoji line(s). */
-const familyText = (game: ShareGame, score: string, bar: string) => [`${headOf(game)} ${score}`, bar, "", shareUrl(game)].join("\n");
+const familyText = (game: ShareGame, score: string, bar: string, round?: string) => [`${headOf(game)} ${score}`, bar, "", shareUrl(game, round)].join("\n");
 
 /** One round's verdict: right ("hit"), a partial ("near", Who Would Win: against the crowd), wrong or skipped ("miss"). */
 export type RoundMark = "hit" | "near" | "miss";
@@ -152,12 +153,14 @@ export interface RoundsShareInput {
   marks: RoundMark[];
   /** The score shown after the name; defaults to `<hits>/<rounds>` (Who Would Win passes `<pts>/100`). */
   scoreLabel?: string;
+  /** The link's query for this very round (friendRound.friendRoundQuery); omitted, the link opens the game. */
+  round?: string;
 }
 
 /** Round games (Series Winner, Name the Club, Guess the Award Winner, Who Would Win): `7/10` and one square per round. */
-export function roundsShareText({ game, marks, scoreLabel }: RoundsShareInput): string {
+export function roundsShareText({ game, marks, scoreLabel, round }: RoundsShareInput): string {
   const hits = marks.filter((m) => m === "hit").length;
-  return familyText(game, scoreLabel ?? `${hits}/${marks.length}`, marks.map((m) => ROUND_EMOJI[m]).join(""));
+  return familyText(game, scoreLabel ?? `${hits}/${marks.length}`, marks.map((m) => ROUND_EMOJI[m]).join(""), round);
 }
 
 export interface BoardShareInput {
@@ -246,6 +249,15 @@ async function copyText(text: string): Promise<ShareOutcome> {
     /* refused: try the legacy copy */
   }
   return legacyCopy(text) ? "copied" : "failed";
+}
+
+/** Copies a link, and on phones opens the share sheet with it as well, so "Link copied" is true either way.
+ *  `copied` answers at once; `closed` once the sheet is gone (at once without one). Neither rejects. */
+export function shareLink(link: string): { copied: Promise<boolean>; closed: Promise<void> } {
+  // Both start in the same tick: the sheet needs the press that asked for it.
+  const copied = copyText(link).then((outcome) => outcome === "copied");
+  const closed = canUseShareSheet(link) ? navigator.share({ text: link }).catch(() => {}) : Promise.resolve();
+  return { copied, closed };
 }
 
 /** Opens the share sheet on phones, else copies the text. Never throws. A player closing the sheet

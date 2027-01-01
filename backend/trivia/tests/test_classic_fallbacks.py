@@ -15,10 +15,12 @@ class ClassicFallbackTests(TestCase):
         self.assertEqual(set(rows[0]), {"season", "mvp", "team", "team_logo_url"})
         self.assertTrue(all(isinstance(v, str) for v in rows[0].values()))
 
-    def test_name_logo_empty_store_is_json_error(self):
+    def test_name_logo_comes_from_bundled_teams(self):
         res = self.client.get(reverse("name-logo"))
-        self.assertEqual(res.status_code, 500)
-        self.assertEqual(res.json(), {"error": "No team data available."})
+        self.assertEqual(res.status_code, 200)
+        rows = res.json()["series"]
+        self.assertEqual(len({r["team_id"] for r in rows}), 5)
+        self.assertEqual(set(rows[0]), {"team_id", "full_name", "abbreviation", "logo"})
 
     def test_wordle_needs_no_store(self):
         res = self.client.get(reverse("wordle"))

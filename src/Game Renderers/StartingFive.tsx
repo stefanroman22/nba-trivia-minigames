@@ -16,17 +16,20 @@ import { createGuessLogger } from "../utils/guessLog";
 import { boardShareText } from "../utils/shareResult";
 import { useShareButton } from "../hooks/useShareButton";
 import { useReducedMotionSafe } from "../hooks/useReducedMotionSafe";
-import { FEEDBACK, PLACEHOLDER, WIN_LABEL } from "../constants/messages";
+import { FEEDBACK, PLACEHOLDER, ON_BOARD } from "../constants/messages";
 import { fadeInUp, reducedFade } from "../motion/variants";
 import SwapText from "../components/motion/SwapText";
-import type { StartingFiveGame, StartingFivePlayer, OnGameEnd } from "../types/types";
+import type { StartingFiveGame, StartingFivePlayer, OnGameEnd, OnScore } from "../types/types";
+import { useReportScore } from "../hooks/useReportScore";
 import type { AnswerReview } from "../types/review";
 import "../styles/StartingFive.css";
+import { useAnswersShown } from "../context/BoardHoldContext";
 
 interface StartingFiveProps {
   gameInfo: StartingFiveGame[];
   pointsPerCorrect: number;
   onGameEnd: OnGameEnd;
+  onScore?: OnScore;
   onPlayAgain?: () => void;
   /** Closes the game and returns to the idle screen (Rule 7.3). */
   onClose?: () => void;
@@ -66,16 +69,17 @@ export function RevealedFace({ name }: { name: string }) {
   );
 }
 
-function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose }: StartingFiveProps) {
+function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onClose, onScore }: StartingFiveProps) {
   const [guess, setGuess] = useState("");
   const [correctGuesses, setCorrectGuesses] = useState<Record<string, string>>({});
   const [lostReveal, setLostReveal] = useState<Record<string, string>>({});
   // End-state: the lineup stays on screen while the bottom slot swaps
   // submission → loader → score (Rule 7.3 — see EndSequence).
-  const [endState, setEndState] = useState<{ score: number; won: boolean } | null>(null);
+  const [endState, setEndState] = useState<{ score: number } | null>(null);
   const [bottomPhase, setBottomPhase] = useState<EndSequencePhase>("input");
   const [showPointsAnimation, setShowPointsAnimation] = useState(false);
   const [score, setScore] = useState(0);
+  useReportScore(score, onScore);
   const [allPlayers, setAllPlayers] = useState<string[]>([]);
   // Every player name's key: a suffix is forgiven only when the typed name is not another real player.
   const knownKeys = useMemo(() => (allPlayers.length ? new Set(allPlayers.map(nameKey)) : null), [allPlayers]);
@@ -86,6 +90,7 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
   // Wrong names already typed this lineup: a repeat costs nothing.
   const triedRef = useRef<Set<string>>(new Set());
   const reduce = useReducedMotionSafe();
+  const answersShown = useAnswersShown();
   const { shareLabel, share } = useShareButton();
   // Every guess, sent to the guess log on game end / unmount; timed from when the lineup is shown.
   const [guessLog] = useState(() => createGuessLogger("starting-five"));
@@ -200,14 +205,18 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
     if (verdict.kind === "correct") {
       setCorrectGuesses((prev) => ({ ...prev, [verdict.slot]: verdict.name }));
       setScore((prev) => prev + pointsPerCorrect);
-      flashPopup(FEEDBACK.correct(pointsPerCorrect), "var(--good)");
+      flashPopup(FEEDBACK.correct(pointsPerCorrect), ON_BOARD);
 
       if (Object.keys(correctGuesses).length + 1 === 5) {
         endedRef.current = true;
         guessLog.flush();
         // Win → in-place (Rule 7.3): the completed lineup stays in view while the
-        // bottom slot runs loader → score.
-        setBottomPhase("loader");
+        // bottom slot runs loader → score (online the score at once).
+        if (answersShown) {
+          setEndState({ score: maxPoints });
+          setBottomPhase("score");
+          answersShown();
+        } else setBottomPhase("loader");
         const found = { ...correctGuesses, [verdict.slot]: verdict.name };
         const end = () => onGameEnd?.(maxPoints, { inPlace: true, review: reviewOf(found, found) });
         // Solo only (the shell passes onClose; an online match does not): online, leaving
@@ -216,7 +225,7 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
         later(() => {
           pendingEndRef.current = null;
           end();
-          setEndState({ score: maxPoints, won: true });
+          setEndState({ score: maxPoints });
           setBottomPhase("score");
         }, 1500);
       }
@@ -248,6 +257,11 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
           later(() => setLostReveal((prev) => ({ ...prev, [key]: revealAll[key] })), 300 + i * 260);
         });
         const finishedAt = 300 + toReveal.length * 260 + 300;
+        if (answersShown) later(() => {
+          setEndState({ score: finalScore });
+          setBottomPhase("score");
+          answersShown();
+        }, finishedAt - 300 - 260);
         const end = () => onGameEnd?.(finalScore, { inPlace: true, review: reviewOf(correctGuesses, revealAll) });
         // Solo only, as in the win path above.
         pendingEndRef.current = onClose ? end : null;
@@ -256,7 +270,7 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
         later(() => {
           pendingEndRef.current = null;
           end();
-          setEndState({ score: finalScore, won: false });
+          setEndState({ score: finalScore });
           setBottomPhase("score");
         }, finishedAt);
       } else {
@@ -378,8 +392,6 @@ function StartingFive({ gameInfo, pointsPerCorrect, onGameEnd, onPlayAgain, onCl
             <ScorePanel
               score={endState?.score ?? 0}
               outOf={maxPoints}
-              label={WIN_LABEL.board}
-              won={endState?.won}
               onPlayAgain={onPlayAgain}
               onClose={onClose}
               onShare={onShare}

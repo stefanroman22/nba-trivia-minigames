@@ -17,7 +17,7 @@ Tickets come from Stefan in a chat (the `tickets` skill writes them to the promp
 owner agent. He hears from the pipeline in a chat too: twice a day a scheduled session reports what
 shipped and lists every open inbox item, and he answers there (§12).
 
-**SEO rules before dev** (`docs/seo/README.md` "Before dev"). When a plan file is an SEO path
+**SEO rules before dev** (`docs/seo/README.md` "Before main"). When a plan file is an SEO path
 (`scripts/seo/lib/seo-paths.mjs`: pages, layouts, sitemap, robots, `GameUtils.tsx`, the SEO config…), the brief quotes
 `docs/constraints/SEO_CONSTRAINTS.md`. Gate 1 runs `npm run check:seo` (inside `npm run lint`, or alone for an
 SEO-only config change). Gate 2, on an SEO diff with the production build served, runs the IX audit and the on-page
@@ -376,6 +376,7 @@ first attempt costs, not how long the task is. The orchestrator passes every mod
 | `motion-reviewer` | **opus** | high | Only when the diff touches motion code. |
 | `stefan`: owner review, triage, direction question | **opus** | high | Judgment on evidence, screenshots included. |
 | `stefan`: weekly direction review (`owner-direction`) | **fable** | high | Open-ended, once a week. |
+| `feature-advisor`: product questions | **opus** | high | Judgment on thin evidence; only when Stefan asks, never in the pipeline. |
 | Marketing team | **sonnet** analysis · **opus** the weekly judgment · **fable** strategy | medium (strategy high) | `docs/marketing/README.md`. |
 | Testers | scripts; one driving session on **sonnet** per new failure (`--agent-model haiku` allowed, nothing larger); the UI judges it spawns are **opus**, the Logic triage **sonnet** | low | A green day and a failure that already has a ticket use no model. Smoke tickets are ordinary check tickets (`Target = main`); its runs live in `.ui-check/smoke`. `docs/testers/README.md`. |
 | UI judges (`ui-check-*`) | **opus** | medium | They judge screenshots, wherever they are spawned (a manual run, the weekly check run, the smoke). |

@@ -68,6 +68,23 @@ judging it appends what a later run can reuse (a false positive and why, a flaky
 - `both(pair, fn)` runs host then joiner and throws once with both errors; `finishBoth` runs `console()` + `done()` on
   both audits (each attaches even when the other fails) and fails once with both messages.
 
+## Everything online is on /online (since dev 8dc99bed, 2026-12-30)
+
+Read the older lines below with this in mind: the stepper, the collapsed room card, the title chips and the notices inside
+the match card are gone.
+
+- A match, a search and a room show on `/online`, whatever page they were started from. A game's page has Play online
+  (`/online?game=<id>`) and Play with a friend. A room made on `/online` starts on "Random game": `planGame` / `roomWithBoth`
+  plan one; a room made on a game's page is planned on that game. Only the host sees the code.
+- Every passing message is one overlay at the top (`NOTICE` = `.nt .nt-message`, points = `TOAST`): info and warn leave after
+  3.2 s, an error stays until its X. `noticeMovesNothing` measures that the page under it stands still.
+- Leaving a live match or room asks first (`answerLeave`, `leaveBy`): Back, links, Close game, Leave series, Leave room.
+  Close room and Leave room in the lobby and Cancel while searching do not. A second try within about half a second after
+  Stay is ignored (the page's own history entry is not back yet): it stays on the page, so it is no finding.
+- `history.back()` in a test is not a finger on the Back button: Chrome may skip an entry the player never touched the page
+  of. Not provable here.
+- In a series a score counts out of 100: `min(100, round(100 * score / roundData.seriesMax))`; no `seriesMax` for a duel.
+
 ## Screen state (DOM only)
 
 `mpState(page)`: the last `.stage-inner .om-stage` decides (`--compact` searching, `--play` playing, `--results`
@@ -140,22 +157,24 @@ on arrival, usually before its searching screen or the button's "Cancel" label p
   next top-row cell with a valid unused player (host) or a listed player who does not fit a free cell (joiner: refused
   with "<name> doesn't fit that square.", the turn stays). `playDuel` waits for whoever shows YOUR TURN; each joiner
   turn passes to the host only when its 25 s clock runs out (waited for real twice per run, pair A only: `turn-pass`).
-  Host three in a row → banners "You win!" / "Opponent wins" (held 1.8 s, read inside the motion window) → results
+  Host three in a row → banners "You win!" / "Opponent wins" (held 2 s, read inside the motion window) → results
   300 / 45 (a draw 180) (no play times in a duel: `times: false`). `move(page, ctx, { correct, cell })` claims a given cell with its
   player from a one-player-per-cell matching of the whole board (`assign`, the same on both pages), so the two players
   never name the same person. `playDuel(pair, adapter, { script })` plays `DUEL_SCRIPTS.win` (MP-GAME-tictactoe) or
   `DUEL_SCRIPTS.draw` (MP-RESULT-02: both claim, `X O X / X O O / O X X`, no line → 180 / 180; the duel submits no play
   times, so the relay's rankRoom calls it a tie: the only deterministic way to the draw headline, no clock waited out).
+- The duel is shown live (relay feature `duelMoves`): `playDuel` records per frame, on both pages, the squares outlined as the
+  opponent's pick and the ones that turned red (`watchMoves`), and reads X or O from the strokes drawn (`markInPage`).
 - The decided duel board: the relay broadcasts the decided board, then settles the duel after its TTT_END_HOLD_MS
-  (1.8 s) board hold, the same 1.8 s TicTacToe.tsx holds the banner, so both players see the banner for about 1.8 s
-  (before that hold, on main@710a6a0, the relay settled in the same tick: the mover saw no banner, the other ~0.4 s). `watchBanner` records the banner per frame on both pages; `duel-banner` (< 1 s or never) is
+  (1.8 s), and the app keeps any finished board 2 s (MP-23), so both players see the banner for about 2 s
+  (before that hold, on main@710a6a0, the relay settled in the same tick: the mover saw no banner, the other ~0.4 s). `watchBanner` records the banner per frame on both pages; `duel-banner` (< 1.6 s or never) is
   a REAL finding, not a timing flake. A claim after which the results are already up counts as landed.
 - MP-MATCH-01's intro is asserted from a snapshot the in-page state log takes on the first complete intro frame
-  (`readIntro`): the 2.6 s intro is often over before the test can look at it (pair A matched in 3.8 s once).
+  (`readIntro`): the 3.2 s intro is often over before the test can look at it (pair A matched in 3.8 s once).
 
 ## Waits and timings that matter
 
-- VS intro 2.6 s (`INTRO_ELAPSED`), then playing once the round is in. `startRoom` / `startMatch` wait intro|playing
+- VS intro 3.2 s (`INTRO_ELAPSED`; a random game and a series' first roll in after 1.3 s and have landed 1.4 s later (4.6 s in all; `landedAt`), any other is there at once; games 2+ of a series have no intro: the standings, which read as `results`, turn into the board), then playing once the round is in. `startRoom` / `startMatch` wait intro|playing
   (20 s) then playing (30 s).
 - The relay refuses a restart / start within 3 s of the previous deal (`RESTART_MIN_MS`): never Start right after Stop.
 - Notices: info / warn auto-clear after 3.2 s, "+N pts" after 1.5 s, errors stay. `waitNotice` polls 100 ms; the copy
@@ -208,4 +227,6 @@ on arrival, usually before its searching screen or the button's "Cancel" label p
 - A notice auto-clears after 3.2 s: assert it with `waitNotice` / `recordTexts` right after the action, not later.
 - The "+N pts" toast lasts 1.5 s: recorded from before the round ends (`recordTexts` around the joiner's play).
 - (20261014-1153) MP-GAME-wordle timed out (420 s, shot stays on the lobby): not judged, no repro; check whether the wordle online start stalls before filing.
-- (20261014-1153) The tictactoe duel-banner hold (1800 ms in TicTacToe.tsx) is cut short by the context's MATCH_RESULT, which fires the moment the relay settles the board; draws on pairB-D show 0 ms.
+- The finished board is held 2 s (`BOARD_HOLD_MS`, MP-23) and everything the relay says about what comes after waits for it. `mpState` still says `playing` then;
+  for the adapters the round is over (`shellIsOver`: `.om-board.is-held`), and `playBoth` reads how long it stayed and that its clock stood still (`checkHold`), and how long the waiting player saw "Finished" (`checkFinishedSeen`). It replaced the cut-off Tic-Tac-Toe banner of 20261014-1153.
+- Between two games of a series the result (3.5 s) and the standings (5.5 s) go by themselves: read both screens at once, and press right away (MP-ROOM-08 has about 9 s).

@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import type { Game } from "../types/types";
+import type { SeriesLength, SeriesLevel } from "../utils/seriesView";
 import type { ReviewRound } from "../utils/reviewRounds";
 
 /** Which overlay is currently open. `null` = nothing open. */
-export type ModalKind = "login" | "feedback" | "instructions" | "multiplayerInfo" | "gamePicker" | "answerReview" | "reportQuestion" | "ladder" | "confirmLogout";
+export type ModalKind = "login" | "feedback" | "instructions" | "multiplayerInfo" | "gamePicker" | "matchOptions" | "answerReview" | "reportQuestion" | "ladder" | "confirmLogout";
 
 export interface InstructionsPayload {
-  game: Game;
+  game: Pick<Game, "intro" | "rules">;
   /** Called by "Got it — let's play" when the game is idle. */
   onPlay?: () => void;
 }
@@ -25,17 +26,31 @@ export interface FeedbackPayload {
 
 /** The game picker (lobby "Change game", results "Change game"). */
 export interface GamePickerPayload {
+  /** Picking a game to play alone: every game is listed, a daily already played today is not pickable. */
+  solo?: boolean;
   /** The room's current game: listed but not pickable. */
   currentId?: string;
   /** Players seated now: games with a smaller cast are shown but disabled. */
   seated?: number;
   onPick: (game: Game) => void;
+  /** The Random game card, when the game server draws the game; otherwise one is drawn here and picked. */
+  onRandom?: () => void;
   title?: string;
+}
+
+/** After a 1v1: the length and level of a series. */
+export interface MatchOptionsPayload {
+  title: string;
+  /** A series to play alone: it starts at once, nobody is asked. */
+  solo?: boolean;
+  /** A private room's host: it starts for everyone at once. */
+  room?: boolean;
+  onPick: (games: SeriesLength, level: SeriesLevel) => void;
 }
 
 /** Where the Multiplayer card's (i) was pressed: the info modal explains that screen. */
 export type MultiplayerInfoContext =
-  | "choice" | "friendMenu" | "friendEnter" | "hostLobby" | "guestLobby" | "match" | "hostMatch" | "guestMatch";
+  | "choice" | "friendMenu" | "friendEnter";
 
 export interface MultiplayerInfoPayload {
   context: MultiplayerInfoContext;
@@ -53,7 +68,7 @@ export interface ConfirmLogoutPayload {
 }
 
 // Per-kind payloads.
-export type ModalPayload = InstructionsPayload | LoginPayload | FeedbackPayload | GamePickerPayload | MultiplayerInfoPayload | ReportQuestionPayload | ConfirmLogoutPayload | undefined;
+export type ModalPayload = InstructionsPayload | LoginPayload | FeedbackPayload | GamePickerPayload | MatchOptionsPayload | MultiplayerInfoPayload | ReportQuestionPayload | ConfirmLogoutPayload | undefined;
 
 interface ModalContextValue {
   kind: ModalKind | null;

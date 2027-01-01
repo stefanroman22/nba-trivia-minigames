@@ -1,13 +1,14 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import Modal from "./ui/Modal";
-import { useModal, type ConfirmLogoutPayload, type FeedbackPayload, type GamePickerPayload, type InstructionsPayload, type LoginPayload, type ModalKind, type MultiplayerInfoPayload, type ReportQuestionPayload } from "../context/ModalContext";
+import { useModal, type ConfirmLogoutPayload, type FeedbackPayload, type GamePickerPayload, type InstructionsPayload, type LoginPayload, type MatchOptionsPayload, type ModalKind, type MultiplayerInfoPayload, type ReportQuestionPayload } from "../context/ModalContext";
 import { useMultiplayer } from "../context/MultiplayerContext";
 import { useBackToClose } from "../hooks/useBackToClose";
 import type { AuthPhase } from "./LogInSignUp";
 import InstructionsModal from "./modals/InstructionsModal";
 import MultiplayerInfoModal, { multiplayerInfoTitle } from "./modals/MultiplayerInfoModal";
 import GamePickerModal from "./modals/GamePickerModal";
+import MatchOptionsModal from "./modals/MatchOptionsModal";
 import ConfirmLogoutModal from "./modals/ConfirmLogoutModal";
 import { preloadable, whenIdle } from "../utils/preloadable";
 import { showErrorAlert } from "../utils/Alerts";
@@ -94,7 +95,7 @@ export default function ModalHost() {
   const phase = rawPhase === "waiting" ? "playing" : rawPhase;
   const pickerPhase = useRef<string | null>(null);
   useEffect(() => {
-    if (kind !== "gamePicker") { pickerPhase.current = null; return; }
+    if (kind !== "gamePicker" && kind !== "matchOptions") { pickerPhase.current = null; return; }
     if (pickerPhase.current === null) pickerPhase.current = phase;
     else if (pickerPhase.current !== phase) close();
   }, [kind, phase, close]);
@@ -143,7 +144,11 @@ export default function ModalHost() {
     const p = payload as GamePickerPayload | undefined;
     title = p?.title ?? "Change game";
     wide = true;
-    content = p?.onPick ? <GamePickerModal currentId={p.currentId} seated={p.seated} onPick={p.onPick} onClose={close} /> : null;
+    content = p?.onPick ? <GamePickerModal solo={p.solo} currentId={p.currentId} seated={p.seated} onPick={p.onPick} onRandom={p.onRandom} onClose={close} /> : null;
+  } else if (kind === "matchOptions") {
+    const p = payload as MatchOptionsPayload | undefined;
+    title = p?.title ?? "";
+    content = p ? <MatchOptionsModal options={p} onClose={close} /> : null;
   } else if (kind === "reportQuestion") {
     const p = payload as ReportQuestionPayload | undefined;
     title = "Report a problem";

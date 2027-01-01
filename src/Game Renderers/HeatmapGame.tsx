@@ -17,7 +17,7 @@ import { BACKEND_ORIGIN } from "../configurations/backend";
 import { apiFetch } from "../utils/Api";
 import { playerMatches } from "../utils/criteria";
 import { matchAnswer, normalizeAnswer } from "../utils/answerMatch";
-import { FEEDBACK } from "../constants/messages";
+import { FEEDBACK, ON_BOARD } from "../constants/messages";
 import { fetchWholePool } from "../utils/pool";
 import type { HeatmapBoard, OnGameEnd, PlayerIndexEntry, Criterion } from "../types/types";
 import "../styles/HeatmapGame.css";
@@ -210,7 +210,7 @@ export default function HeatmapGame({ gameInfo, onGameEnd, onPlayAgain, onClose 
       setClaimed(nextClaimed);
       setActiveId(null);
       setHintFor(null);
-      flashPopup(`Correct! +${POINTS_PER_HEX}`, "var(--good)");
+      flashPopup(`Correct! +${POINTS_PER_HEX}`, ON_BOARD);
       if (Object.keys(nextClaimed).length === board.hexes.length) {
         later(() => endGame(), 900);
       }
@@ -227,7 +227,6 @@ export default function HeatmapGame({ gameInfo, onGameEnd, onPlayAgain, onClose 
   if (loadState === "empty") return <p className="hm-msg">No player data available.</p>;
 
   const capped = Math.min(PROFILE_CAP, raw);
-  const cleared = board.hexes.length > 0 && Object.keys(claimed).length === board.hexes.length;
   const hintCrits = hintFor != null ? neighborCriteria(hintFor) : [];
 
   return (
@@ -284,6 +283,7 @@ export default function HeatmapGame({ gameInfo, onGameEnd, onPlayAgain, onClose 
                 setValue={setGuess}
                 suggestions={playerNames}
                 onSubmit={handleGuessSubmit}
+                boardFirst={activeId == null}
                 customStyleInput={{ width: "100%", height: "44px", padding: "0 12px", fontSize: "0.85rem" }}
                 customStyleSuggestion={{ fontSize: "0.8rem", maxHeight: "150px", minWidth: "100%" }}
               />
@@ -301,8 +301,6 @@ export default function HeatmapGame({ gameInfo, onGameEnd, onPlayAgain, onClose 
           <>
             <ScorePanel
               score={capped}
-              label={cleared ? "Board cleared!" : undefined}
-              won={cleared}
               onPlayAgain={onPlayAgain}
               onClose={onClose}
             />

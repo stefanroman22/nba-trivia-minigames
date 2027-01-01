@@ -27,5 +27,3 @@ export const glideTo = (top: () => number | null) => {
         window.scrollTo({ top: y, behavior: reduce ? "instant" : "smooth" });
     });
 };
-
-export const scrollToSection = (sectionName: string) => glideTo(() => sectionTop(sectionName));

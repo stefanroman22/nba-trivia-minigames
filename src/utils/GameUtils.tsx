@@ -1,6 +1,6 @@
 
 import type { Difficulty, Game } from "../types/types";
-import { fetchGamePool, fetchWholePool } from "./pool";
+import { fetchGamePool, fetchSharedRound, fetchWholePool } from "./pool";
 import { playContextoDaily, playWordleDaily } from "./wordleDaily";
 import { fetchQuestion } from "./questions";
 import { showErrorAlert } from "./Alerts";
@@ -104,8 +104,9 @@ export const games: Game[] = [
     id: "tictactoe",
     name: "NBA Tic-Tac-Toe",
     tag: "DUEL",
+    seoTitle: "NBA Tic-Tac-Toe: Basketball Grid Game",
     description: "A more complex tic-tac-toe game.",
-    seoDescription: "NBA Tic-Tac-Toe: claim each square by naming a player who fits its row and column. Fill the board solo or get three in a row online. Free NBA grid trivia.",
+    seoDescription: "Basketball tic-tac-toe: name an NBA player who fits each row and column. Fill the board solo or get three in a row online. Free, no sign-up to play solo.",
     intro: "Tic-tac-toe where every cell is an NBA riddle. Fill the board solo, or duel someone online.",
     rules: [
       { n: "1", t: "Pick a cell, then name a player who fits its row + column. Each player once." },
@@ -164,7 +165,9 @@ export const games: Game[] = [
     pointsPerCorrect: SERIES_POINTS.medium,
     maxPoints: SERIES_POINTS.hard * SERIES_ROUNDS,
     difficulties: levels(SERIES_POINTS),
-    fetchData: (opts) => fetchGamePool("playoff", SERIES_ROUNDS, opts?.difficulty, opts?.peek),
+    fetchData: (opts) => opts?.ids
+      ? fetchSharedRound("playoff", opts.ids)
+      : fetchGamePool("playoff", SERIES_ROUNDS, opts?.difficulty, opts?.peek),
     handleError: handleErrorDefault,
   },
   {

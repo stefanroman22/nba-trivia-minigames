@@ -43,7 +43,7 @@ without a rendered screenshot. History and rationale for these rules live in `do
 | 6.3 | Running out of lives MUST NOT be announced anywhere | review (`grep` the banned strings) |
 | 6.4 | Feedback MUST NOT outlive play: the shell hides `.feedback-slot` when a game ends in place | ui-check `feedback-over-end` (`GM-<game>-<scenario>`) |
 | 7.0 | The score line MUST sit above Play again / Close game | review |
-| 7.1 | The result MUST NOT restate a count the board already shows; `label` is a `WIN_LABEL` and renders only on a win | `ScoreLine` (renders `label` only when `won`) + games suite `loss-label` |
+| 7.1 | The score line MUST be the points alone (`160/200 pts`), win or loss: no words beside them, no count the board already shows | `ScoreLine` (has no label prop) + games suite `loss-label` |
 | 7.2 | A reveal MUST NOT re-animate what the player already earned | review |
 | 7.3 | Every visible game MUST end in place (`{ inPlace: true }`, `EndSequence`, `ScorePanel`); a rounds game's final board is `<RoundRecap>` | `scripts/check-game-results.mjs` (`npm run lint`) |
 | 7.5 | A rank up MUST be the one `RankUpLine` under the points, never a window | ui-check `rank-up-line` |
@@ -168,7 +168,7 @@ shell grows and the page scrolls. Never leave content clipped by `max-height` or
 shell border, and never shrink media to fit. Record the overflow in Accepted deviations.
 
 **Sideways phones.** Under 480 px of viewport height (`@media (max-height: 480px)`, `ui.css` + `MiniGame.css`) the shell
-tightens (`--stage-pad` 14 px, frame gap 8 px, `Close game` gap 22 px, a smaller idle thumbnail) and drops every height cap, fill games
+tightens (`--stage-pad` 14 px, frame gap 8 px, a smaller idle thumbnail) and drops every height cap, fill games
 included: `.stage-inner`, `.playing-wrap` and `.gf--fill` take their content's height and a fill board stops scrolling
 inside. Every game grows and the page scrolls; this needs no deviations entry. A game's own `dvh` sizes keep a floor
 that stays legible there.
@@ -196,7 +196,7 @@ give way first, and on a phone held sideways what the game is (`.idle-about`) st
 Easy / Medium / Hard switch (`src/components/DifficultySwitch.tsx`, state in
 `src/hooks/useDifficulty.ts`) between the chips and Play:
 - always the same three levels with these labels, never two and never a game-specific label; default
-  Medium; the pick reaches `fetchData({ difficulty })`;
+  Medium (Easy in the home page's playable game: `defaultDifficulty`); the pick reaches `fetchData({ difficulty })`;
 - hidden in a friend room and while a daily game is locked (or its lock check is still pending);
   omitted for a game without `difficulties`, never an empty slot (Rule 4.2a);
 - remembered per game in `localStorage` (`sq:difficulty:<gameId>`), no URL parameter or server
@@ -208,6 +208,11 @@ Easy / Medium / Hard switch (`src/components/DifficultySwitch.tsx`, state in
   what the picked level pays; the chip keeps the game's `maxPoints`, and the result is out of the played level's maximum
   (`levelPoints` in `src/utils/gameScoring.ts`);
 - picking a level moves nothing else on the idle screen.
+
+**A friend's round.** A shared Series Winner result links to the round it came from (`src/utils/friendRound.ts`). Until
+that round is finished, the idle screen says how the friend did where the switch would be (the round has its level) and
+the points chip reads `no points`; the end shows both scores (`friendScore` on `ScorePanel`). The play is logged as mode
+`challenge`, which pays nothing. A pilot: no other game gets it before the owner has seen it.
 
 A new game only adds `difficulties` to its entry; it never adds idle markup or its own switch.
 
@@ -291,7 +296,7 @@ it in dead space with `Close game` pushed to the bottom.
 | Distance | Value | Owned by |
 |---|---|---|
 | Stage top → first component | `--stage-pad` | `.stage-inner` padding |
-| Game bottom → `Close game` | 28 px (content; 22 px sideways) / 12 px (fill) | `.playing-wrap` gap (`--pw-gap`) |
+| Game bottom → `Close game` | 28 px (content) / 12 px (fill) | `.playing-wrap` gap (`--pw-gap`) |
 | `Close game` (or last component) → stage bottom | `--stage-pad` | `.stage-inner` padding |
 
 `--stage-pad` is **30 px** at ≥ 820 px wide, `clamp(14px, 2.6vw, 30px)` below, and 14 px under 480 px of height (`ui.css`). It is
@@ -317,7 +322,8 @@ centres, a lone score stays flush right. Never pass `""`, `<span />` or `&nbsp;`
 
 ### RULE 4.2c — The status row has three fixed places
 `<GameFrame.Status left center right>`: `left` is the progress, `center` the lives (`<GameFrame.Lives left={n} max={3} />`)
-or a clock, `right` the number (`<GameFrame.Score>`). Never put one of them anywhere else, and never on a row of its own.
+or a clock, `right` the number (`<GameFrame.Score>`). Online, a game with levels shows the match's level in `center`
+(`levelTag`; owner, 2026-12-29); the Tic-Tac-Toe duel's move clock is a pill before Steal (Rule 4.8). Never put one of them anywhere else, and never on a row of its own.
 
 | Game | `left` | `center` | `right` |
 |---|---|---|---|
@@ -385,7 +391,14 @@ the `ScorePanel` buttons are then the last component.
 While playing, the only leave control is the shell's `.exit-link` (`Close game`). On a result it is
 the end panel's `Close game` button (`GameResult` or `ScorePanel`); the shell link is then hidden or
 becomes `Report a problem`, which leaves nothing (Rule 4.5). A game never renders its own leave control and never labels one anything else.
-Exception: the multiplayer `OnlineMatch` leave-match control.
+Online, a 1v1 says `Close game` too; a private room says `Leave room` or `Close room`.
+
+A solo game can be left at any moment and keeps the points it earned (Stefan, 2026-12-29): a renderer that pays per right
+answer reports its running score with `useReportScore(score, onScore)`, and the shell saves it once, whichever way the player
+leaves. Daily games keep their board instead; a game that pays only for the solved answer has nothing to report.
+The home page's Series Winner is kept too (Stefan, 2026-12-30; `src/utils/keptRound.ts`): for the browser session it comes back
+at the same question with its answers and score, and no new questions are dealt on that level until it is finished. Points saved
+on leaving are not saved again: the rest of the round saves only what it earns on top.
 
 **Why:** two leave controls, or three names for one, make the player hesitate.
 **Check:** `grep -nE 'Exit|Leave|Quit' "src/Game Renderers/<Game>.tsx"` finds no button copy.
@@ -413,7 +426,8 @@ counted when centring. One submit button per row: a secondary action (Give up) g
 line below the row (Contexto, Heatmap). Always `GameFrame.InputRow`, never a hand-built row: it renders the first
 child as the field and the rest as actions, in a 3-column grid whose side columns are both as wide as the actions.
 A game with several answers on screen still has one row, under the board (Starting Five).
-TicTacToe's online duel follows it too: Steal sits on its own line. Known exception: up to 365 px of viewport width
+TicTacToe's online duel follows it too: the move clock (pressed: "Time to make a move") and Steal share the line below, two 44 px
+pills. No session timer there: time decides nothing. A held square shows its player's drawn X or O over the name. Known exception: up to 365 px of viewport width
 field and button fill the card as one block, because the mirrored column would cut the placeholder.
 
 | Part | Value |
@@ -421,7 +435,7 @@ field and button fill the card as one block, because the mirrored column would c
 | Field | `AutocompleteInput`, 46 px high, 16 px text (iOS zooms the page into anything smaller), padding `0 14px`; no style props in a visible game |
 | Button | `Confirm`, `aria-label="Confirm guess"`; below a 460 px row a 46×46 icon with the same name (the label stays in the DOM) |
 | Placeholder | `PLACEHOLDER` (`src/constants/messages.ts`): `Name the player…` / `Name the team…` / `Name the winner…` / `Name an answer…` / `Pick a square…` |
-| Answer on screen | `locked` on the field (dimmed, no typing, no submit, focus kept) and `disabled` on the button; never `disabled` on the field, never unmount the row |
+| Answer on screen | `locked` on the field (dimmed, no typing, no submit; the focus stays, on touch it goes with the keyboard) and `disabled` on the button; never `disabled` on the field, never unmount the row |
 
 The suggestion list is the component's. It opens down when there is room between the field and the bottom of what the
 player sees (the keyboard left out), else up, never taller than that room (5 rows at most, 2 at least). It is the one thing
@@ -443,24 +457,33 @@ Type two letters, press Confirm without Escape: `document.querySelector('[role=l
 
 ### RULE 4.9 — What the player needs now is in view. **HARD RULE.**
 The visible band runs from the bottom of the sticky nav to the bottom of the visual viewport (above the keyboard). The
-shared parts scroll the page for every game, all through `src/utils/bringIntoView.ts`:
+shared parts scroll the page for every game, all through `src/utils/bringIntoView.ts`.
 
-| Moment | Brought into the band | Owner |
+**One place to rest** (owner, 2026-12-31; `restFor`), solo and online, every width: the card fits the screen from the top of the
+page down to its last control (its own bottom padding left out) → **the page is at its very top**. It does not → **the card's top is
+8 px under the header, never further**, also when the card is taller than the screen. Something that would be off the screen
+from there comes first in two cases only: the answer row (Wordle: its keys) with its message line on a phone held sideways (under 480 px high), and a result's buttons.
+
+| Moment | What the page does | Owner |
 |---|---|---|
-| Play / Play again | the stage, for the loader | `GameArea.tsx` |
-| the game mounts | the whole game (`.playing-wrap`; online `.om-stage--play`, with the timer and opponents: if only those don't fit, from the game's top); too tall: the answer row and its message line at the band's bottom; no row: its top | `GameFrame` |
-| a message shows | the message line | `SubmitGuessPopup` |
-| the result shows, or its rank-up line arrives (Rule 7.5) | the whole game if it fits, else the score panel with its buttons | `EndSequence`, `RankUpLine` |
-| the field gets focus on touch, the keyboard opens | the field, with room for its list | `AutocompleteInput` |
-| the keyboard closes (an answer was sent) | the whole game again, or its result, as in the rows above | `GameFrame` |
+| Play / Play again | lower than the card's top: up to it, for the loader; else nothing | `GameArea.tsx` |
+| the game mounts | the place to rest. The keyboard is not counted | `GameFrame` |
+| a message shows | it stands in its own place under the answer row and never on anything else (Rule 6.1); below the screen: the least scroll that shows it, moving along with a board that grows (Who Are Ya's new row), so the answer row holds still. Nothing while the keyboard is up: the line stands with the row above it. | `SubmitGuessPopup` |
+| the result shows, or its rank-up line arrives (Rule 7.5) | the place to rest, with the result's buttons on screen | `EndSequence`, `RankUpLine`; `GameArea.tsx` for a result on its own screen and a series' standings |
+| the card grows during play (a guess, an answer added) | nothing | |
+| the keyboard opens under a focused field | the answer row and its message line stick just above it (`src/utils/answerKeyboard.ts`). Where the row would cover the board, the page glides up once with it, until the board ends above the row and never past the card's top 8 px under the header (`KEYBOARD_GLIDE`; `false`: the page never moves for the keyboard). The list opens over the board, or down where there is room | `AutocompleteInput` |
+| typing, the list, a picked name, Confirm or Enter with another guess to come | nothing: the field keeps the focus, so the keyboard and the page stay. | `AutocompleteInput`, `GameFrame.InputRow` |
+| the answer shows (`locked`), or the board has to be used first (`boardFirst`: pick a square) | the field lets the keyboard go; then the next row | `AutocompleteInput` |
+| the keyboard closes (an answer was sent) | the row goes back, and one glide back to where the page rested, unless the player scrolled; a result comes in as in the row above | `AutocompleteInput`, `EndSequence` |
 
-It scrolls the least that shows the thing, not at all when it is visible, smoothly (at once under reduced motion), and
+It scrolls smoothly (at once under reduced motion), and
 drops a pending scroll the moment the player scrolls or types. An online round follows the same table; the screens
 around it (intro, waiting, results) and the match's notices are `useInView.ts`'s (MULTIPLAYER_CONSTRAINTS MP-17). A game never calls `scrollIntoView`,
 `scrollTo` or `scrollBy` on the page.
 
 **Why:** on a phone the board ended under the fold, the answer under the keyboard, and the result nobody saw.
-**Check:** at 390×664 and 844×390, after Play: `.playing-wrap` is inside the band, or `.gf-inputrow` and `.feedback-slot` are.
+**Check:** at 360×708 and 844×390, after Play from any scroll position: `scrollY` is 0 with the card's last control on screen, or `.stage-shell`
+is 8 px under the header, or (844×390 only) the answer row is at the bottom.
 `grep -nE 'scrollIntoView|window\.scroll' "src/Game Renderers/<Game>.tsx"` finds nothing.
 
 ### RULE 4.10 — A thumb gets 44×44 px
@@ -539,11 +562,20 @@ Every message comes from `FEEDBACK` in `src/constants/messages.ts`; a game never
 
 | Outcome | Copy | Colour |
 |---|---|---|
-| Right | `correct(points)` → `Correct! +60`; Fan Favorites `fansSaid(count)` → `+34 fans said it!` (a find names its fans, not points) | `var(--good)` |
+| Right | `correct(points)` → `Correct! +60`; Fan Favorites `fansSaid(count)` → `+34 fans said it!` (a find names its fans, not points); a right answer left off its board (8 at most) shows `Right, but not a top answer` in `var(--muted)` and costs no heart | `ON_BOARD`: not drawn, screen readers only |
 | Answer revealed | `was(name)` → `It was X`; `wasThe(team)` → `It was the X` | `var(--bad)` |
 | Wrong, answer still hidden | `notInLineup`, `notOnBoard`, `notHim`, `notAFit` ("Not …") | `var(--bad)` |
 | Hint asked for (LeContexto) | `hint(name, rank)` → `Hint: X #25` | `var(--brand)` |
 | No-op | `alreadyTried` (a wrong answer again), `alreadyFound` (a right one again), `notFound` (nobody we know) | `var(--muted)` |
+
+**A right answer has no message on screen (owner, 2026-12-31).** The answer shows on the board (or, in Guess the Award
+Winner, green in the field: `AutocompleteInput right`) and its points only in `GameFrame.Score`. Points are written in
+`var(--brand)` everywhere, never green: the score, the recap's `+20`, Fan Favorites' fan counts.
+
+**Points have one effect: the orange `+20` (owner, 2026-12-31).** `GameFrame.Score` shows it by itself when its value goes up:
+an overlay over the middle of the status row for 1.1 s, where the level label, the hearts or the clock steps aside. The score
+itself changes at once, without counting. A game never builds its own. A game with one answer (Career Path, Who Are Ya, Wordle,
+LeContexto) has no `SCORE` while playing, so its points come only on the end line.
 
 No full stops, never a bare "Wrong". A new outcome is a new entry in `FEEDBACK`, in the same pattern. The guess that
 empties the last life follows Rule 6.3. `SubmitGuessPopup` owns the type and motion; never restyle it.
@@ -554,8 +586,11 @@ empties the last life follows Rule 6.3. `SubmitGuessPopup` owns the type and mot
 ### RULE 6.1 — Feedback is an overlay in the shell slot. There is exactly one placement.
 Per-guess feedback is `<SubmitGuessPopup show text color />`, a direct child of `<GameFrame>` after
 `<GameFrame.Action>`. It portals into the shell's `.feedback-slot` (absolute, `pointer-events: none`), which is exactly
-the empty gap above `Close game`, so it has zero layout footprint and covers neither the answer row nor the link: a long
-message steps its size down from 14 px, to two lines of 11 px at the least. It is always in view (Rule 4.9). Never
+the empty gap above `Close game`, so it has zero layout footprint. **It never touches or covers anything drawn** (owner, 2026-12-31): at
+least 4 px of clear space to everything around it, as painted: the field with its focus ring, a button with its glow, the board,
+the keys, the clock and players online, the links, the keyboard. The gap is 28 px for that (ring 4, air 4, line 16, air 4), solo,
+online, sideways and above the keyboard (`--kb-line`); it fades without a slide, and a long message steps down from 14 px to
+11 px on its one line: keep every text short enough for that at 320 px. It is always in view (Rule 4.9). Never
 build a per-game popup and never reserve an in-flow row for the message. End-of-game panels are
 covered by Rule 7.3, not this rule.
 
@@ -588,9 +623,9 @@ new ResizeObserver(() => seen.add(gf.getBoundingClientRect().height.toFixed(2)))
 ```
 
 ### RULE 6.3 — Lives running out is never announced, anywhere. **HARD RULE.**
-No surface announces the loss: not `SubmitGuessPopup`, not the `ScorePanel`/`ScoreLine` label, not a
+No surface announces the loss: not `SubmitGuessPopup`, not the score line, not a
 status banner. Banned strings: "Out of guesses", "Out of lives", "Out of hearts", "Game over",
-"Run over". A loss ends with the plain points line (no label) and the reveal. On the life-ending guess,
+"Run over". A loss ends with the plain points line (Rule 7.1) and the reveal. On the life-ending guess,
 either reuse the ordinary wrong-guess copy (Rule 6.0) or skip the popup. A warning before the last
 life is spent (Pack 5's `Missed.`) is ordinary feedback and is allowed.
 
@@ -632,13 +667,29 @@ There is no screen change at the end: call
 `input` (the live action row) → `loader` (`<Spinner label="Calculating score…" />`, 1.5 s, while the
 answers reveal — Rule 7.2) → `score` (`<ScorePanel>` with `onPlayAgain` and `onClose`). A game that
 puts its result at the top renders `ScoreLine` in `Status` and `ScoreActions` in the score slot.
-`EndSequence`, `ScorePanel` and `Spinner` are shell-owned; never restyle them. The buttons are one row at every
-width from 320 px up, 44 px high on touch.
+`EndSequence`, `ScorePanel` and `Spinner` are shell-owned; never restyle them.
+
+**After an online game** (owner, 2026-12-30, later the same day): Play again, and the other options in two rows directly under it (MP-22). Before it the
+board stays 2 s with every answer and your points (MP-23).
+
+**The buttons are the same after every solo game** (owner, 2026-12-30): two big ones, Play again and Change game
+(`.om-actions`), and under them a row of small ones (`.om-pills`): Share, Play series, Close game. Both rows
+fit on one line from 320 px up. They stay two rows at every size, a phone held sideways included: never all five on one line, which
+puts main and small buttons at one level (owner, 2026-12-30). Too little height? The board above gets lower. `ScoreActions` draws them; what differs comes from `RunEndContext`, and a game passes nothing for it:
+- the random page: Random again instead of Play again;
+- a daily game (Wordle, LeContexto): Next game, which starts one game without a daily limit (`NEXT_GAME_ID` in
+  `src/utils/nextGame.ts`) on its own page. Never another round of the same daily. The second row stays inside the height the frame
+  already has (Rule 6.2). The idle card of a daily already played today shows `Next: <game>` under the countdown;
+- inside a solo series: where the series stands, Next game (See results after the last one) and Close game, nothing else.
+
+**A solo series** (`src/utils/soloSeries.ts`, on `/random-game`): 3, 5 or 10 random games without the dailies, each worth up to
+100 points in the series and its normal points on the profile. The best total per length and level stays on the device.
 
 **Rounds games** (Series Winner, Name the Logo, Award Winner, Who Would Win) have no board left at the end, so their final
 board is `<RoundRecap rows label />` (`src/components/RoundRecap.tsx`) in `Board`: one row per round with its number, the
 question, the answer (green right, red wrong, muted neither) and the points. Nothing is left to reveal, so they go
 straight from the last round to `score`, with no `loader` (Who Would Win keeps it: its score waits for the last votes). The recap hugs its content and never scrolls inside.
+More than five rounds (Who Would Win has ten): `limit={5}` shows five, and "View all 10" opens the rest with a glide (owner, 2026-12-29).
 
 A hidden game may keep `GameResult`, with a written reason in `scripts/game-result-allowlist.json`. A call that ends through another flow is
 exempted with `// game-results: online-duel` on its line (TicTacToe's online duel).
@@ -664,21 +715,20 @@ beside them and never reordered by wrapping.
 now a Sixth Man". It reads `pendingRankUp` from the store and sits directly under the points: in `ScorePanel`, in a game that
 shows its `ScoreLine` at the top (Career Path), and under the headline of an online result. The award answers after the result
 is on screen, so the line glides open and fades in then, and the buttons stay in view (Rule 4.9). It stays for that result and is
-cleared by the next run or match. It is news, not a button, and never a window (UI_SHELL_CONSTRAINTS UI-38).
+cleared by the next run or match. A streak bonus the game paid ("🔥 5 days in a row: +150 pts") is a second line in the same
+slot, under the same rules. It is news, not a button, and never a window (UI_SHELL_CONSTRAINTS UI-38).
 
 **Why:** a window over the result hides the points and the answers the player just earned.
 **Check:** `GM-<game>-share` (`rank-up-line`): the line shows and no window is open.
 
-### RULE 7.1 — The answers carry the result; don't restate it as a count
-The result line shows final points only. Colour each revealed answer (`var(--good)` got,
-`var(--bad)` missed) and omit any "Found 3/5" tally. `ScorePanel`'s `label` is a `WIN_LABEL`
-(`src/constants/messages.ts`): `Got it!` in a game with one answer, `Board cleared!` in a game with a board to fill, none in a
-rounds game — never for a loss (Rule 6.3) and never for a
-count. `ScoreLine`/`ScorePanel` enforces it: `label` renders only when `won` is true, and the games
-suite flags `loss-label`. With nothing to say, pass no `label` at all (Rule 4.2a).
+### RULE 7.1 — The score line is the points alone; the answers carry the result
+The score line shows the final points and nothing else (`160/200 pts`), in every game, win or loss (owner, 2026-12-30): never
+words beside them ("Got it!", "Board cleared!"). `ScoreLine`/`ScorePanel` take no label. Colour each revealed answer (`var(--good)` got,
+`var(--bad)` missed) and omit any "Found 3/5" tally. Only a friend's shared round names its two scores,
+`You` and `Friend`, above each line. In-game feedback (Rule 6.0) is not the score line.
 
-**Why:** the board already shows the count; repeating it competes with the reveal.
-**Check:** `loss-label` and `end-colour` in ui-check; read the `ScorePanel`/`ScoreLine` props and the result copy for digits or loss words.
+**Why:** the board already shows the result; repeating it competes with the reveal.
+**Check:** `loss-label` and `end-colour` in ui-check; read the result copy for words or a count beside the points.
 
 ### RULE 7.2 — Never animate a reveal the player has already earned
 The end-of-game stagger applies only to answers the player never got; solved items are already face
@@ -700,8 +750,8 @@ up and cost zero reveal time. Step 260 ms with a ~300 ms lead-in.
 `GameFrame` (`Lives` for hearts), `Stage`, `Button`, `Chip`, `ProgressBar`, `AutoCompleteInput` (pass `maxResults` for
 large pools), `EndSequence`, `ScorePanel` / `ScoreLine` / `ScoreActions`, `RankUpLine`, `RoundRecap`, `Spinner`,
 `SubmitGuessPopup`, `CourtLoader` (full-stage loading only), `TeamCrest`, `SessionTimer`,
-`AnimatedNumber`, `SwapText`, `motion/*`. Alias-aware answer matching: `src/utils/answerMatch.ts`. Messages,
-win labels and placeholders: `src/constants/messages.ts`. Numbers print with `toLocaleString("en-US")`.
+`AnimatedNumber`, `SwapText`, `motion/*`. Alias-aware answer matching: `src/utils/answerMatch.ts`. Messages
+and placeholders: `src/constants/messages.ts`. Numbers print with `toLocaleString("en-US")`.
 
 **Why:** a copy drifts from the shell the first time the original changes.
 **Check:** search `docs/team/CODE_MAP.md` and `src/` before writing a component (reuse-first).
@@ -728,7 +778,7 @@ switch. An ad is only ever `<AdSlot placement>` (`src/components/ads/AdSlot.tsx`
 
 | Page | Allowed | Mount |
 |---|---|---|
-| Home (`/`) | Between two sections | `landing`: after `#games-grid`, before `#account` (`Landpage.tsx`) |
+| Home (`/`) | Between two sections | `landing`: after `#games-grid`, before the feedback band (`Landpage.tsx`) |
 | Game (`/<game>`) | Below the end-of-game panel and below the how-to-play text | `game`: after `.game-layout`, still inside `<main>` (`MiniGame.tsx`) |
 
 - **150 px.** The slot's box sits at least 150 px (`AD_MIN_CLEARANCE`) from every game control, link,
@@ -803,7 +853,7 @@ starts; the message and the field after a wrong answer; the score at the end. Sc
 
 ### RULE 11.3 — The same part is the same in every game
 Title, status row, answer field (height, text size, hint from `PLACEHOLDER`, Rule 4.8), submit label and height, wrong-answer message, end buttons
-(Share result · Play again · Close game, Play again on the centre line; owner, 2026-12-25), end screen. A board game is compared with Wordle. Use the shared part (Rule 8.1), never
+(Rule 7.3), end screen. A board game is compared with Wordle. Use the shared part (Rule 8.1), never
 a size of its own.
 
 **Why:** one game with another button height or word reads as another product.
@@ -820,7 +870,7 @@ suggestion, never covers the submit button, and closes when the guess is submitt
 
 ### RULE 11.5 — The answer is shown before anything else moves on
 While the answer is on the screen the field and the submit button are disabled; they come back with the next round. A Wordle
-key takes its colour only after the tile of that letter has turned, and its "Correct! +N" comes once the last tile has turned
+key takes its colour only after the tile of that letter has turned, and its "Correct! +N" (screen readers) comes once the last tile has turned
 (at once with reduced motion). A waiting line ("Counting votes…") sits on the centre
 line of its card, like the text above it.
 
@@ -852,6 +902,7 @@ Deliberate and reviewed — do not "fix" these. A game may break a rule only wit
 
 | Game | Deviation | Rule | Reason | Date |
 |---|---|---|---|---|
+| Who Are Ya | the guess list is one line before the first guess, then glides one row taller per guess until it is full (`.waya-trail`, `growsPerTurn` in its ui-check adapter) | 6.2 | owner: no big empty space before an answer is given | 2026-12-31 |
 | Starting Five | root `max-width: 720px` (`.gf:has(.s5-cards)`) | 0 | the five-card lineup wraps below ~720 px | ≤ 2026-10 |
 | Contexto | `.endseq` min-height 100 px, 106 px on touch (`.gf:has(.cx-list)`) | 6.2 | its Give up + input row is taller than the default end slot | ≤ 2026-10 |
 | Heatmap, Contexto, TicTacToe, Who Are Ya, Connections, Wordle, Starting Five, Fan Favorites | no progress bar | 5.0 | no linear progression, or the board, rows or lives already are the progress | ≤ 2026-10 |
@@ -861,7 +912,6 @@ Deliberate and reviewed — do not "fix" these. A game may break a rule only wit
 | Bingo | keeps `Dabbed!` | 6.0 | scoring is terminal-only; there is no per-dab constant | ≤ 2026-10 |
 | Who Would Win | no per-matchup popup; points (more with the crowd than against, 0 for Skip) show in the Score slot and the split bar | 6.1 | there is no right answer to flash; the crowd split is the feedback | 2026-10 |
 | Who Would Win | taller than a short phone; the page scrolls, the board never scrolls inside | 1.1 | two cards with their split cannot be squeezed further (Rule 1.2) | 2026-12-25 |
-| Who Would Win | `ScorePanel` has no label | 7.1 | the recap rows already carry the outcome | 2026-10 |
 | TicTacToe | up to 480 px wide the board reaches 10 or 11 px into the card's side padding (`.gf .ttt-grid`) | 0, 4.5 | the left column and three squares need the width to keep every word whole (Rule 11.6) | 2026-12-25 |
 | TicTacToe | solo pays per cell by level, and a cleared board one cell extra (`TTT_POINTS`, `tttScore`); online pays the relay's fixed win / draw / loss (`TTT_ONLINE`) | 9.1 | a round total for a cleared board; owner-set per level | 2026-12-23 |
 | Contexto | `pointsPerCorrect` is the cost per guess past the tenth, not a per-answer reward; solving never pays less than the floor | 9.1 | one open-ended solve; owner-set scale (`contextoScore` in `src/utils/gameScoring.ts`) | 2026-10-20 |
@@ -871,7 +921,7 @@ Deliberate and reviewed — do not "fix" these. A game may break a rule only wit
 | NBA Grid | `.endseq` min-height 70 px, 127 px up to 480 px wide (`.gf:has(.ng-board)`) | 6.2 | its hint and input dock share one height; on phones the stage is as tall in play as at the end, so the page below it settles where it was | 2026-12-25 |
 | SuperDraft | bespoke `.sd-result` panel | 8.1 | it has a Share action with no shared equivalent; it ends in place, so there is one end screen | ≤ 2026-10 |
 | Imposter | custom explainer screen | 2.1 | multiplayer-only rules screen inside the room, not the shell idle | ≤ 2026-10 |
-| Wordle, Contexto | `ScorePanel` without Play again | 7.3 | once per day solo: a replay POSTs `daily-play` and hits the 423 lock | 2026-10 |
+| Wordle, Contexto | `ScorePanel` with Next game instead of Play again | 7.3 | once per day solo: a replay POSTs `daily-play` and hits the 423 lock | 2026-10 |
 | Wordle, TicTacToe, Heatmap, Who Would Win | `color: #fff` on brand/good fills | 0.1 | no white token exists; `ui.css` sets the same precedent | ≤ 2026-10 |
 | All games showing teams | team colours from nbaTeamColors as badge fill, ring and name gradient (not tokens) | 0.1 | team identity is data; contrast is computed per theme/surface (teamBadge.ts, teamNameGradient.ts), ≥4.5:1 text, ≥3:1 ring | 2026-10 |
 

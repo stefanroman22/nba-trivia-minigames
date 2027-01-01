@@ -2,11 +2,13 @@
 //   npm run test:ladder      (node --experimental-strip-types; Node >= 22.6)
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { SIGNUP_BONUS } from "../src/utils/guestPoints.ts";
 import {
-  percentileHeadline, aheadCopy, sameRankCopy, toTopCopy, nextRankCopy, gateCopy, streakBonusCopy, freezeCopy,
+  percentileHeadline, aheadCopy, sameRankCopy, toTopCopy, nextRankCopy, gateCopy, streakBonuses, freezeCopy,
   requirementCopy, standingCopy, ladderCacheFresh,
 } from "../src/utils/ladder.ts";
-import { RANK_TAGLINES, RANK_ORDER, percentileShareText } from "../src/utils/ranks.ts";
+import { percentileShareText } from "../src/utils/ranks.ts";
 
 const you = { rank: "Starter", division: null, position: 287, percentile: 23.1, ahead_of_pct: 76.9, same_rank_pct: 18, next_rank: "All-Star", points_to_next: 1240, days_to_next: 2, to_top: { "1": 39800, "10": 3000, "25": 0 } };
 const rules = { first_game_bonus: 100, streak_milestones: { "10": 500, "25": 1500, "100": 10000 }, max_freezes: 1, freeze_every_days: 7, guest_carryover_max: 1000 };
@@ -64,14 +66,19 @@ test("gate and rules copy", () => {
   assert.equal(standingCopy(you, 1240), "#287 of 1,240 players · ahead of 77%");
   assert.equal(standingCopy({ ...you, position: 1, ahead_of_pct: 100 }, 1), "#1 of 1 player · ahead of 99%");
   assert.equal(standingCopy(you, 0), "#287 · ahead of 77%");
-  assert.equal(streakBonusCopy(rules), "10 days +500 · 25 days +1,500 · 100 days +10,000");
+  assert.deepEqual(streakBonuses(rules), [{ days: "10 days", bonus: "+500" }, { days: "25 days", bonus: "+1,500" }, { days: "100 days", bonus: "+10,000" }]);
+  assert.equal(streakBonuses({ ...rules, streak_milestones: { "365": 25000 } })[0].days, "1 year");
   assert.equal(freezeCopy(rules), "Missed a day? A freeze saves your streak. You earn one every 7 days of streak and can hold 1");
 });
 
-test("every rank has a tagline and the share line names the percentile", () => {
-  for (const r of RANK_ORDER) assert.ok(RANK_TAGLINES[r]?.length > 0, r);
+test("the share line names the percentile", () => {
   const t = percentileShareText(23.1, "Starter");
   assert.match(t, /top 23\.1%/);
   assert.match(t, /Starter/);
   assert.match(t, /swishquest\.com/);
+});
+
+test("the site and the backend name the same sign-up bonus", () => {
+  const views = readFileSync(new URL("../backend/users/views.py", import.meta.url), "utf8");
+  assert.equal(Number(/^SIGNUP_BONUS = (\d+)$/m.exec(views)?.[1]), SIGNUP_BONUS);
 });

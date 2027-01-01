@@ -50,10 +50,16 @@ export const GROUPS = {
     files: ['src/views/Trivia/MiniGame.tsx', 'src/components/GameArea.tsx', 'src/utils/Api.tsx', 'src/store/**', 'src/utils/session.ts', 'src/components/LogInSignUp.tsx', 'src/socket.ts', 'src/utils/onlineWire.ts', 'src/app/providers.tsx'],
     checks: ['G-*', 'AC-*', 'GM-*', 'MP-*'],
   },
-  // how every screen looks: styles every page loads, pictures, and the frame around it (header, footer; the admin page). Of online play only its look:
+  // the admin panel: only the owner sees it, so only whether it works and who may open it (owner, 2026-12-30: "no need for
+  // extensive UI check, just functionalities")
+  admin: {
+    files: ['src/components/admin/**', 'src/views/Admin.tsx', 'src/app/admin/**', 'src/styles/Admin*.css'],
+    checks: ['AC-ADMIN-*', 'AC-PERM-01', 'G-PERM-01'],
+  },
+  // how every screen looks: styles every page loads, pictures, and the frame around it (header, footer). Of online play only its look:
   // rooms, matchmaking and results do not depend on it. (One game's own stylesheet in src/styles is not here.)
   look: {
-    files: ['src/index.css', 'src/App.css', 'src/styles/GlobalStyles.css', 'src/styles/theme.css', 'src/styles/ui.css', 'src/styles/MiniGame.css', 'src/app/layout.tsx', 'src/components/Navigation.tsx', 'src/components/admin/**', 'src/assets/**'],
+    files: ['src/index.css', 'src/App.css', 'src/styles/GlobalStyles.css', 'src/styles/theme.css', 'src/styles/ui.css', 'src/styles/MiniGame.css', 'src/app/layout.tsx', 'src/components/Navigation.tsx', 'src/assets/**'],
     checks: ['G-*', 'AC-*', 'GM-*', 'MP-LOOK-*'],
   },
   // the game server: rooms, matchmaking and every online game, nothing a player does alone. Anything beside these folders
@@ -71,6 +77,8 @@ export const NO_CHECKS = [
   'scripts/notify.test.mjs', 'scripts/lib/board-*', 'scripts/marketing/**', 'scripts/seo/**',
   // the release's own steps (a lane that changed is not here: scripts/check-parallel), and lint
   'scripts/release-gate/**', 'scripts/test-site/**', 'scripts/check-*.mjs',
+  // run at every release whatever changed (scripts/check-parallel/small.mjs)
+  'scripts/check-coverage/**', 'scripts/test-*.mjs',
   // server code no request reaches
   'backend/**/management/**', 'backend/**/tests/**', 'backend/**/test_*.py', 'backend/users/tests.py', 'backend/scripts/**',
 ];
@@ -116,6 +124,8 @@ export const OFFLINE_PY = ['backend/**/management/**', 'backend/trivia/questions
 export const ROUTES = {
   'src/app/page.tsx': ['pages', 'friends', 'auth'], // the home page: friends panel, log-in card (its playable game is GameArea, in GROUPS.site)
   'src/app/all-games/page.tsx': ['pages'],
+  'src/app/random-game/page.tsx': ['pages'],
+  'src/app/online/page.tsx': ['pages', 'friends'],
   'src/app/leaderboard/page.tsx': ['pages', 'leaderboard', 'friends'],
   'src/app/profile/page.tsx': ['profile'],
   'src/app/privacy/page.tsx': ['pages'],

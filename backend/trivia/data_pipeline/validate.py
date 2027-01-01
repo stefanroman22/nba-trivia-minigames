@@ -2,6 +2,7 @@ from collections import Counter
 
 from trivia.data_pipeline.live_pool import load_dataset
 from trivia.data_pipeline.starting_five import listed_positions, position_problems
+from trivia.utils.fan_favorites import MAX_SHOWN
 
 
 def validate_pool(key, data):
@@ -39,6 +40,9 @@ def validate_pool(key, data):
                 break
             if not isinstance(q.get("answers"), list) or len(q["answers"]) < 6:
                 problems.append(f"{key}[{i}]: needs >= 6 answers")
+                break
+            if len(q["answers"]) > MAX_SHOWN:
+                problems.append(f"{key}[{i}]: {len(q['answers'])} answers, a board shows at most {MAX_SHOWN}")
                 break
             counts = [a.get("count", 0) for a in q["answers"]]
             if counts != sorted(counts, reverse=True):

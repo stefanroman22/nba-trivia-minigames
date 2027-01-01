@@ -2,7 +2,8 @@ import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type CSS
 import { AnimatePresence, motion } from "framer-motion";
 import { useReducedMotionSafe } from "../hooks/useReducedMotionSafe";
 import { durations, easing } from "../motion/tokens";
-import { LIST_GAP, bringFieldIntoView, showFieldAboveKeyboard, visibleBand } from "../utils/bringIntoView";
+import { liftAboveKeyboard } from "../utils/answerKeyboard";
+import { LIST_GAP, visibleBand } from "../utils/bringIntoView";
 
 interface AutocompleteInputProps {
   placeholder?: string;
@@ -13,6 +14,13 @@ interface AutocompleteInputProps {
   /** The answer is on screen: the field dims, takes no typing and no submit, and its list closes, but it keeps
       focus, so a desktop player types straight on in the next round. Use this, never `disabled`. */
   locked?: boolean;
+  /** Not this player's turn: on top of `locked` the field is really off (no focus, no keyboard) until it is. */
+  disabled?: boolean;
+  /** The locked answer was right, in a game whose board has no place for it: the name in the field turns green. */
+  right?: boolean;
+  /** The next answer needs the board first (no square picked): on touch the field lets the keyboard go when this turns
+      true. Without it the field keeps the focus after an answer, ready for the next guess. */
+  boardFirst?: boolean;
   /** Hidden games only: the visible games all share one look (ui.css .ac-*). */
   customStyleInput?: CSSProperties;
   customStyleSuggestion?: CSSProperties;
@@ -57,6 +65,9 @@ export default function AutocompleteInput({
   suggestions,
   onSubmit,
   locked = false,
+  disabled = false,
+  right = false,
+  boardFirst = false,
   customStyleInput,
   customStyleSuggestion,
   maxResults,
@@ -140,8 +151,21 @@ export default function AutocompleteInput({
     };
   }, [open, localSuggestions]);
 
-  // The keyboard opening shrinks what the player sees after the focus: bring the field back in.
-  useEffect(() => (inputRef.current ? showFieldAboveKeyboard(inputRef.current) : undefined), []);
+  // The answer is in and shows on the board: the phone's keyboard makes room for it (the row goes back under it).
+  const letGo = locked || boardFirst;
+  useEffect(() => { if (letGo && isCoarse()) inputRef.current?.blur(); }, [letGo]);
+
+  // Set here, not as a prop: a field that is switched off while it has the focus sends no blur, and the keyboard's way down
+  // (liftAboveKeyboard) starts with that.
+  useEffect(() => {
+    const field = inputRef.current;
+    if (!field) return;
+    if (disabled) field.blur();
+    field.disabled = disabled;
+  }, [disabled]);
+
+  // The keyboard moves the answer row, and the page only where that row would cover the board.
+  useEffect(() => (inputRef.current ? liftAboveKeyboard(inputRef.current) : undefined), []);
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const inputValue = e.target.value;
@@ -184,11 +208,10 @@ export default function AutocompleteInput({
       <input
         ref={inputRef}
         type="text"
-        className={`ac-input${locked ? " is-locked" : ""}`}
+        className={`ac-input${locked ? " is-locked" : ""}${right ? " is-right" : ""}`}
         placeholder={placeholder}
         value={value}
         onChange={handleChange}
-        onFocus={(e) => { if (isCoarse()) bringFieldIntoView(e.currentTarget); }}
         readOnly={locked}
         aria-disabled={locked || undefined}
         style={customStyleInput}

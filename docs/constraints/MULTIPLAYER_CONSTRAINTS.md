@@ -53,7 +53,8 @@ expired token first); those three handlers `await socket.identifying` and re-che
 relay resumes from its own seat record and otherwise answers through `roomGone`. The
 client sends no `user` object (the relay never read it, and a profile photo stored as a data URL
 pushed the packet past the relay's 16 KB `maxHttpBufferSize`, which silently drops the socket: keep
-every client event small); a token-less identify is refused (`identifyError`),
+every client event small). A visitor without an account sends `{ guest: { key, name }, code? }` instead and is keyed as
+`guest-…` (AUTH-8); sending it again renames them, except while they search or while a game or a series is on. An identify with neither is refused (`identifyError`),
 and a banned token is refused and disconnected. `identity.js` is the only `Authorization` user in
 `multiplayer_server/src/` (Acceptance check 8). Scores and `game` objects are still client-claimed
 (MP-2).
@@ -82,7 +83,7 @@ sent with `findMatch`/`createFriendRoom`/`changeFriendGame`/`proposeSwitch`. The
 server state in `MpState` and never derives a room fact locally. The relay emits
 `turnReject` (`{ message }`) for illegal turn moves (`turnHelpers.reject` in `index.js`); the
 client's `turnReject` handler in `MultiplayerContext.tsx` dispatches a transient `warn` `NOTICE`,
-shown by `OnlineMatch.tsx`'s `NoticeSlot` (MP-18, Acceptance check 4).
+shown by `Notifications.tsx` (MP-18).
 
 The relay sends `remainingMs` with every `turnState` (`wireState` in `turnGames.js`) and
 `photo_version`, never an image, in every player object (`publicUser`). `MultiplayerContext.tsx`
@@ -114,8 +115,16 @@ header comment) **and** get a renderer that takes `turn`/`onTurnAction` from `Re
 Adding it to only one side makes `dealRound` fall through to `fetchRound`.
 
 Tic-Tac-Toe online scores are win 300, loss 45, played-out draw (full or stuck board) 180, and
-idle draw (`TTT_IDLE_TURNS_DRAW` timeouts in a row) 0 (owner, 2026-12-22). Imposter's
-`finalizeImposter` is idempotent per round (`room.turn.finalized`), so a new caller cannot settle twice.
+idle draw (`TTT_IDLE_TURNS_DRAW` timeouts in a row) 0 (owner, 2026-12-22). `state.starterUid` plays X.
+
+The duel is played in the open (relay feature `duelMoves`; the page sends `select` only then). `turnAction
+{ type: "select", cell: 0-8 | null, steal }` answers the sender nothing, ever, and changes no turn, clock or idle count; the
+other player gets `turnPick { code, cell | null }`. A wrong name sends the other player `turnMiss { code, cell }`, never the name
+(the sender has its `turnReject`). A `turnState` clears the pick. The stand-in does the same: square, answer, or a miss and a pass.
+A square picked to steal shows on both boards: a full orange ring on mine, a dashed white one on the owner's (owner, 2026-12-31).
+On the opponent's turn the squares, the field, submit and Steal are `disabled`, not only refused; typed text goes with the turn.
+
+Imposter's `finalizeImposter` is idempotent per round (`room.turn.finalized`), so a new caller cannot settle twice.
 
 ```js
 ❌ hypothetical: "wordduel" logic added to turnGames.js init() but not to TURN_GAMES
@@ -129,13 +138,13 @@ if (room.gameId === "imposter") return initImposter(room, helpers);
 
 ## Rule MP-4: Event names are camelCase; client emits are action verbs, server emits pair a success event with a feature-scoped error event
 
-Client to server: `identify` (`{ token, code? }`; refusal is `identifyError { code, message }`), `findMatch`, `cancelFind`, `createFriendRoom`, `joinFriendRoom`,
+Client to server: `identify` (`{ token, code? }` or `{ guest: { key, name, points? }, code? }`; answers `identified { id, username, nameError? }`, refusal is `identifyError { code, message }`), `findMatch`, `cancelFind`, `createFriendRoom`, `joinFriendRoom`,
 `changeFriendGame`, `startRoomNow`, `setRoomSize`, `stopMatch`, `restartRoom`, `turnAction`,
 `submitScore`, `reportProgress`, `proposeAgain`, `proposeSwitch`, `respondProposal`,
 `cancelProposal`, `leaveMatch`. Server to client pairs are
 feature-scoped, not a mechanical `<stem>Error`: `matchFound`/`matchError`, `roundData`/
 `roundDataError`, `friendRoomCreated`+`friendRoomJoined`/`friendError`+`friendJoinError`,
-`turnState`/`turnReject`; friend rooms also announce `matchStopped` and `memberLeft`; multi-step flows share a stem (`proposalPending|Received|Progress|
+`turnState`/`turnReject` (plus `turnPick`, `turnMiss`, MP-3); friend rooms also announce `matchStopped`, `memberLeft` and `memberJoined` (someone took a seat between two games); multi-step flows share a stem (`proposalPending|Received|Progress|
 Declined|Cancelled|Timeout`). Payload conventions (dominant): every room-scoped emit is
 `{ code, ... }` with `code` a **number** (client sends `codeRef.current`; server `rooms` Map is
 keyed by integer); any `Game` sent over the wire goes through `serializeGame()` in
@@ -160,7 +169,7 @@ socket.emit("proposeSwitch", { code: codeRef.current, game: serializeGame(game) 
 results | ended`) drives every screen (`GameArea.tsx`'s `online`/`inLobby`, `OnlineMatch.tsx`'s
 stage switch, `FriendPlay.tsx`'s `inMatch`/`lobby`, `MultiplayerPanel.tsx`). It changes only in
 `reducer()`, dispatched from socket handlers and the provider's own callbacks. Components may keep
-UI-only state (`FriendPlay`'s `mode`/`size`, `MultiplayerPanel`'s `friendMode`/`collapsed`; game switching is the `gamePicker` modal,
+UI-only state (`FriendPlay`'s `mode`, `MultiplayerPanel`'s `friendMode`; game switching is the `gamePicker` modal,
 not a `picking` state) but no parallel "am I in a match".
 
 ```tsx
@@ -180,8 +189,14 @@ There is no `hostUid` field on a room. `lobbySnapshot()` derives `hostUid: room.
 `room.members[0] !== uid`. `FriendPlay.tsx` compares `lobby.hostUid` to the user's public id
 (username fallback) instead of a stored flag. A leaving guest is removed; a leaving host closes
 the room; either way the host never changes mid-room. Every control that leaves a room asks first
-through `useRoomGuard().confirmLeave` (`src/utils/roomLeave.ts`): the nav logo, Games link and
-page links (`goPage`: Profile, Admin, the profile menu) alike.
+through `useRoomGuard().confirmLeave` (`src/utils/roomLeave.ts`): the nav logo, Games link,
+Close game, Leave series, Leave room and Close room on the match screens, page links (`goPage`: Profile, Admin, the profile menu), the other games in the rail and Play with a friend alike. The
+question says what ends (match, series, room). A search, "Match ended" and the result of a single 1v1 end nothing, so they
+just leave. **Nothing moves before the answer** (Stefan, 2026-12-30): the player stays on the screen, sees the question, and only
+after Leave has it faded out does the page change. `navHistory.guardPage` (set in `MultiplayerContext`) covers what doesn't go through
+`useRoomGuard`: Back, every `navigate()` link and a plain `<a>`. The question that comes after the move is only the fallback for what
+a browser doesn't let us stop (a jump several pages back). Logging in or out and an invite link opened while seated elsewhere ask too. A solo game never asks (Stefan,
+2026-12-29): starting a search or a room, or going anywhere else, saves its points (`GameArea.settleRun`).
 
 A guest leaving (or dropping past the grace) is removed by `removeMember()`; the host never
 changes. A leaving host closes the room. Friend rooms are host-driven: `startRoomNow`,
@@ -343,8 +358,8 @@ question both modes).
 **Transport caveat:** `MultiplayerProvider` is mounted for every route in `src/app/providers.tsx`;
 `src/socket.ts` calls `io(...)` at module load (autoConnect default) but only in the browser
 (`typeof window === "undefined"` yields `null`, so touch `socket` only in effects/handlers); the
-identify effect emits on every `connect` for any logged-in user. So a solo player still opens a
-socket; "works single-player" means the game keeps working with the relay down. Multiplayer entry
+identify effect emits on every `connect` for any logged-in user. So a signed-in solo player still opens a
+socket (a guest's opens only on an online press, or to resume a room); "works single-player" means the game keeps working with the relay down. Multiplayer entry
 points fail soft: `guardOnline()` refuses without a user or `socket.connected` and raises a
 notice, never a throw.
 
@@ -433,8 +448,8 @@ data: names, labels, ids, flags; one case per online game). `OnlineMatch` passes
 step that moves the player from playing to waiting, and `MATCH_RESTART` / `MATCH_FOUND` /
 `FRIEND_LOBBY` / `RESET` clear it, so the store only ever holds the latest round's review, and only
 from your own submit on. Turn games are the one exception to "playing to waiting": the relay settles
-them without waiting for a submit (Tic-Tac-Toe after `TTT_END_HOLD_MS`, the same 1.8 s the renderer
-holds its final board; Imposter at once), so `matchResult` can unmount TicTacToe / ImposterGame before
+them without waiting for a submit (Tic-Tac-Toe after `TTT_END_HOLD_MS`, the same time the renderer
+holds its final board: 2.5 s for a win, 1.8 s for a draw; Imposter at once), so `matchResult` can unmount TicTacToe / ImposterGame before
 their delayed end call fires. `MATCH_RESULT` then builds the review from the final `mp.turnState` with the
 same pure builders the renderers use (`src/utils/turnReview.ts`: `tttReview`, `imposterReview`). "See answers" (`.om-review`) renders only when `mp.review` is set, on the
 waiting, results and ended screens, and opens the `answerReview` modal, which reads `mp.review` live;
@@ -464,27 +479,12 @@ else in online play belongs to `src/components/MultiPlayer/useInView.ts`.
 
 - **Stage** (`useStageInView`, called once by `OnlineMatch.tsx`): each new screen (`phase` + game id:
   searching, intro, waiting, results, ended, and the first mount after a reload or reconnect)
-  is brought into view. Not `playing`: there Rule 4.9 shows the game with its timer, opponents and way out
-  (`.om-stage--play`); if only those make it too tall, the whole game from its top; if the game itself is
-  taller than the screen, its answer row. A steer to the stage's top would pull that row off the screen again. Already fully visible under the 64px nav: nothing moves. Title and stage fit:
-  the title goes just under the nav. They don't: the stage's top goes 16px under it. From 1200px up it
-  acts only when the stage's top is hidden above the nav.
-- **Notice** (same hook, during a round too, when it comes in): one that is below the screen 600 ms after it appears (once the swaps inside the stage
-  are over) is glided to, only as far as the stage's first line (headline, the game's top row) stays in view;
-  otherwise the page is left alone. An error stays until it is dismissed, so it is brought
-  into view even past that line, once, as it appears; left open, it doesn't pull the next screens down.
+  rests where every game's card rests (Rule 4.9, `restingY`): the page at its very top when the card fits from there, else the
+  card's top 8px under the header. A match whose rounds all fit never moves the page. Not `playing`:
+  `GameFrame` applies the same rule once the board is in. The timer, the opponents and the way out count as part of the card.
 - **Card** (`useCardInView`, called once by `MultiplayerPanel.tsx`; from 1200px up, where it is sticky beside the
-  stage, it acts only when the card's top is hidden under the nav, and shows it from its top): when the lobby or
-  the code entry opens, or the room is expanded again, the whole card is shown with up to 10px of room; a
-  card that doesn't fit gets its top under the nav. When it grows (a seat added) its actions stay in view
-  if they were in view before. When the room is collapsed ("Hide") the page glides up, so the slim card ends
-  just above the bottom of the screen with the game over it, never past the stage's title.
-- **Message in the card** (same hook, `.mp-hint`; below 1200px only: from there up a message never moves the
-  page by itself, the sticky card stays on screen): text that appears there while it is out of view brings the
-  card's end into view, but only when it answers the player: a search that just ended ("No opponent found" or an
-  error, after Play 1v1 had moved the page up to the stage), a blocked press in the card, or anything while the
-  open lobby or the code entry shows. A notice during a solo run, with the room collapsed, or "+N pts" leaves the
-  page alone, as does a message that is already visible.
+  stage, it acts only when the card's top is hidden under the nav, and shows it from its top): when the code entry opens, the whole card is shown with up to 10px of room; a
+  card that doesn't fit gets its top under the nav.
 - **One at a time:** a new steer ends the one that is running, so two never pull against each other.
 - **Measured from layout** (the `offsetTop` chain, plus what an `AutoHeight` box still has to glide), never
   from a rect of a box that is mid-animation, and checked again for about a second while the screen settles.
@@ -501,41 +501,38 @@ else in online play belongs to `src/components/MultiPlayer/useInView.ts`.
 cardRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" }); // Start game ends up below the screen
 
 ✅ src/components/MultiPlayer/OnlineMatch.tsx
-useStageInView(omRef, inMatch ? `${mp.phase}:${mp.game?.id ?? ""}` : null, mp.phase === "playing", notice && notice.text, notice?.kind === "error"); // simplified
+useStageInView(omRef, inMatch ? `${mp.phase}:${mp.game?.id ?? ""}` : null, mp.phase === "playing"); // simplified
 ```
 
-## Rule MP-18: A match's notices sit in the flow under the stage; nothing overlays the game or the result
+## Rule MP-18: Every passing message slides in from the top of the screen, over the page
 
-`NoticeSlot` in `OnlineMatch.tsx` is where a notice shows while a match screen is up, in every phase and of every kind
-(`.om-notice` with `is-info` / `is-warn` / `is-error`). It follows the `AnimatePresence` of the stage, inside
-an `AutoHeight` that holds the gap above the notice too: empty, it has no height; filled, only the card's
-bottom edge glides (UI-23). The screen above it has its own `AutoHeight` (`.om-body`), so a notice rides along when
-one screen replaces another; 0.9 s after that it follows its content without a glide of its own (`is-settled`). A notice that replaces another swaps its text in the same box (UI-21), which glides
-to the new line count. Long texts wrap. The error's X fades in room that is always kept for it. Errors are
-`role="alert"` and stay until their X; the rest are `role="status"` and clear themselves. Two notices show elsewhere. "+N pts" (`.om-points`) sits inside the card's top-right corner,
-above the headline, and takes no taps; below 820px it is only "+N pts". And what takes the player back to the room or the
-idle screen ("The host ended the match.") shows in the Multiplayer card only (`.mp-hint`, once its new view is in).
+`Notifications.tsx` (mounted once in `providers.tsx`) shows every `mp.notice`, blocked-press hints, "+N pts" and the result of an
+action that belongs to no field (`utils/notify.ts`), on every page and in every phase (Stefan, 2026-12-30: "not inside the game UI, as an
+overlay at top everywhere in any case"). It never moves or scrolls the page and takes taps only on its own card. One at a time: the next
+one swaps its text in the same card. Errors are `role="alert"` and stay until their X; the rest are `role="status"` and clear
+themselves (3.2 s; "+N pts" 1.7 s). A friend's challenge has the same place and look, with a message under it. It lies over the header and
+open windows, under SweetAlert's questions. Inline stay: errors at an input, "couldn't load" states, a game's own answer feedback.
 
 The Multiplayer card follows the match in one `SwapText` each. Friend room: "Private match in progress.",
 then "Match finished. The room is still open." (results) or "Match ended.". Its Play 1v1 button: "In a match",
-"Match finished", "Match ended", always blocked; a press says `GAME_IN_PROGRESS`, or `LEAVE_MATCH_FIRST` once
+"Match finished", "Match ended", always blocked (Play with a friend beside it is not: it asks to leave first); a press says `GAME_IN_PROGRESS`, or `LEAVE_MATCH_FIRST` once
 the match is over (`src/constants/messages.ts`).
 
 ```tsx
-❌ real, before: an absolute bar over "You win!" on the results, over "Leave room" during play
-<motion.div className="om-notice om-notice--play">…</motion.div>
+❌ a message inside the match card or the setup
+<p className="om-notice">{mp.notice.text}</p>
 
-✅ src/components/MultiPlayer/OnlineMatch.tsx
-<AutoHeight className="om-body"><div className="om-bodypad"><AnimatePresence mode="wait">{body}</AnimatePresence></div></AutoHeight>
-<NoticeSlot notice={screen ? notice : null} onClose={clearNotice} />
+✅ from anywhere outside the online state
+notify("error", "Could not send the request.");
 ```
 
 ## Rule MP-19: Equal actions look equal (`.om-pill`), and every online control has a 44px tap area on touch
 
-- The after-play screens end in one `.om-pills` row of identical pills, no icon on any: See answers first,
-  then Back to lobby (friend host, results), then the way out (Close room / Leave room / Exit game; the host
-  waiting for others: Change game, Stop match). `om-review`, `om-link` and `om-exit` stay as names of the
-  action, without a look of their own on a pill. "Match ended" keeps its `.om-btn` pair, See answers under it.
+- The after-play screens end in one `.om-pills` row of identical pills, no icon on any: on the results
+  they stand under Play again (MP-22): Change game, Play series, See answers, Back to lobby (friend host), then the way out (Close room / Leave room / Close game).
+  Waiting for others: See answers over the way out (the host: Change game, Stop match). Never all on one row (owner, 2026-12-30). `om-review`, `om-link` and `om-exit` stay as names of the
+  action, without a look of their own on a pill. "Match ended": Find new match, under it See answers and Close game.
+- Every `.om-btn` inside `.om`, the challenge notice and the leave question is a pill as wide as its words, 38px tall.
 - Player names (up to 20 letters, no spaces) go through `PlayerName` and wrap where their words meet, never an ellipsis;
   the cards of a `.om-matchup` share its grid rows, so they stay equally tall with their parts level.
 - While a round is on (intro, playing) the way out is the quiet underlined `.om-exit` link, never a pill.
@@ -552,6 +549,90 @@ the match is over (`src/constants/messages.ts`).
 .om-pill { height: 32px; border: 1px solid var(--line2); border-radius: 999px; … }
 @media (pointer: coarse) { .om-pill::after { inset: -7px -1px; } }
 ```
+
+---
+
+## Rule MP-20: The bot is an ordinary member without a socket, and a series lives on the relay
+
+- Guest9917 (`standin.js`) acts through the same functions as a player's events. No special case in the client: the page never
+  learns that an opponent is the bot, and nothing about it goes to Django. Its numbers live in `SETTINGS` only.
+- Its score and time are drawn before the round, never from how the person is doing in it.
+- Series totals, winner and next game come from the relay (`viewFor`); the client shows them and counts nothing itself.
+- A new online game needs a line in `onlineGames.js` (`test/levels.test.js` fails otherwise) and in `SETTINGS.games`.
+- Every intro is one layout (Stefan, 2026-12-30): the players' cards, then the game with its level above the name, then the bar
+  that runs out until the round starts. A new matchup shows the players alone first; the game and its bar come `PLAYERS_FIRST_MS`
+  (1.3 s) into the 3.2 s (`VS_INTRO_MS`, `INTRO_MS` in `standin.js`), in room kept from the start, and until then the page's title is
+  "Play online" (owner, 2026-12-31). Only a random game and the first game of a series wait like that,
+  and their name rolls in (`GameReel`, `GAME_REEL_MS` 1.4 s; `RANDOM_REEL_MS` in `standin.js`): level, title and bar come when it has
+  landed, so that intro is 4.6 s. The next game under a series' standings rolls in once too, not after a reload; an intro with a level to
+  choose shows it at once, and so does every game known beforehand (home Play 1v1, a game's page, Pick a game, Change game, a
+  planned room, a challenge): it is named from the search on, title included (owner, 2026-12-31).
+- A match card reads name, total points ("740 pts"), You / Opponent (owner, 2026-12-31). A guest's total comes from their own tab
+  (`guestPoints.ts`), sent with `identify` and, with relay feature `guestPoints`, as the event `guestPoints { points }`. The relay
+  keeps a whole number from 0 to 99999 (`cleanPoints`) and only shows it: never for credit, matching or signup. Unknown, the
+  stand-in included, reads "Guest"; never a made-up number.
+- Games 2 and on of a series have no intro: the standings stay up until the round's data is in, then the board (owner, 2026-12-31).
+- Between two games of a series: every player's name and points, and only the very next game. The list of games comes at the end.
+- In a series every score on a result or waiting screen is out of 100, like the standings (`counts` in a standings row,
+  `seriesMax` with the round). The end is titled "Series"; the way out of a running one is "Leave series" (rooms: Stop series).
+- A series on random levels has no level twice while another is left (`randomLevel(rand, used)`, the same on the site).
+- Tests and checks that need a lonely search to stay lonely start the relay with `STANDIN=off`.
+
+---
+
+## Rule MP-21: A challenge is an invitation to an ordinary 1v1, and a page that listens never takes the seat
+
+- `/online` (`OnlineSetup.tsx`) starts every kind of online play: a random game, a picked one or a series, against anyone or a
+  friend. A series search (`findMatch` with `series`) only meets another one as long, else the bot.
+- `challengeFriend` asks a friend who is on the site; accepted, `createMatchRoom` seats both in a "match" room, so points (each
+  player's own score, 60 paid rounds an hour), play again and series work as after any 1v1. Private rooms still pay nothing.
+- Only friends (asked from Django at each challenge), one open challenge per sender, 60 s, 20 per 10 minutes and 4 nobody took
+  to the same friend. Entering any room ends both players' open challenges, so none can appear during a match.
+- Signed-in pages hold a socket everywhere. Outside `seatWanted()` they identify with `watch: true`: they hear challenges
+  (`pagesOf(uid)`) but never replace the active page. Accepting identifies in full first.
+- Closing a match ends it at once (Stefan, 2026-12-30). `leaveMatch` can be lost with a phone's connection, so every `identify`
+  names the match this page last closed (`left`): the relay ends that seat before it would resume it, and the page ignores a
+  `resumeMatch` for it. The next search is always a new match, and the bot takes it with another random game.
+- A challenge to a picked game carries its level.
+- A hidden page that only listens disconnects after a minute. An open challenge is sent again to whoever comes back.
+- Every search, match and room is on `/online` (Stefan, 2026-12-30). A game's page has "Play online", which opens
+  `/online?game=<id>&level=<level>` with that game filled in; Generate code and Enter code go there with the room. The home page's
+  Play 1v1 opens it on Guess the Series Winner, Easy, already searching. Afterwards the choices show what was played (`askPlayed`).
+- A match that has to change page goes there behind one loading screen (`MatchVeil`, driven by `movingTo`):
+  at least 0.9 s, gone when the new page has faded in, and after 8 s whatever happens.
+- A game server without the `challenge` feature gets no listening pages, and says it is being updated when asked.
+
+## Rule MP-22: A room stays open between games, and its plan says what comes next
+
+- `room.next` is the plan (`{ any, series, level }`, cleaned by `cleanPlan`): a random game, a series of 3, 5 or 10, or the
+  room's game on a level (`null`: a random one). The host sets it with `createFriendRoom`, `changeFriendGame` and `restartRoom`;
+  `startRoomNow` draws from it. `lobbySnapshot` sends it, so every seat reads what is next.
+- One step at a time (Stefan, 2026-12-30). `/online` has rooms in a part of their own under the stage (`RoomEntry`): Create room
+  or Join room, and Join room gives way to the code alone. A new room plays a random game. Its host sees only Send link until a
+  friend is in, then what is played with Change, and Start; the choices open on Change and close on Done (`RoomLobby`).
+- After an online game Play again (Random again) is the big button, with the same game, level or series. Directly under it, always
+  in view, stand the other options (`.om-options`) in two rows at every width, desktop too: Change game and Play series, then,
+  quieter, See answers, Back to lobby and the way out. No "More options" button or label (owner, 2026-12-31).
+- A room is `open`: up to 4 seats, fitted to the game (`fitRoom`), no size to choose.
+- Joining works in the lobby and in `results` when no series runs. Whoever comes in then waits in the lobby and meets the
+  others at the next game; mid-game the code still answers "That match has already started.".
+- A series seats 2 to 4 players and counts each player's score; three or more get one table (`viewFor(...).table`).
+- The page offers this only to a game server with the `rooms` feature (`canRoom`): deploy the site first, then the server.
+
+---
+
+## Rule MP-23: The finished board stays 2 s before any score screen (owner, 2026-12-31)
+
+- `BOARD_HOLD_MS` (`src/utils/onlineWire.ts`) counts from the moment a game reports its answers all shown (`BoardHoldContext`), so a
+  reveal a game already waits for is not added on top. The board shows every answer (Wordle: the word) and your points, no input.
+- The score and the time go to the relay at once. What the relay sends meanwhile (result, rematch, opponent left, stop) waits for the
+  end of the hold; a new round, a closed room and leaving win at once. A reload skips the hold.
+- The clock stops in its place with your last answer; no points beside it. After the 2 s comes your score screen while the others
+  play. When the last one finishes there, "Finished" stands `FINISHED_SHOWN_MS` (1.5 s) before the result; if they were done
+  already, the board goes straight to the result (owner, 2026-12-31).
+- A won Tic-Tac-Toe board draws a line through the three (`wonLines` in `tttBoard.ts`, 0.5 s, after the last X or O) and stays
+  2.7 s, so the line stands about 1.5 s. A draw has none. The page does not scroll away from it. "See answers" keeps the line.
+- `SERIES_HOLD_MS` on the relay (11 s) holds the board, the result and the standings: change them together.
 
 ---
 
@@ -668,13 +749,13 @@ grep -rlnE "scrollIntoView|scrollTo\(|scrollBy\(" src/components/MultiPlayer src
 ```
 Expected: `useInView.ts` (online play) and `bringIntoView.ts` (the game itself, Rule 4.9), plus `navHistory.ts` and
 `ScrolllToSection.tsx` (page navigation). In the browser at 390x664, open a friend room: the
-whole card is visible under the nav. Start the match: the page moves at most once, in one direction, and the whole
-game, or its answer row when it is too tall (Fan Favorites at 844x390), is visible to host and guest. Scroll
+whole card is visible under the nav. Start the match: the page rests as Rule 4.9 says (at its top, or the card's top 8px under
+the header; the answer row at the bottom only at 844x390), for host and guest. Scroll
 while the page is gliding: it stops and stays where you put it.
 
-**15. No overlay notices, one pill style (MP-18, MP-19).**
+**15. No notices inside the match, one pill style (MP-18, MP-19).**
 ```bash
-grep -n "om-notice--play\|placement" src/components/MultiPlayer/OnlineMatch.tsx src/styles/Multiplayer.css
+grep -rnE "om-notice|om-points|[^i]mp-hint" src
 ```
-Expected: no output. In the browser, decline a rematch: the notice appears under the actions, and the headline
+Expected: no output. In the browser, decline a rematch: the notice comes from the top of the screen, and the headline
 and buttons do not move. On the results every `.om-pills > button` has the same height, font size and colour.

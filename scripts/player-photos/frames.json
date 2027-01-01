@@ -1,5 +1,5 @@
 {
- "_about": "Rendered photo frame per game x ui-check viewport (css px), measured in the real app on 2026-10-17, who-are-ya on 2026-12-25 (the -review frames derived from the same CSS). nba = the game's CSS fit for cdn.nba.com headshots; commons = the PlayerPhoto frame kind (utils/playerPhotos placePhoto). Re-measure when a game's photo CSS changes. who-are-ya-review reuses the career-path frame (.cp-reveal-photo) and contexto-review the contexto frame (.cx-reveal-photo): the answer reviews draw the same boxes.",
+ "_about": "Rendered photo frame per game x ui-check viewport (css px), measured in the real app on 2026-10-17, who-are-ya on 2026-12-25, career-path on 2026-12-31 (the -review frames derived from the same CSS). nba = the game's CSS fit for cdn.nba.com headshots; commons = the PlayerPhoto frame kind (utils/playerPhotos placePhoto). Re-measure when a game's photo CSS changes. who-are-ya-review reuses the career-path frame (.cp-reveal-photo) and contexto-review the contexto frame (.cx-reveal-photo): the answer reviews draw the same boxes.",
  "viewports": {
   "phone-360": {
    "w": 360,
@@ -147,8 +147,8 @@
   },
   "career-path": {
    "phone-360": {
-    "w": 94.0,
-    "h": 68.14,
+    "w": 184.45,
+    "h": 134.78,
     "shape": "rect",
     "dpr": 2,
     "size": "lg",
@@ -162,8 +162,8 @@
     "commons": "card"
    },
    "phone-390": {
-    "w": 94.0,
-    "h": 68.14,
+    "w": 186.84,
+    "h": 136.53,
     "shape": "rect",
     "dpr": 2,
     "size": "lg",
@@ -177,8 +177,8 @@
     "commons": "card"
    },
    "phone-414": {
-    "w": 97.36,
-    "h": 70.59,
+    "w": 188.06,
+    "h": 137.42,
     "shape": "rect",
     "dpr": 2,
     "size": "lg",
@@ -192,8 +192,8 @@
     "commons": "card"
    },
    "tablet-768": {
-    "w": 126.0,
-    "h": 91.53,
+    "w": 258.2,
+    "h": 188.67,
     "shape": "rect",
     "dpr": 2,
     "size": "lg",
@@ -207,8 +207,8 @@
     "commons": "card"
    },
    "tablet-1280": {
-    "w": 126.0,
-    "h": 91.53,
+    "w": 228.55,
+    "h": 167,
     "shape": "rect",
     "dpr": 2,
     "size": "lg",
@@ -222,8 +222,8 @@
     "commons": "card"
    },
    "desktop-1366": {
-    "w": 126.0,
-    "h": 91.53,
+    "w": 273.42,
+    "h": 199.8,
     "shape": "rect",
     "dpr": 1,
     "size": "lg",
@@ -237,8 +237,8 @@
     "commons": "card"
    },
    "desktop-1920": {
-    "w": 126.0,
-    "h": 91.53,
+    "w": 171.73,
+    "h": 125.48,
     "shape": "rect",
     "dpr": 1,
     "size": "lg",

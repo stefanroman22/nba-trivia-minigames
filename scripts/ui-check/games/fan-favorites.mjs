@@ -12,7 +12,7 @@
 // count, aliases }] }. The survey is identified by its prompt (the GameFrame title) and slot count; the next hit is
 // the first unrevealed answer, typed as its canonical text (or an alias when another answer claims the canonical
 // text under answerMatch.ts). Fallback: fiber — FanFavorites props `gameInfo`. Wrong guess: a candidate that
-// matchAnswer finds on NO slot of this board (that check IS the guarantee), never repeated. Candidates, in order:
+// matchAnswer finds on NO slot of this board and not among the right answers left off it (`also`: they cost no heart; that check IS the guarantee), never repeated. Candidates, in order:
 // answers and aliases of the other captured surveys (same category first; prod captures only the chunk the page
 // loaded, often just this survey), the page's player list (`all-players`), then a fixed list of famous names, teams
 // and seasons (WRONG_FALLBACK).
@@ -53,10 +53,10 @@ export default {
     selector: '.feedback-slot > *',
     // A hit names how many fans gave the answer; it pays no fixed amount of its own (the board's 200 are shared out).
     copy: (t, r, colors) => {
-      const [text, color] = t.correct ? [/^\+\d+ fans? said it!$/, colors.good] : [/^Not on the board$/, colors.bad];
+      const [text, color] = t.correct ? [/^\+\d+ fans? said it!$/, null] : [/^Not on the board$/, colors.bad];
       const problems = [];
       if (!text.test(r.text)) problems.push(`"${r.text}" does not match ${text}`);
-      if (r.color !== color) problems.push(`${r.color} instead of ${color}`);
+      if (color && r.color !== color) problems.push(`${r.color} instead of ${color}`);
       return problems;
     },
   },
@@ -106,7 +106,7 @@ export default {
       const others = rows.filter((r) => r.category !== st.survey.category && r.qid !== st.survey.qid);
       const players = (await ctx.pool('all-players')).filter((x) => typeof x === 'string');
       const candidates = [...same, ...others].flatMap((r) => r.answers.flatMap((a) => [a.answer, ...(a.aliases || [])])).concat(players.slice(0, 200), WRONG_FALLBACK, syntheticNames()); // the synthetic tail cannot run out (free text is submittable)
-      text = candidates.find((c) => normAnswer(c) && matchIdx(c, answers) < 0 && !st.tried.has(normAnswer(c)));
+      text = candidates.find((c) => normAnswer(c) && matchIdx(c, answers) < 0 && matchIdx(c, st.survey.also || []) < 0 && !st.tried.has(normAnswer(c)));
       if (text == null) throw new Error('fan-favorites: no guaranteed-wrong answer available');
       st.tried.add(normAnswer(text));
     }

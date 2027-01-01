@@ -34,9 +34,17 @@ test('[ST-WALK] a walk down the page finds what a sticky part covers, text throu
   expect(await page.evaluate(() => window.scrollY), 'back where it was').toBe(0);
   expect(rulesOf(await audit.layout({ rules: ['section-edge'] }))).toEqual(['section-edge']);
   // A small floating button that comes to lie on text somewhere down the page (owner: "no overlay"); in an empty margin it is fine.
-  const float = async (style) => { await page.evaluate((style) => { document.querySelector('#fab')?.remove(); const b = document.createElement('button'); b.id = 'fab'; b.textContent = '?'; b.style.cssText = `position:fixed;width:52px;height:52px;z-index:20;background:#f60;${style}`; document.body.append(b); }, style); return (await audit.scrollCover()).filter((v) => v.selector.includes('#fab')); };
+  const float = async (style, cls = '') => { await page.evaluate(([style, cls]) => { document.querySelector('#fab')?.remove(); const b = document.createElement('button'); b.id = 'fab'; b.className = cls; b.textContent = '?'; b.style.cssText = `position:fixed;width:52px;height:52px;z-index:20;background:#f60;${style}`; document.body.append(b); }, [style, cls]); return (await audit.scrollCover()).filter((v) => v.selector.includes('#fab')); };
   expect(rulesOf(await float('left:30px;bottom:18px'))).toContain('sticky-cover');
   expect(await float('right:0;bottom:18px;width:12px')).toEqual([]);
+  // The one floating button the owner asked for (UI-26) may pass over text on the way, never at the end of the page.
+  const end = (text) => page.evaluate((text) => { document.querySelector('#end')?.remove(); const p = document.createElement('p'); p.id = 'end'; p.textContent = text; p.style.cssText = 'position:relative;margin:0;padding:0 30px;font-size:16px;line-height:26px;min-height:130px'; document.body.append(p); }, text);
+  await end('The last words of this page, on many lines. '.repeat(60));
+  expect(rulesOf(await float('left:30px;bottom:18px', 'po')), 'what it covers at the end stays covered').toContain('sticky-cover');
+  await end('');
+  expect(await float('left:30px;bottom:18px', 'po')).toEqual([]);
+  expect(rulesOf(await float('left:30px;bottom:18px')), 'any other button there is still found').toContain('sticky-cover');
+  await page.evaluate(() => document.querySelector('#end').remove());
   await page.evaluate(() => document.querySelector('#fab').remove());
   // The bar's background may sit on its ::before: a see-through one is still found, a blurred one is fine, half a bar is not.
   const layer = async (css) => { await page.evaluate((css) => { document.querySelector('#layer')?.remove(); const s = document.createElement('style'); s.id = 'layer'; s.textContent = `BAR{background:none!important} BAR::before{content:"";position:absolute;inset:0;z-index:-1;${css}}`.replaceAll('BAR', '[data-bar]'); document.head.append(s); }, css); return rulesOf(await audit.scrollCover()).filter((r) => r === 'see-through-bar'); };

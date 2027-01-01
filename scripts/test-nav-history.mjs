@@ -272,3 +272,29 @@ test("a page load that starts right after a window closed is not cancelled by ou
   assert.equal(t.win.backs, 0);
   t.done();
 });
+
+test("a guarded page: Back stays and asks; Stay keeps the guard, Leave goes back for real, and its end leaves no extra step", () => {
+  const t = setup();
+  t.go("/online");
+  const asked = [];
+  let off = t.nav.guardPage("/online", (leave) => { asked.push(leave); });
+  t.run(20);
+  t.win.nextSaw = 0;
+  t.back(); t.run(20);
+  assert.deepEqual([asked.length, t.win.location.pathname, t.win.nextSaw, t.at()], [1, "/online", 0, 2]);
+  t.back(); t.run(20); // stayed: the next Back asks again
+  assert.deepEqual([asked.length, t.win.location.pathname], [2, "/online"]);
+  off();
+  asked[1]();
+  t.run(100);
+  assert.equal(t.win.location.pathname, "/");
+
+  t.go("/online");
+  off = t.nav.guardPage("/online", () => assert.fail("asked after its end"));
+  t.run(20);
+  off();
+  t.run(100);
+  t.back();
+  assert.equal(t.win.location.pathname, "/");
+  t.done();
+});

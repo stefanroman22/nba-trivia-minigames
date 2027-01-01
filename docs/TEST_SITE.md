@@ -40,10 +40,18 @@ Why not a copy of the live data: it is personal data. `seed_test_site` makes up 
 
 5. Vercel project `relay-test`: root directory `multiplayer_server`, builds `dev` only (`git.deploymentEnabled` in its
    `vercel.json`), Vercel Authentication off. Preview:
-   `API_BASE_URL=https://api-dev.swishquest.com`, `CORS_ORIGINS=https://dev.swishquest.com,http://localhost:5173`.
+   `API_BASE_URL=https://api-dev.swishquest.com`, `CORS_ORIGINS=https://dev.swishquest.com,http://localhost:5173`,
+   `DATA_PUBLIC_BASE=https://nba-minigames-data.vercel.app` (without it Career Path, Wordle and the other question games can't load online; check: `/health/games` on the test game server).
    `multiplayer_server/api/index.js` hands Vercel the server; on Railway nothing changes.
 6. Project `nba-minigames`, Preview, branch `dev`:
    `VITE_SOCKET_URL=https://relay-test-git-dev-stefanromanpers-5412s-projects.vercel.app`.
+7. Google sign-in: the live OAuth client, which lists `https://dev.swishquest.com` as a JavaScript origin, with a secret of
+   its own (owner, 2026-12-29): `CLIENT_ID` and `CLIENT_SECRET` in `backend-test`, Preview, branch `dev`. So the client keeps
+   two secrets on purpose, and Google warns about that: never delete the older one, the live site uses it.
+   `VITE_GOOGLE_CLIENT_ID` stays unset; it is there for a site that gets a client of its own.
+8. Admin: `TEST_ADMIN_EMAIL` in `backend-test` (Preview, branch `dev`; never written in this public repository). Every
+   deploy makes that address the only admin of the test site, without a password: it signs in with Google. Take the
+   setting out and redeploy, and nobody is admin. The live site ignores it.
 
 The test players are also the ones the automatic checks use: `docs/testers/README.md`, "The test-site checks".
 
@@ -55,6 +63,11 @@ delete the projects `backend-test` and `relay-test`, remove `VITE_SOCKET_URL` (s
 
 ## Not on the test site
 - Online play works, with limits: rooms live in the memory of one function instance (players who land on different ones do
-  not meet), Vercel ends a connection after 5 minutes (the app reconnects), and a random 1v1 pays no points because the
+  not meet), and a new deployment ends every running match. Vercel ends a connection after 5 minutes and throws the
+  rooms away with it, so the server closes each one itself after 4.5 (`CONNECTION_MAX_MS`): the app reconnects within 2 s
+  and the match goes on. A random 1v1 pays no points because the
   game server shares no secret with the test backend. Good for tests, not for real traffic.
-- Profile photo upload (answers 503: no photo check there) and Google log in, until both get their own settings.
+- Profile photo upload (answers 503: no photo check there), until it gets its own settings.
+- Live numbers: the admin panel shows the made-up players and what is done here. Its Social tab has no Buffer key and no
+  video storage on purpose: a key would post to the real accounts, and a storage key opens a whole Supabase project.
+  Texts, times and the calendar work.

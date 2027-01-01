@@ -259,7 +259,7 @@
    own .gf rule above decides, so fill games keep the cap. */
 .stage-inner:has(.om-stage:not(.om-stage--play)) { min-height: 0; max-height: none; }
 /* The idle screen of a game with a level switch is taller than a short phone's cap: the card grows (Rule 1.2). */
-.stage-inner:has(.idle) { max-height: none; }
+.stage-inner:has(.idle), .stage-inner:has(.on-setup) { min-height: 0; max-height: none; }
 @media (max-width: 819px) {
   /* mobile adds the horizontal game-chip strip above the stage */
   .stage-inner { --stage-max: calc(100dvh - 216px); --stage-pad: clamp(14px, 2.6vw, 30px); }
@@ -310,24 +310,16 @@
 .scorepanel-num { position: relative; display: inline-block; }
 .scorepanel-num::before { content: attr(data-final); visibility: hidden; }
 .scorepanel-num-live { position: absolute; inset: 0; text-align: right; }
-.scorepanel-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 100%; }
-@media (pointer: coarse) { .scorepanel-actions > .btn { height: 44px; } }
-/* Share result · Play again · Close game (owner, 2026-12-25): two equal side columns keep Play again on the centre line
-   however wide its neighbours are. Two buttons (the daily games) stay a centred pair. */
-.scorepanel-actions:has(> :nth-child(3)) { display: grid; grid-template-columns: 1fr auto 1fr; width: 100%; }
-@media (min-width: 460px) {
-  .scorepanel-actions > :first-child { justify-self: end; }
-  .scorepanel-actions > :nth-child(3) { justify-self: start; }
-}
-/* On a phone the buttons fill the card's width in one line (258px at 320, there with 12px type); a label is never cut. */
-@media (max-width: 459px) {
-  .scorepanel-actions { gap: 6px; width: 100%; }
-  .scorepanel-actions:has(> :nth-child(3)) { grid-template-columns: repeat(3, 1fr); }
-  .scorepanel-actions > .btn { flex: 1 1 auto; padding-inline: 3px; }
-}
-@media (max-width: 345px) {
-  .scorepanel-actions > .btn { font-size: 12px; }
-}
+/* A friend's shared round: both scores in two equal halves, so the gap between them is the centre line (Rule 4.7). */
+.scorepanel-verdict { font-size: 15px; line-height: 20px; font-weight: 600; color: var(--text); text-align: center; }
+.scorepanel-duel { display: grid; grid-template-columns: 1fr 1fr; width: 100%; max-width: 320px; }
+.scorepanel-duel > div { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.scorepanel-duel > div + div { border-left: 1px solid var(--line2); }
+.scorepanel-duel > div + div .scorepanel-pts { color: var(--text); }
+.scorepanel-note { font-size: 13px; line-height: 18px; color: var(--muted); text-align: center; }
+/* The end of a run: the buttons of a 1v1's results (.om-actions, .om-pills in Multiplayer.css). */
+.scorepanel-actions { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+.scorepanel-actions > .scorepanel-note { margin-top: -4px; }
 .endseq-score { width: 100%; display: flex; flex-direction: column; align-items: center; }
 /* "4 days in a row" (DailyStreakLine.tsx): one fixed-height line, also while it waits for its count.
    In the panel it sits 4px under the score (8 of the 12px gap taken back), which keeps Contexto's end
@@ -344,6 +336,7 @@
 .rankup-badge { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 7px; vertical-align: top; border-radius: 50%; color: #101010; }
 /* The longest rank ("a Hall of Famer") stays on one line in the 258px a 320px phone leaves. */
 @media (max-width: 345px) { .rankup { font-size: 13px; } }
+@media (max-height: 480px) { .rankup { padding-top: 2px; line-height: 18px; } .rankup-badge { width: 18px; height: 18px; } }
 
 /* ---------- GameFrame: the shared game layout (GameFrame.tsx) ----------
    ONE rhythm for every game. Games must not set gap/margin/padding on their own
@@ -369,6 +362,7 @@
 }
 
 .gf-status {
+  position: relative;   /* the +20 (.gf-gain-row) lies over its middle */
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -383,6 +377,11 @@
 .gf-status--three > .gf-status-left { grid-column: 1; justify-self: start; }
 .gf-status--three > .gf-status-center { grid-column: 2; }
 .gf-status--three > .gf-status-right { grid-column: 3; justify-self: end; }
+/* The +20 of a right answer (GameFrame.Score): over everything in the middle of the row; what stands there steps aside. */
+.gf-gain-row { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.gf-gain { padding: 5px 14px; border-radius: 999px; background: var(--brand); color: #201005; font-size: 16px; font-weight: 700; line-height: 1.1; }
+.gf-status-center { transition: opacity 0.15s ease; }
+.gf-status:has(.gf-gain) > .gf-status-center { opacity: 0; }
 .gf-lives { display: inline-flex; align-items: center; gap: 5px; }
 .gf-life { flex: none; fill: var(--bad); stroke: var(--bad); stroke-width: 2; transition: fill 0.3s ease, stroke 0.3s ease, opacity 0.3s ease; }
 .gf-life.is-lost { fill: transparent; stroke: var(--line2); opacity: 0.55; }
@@ -420,6 +419,20 @@
    drift out of alignment with each other. */
 .gf-action { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .gf-action:empty { display: none; }
+/* The phone's keyboard is up (answerKeyboard.ts sets these): the answer row sticks just above it, with the message line
+   between them, and the page stays where it is. What stands under the row goes behind the keyboard. */
+:root[data-kb] { --kb-line: 29px; }
+:root[data-kb] .gf-action:has(.gf-inputrow) {
+  position: sticky; z-index: 20;
+  bottom: calc(var(--kb) + var(--kb-line) - var(--kb-under, 0px));
+  background: var(--surface); box-shadow: 0 0 0 8px var(--surface);  /* over a board wider than the row, and clear of the field's focus ring */
+}
+/* Sideways there is less than two rows of list between the nav (40) and the field: the list lies over the nav. */
+:root[data-kb] .gf-action:has([aria-expanded="true"]) { z-index: 41; }
+:root[data-kb] .feedback-rail { z-index: 42; }
+:root[data-kb] .feedback-rail > * { position: sticky; bottom: calc(var(--kb) + 1px); width: auto; margin-inline: -8px; box-shadow: 0 1px var(--surface); background: linear-gradient(transparent 5px, var(--surface) 5px); pointer-events: auto !important; }
+/* The keyboard lies over the page: what is behind it can still be scrolled to by hand. */
+:root[data-kb="over"] body { padding-bottom: var(--kb); }
 
 /* The one submission row (Rule 4.8). 3-column grid: the field is centred on the frame and the
    submit button hangs in the right column; the empty left column mirrors it (--gf-side = the
@@ -460,6 +473,8 @@
     -webkit-mask: var(--gf-icon-go) center / contain no-repeat;
     mask: var(--gf-icon-go) center / contain no-repeat;
   }
+  /* Its glow stays out of the message's line below (Rule 6.1). */
+  .gf-inputrow-actions .btn-primary { box-shadow: 0 5px 8px -7px var(--brand); }
 }
 :root { --gf-icon-go: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 
@@ -481,6 +496,8 @@
   transition: opacity 0.3s ease;
 }
 .ac-input.is-locked { opacity: 0.6; cursor: default; }
+.ac-input:disabled { -webkit-text-fill-color: currentColor; opacity: 0.6; cursor: not-allowed; }
+.ac-input.is-right { opacity: 1; border-color: var(--good); color: var(--good); }
 .ac-pop { position: absolute; left: 0; width: 100%; z-index: 30; }
 .ac-pop.is-down { top: 100%; padding-top: 6px; }
 .ac-pop.is-up { bottom: 100%; padding-bottom: 6px; }
@@ -519,9 +536,9 @@
 @media (pointer: coarse) { .ac-option { min-height: 44px; } }
 
 /* ---------- Feedback line (SubmitGuessPopUp.tsx) ----------
-   Lives in the gap above the leave link (.feedback-slot, MiniGame.css), or online in the gap under the game. 14px;
-   a message longer than the line steps down (0.53em is Chakra Petch's average bold advance), to 11px at the least,
-   and only then takes a second line: 2 x 12px still fits the 28px gap. */
+   Lives in the gap above the leave link (.feedback-slot, MiniGame.css), or online in the gap under the game: 28px, which
+   is the field's focus ring (2px outline + 2px offset), 4px of air, one 16px line and 4px of air (Rule 6.1). 14px;
+   a message longer than the line steps down (0.53em is Chakra Petch's average bold advance), to 11px at the least. */
 .gf-feedback {
   display: block;
   max-width: 100%;
@@ -531,12 +548,22 @@
   text-align: center;
   text-wrap: balance;
 }
+/* A right answer: for screen readers only, the board and the score show it (Rule 6.0). */
+.gf-feedback-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* The rail runs from the game's top to the line's own place at its end. With the keyboard up the line sticks inside it, above
+   that; else the page brings the line on screen (bringMessageIntoView), so it never lies on anything. */
+.feedback-rail {
+  position: absolute; inset: 0 0 18px; z-index: 5; pointer-events: none;
+  display: flex; flex-direction: column; justify-content: flex-end;
+}
+.feedback-rail--inline { bottom: -8px; }
+.feedback-rail > * { flex: none; width: 100%; }
+/* In the flow the line adds no height; sideways, where the gaps are small, what its 28px still lack. */
+.feedback-room { width: 100%; height: 0; }
+@media (max-height: 480px) { .feedback-room { height: 12px; } }
 .feedback-inline {
-  position: absolute;
-  top: calc(-1 * var(--gf-gap, 20px));
-  left: 0;
-  right: 0;
-  height: calc(var(--gf-gap, 20px) + 8px);
+  height: 28px;
+  padding-top: 5px;     /* the focus ring of the field above */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -544,7 +571,21 @@
 }
 
 /* ---------- RoundRecap (RoundRecap.tsx): the final board of a rounds game ---------- */
-.recap { width: 100%; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.recap { width: 100%; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+[data-autosize="height"]:has([data-gliding]) { height: auto !important; }
+.recap-box { width: 100%; display: flex; flex-direction: column; }
+/* The rounds behind "View all": the box grows, and clips only what has not come out yet. */
+.recap-rest { overflow: hidden; }
+.recap-rest > .recap { padding-top: 4px; }
+.recap-more {
+  align-self: center; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 14px;
+  background: none; border: 0; color: var(--brand); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.recap-more .chev { transform: rotate(90deg); transition: transform 0.3s var(--ease-out); }
+.recap-more.is-open .chev { transform: rotate(-90deg); }
+@media (hover: hover) { .recap-more:hover { text-decoration: underline; text-underline-offset: 4px; } }
+.recap-more:active { color: var(--brand2); }
+@media (prefers-reduced-motion: reduce) { .recap-more .chev { transition: none; } }
 .recap-row {
   --recap-tone: var(--muted);
   --recap-soft: var(--surface3);
@@ -553,7 +594,7 @@
   column-gap: 12px;
   align-items: center;
   min-height: 44px;
-  padding: 7px 12px 7px 10px;
+  padding: 5px 12px 5px 10px; /* low rows: the result pushes what stands under it (tablet) as little as it can (CLS ≤ 0.1) */
   background: var(--surface2);
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -574,6 +615,7 @@
 .recap-answer { font-size: 15px; font-weight: 700; line-height: 1.25; color: var(--recap-tone); text-wrap: pretty; transition: color 0.3s ease; }
 .recap-note { font-size: 12px; line-height: 1.35; color: var(--muted); }
 .recap-points { font-size: 14px; font-weight: 700; color: var(--recap-tone); white-space: nowrap; transition: color 0.3s ease; }
+.recap-row.is-right .recap-points { color: var(--brand); } /* points are orange everywhere (Rule 6.0) */
 .recap-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---------- Progress bar ---------- */

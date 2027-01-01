@@ -75,14 +75,15 @@ export async function openDrawer(page) {
 
 /**
  * Open the login modal the way a guest on this viewport would, from a trigger that stays mounted:
- * the nav's Log in button on desktop, the guest panel's CTA on the landing page otherwise.
+ * the nav's Log in button on desktop, the bar's Sign up otherwise, then the window's Log in tab.
  * Returns the trigger locator (focus should come back to it).
  */
 export async function openLogin(page, vp) {
-  const trigger = drawerMode(vp) ? L(page, 'guest.guestPanelCta') : L(page, 'common.navLogin');
+  const trigger = drawerMode(vp) ? L(page, 'common.navSignup') : L(page, 'common.navLogin');
   await trigger.scrollIntoViewIfNeeded();
   await trigger.click();
   await expect(L(page, 'guest.modalPanel')).toBeVisible();
+  if (drawerMode(vp)) await page.locator('.auth-tabs').getByText('Log in', { exact: true }).click();
   return trigger;
 }
 

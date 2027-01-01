@@ -126,6 +126,10 @@ this: they still need the owner's promote.
 `game-points` skill. The texts are computed from it, `npm run points:sync` rewrites the other copies (a hook runs it after every
 edit there), and `npm run check:game-points` (part of lint, so CI too) fails when one place still disagrees.
 
+**Exception — updates of the checks (owner, 2026-12-30).** The `checks-sync` skill merges its own pull request into `dev` without asking:
+only checks, their catalogue and `scripts/check-coverage/map.json`, and only when `scripts/check-coverage/guard.mjs`, a second
+reader and CI agree. Never the app, never `main`.
+
 **Exception — checker findings (owner, 2026-10-15).** Checker findings (ui-check, later
 logic-check) are the standing exception: `ui-fix` and pipeline cards with `Target = main` ship to
 `main` via the hotfix flow (branch from main, into main — `ui-fix` by a merged PR, the pipeline by
@@ -145,11 +149,14 @@ common way a new or edited game ends up inconsistent with the rest of the app.
 |---|---|
 | `docs/GAME_DESIGN_CONSTRAINTS.md` | building or reviewing any game's UI (see above — mandatory) |
 | `docs/constraints/UI_SHELL_CONSTRAINTS.md` | changing anything players see outside a game: pages, header, footer, windows, notices, forms, wording (UI-38 to UI-46: what may be on a screen at all) |
+| `docs/STYLE_GUIDE.md` | choosing a colour, font, size, spacing or corner, in the app or in a marketing image |
+| `docs/marketing/brand/VIDEO_STYLE.md` | making any Swish Quest video: the shared video guide, the brand on top, and the steps (the owner approves a still of every frame before it is animated) |
 | `docs/ARCHITECTURE.md` | changing how the frontend/backend/multiplayer/DB talk to each other |
 | `docs/DATA_PIPELINE.md` | touching `trivia/data_pipeline/`, adding a data source, or changing how pools are built |
 | `docs/DEPLOYMENT.md` | changing env vars, hosting config, or anything that affects production |
 | `docs/CREDENTIALS.md` | creating/rotating any token — expiry dates, blast radius, rotation steps (update it in the same commit) |
 | `src/utils/gameContext.ts` | asking what a game is: who can play, points, question source, whether it has or suits levels (`npm run -s difficulty -- context`); a new game needs an entry |
+| `docs/product/online-standin.md` | touching the online bot (Guest9917), random 1v1 or a series of games |
 | `docs/games/MASTER_PLAN.md` | adding a new game or checking what's already shipped/planned |
 | `.claude/README.md` | changing the coding-agent model/effort profile |
 | `docs/team/PIPELINE.md` | operating or debugging the autonomous team pipeline (§12 board, inbox and reports, §14 models, §17 owner gate and auto-promotion) |
@@ -159,6 +166,8 @@ common way a new or edited game ends up inconsistent with the rest of the app.
 | `docs/ui-check/README.md` | running UI audits or fixing UI-check findings |
 | `docs/logic-check/README.md` | running Logic Check (API, socket, page status), fixing its findings, or the nightly `nba-checks` run and its block/catch-up channel |
 | `docs/marketing/README.md` | the marketing team: the weekly run, its tickets, the owner decisions (D1–D9), ads readiness |
+| `docs/product/player-research.md` | deciding what a feature should do or whether to build it: checked research on player behaviour and past answers (the `feature-advisor` agent answers new questions) |
+| `docs/testers/CHECK_COVERAGE.md` | adding or removing a page, game, API address, game server event or feature: how the release checks stay in step (`map.json`, the `checks-sync` skill) |
 | `docs/testers/README.md` | the daily smoke (`npm run smoke`), when each scheduled check runs, or why a scheduled run was skipped |
 | `docs/CACHING_SCALING_PLAN.md` | deciding whether friends/leaderboard data needs Redis caching, or touching `users/leaderboard.py`/`users/friends.py`'s query shape |
 

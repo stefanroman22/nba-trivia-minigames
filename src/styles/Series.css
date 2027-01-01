@@ -1,0 +1,73 @@
+/* ===== A series of online games: standings (SeriesBoard) and the request form (MatchOptionsModal) ===== */
+.sb { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 12px; }
+
+.sb-total {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  min-width: 0; padding: 10px 8px;
+  border: 1px solid var(--line2); border-radius: 12px; background: var(--surface2);
+  transition: border-color 0.3s ease;
+}
+.sb-total.is-lead { border-color: var(--brand); }
+.sb-who { max-width: 100%; font-size: 12.5px; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+.sb-pts { font-size: 30px; line-height: 1.1; color: var(--text); }
+.sb-total.is-lead .sb-pts { color: var(--brand); }
+.sb-wins { font-size: 12px; color: var(--muted); }
+.sb.is-solo { max-width: 340px; }
+.sb.is-solo .sb-res { min-width: 28px; color: var(--text); }
+
+.sb-games { list-style: none; margin: 0; padding: 0; text-align: left; }
+.sb-game { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 13px; color: var(--text); }
+.sb-game + .sb-game { border-top: 1px solid var(--line2); }
+.sb-game.is-later { color: var(--muted); }
+.sb-n { flex: none; width: 18px; color: var(--muted); font-size: 12px; }
+.sb-name { flex: 1; min-width: 0; line-height: 1.2; overflow-wrap: anywhere; }
+.sb-res { flex: none; min-width: 66px; text-align: right; color: var(--muted); }
+.sb-res b { font-weight: 600; }
+.sb-res b.is-win { color: var(--brand); }
+
+.sb-level {
+  flex: none; padding: 1px 7px;
+  border: 1px solid var(--line2); border-radius: 999px;
+  font-size: 11px; font-weight: 600; color: var(--muted);
+}
+
+.sb-next { display: grid; justify-items: center; gap: 2px; }
+.sb-next-lbl { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+.sb-next .sb-level { margin: 2px 0; }
+.sb-next-name { font-size: 18px; color: var(--text); }
+.sb-bar { width: 160px; height: 3px; margin-top: 6px; border-radius: 2px; background: var(--line2); overflow: hidden; }
+.sb-bar i { display: block; height: 100%; background: var(--brand); transform-origin: left; animation: sbRunOut linear forwards; }
+@keyframes sbRunOut { to { transform: scaleX(0); } }
+
+/* The level of the round about to start, on the VS screen */
+.om-level { display: flex; width: 100%; flex-direction: column; align-items: center; gap: 6px; }
+.om-level .idle-diff { width: 100%; max-width: 340px; }
+.om-level .idle-diff-item { min-width: 0; padding-inline: 4px; }
+
+/* The request form of a series */
+.mo { display: flex; flex-direction: column; gap: 16px; }
+.mo-field { display: flex; flex-direction: column; gap: 8px; }
+.mo-lbl { font-size: 13px; font-weight: 700; color: var(--text); }
+.mo-note { font-size: 13px; line-height: 1.5; color: var(--muted); }
+.mo .idle-diff { width: 100%; max-width: none; }
+.mo .idle-diff-item { min-width: 0; padding-inline: 4px; }
+
+/* The standings of an online series: one row a player, best first. */
+.sb-table { list-style: none; margin: 0; padding: 0; text-align: left; }
+.sb-row { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 10px; font-size: 13.5px; font-weight: 700; color: var(--text); transition: border-color 0.3s ease; }
+.sb-row + .sb-row { margin-top: 6px; }
+.sb-row .sb-pts { min-width: 52px; font-size: 20px; text-align: right; }
+.sb-row .sb-name { display: flex; align-items: center; gap: 7px; }
+.sb-row.is-lead { border-color: var(--brand); }
+.sb-row.is-lead .sb-pts { color: var(--brand); }
+.sb-res b { overflow-wrap: anywhere; }
+
+/* A phone held sideways: two columns, the points on the left, the games or the next one on the right. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .sb { max-width: 640px; display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 1fr); align-items: start; gap: 8px 16px; }
+  .sb:has(> .sb-next) { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; }
+  .sb-total { padding: 6px; }
+  .sb-total .sb-pts { font-size: 22px; }
+  .sb-row { min-height: 34px; }
+  .sb-game { min-height: 22px; font-size: 12px; }
+}

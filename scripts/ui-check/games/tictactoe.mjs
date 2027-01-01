@@ -21,10 +21,10 @@ import { TTT_CELLS, TTT_POINTS, tttScore } from '../../../src/utils/gameScoring.
 import { answerFrom, capNames, fiberRound, lookupIds, noTruth, shellIsOver, syntheticNames, typeAndConfirm } from './helpers.mjs';
 
 const CELL_POINTS = TTT_POINTS.medium;
-/** What each kind of turn shows (src/constants/messages.ts FEEDBACK) and its colour token. */
+/** What each kind of turn shows (src/constants/messages.ts FEEDBACK) and its colour token (a right answer's is not drawn: null). */
 const COPY = {
-  right: [`Correct! +${CELL_POINTS}`, 'good'],
-  last: [`Correct! +${tttScore(TTT_CELLS, CELL_POINTS) - tttScore(TTT_CELLS - 1, CELL_POINTS)}`, 'good'],
+  right: [`Correct! +${CELL_POINTS}`, null],
+  last: [`Correct! +${tttScore(TTT_CELLS, CELL_POINTS) - tttScore(TTT_CELLS - 1, CELL_POINTS)}`, null],
   fit: ['Not a fit here', 'bad'],
   index: ['Player not found', 'muted'],
   used: ['Already found', 'muted'],
@@ -102,12 +102,12 @@ export default {
       if (!want) return [`unknown turn kind ${k}`];
       const problems = [];
       if (r.text !== want[0]) problems.push(`"${r.text}" instead of "${want[0]}"`);
-      if (r.color !== colors[want[1]]) problems.push(`${r.color} instead of ${colors[want[1]]}`);
+      if (want[1] && r.color !== colors[want[1]]) problems.push(`${r.color} instead of ${colors[want[1]]}`);
       return problems;
     },
   },
   scenarios: {
-    perfect: true, // nine valid players, one per cell, "Board cleared!" on the score line
+    perfect: true, // nine valid players, one per cell
     wrong: 'a wrong name costs nothing and nothing else can lose: the game ends only on a full board or the clock, so misses are driven inside `timeout` (a miss of each kind) and `partial`',
     partial: true, // two misses ("Not a fit here", "Player not found"), then the whole board
     timeout: true, // two cells solved, one miss of each kind, then the clock runs out (page.clock) with two cells

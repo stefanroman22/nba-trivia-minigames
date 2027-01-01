@@ -18,6 +18,9 @@ never double counting a player seen in an earlier batch. For WrongAnswerStats, w
 spans all days, players who only answered before the raw-retention window are kept
 through the max but cannot be told apart from new ones, so it is a lower bound there.
 
+Answers and plays of admin accounts are passed by the watermark but not counted (users.counted), except
+in CorrectAnswerStats: those are Fan Favorites' standings, part of the game itself.
+
 `skips` counts wrong answers that normalize to nothing (the log endpoint already drops
 empty answers; no game logs an explicit skip yet).
 """
@@ -32,6 +35,7 @@ from trivia.models import (
     CorrectAnswerStats, GameDailyStats, GameSession, GuessLog, QuestionStats, RollupWatermark, WrongAnswerStats,
 )
 from trivia.utils.text_utils import normalize_answer
+from users.counted import COUNTED_ROWS
 
 BATCH = 5000
 SAMPLE_CAP = 200
@@ -66,11 +70,12 @@ def _roll_batch(journal, name, batch, cutoff):
         if not rows:
             return 0
         hi = rows[-1]["id"]
+        counted = [r for r in rows if not r["user__is_staff"]]
         if name == GUESS_LOG:
-            counts = {"questions": _fold_question_stats(rows, hi), "wrong_answers": _fold_wrong_answers(rows, hi),
+            counts = {"questions": _fold_question_stats(counted, hi), "wrong_answers": _fold_wrong_answers(counted, hi),
                       "correct_answers": _fold_correct_answers(rows)}
         else:
-            counts = {"game_days": _fold_game_daily(rows, hi)}
+            counts = {"game_days": _fold_game_daily(counted, hi)}
         mark.last_id = hi
         mark.save(update_fields=["last_id", "updated_at"])
     journal.log("counted", name, rows=len(rows), first_id=rows[0]["id"], last_id=hi, **counts)
@@ -86,7 +91,7 @@ def _rows(model, when, last_id, batch, cutoff, *fields):
     if fence is not None:
         above = above.filter(id__lt=fence)
     return list(above.filter(**{f"{when}__lt": cutoff}).order_by("id")
-                .annotate(day=TruncDate(when, tzinfo=UTC)).values("id", "user_id", "day", *fields)[:batch])
+                .annotate(day=TruncDate(when, tzinfo=UTC)).values("id", "user_id", "user__is_staff", "day", *fields)[:batch])
 
 
 def _day_range(days):
@@ -139,6 +144,8 @@ def _save(model, objs, fields):
 
 
 def _fold_question_stats(rows, hi):
+    if not rows:
+        return 0
     groups = {}
     for r in rows:
         g = groups.setdefault((r["game"], r["question_id"], r["day"]),
@@ -153,7 +160,7 @@ def _fold_question_stats(rows, hi):
     games, qids, days = (sorted({k[i] for k in groups}) for i in range(3))
     start, end = _day_range(days)
     players = _players_per_key(
-        GuessLog.objects.filter(id__lte=hi, game__in=games, question_id__in=qids,
+        GuessLog.objects.filter(COUNTED_ROWS, id__lte=hi, game__in=games, question_id__in=qids,
                                 created_at__gte=start, created_at__lt=end)
         .annotate(day=TruncDate("created_at", tzinfo=UTC)),
         ("game", "question_id", "day"), groups)
@@ -191,7 +198,7 @@ def _fold_wrong_answers(rows, hi):
     # Recount distinct players per wrong answer from the raw wrong rows still retained;
     # normalization is Python-side, so this groups in memory (ids never leave the batch).
     seen = {}
-    raw = (GuessLog.objects.filter(id__lte=hi, correct=False, game__in=games, question_id__in=qids)
+    raw = (GuessLog.objects.filter(COUNTED_ROWS, id__lte=hi, correct=False, game__in=games, question_id__in=qids)
            .annotate(day=TruncDate("created_at", tzinfo=UTC))
            .values_list("game", "question_id", "answer", "user_id", "day"))
     for game, qid, answer, user_id, day in raw.iterator():
@@ -237,6 +244,8 @@ def _fold_correct_answers(rows):
 
 
 def _fold_game_daily(rows, hi):
+    if not rows:
+        return 0
     groups = {}
     for r in rows:
         key = (r["game"], r["day"], r["mode"])
@@ -244,7 +253,7 @@ def _fold_game_daily(rows, hi):
     games, days, modes = (sorted({k[i] for k in groups}) for i in range(3))
     start, end = _day_range(days)
     players = _players_per_key(
-        GameSession.objects.filter(id__lte=hi, game__in=games, mode__in=modes,
+        GameSession.objects.filter(COUNTED_ROWS, id__lte=hi, game__in=games, mode__in=modes,
                                    finished_at__gte=start, finished_at__lt=end)
         .annotate(day=TruncDate("finished_at", tzinfo=UTC)),
         ("game", "day", "mode"), groups)

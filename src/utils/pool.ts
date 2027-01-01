@@ -1,6 +1,7 @@
 import type { Difficulty, FetchResult, GameData, MvpSeason, PlayoffSeries } from "../types/types";
 import { awardQuestionId } from "./awardSeasons";
-import { POOL_GAMES, dealFrom, fetchGameRows, fetchNames, isConfigured, type SeenPool } from "./gameData";
+import { POOL_GAMES, dealFrom, fetchGameRows, fetchNames, isConfigured, randomizeSides, type SeenPool } from "./gameData";
+import { markSeen } from "./seenCore";
 import { seriesDifficulty } from "./seriesDifficulty";
 
 // Game pools are served as static JSON from the same origin: the build copies
@@ -327,4 +328,27 @@ export async function fetchWholePool(gameKey: string): Promise<FetchResult> {
       },
     };
   }
+}
+
+const ROUND_GONE: FetchResult = {
+  success: false,
+  gone: true,
+  error: { title: "This round is gone", message: "Your friend's round can't be opened any more. Press Play for a new one." },
+};
+
+/**
+ * A friend's shared round: exactly the rows named by `ids`, in that order, sides re-randomized. They count as shown,
+ * so a later game for points does not deal them again. Fails when a row no longer exists or, for a game with levels,
+ * when the rows are not all of one level (a dealt round always is: the link was edited).
+ */
+export async function fetchSharedRound(gameKey: string, ids: string[]): Promise<FetchResult> {
+  const all = await fetchWholePool(gameKey);
+  const seen = SEEN_POOLS[gameKey];
+  if (!all.success || !all.data || !seen) return all;
+  const byId = new Map(all.data.map((row) => [seen.idOf(row), row]));
+  const rows = ids.flatMap((id) => byId.get(id) ?? []);
+  const levels = new Set(rows.map((row) => LEVEL_OF[gameKey]?.(row)));
+  if (!rows.length || rows.length !== ids.length || levels.size !== 1) return ROUND_GONE;
+  markSeen(seen.game, ids);
+  return { success: true, data: rows.map((row) => randomizeSides(row)), difficulty: [...levels][0] };
 }

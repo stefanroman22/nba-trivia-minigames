@@ -9,7 +9,7 @@
 //   element in a frame), its copy and colour (Rule 6.0) and banned loss copy (6.3); feedback shot on turn 1 →
 //   end: over, end shot, layout, in place vs full-screen GameResult (7.3), score above Play again / Close game
 //   (7.0), final score, no popup over the end controls in any frame of the end's first 2.5 s (6.4, recorder armed
-//   at Play), every component centred once settled (4.7 / 4.8), no score-line label on a loss (7.1 / 6.3), no
+//   at Play), every component centred once settled (4.7 / 4.8), no words beside the points (7.1), no
 //   banned copy (6.3), adapter.endReveal, stage height constant while playing (6.2),
 //   POST …/log-session/ 2xx with the score (solo) → Play again → playing shell → Close game → idle with a
 //   cross-fade (scenario `wrong` closes from the end screen instead, so both end buttons are exercised).
@@ -137,6 +137,7 @@ function armFeedback({ selector, turn }) {
       st.latency = Math.round(st.at - st.input);
       st.text = text;
       st.color = getComputedStyle(el).color;
+      st.drawn = el.getBoundingClientRect().width > 1; // a right answer's message is for screen readers only (Rule 6.0)
     }
     if (text && !st.texts.includes(text) && st.texts.length < 5) st.texts.push(text);
   };
@@ -203,7 +204,7 @@ function armEndOverlay(windowMs) {
       st.frames++;
       const pops = [...document.querySelectorAll('.feedback-slot > *')].filter(seen);
       if (pops.length) {
-        const controls = [...document.querySelectorAll('.scorepanel-actions .btn, .scorepanel-line, .endseq-slot .btn'), ...resultButtons()].filter(seen);
+        const controls = [...document.querySelectorAll('.scorepanel-actions button, .scorepanel-line, .endseq-slot .btn'), ...resultButtons()].filter(seen);
         let hit = null;
         for (const p of pops) for (const c of controls) if (!hit && meets(box(p), box(c))) hit = { p, c };
         if (hit) {
@@ -252,21 +253,20 @@ export async function checkEndOverlay(audit) {
 }
 
 /**
- * Who won: the adapter's own `won(scenario, turns)`, else `perfect`, or `partial` that ended on a right answer (the
- * lives games spend their misses first, then finish the board). Every other scenario is a loss.
+ * Rule 7.1: the solo end score line is the points alone, win or loss (`loss-label`): no `.scorepanel-label` and no
+ * other text beside the points. A friend's round (`.scorepanel-duel`) names its two scores and is left out.
+ * → the words found or null.
  */
-export const isWin = (adapter, scenario, turns) => (adapter.won
-  ? !!adapter.won(scenario, turns)
-  : scenario === 'perfect' || (scenario === 'partial' && turns.length > 0 && !!turns[turns.length - 1].correct));
-
-/** Rule 7.1 / 6.3: a loss carries no label on the end score line (`loss-label`). → the label text or null. */
-export async function checkLossLabel(audit, adapter, scenario, turns) {
+export async function checkLossLabel(audit, scenario) {
   const label = await audit.page.evaluate(() => {
-    const el = document.querySelector('.stage-inner .scorepanel-label');
-    return el ? el.textContent.replace(/\s+/g, ' ').trim() : null;
+    const text = (el) => el.textContent.replace(/\s+/g, ' ').trim();
+    const solo = (sel) => [...document.querySelectorAll(`.stage-inner ${sel}`)].filter((el) => !el.closest('.scorepanel-duel'));
+    const beside = solo('.scorepanel-line').flatMap((line) => [...line.childNodes])
+      .filter((n) => !(n.nodeType === 1 && n.matches('.scorepanel-pts')));
+    return [...solo('.scorepanel-label'), ...beside].map(text).find(Boolean) || null;
   });
-  if (label !== null && !isWin(adapter, scenario, turns)) {
-    audit.violation('loss-label', { selector: '.scorepanel-label', measured: `"${label}" on the end score line after a loss (scenario ${scenario})`, expected: 'a loss shows the points alone, no label (Rule 7.1 / 6.3); a label only on a win' });
+  if (label !== null) {
+    audit.violation('loss-label', { selector: '.scorepanel-line', measured: `"${label}" on the end score line (scenario ${scenario})`, expected: 'the points alone, no words beside them, win or loss (Rule 7.1)' });
   }
   return label;
 }
@@ -466,6 +466,7 @@ export async function checkTurns(audit, adapter, turns, { enforceLatency = false
     for (const text of r.texts && r.texts.length ? r.texts : [r.text]) {
       if (BANNED_LOSS.test(text || '')) audit.violation('loss-announced', { selector: fb.selector, measured: `"${text}" on ${where}`, expected: 'running out of lives is never announced (Rule 6.3)' });
     }
+    if (t.correct && r.drawn && !fb.onBoard) audit.violation('feedback-drawn', { selector: fb.selector, measured: `"${r.text}" is drawn on ${where}`, expected: 'a right answer shows on the board and in the orange score only, its message is for screen readers (Rule 6.0)' });
     if (!fb.copy || !copyRules) continue;
     if (typeof fb.copy === 'function') {
       // Per-game copy check (documented deviations): (turn, record, colors, index) → problems[]
@@ -478,7 +479,6 @@ export async function checkTurns(audit, adapter, turns, { enforceLatency = false
       if (fb.copy === 'wrong') continue; // documented deviation: the correct popup is not `Correct! +N` (constraints doc, Fan Favorites)
       const want = `Correct! +${t.points ?? adapter.pointsPerCorrect}`;
       if (r.text !== want) audit.violation('feedback-copy', { selector: fb.selector, measured: `"${r.text}" on ${where}`, expected: `"${want}" (Rule 6.0)` });
-      if (r.color !== colors.good) audit.violation('feedback-color', { selector: fb.selector, measured: `${r.color} on ${where}`, expected: `var(--good) ${colors.good} (Rule 6.0)` });
     } else {
       const truthShown = t.truth == null || (r.text || '').toLowerCase().includes(String(t.truth).toLowerCase());
       if (!truthShown || /^\s*wrong\b/i.test(r.text || '')) {
@@ -583,8 +583,8 @@ export async function checkEnd(audit, adapter, ctx, { turns, over, sessionLog, l
   if (!overlay || overlay.endAt === null) await page.waitForTimeout(1000);
   // Rule 4.7 / 4.8: in place, every component of the settled end state is centred (the score line by its ink).
   if (geo.inPlace) await checkEndCentre(audit, adapter);
-  // Rule 7.1 / 6.3: a label on the score line only on a win.
-  await checkLossLabel(audit, adapter, ctx.scenario, turns);
+  // Rule 7.1: the score line is the points alone, win or loss.
+  await checkLossLabel(audit, ctx.scenario);
   // Rule 6.3: the end state never announces the loss.
   const text = await stageText(page);
   const banned = BANNED_LOSS.exec(text);
@@ -602,10 +602,11 @@ export async function checkEnd(audit, adapter, ctx, { turns, over, sessionLog, l
     if (n) audit.violation('end-colour', { selector: adapter.endMarks[mark], measured: `${n} answers the player ${mark} without any ${want}`, expected: 'got is green, missed is red (Rule 7.1)' });
   }
   // Rule 6.2: the stage never resized while playing (end-of-game phase change excepted).
+  // An adapter with `growsPerTurn` may only grow (an accepted deviation: Who Are Ya's guess list).
   if (resize) {
     const resizes = await page.evaluate(() => (window.__gmRO ? window.__gmRO.log : null));
     const evidence = ctx.state.resizeEvidence || [];
-    for (const [i, e] of (resizes || []).filter((x) => !x.ending).entries()) {
+    for (const [i, e] of (resizes || []).filter((x) => !x.ending && !(adapter.growsPerTurn && x.to > x.from)).entries()) {
       const v = audit.violation('stage-resized', { selector: '.stage-shell', measured: `${e.from}→${e.to}px (Δ${+(e.to - e.from).toFixed(1)}) on turn ${e.turn + 1}`, expected: 'stage height constant while playing (Rule 6.2)' });
       if (evidence.length) v.shot = evidence[Math.min(i, evidence.length - 1)]; // the board after the resizing turn
     }

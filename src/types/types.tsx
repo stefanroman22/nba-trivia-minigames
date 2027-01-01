@@ -13,8 +13,10 @@ export interface User {
 export interface PlayerInfo {
   /** Permanent public player id (#K7F3QD) — usernames may repeat. */
   id?: string | null;
-  /** True when the relay hid this stranger's name, photo and id (teen masking); never render an id for a masked player. */
+  /** Never render an id for a masked player: a guest's is not one people can use. */
   masked?: boolean;
+  /** Plays without an account: no id or rank to show ("Guest" stands where an account's #id does); `points` is what they scored in their tab. */
+  guest?: boolean;
   username?: string;
   profile_photo?: string | null;
   /** 0 or absent = no photo; MultiplayerContext turns it into profile_photo (the photo URL). */
@@ -99,6 +101,8 @@ export interface FanFavoritesQuestion {
   survey_date?: string;
   category?: FanFavoritesCategory;
   answers: FanFavoritesAnswer[];
+  /** Right answers left off the board (it shows at most 8): naming one costs no heart. */
+  also?: { answer: string; aliases?: string[] }[];
 }
 
 /* ---- Curated player index (frozen contract #1: players-index pool) ---- */
@@ -230,6 +234,10 @@ export interface FetchResult {
   day?: string;
   /** Daily games: the start failed because today's play is already used up. */
   locked?: true;
+  /** A friend's round (fetchData's `ids`) that no longer exists, or never did. */
+  gone?: true;
+  /** A friend's round: the level its questions are of. */
+  difficulty?: Difficulty;
 }
 
 /** A question's difficulty band (Tic-Tac-Toe: item [1] of the published question index). */
@@ -262,7 +270,7 @@ export interface Game {
    *  `fetchData`. Omitted = no switch, and fetchData gets no options. */
   difficulties?: readonly { key: Difficulty; label: string; /** Points per right answer on this level; omitted = `pointsPerCorrect` on every level. */ points?: number }[];
   /** `peek`: a run dealt before anyone pressed Play; its questions are not marked as shown (utils/seenCore.ts). */
-  fetchData: (opts?: { difficulty?: Difficulty; peek?: boolean }) => Promise<FetchResult>;
+  fetchData: (opts?: { difficulty?: Difficulty; peek?: boolean; /** Exactly these questions, in this order: a friend's shared round (utils/friendRound.ts). */ ids?: string[] }) => Promise<FetchResult>;
   handleError: (error: GameError) => void;
   /** Excluded from every user-facing listing (grid, rail, switch pickers) while still catalogued for admin use. */
   hidden?: boolean;
@@ -274,6 +282,8 @@ export interface Game {
  *  result overview. Omitted = today's overview flow.
  *  `review` is the round's read-only answer snapshot (types/review.ts): online it feeds the
  *  "See answers" modal once the player has finished; single-player ignores it. */
+/** Solo only: the points a game has earned so far, called on every change (hooks/useReportScore). */
+export type OnScore = (score: number) => void;
 export type OnGameEnd = (finalScore: number, opts?: { inPlace?: boolean; review?: AnswerReview }) => void;
 
 export interface RoomState {

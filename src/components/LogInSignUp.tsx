@@ -7,11 +7,11 @@ import { isBanPayload, reportBan } from "../utils/ban";
 import { nameNoteSlot, useNameVerdict } from "../utils/nameCheck";
 import { usernameRules } from "../utils/usernameRules";
 import { login, updateUsername } from "../store/userSlice";
-import { BACKEND_URL } from "../configurations/backend";
+import { BACKEND_URL, GOOGLE_CLIENT_ID } from "../configurations/backend";
 import { isInAppBrowser } from "../utils/inAppBrowser";
 import PasswordRules from "./PasswordRules";
 import { passwordRules } from "../utils/passwordRules";
-import { readGuestPoints, clearGuestPoints } from "../utils/guestPoints";
+import { readGuestPoints, clearGuestPoints, SIGNUP_BONUS } from "../utils/guestPoints";
 import { faEye, faEyeSlash } from '@fortawesome/free-solid-svg-icons';
 import { faGoogle } from '@fortawesome/free-brands-svg-icons';
 import { GoogleOAuthProvider, useGoogleLogin } from '@react-oauth/google';
@@ -34,15 +34,15 @@ type AuthField = "identifier" | "email" | "username" | "password";
 interface AuthError { id: number; message: string; field?: AuthField }
 
 const NETWORK_ERROR = "Unable to contact the server. Please try again later.";
-/** How long the success pane holds before the modal leaves (after the form's fade-out); a tap skips
- *  once SKIP_AFTER_MS has passed (about 100 ms after the pane appears). On a centred panel the page
+/** How long the success pane holds before the modal leaves, counted from the moment it is up (the form's fade-out
+ *  can take longer than its 140 ms while the page signs in); a tap skips once SKIP_AFTER_MS has passed. On a centred panel the page
  *  behind stays usable meanwhile (the takeover backdrop lets clicks through, Modal.tsx). The
  *  full-screen sheet covers the page, so its hold is short: the page is usable again within 400 ms of
- *  the welcome message appearing (UI-22; 140 + 280 ms from the success itself). Its exit does not
+ *  the welcome message appearing (UI-22). Its exit does not
  *  count: the leaving panel lets clicks through and fades out fast. */
 const SUCCESS_HOLD_MS = 800;
 const SUCCESS_HOLD_SHORT_MS = 280;
-const SKIP_AFTER_MS = durations.fast * 1000 + 100;
+const SKIP_AFTER_MS = 100;
 /** The mode-switch height glide (the only animator of the stack's height). */
 const HEIGHT_GLIDE = { duration: durations.base, ease: easing.inOut };
 
@@ -228,16 +228,18 @@ function LogInSignUp({ mode, onModeChange, onClose, onPhaseChange }: LogInSignUp
     onClose();
   }, [onClose]);
 
+  const [paneUp, setPaneUp] = useState(false);
+  const onPaneUp = useCallback(() => setPaneUp(true), []);
   useEffect(() => {
-    if (phase !== "success") return;
+    if (!paneUp) return;
     const short = window.matchMedia(SHEET_QUERY).matches;
     const skip = setTimeout(() => setCanSkip(true), SKIP_AFTER_MS);
-    const done = setTimeout(finish, durations.fast * 1000 + (short ? SUCCESS_HOLD_SHORT_MS : SUCCESS_HOLD_MS));
+    const done = setTimeout(finish, short ? SUCCESS_HOLD_SHORT_MS : SUCCESS_HOLD_MS);
     return () => {
       clearTimeout(skip);
       clearTimeout(done);
     };
-  }, [phase, finish]);
+  }, [paneUp, finish]);
 
   // 403 `account_banned` from login / signup / Google login: the ban screen takes over (the
   // slice's `banned` state, not a form state), so close the form instead of alerting.
@@ -399,6 +401,7 @@ function LogInSignUp({ mode, onModeChange, onClose, onPhaseChange }: LogInSignUp
               key="success"
               welcome={welcome}
               reduce={!!reduce}
+              onUp={onPaneUp}
               onSkip={canSkip ? finish : undefined}
             />
           ) : phase === "name" && pickName ? (
@@ -739,18 +742,21 @@ function NamePane({ generated, minHeight, reduce, onDone, onBanned }: NamePanePr
 interface SuccessPaneProps {
   welcome: { name: string; isNew: boolean; height: number };
   reduce: boolean;
+  /** The pane is on the screen: its hold starts here. */
+  onUp: () => void;
   /** Set once the skip delay has passed: a tap/click anywhere on the pane finishes early. */
   onSkip?: () => void;
 }
 
 /** Success state. Mounted once the form has finished leaving (mode="wait"), so its mount effect is
  *  the moment to take focus (the submit button it replaced is gone); the Modal focus trap keeps it. */
-function SuccessPane({ welcome, reduce, onSkip }: SuccessPaneProps) {
+function SuccessPane({ welcome, reduce, onUp, onSkip }: SuccessPaneProps) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     ref.current?.focus({ preventScroll: true });
-  }, []);
+    onUp();
+  }, [onUp]);
 
   return (
     <motion.div
@@ -767,6 +773,9 @@ function SuccessPane({ welcome, reduce, onSkip }: SuccessPaneProps) {
       <motion.p role="status" aria-live="polite" className="font-display auth-success-title" variants={reduce ? reducedFade : fadeInUp}>
         {welcome.isNew ? "Welcome" : "Welcome back"}, {welcome.name}
       </motion.p>
+      {welcome.isNew && (
+        <motion.p className="auth-success-bonus tnum" variants={reduce ? reducedFade : fadeInUp}>+{SIGNUP_BONUS} points for signing up</motion.p>
+      )}
     </motion.div>
   );
 }
@@ -775,7 +784,7 @@ function SuccessPane({ welcome, reduce, onSkip }: SuccessPaneProps) {
 // only loads when the login modal actually mounts.
 export default function LogInSignUpWithGoogle(props: LogInSignUpProps) {
   return (
-    <GoogleOAuthProvider clientId="504454176332-ut7po2glf32fv3dajltgnb5aho65er7i.apps.googleusercontent.com">
+    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
       <LogInSignUp {...props} />
     </GoogleOAuthProvider>
   );

@@ -3,13 +3,7 @@ import { test, expect, L } from '../../lib/fixtures.mjs';
 import { drawerMode, chipsMode, openDrawer, playableGames, gameById, railTarget, explainDisabled, recordFrames, slideLeftSummary, valleys, searchLatency, apiBase, LOCAL_LOAD } from '../../lib/guest.mjs';
 import { visibleGames } from '../../lib/games-catalog.mjs';
 
-/** Wait until #games-grid has been scrolled into the upper part of the viewport (the scroll is smooth). */
-async function expectGamesInView(page) {
-  await expect.poll(() => page.evaluate(() => {
-    const r = document.getElementById('games-grid').getBoundingClientRect();
-    return r.top < window.innerHeight * 0.6 && r.bottom > 0;
-  }), { timeout: 5000, message: '#games-grid scrolled into view' }).toBe(true);
-}
+const ALL_GAMES = /\/all-games$/;
 
 const modalTitle = (page) => L(page, 'guest.modalTitle');
 const pageScrollTop = (page) => page.evaluate(() => window.scrollY);
@@ -23,10 +17,6 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
     await expect(L(page, 'common.navGames')).toBeVisible();
     await expect(L(page, 'common.navAdmin')).toHaveCount(0);
 
-    await test.step('Games scrolls to the grid', async () => {
-      await L(page, 'common.navGames').click();
-      await expectGamesInView(page);
-    });
     await test.step('Feedback opens the feedback modal', async () => {
       await L(page, 'common.navFeedback').click();
       await expect(modalTitle(page)).toHaveText('Feedback');
@@ -41,18 +31,28 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
       await page.keyboard.press('Escape');
       await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
     });
+    await test.step('Games opens All games and marks the link', async () => {
+      await L(page, 'common.navGames').click();
+      await expect(page).toHaveURL(ALL_GAMES);
+      await expect(L(page, 'guest.allGamesTiles').first()).toBeVisible();
+      await expect(L(page, 'common.navGames')).toHaveAttribute('aria-current', 'page');
+    });
+    await test.step('Play online opens its page and marks the link', async () => {
+      await L(page, 'common.navOnline').click();
+      await expect(page).toHaveURL(/\/online$/);
+      await expect(L(page, 'common.navOnline')).toHaveAttribute('aria-current', 'page');
+    });
     await test.step('Leaderboard opens its page and marks the link', async () => {
       await L(page, 'common.navLeaderboard').click();
       await expect(page).toHaveURL(/\/leaderboard$/);
       await expect(L(page, 'guest.leaderboardPage')).toBeVisible();
       await expect(L(page, 'common.navLeaderboard')).toHaveAttribute('aria-current', 'page');
     });
-    await test.step('from a game page, Games routes home to the grid; the brand goes home', async () => {
+    await test.step('from a game page, Games opens All games; the brand goes home', async () => {
       await audit.goto(first.path, { waitFor: '.stage-col .idle' });
       await L(page, 'common.navGames').click();
-      await expect(page).toHaveURL(/\/#games-grid$/);
-      await expect(L(page, 'guest.gamesSection')).toBeVisible();
-      await expectGamesInView(page);
+      await expect(page).toHaveURL(ALL_GAMES);
+      await expect(L(page, 'guest.allGamesTiles').first()).toBeVisible();
       await audit.goto('/privacy', { waitFor: 'main article h1' });
       await L(page, 'common.navBrand').click();
       await expect(page).toHaveURL(/\/$/);
@@ -98,12 +98,6 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
       await L(page, 'common.drawerBackdrop').click({ position: { x: vp.width - 40, y: 300 } });
       await expect(L(page, 'common.drawer')).toHaveCount(0);
     });
-    await test.step('drawer Games scrolls to the grid and closes the drawer', async () => {
-      await openDrawer(page);
-      await L(page, 'common.drawerGames').click();
-      await expect(L(page, 'common.drawer')).toHaveCount(0);
-      await expectGamesInView(page);
-    });
     await test.step('drawer Feedback opens the modal and closes the drawer', async () => {
       await openDrawer(page);
       await L(page, 'common.drawerFeedback').click();
@@ -128,13 +122,13 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
       await expect(page).toHaveURL(/\/leaderboard$/);
       await expect(L(page, 'guest.leaderboardPage')).toBeVisible();
     });
-    await test.step('from a game page, drawer Games routes home and the drawer closes', async () => {
+    await test.step('from a game page, drawer Games opens All games and the drawer closes', async () => {
       await audit.goto(first.path, { waitFor: '.stage-col .idle' });
       await openDrawer(page);
       await L(page, 'common.drawerGames').click();
       await expect(L(page, 'common.drawer')).toHaveCount(0);
-      await expect(page).toHaveURL(/\/#games-grid$/);
-      await expectGamesInView(page);
+      await expect(page).toHaveURL(ALL_GAMES);
+      await expect(L(page, 'guest.allGamesTiles').first()).toBeVisible();
     });
     await test.step('the brand in the drawer goes home and closes it', async () => {
       await audit.goto('/privacy', { waitFor: 'main article h1' });
@@ -148,33 +142,52 @@ test('[G-NAV-01] top nav links and the mobile drawer each do what they say', asy
   await audit.done();
 });
 
-test('[G-NAV-05] the hero opens every game on /all-games; the game under the hero plays and changes in place', async ({ page, audit, vp }) => {
+test('[G-NAV-05] the hero opens every game on /all-games; the game under the hero plays; the leaderboard and log-in sit below', async ({ page, audit }) => {
   test.setTimeout(120_000);
   await audit.goto('/', { waitFor: '#games-grid .gtile' });
-  await test.step('a dealt board: nothing is locked before the first pick, everything after it', async () => {
+  await test.step('a dealt board on Easy: it scrolls nothing, plays, closes, and offers no other game', async () => {
     await L(page, 'guest.quickPlay').scrollIntoViewIfNeeded();
     await expect(L(page, 'guest.quickPlayPicks')).toHaveCount(2, { timeout: 20_000 });
     await page.waitForTimeout(700);
     const y = await page.evaluate(() => scrollY);
     await page.waitForTimeout(500);
     expect(await page.evaluate(() => scrollY), 'the board that dealt itself scrolls nothing').toBe(y);
-    const locked = page.locator('#quick-play .is-locked');
-    await expect(locked).toHaveCount(0);
+    await expect(page.locator('#quick-play .rail-chip, #quick-play .rail-item')).toHaveCount(0);
     await audit.layout({ scope: '#quick-play' });
     await audit.shot('quick-play');
     await L(page, 'guest.quickPlayPicks').first().click();
-    await expect(locked).not.toHaveCount(0);
+    const kept = () => page.evaluate(() => sessionStorage.getItem('sq:kept-round:series-winner'));
+    const ids = (raw) => JSON.parse(raw).rounds.easy.data.map((s) => s.match_id);
+    const before = ids(await kept());
+    await audit.goto('/', { waitFor: '#games-grid .gtile' });
+    await L(page, 'guest.quickPlay').scrollIntoViewIfNeeded();
+    await expect(page.locator('#quick-play .gf'), 'left after one answer, it comes back at the second').toContainText('2/5', { timeout: 20_000 });
+    expect(ids(await kept()), 'with the same questions').toEqual(before);
     await page.locator('#quick-play .exit-link').click();
     await expect(page.locator('#quick-play .idle')).toBeVisible();
-    await expect(locked).toHaveCount(0);
+    await expect(page.locator('#quick-play').getByText('10 points per correct answer')).toBeVisible();
+    await expect(L(page, 'guest.quickPlayLink')).toHaveAttribute('href', '/all-games');
   });
-  await test.step('another game opens in place', async () => {
-    const other = gameById('name-logo');
-    const box = page.locator(chipsMode(vp) ? '#quick-play .rail-chip' : '#quick-play .rail-item', { hasText: other.name });
-    await box.click();
-    await expect(page.locator('#quick-play .idle-name')).toHaveText(other.name);
-    await expect(page).toHaveURL(/\/$/);
-    await expect(L(page, 'guest.quickPlayLink')).toHaveAttribute('href', other.path);
+  await test.step('Play 1v1 sits by the board and asks a visitor for no account', async () => {
+    await expect(page.locator('#quick-play .pitch-actions button')).toHaveCount(1);
+    await expect(page.locator('#quick-play .pitch-actions')).not.toContainText(/log in|sign (in|up)/i);
+  });
+  await test.step('below it: the top 5 of the leaderboard and the log-in card, the board first on phones', async () => {
+    await page.locator('#account').scrollIntoViewIfNeeded();
+    await expect(L(page, 'guest.homeSignup')).toBeVisible();
+    const places = page.locator('#account [data-place]');
+    await expect(places.first()).toBeVisible();
+    await page.waitForTimeout(700);
+    expect(await places.count(), 'the top 5 at most').toBeLessThanOrEqual(5);
+    await expect(page.locator('#account .lb-more a')).toHaveAttribute('href', '/leaderboard');
+    const [board, card] = await Promise.all([page.locator('#account .lb-home'), page.locator('#account .guest-panel')].map((l) => l.boundingBox()));
+    expect(card.x > board.x + board.width - 1 || card.y > board.y + board.height - 1, 'the board comes first').toBe(true);
+    await audit.layout({ scope: '#account' });
+    await audit.shot('account');
+    await L(page, 'guest.homeSignup').click();
+    await expect(L(page, 'guest.modalBackdrop')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(L(page, 'guest.modalBackdrop')).toHaveCount(0);
   });
   await test.step('See all games opens /all-games with every game', async () => {
     await L(page, 'guest.heroBrowse').scrollIntoViewIfNeeded();
@@ -185,6 +198,58 @@ test('[G-NAV-05] the hero opens every game on /all-games; the game under the her
     for (const g of playableGames()) expect(hrefs, g.name).toContain(g.path);
     await page.getByRole('textbox', { name: 'Search games' }).fill('wordle');
     await expect(L(page, 'guest.allGamesTiles')).toHaveCount(1);
+  });
+  await audit.console({ allow: LOCAL_LOAD });
+  await audit.done();
+});
+
+test('[G-PLAY-01] @sizes the floating Play online button: in the bottom right corner of home, All games, the leaderboard and the profile, nowhere else; it makes way for a game being played and for typing, leaves the end of the page free, and opens Play online', async ({ page, audit }) => {
+  test.setTimeout(180_000);
+  const float = L(page, 'guest.playOnlineFloat');
+  for (const [route, waitFor] of [['/', '#games-grid .gtile'], ['/all-games', '.gtile'], ['/leaderboard', '.lb-page [data-player-id]'], ['/profile', 'main']]) {
+    await test.step(route, async () => {
+      await audit.goto(route, { waitFor });
+      await expect(float).toHaveCount(1);
+      await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+      await page.waitForTimeout(700);
+      await expect(float).toBeVisible();
+      await expect(float).toHaveText('Play online');
+      const at = await float.evaluate((el) => {
+        const r = el.getBoundingClientRect(), w = document.body.getBoundingClientRect().right, h = document.documentElement.clientHeight;
+        const hits = (q) => q.width > 0 && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top;
+        const under = [...document.querySelectorAll('a[href], button, input')].filter((c) => !c.closest('.po') && getComputedStyle(c).visibility === 'visible' && hits(c.getBoundingClientRect())).map((c) => c.innerText || c.name);
+        return { right: Math.round(w - r.right), bottom: Math.round(h - r.bottom), height: Math.round(r.height), on: document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.po-btn') === el, under };
+      });
+      expect(at, 'in its corner, on top, 44px high, over no link or button at the end of the page').toEqual({ right: 14, bottom: 14, height: 44, on: true, under: [] });
+      await audit.shot(`end-${route.slice(1) || 'home'}`);
+    });
+  }
+  await test.step('typing: gone while the search field has the focus, back after it', async () => {
+    await audit.goto('/all-games', { waitFor: '.gtile' });
+    const field = L(page, 'guest.gamesSearch');
+    await field.focus();
+    await expect(float).toBeHidden({ timeout: 3000 });
+    await field.blur();
+    await expect(float).toBeVisible({ timeout: 3000 });
+  });
+  await test.step('the game on the home page: gone while it is being played on the screen, back below it', async () => {
+    await audit.goto('/', { waitFor: '#games-grid .gtile' });
+    await L(page, 'guest.quickPlay').scrollIntoViewIfNeeded();
+    await expect(L(page, 'guest.quickPlayPicks')).toHaveCount(2, { timeout: 20_000 });
+    await L(page, 'guest.quickPlayPicks').first().click();
+    await expect(float).toBeHidden({ timeout: 5000 });
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+    await expect(float).toBeVisible({ timeout: 5000 });
+  });
+  await test.step('it opens Play online, and is not on that page, a game page or the privacy page', async () => {
+    await float.click();
+    await expect(page).toHaveURL(/\/online$/, { timeout: 10_000 });
+    await expect(float).toHaveCount(0);
+    for (const route of [playableGames()[0].path, '/privacy']) {
+      await audit.goto(route, { waitFor: 'main' });
+      await page.waitForTimeout(500);
+      await expect(float, route).toHaveCount(0);
+    }
   });
   await audit.console({ allow: LOCAL_LOAD });
   await audit.done();
@@ -278,9 +343,9 @@ test('[G-NAV-03] game rail (desktop) or chips (mobile) switch games with the pag
 
   await expect(L(page, chips ? 'guest.railStrip' : 'guest.railList')).toBeVisible();
   await expect(L(page, chips ? 'guest.railList' : 'guest.railStrip')).toBeHidden();
-  await expect(items).toHaveCount(games.length);
+  await expect(items).toHaveCount(games.length + 1); // Random game first, then every game
   const names = await items.evaluateAll((els, chipMode) => els.map((e) => (chipMode ? e.textContent : e.querySelector('.rail-name').textContent).trim()), chips);
-  expect(names).toEqual(games.map((g) => g.name));
+  expect(names).toEqual(['Random game', ...games.map((g) => g.name)]);
   await expect(railTarget(page, vp, games.find((g) => g.id === 'coming-soon'))).toBeDisabled();
 
   const fadeProblems = []; // one violation per kind at the end, not one line per game
@@ -304,6 +369,12 @@ test('[G-NAV-03] game rail (desktop) or chips (mobile) switch games with the pag
       await expect(target).toHaveAttribute('aria-current', 'true');
     });
   }
+  await test.step('Random game opens its own page', async () => {
+    await items.first().click();
+    await expect(page).toHaveURL(/\/random-game$/);
+    await expect(L(page, 'guest.gameTitle')).toHaveText('Random game');
+    await expect(items.first()).toHaveAttribute('aria-current', 'true');
+  });
   for (const rule of ['no-fade', 'fade-stuck', 'double-transition']) {
     const hits = fadeProblems.filter((p) => p.rule === rule);
     if (hits.length) {
@@ -318,8 +389,9 @@ test('[G-NAV-03] game rail (desktop) or chips (mobile) switch games with the pag
 
 test('[G-NAV-04] landing grid: search filters instantly, clearing restores, every card opens its game', async ({ page, audit, cap }) => {
   test.setTimeout(240_000);
-  const games = visibleGames();
   const playable = playableGames();
+  // Every game, then Random game, then Coming soon.
+  const games = [...playable, { id: 'random', name: 'Random game', path: '/random-game' }, ...visibleGames().filter((g) => g.id === 'coming-soon')];
   await audit.goto('/', { waitFor: '#games-grid .gtile' });
   const tiles = L(page, 'guest.gameTiles');
   const search = L(page, 'guest.gamesSearch');

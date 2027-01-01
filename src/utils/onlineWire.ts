@@ -1,6 +1,19 @@
 // The one place the relay's wire shapes are adapted for the screens, once, as they arrive.
 // src/context/MultiplayerContext.tsx is its only caller. No imports: scripts/test-online-wire.mjs loads it in node.
 
+/** How long the players' cards show before a round. */
+export const VS_INTRO_MS = 3200;
+/** Of those, how long they show alone when the match is new: then their game comes in under them (Stefan, 2026-12-30).
+ *  About a second after the cards, which first wait for the search screen to leave. */
+export const PLAYERS_FIRST_MS = 1300;
+/** A random game, or the first of a series, rolls in after the players (GameReel). That much longer do the cards show:
+ *  the line under the game starts when it has landed. `RANDOM_REEL_MS` in the relay's standin.js is the same. */
+export const GAME_REEL_MS = 1400;
+/** How long a finished board stays up with its answers, before the waiting screen or the result. */
+export const BOARD_HOLD_MS = 2000;
+/** How long the last opponent's "Finished" shows on the waiting screen before the result (Stefan, 2026-12-31). */
+export const FINISHED_SHOWN_MS = 1500;
+
 export interface WirePlayer { id?: string | null; profile_photo?: string | null; photo_version?: number }
 
 /** `deadlineTs` moved onto this device's clock. After it, `deadlineTs` in `MpState` is device-clock time, which is

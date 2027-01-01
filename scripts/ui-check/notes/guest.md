@@ -26,8 +26,8 @@ appends what a later run can reuse (a false positive and why, a selector that wo
   button on the hamburger's spot, and the bar is out of reach while it is open. The panel moves by transform only, so
   sample its position (`slideLeftSummary`), not its opacity.
 - A modal opened from the mobile drawer has no surviving trigger (the drawer unmounts), so focus-return is tested
-  with triggers that stay mounted: nav Log in (desktop) or the guest panel CTA (<=900px), the feedback band's button,
-  the game page `(i)` buttons. The `/` page is the only one with the guest panel.
+  with triggers that stay mounted: nav Sign In (desktop) or the bar's Sign up (<=900px), the feedback band's button,
+  the game page `(i)` buttons.
 - `/coming-soon` renders the "Soon" variant of `NoPageFound` (title "Nothing here yet") with HTTP 200; `/definitely-not-a-route` and hidden slugs
   return a real 404. Legal pages (`/privacy`, `/terms`) use a plain `<main>` (no `.page`), so `audit.goto` waits on
   `main article h1` for them.

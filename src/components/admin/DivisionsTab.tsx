@@ -17,6 +17,7 @@ import { Button, Chip, CourtLoader } from "../ui";
 import AutoHeight from "../motion/AutoHeight";
 import SwapText from "../motion/SwapText";
 import { fadeIn, reducedFade } from "../../motion/variants";
+import { useNow } from "../../hooks/useNow";
 import { useReducedMotionSafe } from "../../hooks/useReducedMotionSafe";
 import {
   DIVISIONS,
@@ -76,15 +77,6 @@ const resultOf = (result: string) => RESULT[result] ?? { label: result || "Unkno
 /* ------------------------------------------------------------------ */
 /*  Small pieces                                                       */
 /* ------------------------------------------------------------------ */
-function useNow(everyMs = 60_000) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), everyMs);
-    return () => window.clearInterval(t);
-  }, [everyMs]);
-  return now;
-}
-
 /** Content that opens and closes with the shared fade; its box resizes smoothly (UI-23). */
 function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
   const reduce = useReducedMotionSafe();

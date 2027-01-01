@@ -52,7 +52,7 @@ export default {
   lives: null,
   timerMs: null,
   pointsPerCorrect: null,
-  feedback: { selector: '.playing-wrap .www-card.is-mine', copy: false },
+  feedback: { selector: '.playing-wrap .www-card.is-mine', copy: false, onBoard: true },
   labels: { perfect: 'vote on every matchup', wrong: 'skip every matchup', partial: 'vote and skip alternately' },
   scenarios: {
     perfect: true, // vote on every matchup
@@ -107,8 +107,17 @@ export default {
   /** In place, the per-matchup list is the final board: one visible row per matchup played. */
   async endReveal(page, ctx, turns) {
     const rows = L(page, 'games.wwwSummaryRows');
-    const n = await rows.count();
     const problems = [];
+    // Five rows, the others behind "View all N" (opened once: this can run twice on one screen).
+    const more = page.locator('.playing-wrap .recap-more[aria-expanded="false"]');
+    if (await more.count()) {
+      const shown = await rows.count();
+      if (shown !== 5) problems.push(`${shown} summary rows before View all, not 5`);
+      if (!(await more.innerText()).includes(`View all ${turns.length}`)) problems.push(`the button reads "${await more.innerText()}", not "View all ${turns.length}"`);
+      await more.click();
+      await page.waitForTimeout(600);
+    } else if (turns.length > 5 && !(await page.locator('.playing-wrap .recap-more').count())) problems.push('no View all button');
+    const n = await rows.count();
     if (n !== turns.length) problems.push(`${n} summary rows for ${turns.length} matchups`);
     for (let i = 0; i < n; i++) if (!(await rows.nth(i).isVisible())) { problems.push(`summary row ${i + 1} is not visible`); break; }
     const skipped = await rows.locator('.recap-answer', { hasText: /^Skipped$/ }).count();

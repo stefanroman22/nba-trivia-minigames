@@ -7,11 +7,19 @@ import { navHistory } from "./navHistory";
 const getSwal = async () => (await import("sweetalert2")).default;
 type SwalStatic = Awaited<ReturnType<typeof getSwal>>;
 
-/** Opens an alert that the browser's Back closes like Escape does (UI-25). */
-async function fire(Swal: SwalStatic, options: SweetAlertOptions) {
+/** Longer than the popup's own fade: another alert that takes its place reports no end. */
+const FADED_OUT_MS = 500;
+
+/** Opens an alert that the browser's Back closes like Escape does (UI-25). `fadeFirst`: the answer comes when it has faded out. */
+async function fire(Swal: SwalStatic, options: SweetAlertOptions, fadeFirst = false) {
   const closed = navHistory.registerOverlay(() => Swal.close());
   try {
-    return await Swal.fire(options);
+    if (!fadeFirst) return await Swal.fire(options);
+    let gone = () => {};
+    const faded = new Promise<void>((resolve) => { gone = resolve; });
+    const result = await Swal.fire({ ...options, didClose: gone });
+    await Promise.race([faded, new Promise((resolve) => { window.setTimeout(resolve, FADED_OUT_MS); })]);
+    return result;
   } finally {
     closed();
   }
@@ -38,8 +46,11 @@ export async function showErrorAlert(message: string, title: string = "Something
   });
 }
 
-/** Yes/no question in the same popup style; resolves true when confirmed. Escape/Back/Stay = false. */
-export async function showConfirm(message: string, title: string, confirmButtonText: string, cancelButtonText = "Stay"): Promise<boolean> {
+/** Yes/no question in the same popup style; resolves true when confirmed. Escape/Back/Stay = false.
+ *  `returnFocus: false`: the button that asked does not get the focus back (a game typed on the page itself, Wordle,
+ *  where Enter would press that button again). `online`: the small round buttons of the online screens, and
+ *  the answer comes once the question has faded out: nothing moves behind it. */
+export async function showConfirm(message: string, title: string, confirmButtonText: string, cancelButtonText = "Stay", returnFocus = true, online = false): Promise<boolean> {
   let Swal: SwalStatic;
   try {
     Swal = await getSwal();
@@ -59,8 +70,9 @@ export async function showConfirm(message: string, title: string, confirmButtonT
     showCancelButton: true,
     reverseButtons: true,
     focusCancel: true,
+    returnFocus,
     customClass: {
-      popup: "swal2-custom-popup",
+      popup: `swal2-custom-popup${online ? " is-online" : ""}`,
       confirmButton: "swal2-custom-button",
       cancelButton: "swal2-custom-button swal2-custom-button--ghost",
     },
@@ -68,6 +80,6 @@ export async function showConfirm(message: string, title: string, confirmButtonT
     allowOutsideClick: false,
     allowEscapeKey: true,
     iconColor: "#ff6a1a",
-  });
+  }, online);
   return result.isConfirmed;
 }

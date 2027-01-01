@@ -73,8 +73,7 @@
 
   "mpSearchingStage": { "css": ".om-stage--compact" },
   "mpSearchingCancel": { "css": ".om-stage--compact button.om-btn--ghost" },
-  "mpPlay1v1": { "css": "aside.game-aside .mp-row button:has-text('Play 1v1')" },
+  "mpPlayOnline": { "css": "aside.game-aside .mp-row button:has-text('Play online')" },
   "mpFriendButton": { "css": "aside.game-aside .mp-row button:has-text('Play with a friend')" },
-  "mpAsideButton": { "css": "aside.game-aside .mp-row button:first-child" },
   "mpPanel": { "css": "aside.game-aside .mp-panel" }
 }

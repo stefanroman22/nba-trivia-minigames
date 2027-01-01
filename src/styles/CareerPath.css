@@ -195,6 +195,31 @@
 }
 .cp-reveal-label { font-size: 11px; color: var(--muted); letter-spacing: 0.4px; }
 .cp-reveal-name { font-size: clamp(18px, 2.6dvh, 24px); color: var(--text); }
+/* On the live board the photo takes the height the text leaves (a name on two lines gets a smaller photo), up to 320px
+   wide. It is sized from the pane, so it never makes the rail-tall cell higher. The paddings make the space you see
+   the same above the photo and below the name (owner, 2026-12-31): the text's own line box adds about 8px under the
+   letters. A sideways phone has no height to spare: there it keeps the size above. */
+@media (min-height: 481px) {
+  .cp-stage .cp-answer { padding-block: 8px 0; }
+  .cp-stage .cp-answer-photo {
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    max-height: calc(min(320px, 94cqw) * 760 / 1040);
+    container-type: size;
+    display: grid;
+    place-items: center;
+  }
+  .cp-stage .cp-reveal-photo,
+  .cp-stage .cp-reveal-fallback { width: calc(100cqh * 1040 / 760); }
+  /* An online match shows no buttons here, so the answer also covers the answer row's empty slot under the board
+     (.endseq, 46px) and the stage's 10px gap, down to the clock and the opponent, and nothing resizes. */
+  .om-stage--play .cp-stage .cp-answer {
+    gap: 14px;
+    margin-bottom: calc(-56px - var(--gf-gap));
+    padding-block: 5px 4px;
+  }
+}
 
 /* Under the full frame a card is narrow but the screen may be tall: its content keeps one compact size (the dvh sizes
    above would outgrow the card) and the card is never lower than that content. */
@@ -215,9 +240,10 @@
 }
 /* A sideways phone: cards as low as their content allows, so result, cards and answer row (or buttons) share the screen. */
 @media (max-height: 480px) {
-  .cp-stage .cp-card { aspect-ratio: auto; height: 144px; min-height: 0; }
-  .cp-stage .cp-face { gap: 3px; padding-block: 7px; }
-  .cp-stage .cp-card-logo { width: 38px; height: 38px; }
+  .cp-stage .cp-rail { padding: 2px 0 6px; }
+  .cp-stage .cp-card { aspect-ratio: auto; height: 138px; min-height: 0; }
+  .cp-stage .cp-face { gap: 3px; padding-block: 3px; }
+  .cp-stage .cp-card-logo { width: 36px; height: 36px; }
 }
 
 /* Unplayable-round state, inside GameFrame.Board (same as Who Are Ya's .waya-state) */

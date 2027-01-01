@@ -1,3 +1,4 @@
+import { ONLINE_PATH } from "../utils/challenge";
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
@@ -14,16 +15,11 @@ import { useSelector } from "react-redux";
 import logo from "../assets/basketballLogo.webp";
 import defaultAvatar from "../assets/default.png";
 import type { RootState } from "../store";
-import { scrollToSection } from "../utils/ScrolllToSection";
 import { useModal, type ModalKind, type ModalPayload } from "../context/ModalContext";
 import { useRoomGuard } from "../hooks/useRoomGuard";
 import Button from "./ui/Button";
 import { useLogout } from "../hooks/useLogout";
 import "../styles/Navigation.css";
-
-interface NavigationProps {
-  type?: "full" | "back";
-}
 
 const initials = (name?: string) =>
   (name || "You").trim().split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase() || "YS";
@@ -151,14 +147,14 @@ function Brand({ onHome }: { onHome: () => void }) {
 // The phone menu's links fade in one after the other while the panel slides in; they leave with the panel, not before it.
 const LINK_IN = { hidden: fadeIn.hidden, visible: fadeIn.visible };
 
-function Navigation({ type = "full" }: NavigationProps) {
+function Navigation() {
   const navigate = useNavigate();
   const { user } = useSelector((state: RootState) => state.user);
   // The chip fades in on a fresh login only (never on a cold load of an existing session).
   const reveal = useLoginReveal();
   const authStatus = useAuthStatus();
   const { open } = useModal();
-  const { confirmLeave } = useRoomGuard();
+  const { confirmLeave, confirmLogin } = useRoomGuard();
   const { requestLogOut } = useLogout();
   const pathname = usePathname();
   const [drawer, setDrawer] = useState(false);
@@ -179,21 +175,8 @@ function Navigation({ type = "full" }: NavigationProps) {
 
   const goHome = async () => {
     setDrawer(false);
-    if (pathname !== "/" && !(await confirmLeave())) return; // asks only when it leaves a room, match or daily run
+    if (pathname !== "/" && !(await confirmLeave())) return; // asks only when it leaves a room or match
     navigate("/");
-  };
-
-  // Scroll to a home section; from a game page, route home with the section
-  // as a hash: the page opens there (utils/navHistory, honoring .games-section's
-  // scroll-margin-top) instead of racing a fixed delay against the route load.
-  const go = async (section: string) => {
-    setDrawer(false);
-    if (type === "full") {
-      scrollToSection(section);
-    } else {
-      if (!(await confirmLeave())) return;
-      navigate(`/#${section}`);
-    }
   };
 
   // Open an overlay (also closes the mobile drawer if it's open).
@@ -202,8 +185,14 @@ function Navigation({ type = "full" }: NavigationProps) {
     open(kind, payload);
   };
 
+  // Logging in ends the room or match a visitor is in: that is asked first.
+  const openLogin = async (payload?: ModalPayload) => {
+    setDrawer(false);
+    if (await confirmLogin()) open("login", payload);
+  };
+
   // Route to a page (closes the mobile drawer if it's open).
-  // Asks the same leave question as the logo and the Games link while in a room, match or locked daily.
+  // Asks the same leave question as the logo while in a room or match.
   const goPage = async (path: string) => {
     setDrawer(false);
     if (!(await confirmLeave())) return;
@@ -215,17 +204,18 @@ function Navigation({ type = "full" }: NavigationProps) {
     requestLogOut();
   };
 
-  // A real link (crawlable, a modified click opens a tab) that asks the room question like the other pages.
-  const leaderboardLink = {
-    href: "/leaderboard",
-    "aria-current": pathname === "/leaderboard" ? ("page" as const) : undefined,
-    onClick: (e: MouseEvent<HTMLElement>) => { if (isModifiedClick(e)) return; e.preventDefault(); void goPage("/leaderboard"); },
-  };
+  // Real links (crawlable, a modified click opens a tab) that ask the room question like the other pages.
+  const pageLink = (path: string) => ({
+    href: path,
+    "aria-current": pathname === path ? ("page" as const) : undefined,
+    onClick: (e: MouseEvent<HTMLElement>) => { if (isModifiedClick(e)) return; e.preventDefault(); void goPage(path); },
+  });
 
   const navLinks = (
     <>
-      <button type="button" onClick={() => go("games-grid")} className="nav-link">Games</button>
-      <a {...leaderboardLink} className="nav-link">Leaderboard</a>
+      <a {...pageLink("/all-games")} className="nav-link">Games</a>
+      <a {...pageLink(ONLINE_PATH)} className="nav-link">Play online</a>
+      <a {...pageLink("/leaderboard")} className="nav-link">Leaderboard</a>
       <button type="button" onClick={() => openModal("ladder")} className="nav-link">Ranks</button>
       <button type="button" onClick={() => openModal("feedback")} className="nav-link">Feedback</button>
       {user?.is_admin && (
@@ -252,7 +242,7 @@ function Navigation({ type = "full" }: NavigationProps) {
         {user ? (
           <ProfileMenu user={user} reveal={reveal} onSettings={() => goPage("/profile")} onLogout={requestLogOut} />
         ) : (
-          <Button size="lg" onClick={() => openModal("login")}>Sign In</Button>
+          <Button size="lg" onClick={() => openLogin()}>Sign In</Button>
         )}
       </div>
 
@@ -262,7 +252,7 @@ function Navigation({ type = "full" }: NavigationProps) {
         {user && <ProfileMenu user={user} reveal={reveal} onSettings={() => goPage("/profile")} onLogout={logOut} />}
         <AnimatePresence mode="popLayout" initial={false}>
           {authStatus === "guest" && (
-            <Button key="signup" size="sm" variants={reveal.variants} initial="hidden" animate="visible" exit="exit" onClick={() => openModal("login", { mode: "signup" })}>Sign up</Button>
+            <Button key="signup" size="sm" variants={reveal.variants} initial="hidden" animate="visible" exit="exit" onClick={() => openLogin({ mode: "signup" })}>Sign up</Button>
           )}
         </AnimatePresence>
       </div>
@@ -296,15 +286,16 @@ function Navigation({ type = "full" }: NavigationProps) {
                 </button>
               </div>
               <motion.div className="drawer-body" variants={staggerContainer}>
-                <motion.button type="button" variants={LINK_IN} onClick={() => go("games-grid")} className="drawer-link">Games</motion.button>
-                <motion.a variants={LINK_IN} {...leaderboardLink} className="drawer-link">Leaderboard</motion.a>
+                <motion.a variants={LINK_IN} {...pageLink("/all-games")} className="drawer-link">Games</motion.a>
+                <motion.a variants={LINK_IN} {...pageLink(ONLINE_PATH)} className="drawer-link">Play online</motion.a>
+                <motion.a variants={LINK_IN} {...pageLink("/leaderboard")} className="drawer-link">Leaderboard</motion.a>
                 <motion.button type="button" variants={LINK_IN} onClick={() => openModal("ladder")} className="drawer-link">Ranks</motion.button>
                 <motion.button type="button" variants={LINK_IN} onClick={() => openModal("feedback")} className="drawer-link">Feedback</motion.button>
                 {user && <motion.button type="button" variants={LINK_IN} onClick={() => goPage("/profile")} className="drawer-link">Profile settings</motion.button>}
                 {user?.is_admin && <motion.button type="button" variants={LINK_IN} onClick={() => goPage("/admin")} className="drawer-link">Admin</motion.button>}
               </motion.div>
               <div className="drawer-foot">
-                <button type="button" className="drawer-auth" onClick={user ? logOut : () => openModal("login")}>
+                <button type="button" className="drawer-auth" onClick={user ? logOut : () => openLogin()}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21v-1a8 8 0 0 1 16 0v1" /></svg>
                   {user ? "Log out" : "Log in / Sign up"}
                 </button>

@@ -65,6 +65,7 @@ jobs:
     timeout-minutes: 75
     permissions:
       contents: write # the state store branch and team-state (tickets, the run record) only
+      actions: read # the saved game data (.github/actions/game-data)
     concurrency:
       group: smoke-daily-${{ github.event_name == 'push' && 'checks-state-test' || inputs.state_branch || 'checks-state' }}
       cancel-in-progress: false
@@ -118,6 +119,10 @@ jobs:
           backend/.venv/bin/pip install -q --upgrade pip
           backend/.venv/bin/pip install -q -r "$RUNNER_TEMP/requirements-main.txt"
           node node_modules/playwright-core/cli.js install --with-deps chromium
+      - uses: ./.github/actions/game-data
+        if: steps.plan.outputs.run == 'true'
+        with:
+          save: "true"
       # Claude Code is installed by run.mjs only when a failure needs an agent (--install-claude): a green day never.
       - name: Smoke (scripts/smoke/run.mjs)
         id: smoke

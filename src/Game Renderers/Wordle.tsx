@@ -1,3 +1,4 @@
+import { ON_BOARD } from "../constants/messages";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import "../styles/Wordle.css";
@@ -8,12 +9,15 @@ import SwapText from '../components/motion/SwapText';
 import { GameFrame } from '../components/ui';
 import { createGuessLogger } from '../utils/guessLog';
 import { gradeGuess, shareResult, wordleShareText } from '../utils/shareResult';
-import { FEEDBACK, WIN_LABEL } from '../constants/messages';
+import { FEEDBACK } from '../constants/messages';
 import type { OnGameEnd } from '../types/types';
 import { WORDLE_MAX_GUESSES as MAX_GUESSES, wordlePoints } from '../utils/gameScoring';
 import { clearDailyBoard, updateDailyGuesses } from '../utils/dailyResume';
 import { wordTried } from '../utils/repeatGuess';
+import { loadPhotoMap } from '../utils/playerPhotos';
+import PlayerPhoto from '../components/ui/PlayerPhoto';
 import { fetchWordleClue, type WordleClue } from '../utils/wordleDaily';
+import { useAnswersShown } from "../context/BoardHoldContext";
 
 /** The server gives the clue from this many misses on (backend/trivia/wordle_daily.py CLUE_AFTER_MISSES). */
 const CLUE_AFTER_MISSES = 3;
@@ -67,7 +71,7 @@ interface WordleProps {
    *  daily word, so nothing is logged. */
   multiplayer?: boolean;
   /** Solo daily run: the Paris day the server claimed (MiniGame via renderGame; never passed online, so it
-   *  alone gates all three). It turns on the end panel's Share result and streak line, and the board is
+   *  alone gates all three). It turns on the end panel's Share and streak line, and the board is
    *  saved under it after every guess (utils/dailyResume.ts). */
   day?: string;
   /** Solo daily run resumed after a reload: the guesses already played, shown graded at once. */
@@ -103,12 +107,13 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
   const lockedRef = useRef(false);
   const [bottomPhase, setBottomPhase] = useState<EndSequencePhase>("input");
   const [endState, setEndState] = useState<{ score: number; won: boolean; played: string[] } | null>(null);
-  const [shareLabel, setShareLabel] = useState('Share result');
+  const [shareLabel, setShareLabel] = useState('Share');
   const shareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const endTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Every guess, sent to the guess log on game end / unmount; timed from when the puzzle is shown.
   const [guessLog] = useState(() => createGuessLogger("wordle"));
   const reduce = useReducedMotion();
+  const answersShown = useAnswersShown();
   const startRef = useRef(Date.now());
   // The decided result while the end beat runs (row flip, loader): leaving in that window
   // (Close game) still hands the points to the shell (flushPendingEnd, on unmount).
@@ -132,10 +137,15 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
   const [clue, setClue] = useState<WordleClue>({});
   const clueRef = useRef<WordleClue>({});
   const clueTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
-  const askClue = useCallback(async (played: string[], landedMs: number) => {
+  const [nameFailed, setNameFailed] = useState(false);
+  const askClue = useCallback(async (played: string[], landedMs: number, last = false) => {
     const due = performance.now() + landedMs;
-    const answer = await fetchWordleClue(solution, played);
-    if (!answer) return; // offline: the next guess asks again
+    // A failed request: the next guess asks again. After the last one there is none, so it is asked once more.
+    const answer = (await fetchWordleClue(solution, played)) ?? (last ? await fetchWordleClue(solution, played) : null);
+    if (!answer) {
+      if (last) setNameFailed(true);
+      return;
+    }
     clueRef.current = { ...clueRef.current, ...answer };
     const timer = setTimeout(() => {
       clueTimersRef.current.delete(timer);
@@ -143,6 +153,9 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
     }, Math.max(0, due - performance.now()));
     clueTimersRef.current.add(timer);
   }, [solution]);
+
+  // Online his photo has only the board's hold to be seen: the list of photos is in before the end.
+  useEffect(() => { if (multiplayer) void loadPhotoMap(); }, [multiplayer]);
 
   // A resumed board that is already past the third miss gets its clue back at once.
   useEffect(() => {
@@ -174,20 +187,25 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
     // Solo only (the shell passes onClose; an online match does not): online, leaving
     // the match or the host's restart must not submit a round that is gone.
     pendingEndRef.current = onClose ? end : null;
-    const sayCorrect = () => { if (won) showFeedback({ text: FEEDBACK.correct(points), color: "var(--good)" }); };
+    const sayCorrect = () => { if (won) showFeedback({ text: FEEDBACK.correct(points), color: ON_BOARD }); };
     if (reduce) sayCorrect();
     endTimerRef.current = setTimeout(() => {
       if (!reduce) sayCorrect();
-      setBottomPhase("loader");
+      if (answersShown) {
+        // Online the word and the points come at once: they have the board's hold to be read.
+        setEndState({ score: points, won, played });
+        setBottomPhase("score");
+        answersShown();
+      } else setBottomPhase("loader");
       endTimerRef.current = setTimeout(() => {
         pendingEndRef.current = null;
         end();
         setEndState({ score: points, won, played });
-        setFeedback(null);
+        if (!answersShown) setFeedback(null);
         setBottomPhase("score");
       }, LOADER_MS);
     }, rowLandedMs(solution.length));
-  }, [onGameEnd, onClose, solution, guessLog, day, reduce, showFeedback]);
+  }, [onGameEnd, onClose, solution, guessLog, day, reduce, showFeedback, answersShown]);
 
   // Initialize solution (guarded against empty payloads)
   useEffect(() => {
@@ -198,7 +216,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
     // A new word starts with the Share label at rest (as Contexto's new question does).
     if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
     shareTimerRef.current = null;
-    setShareLabel('Share result');
+    setShareLabel('Share');
   }, [gameInfo]);
 
   const submitGuess = useCallback(() => {
@@ -238,7 +256,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
     // Solo daily run: the board is saved after every guess, so a reload picks it up (endGame clears it).
     if (day) updateDailyGuesses("wordle", day, played);
     // Wrong guesses so far decide the clue; a solve or the last row also brings the name.
-    if (solved || played.length >= CLUE_AFTER_MISSES) void askClue(played, reduce ? 0 : rowLandedMs(wordLength));
+    if (solved || played.length >= CLUE_AFTER_MISSES) void askClue(played, reduce ? 0 : rowLandedMs(wordLength), solved || played.length === MAX_GUESSES);
     if (solved) {
       const points = wordlePoints(firstNullIndex, !!multiplayer);
       endGame(points, true, played);
@@ -284,7 +302,7 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
           if (outcome !== 'copied') return;
           setShareLabel('Copied!');
           if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
-          shareTimerRef.current = setTimeout(() => setShareLabel('Share result'), 1800);
+          shareTimerRef.current = setTimeout(() => setShareLabel('Share'), 1800);
         });
       }
     : undefined;
@@ -327,8 +345,9 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
       />
 
       <GameFrame.Board>
-      <p className={`wordle-clue${endState || clue.clue ? " is-given" : ""}`} role="status">
-        <SwapText>{clueText}</SwapText>
+      <p className="wordle-clue" role="status">
+        {/* The weight goes with the text: the line that leaves keeps its own. */}
+        <SwapText swapKey={clueText}><span className={endState || clue.clue ? "wordle-clue-given" : undefined}>{clueText}</span></SwapText>
       </p>
       <div className="wordle-board">
         {guesses.map((guess, index) => {
@@ -375,21 +394,29 @@ function Wordle({ gameInfo, onGameEnd, onClose, multiplayer, day, resumeGuesses 
           </div>
         ))}
       </div>
-      <div className="wk-end">
+      <div className={`wk-end${answersShown ? " wk-end--answer" : ""}`}>
         <EndSequence
           phase={bottomPhase}
           input={null}
           score={
+            <>
+            {/* Online the board only stands for a moment: a missed word is spelled out in the tiles. */}
+            {answersShown && endState && !endState.won && <div className="wordle-word" aria-hidden="true"><Line guess={solution} solution={solution} isSubmitted settled /></div>}
+            {/* His photo fills the keyboard's place (as in Career Path); alone, the score would stand in an empty box. */}
+            {answersShown && (
+              <div className="wordle-who">
+                <PlayerPhoto personId={clue.person_id ?? (clue.name || nameFailed ? null : undefined)} alt={clue.name ?? ""} className="wordle-photo" fallbackClassName="wordle-photo" />
+              </div>
+            )}
             <ScorePanel
               score={endState?.score ?? 0}
               outOf={wordlePoints(0, !!multiplayer)}
-              label={endState?.won ? WIN_LABEL.answer : undefined}
-              won={endState?.won}
               onClose={onClose}
               onShare={onShare}
               shareLabel={shareLabel}
               streak={!!day}
             />
+            </>
           }
         />
       </div>
