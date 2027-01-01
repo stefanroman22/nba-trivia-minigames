@@ -30,7 +30,7 @@ One game in, one report out. Findings are proposals: nothing in the game changes
 6. **Hand over.** Publish `report.html` as an artifact (private to him) with the capability `db`; without it the page says that it cannot
    save. His taps and comments are saved at once in the collection `answers`: document `G01` = `{ "do": "yes" | "no" | "", "comment" }`.
    Check after publishing that you can list that collection. Give him the link and in two sentences what matters most. Nothing wakes you
-   when he answers: ask him to write "done", and set a reminder to look yourself. A new version of the page keeps his answers, so never
+   when he answers: ask him to write "done" in the chat. A new version of the page keeps his answers, so never
    give an id to another finding.
 7. **His answers.** Read `answers`. Comments go before the button: one that changes the fix is the order, one that asks something gets an
    answer. Yes is built like any other change (CLAUDE.md: shown first, pushed when he says so). No goes into the notes, so the next run
