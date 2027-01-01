@@ -1,0 +1,16 @@
+{
+  "id": "checks-20270101T0945Z",
+  "division": "checks",
+  "name": "logic-live",
+  "startedAt": "2027-01-01T09:45:37.998Z",
+  "finishedAt": "2027-01-01T09:45:37.998Z",
+  "status": "ok",
+  "summary": "The live site passed every read-only check.",
+  "counts": {
+    "failing": 0
+  },
+  "items": [],
+  "needsOwner": 0,
+  "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/53121124506",
+  "notes": []
+}
