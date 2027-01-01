@@ -661,7 +661,13 @@ def build_games(games, builders=None):
 class PreviousSource:
     """Where the live publication can be read from: a base URL or a local folder."""
 
-    def __init__(self, location):
+    def __init__(self, location, copy=None):
+        """``copy``: a folder holding files of earlier publications (the saved copy of the
+        checks). A file named after its own content is read there when the bytes match its
+        name, so a publish does not ask the host for the thousands of files it only carries
+        over. The manifest and its history always come from ``location``."""
+        self.copy = copy if copy and os.path.isdir(copy) else None
+        self.from_copy = 0
         location = location.rstrip("/\\")
         self.manifest_name = "manifest.json"
         if location.endswith(".json"):
@@ -674,6 +680,16 @@ class PreviousSource:
 
     def read(self, rel):
         """Bytes of ``rel`` under the base; None when it doesn't exist."""
+        m = HASHED_NAME.search(rel) if self.copy else None
+        if m and ".." not in rel.split("/"):
+            try:
+                with open(os.path.join(self.copy, *rel.split("/")), "rb") as f:
+                    data = f.read()
+            except OSError:
+                data = None
+            if data is not None and sha256_hex(data)[:12] == m.group(1):
+                self.from_copy += 1
+                return data
         if self.is_url:
             url = f"{self.base}/{urllib.parse.quote(rel)}"
             req = urllib.request.Request(url, headers={"User-Agent": "nba-minigames-publisher"})

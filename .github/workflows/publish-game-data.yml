@@ -57,6 +57,7 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: read
+  actions: read # the saved copy of the game data (.github/actions/game-data)
 jobs:
   gate:
     runs-on: ubuntu-latest
@@ -102,6 +103,17 @@ jobs:
           cache-dependency-path: backend/requirements*.txt
       - name: Install
         run: pip install -r backend/requirements-pipeline.txt
+      # A deploy is a full snapshot, so a publish carries over about 5,000 files it did not change. Reading each from
+      # the host cost that many of the plan's monthly requests per publish; the saved copy of the checks has them
+      # already. Only a file whose bytes match its name is taken from it, and the manifest always comes from the
+      # host, so a copy that is missing, old or broken only means more is read from the host, as before.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: ./.github/actions/game-data
+        continue-on-error: true
+        with:
+          save: "true"
       - name: Build game data
         id: build
         working-directory: backend
@@ -109,6 +121,7 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
+          GAME_DATA_COPY: ${{ runner.temp }}/game-data
           # A scheduled run has no inputs: it is the weekly supply run of the question games and the
           # staged editorial games (fan-favorites, who-would-win).
           GAMES: ${{ github.event_name == 'schedule' && 'career-path,who-are-ya,tictactoe,contexto,fan-favorites,who-would-win' || inputs.games }}

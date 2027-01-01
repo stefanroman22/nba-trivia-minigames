@@ -16,12 +16,13 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: write # the run record is a commit on the branch team-state (scripts/notify.mjs)
+  actions: read # the saved copy of the game data (.github/actions/game-data)
 jobs:
   report:
     runs-on: ubuntu-latest
-    # The report measures every published file one GET at a time (vercel_usage_report.py published_bytes). Since the
-    # per-question files went live (2026-10-26) that is ~5,100 files, ~112 ms each: 8-10 min, so the old 10 min limit
-    # cancelled the runs of Nov 9, 16 and 30. 20 min until the script fetches in parallel (then about one minute).
+    # The report measures every published file (vercel_usage_report.py published_bytes): about 5,100 since the
+    # per-question files went live (2026-10-26). Asking the real host for each one cost 5,100 of the plan's monthly
+    # requests every Monday, so it measures the saved copy, which asks the host only for files it has not seen.
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
@@ -33,6 +34,9 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
+      - uses: ./.github/actions/game-data # sets UI_CHECK_DATA_BASE: the copy, served on this machine
+        with:
+          save: "true"
       - name: Build report
         env:
           DATA_PUBLIC_BASE: ${{ vars.DATA_PUBLIC_BASE }}
@@ -41,7 +45,7 @@ jobs:
           VERCEL_DATA_PROJECT_ID: ${{ secrets.VERCEL_DATA_PROJECT_ID }}
         run: |
           mkdir -p build
-          python backend/scripts/vercel_usage_report.py --out build/usage-report.md --record build/usage-record.json
+          python backend/scripts/vercel_usage_report.py --files-from "$UI_CHECK_DATA_BASE" --out build/usage-report.md --record build/usage-record.json
           cat build/usage-report.md >> "$GITHUB_STEP_SUMMARY"
       # One record per run: the report's own (--record), or failed when the report never wrote it.
       - name: Run record

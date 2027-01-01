@@ -81,6 +81,9 @@ class Command(BaseCommand):
         parser.add_argument("--previous", default=None,
                             help="Live manifest to diff against: URL or path (default "
                                  "$DATA_PUBLIC_BASE/manifest.json; none = everything is new)")
+        parser.add_argument("--copy", default=None,
+                            help="Folder with files of earlier publications (default $GAME_DATA_COPY): "
+                                 "files carried over are read there instead of from the host")
         parser.add_argument("--report", default=None,
                             help="JSON report path (default game-data-report.json next to --out)")
         parser.add_argument("--dry-run", action="store_true",
@@ -98,9 +101,12 @@ class Command(BaseCommand):
         out_dir = os.path.abspath(opts["out"])
         report_path = opts["report"] or os.path.join(os.path.dirname(out_dir), "game-data-report.json")
         location = opts["previous"] or os.environ.get("DATA_PUBLIC_BASE", "").strip() or None
-        previous = publish_v3.PreviousSource(location) if location else None
+        copy = opts["copy"] or os.environ.get("GAME_DATA_COPY", "").strip() or None
+        previous = publish_v3.PreviousSource(location, copy=copy) if location else None
         self.stdout.write(f"Games: {', '.join(games)}")
         self.stdout.write(f"Previous publication: {previous or 'none (everything is new)'}")
+        if previous is not None and previous.copy:
+            self.stdout.write(f"Files carried over are read from the saved copy first: {previous.copy}")
         if "playoff" in games:
             for s in PlayoffSeries.round_robin():
                 self.stdout.write(f"  playoff leaves out (round robin, not a series): {s.season} {s.winner_name} - "
@@ -170,6 +176,8 @@ class Command(BaseCommand):
                 except Exception as e:  # noqa: BLE001 - report and carry on
                     self.stdout.write(self.style.WARNING(f"  warning: journal not saved: {e}"))
 
+        if previous is not None and previous.copy:
+            self.stdout.write(f"Read from the saved copy instead of the host: {previous.from_copy} files")
         self._print_table(report)
         _github_output({"result": report["result"], "version": report["version"] or "",
                         "held_back": ",".join(held_back)})

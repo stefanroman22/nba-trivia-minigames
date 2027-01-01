@@ -1,5 +1,6 @@
 """The data fixes the owner approved on 2026-12-22: no round-robin series,
 Starting Five positions read from box scores, live questions corrected in place."""
+import hashlib
 import json
 import os
 import tempfile
@@ -131,3 +132,26 @@ class PublishReadTests(TestCase):
                 patch("urllib.request.urlopen", side_effect=ConnectionResetError(104, "reset")):
             with self.assertRaises(PublishError):
                 PreviousSource("https://data.example").read("a.json")
+
+    def test_a_file_carried_over_is_read_from_the_saved_copy(self):
+        good = b'{"a":1}'
+        name = f"career-path/q1.{hashlib.sha256(good).hexdigest()[:12]}.json"
+        with tempfile.TemporaryDirectory() as copy:
+            os.makedirs(os.path.join(copy, "career-path"))
+            with open(os.path.join(copy, *name.split("/")), "wb") as f:
+                f.write(good)
+            wrong = "career-path/q2.000000000000.json"  # saved, but not the bytes its name promises
+            with open(os.path.join(copy, *wrong.split("/")), "wb") as f:
+                f.write(b"other")
+            with open(os.path.join(copy, "manifest.json"), "wb") as f:
+                f.write(b"old")
+            source = PreviousSource("https://data.example", copy=copy)
+            with patch("urllib.request.urlopen", side_effect=AssertionError("the host was asked")):
+                self.assertEqual(source.read(name), good)
+            # The manifest, a file the copy lacks and a saved file with the wrong bytes come from the host.
+            for rel in ("manifest.json", "career-path/q3.111111111111.json", wrong):
+                with patch("urllib.request.urlopen", return_value=BytesIO(b"live")) as host:
+                    self.assertEqual(source.read(rel), b"live")
+                    self.assertEqual(host.call_count, 1)
+            self.assertEqual(source.from_copy, 1)
+        self.assertIsNone(PreviousSource("https://data.example", copy="/no/such/folder").copy)

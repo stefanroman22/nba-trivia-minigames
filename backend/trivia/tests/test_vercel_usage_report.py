@@ -64,6 +64,20 @@ class ManifestParsingTests(SimpleTestCase):
         self.assertEqual(files["all-players"], ["shared/players-names.5e6f7a8b9c0d.json"])
         self.assertEqual(sum(len(p) for p in files.values()), 6)
 
+    def test_a_saved_copy_is_measured_instead_of_the_host(self):
+        copy = "http://localhost:8399"
+
+        def get(url, headers=None):
+            if url == f"{BASE}/manifest.json?usage={NOW_MS // 1000}":
+                return 200, {}, _fixture("data_host_manifest.json")
+            if url.startswith(f"{copy}/"):  # the copy serves plain bytes
+                return 200, {}, (urllib.parse.urlparse(url).path.encode() * 100)[:1000]
+            raise AssertionError(f"the host was asked for {url}")
+
+        sizes = usage.gather(BASE, "", "", "", 7, NOW_MS, get, files_from=copy)["sizes"]
+        self.assertEqual((sizes["files"], sizes["raw"], sizes["failed"]), (6, 6000, []))
+        self.assertLess(sizes["served"], sizes["raw"])  # gzip'd here, as the host would serve them
+
     def test_published_bytes_counts_raw_and_served(self):
         host = FakeHost()
         sizes = usage.published_bytes(BASE, host.manifest, host)
