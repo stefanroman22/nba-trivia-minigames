@@ -1,0 +1,25 @@
+{
+  "id": "security-20270101T1849Z",
+  "division": "security",
+  "name": "security-weekly",
+  "startedAt": "2027-01-01T18:49:40.576Z",
+  "finishedAt": "2027-01-01T18:54:10.137Z",
+  "status": "ok",
+  "summary": "The weekly security scan found 5 new issues (2 high, 2 medium, 1 low) and filed one ticket for the pipeline to fix them and 3 earlier findings are still open.",
+  "counts": {
+    "new": 5,
+    "stillOpen": 3,
+    "resolved": 0,
+    "secrets": 0
+  },
+  "items": [
+    {
+      "title": "Security scan: 5 new (2 high, 2 medium, 1 low)",
+      "result": "filed",
+      "ref": "t-20270101-security-weekly-scan-2027-01-01-5-new-2"
+    }
+  ],
+  "needsOwner": 0,
+  "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/53183215758",
+  "notes": []
+}
