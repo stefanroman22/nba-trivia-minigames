@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2027-01-01T23:24:36.190Z",
+  "updatedAt": "2027-01-02T01:06:22.191Z",
   "divisions": {
     "checks": [
       {
@@ -1296,6 +1296,30 @@
     ],
     "team": [
       {
+        "id": "team-20270102T0106Z",
+        "division": "team",
+        "name": "team-run",
+        "startedAt": "2027-01-02T01:06:00.000Z",
+        "finishedAt": "2027-01-02T01:06:21.000Z",
+        "status": "skipped",
+        "summary": "Nothing to do.",
+        "counts": {
+          "shipped": 0,
+          "held": 0,
+          "failed": 0,
+          "leftTodo": 0
+        },
+        "items": [],
+        "needsOwner": 21,
+        "url": null,
+        "notes": [
+          {
+            "at": "2027-01-01T09:39:28.507Z",
+            "text": "🚀 relay deployed (3ad8d60 · https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/53120437021): new instance up, uptime 3s"
+          }
+        ]
+      },
+      {
         "id": "team-20270101T0906Z",
         "division": "team",
         "name": "team-run",
@@ -2153,46 +2177,6 @@
             "text": "🚀 relay deployed (8099a09 · https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/51342760322): new instance up, uptime 5s"
           }
         ]
-      },
-      {
-        "id": "team-20261223T1210Z-3",
-        "division": "team",
-        "name": "team-run",
-        "startedAt": "2026-12-23T12:10:00.000Z",
-        "finishedAt": "2026-12-23T13:56:07.489Z",
-        "status": "ok",
-        "summary": "3 shipped, 1 held for the owner, 21 left in To Do.",
-        "counts": {
-          "shipped": 3,
-          "held": 1,
-          "failed": 0,
-          "leftTodo": 21
-        },
-        "items": [
-          {
-            "title": "Ad placement map as a design rule",
-            "result": "shipped",
-            "ref": "t-20261208-ad-placement-map-as-a-design-rule-with"
-          },
-          {
-            "title": "Footer: privacy and cookie settings",
-            "result": "shipped",
-            "ref": "t-20261208-footer-privacy-and-cookie-settings"
-          },
-          {
-            "title": "Privacy Policy and record of processing for game events",
-            "result": "shipped",
-            "ref": "t-20261221-marketing-privacy-policy-and-record-of"
-          },
-          {
-            "title": "Vercel Web Analytics",
-            "result": "held",
-            "ref": "t-20261221-marketing-vercel-web-analytics"
-          }
-        ],
-        "needsOwner": 4,
-        "url": null,
-        "notes": []
       }
     ],
     "testers": [

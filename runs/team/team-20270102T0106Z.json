@@ -1,0 +1,24 @@
+{
+  "id": "team-20270102T0106Z",
+  "division": "team",
+  "name": "team-run",
+  "startedAt": "2027-01-02T01:06:00.000Z",
+  "finishedAt": "2027-01-02T01:06:21.000Z",
+  "status": "skipped",
+  "summary": "Nothing to do.",
+  "counts": {
+    "shipped": 0,
+    "held": 0,
+    "failed": 0,
+    "leftTodo": 0
+  },
+  "items": [],
+  "needsOwner": 21,
+  "url": null,
+  "notes": [
+    {
+      "at": "2027-01-01T09:39:28.507Z",
+      "text": "🚀 relay deployed (3ad8d60 · https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/53120437021): new instance up, uptime 3s"
+    }
+  ]
+}
