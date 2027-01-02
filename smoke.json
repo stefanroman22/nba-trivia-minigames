@@ -1,31 +1,10 @@
 {
-  "lease": null,
+  "lease": {
+    "holder": "smoke-cloud-53284725941-1",
+    "since": "2027-01-02T10:30:01.149Z",
+    "until": "2027-01-02T13:30:01.149Z"
+  },
   "runs": [
-    {
-      "holder": "smoke-cloud-49502658409-1",
-      "where": "github-actions",
-      "scheduled": true,
-      "startedAt": "2026-12-15T08:59:26.610Z",
-      "status": "ok",
-      "endedAt": "2026-12-15T09:04:34.880Z",
-      "summary": {
-        "checkers": {
-          "logic": {
-            "id": "20261215-0859-logic",
-            "code": 0,
-            "failing": []
-          },
-          "ui": {
-            "id": "20261215-0900",
-            "code": 0,
-            "failing": []
-          }
-        },
-        "known": 0,
-        "cards": null,
-        "cleared": 0
-      }
-    },
     {
       "holder": "smoke-cloud-49724968812-1",
       "where": "github-actions",
@@ -631,6 +610,13 @@
         "cards": null,
         "cleared": 15
       }
+    },
+    {
+      "holder": "smoke-cloud-53284725941-1",
+      "where": "github-actions",
+      "scheduled": true,
+      "startedAt": "2027-01-02T10:30:01.149Z",
+      "status": "running"
     }
   ],
   "open": {}
