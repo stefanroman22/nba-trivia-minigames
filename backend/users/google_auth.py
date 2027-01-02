@@ -74,3 +74,34 @@ def verify_google_code(code):
         raise GoogleAuthError("Verify your Google email address first, then try again.", "email_verified is false")
 
     return {"sub": sub, "email": email, "name": info.get("name") or ""}
+
+
+def google_login_problem():
+    """None when Google still accepts our client id and secret, else a short reason (names no secret).
+
+    Sends a code that cannot exist: Google checks the client first, so "invalid_grant" (bad code) means
+    the client is fine, and "invalid_client" means every Google sign-in fails.
+    """
+    client_id = os.getenv("CLIENT_ID")
+    client_secret = os.getenv("CLIENT_SECRET")
+    if not client_id or not client_secret:
+        return "not configured"
+
+    import requests
+
+    try:
+        answer = requests.post(
+            TOKEN_URL,
+            data={
+                "code": "health-check",
+                "client_id": client_id,
+                "client_secret": client_secret,
+                "redirect_uri": REDIRECT_URI,
+                "grant_type": "authorization_code",
+            },
+            timeout=TOKEN_TIMEOUT_SECONDS,
+        ).json()
+    except (requests.RequestException, ValueError):
+        return "google unreachable"
+    error = answer.get("error") if isinstance(answer, dict) else None
+    return None if error == "invalid_grant" else str(error or "unexpected answer")

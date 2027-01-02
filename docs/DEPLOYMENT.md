@@ -431,6 +431,21 @@ its job summary.
    multiplayer host; run `manage.py sync_leaderboard` once to backfill. Also enables the friends-overview
    cache (`users/friends_cache.py`).
 
+## Alerts (the owner's phone)
+
+UptimeRobot (free plan, outside Vercel and Railway on purpose: on 2027-01-02 Vercel paused every project) checks these
+and pushes to the owner's phone. GitHub's scheduled runs start hours late here, so they are no alarm.
+
+| Monitor | URL | Every |
+|---|---|---|
+| Site | `https://swishquest.com` | 5 min |
+| Game data | `https://nba-minigames-data.vercel.app/manifest.json` | 5 min |
+| Backend and database | `https://backend-kappa-one-42.vercel.app/api/get-users/` (503 when the database fails) | 5 min |
+| Google sign-in | `https://backend-kappa-one-42.vercel.app/api/health/google/` (503 when Google refuses our client) | 5 min |
+| Games and game server | `https://nba-multiplayer-production.up.railway.app/health/games` (503 when a game can't be dealt) | 15 min |
+
+The games check makes about 9 Vercel requests each time, hence 15 minutes; all five together are about 60,000 a month.
+
 ## Verification
 
 - Backend tests: `cd backend && venv/Scripts/python.exe manage.py test trivia users`
