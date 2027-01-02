@@ -442,3 +442,145 @@ test('[G-NAV-04] landing grid: search filters instantly, clearing restores, ever
   await audit.console({ allow: LOCAL_LOAD });
   await audit.done();
 });
+
+test('[G-NEXT-01] Play next under every game names two other games with a reason; a link opens its game at the top', async ({ page, audit, request }) => {
+  test.setTimeout(150_000);
+  const games = playableGames(), rows = '.game-below .play-next li';
+  await test.step('every game: two lines in the page as it is sent, each with one link to another game', async () => {
+    for (const g of games) {
+      const html = await (await request.get(g.path)).text();
+      const lines = await page.evaluate((h) => [...new DOMParser().parseFromString(h, 'text/html').querySelectorAll('.play-next li')].map((li) => ({
+        text: li.textContent.trim(), links: [...li.querySelectorAll('a')].map((a) => ({ name: a.textContent, href: a.getAttribute('href') })),
+      })), html);
+      expect(lines, `${g.id}: two games`).toHaveLength(2);
+      for (const { text, links } of lines) {
+        expect(links, `${g.id}: one link in "${text}"`).toHaveLength(1);
+        const to = games.find((x) => x.path === links[0].href);
+        expect(to, `${g.id}: ${links[0].href} is a game people can play`).toBeTruthy();
+        expect(links[0].name, `${g.id}: the link carries the game's name`).toBe(to.name);
+        expect(to.id, `${g.id}: not the game itself`).not.toBe(g.id);
+        expect(text.length, `${g.id}: a reason beside the name`).toBeGreaterThan(to.name.length + 15);
+      }
+      expect(lines[0].links[0].href, `${g.id}: two different games`).not.toBe(lines[1].links[0].href);
+    }
+  });
+  await test.step('pressed: both links of one game open their game, at the top of the page', async () => {
+    for (const i of [0, 1]) {
+      await audit.goto(gameById('series-winner').path, { waitFor: '.stage-col .idle' });
+      const link = page.locator(rows).nth(i).getByRole('link');
+      await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+      await link.scrollIntoViewIfNeeded();
+      expect(await pageScrollTop(page), 'scrolled down before the press').toBeGreaterThan(0);
+      const href = await link.getAttribute('href');
+      const to = games.find((g) => g.path === href);
+      await link.click();
+      await expect(page).toHaveURL(new RegExp(`${to.path}$`));
+      await expect(L(page, 'guest.gameTitle')).toHaveText(to.heading);
+      await expect.poll(() => pageScrollTop(page), { message: `${to.id} opens at its top` }).toBe(0);
+      await expect(page.locator(rows), 'with its own two games').toHaveCount(2);
+    }
+  });
+  await audit.console({ allow: LOCAL_LOAD });
+  await audit.done();
+});
+
+test('[G-GUIDE-01] how playing online works stands under the choices on /online, makes way for a room, and a link opens its game', async ({ page, audit, request }) => {
+  test.setTimeout(120_000);
+  const guide = page.locator('.on-page .on-guide');
+  await test.step('in the page as it is sent: each way to play, and two games to start with', async () => {
+    const html = await (await request.get('/online')).text();
+    const sent = await page.evaluate((h) => {
+      const g = new DOMParser().parseFromString(h, 'text/html').querySelector('.on-guide');
+      return g && { ways: [...g.querySelectorAll('p > strong')].map((s) => s.textContent), links: [...g.querySelectorAll('li a')].map((a) => [a.textContent, a.getAttribute('href')]) };
+    }, html);
+    expect(sent?.ways).toEqual(['Against a random player.', 'A series.', 'Against a friend.', 'As a guest.']);
+    const online = playableGames().filter((g) => g.online);
+    expect(sent.links.length, 'games to start with').toBeGreaterThan(0);
+    for (const [name, href] of sent.links) expect(online.find((g) => g.path === href)?.name, `${href} can be played online`).toBe(name);
+  });
+  await test.step('under the choices; gone in a room, back when the room is closed', async () => {
+    await audit.goto('/online', { waitFor: '.stage-inner .on-setup' });
+    await expect(guide).toBeVisible();
+    const [room, text] = await Promise.all([L(page, 'multiplayer.roomCard'), guide].map((l) => l.boundingBox()));
+    expect(text.y, 'below the ways to play').toBeGreaterThanOrEqual(room.y + room.height);
+    await L(page, 'multiplayer.roomCreate').click();
+    await expect(L(page, 'multiplayer.lobby')).toBeVisible({ timeout: 20_000 });
+    await expect(guide).toHaveCount(0);
+    await audit.shot('room-without-guide');
+    await L(page, 'multiplayer.closeRoom').click();
+    const sure = page.locator('.swal2-confirm');
+    await expect(sure.or(guide).first()).toBeVisible();
+    if (await sure.isVisible()) await sure.click();
+    await expect(guide).toBeVisible({ timeout: 10_000 });
+  });
+  await test.step('a link opens its game', async () => {
+    const link = guide.locator('li a').first(), href = await link.getAttribute('href');
+    await link.scrollIntoViewIfNeeded();
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`${href}$`));
+    await expect(L(page, 'guest.gameTitle')).toHaveText(playableGames().find((g) => g.path === href).heading);
+  });
+  await audit.console({ allow: LOCAL_LOAD });
+  await audit.done();
+});
+
+test('[G-DAILY-01] the daily games say so on their card and count down to the next puzzle while today\'s is open', async ({ page, audit }) => {
+  test.setTimeout(120_000);
+  const DAILY = ['wordle', 'contexto'], note = 'NBA Wordle and LeContexto have a new puzzle every day.';
+  for (const route of ['/', '/all-games']) {
+    await test.step(`${route}: a Daily chip on the two daily games and on no other`, async () => {
+      await audit.goto(route, { waitFor: '.gtile' });
+      await expect(page.getByText(note)).toBeVisible();
+      const chips = page.locator('.gtile:has(.gtile-daily)');
+      expect((await chips.evaluateAll((els) => els.map((e) => e.getAttribute('href')))).sort()).toEqual(DAILY.map((id) => gameById(id).path).sort());
+      for (const chip of await chips.locator('.gtile-daily').all()) {
+        await chip.scrollIntoViewIfNeeded();
+        await expect(chip).toBeVisible();
+        await expect(chip).toHaveText('Daily');
+      }
+    });
+  }
+  const line = page.locator('.stage-col .idle .idle-countdown'), locked = L(page, 'games.idleNote');
+  for (const id of DAILY) {
+    const { path } = gameById(id), status = new RegExp(`/trivia/${id}/daily-status/`);
+    await test.step(`${id}: played today, one line in the place of Play says when the next comes, and the other is gone`, async () => {
+      await page.route(status, async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...(await response.json()), locked: true } });
+      });
+      await audit.goto(path, { waitFor: '.stage-col .idle' });
+      await expect(locked).toContainText(/^Next .+ available in \d+[hm]/, { timeout: 10_000 });
+      await expect(line).toHaveCount(0);
+      await expect(L(page, 'games.playBtn'), 'no Play beside it').toHaveCount(0);
+      await page.unroute(status);
+    });
+  }
+  // The page's time can be put ahead, and what it does every minute it does every second. Nothing else: with the whole clock
+  // replaced (page.clock) the app's own fades stand still from the second page on.
+  await page.addInitScript(() => {
+    const now = Date.now.bind(Date), every = window.setInterval.bind(window);
+    window.__ahead = 0;
+    Date.now = () => now() + window.__ahead;
+    window.setInterval = (fn, ms, ...rest) => every(fn, ms === 60_000 ? 1000 : ms, ...rest);
+  });
+  /** What the line must read for a reset `at`, by the page's own clock: whole minutes, rounded up. */
+  const reads = (at) => page.evaluate((t) => { const m = Math.ceil((new Date(t) - Date.now()) / 60000), h = Math.floor(m / 60); return `Next puzzle in ${h ? `${h}h` : ''}${h && m % 60 ? ' ' : ''}${m % 60 || !h ? `${m % 60}m` : ''}`; }, at);
+  for (const id of DAILY) {
+    const { path } = gameById(id), status = new RegExp(`/trivia/${id}/daily-status/`);
+    await test.step(`${id}: the time left until the reset the server names, and it goes down by itself`, async () => {
+      const answer = page.waitForResponse((r) => status.test(r.url()) && r.request().method() === 'GET');
+      await audit.goto(path, { waitFor: '.stage-col .idle' });
+      const { next_reset_at: at, locked: played } = await (await answer).json();
+      expect(played, 'not played yet by this new visitor').toBe(false);
+      const first = await reads(at);
+      await expect.poll(async () => (await line.innerText()).trim() === await reads(at), { message: `the line reads "${first}"`, timeout: 10_000 }).toBe(true);
+      // Five minutes on; in the last minutes before the reset the page is put back instead, never past it.
+      await page.evaluate((t) => { window.__ahead = (new Date(t) - Date.now() > 7 * 60_000 ? 5 : -5) * 60_000; }, at);
+      await expect.poll(async () => (await line.innerText()).trim() === await reads(at), { message: 'five minutes on, the line has moved along', timeout: 10_000 }).toBe(true);
+      expect(await reads(at)).not.toBe(first);
+      await audit.shot(`${id}-open`);
+    });
+  }
+  await audit.console({ allow: LOCAL_LOAD });
+  await audit.done();
+});
