@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2027-01-02T09:06:52.863Z",
+  "updatedAt": "2027-01-02T10:35:29.721Z",
   "divisions": {
     "checks": [
       {
@@ -2154,6 +2154,25 @@
       }
     ],
     "testers": [
+      {
+        "id": "testers-20270102T1030Z",
+        "division": "testers",
+        "name": "smoke-daily",
+        "startedAt": "2027-01-02T10:30:01.137Z",
+        "finishedAt": "2027-01-02T10:35:29.459Z",
+        "status": "ok",
+        "summary": "The daily smoke test passed every basic check on the live code (games, login and profile, a two-player match, the API).",
+        "counts": {
+          "failing": 0,
+          "filed": 0,
+          "known": 0,
+          "passingAgain": 0
+        },
+        "items": [],
+        "needsOwner": 0,
+        "url": "https://github.com/stefanroman22/nba-trivia-minigames/actions/runs/53284725941",
+        "notes": []
+      },
       {
         "id": "testers-20270101T1112Z",
         "division": "testers",
