@@ -468,7 +468,9 @@ test('[G-NEXT-01] Play next under every game names two other games with a reason
     for (const i of [0, 1]) {
       await audit.goto(gameById('series-winner').path, { waitFor: '.stage-col .idle' });
       const link = page.locator(rows).nth(i).getByRole('link');
+      await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
       await link.scrollIntoViewIfNeeded();
+      expect(await pageScrollTop(page), 'scrolled down before the press').toBeGreaterThan(0);
       const href = await link.getAttribute('href');
       const to = games.find((g) => g.path === href);
       await link.click();
@@ -482,7 +484,7 @@ test('[G-NEXT-01] Play next under every game names two other games with a reason
   await audit.done();
 });
 
-test('[G-GUIDE-01] how playing online works stands under the choices on /online, makes way for a room, and its links open their games', async ({ page, audit, request }) => {
+test('[G-GUIDE-01] how playing online works stands under the choices on /online, makes way for a room, and a link opens its game', async ({ page, audit, request }) => {
   test.setTimeout(120_000);
   const guide = page.locator('.on-page .on-guide');
   await test.step('in the page as it is sent: each way to play, and two games to start with', async () => {
@@ -531,7 +533,11 @@ test('[G-DAILY-01] the daily games say so on their card and count down to the ne
       await expect(page.getByText(note)).toBeVisible();
       const chips = page.locator('.gtile:has(.gtile-daily)');
       expect((await chips.evaluateAll((els) => els.map((e) => e.getAttribute('href')))).sort()).toEqual(DAILY.map((id) => gameById(id).path).sort());
-      await expect(chips.first().locator('.gtile-daily')).toHaveText('Daily');
+      for (const chip of await chips.locator('.gtile-daily').all()) {
+        await chip.scrollIntoViewIfNeeded();
+        await expect(chip).toBeVisible();
+        await expect(chip).toHaveText('Daily');
+      }
     });
   }
   const line = page.locator('.stage-col .idle .idle-countdown'), locked = L(page, 'games.idleNote');
@@ -545,6 +551,7 @@ test('[G-DAILY-01] the daily games say so on their card and count down to the ne
       await audit.goto(path, { waitFor: '.stage-col .idle' });
       await expect(locked).toContainText(/^Next .+ available in \d+[hm]/, { timeout: 10_000 });
       await expect(line).toHaveCount(0);
+      await expect(L(page, 'games.playBtn'), 'no Play beside it').toHaveCount(0);
       await page.unroute(status);
     });
   }
@@ -567,8 +574,9 @@ test('[G-DAILY-01] the daily games say so on their card and count down to the ne
       expect(played, 'not played yet by this new visitor').toBe(false);
       const first = await reads(at);
       await expect.poll(async () => (await line.innerText()).trim() === await reads(at), { message: `the line reads "${first}"`, timeout: 10_000 }).toBe(true);
-      await page.evaluate(() => { window.__ahead = 5 * 60_000; });
-      await expect.poll(async () => (await line.innerText()).trim() === await reads(at), { message: 'five minutes later it has counted down', timeout: 10_000 }).toBe(true);
+      // Five minutes on; in the last minutes before the reset the page is put back instead, never past it.
+      await page.evaluate((t) => { window.__ahead = (new Date(t) - Date.now() > 7 * 60_000 ? 5 : -5) * 60_000; }, at);
+      await expect.poll(async () => (await line.innerText()).trim() === await reads(at), { message: 'five minutes on, the line has moved along', timeout: 10_000 }).toBe(true);
       expect(await reads(at)).not.toBe(first);
       await audit.shot(`${id}-open`);
     });
